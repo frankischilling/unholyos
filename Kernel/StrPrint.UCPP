@@ -848,6 +848,24 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
         out.Put(s,StrLen(s));
       continue;
     }
+    // SpriteElem2Summary and directory reports print bare decimal fields.
+    // Emit each byte in order so a short caller buffer keeps the same prefix.
+    if (*fmt=='d' || *fmt=='u') {
+      uint64_t value=args.Take();
+      if (*fmt++=='d' && int64_t(value)<0) {
+        out.Put('-');
+        value=0-value;
+      }
+      char digits[20];
+      auto *end=digits+sizeof(digits),*p=end;
+      do {
+        *--p='0'+value%10;
+        value/=10;
+      } while (value);
+      while (p<end)
+        out.Put(*p++);
+      continue;
+    }
     auto spec = PrintFlags(fmt, args);
     // A missing width or precision leaves the supplied buffer unterminated.
     if (args.error)

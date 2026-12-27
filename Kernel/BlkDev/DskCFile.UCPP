@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 
+extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC();
+
 extern "C" int64_t FSizeCpp(CFile *f)
 {
   return f ? f->de.size : 0;
@@ -436,7 +438,8 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
     if (error) return false;
   }
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(f.de.full_name,false,false,false,&bad_drive,&error);
+  static constexpr CDiagnosticCaller caller{FOpenHC};
+  auto *dirc=DirContextNewChecked(f.de.full_name,false,false,false,&bad_drive,&error,&caller);
   if (bad_drive) error=0x767244; // Drv
   if (!dirc) return false;
   const bool contiguous=f.flags&FF_CONTIGUOUS;
@@ -466,7 +469,7 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
       }
     }
   }
-  DirContextDelCpp(dirc,!error);
+  DirContextDelChecked(dirc,!error,&caller);
   return okay && !error;
 }
 
@@ -673,14 +676,17 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
   }
   bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
+    static constexpr CDiagnosticCaller caller{FCloseHC};
     CDirContext *dirc=nullptr;
     if (guest || (owned && FileWriteProtected(*f->dv))) {
       // An empty copy makes its first write in DirNew. CopySingle owns
       // that handle, while an ordinary FClose caller can retry it.
       bool bad_drive=false;
       uint64_t path_error=0;
-      dirc=guest ? DirContextNewGuestCpp(f->de.full_name,false,false,false):
-                   DirContextNewChecked(f->de.full_name,false,false,false,&bad_drive,&path_error);
+      static constexpr CDiagnosticCaller context{DirContextNewHC,&caller};
+      dirc=guest ? DirContextNewOrThrow(f->de.full_name,false,false,false,context):
+                   DirContextNewChecked(f->de.full_name,false,false,false,
+                                        &bad_drive,&path_error,&caller);
       if (!dirc) {
         if (owned) FDel(f);
         return path_error?path_error:bad_drive?0x767244:0x656C6946; // Drv or File
@@ -694,7 +700,7 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
       auto error=DirNewChecked(dirc->dv,CurrentTask()->cur_dir,&f->de,
                                (f->flags&FF_NEW_FILE)!=0);
       // The exception skips the restore in FClose. Keep the selected directory.
-      DirContextDelCpp(dirc,!error);
+      DirContextDelChecked(dirc,!error,&caller);
       if (error) {
         if (owned) FDel(f);
         return error;

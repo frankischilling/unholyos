@@ -4,6 +4,7 @@
 #include "../../Kernel/KExts.UHPP"
 
 extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC(), DocLinkChkTypeHC();
+extern "C" void DocFileEdHC(),DocLinkChkHC();
 extern "C" void DocFileReadHC();
 
 char *DocEntryLinkChecked(CDoc *doc,CDocEntryBase *entry,uint64_t &error)
@@ -131,8 +132,9 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
     res = false;
   if (!(edf_dof_flags & EDF_BAIL)) {
     auto *old_dirc = doc->filename.dirc;
-    doc->filename.dirc = *doc->filename.name
-        ? DirContextNewCpp(doc->filename.name, false, false, false) : nullptr;
+    static constexpr CDiagnosticCaller caller{DocFileEdHC};
+    doc->filename.dirc=*doc->filename.name ?
+        DirContextNewChecked(doc->filename.name,false,false,false,nullptr,nullptr,&caller) : nullptr;
     const auto arg = reinterpret_cast<uintptr_t>(doc);
     uint64_t accepted;
     bool okay = CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocEdHC), arg,
@@ -157,7 +159,7 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       SilentCpp(old_silent);
       res=false;
     }
-    DirContextDelCpp(doc->filename.dirc, true);
+    DirContextDelChecked(doc->filename.dirc,true,&caller);
     doc->filename.dirc = old_dirc;
   }
   if (!in_memory)
@@ -472,7 +474,8 @@ extern "C" bool DocLinkChkCpp(CDoc *doc, const char *link_st)
   auto *st=FileNameAbsGuestCpp(doc->filename.name,0);
   uint64_t error=0;
   bool bad_drive=false;
-  auto *dirc=st ? DirContextNewChecked(st,false,false,false,&bad_drive,&error) : nullptr;
+  static constexpr CDiagnosticCaller caller{DocLinkChkHC};
+  auto *dirc=st ? DirContextNewChecked(st,false,false,false,&bad_drive,&error,&caller) : nullptr;
   Free(st);
   if (error || bad_drive)
     RaiseHolyC(error ? error : 0x767244); // Drv
@@ -480,7 +483,7 @@ extern "C" bool DocLinkChkCpp(CDoc *doc, const char *link_st)
   const bool okay = CallHolyC1ResultChecked(
       reinterpret_cast<uintptr_t>(DocLinkChkTypeHC),
       reinterpret_cast<uintptr_t>(link_st), &res);
-  DirContextDelCpp(dirc, true);
+  DirContextDelChecked(dirc,true,&caller);
   if (!okay)
     RethrowHolyC();
   return res;

@@ -1,9 +1,8 @@
 #include "../KernelB.UHPP"
 
-extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs);
-extern "C" void CdHC(),DirContextNewHC();
+extern "C" void CdHC(),DirContextDelHC(),DirContextNewHC();
 
-static void DirContextRestore(CDrv *dv,const char *dir)
+static void DirContextRestore(CDrv *dv,const char *dir,const CDiagnosticCaller &context)
 {
   if (dv && dv->bd && (dv->bd->flags & BDF_INIT_IN_PROGRESS)) {
     // Drv would try to initialize the same device again.
@@ -16,7 +15,7 @@ static void DirContextRestore(CDrv *dv,const char *dir)
   } else if (dir) {
     // Drv resolves the saved letter again and starts Cd at the root.
     DrvCpp(Drv2LetCpp(dv));
-    CdGuestCpp(dir,false);
+    CdOrThrow(dir,false,{CdHC,&context});
   }
 }
 
@@ -34,24 +33,34 @@ void DirContextRemap()
   auto *dir=StrNew(task.cur_dir,task.data_heap);
   if (!dir)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
-  DirContextRestore(dv,dir);
+  DirContextRestore(dv,dir,{DirContextDelHC});
   Free(dir);
 }
 
-extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
+static void DirContextDel(CDirContext *dirc,uint8_t restore,const CDiagnosticCaller &context)
 {
   if (!dirc)
     return;
   if (restore)
-    DirContextRestore(dirc->old_dv,dirc->old_dir);
+    DirContextRestore(dirc->old_dv,dirc->old_dir,context);
   Free(dirc->old_dir);
   Free(dirc->mask);
   Free(dirc);
 }
 
+void DirContextDelChecked(CDirContext *dirc,uint8_t restore,const CDiagnosticCaller *caller)
+{
+  DirContextDel(dirc,restore,{DirContextDelHC,caller});
+}
+
+extern "C" void DirContextDelCpp(CDirContext *dirc,uint8_t restore)
+{
+  DirContextDel(dirc,restore,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
 static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
 {
-  DirContextDelCpp(dirc,text!=nullptr);
+  DirContextDelChecked(dirc,text!=nullptr);
   Free(text);
   if (guest)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
@@ -147,11 +156,11 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
   }
   Free(text);
   if (error && *error) {
-    DirContextDelCpp(dirc,false);
+    DirContextDelChecked(dirc,false,&context);
     return nullptr;
   }
   if (!valid || (bad_drive && *bad_drive)) {
-    DirContextDelCpp(dirc, true);
+    DirContextDelChecked(dirc,true,&context);
     return nullptr;
   }
   return dirc;
@@ -172,18 +181,24 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
   return DirContextNewChecked(name,make_mask,make_dirs,no_mask,nullptr);
 }
 
-extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mask,
-                                              uint8_t make_dirs, uint8_t no_mask)
+CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
+                                   uint8_t no_mask,const CDiagnosticCaller &context)
 {
   // DskDirContext.HC selects explicit drives with Let2Drv's default
   // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
   uint64_t error=0;
-  const auto context=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error,context);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return dirc;
+}
+
+extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
+                                              uint8_t make_dirs,uint8_t no_mask)
+{
+  return DirContextNewOrThrow(name,make_mask,make_dirs,no_mask,
+                              CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }

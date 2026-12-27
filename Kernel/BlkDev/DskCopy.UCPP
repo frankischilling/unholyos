@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 
+extern "C" void DelHC();
+
 static void CopyPrint(const char *f1,const char *f2)
 {
   uint64_t args[]{reinterpret_cast<uintptr_t>(f1),
@@ -132,7 +134,8 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
 {
   bool bad_drive=false;
   if (error) *error=0;
-  auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr,error);
+  static constexpr CDiagnosticCaller caller{DelHC};
+  auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr,error,&caller);
   if (!dirc) {
     if (bad_drive) *error=0x767244; // Drv
     return 0;
@@ -140,7 +143,7 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
   auto res=FilesDelChecked(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,
                            del_dir,print_msg,error);
   // A failed directory write exits Del before it restores the caller.
-  DirContextDelCpp(dirc,!error || !*error);
+  DirContextDelChecked(dirc,!error || !*error,&caller);
   return res;
 }
 

@@ -92,10 +92,18 @@ static int64_t SpriteElemBytes(const uint8_t *elem, size_t available,
   case SPT_TEXT:
   case SPT_TEXT_BOX:
   case SPT_TEXT_DIAMOND:
-    while (!Bounded || extra < available - base)
-      if (!elem[sizeof(CSpritePtStr) + extra++])
-        return base + extra;
-    return 0;
+    {
+      // Count the terminator as SpriteElemSize does. Stop at the end of
+      // a document attachment even if the text has no terminator.
+      auto *p=elem+sizeof(CSpritePtStr);
+      const size_t count=Bounded?available-base:SIZE_MAX;
+      size_t left=count;
+      if (!count)
+        return 0;
+      bool found;
+      asm("repne scasb" : "+D"(p),"+c"(left),"=@ccz"(found) : "a"(0) : "memory");
+      return !Bounded || found ? base+count-left : 0;
+    }
   case SPT_BITMAP: {
     int64_t w = number(offsetof(CSpritePtWH, width)),
             h = number(offsetof(CSpritePtWH, height));

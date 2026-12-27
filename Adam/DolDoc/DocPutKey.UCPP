@@ -4,6 +4,8 @@
 #include "../God/GodDoodle.UHPP"
 #include "../God/GodSong.UHPP"
 
+extern "C" void DocPutKeyHC();
+
 extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
 
 static int64_t EdPageRow(const CDoc &doc)
@@ -311,9 +313,10 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
   if (!shift && ch == CH_CTRLA) {
     if (DocWriteChecked(doc,true,error)) {
       if (auto *name=FileNameAbsChecked(doc->filename.name,*CurrentTask(),0,error)) {
-        DirContextDelCpp(doc->filename.dirc, true);
+        static constexpr CDiagnosticCaller caller{DocPutKeyHC};
+        DirContextDelChecked(doc->filename.dirc,true,&caller);
         bool bad_drive=false;
-        doc->filename.dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error);
+        doc->filename.dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error,&caller);
         if (bad_drive && !error)
           error=0x767244; // Drv
         Free(name);

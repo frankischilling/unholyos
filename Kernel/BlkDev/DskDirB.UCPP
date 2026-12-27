@@ -211,17 +211,21 @@ extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
   return CdChecked(name,make_dirs,nullptr);
 }
 
-extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
+uint64_t CdOrThrow(const char *name,uint8_t make_dirs,const CDiagnosticCaller &caller)
 {
   bool bad_drive=false;
   uint64_t error=0;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto res=CdChecked(name,make_dirs,&bad_drive,&error,&caller);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return res;
+}
+
+extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
+{
+  return CdOrThrow(name,make_dirs,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error)
@@ -235,7 +239,7 @@ uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error)
   const bool old_silent=SilentCpp(true);
   auto *context=DirContextNewChecked(mask,false,false,false,bad_drive,error);
   bool res = context != nullptr;
-  DirContextDelCpp(context, true);
+  DirContextDelChecked(context,true);
   Free(mask);
   if ((!bad_drive || !*bad_drive) && (!error || !*error))
     SilentCpp(old_silent);
@@ -418,7 +422,7 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
         Free(name);
       }
     }
-    DirContextDelCpp(dirc,!error || !*error);
+    DirContextDelChecked(dirc,!error || !*error,caller);
   } else if (error && bad_drive)
     *error=0x767244; // Drv
   return res;

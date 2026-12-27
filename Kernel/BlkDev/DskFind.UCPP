@@ -85,6 +85,8 @@ extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
   return res;
 }
 
+extern "C" void FilesFindHC();
+
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
 {
   constexpr uint64_t fuf_error = 'F' | uint64_t('U') << 8 | uint64_t('F') << 16;
@@ -101,10 +103,11 @@ CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
   }
 
   uint64_t error=0;
-  auto *dirc=DirContextNewChecked(mask,true,false,false,bad_drive,bad_drive?&error:nullptr);
+  static constexpr CDiagnosticCaller caller{FilesFindHC};
+  auto *dirc=DirContextNewChecked(mask,true,false,false,bad_drive,bad_drive?&error:nullptr,&caller);
   auto *res=dirc ? FilesFind2Checked(dirc->mask,flags,error) : nullptr;
   if (dirc)
-    DirContextDelCpp(dirc,!error || !bad_drive);
+    DirContextDelChecked(dirc,!error || !bad_drive,&caller);
   if (bad_drive && error)
     RaiseHolyC(error);
   return res;
@@ -170,7 +173,7 @@ static bool FileFind2(const char *path,CDirEntry *res,uint64_t flags,
     if (!parents)
       break;
   }
-  DirContextDelCpp(dirc, true);
+  DirContextDelChecked(dirc,true,caller);
   return found;
 }
 

@@ -100,11 +100,11 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
           if (src[i]==10 || src[i]==13)
             break;
         }
-      auto *dirc = DirContextNewCpp(path, false, false, false);
+      auto *dirc=DirContextNewChecked(path,false,false,false,nullptr,nullptr,caller);
       if (dirc) {
         const CDocReadContext context{path, parent};
         DocLoad(*doc, src, size, &context);
-        DirContextDelCpp(dirc, true);
+        DirContextDelChecked(dirc,true,caller);
       }
     }
     Free(src);

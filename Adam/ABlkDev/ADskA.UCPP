@@ -1,5 +1,7 @@
 #include "ADskB.UHPP"
 
+extern "C" void CopyHC(),CopyTreeHC();
+
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                             const uintptr_t *frame);
@@ -19,7 +21,8 @@ extern "C" uint64_t CopyCpp(const char *src,const char *dst)
   }
   bool res=true;
   uint64_t error=0;
-  if (auto *dirc=DirContextNewCpp(dst,true,false,false)) {
+  static constexpr CDiagnosticCaller caller{CopyHC};
+  if (auto *dirc=DirContextNewChecked(dst,true,false,false,nullptr,nullptr,&caller)) {
     for (auto *de=first;de && !error;de=de->next)
       if (!(de->attr & RS_ATTR_DIR)) {
         auto *st=FileNameAbsChecked(de->name,*CurrentTask(),0,error);
@@ -27,7 +30,7 @@ extern "C" uint64_t CopyCpp(const char *src,const char *dst)
           res=false;
         Free(st);
       }
-    DirContextDelCpp(dirc,!error);
+    DirContextDelChecked(dirc,!error,&caller);
   }
   DirTreeDelCpp(first);
   if (error)
@@ -114,7 +117,8 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
     return 0;
   }
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive);
+  static constexpr CDiagnosticCaller caller{CopyTreeHC};
+  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive,nullptr,&caller);
   if (!dirc) {
     Free(st2);
     if (bad_drive)
@@ -123,11 +127,12 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
   }
   auto *de=FilesFindCpp(dirc->mask,FUF_RECURSE);
   st1=DirCurCpp(nullptr,nullptr);
-  DirContextDelCpp(dirc,true);
+  DirContextDelChecked(dirc,true,&caller);
   valid=st1 && !CopyTreeContains(st1,st2);
   Free(st2);
   int64_t res=0;
-  if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive,guest?&error:nullptr))) {
+  if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive,
+                                           guest?&error:nullptr,&caller))) {
     st2=DirCurCpp(nullptr,nullptr);
     // CopyTree2 uses the resolved directory, even if a destination mask remains.
     if (st2 && !CopyTreeContains(st1,st2) &&
@@ -135,7 +140,7 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
       size_t i1=StrLen(st1),i2=StrLen(st2);
       res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned,error);
     }
-    DirContextDelCpp(dirc,!guest || !error);
+    DirContextDelChecked(dirc,!guest || !error,&caller);
     Free(st2);
   }
   DirTreeDelCpp(de);

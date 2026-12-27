@@ -1679,7 +1679,8 @@ int main(int argc, char **argv)
                           std::span<const CTextProbe>(uasm_probes);
     else if (storage_services_probe)
       text_probes = mode.starts_with("--tree-errors") ?
-          std::span(&tree_error_probe,1) : std::span<const CTextProbe>(storage_services_probes);
+          std::span<const CTextProbe>(tree_error_probes) :
+          std::span<const CTextProbe>(storage_services_probes);
     else if (mode == "--file-bmp")
       text_probes = file_bmp_probes;
     else if (doc_callbacks)

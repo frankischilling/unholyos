@@ -258,6 +258,16 @@ $(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-
 
 test: test-debug-distro test-digital-logic $(DISTRO_APP_TESTS)
 
+$(BUILD)/Linux/TestSpriteBounds: Linux/Fixtures/SpriteBounds.cpp $(BUILD)/Adam/Gr/SpriteNew.o Adam/Gr/Gr.UHPP $(KERNEL_A_HEADERS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $(filter %.cpp %.o,$^)
+
+.PHONY: test-sprite-bounds
+test-sprite-bounds: $(BUILD)/Linux/TestSpriteBounds
+	$<
+
+test-sprite-records: test-sprite-bounds
+
 .PHONY: test-thin-line3
 test-thin-line3: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/thin-line3

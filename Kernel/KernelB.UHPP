@@ -856,9 +856,11 @@ char *PathTrim(const char *name, CHeapCtrl *hc);
 void FileNameError(const char *name,const CDiagnosticCaller &caller=CDiagnosticCaller::Adapter(nullptr));
 void FileNotFoundError(const char *name);
 void FileNotFoundError(const char *name,const uintptr_t *frame);
-extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
-                                              uint8_t make_dirs,uint8_t no_mask);
+CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
+                                   uint8_t no_mask,const CDiagnosticCaller &context);
+uint64_t CdOrThrow(const char *name,uint8_t make_dirs,const CDiagnosticCaller &caller);
 void DirContextRemap();
+void DirContextDelChecked(CDirContext *dirc,uint8_t restore,const CDiagnosticCaller *caller=nullptr);
 CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
                                   bool *bad_drive,uint64_t *error=nullptr,

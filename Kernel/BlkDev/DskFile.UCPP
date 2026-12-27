@@ -475,7 +475,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
         }
         DrvUnlockCpp(dv,false);
       } while (parents && !found);
-      DirContextDelCpp(dirc,true);
+      DirContextDelChecked(dirc,true,caller);
       if (bad_drive) error=0x767244;
       // A malformed chain must not fall through to an alias or parent.
       if (found || error) return data;
@@ -657,7 +657,7 @@ static uint64_t FileWrite2(const char *filename,const uint8_t *data,
       cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest,caller);
     Free(arc);
   }
-  DirContextDelCpp(dirc,!error);
+  DirContextDelChecked(dirc,!error,caller);
   Free(absname);
   return cluster;
 }
