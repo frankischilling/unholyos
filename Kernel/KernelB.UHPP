@@ -550,6 +550,9 @@ extern uint64_t mount_flags;
 CBlkDev *BlkDevLockTarget(CBlkDev *bd);
 bool BlkDevLockOwner(CBlkDev *bd);
 bool BlkDevUnlockOwner(CBlkDev *bd,bool rst);
+// The caller holds disk_lock_flags and releases it before any yield.
+bool BlkDevUnlockOwnerHeld(CBlkDev *bd,bool rst);
+bool DrvLockBoth(CDrv *dv,CBlkDev *target);
 bool DrvLockOwner(CDrv *dv);
 bool DrvUnlockOwner(CDrv *dv);
 extern "C" void DrvBlkDevDelCpp(CBlkDev *bd);
@@ -566,7 +569,7 @@ bool BlkDevShortImage(const CBlkDev &bd);
 int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *caller,
                        const char *boot_path=nullptr);
 void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller);
-bool BlkDevImageChain(const CBlkDev &bd,bool write=false,bool *initialized=nullptr);
+const CBlkDev *BlkDevImageChain(const CBlkDev &bd,bool write=false,bool *initialized=nullptr);
 bool BlkDevImageCanWrite(const CBlkDev *bd);
 bool BlkDevMediaPin(CBlkDev &bd);
 void BlkDevMediaUnpin(CBlkDev &bd);

@@ -8613,14 +8613,26 @@ disk copy and checks that the source disk image remains unchanged.
 sectors in the inner image and checks the data, both stream positions
 and all three timestamps. With a backing drive disabled, a cache hit
 still returns the data. A miss raises `Drv` and releases the drive locks.
-The last 18 checks select three cache settings and six starting lock
+Eighteen checks select three cache settings and six starting lock
 states. With no locks held, a read yields four times on a miss, three
 times on an outer hit and twice on an inner hit. With every drive
 already locked, both operations keep the locks and never yield.
 
+Another task takes the shared controller during the first yield. The
+reader still owns all three drives. The observer must see the reader
+release the RAM drive, the outer image and finally the inner image.
+It then releases the controller through the outer image. The six
+checks cover the order, the four yields, the bytes and both owners.
+
+`make test-disk-cache` also runs `test-disk-forwarding`. The host links
+the guest objects for `DskBlkDev` and `DskCFile` against private records.
+It checks every depth through 26 device slots, an image that refers to
+itself, a cyclic IDE pair and a partner on another channel. These
+malformed records never reach a mounted drive.
+
 ```text
 Nested RedSea 7F
-Image transfers 3FFFFFFFFFF DONE
+Image transfers FFFFFFFFFFFF DONE
 RedSea free list 7F
 FAT32 image 7F
 FAT32 image reboot 7

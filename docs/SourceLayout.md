@@ -8343,7 +8343,14 @@ IRQ0 updates `cnts.timer` in either system. The check then allows one
 reload and the latch correction in `Kernel/KMisc.HC::SysTimerRead`.
 
 `BlkDevImageChain` checks all the extents and collects initialization
-flags in one walk. The device count bounds the walk even for a cycle.
+flags in one walk. It returns the physical device so `BlkDevLockTarget`
+only needs to follow any remaining IDE channel links. The device count
+bounds each walk even for a cycle. `DrvLockBoth` acquires the controller
+first and retains it while waiting for a busy drive. `DrvUnlock` gives
+up the controller and yields before releasing the drive. A task that
+already gave up the controller on a deeper call only yields for its
+own drive. Neither yield holds `disk_lock_flags`.
+
 Checking lock forwarding uses the drive geometry with the disable bit
 masked out. A cache miss that reaches `Clus2Blk` on a disabled drive
 raises `Drv`. A hit higher in the chain still returns the cached data.

@@ -119,9 +119,9 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
   return true;
 }
 
-// Every image edge must describe a complete contiguous extent on its
-// immediate parent. Validate before following either the I/O or lock chain.
-bool BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
+// Each image must cover a contiguous extent on its immediate parent.
+// Return the physical device reached by the validated forwarding links.
+const CBlkDev *BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
 {
   auto flags=device.flags;
   size_t depth=0;
@@ -132,7 +132,7 @@ bool BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
         bd->max_blk<bd->drv_offset || !bd->file_dsk ||
         (write && (bd->type!=BDT_ISO_FILE_WRITE ||
                    (bd->flags&(BDF_READ_ONLY|BDF_REMOVABLE)))))
-      return false;
+      return nullptr;
     // All parents occupy registered slots. A cycle necessarily reaches
     // the depth bound, so walking the chain needs no second list.
     depth++;
@@ -142,19 +142,20 @@ bool BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
         bool(f.flags&FF_WRITE)!=(bd->type==BDT_ISO_FILE_WRITE) ||
         bd->max_blk!=f.de.size/int64_t(BLK_SIZE)-1 || !FImageByteRange(f,0,0,physical) ||
         bd->lock_fwding!=f.dv->bd)
-      return false;
+      return nullptr;
     bd=f.dv->bd;
     flags&=bd->flags;
   }
   if (initialized) *initialized=flags&BDF_INITIALIZED;
-  if (depth && !BlkDevRegistered(bd))
-    return false;
+  // FImageByteRange has checked the slot and signature of every parent.
   if (bd->type==BDT_ATAPI)
-    return !write && (!depth || BlkDevMediaPinned(*bd));
-  return (bd->type==BDT_RAM || bd->type==BDT_ATA) &&
-         !(depth && (bd->flags&BDF_REMOVABLE)) &&
-         (!write || !(bd->flags&(BDF_READ_ONLY|BDF_REMOVABLE))) &&
-         (bd->type!=BDT_RAM || bd->RAM_dsk);
+    return !write && (!depth || BlkDevMediaPinned(*bd)) ? bd : nullptr;
+  if ((bd->type!=BDT_RAM && bd->type!=BDT_ATA) ||
+      (depth && (bd->flags&BDF_REMOVABLE)) ||
+      (write && (bd->flags&(BDF_READ_ONLY|BDF_REMOVABLE))) ||
+      (bd->type==BDT_RAM && !bd->RAM_dsk))
+    return nullptr;
+  return bd;
 }
 
 bool BlkDevImageCanWrite(const CBlkDev *bd)
