@@ -53,6 +53,7 @@ MediaDefaults
 PhotoDefaults
 ScaleIndentAllocationProbe
 TreeErrorProbe
+DirectoryCallers
 PartitionDeclProbe
 DskChkDeclProbe
 ADskDeclProbe

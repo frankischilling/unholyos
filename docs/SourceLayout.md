@@ -3148,8 +3148,11 @@ After the callback they pass the result through `GrPrint` or `GrVPrint`
 with `"%s"`, as in Terry A. Davis's `Adam/Gr/GrPrimatives.HC`.
 `GrTextBox3` and `GrTextDiamond3` also use `GrPrint`. This preserves the
 input if the first glyph overwrites the text on the destination bitmap.
-`StrPrintBuf` copies a plain `%s` without scanning flags. It still uses
-the same allocator and buffer growth rules.
+For plain `%s`, `%d` and `%u`, `StrPrintBuf` can skip the flag parser.
+Like `Kernel/StrPrint.HC`, it negates the magnitude in unsigned arithmetic
+so `I64_MIN` prints all 19 digits after the sign. It emits the decimal
+digits one at a time to preserve buffer growth and the prefix left in
+a short destination. A field with flags still uses `PrintFlags`.
 
 `PressAKey` in `Kernel/StrB.UCPP` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.
@@ -4821,8 +4824,13 @@ including negative lengths for some malformed records. `SpriteSize`,
 `SpriteTypeMask` and `SpriteSelAll` mask off the selection bit while
 advancing. Selection leaves the end marker untouched. The walkers stop
 on a nonpositive step, and the mask reports bit 30 for an invalid type.
-DolDoc keeps the length-checked path with the packed header sizes in
-`Gr.UHPP` when reading a bounded attachment.
+For the three text types, `SpriteNew.UCPP` counts the terminating byte,
+as `SpriteElemSize` does in `Adam/Gr/SpriteNew.HC`. The standalone walker
+uses the live base sizes. DolDoc uses the packed header sizes in `Gr.UHPP`
+and stops the scan at the attachment boundary. A missing terminator makes
+the bounded step fail. [SpriteBounds.cpp](../Linux/Fixtures/SpriteBounds.cpp)
+checks every starting position in a page against an inaccessible next
+page, with and without the selection bit.
 
 `Kernel/KernelA.UHPP` and
 `Compiler/AdamRecords.UCPP` expose the two signed 32-bit fields of
@@ -6159,10 +6167,17 @@ fragmented stream growth, and reclamation across cold boots. Like
 context even when a mask remains. `TreeErrorProbe.HC` checks the copy
 count and bytes with a wildcard destination, restoration to the nearest
 existing parent after deleting the current directory, and retention of a
-resident file's cached bytes after its directory is deleted. The latter two
-checks also pass on the baseline. Stock TempleOS prints a missing-directory
-error while restoring the deleted current directory; UnholyOS silently
-restores the surviving parent. Other error paths remain partial.
+resident file's cached bytes after its directory is deleted. Both systems
+report the missing component when `DirContextDel` tries to restore the
+deleted directory.
+
+[DirectoryCallers.HC](../Linux/Fixtures/DirectoryCallers.HC) runs the
+same operations on RedSea and FAT32 RAM disks. It checks all four names
+and the text of each `PrintErr` message. A failed `FOpen` first reports
+the deletion attempt, then the open. If the directory disappears before
+`FClose`, the caller can catch `File`, recreate it and close the same
+handle. `DocLinkChk` also changes directories, so a bad document path
+must identify the link checker.
 
 `Touch` lists the attributes of matching files by default. In edit mode it
 applies the requested file flags and writes either the supplied timestamp or
@@ -7944,12 +7959,11 @@ values belonging to freed directory entries; callers must not dereference
 them. `DskFind.UCPP` exposes `FilesFind2` for the current directory and
 `DskDirB.UCPP` emits the directory-creation diagnostic before dispatch.
 
-The native mount path still requires canonical drive letters, supported
-device types and validated partition geometry. Its slot locking is not
-the reference's task-owned lock protocol, and its writable filesystem
-guard deliberately rejects writes to read-only disks. The reference's
-removable-media initialization sequence remains partial. See [Rewrite audit](RewriteAudit.md)
-for the remaining failure and allocation-exhaustion paths.
+The mount path checks drive letters, device types and partition geometry.
+`DrvLock` and `BlkDevLock` track the owning task. A nested call by that
+task leaves the outer lock in place. `DskChg` refreshes removable media
+before selecting the root. See the [rewrite audit](RewriteAudit.md) for
+the write protection and device teardown checks.
 
 `DskStrB.UCPP` holds the drive and device locks from root-cluster selection
 through the last path component, following `Name2DirClus` and

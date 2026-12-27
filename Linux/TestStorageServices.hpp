@@ -3,9 +3,12 @@
 constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};
 constexpr std::string_view touch_exceptions[]{"ScanFlag"};
-constexpr CTextProbe tree_error_probe{
-    "tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
-    "Tree errors F DONE\n", {}, true};
+constexpr std::string_view directory_call_exceptions[]{"File","File"};
+constexpr CTextProbe tree_error_probes[]{
+    {"tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
+     "Tree errors F DONE\n", {}, true},
+    {"directory-callers", "/DirectoryCallers.HC", "", "Directory callers ", "DONE",
+     "Directory callers 7FF 7FF DONE\n", directory_call_exceptions, true}};
 constexpr std::string_view entry_link_exceptions[]{"OutMem","OutMem"};
 constexpr std::string_view link_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
@@ -123,4 +126,4 @@ constexpr CTextProbe storage_services_probes[]{
     {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
      "ScaleIndent allocation ", "ScaleIndent allocation ",
      "ScaleIndent allocation 1\n", {}, true, nullptr, true},
-    tree_error_probe};
+    tree_error_probes[0],tree_error_probes[1]};
