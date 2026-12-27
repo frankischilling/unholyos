@@ -38,6 +38,8 @@ static int TestStartupSpawn(char **argv)
     auto returned=boot.find("Original StartOS.HC returned");
     Check(returned!=boot.npos && boot.find("Local spawn FF DONE")<returned,
           "Adam did not finish its local spawn request during startup");
+    Check(boot.find("Spawn callers 7 0 DONE")<returned,
+          "The early task exception lost a caller before the source maps loaded");
     CheckStartupServer(vm);
     vm.Quit();
     std::cout<<"Adam queued its CPU 0 request and collected the task before server startup.\n";

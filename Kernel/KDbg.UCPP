@@ -151,6 +151,31 @@ uint8_t *Caller(const uintptr_t *frame,int64_t depth,const CTask &task)
   return Caller(reinterpret_cast<uintptr_t>(frame),depth,TaskStack(task));
 }
 
+extern "C" uint8_t job_que_return[] asm("JobQueHC.return");
+extern "C" uint8_t spawn_que_return[] asm("SpawnQueHC.return");
+extern "C" uint8_t spawn_return[] asm("SpawnHC.return");
+
+// KExcept.HC reads Caller(i+1) eight times. Walk the same frame chain
+// once. A task entry has both a C++ frame and a HolyC cleanup frame.
+// Skip only the return to the adapter, keeping both real call sites.
+void ExceptionCallers(CTask &task,const uintptr_t *frame,bool native)
+{
+  const auto stk=TaskStack(task);
+  auto addr=reinterpret_cast<uintptr_t>(frame);
+  size_t i=0;
+  while (i<TASK_EXCEPT_CALLERS && stk.HasFrame(addr)) {
+    auto *pc=reinterpret_cast<uint8_t *>(StackWord(addr+sizeof(uintptr_t)));
+    if (!native || (pc!=job_que_return && pc!=spawn_que_return && pc!=spawn_return))
+      task.except_callers[i++]=pc;
+    const auto prev=StackWord(addr);
+    if (prev<=addr)
+      break;
+    addr=prev;
+  }
+  while (i<TASK_EXCEPT_CALLERS)
+    task.except_callers[i++]=nullptr;
+}
+
 extern "C" uint8_t *CallerCpp(const uintptr_t *frame,int64_t depth)
 {
   return Caller(frame,depth,*CurrentTask());

@@ -103,9 +103,7 @@ static void PrepareException(int64_t tag, uint8_t no_log,
 {
   auto &task = *CurrentTask();
   task.except_ch = tag;
-  for (size_t i = 0;
-       i < sizeof(task.except_callers) / sizeof(*task.except_callers); i++)
-    task.except_callers[i] = Caller(frame, i, task);
+  ExceptionCallers(task,frame,native);
   task.except_rbp = reinterpret_cast<uintptr_t>(frame);
   task.catch_except=false;
   if (!no_log) {

@@ -580,9 +580,9 @@ extern "C" void TaskDel(CTask *task)
   Free(task);
 }
 
-static CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
-                    int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,
-                    bool holyc)
+CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
+             int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,
+             bool holyc)
 {
   if (target_cpu>=0)
     return SpawnQue(fp_start_addr,data,task_name,target_cpu,parent,stk_size,flags,holyc);
@@ -657,12 +657,6 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr,uint8_t *data,const char *nam
                            int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags)
 {
   return Spawn(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,false);
-}
-
-extern "C" CTask *SpawnGuest(uintptr_t fp_start_addr,uint8_t *data,const char *name,
-                             int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags)
-{
-  return Spawn(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,true);
 }
 
 // Kernel/KernelA.HH: CPUf_DYING_TASK_QUE is distinct from CPUf_RAN_A_TASK.

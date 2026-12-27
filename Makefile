@@ -627,7 +627,9 @@ $(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
 # Keep walkable frames for task switches, AutoComplete exceptions and image mount errors.
-$(BUILD)/Kernel/Job.o $(BUILD)/Kernel/MultiProc.o $(BUILD)/Adam/AutoComplete/ACInit.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+$(BUILD)/Kernel/Job.o $(BUILD)/Adam/AutoComplete/ACInit.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+# Spawn must leave its return PC in SpawnQue's frame in both kernels.
+$(BUILD)/Kernel/KTask.o $(BUILD)/Kernel/MultiProc.o $(BUILD)/Linux/KernelTest/Kernel/MultiProc.o \
 $(BUILD)/Kernel/BlkDev/DskAddDev.o $(BUILD)/Linux/KernelTest/Kernel/BlkDev/DskAddDev.o \
 $(BUILD)/Adam/ABlkDev/Mount.o $(BUILD)/Kernel/BlkDev/DskBlkDev.o: private KERNEL_CXXFLAGS += \
 	-fno-omit-frame-pointer -fno-optimize-sibling-calls

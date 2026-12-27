@@ -2082,6 +2082,27 @@ The HolyC entry points check the target CPU before allocating a queued
 job. An invalid target raises `MultCore`. An empty Adam heap raises
 `OutMem`, and a failed name copy leaves the 128-byte job allocated.
 Native callers can release the partial request and return null.
+
+`Kernel/KExcept.HC::throw` saves the callers in the task. On an
+invalid CPU request, the order is `JobQue`, `SpawnQue`, `Spawn`, then
+the HolyC caller. Direct calls to `JobQue` or `SpawnQue` start with
+shorter chains. `ExceptionCallers` walks the stack once and skips the
+three possible returns to the assembly adapters for a native exception.
+It keeps the return PCs in the translated functions. The public `Caller`
+entry still walks the physical stack.
+
+`HC_TASK_ARGS` passes the HolyC flag after the original seven or eight
+arguments. `Kernel.ld` gives each C++ body an end address so `FunSegFind`
+and `%p` can identify it before the source maps load. `JobQue` keeps the
+return from `MultCore` separate from `OutMem`. Sharing that instruction
+put the first address on the allocation failure or in an inline header.
+
+`SpawnCallers.HC` checks the three chains on the startup DVD before the
+maps load. The VMware comparison loads the kernel map as in `MakeHome.HC`
+and checks the source files and line links on both systems.
+`make test-native-source-map` opens each recorded address with `Ed` and
+checks the exception site, the call to `JobQue` and the call to `SpawnQue`.
+
 `Kernel/KTask.UCPP::Spawn` follows `Kernel/KTask.HC` for direct HolyC
 calls. It copies all 32 bytes of a supplied name into `task_name`.
 The window title ends at the first zero or the end of the field.

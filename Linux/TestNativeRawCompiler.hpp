@@ -8,6 +8,7 @@ static int TestNativeRawCompiler(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeRawCompilerProbe.HC","NativeRawCompilerProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeRawExecution.HC","NativeRawExecution.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeRawKernelProbe.HC","NativeRawKernelProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/SpawnCallers.HC","SpawnCallers.HC");
     for (unsigned generation=0;generation<2;generation++) {
       const auto capture=dir/(generation?"second":"first");
       fs::create_directories(capture);
@@ -49,6 +50,8 @@ static int TestNativeRawCompiler(char **argv)
         test.cmd(R"("Installed packer %d DONE\n",RawBytesMatch("B:/RawPacker.BIN","T:/Compiler/Native/NativeKernelImage.BIN");)");
         done("Installed packer 1 DONE");
       }
+      test.cmd(R"(DocClear(,1);ExeFile2("::/SpawnCallers.HC");)");
+      done("Spawn callers 7 0 DONE");
       test.cmd(R"(DocClear(,1);ExeFile2("::/NativeRawExecution.HC");)");
       done("Raw compiler result 285 DONE");
       test.cmd(R"("Raw copy %d DONE\n",Copy("T:/NativeRawExecution.HC","B:/RAW.HC");)");

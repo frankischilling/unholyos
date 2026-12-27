@@ -8,8 +8,8 @@ char_bmp_alpha	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16]
 char_bmp_alpha_numeric	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16],
 gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
-Spawn	Kernel/KTask.UCPP	static CTask *Spawn(
-JobQue	Kernel/MultiProc.UCPP	static CJob *JobQue(
+Spawn	Kernel/KTask.UCPP	CTask *Spawn(
+JobQue	Kernel/MultiProc.UCPP	CJob *JobQue(
 SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
 JobsHndlr	Kernel/Job.UCPP	static int64_t JobsHndlr(
 TaskExe	Kernel/Job.UCPP	static CJob *TaskExe(

@@ -14,7 +14,8 @@ extern "C" decltype(Mat4x4RotZCpp) MeshMat4x4RotZ;
 extern "C" int64_t *MeshMat4x4Scale(int64_t *m, uint64_t scale);
 extern "C" decltype(CtrlInsideCpp) MeshCtrlInside;
 extern "C" decltype(FramePtrCpp) MeshFramePtr;
-extern "C" decltype(JobQueCpp) MeshJobQue;
+extern "C" CJob *MeshJobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,
+    int64_t flags,int64_t job_code,const char *aux_str,int64_t aux1,int64_t aux2);
 extern "C" decltype(TaskDerivedValsUpdateCpp) MeshTaskDerivedValsUpdate;
 extern "C" decltype(GridInitCpp) MeshGridInit;
 extern "C" decltype(_YIELD) MeshYield;

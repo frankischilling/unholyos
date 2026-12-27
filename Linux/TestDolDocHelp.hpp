@@ -1506,11 +1506,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");
   test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.UCPP,SpawnQueCpp");)");
-  test.wait_text("CTask *SpawnQueCpp(");
+  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.UCPP,SpawnQue(");)");
+  test.wait_text("CTask *SpawnQue(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.asm,JobQueHC:2");)");
-  test.wait_text("HOLYC_CPP JobQueHC,JobQueCpp,8");
+  test.wait_text("HOLYC_CPP JobQueHC,JobQue,8");
   test.key("shift-esc");
   verify_source("MN:CAlloc","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
   for (const char *name:{"SysBadFree","SysBadMAlloc","MemPagTaskAlloc","MemPagTaskFree"})

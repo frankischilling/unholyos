@@ -101,10 +101,10 @@ HOLYC_CPP MPHaltHC,MPHalt,0
 HOLYC_CPP MPAPICInitHC,MPAPICInit,0
 
 GLOBAL CoreAPSethTaskHC,JobQueHC,SpawnQueHC,CoreAPSethInitHC,Core0StartMPHC
-EXTERN CoreAPSethTaskCpp,JobQueCpp,SpawnQueCpp,CoreAPSethInitCpp,Core0StartMP
+EXTERN CoreAPSethTaskCpp,JobQue,SpawnQue,CoreAPSethInitCpp,Core0StartMP
 HOLYC_CPP CoreAPSethTaskHC,CoreAPSethTaskCpp,0
-HOLYC_CPP JobQueHC,JobQueCpp,8
-HOLYC_CPP SpawnQueHC,SpawnQueCpp,7
+HOLYC_CPP JobQueHC,JobQue,8,0,HC_TASK_ARGS
+HOLYC_CPP SpawnQueHC,SpawnQue,7,0,HC_TASK_ARGS
 HOLYC_CPP CoreAPSethInitHC,CoreAPSethInitCpp,0
 HOLYC_CPP Core0StartMPHC,Core0StartMP,0
 HOLYC_CPP Core0InitHC,Core0Init,0

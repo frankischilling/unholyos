@@ -267,10 +267,24 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
           ReadLE(bootable,info+4,2)==(stage.size+DVD_BLK_SIZE-1)/DVD_BLK_SIZE &&
           !ReadLE(bootable,info+6,2),"El Torito loader points at the wrong extent");
     const auto original=FileRead(media);
-    Check(original.size()>=loader+DVD_BLK_SIZE &&
-          std::equal(bootable.begin()+loader,bootable.begin()+info,original.begin()+loader) &&
-          std::equal(bootable.begin()+info+8,load_end,original.begin()+info+8),
-          "Guest DVD loader code or padding differs from the boot DVD");
+    Check(original.size()>=loader+DVD_BLK_SIZE && BootDVDPatch(original.data()+loader).original,
+          "Missing source DVD loader");
+    Bytes expected(original.begin()+loader,original.begin()+loader+DVD_BLK_SIZE);
+    // DskISORedSea.HC can request an extra sector for a shifted kernel.
+    // DskISO9660.HC starts at a sector boundary and may fit BootDVD.HC
+    // even when the source required the extended final read.
+    const auto sectors=(stage.size+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
+    if (sectors<=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE) {
+      WriteLE(expected,CBootDVDPatch::jump,CBootDVDPatch::main,2);
+      std::fill(expected.begin()+CBootDVDPatch::end,expected.end(),0);
+    } else
+      Check(ReadLE(expected,CBootDVDPatch::jump,2)==CBootDVDPatch::large,
+            "Missing extended source DVD loader");
+    WriteLE(expected,layout.extent,stage.lba,4);
+    WriteLE(expected,layout.extent+4,sectors,2);
+    WriteLE(expected,layout.extent+6,0,2);
+    Check(std::equal(bootable.begin()+loader,load_end,expected.begin()),
+          "Guest DVD loader code or padding differs from its expected extent");
 
     test.enter_setup(R"(U8 *od_read_src=FileRead("T:/ISO9660ReadProbe.HC");)");
     test.cmd(R"("ODSOURCE %d\n",od_read_src && *od_read_src;)");

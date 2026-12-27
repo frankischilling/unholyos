@@ -5,8 +5,9 @@
 INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
 STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso StartupPanic.iso)
 STARTOS_SPAWN_ISO := $(BUILD)/StartupSpawn.iso
-$(STARTOS_SPAWN_ISO): private STARTOS_INCLUDE := Linux/Fixtures/SpawnLocalQueue.HC
-$(STARTOS_SPAWN_ISO): Linux/Fixtures/StartupSpawn.HC Linux/Fixtures/SpawnLocalQueue.HC
+STARTOS_SPAWN_FILES := Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/SpawnCallers.HC
+$(STARTOS_SPAWN_ISO): private STARTOS_INCLUDE := $(STARTOS_SPAWN_FILES)
+$(STARTOS_SPAWN_ISO): Linux/Fixtures/StartupSpawn.HC $(STARTOS_SPAWN_FILES)
 $(INVALID_STARTUP_ISO): Linux/Fixtures/InvalidStartupGlobal.HC
 $(STARTOS_EXCEPT_ISOS): $(BUILD)/%.iso: Linux/Fixtures/%.HC
 $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(STARTOS_SPAWN_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
