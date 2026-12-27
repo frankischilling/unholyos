@@ -1641,7 +1641,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--supplemental-hd-compile")) {
-      VerifySupplementalHDCompile(test);
+      VerifySupplementalHDCompile(test,media);
       vm.Quit();
       return 0;
     }

@@ -8440,6 +8440,14 @@ The probe then assembles a forward global branch with both `CmpBuf`
 and `ExePutS`. It checks the two different caller lists and the
 seven output bytes, including the jump over a single `NOP`.
 
+The same probe checks duplicate locals, class members, arguments and
+the implicit `argc` on a variadic function. It feeds both `CmpBuf` and
+`ExePutS` an assertion, a malformed `#exe` and a nine-byte character
+constant. It also tests an identifier of exactly `STR_LEN` bytes. The
+last call goes through two HolyC functions to an undefined external.
+The document records all four names and links to `PCRef+0x0010`.
+Both guests report `Parser callers 7FFF DONE`.
+
 The same target runs [LabelCallerProbe.HC](../Linux/Fixtures/LabelCallerProbe.HC).
 It calls `COCDel` from HolyC, compiles functions with `CmpBuf` and runs
 an interactive function with `ExePutS`. The saved document must contain

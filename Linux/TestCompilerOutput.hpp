@@ -1879,7 +1879,7 @@ constexpr CTextProbe assert_warning_probes[]{
 static void CheckAssertWarning(std::string_view serial)
 {
   constexpr std::string_view warning =
-      ". . . . WARNING: Assert Failed \"I64\" T:/AssertWarningProbe.HC,4 "
+      "&LexWarn &Lex &ExePutS &ExeFile WARNING: Assert Failed \"I64\" T:/AssertWarningProbe.HC,4 "
       "I64 AssertWarningValue(I64 value)\n";
   CheckProgramOutput(serial, "/AssertWarningProbe.HC",
                      std::string(warning) + std::string(assert_warning_output),
@@ -1899,8 +1899,9 @@ static void CheckAssertWarning(std::string_view serial)
   Check(end != std::string_view::npos,
         "Missing assert warning module execution");
   const auto compiled=DiagnosticText(serial.substr(begin,end-begin));
+  // The startup image has no private names for CmpJoin and CmpBuf.
   const std::regex expected(
-      R"(\. \. \. \. WARNING: Assert Failed "I64" T:/AssertWarningProbe\.HC,4 )"
+      R"(&LexWarn &Lex \. \. WARNING: Assert Failed "I64" T:/AssertWarningProbe\.HC,4 )"
       R"(I64 AssertWarningValue\(I64 value\)\nErrs:0 Warns:1 Code:[0-9A-F]+ Size:[0-9A-F]+\n)");
   Check(std::regex_match(compiled.begin(), compiled.end(), expected),
         "Assert warning AOT diagnostic or warning count differs");

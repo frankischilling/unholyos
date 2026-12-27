@@ -509,7 +509,7 @@ static CBinFile *AOTBinMake(CAOTABI &res)
 }
 
 extern "C" void CmpJoinBodyHC();
-extern "C" void CmpJoinHC(),CmpBufHC(),AOTGlblsResolveHC();
+extern "C" void CmpJoinHC(),CmpBufHC(),AOTGlblsResolveHC(),LexHC();
 
 // The HolyC adapter gives the whole parse one exception frame. Assembly
 // callers keep their own frame and can inspect an unfinished block.
@@ -517,7 +517,7 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags,const CCmpCaller &call
 {
   auto &res=*reinterpret_cast<CAOTABI *>(cc.aot);
   if (flags&CMPF_LEX_FIRST)
-    LexCpp(cc);
+    LexLinked(cc,{LexHC,&caller});
   if (!(flags&CMPF_ONE_ASM_INS))
     flags|=CMPF_PRS_SEMICOLON;
   // Inline assembly shares its function's goto labels. Parsing a separate
@@ -949,7 +949,8 @@ extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,const CExeContext *context);
+                                 bool lex_first,const CExeContext *context,
+                                 const CCmpCaller *parent=nullptr);
 
 static void ExeQueue(CTask &task,CCmpCtrl &cc,const CLexHashTableContext *htc)
 {
@@ -980,7 +981,7 @@ static CCmpCtrl *ExeStart(const char *src,const char *filename,int64_t flags,
 }
 
 static CExeResult ExeBuffer(CCmpCtrl *cc,const CLexHashTableContext *htc,
-                             const CExeContext *context)
+                             const CExeContext *context,const CCmpCaller *parent=nullptr)
 {
   if (!cc)
     return {};
@@ -988,7 +989,7 @@ static CExeResult ExeBuffer(CCmpCtrl *cc,const CLexHashTableContext *htc,
   if (context && context->retained_code)
     cc->opts|=OPTF_WARN_PAREN|OPTF_WARN_DUP_TYPES;
   CExeResult result{};
-  result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
+  result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context,parent);
   result.threw=!result.okay;
   QueRem(*cc);
   result.parse_error=cc->error_cnt!=0;
@@ -1029,6 +1030,8 @@ CExeResult ExeIncludeRetained(char *source,const char *filename,bool compressed,
   return ExeBuffer(cc,nullptr,&context);
 }
 
+extern "C" void ExeFileHC();
+
 CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
 {
   auto *path = ExtDftCpp(name, "HC.Z");
@@ -1040,8 +1043,9 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
   if (!source)
     return {};
   CExeContext context{nullptr,glbl_alias};
+  const CCmpCaller file{ExeFileHC};
   auto result=ExeBuffer(ExeStart(source,name,flags|CCF_DONT_FREE_BUF,glbl_alias),
-                        nullptr,&context);
+                        nullptr,&context,&file);
   Free(source);
   return result;
 }
@@ -1050,9 +1054,18 @@ extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *fil
 extern "C" void ExePutSBodyHC();
 extern "C" void ExeCmdLineHC();
 
-extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeContext *context)
+extern "C" void ExePutSHC(),ExePutS2HC();
+
+struct CExeBody
 {
-  LexCpp(cc);
+  const CExeContext *context;
+  const CCmpCaller &caller;
+};
+
+extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeBody &body)
+{
+  LexLinked(cc,{LexHC,&body.caller});
+  auto *context=body.context;
   if (context && (context->retained_code || context->glbl_alias))
     return ExeCmdLineRetainedCpp(&cc,context,LexStmtRetained);
   return ExeCmdLineRetainedCpp(&cc,nullptr,nullptr);
@@ -1065,7 +1078,8 @@ extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,const CExeContext *context)
+                                 bool lex_first,const CExeContext *context,
+                                 const CCmpCaller *parent)
 {
   auto &task=*CurrentTask();
   // A HolyC throw skips the command loop's C++ title guard.
@@ -1076,9 +1090,11 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
   auto *saved=cc.coc.coc_next;
   result=0;
   auto arg=reinterpret_cast<uintptr_t>(&cc);
+  const CCmpCaller caller{ExePutSHC,parent};
+  const CExeBody body{context,caller};
   bool okay=lex_first ?
       CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),arg,
-                       reinterpret_cast<uintptr_t>(context),&result) :
+                       reinterpret_cast<uintptr_t>(&body),&result) :
       CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(ExeCmdLineHC),arg,&result);
   if (exception)
     *exception=okay?0:task.except_ch;
@@ -1092,17 +1108,19 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
 }
 
 static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
-                         const CLexHashTableContext *htc,bool propagate)
+                         const CLexHashTableContext *htc,bool propagate,const CCmpCaller &caller)
 {
   auto *task=CurrentTask();
   auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
   ExeQueue(*task,*cc,htc);
   auto *outer=cc->htc.next;
   uint64_t result=0;
+  const CExeBody body{nullptr,caller};
   if (propagate)
-    result=ExePutSBodyCpp(*cc,nullptr);
+    result=ExePutSBodyCpp(*cc,body);
   else if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
-                              reinterpret_cast<uintptr_t>(cc),0,&result)) {
+                              reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&body),
+                              &result)) {
     bool caught=ExePutSCatches(task->except_ch);
     if (!caught && cc->htc.next==outer)
       RethrowHolyC();
@@ -1128,25 +1146,26 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
 extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
                               const CLexHashTableContext *htc)
 {
-  return ExeSource(src,filename,flags,htc,false);
+  return ExeSource(src,filename,flags,htc,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static int64_t ExeFormat(const char *fmt,int64_t argc,const uint64_t *argv,bool propagate)
+static int64_t ExeFormat(const char *fmt,int64_t argc,const uint64_t *argv,bool propagate,
+                         const CCmpCaller &caller)
 {
   auto *buf=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!buf)
     RaiseHolyC(0x6D654D74754FULL);
-  auto res=ExeSource(buf,nullptr,0,nullptr,propagate);
+  auto res=ExeSource(buf,nullptr,0,nullptr,propagate,{propagate?ExePutS2HC:ExePutSHC,&caller});
   Free(buf);
   return res;
 }
 
 extern "C" int64_t ExePrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  return ExeFormat(fmt,argc,argv,false);
+  return ExeFormat(fmt,argc,argv,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static int64_t ExeInclude(const char *name,int64_t flags,bool propagate)
+static int64_t ExeInclude(const char *name,int64_t flags,bool propagate,const CCmpCaller &caller)
 {
   auto *path=ExtDftCpp(name,"HC.Z");
   if (!path)
@@ -1155,7 +1174,7 @@ static int64_t ExeInclude(const char *name,int64_t flags,bool propagate)
   auto *buf=MStrPrintCpp("#include \"%s\";",1,&arg);
   if (!buf)
     RaiseHolyC(0x6D654D74754FULL);
-  auto res=ExeSource(buf,name,flags,nullptr,propagate);
+  auto res=ExeSource(buf,name,flags,nullptr,propagate,{propagate?ExePutS2HC:ExePutSHC,&caller});
   Free(buf);
   Free(path);
   return res;
@@ -1163,7 +1182,7 @@ static int64_t ExeInclude(const char *name,int64_t flags,bool propagate)
 
 extern "C" int64_t ExeFileCpp(const char *name,int64_t flags)
 {
-  return ExeInclude(name,flags,false);
+  return ExeInclude(name,flags,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t RunFileCpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)
@@ -1174,17 +1193,17 @@ extern "C" int64_t RunFileCpp(const char *name,int64_t flags,int64_t argc,const 
 
 extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags)
 {
-  return ExeSource(src,filename,flags,nullptr,true);
+  return ExeSource(src,filename,flags,nullptr,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t ExePrint2Cpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  return ExeFormat(fmt,argc,argv,true);
+  return ExeFormat(fmt,argc,argv,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t ExeFile2Cpp(const char *name,int64_t flags)
 {
-  return ExeInclude(name,flags,true);
+  return ExeInclude(name,flags,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t RunFile2Cpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)

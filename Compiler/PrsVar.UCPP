@@ -383,7 +383,9 @@ static CMemberLst *PrsMember(int64_t reg)
   return static_cast<CMemberLst *>(PrsMemory(MemberLstNewCpp(reg)));
 }
 
-extern "C" void PrsDotDotDotCpp(CCmpCtrl &cc,CHashFun &f,int64_t reg)
+extern "C" void PrsDotDotDotHC(),MemberAddHC();
+
+static void PrsDotDotDotLinked(CCmpCtrl &cc,CHashFun &f,int64_t reg,const CCmpCaller &caller)
 {
   f.cls.flags|=FF_DOT_DOT_DOT;
   LexCpp(cc);
@@ -400,10 +402,15 @@ extern "C" void PrsDotDotDotCpp(CCmpCtrl &cc,CHashFun &f,int64_t reg)
     m->offset=f.cls.size;
     m->size=8;
     f.cls.size+=8;
-    MemberAddCpp(&cc,m,&f.cls,PRS1B_FUN_ARG);
+    MemberAddLinked(&cc,m,&f.cls,PRS1B_FUN_ARG,{MemberAddHC,&caller});
   }
   if (cc.token==')')
     LexCpp(cc);
+}
+
+extern "C" void PrsDotDotDotCpp(CCmpCtrl &cc,CHashFun &f,int64_t reg)
+{
+  PrsDotDotDotLinked(cc,f,reg,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static int64_t PrsRegister(CCmpCtrl &cc,bool save)
@@ -522,7 +529,7 @@ static void PrsClassMeta(CCmpCtrl &cc,CMemberLst &m)
   }
 }
 
-extern "C" void PrsVarLstHC(),MemberAddHC();
+extern "C" void PrsVarLstHC();
 
 void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
                      const CCmpCaller &caller)
@@ -560,7 +567,7 @@ void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
     }
     auto reg=PrsRegister(cc,false);
     if (cc.token==TK_ELLIPSIS && uint8_t(mode>>8)==PRS1B_FUN_ARG) {
-      PrsDotDotDotCpp(cc,reinterpret_cast<CHashFun &>(c),reg);
+      PrsDotDotDotLinked(cc,reinterpret_cast<CHashFun &>(c),reg,{PrsDotDotDotHC,&caller});
       break;
     }
     auto *hash=cc.token==TK_IDENT?cc.hash_entry:nullptr;

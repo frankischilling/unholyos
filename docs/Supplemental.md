@@ -295,6 +295,20 @@ behavior; they do not establish execution compatibility for every supplemental
 application.
 
 `make test-supplemental-hd-compile` runs the original
+`Sup1HDAudio/HDInstall.HC` in a guest without an HD Audio controller.
+It checks all semaphore numbers and the cache line size. Both Adam and
+the caller change to the installer directory. Adam loads `Mem2Meg.HC`
+and `HDAudio.HC`, and the caller defines `HDAudioScan`. The test checks
+the three source links, the empty scan and both restored directories.
+
+The stock comparison uses `--supplemental-hd-compile-reference`. With
+`UNHOLYOS_SUPPLEMENTAL_MEDIA` set, it mounts the first supplemental
+disc and copies the original files to a RAM disk. Without the images,
+it transfers the same sources from `Home/Supplemental`. Stock Adam
+loads the split waveform library with the class from `MakeSnd.HC`.
+UnholyOS reads the installed files directly from its boot DVD.
+
+The test checks twelve steps of the configuration graph, then runs
 `Sup1HDAudio/HDCfg.HC::HDCfgSave` with an empty graph and a temporary
 Home on the RAM disk. It reopens `HDAudioCfg.HC.Z` and reads the link
 from the saved document. The tag still names
@@ -303,6 +317,16 @@ boot drive, `DocLinkPathsModule` looks for the installed source under
 `::/Home/Supplemental/Sup1HDAudio`. The test reads the destination
 and checks the link with `DocLinkChk`. The stock DVD keeps the same tag
 without the installed destination. This check needs no audio hardware.
+
+The example check loads `BeatFreq`, `Chords`, `Echo`, `Guitar`,
+`PolyPhonic`, `SndScope` and `Synth` without starting playback.
+`PolyPhonic` and `SndScope` use their own `#if __CMD_LINE__` guards.
+The others use `CCF_JUST_LOAD`. The test supplies `PmtF64` as a
+task-local name for `GetF64` while loading `BeatFreq` and removes it
+afterward. In `Record.HC`, line 54 redeclares the `filename` argument
+from line 51. Both compilers report a duplicate member at `=` with
+the callers `&LexExcept MemberAdd PrsVarLst PrsStmt`. The test checks
+that diagnostic and its source link. Recording remains untested.
 
 `make -j6 test-supplemental-synth` exercises Terry A. Davis's original
 `Sup1HDAudio/Examples/Synth.HC`. The example reads `msx` and `msy`.

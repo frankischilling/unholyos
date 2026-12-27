@@ -46,8 +46,29 @@ static void CheckDirectCallers(std::string_view doc)
   constexpr auto near="could use I8 displacement at line:0004 PC_NEXT PC_NEXT"sv;
   CheckCompilerDiagnostic(doc,"&AsmResolve AOTGlblsResolve CmpJoin &CmpBuf",near);
   CheckCompilerDiagnostic(doc,"&AsmResolve AOTGlblsResolve CmpJoin PrsStmt",near);
+
+  CheckCompilerDiagnostic(doc,"&LexExcept MemberAdd PrsVarLst PrsStmt",
+                          "Duplicate member at \"=\" ",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept MemberAdd PrsDotDotDot PrsVarLst",
+                          "Duplicate member at \")\" ",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept MemberAdd PrsVarLst PrsClass",
+                          "Duplicate member at \";\" ",true);
+  CheckCompilerDiagnostic(doc,"&LexWarn &Lex CmpJoin &CmpBuf","Assert Failed \"I64i\" ");
+  CheckCompilerDiagnostic(doc,"&LexExcept MemberAdd PrsVarLst PrsFunJoin",
+                          "Duplicate member at \")\" ",true);
+  constexpr auto brace="Missing '}' at \"INT:1\" "sv;
+  constexpr auto chars="Char const limited to 8 chars at \"T:0\" "sv;
+  CheckCompilerDiagnostic(doc,"&LexExcept PrsStreamBlk &Lex CmpJoin",brace,true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &Lex CmpJoin &CmpBuf",chars,true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &Lex CmpJoin &CmpBuf",
+                          "Ident limited to STR_LEN chars at \"T:0\" ",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept PrsStreamBlk &Lex &ExePutS",brace,true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &Lex &ExePutS &PCDeclarations",chars,true);
+  CheckCompilerDiagnostic(doc,"&LexWarn &Lex &ExePutS &PCDeclarations","Assert Failed \"I64\" ");
+  CheckCompilerDiagnostic(doc,"UndefinedExtern &PCRef &PCPair &PCDeclarations",
+                          "Undefined Extern\nat $LK,\"&PCRef+0x0010\",A=\"AD:0x",true);
   Check(doc.find("WARNING:")==doc.npos && doc.find("ERROR:")==doc.npos,
-        "Unexpected diagnostic after global label resolution");
+        "Unexpected parser or external diagnostic");
 }
 
 static void CheckLabelCallers(std::string_view doc)

@@ -201,7 +201,7 @@ extern "C" [[noreturn]] void LexExceptEntryCpp(CCmpCtrl &cc,const char *message)
 
 extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
 {
-  PrintErrCpp("Undefined Extern\nat %P\n", 1, &caller, nullptr);
+  CCmpCaller::Adapter(__builtin_frame_address(0)).Error("Undefined Extern\nat %P\n",1,&caller);
   RaiseHolyC(0x7478456665646E55); // UndefExt
 }
 

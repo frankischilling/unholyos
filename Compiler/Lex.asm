@@ -7,7 +7,7 @@ EXTERN LexFilePushCpp,LexFilePopCpp,LexDollarCpp,LexIncludeStrCpp,LexInStrCpp
 EXTERN LexDocNewCpp,LexDocLoadCpp,FileReadHC
 GLOBAL CmpCtrlNewHC,CmpCtrlDelHC,CmpCtrlSizeHC,LexHC,LexGetCharHC,LexFirstRemHC,LexAttachDocHC
 GLOBAL PrsKeyWordHC,LexSkipEolHC
-EXTERN CmpCtrlNewCpp,CmpCtrlDelCpp,CmpCtrlSizeCpp,LexCpp,_Z10LexGetCharR8CCmpCtrl,LexFirstRemCpp,LexAttachDocCpp
+EXTERN CmpCtrlNewCpp,CmpCtrlDelCpp,CmpCtrlSizeCpp,LexEntryCpp,_Z10LexGetCharR8CCmpCtrl,LexFirstRemCpp,LexAttachDocCpp
 EXTERN PrsKeyWordCpp,LexSkipEolCpp
 
 HOLYC_CPP LexFilePushHC,LexFilePushCpp,1
@@ -66,7 +66,7 @@ LexAttachDocHC:
 	RET	48
 
 HOLYC_CPP LexInStrHC,LexInStrCpp,4
-HOLYC_CPP LexHC,LexCpp,1
+HOLYC_CPP LexHC,LexEntryCpp,1
 HOLYC_CPP PrsKeyWordHC,PrsKeyWordCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

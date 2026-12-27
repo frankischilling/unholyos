@@ -366,7 +366,10 @@ declared types at call and data access sites. The AOT writer uses
 `IET_IMM_I64` for `import` and `_import` fixups. A forward JIT call
 reads the function address from its declaration, and the later
 definition updates that slot. `Compiler/CExcept.UCPP` and its assembly
-adapter implement the reference's `UndefinedExtern` path.
+adapter implement the reference's `UndefinedExtern` path. The assembly entry saves
+RBP and reads the original return address at `[RBP+8]`. `PrintErr` can then
+name the handler and the three HolyC callers while `%P` links to the instruction
+after the unresolved call. The exception remains `UndefExt`.
 
 For an unresolved source `extern` in the current hash table,
 `PrsFunJoin` keeps the original `CHashFun` through repeated declarations
@@ -9068,7 +9071,15 @@ as a fourth argument across the exception handler. The public
 a local record, `LexExcept` first reports `PrsExpression2 PrsExpression
 PrsVarLst`. When the handler finds entries left on the parser stack,
 the second error starts at `PrsExpression` and continues through
-`PrsVarLst PrsStmt`. Other native calls without caller information
+`PrsVarLst PrsStmt`.
+
+`MemberAdd` uses the same chain for a duplicate member as it does for
+a duplicate type. An implicit `argc` or `argv` passes through
+`PrsDotDotDot`. The last two names on a conflicting `argc` are therefore
+`PrsDotDotDot PrsVarLst`. A duplicate local instead ends in
+`PrsVarLst PrsStmt`. The first `Lex` in `CmpJoin` and `ExePutS` carries
+its caller through token limits, `#assert` and `#exe`. Direct HolyC
+calls keep their adapter frame. Native calls without a complete chain
 can still print dots.
 
 The indexed pass in `OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests

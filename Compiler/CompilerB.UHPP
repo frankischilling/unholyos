@@ -71,6 +71,8 @@ constexpr int PRS0_EXTERN=4,PRS0_TYPECAST=6,PRS1B_LOCAL_VAR=1,PRS1B_FUN_ARG=2,PR
 constexpr uint16_t FSG_FUN_FLAGS1=FF_INTERRUPT|FF_HASERRCODE|FF_ARGPOP|FF_NOARGPOP;
 
 extern "C" int64_t LexCpp(CCmpCtrl &cc);
+int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller);
+void PrsStreamBlkLinked(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" void LexPushCpp(CCmpCtrl &cc);
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
