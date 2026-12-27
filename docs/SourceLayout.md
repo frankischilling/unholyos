@@ -1426,6 +1426,17 @@ the unfinished function without issuing more label diagnostics. It
 checks each instruction's `ICF_CODE_FINAL` flag because `cc.pass` can
 still refer to the previous function.
 
+A failed call can leave the argument queues and their enclosing function
+on different levels of the parser stack. `PrsFunCall` keeps the outer
+frame linked while parsing arguments. `PrsFor` reuses its saved frame for
+the increment until the body parses. Both changes let `CmpBuf` release
+each unfinished queue once, including the case where `COCPush` copied a
+queue head just before the error. `PrsExpression` frees its own operator
+stack before reporting the second parse error. It leaves a caller's
+stack alone. [PrsAbortProbe.HC](../Linux/Fixtures/PrsAbortProbe.HC)
+checks the error count, compiler and exception stacks, and both heaps
+after eight failures in source and loaded code.
+
 [`AsmAbortProbe.HC`](../Linux/Fixtures/AsmAbortProbe.HC) checks the
 task's heap counters and active compiler after eight errors in
 `Compiler/Asm.HC` and `Compiler/AsmLib.HC` paths. These include a
@@ -5777,6 +5788,19 @@ maximum holds its length and the limit holds the offset into
 checks the bounds and operand count. The `KEX1` marker identifies
 kernels that can read these expressions. The offsets of `HDV1` and
 the configuration signature relative to the entry point stay fixed.
+
+`KHC1` before `KEX1` marks kernels that can call a compiled size
+expression. A minimum of `U32_MAX-1` selects this path. The length counts
+code and literal data. The offset points to the first instruction at a
+16-byte boundary in the target kernel. The guest image writer in
+`Compiler/Native/NativeKernelImageIO.UCPP` expands the caller's definitions
+and layout queries, then gives `Compiler/CMain.UCPP::CmpBufBinCpp` the
+expression and the declarations it needs. `CmpBuf` and `AOTBinMake` use
+the usual HolyC calling convention and relocation records. `SizeCode`
+resolves imports against the target kernel's exports before the packer
+moves them past any embedded drive. Absolute sites use the address of
+the code in that image. The compiler's own symbol addresses never go
+on the DVD.
 
 `Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
 `Mount2`. `KCfgImage` accepts A and B when the configuration includes

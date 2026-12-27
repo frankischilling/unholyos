@@ -127,6 +127,8 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeDistroProbe.HC","NativeDistroProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayouts.HC","KCfgLayouts.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgNumbers.HC","KCfgNumbers.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgNumberPack.HC","KCfgNumberPack.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayoutPack.HC","KCfgLayoutPack.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KernelProjectRAMCfg.HC","KernelProjectRAMCfg.HC");
     VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
@@ -266,8 +268,12 @@ static int TestNativeKernelImage(char **argv)
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/KCfgLayouts.HC");)");
     test.wait_text("Boot layouts 1FFF DONE",1000);
+    test.cmd(R"(ExeFile2("::/KCfgNumbers.HC");)");
+    test.wait_text("Boot numbers FF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgLayoutPack.HC");)");
     test.wait_text("Packed layouts FFFF DONE",1000);
+    test.cmd(R"(ExeFile2("::/KCfgNumberPack.HC");)");
+    test.wait_text("Packed numbers FF DONE",1000);
     for (bool iso:{false,true}) {
       vm.ResetDeadline(120s);
       test.cmd("DocClear(,1);");
@@ -277,6 +283,16 @@ static int TestNativeKernelImage(char **argv)
       capture(dir/(iso?"Debug.ISO":"Debug.ISO.C"));
       vm.Command(R"({"execute":"cont"})");
     }
+    test.cmd("DocClear(,1);");
+    // Force an AOT function in each of the three sizes. The same input
+    // goes through the ELF packer and the installed kernel patcher.
+    vm.ResetDeadline(120s);
+    test.cmd(R"("Numbers DVD %d DONE\n",NativeDistroDVD("TB\n)"
+             R"(REAL_DISK<<LAYOUT_LARGE\nA0B1<<DRVS_NUM\nREAL_PAGES\nTsLAYOUT_PORT\n0\n)"
+             R"(REAL_CACHE*LAYOUT_LARGE\n\n");)");
+    test.wait_text("Numbers DVD 1 DONE",1000);
+    capture(dir/"Numbers.ISO.C");
+    vm.Command(R"({"execute":"cont"})");
     test.cmd("DocClear(,1);");
     // The same DVD must size B and the cache on the boot machine.
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n)"
@@ -322,10 +338,11 @@ static int TestNativeKernelImage(char **argv)
     ram.snapshot("ram-boot");
     vm.Quit();
     std::cout<<"BootRAM loaded Adam and read TOSCfg.HC from A without a DVD drive\n";
-    for (bool large:{false,true}) {
-      const auto run=dir/(large?"distro-1024":"distro");
+    for (bool numbers:{false,true}) for (bool large:{false,true}) {
+      const auto run=dir/(std::string(numbers?"numbers":"distro")+(large?"-1024":""));
       fs::create_directories(run);
-      CMonitor debug(argv[2],dir/"Distro.ISO.C",run,"pc",large?"1024":"512",false,{},false,true);
+      const auto dvd=dir/(numbers?"Numbers.ISO.C":"Distro.ISO.C");
+      CMonitor debug(argv[2],dvd,run,"pc",large?"1024":"512",false,{},false,true);
       debug.Connect();
       debug.Boot(run/"serial.log");
       const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
@@ -338,7 +355,7 @@ static int TestNativeKernelImage(char **argv)
         return ReadPhysical<1>(debug,addr)[0];
       });
       debug.Quit();
-      std::cout<<"Booted the debug DVD at "<<(large?1024:512)
+      std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
                <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";
     }
     fs::create_directories(third);

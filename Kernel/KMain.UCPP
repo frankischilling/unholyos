@@ -20,7 +20,7 @@ bool KCfgBootSize(const CKCfgScaleT<uint64_t> &size,int64_t &out)
 {
   return KCfgReadSize(size,kcfg_names,
       [](int64_t min,int64_t max,int64_t limit) { return Scale2Mem(min,max,limit); },
-      [] { return BIOSTotalMem(); },out);
+      [] { return BIOSTotalMem(); },out,CallHolyC0);
 }
 
 extern "C" bool SysGlblsInit()

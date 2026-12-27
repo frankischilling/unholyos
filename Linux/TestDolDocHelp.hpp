@@ -368,7 +368,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:NativeLinkCpp","Compiler/Native/NativeLink.UCPP");
   verify_source("MN:NativeKernelLinkFilesHC","Compiler/Native/NativeLink.asm");
   verify_source("MN:NativeKernelImageHC","Compiler/Native/NativeKernelImage.asm");
-  verify_source("MN:NativeKernelImageFileCpp","Compiler/Native/NativeKernelImageIO.UCPP");
+  verify_source("MN:CmpBufBinCpp","Compiler/CMain.UCPP");
+  for (const char *name:{"NativeKernelImageFileCpp","KernelImageSize","SizeExpression","SizeCode"})
+    verify_source(std::string("MN:")+name,"Compiler/Native/NativeKernelImageIO.UCPP");
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
@@ -839,7 +841,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
   for (const char *name:{"CKCfgOp","CKCfgValue","KCfgApply","KCfgReadExpr","KCfgReadSize",
                          "KCFG_EXPR_CAP","KCFG_EXPR_DEPTH","KCFG_EXPR_SIZE",
-                         "KCFG_UNSIGNED","KCFG_CHAIN"})
+                         "KCFG_CODE_CAP","KCFG_CODE_SIZE","KCFG_UNSIGNED","KCFG_CHAIN"})
     verify_source(std::string("MN:")+name,"Kernel/KCfgExpr.UHPP");
   for (const char *name:{"CFG_MEM_INIT","CFG_HEAP_INIT","CFG_VAR_INIT","CFG_STAFF_MODE",
                          "CFG_HOME_DIR","CFG_NO_MP","CFG_TEXT_MODE","CFG_DONT_PROBE",

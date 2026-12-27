@@ -1,5 +1,6 @@
 #include "NativeKernelImage.UHPP"
 #include "../../Kernel/KCfgImage.UHPP"
+#include "../../Kernel/KLoadRecords.UHPP"
 
 extern "C" uint8_t *KernelImageRead(const char *name,size_t *size,uint64_t *attr);
 extern "C" uint64_t KernelImageWrite(const char *name,const uint8_t *body,
@@ -12,7 +13,292 @@ extern "C" bool KernelImageLayout(const char *name,CHashClass *&record,
 
 extern "C" const char *KernelImageDefine(const char *name);
 
-static const CKCfgLookup kernel_cfg_lookup{KernelImageLayout,KernelImageDefine};
+extern "C" CBinFile *KernelImageCompile(const char *source);
+extern "C" uint8_t *KernelImageAlloc(size_t size,void *heap);
+
+namespace {
+// Only the declarations used by this expression enter CmpBuf. KernelB.HH
+// supplies the intrinsics and assembly names, KernelC.HH the other imports.
+struct CSizeFun
+{
+  char name[14],declaration[64];
+  uint8_t opcode=0;
+};
+
+constexpr CSizeFun size_funs[]{
+  {"Bsf","I64i Bsf(I64i d);",IC_BSF},
+  {"Bsr","I64i Bsr(I64i d);",IC_BSR},
+  {"AbsI64","I64i AbsI64(I64i i);",IC_ABS_I64},
+  {"MaxI64","I64i MaxI64(I64i a,I64i b);",IC_MAX_I64},
+  {"MaxU64","U64i MaxU64(U64i a,U64i b);",IC_MAX_U64},
+  {"MinI64","I64i MinI64(I64i a,I64i b);",IC_MIN_I64},
+  {"MinU64","U64i MinU64(U64i a,U64i b);",IC_MIN_U64},
+  {"SignI64","I64i SignI64(I64i i);",IC_SIGN_I64},
+  {"SqrI64","I64i SqrI64(I64i i);",IC_SQR_I64},
+  {"SqrU64","U64i SqrU64(U64i i);",IC_SQR_U64},
+  {"ToBool","I8 ToBool(I64i i);",IC_TO_BOOL},
+  {"ClampI64","_import _CLAMP_I64 I64i ClampI64(I64i d,I64i lo,I64i hi);"},
+  {"ClampU64","_import _CLAMP_U64 U64i ClampU64(U64i d,U64i lo,U64i hi);"},
+  {"BCnt","import I64i BCnt(I64i d);"},
+  {"BIOSTotalMem","import I64i BIOSTotalMem();"},
+  {"Scale2Mem","import I64i Scale2Mem(I64i a,I64i b,I64i c=0x80000000);"},
+  {"CeilI64","import I64i CeilI64(I64i d,I64i to);"},
+  {"CeilU64","import U64i CeilU64(U64i d,U64i to);"},
+  {"FloorI64","import I64i FloorI64(I64i d,I64i to);"},
+  {"FloorU64","import U64i FloorU64(U64i d,U64i to);"},
+  {"RoundI64","import I64i RoundI64(I64i d,I64i to);"},
+  {"EndianI64","import I64i EndianI64(I64i d);"},
+  {"EndianU16","import U16i EndianU16(U16i d);"},
+  {"EndianU32","import U32i EndianU32(U32i d);"},
+  {"ATan","F64 ATan(F64 d);",IC_ATAN},
+  {"Abs","F64 Abs(F64 d);",IC_ABS},
+  {"Cos","F64 Cos(F64 d);",IC_COS},
+  {"Sin","F64 Sin(F64 d);",IC_SIN},
+  {"Sqr","F64 Sqr(F64 d);",IC_SQR},
+  {"Sqrt","F64 Sqrt(F64 d);",IC_SQRT},
+  {"Tan","F64 Tan(F64 d);",IC_TAN},
+  {"ToF64","F64 ToF64(I64i i);",IC_TO_F64},
+  {"ToI64","I64i ToI64(F64 d);",IC_TO_I64},
+  {"Arg","_import _ARG F64 Arg(F64 x,F64 y);"},
+  {"Ceil","_import _CEIL F64 Ceil(F64 d);"},
+  {"Exp","_import _EXP F64 Exp(F64 d);"},
+  {"Floor","_import _FLOOR F64 Floor(F64 d);"},
+  {"Ln","_import _LN F64 Ln(F64 d);"},
+  {"Log10","_import _LOG10 F64 Log10(F64 d);"},
+  {"Log2","_import _LOG2 F64 Log2(F64 d);"},
+  {"Pow","_import _POW F64 Pow(F64 base,F64 power);"},
+  {"Pow10","_import _POW10 F64 Pow10(F64 d);"},
+  {"Round","_import _ROUND F64 Round(F64 d);"},
+  {"Sign","_import _SIGN F64 Sign(F64 d);"},
+  {"Trunc","_import _TRUNC F64 Trunc(F64 d);"},
+  {"Clamp","import F64 Clamp(F64 d,F64 lo,F64 hi);"},
+  {"Max","import F64 Max(F64 a,F64 b);"},
+  {"Min","import F64 Min(F64 a,F64 b);"},
+  {"Pow10I64","import F64 Pow10I64(I64i i);"}
+};
+
+static bool SizeName(const char *str,const char *name,size_t n)
+{
+  while (n && *name && *str==*name) {str++;name++;n--;}
+  return !n && !*name;
+}
+
+struct CSizeSource
+{
+  char data[8192];
+  size_t used=0;
+
+  bool Append(const char *s,size_t n)
+  {
+    if (n>=sizeof(data)-used) return false;
+    MemCpy(data+used,s,n);
+    data[used+=n]=0;
+    return true;
+  }
+
+  bool Text(const char *s) { return Append(s,StrLen(s)); }
+
+  bool Number(uint64_t n)
+  {
+    char digits[20],*end=digits+sizeof(digits),*s=end;
+    do {
+      *--s='0'+n%10;
+      n/=10;
+    } while (n);
+    return Append(s,end-s);
+  }
+};
+
+// Keep the caller's macro substitutions and layout queries. The private
+// AOT table has no dependency on classes or addresses from the old task.
+static bool SizeExpression(CKCfgInput &in,CSizeSource &expr,CSizeSource &source)
+{
+  constexpr size_t count=sizeof(size_funs)/sizeof(*size_funs);
+  static_assert(count<=64);
+  uint64_t declared=0;
+  unsigned depth=0;
+  bool real=false,operand=true;
+  in.defines=in.lookup->define;
+  for (;;) {
+    in.Space();
+    const auto *token=in.p;
+    const auto ch=*token;
+    if (!ch || (ch==')' && !depth)) break;
+    if (!expr.Text(" ")) return false;
+    if ((ch>='A' && ch<='Z') || (ch>='a' && ch<='z') || ch=='_') {
+      const size_t len=in.Identifier();
+      const size_t width=len-(token[len-1]=='i');
+      size_t i=0;
+      while (i<count && !SizeName(token,size_funs[i].name,len)) i++;
+      if (i<count) {
+        const auto &fun=size_funs[i];
+        if (!(declared&(uint64_t{1}<<i))) {
+          declared|=uint64_t{1}<<i;
+          if (fun.opcode && (!source.Text("_intern ") || !source.Number(fun.opcode) ||
+                             !source.Text(" "))) return false;
+          if (!source.Text(fun.declaration) || !source.Text("\n")) return false;
+        }
+        for (auto *s=fun.declaration;*s;s++)
+          if (*s=='F' && s[1]=='6' && s[2]=='4') real=true;
+        if (!expr.Append(token,len)) return false;
+      } else if (SizeName(token,"F64",width)) {
+        real=true;
+        if (!expr.Append(token,len)) return false;
+      } else if (SizeName(token,"Bool",len)) {
+        if (!expr.Text("Bool")) return false;
+      } else if ((*token=='I' || *token=='U') &&
+                 (SizeName(token+1,"8",width-1) || SizeName(token+1,"16",width-1) ||
+                  SizeName(token+1,"32",width-1) || SizeName(token+1,"64",width-1))) {
+        // CInit.HC registers both spellings for bytes, but the larger
+        // integers use only the internal spelling in a fresh AOT table.
+        if (!expr.Append(token,len) || (width==3 && len==width && !expr.Text("i"))) return false;
+      } else {
+        uint64_t n;
+        bool u;
+        in.p=token;
+        if (!in.Constant(n,u) || !expr.Number(n)) return false;
+      }
+      operand=false;
+    } else if (ch=='\'') {
+      uint64_t n;
+      in.p++;
+      if (!in.CharConst(n) || !expr.Number(n)) return false;
+      operand=false;
+    } else if (ch>='0' && ch<='9') {
+      if (token[1]=='x' || token[1]=='X' || token[1]=='b' || token[1]=='B') {
+        uint64_t n;
+        if (!in.Number(n,UINT64_MAX)) return false;
+      } else {
+        while (*in.p>='0' && *in.p<='9') in.p++;
+        if (*in.p=='.') {
+          real=true;
+          in.p++;
+          while (*in.p>='0' && *in.p<='9') in.p++;
+        }
+        if (*in.p=='e' || *in.p=='E') {
+          real=true;
+          in.p++;
+          if (*in.p=='-' || *in.p=='+') in.p++;
+          if (*in.p<'0' || *in.p>'9') return false;
+          while (*in.p>='0' && *in.p<='9') in.p++;
+        }
+      }
+      if (!expr.Append(token,in.p-token)) return false;
+      operand=false;
+    } else {
+      // Only a scalar expression belongs inside DskCacheInit or max_blk.
+      if (in.Match("<<") || in.Match(">>") || in.Match("<=") || in.Match(">=") ||
+          in.Match("==") || in.Match("!=") || in.Match("&&") || in.Match("||") ||
+          in.Match("^^")) {
+        if (operand) return false;
+      } else {
+        in.p++;
+        switch (ch) {
+          case '(': if (++depth>KCFG_EXPR_DEPTH) return false; break;
+          case ')': depth--; break;
+          case ',': if (!depth) return false; break;
+          case '+': case '-': case '~': case '!': break;
+          case 0x60: real=true; [[fallthrough]];
+          case '*': case '/': case '%': case '&': case '|': case '^': case '<': case '>':
+            if (operand) return false;
+            break;
+          default: return false;
+        }
+      }
+      if (!expr.Append(token,in.p-token)) return false;
+      operand=ch!=')';
+    }
+  }
+  return real && !depth && !operand && !in.level &&
+      source.Text("public I64i KCfgSize(){return (") && source.Text(expr.data) &&
+      source.Text(");}\n");
+}
+
+struct CSizeRecord
+{
+  const uint8_t *raw,*offsets;
+  const char *name;
+  uint64_t bytes;
+  uint32_t value;
+  uint8_t type;
+};
+
+// Kernel/KLoad.HC::LoadOneImport groups unnamed references with the
+// preceding symbol. Resolve these calls against the DVD's kernel, which
+// can have different addresses from the kernel running this compiler.
+static bool SizeImport(const uint8_t *kernel,const char *name,uint64_t &value)
+{
+  CBinFile file;
+  MemCpy(&file,kernel,sizeof(file));
+  const auto n=StrLen(name);
+  bool found=false;
+  return LoadPatchRecords<CSizeRecord>(kernel,file,[&](const CSizeRecord &r) {
+    if (IsExport(r.type) && SizeName(name,r.name,n)) {
+      if (found || (r.type&1) || r.value>=file.patch_table_offset-BIN_HEADER_SIZE)
+        return false;
+      value=file.org+r.value;
+      found=true;
+    }
+    return true;
+  }) && found;
+}
+
+static size_t SizeCode(const CBinFile &file,const uint8_t *kernel,char *dst,size_t capacity,
+                       uint32_t addr)
+{
+  if (file.bin_signature!=BIN_SIGNATURE_VAL || file.patch_table_offset<=BIN_HEADER_SIZE ||
+      file.patch_table_offset>=file.file_size || file.module_align_bits>4)
+    return 0;
+  const size_t size=file.patch_table_offset-BIN_HEADER_SIZE;
+  if (size>capacity) return 0;
+  MemCpy(dst,&file+1,size);
+  uint64_t target=0;
+  bool entry=false;
+  auto fixup=[&](const CSizeRecord &r) {
+    if (IsExport(r.type)) {
+      if (entry || (r.type&1) || r.value || !SizeName("KCfgSize",r.name,8)) return false;
+      entry=true;
+      return true;
+    }
+    if (r.type==IET_ABS_ADDR) {
+      for (size_t i=0;i<r.value;i++) {
+        auto *p=reinterpret_cast<uint8_t *>(dst)+ReadWidth(r.offsets+i*4,4);
+        const uint64_t v=ReadWidth(p,4)+addr;
+        if (v>UINT32_MAX) return false;
+        MemCpy(p,&v,4);
+      }
+      return true;
+    }
+    if (r.type!=IET_REL_I32 && r.type!=IET_IMM_I64) return false;
+    if (*r.name && !SizeImport(kernel,r.name,target)) return false;
+    const auto width=ImportWidth(r.type);
+    auto field=target;
+    if (r.type==IET_REL_I32) field-=addr+r.value+width;
+    MemCpy(dst+r.value,&field,width);
+    return true;
+  };
+  return LoadPatchRecords<CSizeRecord>(reinterpret_cast<const uint8_t *>(&file),file,fixup) &&
+         entry?size:0;
+}
+
+static size_t KernelImageSize(const CKCfgLookup &lookup,const char *&p,char *dst,
+                              size_t capacity,uint32_t addr)
+{
+  CKCfgInput in{p,&lookup};
+  auto *buf=reinterpret_cast<CSizeSource *>(
+      KernelImageAlloc(2*sizeof(CSizeSource),CurrentTask()->data_heap));
+  if (!buf) return 0;
+  auto *file=SizeExpression(in,buf[0],buf[1])?KernelImageCompile(buf[1].data):nullptr;
+  KernelImageFree(buf);
+  if (!file) return 0;
+  const auto size=SizeCode(*file,lookup.kernel,dst,capacity,addr);
+  KernelImageFree(file);
+  p=in.p;
+  return size;
+}
+}
+
+static const CKCfgLookup kernel_cfg_lookup{KernelImageLayout,KernelImageDefine,KernelImageSize};
 
 static int64_t KernelImageDistro(uint8_t *&image,size_t &size,const CKCfg &cfg,
                                   const char *mount,void *heap)

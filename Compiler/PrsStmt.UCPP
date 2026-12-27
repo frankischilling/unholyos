@@ -553,11 +553,17 @@ static void PrsFor(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   COCInitCpp(cc);
   if (cc.token!=')')
     PrsStmtRetained(cc,tries,nullptr,0,nullptr,&caller);
-  COCPushCpp(cc);
-  auto *step=COCPopNoFreeCpp(cc);
-  COCPopCpp(cc);
+  // Reuse the saved frame for the step. Keep it linked until the body
+  // parses so a throw can unwind the step along with the loop.
+  auto *step=cc.coc.coc_next;
+  const auto loop=*step;
+  *step=cc.coc;
+  step->coc_next=loop.coc_next;
+  cc.coc=loop;
+  cc.coc.coc_next=step;
   PrsExpect(cc,caller,')',"Missing ')' at ");
   PrsStmtRetained(cc,tries,done,CMPF_PRS_SEMICOLON,nullptr,&caller);
+  cc.coc.coc_next=step->coc_next;
   COCAppendCpp(cc,step);
   PrsBranch(cc,IC_JMP,lb);
   PrsBranch(cc,IC_LABEL,done);

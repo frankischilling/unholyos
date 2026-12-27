@@ -335,6 +335,17 @@ static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
     return false;
   auto b=Record<Boot>(image+boot);
   const bool expressions=Read(cfg,4)>=0x34474643 && entry>=24 && Read(cfg-8,4)==KCFG_EXPR_CAP;
+  CKCfgLookup target{};
+  if (lookup && lookup->compile) {
+    target=*lookup;
+    if (sizeof(Boot)==sizeof(CKCfgBoot) && expressions && entry>=28 &&
+        Read(cfg-12,4)==KCFG_CODE_CAP) {
+      if (!target.kernel) target.kernel=image;
+      target.names_addr=BOOT_RAM_BASE+boot+offsetof(Boot,names);
+    } else
+      target.compile=nullptr;
+    lookup=&target;
+  }
   if (!KCfgImage(c,mount,b,Read(cfg,4)>=0x33474643,expressions,lookup)) return false;
   Copy(image+boot,&b,sizeof(b));
   image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
@@ -401,6 +412,14 @@ int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const cha
   Copy(next,image,patch);
   auto cfg=c;
   cfg.opts[CFG_DBG_DISTRO]=0;
+  // The original holds the export table until we move it past the drive.
+  // Keep the gap before the drive clear even when it spans the old table.
+  CKCfgLookup target{};
+  if (lookup) {
+    target=*lookup;
+    target.kernel=image;
+    lookup=&target;
+  }
   if (!NativeKernelConfigure(next,size,cfg,mount,lookup)) {
     KernelImageFree(next);
     return NL_CONFIG;

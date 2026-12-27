@@ -379,14 +379,25 @@ doubles above 768 MiB, enter `0x10000<<(BIOSTotalMem>0x30000000)`.
 `Scale2Mem` uses the size of the data pool, or the code pool when there
 is no separate data pool. You can nest these calls.
 
-The packer still writes a fixed size or a single `Scale2Mem` with constant
-arguments in the original fields. Longer calculations require the `KEX1`
-marker before `HDV1` in `Kernel/KStart16.asm`. They share a buffer with
-image paths. The packer rejects a configuration that exceeds the space
-or requires a calculation an older kernel cannot read. The boot kernel
-checks the result before allocating the cache or mounting the drive.
-It rejects division by zero, negative sizes, results above `I32_MAX`
-and zero-length drives. A zero cache size disables caching.
+A fixed size or a single `Scale2Mem` with constant arguments fits in the
+original fields. Longer integer calculations require the `KEX1` marker
+before `HDV1` in `Kernel/KStart16.asm`. The integer evaluator rejects
+division by zero. The boot kernel checks for negative results, values
+above `I32_MAX` and zero-length drives before allocating the cache or
+mounting a drive. A zero cache size disables caching.
+
+For floating-point calculations, use the guest packer and a BIOS kernel
+with `KHC1` before `KEX1`. For example, `ToI64(Sqr(ToF64(Scale2Mem(256,256))))`
+gives 65,536 blocks. `ToI64(Ceil(Sqrt(16384.0)*1.28e2-0.25))` gives
+16,384 cache bytes. The packer calls the HolyC compiler. Its output
+runs during boot, so calls to `BIOSTotalMem` and `Scale2Mem` see the
+target machine. Use `Pow10` for the cache calculation. As in
+`Kernel/KMain.HC::SysGlblsInit`, the kernel fills the `Pow10I64` table
+after it starts the cache.
+
+These functions share the path buffer with integer calculations and
+image names. The packer rejects a configuration that exceeds the space
+or requires a calculation an older kernel cannot read.
 
 `Bsf` and `Bsr` find the lowest and highest set bit. Both return -1
 for zero. For example, `Bsf(BLK_SIZE)` gives 9 and
@@ -530,9 +541,12 @@ drives. In VMware, boot a copy of
 `build/Linux/TestVMwareMP --boot-devices 1 path/to/guest.vmem` to check
 the nine device records and the `NoMP` setting.
 
-The reference compiles the whole document as HolyC. The native packer
-rejects arbitrary expressions and AHCI images. EFI retains its own drive setup.
-Only kernels with the native configuration record can be repacked.
+TempleOS compiles the entire mount document. The native BIOS packer
+recognizes the device statements from `Mount2`, the integer expressions
+above and scalar HolyC math in block counts and cache sizes. It cannot
+include arbitrary statements, user functions or AHCI images. EFI retains
+its own drive setup. Only kernels with the native configuration record
+can be repacked.
 
 ### Embed a debug distribution
 

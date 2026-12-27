@@ -10,3 +10,4 @@ import native KernelImageRead __unholyos_sysv.FileReadCpp
 import native KernelImageWrite __unholyos_sysv.FileWriteCpp
 import native KernelImageLayout __unholyos_sysv.PrsLayoutCpp
 import native KernelImageDefine __unholyos_sysv.LexDefineCpp
+import native KernelImageCompile __unholyos_sysv.CmpBufBinCpp

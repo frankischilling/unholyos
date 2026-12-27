@@ -302,7 +302,7 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
   }
 }
 
-void COCAbortParse(CCmpCtrl &cc)
+static void COCAbortOne(CCmpCtrl &cc)
 {
   // OptPatch leaves ICF_CODE_FINAL set when it transfers an IC_ASM image
   // and its absolute sites. cc.pass may still describe a previous function.
@@ -316,6 +316,23 @@ void COCAbortParse(CCmpCtrl &cc)
     }
   COCDel(cc,cc.coc,nullptr);
   COCInitCpp(cc);
+}
+
+void COCAbortParse(CCmpCtrl &cc,bool all)
+{
+  // COCPush copies both queue heads. A throw before COCInit can leave
+  // either queue shared with the saved frame. Free each on its last use.
+  while (all && cc.coc.coc_next) {
+    auto *saved=cc.coc.coc_next;
+    if (cc.coc.coc_head.next==saved->coc_head.next)
+      QueInit(cc.coc.coc_head.next,cc.coc.coc_head.last);
+    if (cc.coc.coc_next_misc==saved->coc_next_misc)
+      QueInit(cc.coc.coc_next_misc,cc.coc.coc_last_misc);
+    COCAbortOne(cc);
+    COCPopCpp(cc);
+  }
+  if (cc.coc.coc_head.next && cc.coc.coc_next_misc)
+    COCAbortOne(cc);
 }
 
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
