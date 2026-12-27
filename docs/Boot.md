@@ -1723,9 +1723,20 @@ cleanup. A successful run prints `Define entries 1F DONE`.
 It decodes each jump relative to the end of the instruction and compares
 the target with the boot table's first handler. It then reinstalls the
 gates, checks a timer tick, and calls `Fault2` with a 64-bit error code
-while a temporary debugger is attached. The result is
-`Interrupt entries 7F DONE`. The separate `DebugExtensionProbe.HC` takes
-a real breakpoint through the interrupt entry.
+while a temporary debugger is attached. A software interrupt on vector
+`0x42` changes `0x123456780000005A` to `0x1234567800000042` in the
+saved task and the callback. The result is `Interrupt entries 1FF DONE`.
+The separate `DebugExtensionProbe.HC` takes a real breakpoint through
+the interrupt entry.
+
+`TimerProfilerProbe.HC` points `CCPU.addr` at a copy for one software
+tick. Only that copy should receive the two counter updates and the
+callback. A second tick interrupts a task with a future wake time.
+A child must run and clear that time before the parent returns from
+the interrupt. A third tick handles a queued Ctrl-Alt-C on a locked
+task. It clears the lock and sets the pending flag. The probe also
+checks the task's interrupt flag, samples active and idle time and
+verifies the saved caller. It prints `Timer profiler FFFF DONE`.
 
 `CPUInitProbe.HC` calls `CPUStructInit` on a record filled with `0xA5`.
 It checks that the initializer returns the same record, clears the old

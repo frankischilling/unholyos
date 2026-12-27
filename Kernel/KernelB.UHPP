@@ -60,17 +60,21 @@ extern "C" uint8_t __bss_start[],__bss_end[];
 uintptr_t BootDataLimit(uintptr_t addr);
 bool ChkPtrRange(const void *ptr, size_t size);
 
+// IC_FS and IC_GS load addr through a zero register. The compiler can
+// reuse a zero it already holds, including the result register itself.
+static_assert(offsetof(CTask,addr)==0 && offsetof(CCPU,addr)==0);
+
 inline CTask *CurrentTask()
 {
   CTask *task;
-  asm volatile("movq %%fs:0,%0" : "=r"(task));
+  asm volatile("movq %%fs:(%1),%0" : "=r"(task) : "r"(uintptr_t(0)));
   return task;
 }
 
 inline CCPU *CurrentCPU()
 {
   CCPU *cpu;
-  asm volatile("movq %%gs:0,%0" : "=r"(cpu));
+  asm volatile("movq %%gs:(%1),%0" : "=r"(cpu) : "r"(uintptr_t(0)));
   return cpu;
 }
 

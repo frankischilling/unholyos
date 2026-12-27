@@ -649,7 +649,7 @@ constexpr CTextProbe processor_services_probes[]{
     {"boot-globals", "/BootGlobalsProbe.HC", "/BootGlobalsProbe.BIN.Z",
      "Boot globals ", "DONE", "Boot globals FF DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
-     "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
+     "Timer profiler ", "DONE", "Timer profiler FFFF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
      "Kernel misc ", "DONE", "OptPass3 COCCompile PrsFun PrsGlblVarLst WARNING: Using 64-bit reg var.\n"
      " $LK,\"FL:T:/KernelMiscProbe.HC,52\"$ 'count' in 'KernelMiscProbe'\n"
@@ -682,7 +682,7 @@ constexpr CTextProbe processor_services_probes[]{
      "Define entries ", "DONE", "ERROR: Undefined Define: 'ProbeMissing'.\n"
      "Define entries 1F DONE\n", define_entry_exceptions},
     {"interrupt-entries", "/InterruptEntryProbe.HC", "/InterruptEntryProbe.BIN.Z",
-     "Interrupt entries ", "DONE", "Interrupt entries 7F DONE\n"},
+     "Interrupt entries ", "DONE", "Interrupt entries 1FF DONE\n"},
     {"cpu-init", "/CPUInitProbe.HC", "/CPUInitProbe.BIN.Z",
      "CPU init ", "DONE", "CPU init 7F DONE\n"},
     {"main-init", "/MainInitProbe.HC", "/MainInitProbe.BIN.Z",
@@ -815,7 +815,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"boot-globals", "/BootGlobalsProbe.HC", "",
      "Boot globals ", "DONE", "Boot globals FF DONE\n"},
     {"timer-profiler", "/TimerProfilerProbe.HC", "",
-     "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
+     "Timer profiler ", "DONE", "Timer profiler FFFF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "",
      "Kernel misc ", "DONE", "Kernel misc 1FF DONE\n"},
     {"memory-init", "/MemInitProbe.HC", "",
@@ -846,7 +846,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "ERROR: Undefined Define:", "DONE", "ERROR: Undefined Define: 'ProbeMissing'.\n"
      "Define entries 1F DONE\n"},
     {"interrupt-entries", "/InterruptEntryProbe.HC", "",
-     "Interrupt entries ", "DONE", "Interrupt entries 7F DONE\n"},
+     "Interrupt entries ", "DONE", "Interrupt entries 1FF DONE\n"},
     {"cpu-init", "/CPUInitProbe.HC", "",
      "CPU init ", "DONE", "CPU init 7F DONE\n"},
     {"main-init", "/MainInitProbe.HC", "",
