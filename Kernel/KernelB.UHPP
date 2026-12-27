@@ -888,6 +888,7 @@ char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);
+bool DrvChecked(uint8_t drv_let,const CDiagnosticCaller *caller);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr,
                    const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t IsDirGuestCpp(const char *name);

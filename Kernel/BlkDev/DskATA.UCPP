@@ -1009,11 +1009,10 @@ extern "C" CATAPITrack *ATAPIReadTrackInfoCpp(CBlkDev &bd,uint64_t blk)
   return res;
 }
 
-bool ATAPIReadCapacity(CBlkDev &bd)
+static bool ATAPICapacityBlocks(CBlkDev &bd,uint64_t &blocks)
 {
   if (EFIDvd(bd)) {
-    bd.blk_size=DVD_BLK_SIZE;
-    bd.max_blk=sys_efi.bytes/BLK_SIZE-1;
+    blocks=sys_efi.bytes/BLK_SIZE;
     return true;
   }
   CATAChannelLock lock(bd);
@@ -1068,9 +1067,17 @@ bool ATAPIReadCapacity(CBlkDev &bd)
       PutS("Unsupported DVD sector size\n");
     return false;
   }
+  blocks=(uint64_t{__builtin_bswap32(data[0])}+1)*(DVD_BLK_SIZE/BLK_SIZE);
+  return true;
+}
+
+bool ATAPIReadCapacity(CBlkDev &bd)
+{
+  uint64_t blocks;
+  if (!ATAPICapacityBlocks(bd,blocks))
+    return false;
   bd.blk_size=DVD_BLK_SIZE;
-  uint64_t sectors = uint64_t{__builtin_bswap32(data[0])} + 1;
-  bd.max_blk = sectors * (DVD_BLK_SIZE / BLK_SIZE) - 1;
+  bd.max_blk=blocks-1;
   return true;
 }
 
@@ -1187,19 +1194,28 @@ static bool ATAPIReadBlks(CBlkDev &bd,CDrv &dv,uint8_t *buf,uint64_t blk,
   const bool direct=dvd_buf!=nullptr;
   constexpr uint64_t spc=DVD_BLK_SIZE/BLK_SIZE;
   const uint64_t max_reads=bd.max_reads;
-  const uint64_t end=uint64_t(dv.drv_offset)+dv.size;
+  uint64_t end=uint64_t(dv.drv_offset)+dv.size;
   if (bd.type!=BDT_ATAPI || bd.blk_size!=DVD_BLK_SIZE || !buf ||
-      (!direct && (!max_reads || max_reads>0x800*4)) ||
+      (direct ? !BlkDevLockTarget(&bd) : !max_reads || max_reads>0x800*4) ||
       !dv.bd || dv.bd->max_blk<0 || end>uint64_t(dv.bd->max_blk)+1 ||
       blk>=end || cnt>end-blk)
     return false;
+  // ATAInit can report a raw extent larger than the inserted DVD. Limit
+  // read-ahead on a short disc without changing the guest's drive record.
+  if (dv.fs_type==FSt_ISO9660 && !dv.root_clus && !dv.drv_offset &&
+      end==uint64_t(bd.max_blk)+1 && !(bd.flags&BDF_INIT_IN_PROGRESS)) {
+    uint64_t blocks;
+    if (ATAPICapacityBlocks(bd,blocks) && blocks<end) {
+      if (blk>=blocks || cnt>blocks-blk)
+        return false;
+      end=blocks;
+    }
+  }
   auto range=ATAPIReadRange(blk,end,max_reads);
   // Only ATARBlks splits at max_reads. A direct call can use the entire
   // window. Keep batching if the caller would read beyond the buffer.
   uint64_t batch=max_reads;
   if (direct) {
-    if (!BlkDevLockTarget(&bd))
-      return false;
     const uint64_t available=range.sectors*spc-(blk-range.first);
     if (cnt<=available)
       batch=cnt;

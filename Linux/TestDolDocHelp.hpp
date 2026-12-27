@@ -1268,6 +1268,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:BlkRead","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
   verify_source("MN:BlkWrite","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
   verify_source("MN:BlkWriteZero","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
+  for (const char *name:{"BlkReadHC","BlkWriteHC","DrvChkHC","BlkDevChkHC",
+                         "Let2BlkDevHC","DrvIsWritableHC","Let2DrvHC","BlkDevInitHC"})
+    verify_source(std::string("MN:")+name,"Kernel/KUtils.asm");
   verify_source("MN:Clus2Blk","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusAlloc","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusBlkRead","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
@@ -1660,6 +1663,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     test.wait_text(name+" entry 1");
     test.cmd("Free(link_word);Free(guest_path);");
   };
+  fallback("BlkRead","BlkReadGuestCpp");
+  fallback("BlkWrite","BlkWriteGuestCpp");
   fallback("FBlkRead","FBlkReadGuestCpp");
   fallback("CAlloc","CAllocOrThrowCpp");
   test.cmd(R"(CHashDefineStr *link_def=HashFind("FMR_HELP",Fs->hash_table,HTT_DEFINE_STR);)");

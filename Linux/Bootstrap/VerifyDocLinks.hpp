@@ -344,7 +344,14 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);
     check(guest,name+"GuestCpp(");
     check(native,name+"Cpp(");
-    check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+    if (name=="BlkRead" || name=="BlkWrite")
+      check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
+    else
+      check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+  }
+  for (const std::string name:{"DrvChk","BlkDevChk","Let2BlkDev","DrvIsWritable"}) {
+    check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");
+    Require(destination(name)==destination(name+"Cpp"),"Wrong drive entry for "+name);
   }
   for (const auto &[name,callee]:std::map<std::string,std::string>{
            {"AMAlloc","AMAllocOrThrowCpp"},{"CAlloc","CAllocOrThrowCpp"},

@@ -292,7 +292,7 @@ EXTERN DrvUnlockCpp
 EXTERN DrvsReleaseCpp
 EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
-EXTERN BlkDevInitCpp
+EXTERN BlkDevInitDriveCpp,RaiseHolyC
 EXTERN BlkDevsReleaseCpp
 EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
@@ -320,7 +320,7 @@ EXTERN Let2LetCpp
 EXTERN Let2BlkDevTypeCpp
 EXTERN DrvIsWritableCpp
 EXTERN DrvMapCpp
-EXTERN DrvCpp
+EXTERN DrvGuestCpp
 EXTERN DrvSerialNumCpp
 EXTERN DrvModelNumCpp
 EXTERN DrvTextAttrGetCpp
@@ -356,7 +356,7 @@ EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
-EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
+EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
@@ -609,7 +609,22 @@ HOLYC_CPP DrvUnlockHC,DrvUnlockCpp,2
 HOLYC_CPP DrvsReleaseHC,DrvsReleaseCpp,0
 HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1
 HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2
-HOLYC_CPP BlkDevInitHC,BlkDevInitCpp,1
+BlkDevInitHC:
+	HC_FRAME_SETUP 1
+	TEST	RDI,RDI
+	JZ	.invalid
+	MOVZX	EAX,BYTE [RDI+CBlkDev_FIRST_DRV_LET]
+	PUSH	BYTE 1
+	PUSH	RAX
+	CALL	Let2DrvHC
+	MOV	RSI,RAX
+	MOV	RDI,[RBP+16]
+	CALL	BlkDevInitDriveCpp
+	JMP	HC_RETURN_1
+.invalid:
+	MOV	RDI,'BlkDev'
+	CALL	RaiseHolyC
+	UD2
 HOLYC_CPP BlkDevsReleaseHC,BlkDevsReleaseCpp,0
 HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
@@ -621,7 +636,22 @@ HOLYC_CPP DskCacheInvalidate2HC,DskCacheInvalidate2Cpp,1
 HOLYC_CPP RCacheHC,RCacheCpp,4
 HOLYC_CPP DrvMakeFreeSlotHC,DrvMakeFreeSlotCpp,1
 HOLYC_CPP DrvNextFreeLetHC,DrvNextFreeLetCpp,1
-HOLYC_CPP DrvChkHC,DrvChkCpp,2
+; Take the C++ fast path once. On failure, enter the same nested HolyC
+; checks as DskDrv.HC so the exception records each caller in order.
+%macro DRV_LOOKUP 2
+%1:
+	HC_FRAME_SETUP 2
+	XOR	ESI,ESI
+	CALL	%2
+	TEST	RAX,RAX
+	JNZ	HC_RETURN_2
+	CMP	BYTE [RBP+24],0
+	JE	HC_RETURN_2
+%endmacro
+DRV_LOOKUP DrvChkHC,DrvChkCpp
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
 HOLYC_CPP DrvFATBlkAllocHC,DrvFATBlkAllocCpp,1
 HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
 HOLYC_CPP DrvDelHC,DrvDelCpp,1
@@ -635,15 +665,31 @@ HOLYC_CPP DrvFATBlkSetHC,DrvFATBlkSetCpp,3
 HOLYC_CPP Drv2LetHC,Drv2LetCpp,1
 HOLYC_CPP Let2LetHC,Let2LetCpp,1
 HOLYC_CPP Let2BlkDevTypeHC,Let2BlkDevTypeCpp,1
-HOLYC_CPP DrvIsWritableHC,DrvIsWritableCpp,2
+DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
+	PUSH	BYTE 1
+	PUSH	QWORD [RBP+16]
+	CALL	Let2BlkDevHC
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
 HOLYC_CPP DrvMapHC,DrvMapCpp,2
-HOLYC_CPP DrvHC,DrvCpp,1
+HOLYC_CPP DrvHC,DrvGuestCpp,1
 HOLYC_CPP DrvSerialNumHC,DrvSerialNumCpp,1
 HOLYC_CPP DrvModelNumHC,DrvModelNumCpp,1
 HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1
 HOLYC_CPP DrvRepHC,DrvRepCpp,0
-HOLYC_CPP BlkDevChkHC,BlkDevChkCpp,2
-HOLYC_CPP Let2BlkDevHC,Let2BlkDevCpp,2
+DRV_LOOKUP BlkDevChkHC,BlkDevChkCpp
+	MOV	RDI,'BlkDev'
+	CALL	RaiseHolyC
+	UD2
+DRV_LOOKUP Let2BlkDevHC,Let2BlkDevCpp
+	PUSH	BYTE 1
+	PUSH	QWORD [RBP+16]
+	CALL	Let2DrvHC
+	PUSH	BYTE 1
+	PUSH	QWORD [RAX+CDrv_BD]
+	CALL	BlkDevChkHC
+	JMP	HC_RETURN_2
 HOLYC_CPP CdHC,CdGuestCpp,2
 HOLYC_CPP IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
@@ -796,9 +842,39 @@ HOLYC_CPP RedSeaISOHC,RedSeaISOCpp,3
 HOLYC_CPP RedSeaISO9660HC,RedSeaISO9660Cpp,2
 HOLYC_CPP BlkDevNextFreeSlotHC,BlkDevNextFreeSlotCpp,2
 HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
-HOLYC_CPP Let2DrvHC,Let2DrvCpp,2
-HOLYC_CPP BlkReadHC,BlkReadGuestCpp,4
-HOLYC_CPP BlkWriteHC,BlkWriteGuestCpp,4
+Let2DrvHC:
+	HC_FRAME_SETUP 2
+	CALL	Let2DrvLookupCpp
+	TEST	EDX,EDX
+	JZ	HC_RETURN_2
+	CMP	BYTE [RBP+24],0
+	JE	.null
+	CMP	EDX,1		; CDrvLookup::BadDrive
+	JNE	.invalid
+	PUSH	BYTE 1
+	PUSH	RAX
+	CALL	DrvChkHC
+	JMP	HC_RETURN_2
+.invalid:
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
+.null:
+	XOR	EAX,EAX
+	JMP	HC_RETURN_2
+; Keep the public block call on the stack after releasing its locks.
+%macro BLK_TRANSFER 2
+%1:
+	HC_FRAME_SETUP 4
+	CALL	%2
+	CMP	RAX,1
+	JBE	HC_RETURN_4
+	MOV	RDI,RAX
+	CALL	RaiseHolyC
+	UD2
+%endmacro
+BLK_TRANSFER BlkReadHC,BlkReadGuestCpp
+BLK_TRANSFER BlkWriteHC,BlkWriteGuestCpp
 HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP YorNHC,YorNCpp,0

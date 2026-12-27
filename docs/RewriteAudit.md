@@ -53,6 +53,23 @@ for a missing entry. GCC and Clang inline three private helpers in
 `ACDictGenCpp` entry. Eight drawing and text routines have native SysV
 names. Adam binds their original labels when it loads the HolyC files.
 
+The same check follows the exported `HC` and `Cpp` names to their
+source lines. In the IDE drive build, both compilers produced 1,877
+distinct `HC` names and 1,660 `Cpp` names. Of the latter, 42 opened
+assembly and 1,618 opened C++ definitions. The check rejects an absent
+link, a different assembly label, a prototype or an empty C++ body.
+It also checks a second entry for each of the 454 names that open
+installed HolyC programs. For example, `MPDrawIt` opens
+`Adam/Gr/SpriteMesh.HC` and `MeshMPDrawItCpp` opens the native entry
+in `Adam/Gr/SpriteMesh.UCPP`.
+
+The block transfer names illustrate the two calling conventions.
+When the active HolyC source link is unavailable, `MN:BlkRead` opens
+`BlkReadGuestCpp` in `Kernel/BlkDev/DskBlk.UCPP`. `MN:BlkReadCpp`
+opens the native helper. `MN:BlkReadHC` opens the `BLK_TRANSFER` call
+in `Kernel/KUtils.asm`. `make test-doldoc-help` checks this fallback for
+both block transfers after temporarily clearing the live source link.
+
 The check also opens the indexed source line for each name. It checks
 both private `DrawIt` callbacks and both `MakeAll` commands separately.
 For the 22 sound names shared with `Adam/Snd`, the link follows the

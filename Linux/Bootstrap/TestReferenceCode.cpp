@@ -1,5 +1,7 @@
 // Cross-check Terry A. Davis's Kernel, Compiler and Adam definitions
 // against the three linked objects and the source index on the DVD.
+#include "AssemblyEntry.hpp"
+#include "RandomEntry.hpp"
 #include "ReferenceRoutines.hpp"
 
 #include <charconv>
@@ -10,7 +12,7 @@
 
 using namespace ReferenceRoutines;
 
-static std::set<std::string> TextSymbols(const fs::path &path)
+static std::set<std::string> TextSymbols(const fs::path &path,std::set<std::string> &entries)
 {
   std::ifstream input(path);
   if (!input) throw std::runtime_error("Cannot open "+path.string());
@@ -24,6 +26,9 @@ static std::set<std::string> TextSymbols(const fs::path &path)
     // Drop the demangled parameter list. A NASM local such as
     // GrUpdateTextFGRow.cell does not establish a GrUpdateTextFGRow entry.
     names.insert(symbol.substr(0,symbol.find('(')));
+    if (kind=="T" && (symbol.ends_with("HC") || symbol.ends_with("Cpp")) &&
+        std::all_of(symbol.begin(),symbol.end(),NameChar))
+      entries.insert(symbol);
   }
   return names;
 }
@@ -108,6 +113,47 @@ public:
     throw std::runtime_error("Wrong source line for "+key+" in "+src.path+","+
                              std::to_string(src.line));
   }
+
+  // Exclude declarations and empty bodies. Do not read beyond the
+  // opening statement of a function to decide if it has a definition.
+  bool Body(const CSource &src,const std::string &name)
+  {
+    const auto &lines=sources.at(src.path);
+    std::string start;
+    for (size_t i=src.line-1;i<lines.size();i++) {
+      start+=lines[i];
+      start+='\n';
+      if (lines[i].find_first_of("{;}")==std::string::npos) continue;
+      const auto t=Tokens(start);
+      size_t pos=0;
+      while (pos<t.size() && t[pos].line==1 && t[pos].text!=name) pos++;
+      if (pos+1>=t.size() || t[pos].line!=1 || t[pos+1].text!="(") return false;
+      for (pos+=2;pos<t.size();pos++) {
+        if (t[pos].text==";") return false;
+        if (t[pos].text=="{") {
+          if (pos+1<t.size()) return t[pos+1].text!="}";
+          break;
+        }
+      }
+    }
+    return false;
+  }
+
+  void Native(const std::string &name)
+  {
+    const auto stem=name.substr(0,name.size()-(name.ends_with("HC")?2:3));
+    const auto src=Check(name,name,stem);
+    const auto &row=sources.at(src.path).at(src.line-1);
+    if (src.path.ends_with(".asm")) {
+      auto first=row.find_first_not_of(" \t");
+      if ((first!=row.npos && row.compare(first,name.size()+1,name+":")==0) ||
+          AssemblyEntry(row).name==name || (!stem.empty() && RandomEntry(row)==stem))
+        return;
+    } else if (src.path.ends_with(".UCPP") && name.ends_with("Cpp") && Body(src,name))
+      return;
+    throw std::runtime_error("Wrong native entry for "+name+" in "+src.path+","+
+                             std::to_string(src.line));
+  }
 };
 
 static std::string NativeName(const CRoutine &f)
@@ -122,7 +168,8 @@ static std::string NativeName(const CRoutine &f)
 }
 
 static bool Function(const CRoutine &f,CLinks &links,const std::set<std::string> &text,
-                     const std::set<std::string> &sound)
+                     const std::set<std::string> &sound,const std::set<std::string> &entries,
+                     std::set<std::string> &installed)
 {
   const auto name=NativeName(f);
   const auto key=f.name=="DrawIt" || f.name=="MakeAll" ? name : f.name;
@@ -134,6 +181,22 @@ static bool Function(const CRoutine &f,CLinks &links,const std::set<std::string>
   if (!src.path.starts_with(origin))
     throw std::runtime_error("Wrong source for "+key+" in "+src.path);
 
+  // A live HolyC link opens the installed program. Its native implementation
+  // has a separate entry and must still point to the same subsystem.
+  if (src.path.ends_with(".HC")) {
+    const std::string base=name=="MPDrawIt"?"MeshMPDrawIt":name;
+    for (const auto suffix:{"Cpp","HC","GuestHC"}) {
+      const auto entry=base+suffix;
+      if (!entries.contains(entry)) continue;
+      const auto target=links.Check(entry,entry,base).path;
+      if (target.starts_with(origin) ||
+          (origin=="Adam/ASnd" && target.starts_with("Adam/Snd/"))) {
+        installed.insert(name);
+        return true;
+      }
+    }
+    throw std::runtime_error("No native entry for installed "+name+" in "+src.path);
+  }
   if (text.contains(name)) return true;
   if (name==f.name && (text.contains(name+"Cpp") || text.contains(name+"HC") ||
                        text.contains(name+"GuestHC"))) return true;
@@ -175,22 +238,27 @@ try {
   if (argc!=4 || !*argv[1])
     throw std::runtime_error("Usage: TestReferenceCode TEMPLEOS_REFERENCE_DIR Symbols.TXT ReferenceCode.nm");
   CLinks links(argv[2]);
-  const auto text=TextSymbols(argv[3]);
+  std::set<std::string> entries;
+  const auto text=TextSymbols(argv[3],entries);
+  for (const auto &entry:entries)
+    links.Native(entry);
   const auto project=Routines(argv[1]);
-  std::set<std::string> paths,names,labels,sound;
+  std::set<std::string> paths,names,labels,sound,installed;
   for (const auto &f:project.functions)
     if (f.path=="Adam/ASnd.HC") sound.insert(f.name);
   size_t inlined=0;
   for (const auto &f:project.functions) {
     paths.insert(f.path);
     names.insert(f.name);
-    if (!Function(f,links,text,sound)) inlined++;
+    if (!Function(f,links,text,sound,entries,installed)) inlined++;
   }
   for (const auto &f:project.assembly) {
     labels.insert(f.label);
     Assembly(f,links,text);
   }
-  std::cout<<project.functions.size()<<" HolyC bodies in "<<paths.size()<<" files, "
+  std::cout<<entries.size()<<" linked HC and Cpp source entries, "
+           <<installed.size()<<" names with installed HolyC bodies\n"
+           <<project.functions.size()<<" HolyC bodies in "<<paths.size()<<" files, "
            <<names.size()<<" names, "<<inlined<<" inline helpers\n"
            <<project.assembly.size()<<" assembly declarations, "<<labels.size()<<" labels\n";
   if (project.functions.size()!=1843 || paths.size()!=196 || names.size()!=1819 ||

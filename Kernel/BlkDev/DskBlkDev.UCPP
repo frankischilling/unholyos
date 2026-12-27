@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "DskAddDev.UHPP"
+#include "DskAHCI.UHPP"
 #include "DskATA.UHPP"
 
 uint64_t disk_lock_flags;
@@ -195,6 +196,14 @@ void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller)
     PrintErrCpp("Not RedSea\n",0,nullptr,frame);
 }
 
+// DskBlkDev.HC sets the packet size before ATAInit, even for a raw disc.
+static void BlkDevATAPILimits(CBlkDev &bd)
+{
+  int64_t blocks=blkdev.cache_size/BLK_SIZE/4 & ~3LL;
+  bd.max_reads=blocks<128?128:blocks>0x800*4?0x800*4:blocks;
+  bd.max_writes=0xFFFF*4;
+}
+
 bool BlkDevEnsureInitialized(CBlkDev &bd)
 {
   if (bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) {
@@ -267,9 +276,7 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
         }
       break;
     case BDT_ATAPI: {
-      int64_t blocks=blkdev.cache_size/BLK_SIZE/4 & ~3LL;
-      bd.max_reads=blocks<128?128:blocks>0x800*4?0x800*4:blocks;
-      bd.max_writes=0xFFFF*4;
+      BlkDevATAPILimits(bd);
       for (size_t i=0;i<DRVS_NUM;i++) {
         auto &dv=blkdev.drvs[i];
         if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
@@ -288,11 +295,52 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
   return res;
 }
 
-extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
+bool BlkDevInitATAPI(CBlkDev &bd,CDrv &dv)
 {
+  // Do not reset a tray held by a file-backed drive. Firmware and SATA
+  // devices also use the capacity path instead of IDE task-file commands.
+  if (!bd.base0 || (BootAHCI() && AHCIDVDMatches(bd)) || BlkDevMediaPinned(bd)) {
+    CDiskLock lock(bd);
+    return BlkDevEnsureInitialized(bd);
+  }
+  if (LBts(&bd.flags,BDf_INITIALIZED))
+    return true;
+  bd.flags|=BDF_INIT_IN_PROGRESS;
+  BlkDevATAPILimits(bd);
+  bool res=ATAInitCpp(bd);
+  if (res) {
+    dv.size=bd.max_blk+1;
+    // Packet writers need the controller without a filesystem.
+    if (bd.flags&BDF_READ_CACHE)
+      res=DskCacheInvalidate(&dv);
+  }
+  bd.flags&=~BDF_INIT_IN_PROGRESS;
+  return res;
+}
+
+extern "C" uint64_t BlkDevInitDriveCpp(CBlkDev *bd,CDrv *dv)
+{
+  if (bd->flags&BDF_INITIALIZED)
+    return true;
+  if (bd->type==BDT_NULL || bd->type>BDT_ATAPI) {
+    // An unmatched switch leaves the initialized bit set on the first call.
+    const bool old=LBts(&bd->flags,BDf_INITIALIZED);
+    if (!old)
+      bd->flags&=~BDF_INIT_IN_PROGRESS;
+    return old;
+  }
   BlkDevChkCpp(bd,true);
+  if (bd->type==BDT_ATAPI)
+    return BlkDevInitATAPI(*bd,*dv);
   CDiskLock lock(*bd);
   return BlkDevEnsureInitialized(*bd);
+}
+
+extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
+{
+  if (!bd)
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+  return BlkDevInitDriveCpp(bd,Let2DrvCpp(bd->first_drv_let,true));
 }
 
 void BlkDevsRelease(bool can_yield)

@@ -7834,6 +7834,34 @@ ISO9660 type and zero length. `BlkDevInit` chooses the transfer limits
 when it opens the disc. [ATAMountSlots.HC](../Linux/Fixtures/ATAMountSlots.HC)
 checks these fields before any I/O, including zero and high port values.
 
+In Terry A. Davis's `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevInit` looks up
+the first drive before testing `BDF_INITIALIZED`. An unmapped letter
+throws `Drv` even if the bit was set. An unknown device type returns false
+once and leaves the bit set. The next call succeeds without I/O.
+`DrvChk`, `Let2Drv`, `BlkDevChk`, `Let2BlkDev` and `DrvIsWritable` keep
+their own HolyC frames on errors. The block adapters raise `Drv` or
+`BlkDev` after releasing any locks they acquired.
+
+For an IDE DVD, `ATAInit` sets the raw extent. `BlkDevInit` calls
+`DskCacheInvalidate` only when the read cache is enabled. An explicit
+invalidation reads the descriptors even on an uncached drive, unless
+`BDF_READ_ONLY_OVERRIDE` is set. Raw reads can therefore reach block 64
+before a RedSea mount moves the first readable block to 88.
+`DskATA.UCPP` limits raw read-ahead to the inserted disc when the IDE
+controller reports a larger extent. The guest keeps the controller's
+`max_blk` and drive size. Early boot, EFI, AHCI and trays held by an
+open image use the existing capacity and descriptor path.
+
+[OpticalSetup.HC](../Linux/Fixtures/OpticalSetup.HC) checks all four
+cache and override combinations, repeated initialization, lock release
+and the callers in the unsupported filesystem diagnostic.
+[OpticalBlocks.HC](../Linux/Fixtures/OpticalBlocks.HC) tries `BlkRead`
+and explicit invalidation as the first operation on a fresh drive.
+Each successful raw read checks the descriptor against a direct
+`ATAPIReadBlks` call. Both transfers read 264 blocks at a 128-block
+limit. The fixture also checks the caller sequence on seven lookup
+errors and two failed block transfers.
+
 `Kernel/KernelC.HH` declares nine ATA command, report and mount functions.
 `Compiler/RuntimeDisk.inc` preserves their visibility and argument defaults.
 Their DolDoc links open the corresponding lines in Terry A. Davis's
@@ -8360,9 +8388,11 @@ all open `CFile` handles and current-directory references. Close files
 and change drives before teardown. A live file-backed device prevents
 deletion of its backing device.
 
-`DskCacheInvalidate` and `DskChg` ensure initialization, clear applicable
-cached state, refresh removable ATAPI metadata, and reset the current
-directory to the root on disk change. The read-only override is respected.
+On a fresh IDE drive, `DskChg` initializes the device. On a mounted
+removable device it refreshes the cached state. It then calls `Drv`
+to select the root. Selecting a fresh raw DVD through `Drv` reports
+`File System Not Supported` twice, once inside `DskChg` and again
+when the first `Drv` resumes. Both calls leave the raw drive selected.
 On an initialized device, `DskCacheInvalidate` removes block entries only
 with `BDF_READ_CACHE` set. Re-enabling the flag can expose a previous read.
 Device reset still discards stale blocks during reinitialization.

@@ -862,11 +862,37 @@ CDrv *MountedDrive(char letter)
   return DrvChkCpp(dv,false);
 }
 
+// Let2DrvHC takes the original drive in RAX and the failed check in RDX.
+struct CDrvLookup
+{
+  enum Result:uint64_t { Okay, BadDrive, BadLetter };
+  CDrv *dv;
+  Result error;
+};
+static_assert(sizeof(CDrvLookup)==16 && offsetof(CDrvLookup,error)==8);
+
+extern "C" CDrvLookup Let2DrvLookupCpp(uint8_t drv_let)
+{
+  CDrv *dv;
+  if (!drv_let)
+    dv=CurrentTask()->cur_dv;
+  else {
+    drv_let=Let2LetCpp(drv_let);
+    if (drv_let<'A' || drv_let>'Z')
+      return {nullptr,CDrvLookup::BadLetter};
+    dv=blkdev.let_to_drv[drv_let-'A'];
+  }
+  return {dv,DrvChkCpp(dv,false)?CDrvLookup::Okay:CDrvLookup::BadDrive};
+}
+
 extern "C" CDrv *Let2DrvCpp(uint8_t drv_let,uint8_t except)
 {
-  auto *dv=drv_let ? MountedDrive(Let2LetCpp(drv_let)) :
-                     CurrentTask()->cur_dv;
-  return DrvChkCpp(dv,except);
+  const auto result=Let2DrvLookupCpp(drv_let);
+  if (!result.error)
+    return result.dv;
+  if (except)
+    RaiseHolyC(0x767244); // Drv
+  return nullptr;
 }
 
 extern "C" CBlkDev *DrvIsWritableCpp(uint8_t drv_let,uint8_t except)
@@ -900,10 +926,16 @@ static bool DrvRefresh(CDrv &dv,bool invalidate)
   auto &bd=*dv.bd;
   if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv))
     return false;
-  bool initialized=bd.flags&BDF_INITIALIZED;
-  if (!BlkDevEnsureInitialized(bd)) return false;
-  // A fresh optical mount already cleared the block and resident caches.
-  if (!initialized && bd.type==BDT_ATAPI) return true;
+  if (!(bd.flags&BDF_INITIALIZED) && bd.type==BDT_ATAPI) {
+    auto *first=Let2DrvCpp(bd.first_drv_let,false);
+    if (!first || !BlkDevInitATAPI(bd,*first))
+      return false;
+    // An explicit DskCacheInvalidate scans even an uncached volume.
+    // The firmware paths have already read the replacement disc.
+    if (!bd.base0 || (BootAHCI() && AHCIDVDMatches(bd)))
+      return true;
+  } else if (!BlkDevEnsureInitialized(bd))
+    return false;
   if (invalidate) {
     if (bd.flags&BDF_READ_CACHE)
       DskCacheInvalidate2Cpp(&dv);
@@ -916,7 +948,7 @@ static bool DrvRefresh(CDrv &dv,bool invalidate)
   return true;
 }
 
-static bool DskCacheInvalidate(CDrv *dv)
+bool DskCacheInvalidate(CDrv *dv)
 {
   DrvChkCpp(dv,true);
   if (!BlkDevLockTarget(dv->bd)) RaiseHolyC(0x767244);
@@ -938,6 +970,8 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
   // DskChg releases the cache lock before Drv changes the current
   // directory. RedSeaFreeFreeLst then takes a separate drive lock.
   auto &bd=*dv.bd;
+  if (bd.type==BDT_ATAPI && !(bd.flags&BDF_INITIALIZED))
+    return BlkDevInitCpp(&bd);
   if (dsk_chg && (bd.flags&removable)==removable) {
     // DskDrv.HC reinitializes the IDE unit before taking the drive
     // lock. A reset would release the tray held by an open image.
@@ -955,12 +989,40 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
   return true;
 }
 
+extern "C" void DrvHC(),DskChgHC();
+
+static bool DrvRoot(CDrv &dv,const CDiagnosticCaller &caller)
+{
+  auto *task=CurrentTask();
+  auto *dir=StrNew("/",task->data_heap);
+  if (!dir)
+    return false;
+  task->cur_dv=&dv;
+  Free(task->cur_dir);
+  task->cur_dir=dir;
+  if (ReadableFS(dv))
+    return true;
+  CdError(caller,"File System Not Supported\n",nullptr);
+  return false;
+}
+
+static bool DskChg(CDrv &dv,const CDiagnosticCaller &caller)
+{
+  if (!DrvChangeMedia(dv,true))
+    return false;
+  // DskDrv.HC calls Drv again after initialization. A raw DVD reports
+  // its unsupported filesystem here and again in the original Drv.
+  DrvRoot(dv,{DrvHC,&caller});
+  RedSeaFreeFreeLstCpp(&dv);
+  return true;
+}
+
 extern "C" void DskChgCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
-  if (!DrvChangeMedia(*dv,true)) RaiseHolyC(0x767244); // Drv
-  DrvCpp(drv_let);
-  RedSeaFreeFreeLstCpp(dv);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  if (!DskChg(*dv,caller))
+    RaiseHolyC(0x767244); // Drv
 }
 
 extern "C" uint64_t DVDEjectCpp(uint8_t letter)
@@ -992,26 +1054,36 @@ extern "C" uint64_t DVDEjectCpp(uint8_t letter)
   return true;
 }
 
-extern "C" uint64_t DrvCpp(uint8_t drv_let)
+static bool Drv(uint8_t drv_let,const CDiagnosticCaller &caller)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
-  BlkDevChkCpp(dv->bd,true);
-  auto *task=CurrentTask();
-  if (dv!=task->cur_dv && !(dv->bd->flags&BDF_INITIALIZED) &&
-      (dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_READ ||
-       dv->bd->type==BDT_ISO_FILE_WRITE ||
-       (dv->bd->flags&BDF_REMOVABLE)))
-    if (!DrvChangeMedia(*dv,false)) return false;
-  auto *dir=StrNew("/",task->data_heap);
-  if (!dir)
-    return false;
-  task->cur_dv=dv;
-  Free(task->cur_dir);
-  task->cur_dir=dir;
-  if (ReadableFS(*dv))
-    return true;
-  PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
-  return false;
+  auto *bd=BlkDevChkCpp(dv->bd,true);
+  if (dv!=CurrentTask()->cur_dv && !(bd->flags&BDF_INITIALIZED)) {
+    if (bd->flags&BDF_REMOVABLE) {
+      if (!DskChg(*Let2DrvCpp(dv->drv_let,true),{DskChgHC,&caller}))
+        return false;
+    } else if (bd->type==BDT_RAM || bd->type==BDT_ISO_FILE_READ ||
+               bd->type==BDT_ISO_FILE_WRITE) {
+      if (!DrvChangeMedia(*dv,false))
+        return false;
+    }
+  }
+  return DrvRoot(*dv,caller);
+}
+
+bool DrvChecked(uint8_t drv_let,const CDiagnosticCaller *caller)
+{
+  return Drv(drv_let,{DrvHC,caller});
+}
+
+extern "C" uint64_t DrvCpp(uint8_t drv_let)
+{
+  return DrvChecked(drv_let,nullptr);
+}
+
+extern "C" uint64_t DrvGuestCpp(uint8_t drv_let)
+{
+  return Drv(drv_let,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static char *DrvIDString(uint8_t drv_let,size_t word,size_t cnt)

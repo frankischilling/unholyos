@@ -91,7 +91,7 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
         *bad_drive=true;
       return false;
     }
-    return bool(DrvCpp(letter));
+    return DrvChecked(letter,&context);
   };
   if (*buf && buf[1] == ':') {
     valid = select(*buf);
