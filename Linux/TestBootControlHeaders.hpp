@@ -91,7 +91,7 @@ static void WinManager(CMonitor &vm,const CBootSymbols &symbols,
             var[15]==symbols.exports.at("winmgr"),"Invalid winmgr storage");
   if (!def) {
     Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && !var[9] &&
-              ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Adam/Win.HC.Z,9" &&
+              ReadGuestName(vm,var[3])=="FL:::/Adam/Win.HC.Z,9" &&
               ReadGuestName(vm,var[4])=="Windows","Invalid public winmgr definition");
     def=var[15];
   } else {
@@ -109,7 +109,7 @@ static bool MenuAlias(CMonitor &vm,const CBootSymbols &symbols,const std::string
   if (name!="sys_cur_submenu_entry")
     return false;
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] &&
-            ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Adam/Menu.HC.Z,12" &&
+            ReadGuestName(vm,var[3])=="FL:::/Adam/Menu.HC.Z,12" &&
             var[4] && ReadGuestName(vm,var[4])=="Menus" && !var[5] &&
             !var[6] && var[8]==sizeof(CMenuEntry *) &&
             !var[9] && !var[11] &&
@@ -118,7 +118,7 @@ static bool MenuAlias(CMonitor &vm,const CBootSymbols &symbols,const std::string
   return true;
 }
 
-constexpr char source[]="FL:::/Doc/Source/Adam/Ctrls/CtrlsA.HC.Z,";
+constexpr char source[]="FL:::/Adam/Ctrls/CtrlsA.HC.Z,";
 constexpr JobHeaders::CBinding functions[]{
     {"CtrlFindUnique","CtrlsA.HC.Z,1","Ctrls",FF_RET1,2,true},
     {"CtrlsUpdate","CtrlsA.HC.Z,13","Ctrls",FF_RET1,1,false},
@@ -137,8 +137,8 @@ constexpr JobHeaders::CBinding functions[]{
     {"ViewAnglesNew","CtrlsA.HC.Z,352","Ctrls",FF_RET1,1,true},
     {"ViewAnglesDel","CtrlsA.HC.Z,379","Ctrls",FF_RET1,1,true},
 };
-constexpr char win[]="FL:::/Doc/Source/Adam/Win.HC.Z,";
-constexpr char buttons[]="FL:::/Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z,";
+constexpr char win[]="FL:::/Adam/Win.HC.Z,";
+constexpr char buttons[]="FL:::/Adam/Ctrls/CtrlsBttn.HC.Z,";
 constexpr struct {
   const char *name,*line,*value,*path=source,*topic="Ctrls";
 } constants[]{

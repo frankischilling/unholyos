@@ -2,7 +2,7 @@
 
 // Signatures from Terry A. Davis's Kernel/KernelC.HH and the original DVD.
 namespace InputHeaders {
-constexpr char adam_root[]="FL:::/Doc/Source/Adam/";
+constexpr char adam_root[]="FL:::/Adam/";
 constexpr JobHeaders::CBinding desktop[]{
     {"InGetStr","InFile.HC.Z,4","InFile;Help System/Training",FF_RET1,1,true},
     {"InPrint","InFile.HC.Z,26","InFile;Help System/Training",FF_DOT_DOT_DOT,2,true},
@@ -111,7 +111,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     if (name==entry.name) {
       Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
                 var[3] && ReadGuestName(vm,var[3])==
-                    "FL:::/Doc/Source/Kernel/KGlbls.HC.Z,"+std::to_string(entry.line) &&
+                    "FL:::/Kernel/KGlbls.HC.Z,"+std::to_string(entry.line) &&
                 var[4] && ReadGuestName(vm,var[4])==entry.index && !var[5] && !var[6] &&
                 var[9]==GVF_ALIAS && var[15]==symbols.exports.at(name) && seen.insert(name).second,
             ("Invalid input storage alias "+name).c_str());

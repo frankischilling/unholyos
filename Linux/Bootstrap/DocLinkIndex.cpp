@@ -774,7 +774,7 @@ try {
             name.find_first_of("\t/\\")!=name.npos || help_index.find('\t')!=help_index.npos)
           throw std::runtime_error("Invalid help file directive in "+path);
         // Lex has read the newline when HashSrcFileSet records the position.
-        help_out<<help_index<<"\t::/Doc/"<<name<<".DD.Z\t/"<<destination(file)
+        help_out<<help_index<<"\t::/Doc/"<<name<<".DD.Z\t/"<<path.substr(root.size())
                 <<".Z\t"<<line+1<<'\n';
       }
       std::smatch match;

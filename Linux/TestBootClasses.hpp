@@ -96,17 +96,17 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   read_header("Kernel/KernelA.HH",164);
   read_header("Compiler/CompilerA.HH",2);
-  declared["CMakeSongSettings"]={"FL:::/Doc/Source/Adam/God/GodSong.HC.Z,5","God"};
-  declared["CWallPaperGlbls"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,3","Windows"};
-  declared["CTaskWallPaperData"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,11","Windows"};
-  declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
-  declared["CRenum"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
-  declared["CTransformForm"]={"FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
-  declared["CGodGlbls"]={"FL:::/Doc/Source/Adam/God/GodExt.HC.Z,6","God"};
-  declared["CDolDocGlbls"]={"FL:::/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,21","DolDoc"};
-  declared["CCtrlBttnState"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z,5","Ctrls"};
-  declared["CTemplateCSSlider"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,1","Ctrls"};
-  declared["CTemplateCS"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,8","Ctrls"};
+  declared["CMakeSongSettings"]={"FL:::/Adam/God/GodSong.HC.Z,5","God"};
+  declared["CWallPaperGlbls"]={"FL:::/Adam/WallPaper.HC.Z,3","Windows"};
+  declared["CTaskWallPaperData"]={"FL:::/Adam/WallPaper.HC.Z,11","Windows"};
+  declared["CRILex"]={"FL:::/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
+  declared["CRenum"]={"FL:::/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
+  declared["CTransformForm"]={"FL:::/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
+  declared["CGodGlbls"]={"FL:::/Adam/God/GodExt.HC.Z,6","God"};
+  declared["CDolDocGlbls"]={"FL:::/Adam/DolDoc/MakeDoc.HC.Z,21","DolDoc"};
+  declared["CCtrlBttnState"]={"FL:::/Adam/Ctrls/CtrlsBttn.HC.Z,5","Ctrls"};
+  declared["CTemplateCSSlider"]={"FL:::/Adam/Ctrls/CtrlsSlider.HC.Z,1","Ctrls"};
+  declared["CTemplateCS"]={"FL:::/Adam/Ctrls/CtrlsSlider.HC.Z,8","Ctrls"};
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
@@ -279,7 +279,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8]==10,"Startup ISO path record has the wrong size");
           if (name=="CCDVDUserData")
             Check(block[8]==32 && block[3] && ReadGuestName(vm,block[3])==
-                      "FL:::/Doc/Source/Adam/Opt/Boot/DskISO9660.HC.Z,3" &&
+                      "FL:::/Adam/Opt/Boot/DskISO9660.HC.Z,3" &&
                       block[4] && ReadGuestName(vm,block[4])=="File/CD DVD",
                   "Invalid DVD directory data declaration");
           if (name == "CMemE820")
@@ -298,7 +298,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CMacroTmp")
             Check(block[8]==168 && uint32_t(block[2])==HTT_CLASS &&
                       block[3] && ReadGuestName(vm,block[3])==
-                        "FL:::/Doc/Source/Adam/DolDoc/DocMacro.HC.Z,29" &&
+                        "FL:::/Adam/DolDoc/DocMacro.HC.Z,29" &&
                       block[4] && ReadGuestName(vm,block[4])=="DolDoc/Misc",
                   "Invalid macro record declaration");
           if (name == "CFind")

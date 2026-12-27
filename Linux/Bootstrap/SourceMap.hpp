@@ -70,7 +70,7 @@ static void ReadDefinitions(CHolyCDefinitions &result,const char *file_name,
     const auto number=std::from_chars(row.data()+comma+1,row.data()+bin,line);
     if (!path.starts_with(directory) || !path.ends_with(".HC.Z") ||
         number.ec!=std::errc{} || number.ptr!=row.data()+bin || !line ||
-        !result.emplace(name,CSourceMapLine{"Doc/Source/"+std::string(path),line}).second)
+        !result.emplace(name,CSourceMapLine{std::string(path),line}).second)
       throw std::runtime_error("Invalid HolyC source link for "+std::string(name));
   }
 }

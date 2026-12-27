@@ -1,0 +1,64 @@
+// Include order from Terry A. Davis's MakeAdam.HC, MakeGr.HC and MakeDoc.HC.
+#exe {Option(OPTf_KEEP_PRIVATE,ON);}
+#include "::/Kernel/KernelA.HH"
+#include "::/Compiler/CompilerA.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);};
+#include "::/Kernel/KernelB.HH"
+#include "::/Kernel/KernelC.HH"
+#include "::/Compiler/CompilerB.HH"
+#include "::/Adam/AExts.HC"
+#include "::/Adam/Gr/Gr.HH"
+#include "::/Adam/Gr/GrExt.HC"
+// Keep the module's queues separate from Adam's running instance.
+#define god header_god
+#include "::/Adam/God/GodExt.HC"
+#include "::/Adam/DolDoc/DocExt.HC"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);};
+#exe {Option(OPTf_KEEP_PRIVATE,OFF);};
+
+U0 AdamHeadersProbe()
+{
+  I64 i,bits=0,m[16],*copy,size=0;
+  CDoc *doc;
+  U8 b,*text;
+  if (sizeof(CSpritePt)==9 && offset(CSpritePt.x1)==1 && offset(CSpritePt.y1)==5 &&
+      SPT_PT==8 && SPT_TYPES_NUM==30)
+    bits|=1;
+  for (i=0;i<16;i++)
+    m[i]=i*i-42;
+  copy=Mat4x4New(m);
+  if (copy!=m && !MemCmp(m,copy,sizeof(m)))
+    bits|=2;
+  Free(copy);
+  if (sizeof(CGodGlbls)==65 && offset(CGodGlbls.fifo)==32 &&
+      offset(CGodGlbls.doodle_fifo)==56 && GOD_BAD_BITS==4 && GOD_GOOD_BITS==24)
+    bits|=4;
+  if (!god.words && !god.doodle_dc && !god.doodle_done &&
+      god.fifo && god.doodle_fifo && god.fifo!=god.doodle_fifo &&
+      god.fifo->mask==16383 && god.doodle_fifo->mask==16383 &&
+      !FifoU8Cnt(god.fifo) && !FifoU8Cnt(god.doodle_fifo))
+    bits|=8;
+  if (FifoU8Ins(god.fifo,42) && !FifoU8Cnt(god.doodle_fifo) &&
+      FifoU8Rem(god.fifo,&b) && b==42 && !FifoU8Cnt(god.fifo))
+    bits|=16;
+  FifoU8Del(god.fifo);
+  FifoU8Del(god.doodle_fifo);
+  doc=DocNew;
+  doc->flags|=DOCF_NO_CURSOR;
+  doc->flags&=~DOCF_CARRIAGE_RETURN;
+  DocPrint(doc,"first\nsecond");
+  if (DocGoToLine(doc,2) && doc->cur_entry->y==1)
+    bits|=32;
+  text=DocSave(doc,&size);
+  if (size==12 && !StrCmp(text,"first\nsecond"))
+    bits|=64;
+  DocDel(doc);
+  doc=DocNew;
+  DocLoad(doc,text,size);
+  if (DocGoToLine(doc,2) && !StrCmp(doc->cur_entry->tag,"second"))
+    bits|=128;
+  DocDel(doc);
+  Free(text);
+  "Adam headers %X DONE\n",bits;
+}
+AdamHeadersProbe;

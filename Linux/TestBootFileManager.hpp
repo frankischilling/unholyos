@@ -5,7 +5,7 @@
 // Definition lines in Terry A. Davis's Adam/ABlkDev/FileMgr.HC.
 namespace FileManagerHeaders {
 constexpr char index[]="File/Cmd Line (Typically);Cmd Line (Typically)";
-constexpr char source[]="FL:::/Doc/Source/Adam/ABlkDev/FileMgr.HC.Z,";
+constexpr char source[]="FL:::/Adam/ABlkDev/FileMgr.HC.Z,";
 constexpr JobHeaders::CBinding functions[]{
     {"DirFileDoc","FileMgr.HC.Z,2","DolDoc/Output;StdOut/DolDoc",FF_RET1,2,false},
     {"FMCollectUncollapsedLst","FileMgr.HC.Z,31",index,FF_RET1,1,false},

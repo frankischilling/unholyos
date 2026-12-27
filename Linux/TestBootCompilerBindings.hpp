@@ -70,7 +70,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
 {
   for (const auto &entry:bindings)
     if (name==entry.name) {
-      const auto source=std::string("FL:::/Doc/Source/Compiler/")+entry.source;
+      const auto source=std::string("FL:::/Compiler/")+entry.source;
       Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
                 fun[3] && ReadGuestName(vm,fun[3])==source &&
                 fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] &&

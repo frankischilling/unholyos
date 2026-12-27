@@ -355,7 +355,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         if (type==0x08000001 && native_maps.present[0] && native_maps.present[1])
           Check(entry[5],("Missing source link for "+str).c_str());
         if (type==0x08000001 && key_tables.contains(str) && entry[5]) {
-          auto link="FL:::/Doc/Source/Kernel/SerialDev/Keyboard.HC.Z,"+
+          auto link="FL:::/Kernel/SerialDev/Keyboard.HC.Z,"+
                     std::to_string(key_tables.at(str));
           Check(!entry[6] && !entry[7] && ReadGuestName(vm,entry[5])==link &&
                     keyboard_links.insert(str).second,"Invalid keyboard table link");

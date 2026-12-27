@@ -92,7 +92,7 @@ bool DolDocHelpInit()
   }
   return DocHelpFiles() &&
          DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
-                         "/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z",5);
+                         "/Adam/DolDoc/MakeDoc.HC.Z",5);
 }
 
 static bool DocPathPrefix(const char *path,const char *prefix)

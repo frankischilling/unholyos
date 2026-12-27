@@ -14,7 +14,7 @@ constexpr char DefineInput[]="DolDoc/Input;Char/Lists;Char/Define;StdIn/DolDoc";
 constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
-constexpr char root[]="FL:::/Doc/Source/Adam/DolDoc/";
+constexpr char root[]="FL:::/Adam/DolDoc/";
 constexpr JobHeaders::CBinding editing[]{
     {"EdReplaceTroubleOne","DocCodeTools.HC.Z,3","DolDoc/Misc",FF_RET1,6,false},
     {"EdReplaceTroubleAll","DocCodeTools.HC.Z,14","DolDoc/Misc",FF_RET1,3,false},
@@ -249,7 +249,7 @@ static bool DrawIt(CMonitor &vm,const CBootSymbols &symbols,const std::string &n
                    const std::array<uint64_t,21> &fun,std::set<std::string> &found)
 {
   if (name!="DrawIt" || !fun[3] ||
-      ReadGuestName(vm,fun[3])!="FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,102")
+      ReadGuestName(vm,fun[3])!="FL:::/Adam/DolDoc/DocGr.HC.Z,102")
     return false;
   Check(uint32_t(fun[2])==HTT_FUN && fun[4] && ReadGuestName(vm,fun[4])=="Graphics/Input" &&
             !fun[5] && !fun[6] && (fun[10]>>48)==FF_RET1 && uint32_t(fun[17])==2 &&

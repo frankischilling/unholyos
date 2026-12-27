@@ -27,7 +27,7 @@ static void Declaration(CMonitor &vm,std::set<std::string> &report_symbols,
   for (const auto &entry:reports)
     if (name==entry.name) {
       const auto path=name.ends_with("CPURep") ? "CPURep" : "AHash";
-      Check(link==std::string("FL:::/Doc/Source/Adam/")+path+".HC.Z,"+
+      Check(link==std::string("FL:::/Adam/")+path+".HC.Z,"+
                       std::to_string(entry.line) &&
                 index && ReadGuestName(vm,index)==entry.help &&
                 type==((entry.argc ? HTT_FUN : HTT_CLASS)|(entry.is_public ? HTF_PUBLIC : 0)) &&

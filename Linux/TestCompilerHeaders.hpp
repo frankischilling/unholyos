@@ -19,4 +19,17 @@ static void VerifyCompilerHeaders(CCharacterGraphicsTest &test)
         "Unexpected result after loading the project compiled with the original headers");
   test.snapshot("compiler-headers");
   std::cout<<"Compiled and ran a HolyC project with the five startup headers\n";
+
+  test.upload_file("Linux/Fixtures/AdamHeadersProbe.PRJ","Adam.PRJ");
+  test.enter_setup(R"(DocClear(,1);"Adam build %d DONE\n",Cmp("Adam.PRJ",,"Adam.BIN.Z");)");
+  screen=test.visible(test.wait_text("Adam build 0 DONE",900));
+  Check(screen.find("File not found")==std::string::npos &&
+        screen.find("ERROR:")==std::string::npos,
+        "Adam header diagnostics during compilation");
+  test.enter_setup(R"("Adam load %d DONE\n",!!Load("Adam.BIN.Z",LDF_SILENT);)");
+  screen=test.visible(test.wait_text("Adam load 1 DONE",600));
+  Check(screen.find("Adam headers FF DONE")!=std::string::npos,
+        "Adam graphics, queues or DolDoc calls differed in the loaded module");
+  test.snapshot("adam-headers");
+  std::cout<<"Compiled and ran a HolyC project with all five Adam headers\n";
 }

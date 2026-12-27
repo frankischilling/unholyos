@@ -41,7 +41,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,std::set<std::string>
   for (const auto &binding:task_bindings)
     if (name==binding.name && type==binding.type) {
       const std::string root=std::string_view(binding.source).starts_with("KernelB.")
-                                 ? "FL:::/Kernel/" : "FL:::/Doc/Source/Kernel/";
+                                 ? "FL:::/Kernel/" : "FL:::/Kernel/";
       Check(source && ReadGuestName(vm,source)==root+binding.source &&
                 address==symbols.exports.at(binding.symbol) &&
                 flags==binding.flags && !import_name && found.insert(name).second,

@@ -4,7 +4,7 @@
 
 // Terry A. Davis's separate Adam/Snd library supplements the DVD's ASnd.HC.
 namespace SoundHeaders {
-constexpr char root[]="FL:::/Doc/Source/Adam/Snd/";
+constexpr char root[]="FL:::/Adam/Snd/";
 constexpr char math[]="Snd/Math",files[]="Snd/Snd Files";
 constexpr JobHeaders::CBinding functions[]{
     {"SinPhaseCont","SndMath.HC.Z,103",math,FF_RET1,4,false},

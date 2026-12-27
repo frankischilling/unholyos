@@ -383,15 +383,19 @@ static void VerifyDocLinks(const CFiles &dvd)
   auto check_definitions=[&](const std::string &map) {
     std::istringstream records(map);
     for (std::string row;std::getline(records,row);) {
-      constexpr std::string_view prefix="$LK,\"",source="\",A=\"FL:::/Doc/Source/";
+      constexpr std::string_view prefix="$LK,\"",source="\",A=\"FL:::/";
       const auto split=row.find(source);
       if (split==row.npos)
         continue;
       const auto start=split+source.size(),bin=row.find("\",BI=",start);
+      if (row.find(".HC.Z,",start)>=bin)
+        continue;
+      Require(row.compare(start,7,"Kernel/")==0 || row.compare(start,9,"Compiler/")==0,
+              "Expected an installed project definition: "+row);
       Require(row.starts_with(prefix) && bin!=row.npos,"Invalid function link "+row);
       const auto name=row.substr(prefix.size(),split-prefix.size());
       Require(definitions.insert(name).second,"Duplicate function link for "+name);
-      check("Doc/Source/"+row.substr(start,bin-start),name);
+      check(row.substr(start,bin-start),name);
     }
   };
   check_definitions(kernel_map);
@@ -901,9 +905,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "RedSeaUnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,388",
                            "FAT32UnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,406",
                            "DrvUnused\tAdam/ABlkDev/DskChk.HC,424",
-                           "ChkDsk\tDoc/Source/Adam/ABlkDev/ChkDsk.HC,207",
-                           "PrtDsk\tDoc/Source/Adam/ABlkDev/PrtDsk.HC,13",
-                           "UnusedDrvSpace\tDoc/Source/Adam/ABlkDev/ChkDsk.HC,424",
+                           "ChkDsk\tAdam/ABlkDev/ChkDsk.HC,207",
+                           "PrtDsk\tAdam/ABlkDev/PrtDsk.HC,13",
+                           "UnusedDrvSpace\tAdam/ABlkDev/ChkDsk.HC,424",
                            "adam_task\tKernel/KGlbls.UCPP,3",
                            "sys_num_spawned_tasks\tKernel/KGlbls.UCPP,5",
                            "cpu_structs\tKernel/KGlbls.UCPP,6",
@@ -997,6 +1001,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ACD_DEF_FILENAME_Z\tKernel/KernelA.UHPP",
                            "AKW_ALIGN\tCompiler/CompilerA.UHPP",
                            "SPT_BITMAP\tAdam/Gr/Gr.UHPP",
+                           "CSpritePt\tAdam/Gr/Gr.UHPP",
+                           "CGodGlbls\tAdam/God/GodExt.UHPP",
+                           "GOD_BAD_BITS\tAdam/God/GodExt.UHPP",
+                           "GOD_GOOD_BITS\tAdam/God/GodExt.UHPP",
                            "GOD_WORD_FILE_MASK\tAdam/God/GodExt.UHPP",
                            "Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
                            "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
@@ -1124,6 +1132,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "EdRIExp\tAdam/DolDoc/DocCodeToolsLex.UCPP",
                            "DocD\tAdam/DolDoc/DocHex.UCPP",
                            "DocDblBufSwap\tAdam/DolDoc/DocDblBufOps.UCPP",
+                           "DocGoToLine\tAdam/DolDoc/DocFind.UCPP",
+                           "DocLoad\tAdam/DolDoc/DocFile.UCPP",
+                           "DocSave\tAdam/DolDoc/DocFile.UCPP",
                            "DocLineRead\tAdam/DolDoc/DocFileLines.UCPP",
                            "StreamDoc\tAdam/DolDoc/DocFileStream.UCPP",
                            "DocGetStr2\tAdam/DolDoc/DocGetStr.UCPP",
@@ -1785,7 +1796,12 @@ static void VerifyDocLinks(const CFiles &dvd)
     const std::string_view row(path);
     check(std::string(row.substr(0,row.find('\n'))),"void "+std::string(name)+"(");
   }
-  std::istringstream help(text("Doc/Source/Topics.DD"));
+  const auto &topics_doc=text("Doc/Source/Topics.DD");
+  for (const char *target:{"$LK,\"DolDoc\",A=\"FL:::/Adam/DolDoc/DocExt.HC,1\"$",
+                           "$LK,\"God\",A=\"FL:::/Adam/God/GodExt.HC,1\"$"})
+    Require(topics_doc.find(target)!=topics_doc.npos,
+            "Missing Adam declaration topic: "+std::string(target));
+  std::istringstream help(topics_doc);
   std::string row;
   while (std::getline(help,row)) {
     constexpr std::string_view prefix="$LK,\"",separator="\",A=\"FL:::/";
@@ -1808,7 +1824,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(std::getline(fields,group,'\t') && std::getline(fields,doc,'\t') &&
             std::getline(fields,src,'\t') && fields>>line && fields.eof() && line>2 &&
             doc.starts_with("::/Doc/") && doc.ends_with(".DD.Z") &&
-            src.starts_with('/') && src.ends_with(".Z") && sites.emplace(src,line).second,
+            (src.starts_with("/Kernel/") || src.starts_with("/Compiler/") || src.starts_with("/Adam/")) &&
+            src.ends_with(".Z") && sites.emplace(src,line).second,
             "Invalid help file registration "+row);
     const auto path=doc.substr(3,doc.size()-5);
     Require(dvd.contains(path) || dvd.contains(path+".Z"),"Missing help document "+doc);

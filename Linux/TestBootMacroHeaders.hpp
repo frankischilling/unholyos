@@ -4,7 +4,7 @@
 
 // Terry A. Davis's Adam/DolDoc/DocMacro.HC.
 namespace MacroHeaders {
-constexpr char source[]="FL:::/Doc/Source/Adam/DolDoc/DocMacro.HC.Z,";
+constexpr char source[]="FL:::/Adam/DolDoc/DocMacro.HC.Z,";
 constexpr char index[]="DolDoc/Misc";
 constexpr JobHeaders::CBinding functions[]{
     {"SysMacroStripKey","DocMacro.HC.Z,8",index,FF_RET1,3,false},

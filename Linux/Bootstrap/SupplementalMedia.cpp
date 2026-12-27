@@ -273,6 +273,25 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                               "Adam/AMem.HC","Adam/TaskRep.HC"})
     Require(!dvd.contains(file) && Expand(file+".Z",FindFile(dvd,file+".Z"))==FileRead(file),
             "Wrong debug Adam source: "+file);
+  for (const std::string path:{"Adam/Gr/Gr.HH","Adam/Gr/GrExt.HC"})
+    Require(!dvd.contains(path+".Z") && FindFile(dvd,path)==FileRead(path),
+            "Wrong graphics header: "+path);
+  size_t adam_sources=0;
+  for (const auto &entry:fs::recursive_directory_iterator(root/"Adam")) {
+    const auto ext=entry.path().extension();
+    if (!entry.is_regular_file() || (ext!=".HC" && ext!=".HH"))
+      continue;
+    const auto path=entry.path().lexically_relative(root).generic_string();
+    const auto original=FileRead(entry.path());
+    const auto name=path+".Z";
+    Require(dvd.contains(path)!=dvd.contains(name),"Missing or duplicate Adam source: "+path);
+    Require(DistributionBytes(dvd,path)==original,"Wrong Adam source: "+path);
+    Require(Expand(name,FindFile(dvd,"Doc/Source/"+name))==original,
+            "Wrong archived Adam source: "+path);
+    adam_sources++;
+  }
+  Require(adam_sources==87,"Incomplete Adam source archive");
+  std::cout<<"Verified "<<adam_sources<<" Adam sources and their DolDoc copies\n";
   for (const auto *name:{"Adam/Opt/Boot/BootDVD.asm","Adam/Opt/Boot/BootEFI.asm",
                          "Adam/Opt/Boot/BootEFI.UCPP","Compiler/Native/NativeLink.asm",
                          "Compiler/Native/NativeLink.UCPP","Compiler/Native/NativeLink.UHPP",

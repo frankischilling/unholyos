@@ -39,11 +39,13 @@ DISTRO_MEDIA += $(DOC_BIN_DEMOS)
 DISTRO_ARGS += $(foreach demo,$(DOC_BIN_DEMOS),--compress-at $(demo).Z $(demo))
 include Linux/MakeDocLinks.mk
 DISTRO_PROJECT_ARGS := --compress-list $(HOLYC_PROJECT_LIST)
-DISTRO_MEDIA += $(DOC_LINK_FILES) $(HOLYC_PROJECT_LIST)
+DISTRO_MEDIA += $(DOC_LINK_FILES) $(HOLYC_PROJECT_LIST) $(ADAM_PROJECT_LIST)
 DISTRO_ARGS += $(DOC_LINK_ARGS) $(DISTRO_PROJECT_ARGS)
 # StartOS.HC includes five headers. SortHeaders.HC also opens KExts and
 # CExts. Keep the editable copies separate from the DolDoc source archive.
-DISTRO_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(DOC_LINK_ROOT)$(file))
+PROBE_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(DOC_LINK_ROOT)$(file))
+# Original startup images already supply Adam from the reference checkout.
+DISTRO_HEADER_ARGS := $(PROBE_HEADER_ARGS) --compress-list $(ADAM_PROJECT_LIST)
 DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
@@ -242,7 +244,7 @@ PROBE_HEADER_MEDIA += $(NATIVE_KERNEL_IMAGE_ISO)
 $(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS)) Linux/Fixtures/ProbeProject.HC
 $(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeProject.HC Linux/Fixtures/ProbeProject.HC
 $(PROBE_HEADER_MEDIA): Linux/Fixtures/ProbeHeaders.HH
-$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeHeaders.HH $(PROBE_HEADER) $(DISTRO_HEADER_ARGS)
+$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeHeaders.HH $(PROBE_HEADER) $(PROBE_HEADER_ARGS)
 $(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
 # TOSDistro copies these exact names into the debug Adam project.
 $(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := \

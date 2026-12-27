@@ -88,9 +88,9 @@ the build map and the execution tests.
 
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. Both native builds opened 5,580 links
-in 381 installed files. Of those, 3,211 matched indexed definitions
+in 380 installed files. Of those, 3,211 matched indexed definitions
 and 2,348 more matched the stock HolyC locations. The remaining 21
-were declarations in the archived DVD and sound sources. Those names
+were declarations in the installed DVD and sound sources. Those names
 were absent from the stock Home table. The probe checks line numbers
 and reads the files from the test DVD. It does not open 5,580 editor
 windows.
@@ -107,9 +107,11 @@ DVD. The image used for this audit has SHA-256
 compares the 686 Git paths and 652 DVD paths with the built RedSea DVD.
 It expands compressed files and checks every byte, including attachments
 after the DolDoc text. Of 687 distinct paths, 617 match the Git copy and
-55 match the DVD copy. These counts include 83 originals under
-`Doc/Source`, including the original startup menu. Where both originals
-match, the check counts the file once under Git.
+55 match the DVD copy. Nine of these originals come from `Doc/Source`.
+They are the startup and account files, `Misc/OSInstall.HC` and the
+original `PersonalMenu.DD`. The check requires the actual project paths
+for Kernel, Compiler and Adam. Where both originals match, it counts
+the file once under Git.
 
 The three edited documents retain the reference bytes around the changes
 described below. The build generates the two binaries and two maps. Eight
@@ -183,8 +185,8 @@ The [terminal link probe](../Linux/Fixtures/DocTermLinksProbe.HC) follows
 the ten function names in Terry A. Davis's `DocTerm.HC` and `DocLink.HC`.
 It reads the definition at each destination, checks the help index and
 visibility, and compares the click handlers installed by `DocNew` and
-`DocTermNew` with their HolyC addresses. The original files live under
-`::/Doc/Source/Adam/DolDoc` on the UnholyOS DVD.
+`DocTermNew` with their HolyC addresses. The editor opens the installed
+files under `::/Adam/DolDoc`. The original archive links remain available.
 
 The boot test checks the 28 functions in `DocNew.HC` and `DocFile.HC`
 and checks that all 1,566 named definitions in `KernelA.HH` appear in
