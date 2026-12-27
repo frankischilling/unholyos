@@ -284,8 +284,6 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
   static const std::regex define(R"(^\s*%define\s+([A-Za-z_]\w*)\s+\S)");
   static const std::regex undef(R"(^\s*%undef\s+([A-Za-z_]\w*)\b)");
   static const std::regex equ(R"(^\s*([A-Za-z_]\w*)\s+EQU\s+\S)");
-  static const std::regex stub(
-      R"(^\s*(?:SPRITE_DRAW_IMPORT|COMPILER_IMPORT)\s+([A-Za-z_]\w*)\s*,)");
   static const std::regex init(
       R"(^\s*KCFG_INIT_BYTE\s+([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*,)");
   std::set<std::string> exports,scoped;
@@ -328,8 +326,6 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
         exports.insert(i->str(1));
     } else if (std::regex_search(row,match,label))
       definitions.emplace_back(match[1].str(),line);
-    else if (std::regex_search(row,match,stub))
-      AddSymbol(imports,match[1].str(),path,line,0);
     else if (const auto random=RandomEntry(row);!random.empty()) {
       // RAND_ENTRY emits two global labels at the same instruction.
       for (const char *suffix:{"HC","Cpp"})
@@ -339,6 +335,10 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       definitions.emplace_back(match[1].str(),line);
       definitions.emplace_back(match[2].str(),line);
     } else if (const auto entry=AssemblyEntry(row);!entry.name.empty()) {
+      if (entry.imported) {
+        AddSymbol(imports,std::string(entry.name),path,line,0);
+        continue;
+      }
       if (entry.global)
         exports.emplace(entry.name);
       if (!entry.guest.empty())

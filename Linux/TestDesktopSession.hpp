@@ -1193,10 +1193,11 @@ inline void CCharacterGraphicsTest::RunTourHelp()
       std::this_thread::sleep_for(1575ms);
       continue;
     }
-    KeyboardKey(vm, "ctrl", true);
-    KeyboardKey(vm, "alt", true);
-    if (i == 5)
-      KeyboardKey(vm, "shift", true);
+    // Send the held chord together. ACTask can otherwise start a full
+    // Ctrl-only report between two monitor requests.
+    const bool shift=i==5;
+    KeyboardEvents(vm,KeyboardEvent("ctrl",true)+","+KeyboardEvent("alt",true)+
+                      (shift?","+KeyboardEvent("shift",true):""));
     const auto held_since = Clock::now();
     const auto description = i == 4 ? "CTRL ALT z         Cmd /Zoom In"
                                     : "CTRL ALT SHIFT z         Cmd /Zoom Out";
@@ -1226,10 +1227,8 @@ inline void CCharacterGraphicsTest::RunTourHelp()
         std::this_thread::sleep_for(50ms);
       }
     }
-    if (i == 5)
-      KeyboardKey(vm, "shift", false);
-    KeyboardKey(vm, "alt", false);
-    KeyboardKey(vm, "ctrl", false);
+    KeyboardEvents(vm,(shift?KeyboardEvent("shift",false)+",":"")+
+                      KeyboardEvent("alt",false)+","+KeyboardEvent("ctrl",false));
     if (i == 4)
       wait_text("AutoComplete is in StandBy");
   }

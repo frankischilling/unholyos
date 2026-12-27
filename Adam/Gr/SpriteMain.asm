@@ -63,7 +63,7 @@ SPRITE_DRAW_IMPORT SpriteColor2Str,Color2StrHC,2
 SPRITE_DRAW_IMPORT SpriteGRWrite,GRWriteHC,3
 SPRITE_DRAW_IMPORT SpriteDocForm,DocFormHC,5
 
-GLOBAL SpriteGrPrint
+GLOBAL SpriteGrPrint:function (SpriteGrPrint.end-SpriteGrPrint)
 EXTERN GrPrintHC
 SpriteGrPrint:
 		PUSH	R8
@@ -75,8 +75,9 @@ SpriteGrPrint:
 		CALL	GrPrintHC
 		ADD	RSP,6*8
 		RET
+.end:
 
-GLOBAL SpriteGrPrint3
+GLOBAL SpriteGrPrint3:function (SpriteGrPrint3.end-SpriteGrPrint3)
 EXTERN GrPrint3HC
 SpriteGrPrint3:
 		; The variadic HolyC entry leaves all seven slots for its caller.
@@ -90,5 +91,6 @@ SpriteGrPrint3:
 		CALL	GrPrint3HC
 		ADD	RSP,7*8
 		RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

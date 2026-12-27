@@ -1,7 +1,9 @@
 BITS 64
 SECTION .text
-GLOBAL DCMat4x4Norm,DCLightNormal
-GLOBAL DCFillBody,DCFillDepth
+GLOBAL DCMat4x4Norm:function (DCMat4x4Norm.end-DCMat4x4Norm)
+GLOBAL DCLightNormal:function (DCLightNormal.end-DCLightNormal)
+GLOBAL DCFillBody:function (DCFillBody.end-DCFillBody)
+GLOBAL DCFillDepth:function (DCFillDepth.end-DCFillDepth)
 EXTERN _MEMSET,_MEMSET_U32
 
 ; DCMat4x4Set keeps the square root on the x87 stack until conversion.
@@ -13,6 +15,7 @@ DCMat4x4Norm:
 	FISTTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 DCScale:	DQ 65536.0
 
 ; DCLighting takes Sqrt directly from the signed sum of squares.
@@ -47,6 +50,7 @@ DCLightNormal:
 	MOV	[RDI+8],RSI
 	MOV	[RDI+16],RSI
 	RET
+.end:
 
 ; GrDC.HC calls the kernel fills with a pixel count in both cases.
 ; Push the System V arguments in reverse order. Each HolyC RET removes 24 bytes.
@@ -56,6 +60,7 @@ DCFillBody:
 	PUSH	RDI
 	CALL	_MEMSET
 	RET
+.end:
 
 DCFillDepth:
 	PUSH	RDX
@@ -63,5 +68,6 @@ DCFillDepth:
 	PUSH	RDI
 	CALL	_MEMSET_U32
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

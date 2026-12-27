@@ -19,13 +19,22 @@ HOLYC_CPP Bezier3HC,Bezier3Cpp,4,1
 HOLYC_CPP BSpline2HC,BSpline2Cpp,5,1
 HOLYC_CPP BSpline3HC,BSpline3Cpp,5,1
 
-GLOBAL GrLinePoints,GrArcPoints
-GLOBAL Mat4x4Dot,Mat4x4Product,Mat4x4Angles,Mat4x4ScaleCpp
-GLOBAL Mat4x4RotProduct
-GLOBAL GrScaleNormal,GrPlaneNormal
-GLOBAL GrBezierCoords,GrBezierPoints,GrSqrtI64
-GLOBAL GrRegPolyStep
-GLOBAL GrArcStep,GrArcAngles,GrArcStart
+GLOBAL GrLinePoints:function (GrLinePoints.end-GrLinePoints)
+GLOBAL GrArcPoints:function (GrArcPoints.end-GrArcPoints)
+GLOBAL Mat4x4Dot:function (Mat4x4Dot.end-Mat4x4Dot)
+GLOBAL Mat4x4Product:function (Mat4x4Product.end-Mat4x4Product)
+GLOBAL Mat4x4Angles:function (Mat4x4Angles.end-Mat4x4Angles)
+GLOBAL Mat4x4ScaleCpp:function (Mat4x4ScaleCpp.end-Mat4x4ScaleCpp)
+GLOBAL Mat4x4RotProduct:function (Mat4x4RotProduct.end-Mat4x4RotProduct)
+GLOBAL GrScaleNormal:function (GrScaleNormal.end-GrScaleNormal)
+GLOBAL GrPlaneNormal:function (GrPlaneNormal.end-GrPlaneNormal)
+GLOBAL GrBezierCoords:function (GrBezierCoords.end-GrBezierCoords)
+GLOBAL GrBezierPoints:function (GrBezierPoints.end-GrBezierPoints)
+GLOBAL GrSqrtI64:function (GrSqrtI64.end-GrSqrtI64)
+GLOBAL GrRegPolyStep:function (GrRegPolyStep.end-GrRegPolyStep)
+GLOBAL GrArcStep:function (GrArcStep.end-GrArcStep)
+GLOBAL GrArcAngles:function (GrArcAngles.end-GrArcAngles)
+GLOBAL GrArcStart:function (GrArcStart.end-GrArcStart)
 
 ; One SysV frame for the whole line. Each HolyC plotter pops four
 ; arguments and returns its decision in AL. Reload the cursor after
@@ -72,6 +81,7 @@ GrLinePoints:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 ; CGrArc in GrMath.UCPP. Keep the cursor on the caller's stack so a
 ; plotter can draw a nested arc and use all the HolyC scratch registers.
@@ -194,6 +204,7 @@ GrArcPoints:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 ; Circle and Ellipse pass the rounded arc length to Ceil. The step
 ; angle uses the full integer radius as its denominator.
@@ -210,6 +221,7 @@ GrArcStep:
 	POP	RAX
 	ADD	RSP,8
 	RET
+.end:
 
 GrArcAngles:
 	PUSH	RDI
@@ -223,6 +235,7 @@ GrArcAngles:
 	FISTTP	QWORD [RDX]
 	ADD	RSP,8
 	RET
+.end:
 .scale:	DQ 16777216.0
 
 ; x=radius*Cos(start) and y=-radius*Sin(start). HolyC stores both
@@ -248,6 +261,7 @@ GrArcStart:
 	FISTTP	QWORD [RCX]
 	ADD	RSP,32
 	RET
+.end:
 
 ; RegPoly stores angle_step as F64. The number of sides stays on the
 ; x87 stack through the division, including for a complete turn.
@@ -264,6 +278,7 @@ GrRegPolyStep:
 	POP	RAX
 	ADD	RSP,8
 	RET
+.end:
 .tau:	DQ 0x401921FB54442D18
 
 ; Mat4x4MulMat4x4Equ converts both integers to F64, then adds the x87
@@ -290,6 +305,7 @@ Mat4x4Dot:
 	MOV	RAX,[RSP+16]
 	ADD	RSP,24
 	RET
+.end:
 
 ; With a separate destination, each input can be converted once. Keep
 ; the column-major visit order and all four F64 stores to sum.
@@ -334,6 +350,7 @@ Mat4x4Product:
 	ADD	RSP,264
 	MOV	RAX,RDI
 	RET
+.end:
 
 ; Mat4x4RotX/Y/Z store both scaled F64 values before truncating them.
 Mat4x4Angles:
@@ -356,6 +373,7 @@ Mat4x4Angles:
 	FISTTP	QWORD [RCX]
 	ADD	RSP,24
 	RET
+.end:
 
 ; In a rotation, only two rows have a second term. RCX and R8 name
 ; those rows in increasing k order, including for the Y rotation.
@@ -417,13 +435,17 @@ Mat4x4RotProduct:
 	JNZ	.column
 	ADD	RSP,48
 	RET
+.end:
 
 ; Compound assignment rounds the product to F64 before conversion to I64.
 Mat4x4ScaleCpp:
 	MOV	EDX,128
 	JMP	GrScaleFixed
+.end:
 GrScaleNormal:
 	MOV	EDX,24
+.end:
+STATIC GrScaleFixed:function (GrScaleFixed.end-GrScaleFixed)
 GrScaleFixed:
 	PUSH	RSI
 	PUSH	RAX
@@ -442,6 +464,7 @@ GrScaleFixed:
 	ADD	RSP,16
 	MOV	RAX,RDI
 	RET
+.end:
 Mat4x4ScaleFactor: DQ 4294967296.0
 
 ; DCSymmetry3Set stores the cross product as three F64s. The matrix
@@ -506,6 +529,7 @@ GrPlaneNormal:
 .done:
 	ADD	RSP,56
 	RET
+.end:
 
 ; Sqrt(SqrI64(...)+...) takes the signed sum directly from FILD.
 GrSqrtI64:
@@ -515,6 +539,7 @@ GrSqrtI64:
 	FSTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 
 ; Each row begins with the original coordinate followed by the differences
 ; from that coordinate. ICFCvt sign-extends each I32 to a stack word
@@ -550,6 +575,7 @@ GrBezierCoords:
 	JNZ	.axis
 	ADD	RSP,8
 	RET
+.end:
 
 ; RDI points to the coefficient rows for x, y and z. Each partial
 ; sum goes to F64. The final addition goes straight to FISTTP.
@@ -715,6 +741,7 @@ GrBezierPoints:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 .one:	DQ 1.0
 .grow:	DQ 0x3FF199999999999A
 .shrink: DQ 0x3FECCCCCCCCCCCCD

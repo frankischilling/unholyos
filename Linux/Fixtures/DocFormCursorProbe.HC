@@ -1,3 +1,45 @@
+// DocRecalc.HC measures the nearest cell before DocFormBwd moves the cursor.
+Bool DocFormCells()
+{
+  CDoc *doc=DocNew;
+  CDocEntry *left,*right,*tail,*e;
+  I64 x,col,d;
+  Bool ok=TRUE;
+  doc->flags|=DOCF_FORM;
+  DocPrint(doc,"abc ");
+  left=DocPrint(doc,"$$BT,\"ONE\"$$");
+  DocPrint(doc," long label $$BT+SIF,\"SKIP\"$$ abc ");
+  right=DocPrint(doc,"$$BT,\"TWO\"$$");
+  DocPrint(doc,"        ");
+  tail=DocPrint(doc,"$$LK,\"LAST\",A=\"MN:DocNew\"$$");
+  DocPrint(doc," end");
+  DocRecalc(doc);
+  for (x=-2;x<52;x++) {
+    doc->x=x;
+    doc->y=0;
+    DocRecalc(doc,RECALCt_FIND_CURSOR);
+    if (x<28)
+      e=left;
+    else if (x<39)
+      e=right;
+    else
+      e=tail;
+    col=x-e->x;
+    if (col<0 || col>=StrLen(e->tag))
+      col=0;
+    d=0;
+    if (x<0)
+      d=x;
+    if (x>47)
+      d=x-47;
+    if (doc->cur_entry!=e || doc->cur_col!=col ||
+        doc->x!=e->x+col || doc->y || doc->best_d!=d*d*FONT_WIDTH*FONT_WIDTH)
+      ok=FALSE;
+  }
+  DocDel(doc);
+  return ok;
+}
+
 U0 DocFormCursorProbe()
 {
   I64 i,checks=0,old_form;
@@ -86,6 +128,8 @@ U0 DocFormCursorProbe()
 
   doc->head.next=doc->head.last=doc->cur_entry=head;
   DocDel(doc);
+  if (DocFormCells)
+    checks|=2048;
   "Form cursor %X DONE\n",checks;
 }
 

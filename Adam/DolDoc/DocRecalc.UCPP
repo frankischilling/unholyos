@@ -488,56 +488,81 @@ static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
   DocEntryDel(doc, entry);
 }
 
-struct CDocLayoutPrefix
+struct CDocLayoutRun
 {
   CDocEntryBase *entry;
   int64_t entries;
   int32_t x,y,page_line;
+  uint8_t attr;
 };
 
-[[gnu::noinline]] static CDocLayoutPrefix DocRecalcOrdinary(
-    CDoc &doc, CDocSettings &settings, bool same_win,
-    int64_t y_plot_top, int64_t partial_bottom)
+// A terminal alternates text, prompt markers, colors and hard newlines.
+// Resume after positioned entries and links. A cursor, a pending join or
+// a possible split goes back through the ordinary DocRecalc switch.
+[[gnu::noinline]] static void DocRecalcOrdinary(
+    CDoc &doc, CDocSettings &settings, CDocLayoutRun &run, bool same_win,
+    int64_t y_plot_top, int64_t partial_bottom, int64_t right_margin, int64_t cursor_y)
 {
   const bool full_refresh = partial_bottom < 0;
-  int64_t entries=0;
-  auto *entry = doc.head.next;
-  auto *cursor = doc.cur_entry;
-  int32_t x = 0, y = 0, page_line = 0;
+  const auto wrap=doc.flags&DOCF_WORD_WRAP;
+  constexpr auto layout=DOCG_BL_IV_UL|DOCEF_WORD_WRAP|DOCEF_HIGHLIGHT;
+  auto *entry=run.entry;
+  auto *cursor=doc.cur_entry;
+  int32_t x=run.x,y=run.y,page_line=run.page_line;
+  auto color=run.attr;
   const int32_t left = settings.left_margin + settings.indent;
   const int32_t page_len = settings.page_len;
   const bool page_gaps = settings.header || settings.footer;
-  const uint32_t color = uint32_t(settings.cur_text_attr) << 8;
   const uint32_t shift = ((uint32_t(settings.shifted_x) & 31) << 16) |
                         ((uint32_t(settings.shifted_y) & 31) << 21);
   while (entry != &doc.head && entry != cursor) {
-    // Leave drawing and the partial stopping entry to the general loop.
-    if (y >= y_plot_top || (!full_refresh && entry->y > partial_bottom))
+    if (y>=y_plot_top || (!full_refresh && entry->y>partial_bottom))
       break;
-    auto *next = entry->next;
-    if (!same_win && next->Type() == DOCT_SOFT_NEW_LINE)
+    auto *next=entry->next;
+    if (!same_win && next->Type()==DOCT_SOFT_NEW_LINE)
       break;
+    const auto type=entry->Type();
+    const auto flags=entry->de_flags&~layout;
     int64_t len=0;
-    if (entry->Type() == DOCT_TEXT) {
-      const auto *tag=entry->tag;
-      if (entry->de_flags != DOCEF_TAG || !tag || entry->type == next->type)
+    if (type==DOCT_TEXT) {
+      if (flags!=DOCEF_TAG || !entry->tag || entry->type==next->type)
         break;
-      len=DocReadTagLen(tag);
-      if (!len)
+      len=DocReadTagLen(entry->tag);
+      // DocWordWrapAdd can reserve the last cell for a following cursor.
+      if (!len || (wrap && full_refresh && len>=int64_t(uint64_t(right_margin)-x)))
         break;
-    } else if (entry->Type() != DOCT_NEW_LINE || entry->de_flags)
+    } else if (flags || (type!=DOCT_NEW_LINE && type!=DOCT_TAB &&
+                         (type!=DOCT_PMT || y==cursor_y) &&
+                         (type<DOCT_FOREGROUND || type>DOCT_DFT_BACKGROUND)))
       break;
     if (full_refresh) {
-      ++entries;
-      entry->x = x;
-      entry->y = y;
-      entry->page_line_num = page_line;
-      entry->max_col = len;
-      if (x < doc.min_x)
-        doc.min_x = x;
+      ++run.entries;
+      entry->x=x;
+      entry->y=y;
+      entry->page_line_num=page_line;
+      entry->max_col=len;
+      if (x<doc.min_x)
+        doc.min_x=x;
     }
-    entry->type = (entry->type & ~0xFF00u) | color;
-    settings.final_u32_attr = (entry->type & 0xFFFFFF00u) | shift;
+    entry->de_flags=flags|wrap;
+    entry->type=(entry->type&~0xFF00u)|(uint32_t(color)<<8);
+    settings.final_u32_attr=(entry->type&0xFFFFFF00u)|shift;
+    if (type==DOCT_TEXT)
+      x+=len;
+    else if (type==DOCT_NEW_LINE) {
+      x=left;
+      y++;
+      page_line++;
+      if (page_gaps || page_line<0 || page_line>page_len)
+        DocAdjustPage(settings,y,page_line);
+      else if (page_line==page_len)
+        page_line=0;
+    } else if (type==DOCT_TAB)
+      x=(x+8)&~7;
+    else if (type==DOCT_PMT)
+      color=(color&0xF0)|GREEN;
+    else
+      color=DocSetColor(settings,color,reinterpret_cast<CDocEntry *>(entry)->attr,type);
 #if defined(__GNUC__) && !defined(__clang__)
     // GCC uses REP MOVSD for the aggregate assignment.
     static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
@@ -549,26 +574,21 @@ struct CDocLayoutPrefix
 #else
     entry->settings = settings;
 #endif
-    if (!len) {
-      x = left;
-      y++;
-      page_line++;
-      if (page_gaps)
-        DocAdjustPage(settings,y,page_line);
-      else if (page_line >= page_len)
-        page_line = 0;
-    } else
-      x += len;
-    if (full_refresh && x > doc.max_x)
-      doc.max_x = x;
-    entry = next;
+    if (full_refresh && x>doc.max_x)
+      doc.max_x=x;
+    entry=next;
   }
-  if (entries) {
-    // The prefix starts at row zero and only advances.
-    doc.min_y=0;
-    doc.max_y=y;
+  if (run.entries) {
+    if (run.y<doc.min_y)
+      doc.min_y=run.y;
+    if (y>doc.max_y)
+      doc.max_y=y;
   }
-  return {entry,entries,x,y,page_line};
+  run.entry=entry;
+  run.x=x;
+  run.y=y;
+  run.page_line=page_line;
+  run.attr=color;
 }
 
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
@@ -680,17 +700,21 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
                          y_plot_bottom >= y_plot_top;
-  if (!(doc.flags & layout_flags) && (recalc_flags == RECALCt_NORMAL || offscreen)) {
-    const auto prefix=DocRecalcOrdinary(doc,settings,same_win,
-                                       offscreen ? y_plot_top : INT64_MAX,
-                                       full_refresh ? -1 : y_plot_bottom);
-    entry=prefix.entry;
-    num_entries=prefix.entries;
-    x=prefix.x;
-    y=prefix.y;
-    page_line=prefix.page_line;
-  }
   for (; entry != &head;) {
+    if ((recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
+        !(doc.flags&(DOCG_BL_IV_UL|DOCF_HIGHLIGHT)) && entry->Type()<=DOCT_DFT_BACKGROUND) {
+      CDocLayoutRun run{entry,0,x,y,page_line,cur_u8_attr};
+      DocRecalcOrdinary(doc,settings,run,same_win,offscreen?y_plot_top:INT64_MAX,
+                        full_refresh?-1:y_plot_bottom,right_margin,cursor_y);
+      num_entries+=run.entries;
+      x=run.x;
+      y=run.y;
+      page_line=run.page_line;
+      cur_u8_attr=run.attr;
+      entry=run.entry;
+      if (entry==&head)
+        break;
+    }
     if (entry->de_flags & skip_flags) {
       if (!num_entries)
         ++num_entries;
@@ -800,9 +824,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     const uint32_t attr=DocTmpAttrCpp(doc,*entry,cur_u8_attr);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
-    const bool find_entry =
-        find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
-        (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry));
+    const bool find_entry=find_cursor && !(entry->de_flags&DOCEF_NO_CLICK_ON);
     const bool sprite = type == DOCT_SPRITE;
     // DocRecalc.HC tests the document flags here. The bit also means DOCF_FORM.
     if (sprite && !full->bin_data && (doc.flags&DOCEF_HAS_BIN))
@@ -893,26 +915,29 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         sprite_dc->depth_buf = nullptr;
       }
     }
-    if (find_entry && ((entry->de_flags & DOCEF_TAG) || newline ||
-                       type == DOCT_TAB || sprite)) {
+    if (find_entry) {
       int64_t width = type == DOCT_TAB ? 8 - (x & 7) : len;
       // The screen pass draws visible entries as a range. Its cursor search
       // sees their starting cell, while the explicit find pass sees each cell.
-      int64_t text_col = draw_entry || scrolling_x ? 0 : int64_t(doc.x) - x;
+      int64_t text_col=(draw_entry && !(border && type==DOCT_TAB)) ||
+                       scrolling_x ? 0 : int64_t(doc.x)-x;
       if (text_col < 0)
         text_col = 0;
       if (text_col >= width)
         text_col = width ? width - 1 : 0;
-      if (text_col < int64_t(entry->min_col))
-        text_col = entry->min_col;
       auto distance = DocCharDist(doc,x + text_col,y);
-      if (sprite && sprite_dist <= distance)
+      if (type==DOCT_TAB)
+        text_col=0;
+      if (scrolling_x)
+        text_col=entry->min_col;
+      if (sprite && sprite_dist <= distance) {
         distance = sprite_dist;
+        text_col=entry->min_col;
+      }
       if (distance <= best_d) {
         best_entry = entry;
         best_d = distance;
-        best_col =
-            type == DOCT_TEXT || type == DOCT_DATA ? text_col : entry->min_col;
+        best_col=text_col;
       }
     }
     if (draw_entry) {
@@ -1181,6 +1206,8 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (find_cursor) {
       doc.cur_entry = best_entry;
       doc.cur_col = best_col;
+      // A label keeps its distance even when the cursor moves to a field.
+      DocFormBwd(doc);
       doc.best_d = best_d < 8 ? 0 : best_d;
     }
     if (doc.cur_entry->Type()==DOCT_HEX_ED)

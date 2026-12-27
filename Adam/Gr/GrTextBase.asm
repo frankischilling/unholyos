@@ -1,6 +1,9 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp
+GLOBAL TextCharCpp:function (TextCharCpp.end-TextCharCpp)
+GLOBAL TextLenStrCpp:function (TextLenStrCpp.end-TextLenStrCpp)
+GLOBAL TextLenAttrStrCpp:function (TextLenAttrStrCpp.end-TextLenAttrStrCpp)
+GLOBAL TextLenAttrCpp:function (TextLenAttrCpp.end-TextLenAttrCpp)
 EXTERN gr
 
 SECTION .text
@@ -49,9 +52,11 @@ TextCharCpp:
 .miss:
 	XOR	EAX,EAX
 	RET
+.end:
 
 ; RDI=task, RSI=x, RDX=y, RCX=len, R8D=attr, R9=source.
 ; Returns the clipped destination in RDI, source in RSI and count in RCX.
+STATIC TextLenClip:function (TextLenClip.end-TextLenClip)
 TextLenClip:
 	TEST	RCX,RCX
 	JLE	.miss
@@ -100,6 +105,7 @@ TextLenClip:
 .miss:
 	STC
 	RET
+.end:
 
 TextLenStrCpp:
 	CALL	TextLenClip
@@ -115,6 +121,7 @@ TextLenStrCpp:
 .miss:
 	XOR	EAX,EAX
 	RET
+.end:
 
 ; The clipper advances a byte source. Scale its skipped cell count by four.
 TextLenAttrStrCpp:
@@ -128,6 +135,7 @@ TextLenAttrStrCpp:
 .miss:
 	XOR	EAX,EAX
 	RET
+.end:
 
 TextLenAttrCpp:
 	XOR	R9D,R9D
@@ -148,5 +156,6 @@ TextLenAttrCpp:
 .miss:
 	XOR	EAX,EAX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -3867,7 +3867,8 @@ Separate registers hold the input and translated bytes so each index
 can advance independently of the previous table read.
 [Scanline tests](VGAScanlines.md) cover aliases and custom tables. The final
 map mask selects plane 3. On the hardware aperture, the assembly packs
-adjacent changed words into runs of up to 512 bytes for `REP MOVSB`.
+adjacent changed words into runs of up to 512 bytes for `REP MOVSQ`.
+A lone word takes one store from R8, as in `GrAsm.HC` with RAX.
 `GrUpdateVGAFlushPlane` copies every word on a forced flush, including
 cache hits. A byte table that can observe writes to the cache or aperture
 uses the original word order through `GrUpdateLine64` and
@@ -4531,6 +4532,14 @@ moves by the window height minus one row and passes Shift through to
 cursor column and `CDocEntry.hex_ed_width` determine the row. End and
 Ctrl+Down select or deselect the entries through the end of the document
 and call `DocFormBwd` to position the cursor in forms.
+
+Terry A. Davis's `Adam/DolDoc/DocRecalc.HC` measures each clickable
+entry before `DocFormBwd` selects the field. A click in the label
+after a button puts the cursor on that button and keeps the distance
+to the label. A click on the button itself keeps the character column,
+even when it exceeds the button's `max_col`. `DocFormCursorProbe.HC`
+checks 54 positions across a label, a skipped button, two active buttons
+and a link, including clicks outside both ends of the line.
 
 `Adam/DolDoc/DocChar.UCPP::EdLineUp` follows the backward entry scan in
 `Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
@@ -10938,10 +10947,16 @@ The module owns both button variables. They and the `wall` pointer from
 `DesktopHooks.HC`. The same file runs on the original DVD with
 `--desktop-hooks-reference`.
 
-`Kernel/SerialDev/Keyboard.UCPP` shares `Char2KeyName` between
-the character prompt and `ScanCode2KeyName`. `Kernel/KUtils.asm`
-exports TempleOS's locked bit assignment as `_LBEQU` and returns
-the previous bit.
+In `Kernel/SerialDev/Keyboard.HC::ScanCode2KeyName`, printable keys and
+control characters go through `Char2KeyName` before the special-key
+switch. That order gives the Backspace key its full name. The C++ code
+indexes the remaining names by the low byte of the scan code. The
+compiler packs the strings into one buffer and the lookup needs no
+pointer table. `DocScanCodeProbe.HC` checks all 29 cases and an unknown
+code with and without modifiers.
+
+`Kernel/KUtils.asm` exports TempleOS's locked bit assignment as
+`_LBEQU` and returns the previous bit.
 
 `Kernel/KLoad.UCPP` exports `SYS_BOOT_SRC` for the typed `U32 sys_boot_src`
 alias used by `Once.HC`. Adam compiles Terry A. Davis's original
@@ -11473,16 +11488,19 @@ color alongside the settings record. `DocTagSettingsProbe.HC`
 checks the inherited fields, callback writes, coordinates, and draw
 attributes.
 
-`DocRecalc.UCPP` lays out a leading run of ordinary text and hard newlines
-directly during normal passes. It reads each nonempty tag, publishes the same entry
-settings, and advances the same page and document bounds as
-`DocRecalc.HC::DocRecalc`. The general pass handles cursor entries,
-tag callbacks, formatting, and wrap joins. `DocOrdinaryLayoutProbe.HC`
-compares the two paths on paginated text, mixed commands, and direct
-tag edits. When the page has no header or footer, an ordinary newline
-increments the row and wraps the page-line counter at the configured
-page length. Ordinary entries start at row zero and only advance, so
-the prefix records its vertical bounds after laying out the last entry.
+`DocRecalc.UCPP` lays out runs of text, tabs, prompt markers, colors
+and hard newlines together. A positioned heading, a link, a callback,
+the current entry or a possible wrap split or join returns control to
+the general loop. The next run inherits the resulting margins, position,
+page line and text attributes. As in `DocRecalc.HC::DocRecalc`, the
+prompt marker changes the current ink without changing the saved
+`cur_text_attr`.
+
+`DocOrdinaryLayoutProbe.HC` compares the two paths on paginated text,
+mixed commands, repeated prompts, links, word wrap and direct tag edits.
+Without a header or footer, a newline increments the row and wraps the
+page-line counter at the configured page length. Within a run, the
+first and last rows give the vertical bounds.
 `DocPageRolloverProbe.HC` checks every entry and the document bounds
 across page boundaries, including the default 66-row page. Partial
 screen refreshes use the same loop above the visible rows and retain
@@ -12438,6 +12456,24 @@ An alias at a public entry retains the public map. Neither the directory
 nor a source lookup adds entries to `HashFind` or increments an export's
 use count. Without these maps, `FunSegFind` still supplies the names.
 
+The address example in `Doc/DolDocOverview.DD` uses `AD:0x11000`.
+Terry A. Davis's `Adam/DolDoc/DocLink.HC::EdLinkCvt` evaluates the
+expression and passes the result to `Kernel/FunSeg.HC::SrcEdLink`.
+The 5.03 DVD opens `Kernel/KHashB.HC`. The same address in the native
+DVD falls inside the bit transpose in `Adam/Gr/GrAsm.asm::DCBlotColor4`.
+[DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC) checks the
+loaded address and reads the line the editor opens.
+
+The graphics and text loops, mesh callbacks, shared HolyC frames and
+imports carry ELF function sizes. NASM places `DCScale` and
+`Mat4x4ScaleFactor` in the instruction section. Each preceding function
+ends before the constant. A local `.import_end` label identifies the
+module that called the import macro. For example, the kernel jumps
+through `Kernel/KExts.asm` to reach `ExePutS` in `Compiler/CMain.UCPP`.
+The compiler calls `DocPutCpp` through `Adam/DolDoc/DocDblBufOps.asm`,
+and the kernel implements it in `Adam/DolDoc/DocDblBuf.UCPP`. Each
+address opens the code that runs there.
+
 `Kernel/KExcept.HC` records the return addresses from `Caller`. A
 nonreturning C++ call can end on the last byte of its function. The
 inlined `RaiseHolyC` in `Kernel/KernelB.UHPP` leaves a two-byte `UD2`
@@ -13132,10 +13168,10 @@ The host-linked image retains parts of Adam and the boot probes in low
 memory. The compiler objects, including the native Home startup code
 and its HolyC entry adapters, form the separate TOSB module.
 `make` enables Clang's machine outliner for the low-memory kernel
-objects, including the boot probes. Clang builds `DocPlain.UCPP` and
-`DocLink.UCPP` without jump tables to keep the command and link switches
-within the DVD loader's memory limit. The compiler module uses its own
-build flags.
+objects, including the boot probes. Clang builds `KMain.UCPP`,
+`KDbg.UCPP`, `EdLite.UCPP`, `DocPlain.UCPP` and `DocLink.UCPP`
+without jump tables to keep the image below the DVD loader. The
+compiler module uses its own build flags.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The temporary stack keeps the address used by
 `Kernel/KStart32.HC::CORE0_32BIT_INIT`. The native linker places the

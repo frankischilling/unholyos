@@ -42,6 +42,26 @@ Bool NativeLinkPair(U8 *name,U8 *base)
   return ok;
 }
 
+// DolDocOverview.DD supplies an address in the loaded kernel. Its
+// instruction can change when the code before it changes size.
+Bool NativeAddressRow()
+{
+  U8 *pc=0x11000,*path=SrcFileName(pc,64),*file=NULL,*text;
+  I64 row=SrcLineNum(pc,64),line=0;
+  Bool ok=FALSE;
+  if (EdLinkCvt("AD:0x11000",&file,,&line,EDF_BAIL)==LK_FILE_LINE &&
+      path && file && *file==blkdev.boot_drv_let && !StrCmp(path,file) &&
+      line>0 && line==row) {
+    text=DocLineRead(file,line);
+    ok=text && *text;
+    Free(text);
+  }
+  if (!ok) "Wrong address row %s %d %s %d\n",path,row,file,line;
+  Free(file);
+  Free(path);
+  return ok;
+}
+
 U0 DocNativeLinks()
 {
   I64 bits=0;
@@ -60,6 +80,7 @@ U0 DocNativeLinks()
       DocFind(doc,,"ST_WARN_ST"))
     bits|=128;
   DocDel(doc);
+  if (NativeAddressRow) bits|=256;
   "Native link rows %X DONE\n",bits;
 }
 

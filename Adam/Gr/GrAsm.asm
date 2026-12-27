@@ -1,11 +1,17 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
-GLOBAL GrUpdateVGAWords,GrUpdateVGAFlushPlane
-GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow,GrUpdateTextModeCells
-GLOBAL _GR_ROP_EQU_U8_NO_CLIPPING
-GLOBAL GrBlot3Outside
-GLOBAL GrZoomPlane
+GLOBAL GrUpdateLine64:function (GrUpdateLine64.end-GrUpdateLine64)
+GLOBAL GrUpdateLine64FlushCache:function (GrUpdateLine64FlushCache.end-GrUpdateLine64FlushCache)
+GLOBAL DCBlotColor4:function (DCBlotColor4.end-DCBlotColor4)
+GLOBAL IsPixCovered0Cpp:function (IsPixCovered0Cpp.end-IsPixCovered0Cpp)
+GLOBAL GrUpdateVGAWords:function (GrUpdateVGAWords.end-GrUpdateVGAWords)
+GLOBAL GrUpdateVGAFlushPlane:function (GrUpdateVGAFlushPlane.end-GrUpdateVGAFlushPlane)
+GLOBAL GrUpdateTextBGRow:function (GrUpdateTextBGRow.end-GrUpdateTextBGRow)
+GLOBAL GrUpdateTextFGRow:function (GrUpdateTextFGRow.end-GrUpdateTextFGRow)
+GLOBAL GrUpdateTextModeCells:function (GrUpdateTextModeCells.end-GrUpdateTextModeCells)
+GLOBAL _GR_ROP_EQU_U8_NO_CLIPPING:function (_GR_ROP_EQU_U8_NO_CLIPPING.end-_GR_ROP_EQU_U8_NO_CLIPPING)
+GLOBAL GrBlot3Outside:function (GrBlot3Outside.end-GrBlot3Outside)
+GLOBAL GrZoomPlane:function (GrZoomPlane.end-GrZoomPlane)
 EXTERN gr,text,rev_bits_table
 
 SECTION .text
@@ -62,6 +68,7 @@ GrBlot3Outside:
 .outside:
 	INC	EAX
 	RET
+.end:
 
 ; Translate RAX through the live byte table in RBX. Keep the original
 ; bytes separate from the result in R8 so each lookup can start early.
@@ -128,14 +135,16 @@ GrBlot3Outside:
 
 GrUpdateLine64:
 	GR_UPDATE_LINE64 0
+.end:
 
 GrUpdateLine64FlushCache:
 	GR_UPDATE_LINE64 1
+.end:
 
 %define VGA_RUN_BYTES 512
 
 ; The list is one-based and runs backwards. Stage adjacent words in
-; address order so a single REP MOVSB can write them to the VGA aperture.
+; address order. GrAsm.HC writes one U64 per 64 pixels to the aperture.
 ; GrUpdateVGAPlanes only uses this entry for disjoint RAM and VGA.
 GrUpdateVGAWords:
 	PUSH	RBX
@@ -162,13 +171,22 @@ GrUpdateVGAWords:
 	LEA	RDI,[R10+RCX*8]
 	LEA	RCX,[RSP+VGA_RUN_BYTES]
 	SUB	RCX,RSI
-	REP MOVSB
+	SHR	ECX,3
+	CMP	ECX,1
+	JNE	.run
+	; A single changed word is still in R8.
+	MOV	[RDI],R8
+	JMP	.done
+.run:
+	REP MOVSQ
+.done:
 	MOV	ECX,EAX
 	TEST	ECX,ECX
 	JNZ	.next
 	ADD	RSP,VGA_RUN_BYTES
 	POP	RBX
 	RET
+.end:
 
 ; Forced updates visit every word in plane order, including cache hits.
 ; Keep the unmodified word in the cache and reverse only the VGA copy.
@@ -196,13 +214,15 @@ GrUpdateVGAFlushPlane:
 	ADD	R10,RCX
 	ADD	RDX,RCX
 	MOV	RSI,RSP
-	REP MOVSB
+	SHR	ECX,3
+	REP MOVSQ
 	TEST	R11,R11
 	JNZ	.next
 	ADD	RSP,VGA_RUN_BYTES
 	POP	RBX
 .empty:
 	RET
+.end:
 
 %undef VGA_RUN_BYTES
 
@@ -305,6 +325,7 @@ DCBlotColor4:
 	POP	RBX
 .done:
 	RET
+.end:
 
 ; SysV registers carry task, x and y. The HolyC entry uses the kernel adapter.
 IsPixCovered0Cpp:
@@ -322,6 +343,7 @@ IsPixCovered0Cpp:
 	INC	EAX
 .done:
 	RET
+.end:
 
 ; GrAsm.HC passes the whole color byte. Only GrScrn.HC masks it to
 ; the foreground nibble. Leave the eighth font byte in RAX.
@@ -370,6 +392,7 @@ _GR_ROP_EQU_U8_NO_CLIPPING:
 .done:
 	POP	RBP
 	RET	24
+.end:
 
 ; GrScrn.HC applies selection first. Inversion and active blink each
 ; exchange foreground and background before the presenter masks AH.
@@ -423,6 +446,7 @@ GrUpdateTextBGRow:
 	DEC	R11B
 	JNZ	.scanline
 	JMP	.advance
+.end:
 
 ; Draw a TextBase row, carrying the pan into the signed glyph offsets.
 %macro GR_TEXT_FG_SCANLINE 0
@@ -526,6 +550,7 @@ GrUpdateTextFGRow:
 	POP	RBP
 	POP	RBX
 	RET
+.end:
 
 ; Keep GrUpdateTextModeText's forward order even when the VGA alias
 ; points into the source or the cache. A flush never reads the cache.
@@ -558,6 +583,7 @@ GrUpdateTextModeCells:
 	GR_TEXT_MODE_CELLS 1
 .empty:
 	RET
+.end:
 
 ; Expand a VGA plane using the stock table's 256-byte slices.
 GrZoomPlane:
@@ -650,5 +676,6 @@ GrZoomPlane:
 	POP	RBP
 	POP	RBX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

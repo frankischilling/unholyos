@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL DocTagLen
+GLOBAL DocTagLen:function (DocTagLen.end-DocTagLen)
 GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
 EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 GLOBAL DocWordWrapDelHC,DocRecalcXYHC,DocSplitTagHC,DocWordWrapAddHC,DocTmpAttrHC
@@ -53,5 +53,6 @@ DocTagLen:
 	MOV	RAX,RDI
 	SUB	RAX,RDX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

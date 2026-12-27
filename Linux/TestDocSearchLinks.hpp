@@ -5,11 +5,15 @@
 
 struct CDocMediaLinks
 {
-  std::set<std::string> searches,topics,bible;
+  std::set<std::string> searches,topics,bible,addresses;
   std::map<std::pair<std::string,std::string>,std::string> files;
 
   void Add(const std::string &source,const std::string &target)
   {
+    if (target.starts_with("AD:")) {
+      addresses.insert(target);
+      return;
+    }
     if (target.starts_with("BF:")) {
       bible.insert(target);
       return;
@@ -62,7 +66,7 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
       const auto target=std::string_view(text).substr(pos);
       if (target.size()<3 || target[2]!=':' ||
           (target[0]!='F' && target[0]!='P' && !target.starts_with("HI:") &&
-           !target.starts_with("BF:")))
+           !target.starts_with("BF:") && !target.starts_with("AD:")))
         continue;
       std::string link;
       for (;pos<text.size() && text[pos]!='"';pos++) {
@@ -207,9 +211,12 @@ Free(reg_target);
   // Wait for the rendered count and terminator from this probe.
   test.wait_text("Media links "+std::to_string(links.files.size())+" DONE",6000);
   std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
+  // EdLinkCvt executes AD expressions. Keep the literal in the fixture
+  // and require a separate check for any new address on the DVD.
+  Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  test.wait_text("Native link rows FF DONE",3000);
-  std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions and macro includes\n";
+  test.wait_text("Native link rows 1FF DONE",3000);
+  std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros and AD:0x11000\n";
 }
 
 static void VerifyRegistryLinks(CCharacterGraphicsTest &test)

@@ -73,6 +73,41 @@ static size_t CheckRows(const Sources &sources,const CNativeSourceRows &map,
   return lines;
 }
 
+static auto ExpectedAssembly(bool kernel)
+{
+  std::map<std::string,std::string_view,std::less<>> expected;
+  const auto group=[&](std::string_view path,std::initializer_list<const char *> names) {
+    for (const char *name:names)
+      expected.emplace(name,path);
+  };
+  if (kernel) {
+    group("Adam/Gr/GrAsm.asm",{"GrBlot3Outside","GrUpdateLine64","GrUpdateLine64FlushCache",
+        "GrUpdateVGAWords","GrUpdateVGAFlushPlane","DCBlotColor4","IsPixCovered0Cpp",
+        "_GR_ROP_EQU_U8_NO_CLIPPING","GrUpdateTextBGRow","GrUpdateTextFGRow",
+        "GrUpdateTextModeCells","GrZoomPlane"});
+    group("Adam/Gr/GrDC.asm",{"DCMat4x4Norm","DCLightNormal","DCFillBody","DCFillDepth"});
+    group("Adam/Gr/GrBitMap.asm",{"GrProbabilityRay8","GrProbabilityDepthSpan"});
+    group("Adam/Gr/GrMath.asm",{"GrLinePoints","GrArcPoints","GrArcStep","GrArcAngles",
+        "GrArcStart","GrRegPolyStep","Mat4x4Dot","Mat4x4Product","Mat4x4Angles",
+        "Mat4x4RotProduct","Mat4x4ScaleCpp","GrScaleNormal","GrScaleFixed",
+        "GrPlaneNormal","GrSqrtI64","GrBezierCoords","GrBezierPoints"});
+    group("Adam/Gr/GrTextBase.asm",{"TextLenClip","TextLenStrCpp","TextLenAttrStrCpp",
+                                    "TextLenAttrCpp"});
+    group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen"});
+    group("Kernel/KExts.asm",{"ExePutS","MakeAdam","MenuParseCpp","CompilerImportMissing"});
+    group("Adam/DolDoc/DocDblBuf.UCPP",{"DocPutCpp"});
+    for (const char *prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
+      for (int i=0;i<=12;i++)
+        expected.emplace(prefix+std::to_string(i),"Kernel/KernelA.inc");
+  } else {
+    group("Adam/Gr/SpriteMain.asm",{"SpriteGrPrint","SpriteGrPrint3","SpriteGrLine3"});
+    group("Adam/Gr/SpriteMesh.asm",{"MeshJobDone","MeshJobsPending","MeshGrPrint"});
+    group("Adam/ABlkDev/FileMgr.asm",{"FMFilesFind","FMFlushMsgs"});
+    group("Adam/DolDoc/DocDblBufOps.asm",{"DocPutCpp"});
+  }
+  return expected;
+}
+
 static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
                         uint32_t anchor,const std::vector<uint32_t> &exports,
                         const char *path)
@@ -86,6 +121,7 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
   const uintptr_t address=load+anchor;
   CNativeBodyMatch found{};
   size_t lines=0,bytes=0;
+  auto expected=ExpectedAssembly(!anchor);
   bool callback=false;
   uint32_t end=0;
   for (size_t i=0;i<footer->count;i++) {
@@ -104,6 +140,24 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
           found.offset==length-1 && found.rows==rows,"Wrong relocated function");
     lines+=CheckRows(sources,*rows,length,rows->size,found.name);
     callback|=std::string_view(found.name)=="CallHolyC1";
+    // Text sections contain constants as well as code. Check both ends of
+    // each assembly body and the space occupied by the two scale factors.
+    const auto entry=expected.find(found.name);
+    if (entry!=expected.end()) {
+      const auto &[name,path]=*entry;
+      const auto file=[&](uint32_t offset) -> std::string_view {
+        const auto *row=NativeSourceRowAt(*found.rows,offset);
+        return row?reinterpret_cast<const char *>(found.rows)+row->file:"";
+      };
+      Check(file(0)==path && (path.ends_with(".UCPP") || file(body.limit-body.start-1)==path),
+            "Wrong source range for "+name);
+      if (name=="DCMat4x4Norm" || name=="GrScaleFixed")
+        Check(i+1<footer->count && body.limit+8==dir[i+1].start,"Expected a double after "+name);
+      if (name=="GrUpdateTextBGRow")
+        Check(i+1<footer->count && body.limit==dir[i+1].start,
+              "The background row ends before its strided scanline loop");
+      expected.erase(entry);
+    }
     bytes+=length;
     end=body.limit;
   }
@@ -111,6 +165,8 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
         !NativeSourceBodyFind(map,address,load-1,found),"Escaped module limits");
   if (!anchor)
     Check(callback,"Missing private callback");
+  if (!expected.empty())
+    throw std::runtime_error("Missing source range for "+expected.begin()->first);
   for (const auto start:exports)
     Check(!NativeSourceBodyFind(map,address,load+start,found),"Hidden public entry");
   std::cout<<path<<" resolved "<<footer->count<<" private functions, "<<lines
