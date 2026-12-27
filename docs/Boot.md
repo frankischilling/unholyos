@@ -1199,20 +1199,19 @@ byte-for-byte copy of Terry A. Davis's `Demo/Asm/AsmAndC3.HC` printed
 register-call routine, and the compile-time value of
 `cnts.time_stamp_freq`.
 
-The startup suite also runs `InlineAsmProbe.HC` directly and after
-guest-side `Cmp` and `Load`. It checks a branch across assembly blocks,
-frame-relative argument and local addresses, an imported routine, and a
-counter field read from the loaded module. The suite also checks that
-an unresolved inline label leaves no published function or assembly
-symbol. It saves `InlineAsmProbe.BIN.Z` under `BUILD`.
+The startup suite runs `InlineAsmProbe.HC` and `GotoProbe.HC` directly.
+It checks jumps across assembly blocks, jumps between assembly and HolyC
+in both directions, frame offsets, an imported routine and a counter field.
+A missing or duplicate label must prevent publication of the function.
 
-`GotoProbe.HC` exercises forward and backward HolyC `goto` branches and
-jumps between HolyC and assembly in both directions. The startup suite
-expects `goto 42 5` from the source and from the guest-built
-`GotoProbe.BIN.Z`. Pinned TempleOS produced the same output from the
-same source and the UnholyOS-built module in QEMU 9.2.0 with PC,
-`qemu64`, and 512 MiB. The suite also checks that missing and duplicate
-labels prevent publication of the function.
+The same sources exercise two different AOT diagnostics. Guest `Cmp`
+reports an unresolved reference to `INLINE_ASM_ADD` with zero counted
+errors and an undefined HolyC goto label `from_asm` with one error.
+The suite checks `asm scope 0 1` and leaves those binaries unloaded.
+`InlineAsmAOT.HC` keeps both ends of the branch in one block.
+`GotoAOT.HC` jumps from assembly to a HolyC label. The suite runs both
+guest-built modules, checks `inline asm 42` and `goto 42 5` and saves
+`InlineAsmAOT.BIN.Z` and `GotoAOT.BIN.Z` under `BUILD`.
 
 The assembler reads the pinned `Compiler/OpCodes.DD` for instruction
 forms and aliases. `OpcodeProbe.HC` covers integer bit operations,
@@ -8447,6 +8446,15 @@ constant. It also tests an identifier of exactly `STR_LEN` bytes. The
 last call goes through two HolyC functions to an undefined external.
 The document records all four names and links to `PCRef+0x0010`.
 Both guests report `Parser callers 7FFF DONE`.
+
+[AssemblerCallerProbe.HC](../Linux/Fixtures/AssemblerCallerProbe.HC)
+passes 29 malformed inputs to `CmpBuf` and checks label scope across
+assembly and HolyC. It inspects the opcodes and relocation lists of
+two unreachable blocks. It also compiles a project from the RAM disk
+and runs four commands with `ExePutS`. The host checks the caller names,
+colors, tokens and messages in the saved document. The stock comparison
+uses `--assembler-callers-reference`. Both guests report
+`Asm callers 1FFFFFFF 1FF DONE`.
 
 The same target runs [LabelCallerProbe.HC](../Linux/Fixtures/LabelCallerProbe.HC).
 It calls `COCDel` from HolyC, compiles functions with `CmpBuf` and runs

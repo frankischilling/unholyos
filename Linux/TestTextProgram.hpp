@@ -295,6 +295,7 @@ static int TestAsmGrammar(int argc,char **argv,bool reference)
 static bool IsLexQueryProbe(std::string_view mode)
 {
   return mode == "--parser-callers" || mode == "--parser-callers-reference" ||
+         mode == "--assembler-callers" || mode == "--assembler-callers-reference" ||
          mode == "--label-callers" || mode == "--label-callers-reference" ||
          mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
          mode == "--prs-lib-reference" || mode == "--aot-blocks-reference" ||
@@ -364,6 +365,16 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
         "Compiler","Compiler","Compiler","Compiler","Compiler","UndefExt"};
     constexpr CTextProbe probe{"parser-callers","/ParserCallerProbe.HC","","Parser callers ",
                                "DONE","Parser callers 7FFF DONE\n",errors,true};
+    return TestTextProgram(argc,argv,reference,probe);
+  }
+  if (mode=="--assembler-callers" || mode=="--assembler-callers-reference") {
+    static constexpr auto errors=[] {
+      std::array<std::string_view,34> tags{};
+      tags.fill("Compiler");
+      return tags;
+    }();
+    constexpr CTextProbe probe{"assembler-callers","/AssemblerCallerProbe.HC","","Asm callers ",
+                               "DONE","Asm callers 1FFFFFFF 1FF DONE\n",errors,true};
     return TestTextProgram(argc,argv,reference,probe);
   }
   if (mode=="--label-callers" || mode=="--label-callers-reference") {

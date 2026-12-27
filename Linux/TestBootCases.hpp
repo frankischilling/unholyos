@@ -651,13 +651,17 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                          "native extern 15 34 49\nnative extern date 1\n"
                          "UnusedExternWarning PrsFunJoin PrsFun PrsGlblVarLst WARNING: "
                          "Unused extern 'NativeLateFn'\n"
-                         "PrsGlblVarLst PrsStmt &LexStmt2Bin . WARNING: "
+                         "PrsGlblVarLst PrsStmt &LexStmt2Bin &ExeCmdLine WARNING: "
                          "Unused extern 'NativeLateData'\n", '1');
       if (std::string_view(memory) == "512")
         for (auto *name : {"ImportCaller.BIN.Z", "ImportProvider.BIN.Z"})
           fs::copy_file(CaptureGuestFile(vm, dir, output, name),
                         iso.parent_path() / name,
                         fs::copy_options::overwrite_existing);
+      Check(output.find("asm scope 0 1\n")!=std::string::npos &&
+                output.find("Unresolved Reference:INLINE_ASM_ADD\n")!=std::string::npos &&
+                output.find("Undefined goto label from_asm\n")!=std::string::npos,
+            "AOT assembly shared labels across blocks or with a HolyC goto");
       Check(
           output.find("asm build 0 0 0 0 0 0 0\n") != std::string::npos &&
               output.find("UnholyOS: asm rejected unresolved local") !=
@@ -681,7 +685,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckProgramOutput(output, "/InlineAsmProbe.HC",
                          "inline import\ninline asm 42\ninline counters 1\n",
                          '1');
-      CheckProgramOutput(output, "/InlineAsmProbe.BIN.Z",
+      CheckProgramOutput(output, "/InlineAsmAOT.BIN.Z",
                          "inline import\ninline asm 42\ninline counters 1\n",
                          '1');
       Check(
@@ -689,7 +693,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
               std::string::npos,
           "Compiler accepted an invalid goto label");
       CheckProgramOutput(output, "/GotoProbe.HC", "goto 42 5\n", '1');
-      CheckProgramOutput(output, "/GotoProbe.BIN.Z", "goto 42 5\n", '1');
+      CheckProgramOutput(output, "/GotoAOT.BIN.Z", "goto 42 5\n", '1');
       Check(output.find("UnholyOS: opcode table mode bytes matched") !=
                 std::string::npos,
             "Opcode table emitted unexpected mode prefixes");
@@ -807,8 +811,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                          "asm import\nasm result 42\n", '1');
       if (std::string_view(memory) == "512") {
         for (auto *name :
-             {"AsmProbe.BIN.Z", "DivByHand.BIN.Z", "InlineAsmProbe.BIN.Z",
-              "GotoProbe.BIN.Z", "SwitchProbe.BIN.Z", "OpcodeProbe.BIN.Z",
+             {"AsmProbe.BIN.Z", "DivByHand.BIN.Z", "InlineAsmAOT.BIN.Z",
+              "GotoAOT.BIN.Z", "SwitchProbe.BIN.Z", "OpcodeProbe.BIN.Z",
               "FixedImage.BIN", "AsmBranchProbe.BIN.Z",
               "AsmBranchImport.BIN.Z", "AsmListingProbe.BIN.Z",
               "SchedulerProbe.BIN.Z", "JobProbe.BIN.Z", "SoundRecord.BIN.Z"})

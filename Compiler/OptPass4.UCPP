@@ -221,7 +221,8 @@ extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type)
         auto *lb=OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i->ic_data));
         if (lb->use_cnt>0)
           --lb->use_cnt;
-      }
+      } else if (code==IC_ASM)
+        AOTDiscardAsm(*i);
       OptFreeCpp(i);
       continue;
     }

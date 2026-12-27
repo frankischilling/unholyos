@@ -304,25 +304,20 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
 
 static void COCAbortOne(CCmpCtrl &cc)
 {
-  // OptPatch leaves ICF_CODE_FINAL set when it transfers an IC_ASM image
-  // and its absolute sites. cc.pass may still describe a previous function.
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
   for (auto *i=head.next;i!=end;i=i->base.next)
-    if (i->base.ic_code==IC_ASM && !(i->ic_flags&ICF_CODE_FINAL)) {
-      auto *a=reinterpret_cast<CAOTABI *>(i->ic_data);
-      Free(a->buf);
-      LinkedLstDelCpp(a->abss);
-    }
+    if (i->base.ic_code==IC_ASM)
+      AOTDiscardAsm(*i);
   COCDel(cc,cc.coc,nullptr);
   COCInitCpp(cc);
 }
 
-void COCAbortParse(CCmpCtrl &cc,bool all)
+void COCAbortParse(CCmpCtrl &cc,CCodeCtrlABI *stop)
 {
   // COCPush copies both queue heads. A throw before COCInit can leave
   // either queue shared with the saved frame. Free each on its last use.
-  while (all && cc.coc.coc_next) {
+  while (cc.coc.coc_next && cc.coc.coc_next!=stop) {
     auto *saved=cc.coc.coc_next;
     if (cc.coc.coc_head.next==saved->coc_head.next)
       QueInit(cc.coc.coc_head.next,cc.coc.coc_head.last);

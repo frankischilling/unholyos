@@ -232,11 +232,7 @@ extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
                               &result)) {
     Free(p.machine);
     CmpStreamAbort(*cc,nullptr);
-    while (cc->coc.coc_next) {
-      if (cc->coc.coc_head.next && cc->coc.coc_next_misc)
-        COCAbortParse(*cc);
-      COCPopCpp(*cc);
-    }
+    COCAbortParse(*cc,nullptr);
     result=0;
   }
   CmpCtrlDelCpp(cc);

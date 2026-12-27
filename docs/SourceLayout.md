@@ -1424,10 +1424,13 @@ then heap references, exports and the remaining records in queue order.
 The TOSB file ends on a 16-byte boundary. The compiler reports the
 diagnostic count even when the file system rejects the output write.
 
-One difference from `Compiler/CMain.HC::CmpJoin` concerns inline assembly
-inside functions. The rewrite parses those blocks in the function's
-instruction queue so jumps across blocks and HolyC goto labels keep
-their targets. `InlineAsmProbe.HC` and `GotoProbe.HC` exercise both directions.
+`Compiler/CMain.HC::CmpJoin` takes different paths for JIT and AOT
+assembly. In JIT mode `PrsStmt` adds inline labels to the function's
+queue. `InlineAsmProbe.HC` and `GotoProbe.HC` branch across those labels.
+In AOT mode `LexStmt2Bin` starts a new queue for each block. The assembler
+can look up a HolyC goto label in the enclosing function. A HolyC goto
+cannot use a label defined inside the assembly block. The rewrite drops
+the temporary label list when it restores the enclosing queue.
 
 On a compiler error, `CmpJoinAbort` unwinds pending stream contexts
 before releasing the module tables. A stream can borrow the task's
@@ -1438,12 +1441,19 @@ The reference only calls `CmpCtrlDel` after success. The direct
 When `PrsStmt` calls `CmpJoin` for inline assembly in an AOT function,
 an error first returns to the block's own handler. It restores the
 function's local symbol table and passes the exception to the module
-handler. At this point the function has yet to reach pass 10. Its
-earlier `IC_ASM` instructions still own their buffers and absolute
-address lists. `COCAbortParse` releases those allocations and discards
-the unfinished function without issuing more label diagnostics. It
-checks each instruction's `ICF_CODE_FINAL` flag because `cc.pass` can
-still refer to the previous function.
+handler. `COCAbortParse` discards the unfinished function without issuing
+more label diagnostics. `OptPass4` can also remove an unreachable `IC_ASM`
+before pass 10. `AOTDiscardAsm` frees an untransferred JIT block in either
+case. `ICF_CODE_FINAL` tracks the transfer for that instruction, since
+`cc.pass` can still refer to a previous function.
+
+`CmpBuf` returns the parent and its child records, including skipped
+blocks. `PrsFun` emits `IC_ENTER` first, so a child whose `rip` is still
+zero owns its original image and absolute address list. The other
+children share the function image and have transferred their sites.
+`AOTChildrenDel` uses that distinction when a module fails or `Cmp`
+finishes writing the binary. This avoids retaining skipped buffers after
+the parent goes away.
 
 A failed call can leave the argument queues and their enclosing function
 on different levels of the parser stack. `PrsFunCall` keeps the outer
@@ -2136,6 +2146,13 @@ arguments. `Kernel.ld` gives each C++ body an end address so `FunSegFind`
 and `%p` can identify it before the source maps load. `JobQue` keeps the
 return from `MultCore` separate from `OutMem`. Sharing that instruction
 put the first address on the allocation failure or in an inline header.
+
+`ExeCmdLine` uses a separate callback for the lexical loop so the stack
+walker can identify the return address without changing the entry points
+of other three-argument callbacks. `Kernel/FunSeg.UCPP` maps that return
+and the C++ body to `ExeCmdLine`. Both kernel linkers supply the bounds.
+`AssemblerCallerProbe.HC` checks the fourth caller in an unused external
+warning while the guest processes a command.
 
 `SpawnCallers.HC` checks the three chains on the startup DVD before the
 maps load. The VMware comparison loads the kernel map as in `MakeHome.HC`

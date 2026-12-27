@@ -427,7 +427,9 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   keys({"3", "8", "semicolon", "left", "left", "delete", "2", "right", "ret"});
   wait_text("ans=0x00000020=32");
   keys({"x", "semicolon", "ret"});
-  wait_text("Undefined identifier at");
+  wait_text("&LexExcept PrsStmt &LexStmt2Bin");
+  wait_text("&ExeCmdLine ERROR: Undefined identifier");
+  wait_text(R"(at ";" ~/Tmp.DD.Z)");
   keys({"shift-apostrophe", "shift-2", "equal", "shift-5", "s", "backslash",
         "n", "shift-apostrophe", "comma", "shift-g", "e", "t", "shift-s", "t",
         "r", "shift-9", "shift-0", "semicolon", "ret"});

@@ -115,10 +115,11 @@ static void VerifyExportNames(const Bytes &elf)
 static void VerifyTaskBodies(const Bytes &elf)
 {
   const auto text=FindSectionIndex(elf,".text");
-  const char *names[]{"JobQue","SpawnQue","Spawn"};
-  const char *ends[]{"__job_que_end","__spawn_que_end","__spawn_end"};
+  const char *names[]{"JobQue","SpawnQue","Spawn","ExeCmdLineRetainedCpp"};
+  const char *ends[]{"__job_que_end","__spawn_que_end","__spawn_end","__exe_cmd_line_end"};
+  static_assert(std::size(names)==std::size(ends));
   uint64_t after=0;
-  for (unsigned i=0;i<3;i++) {
+  for (unsigned i=0;i<std::size(names);i++) {
     const auto body=Record<Elf64_Sym>(elf,FindSymbolOffset(elf,names[i]));
     const auto end=Record<Elf64_Sym>(elf,FindSymbolOffset(elf,ends[i]));
     if (body.st_shndx!=text || end.st_shndx!=text || body.st_value<after || !body.st_size ||
@@ -126,7 +127,7 @@ static void VerifyTaskBodies(const Bytes &elf)
       throw std::runtime_error("Wrong task function extent for "+std::string(names[i]));
     after=end.st_value;
   }
-  std::cout<<"Verified the JobQue, SpawnQue and Spawn caller ranges\n";
+  std::cout<<"Verified the JobQue, SpawnQue, Spawn and ExeCmdLine caller ranges\n";
 }
 
 static uint64_t CompileStamp(const Bytes &elf)

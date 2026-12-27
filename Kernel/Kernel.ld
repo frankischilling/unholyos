@@ -19,6 +19,7 @@ SECTIONS
     *(.text.JobQue)   __job_que_end = .;
     *(.text.SpawnQue) __spawn_que_end = .;
     *(.text.Spawn)    __spawn_end = .;
+    *(.text.ExeCmdLineRetainedCpp) __exe_cmd_line_end = .;
     *(.text.*)
   }
   .rodata : { *(.rodata .rodata.*) }

@@ -1,5 +1,4 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -214,7 +213,7 @@ extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
 extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **machine_code);
 extern "C" void LexSkipEolCpp(CCmpCtrl &cc);
 
-bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code)
+bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller)
 {
   cc.asm_undef_hash=nullptr;
   cc.flags&=~(CCF_UNRESOLVED|CCF_LOCAL);
@@ -228,25 +227,30 @@ bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code)
     code=nullptr;
     LinkedLstDelCpp(cc.asm_undef_hash);
     cc.asm_undef_hash=nullptr;
-    LexExceptCpp(cc,"Extern Not Allowed at ");
+    caller.Except(cc,"Extern Not Allowed at ");
   }
   return true;
 }
 
-extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc)
+int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   uint8_t *code;
-  if (!AsmExpressionBin(cc,code))
+  if (!AsmExpressionBin(cc,code,caller))
     return 0;
   if (cc.flags&CCF_UNRESOLVED) {
     Free(code);
     LinkedLstDelCpp(cc.asm_undef_hash);
     cc.asm_undef_hash=nullptr;
-    LexExceptCpp(cc,"Undefined sym at ");
+    caller.Except(cc,"Undefined sym at ");
   }
   auto res=CallHolyC0(code);
   Free(code);
   return res;
+}
+
+extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc)
+{
+  return AsmLexExpressionLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width)
