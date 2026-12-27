@@ -8354,11 +8354,26 @@ HPET values follow this order. Without HPET the PIT can reload before
 IRQ0 updates `cnts.timer` in either system. The check then allows one
 reload and the latch correction in `Kernel/KMisc.HC::SysTimerRead`.
 
-`BlkDevImageChain` checks all the extents and collects initialization
-flags in one walk. It returns the physical device so `BlkDevLockTarget`
-only needs to follow any remaining IDE channel links. The device count
-bounds each walk even for a cycle. `DrvLockBoth` acquires the controller
-first and retains it while waiting for a busy drive. `DrvUnlock` gives
+After `DrvLockBoth` acquires the controller and the drive, `BlkReadyRange`
+checks the current geometry. The wait for a drive can change the device
+state. On a mounted image, `BlkDevImageTarget` uses a single walk through
+`BlkDevImageChain` to check the extents, write access and initialization
+bits. It then follows any IDE channel links from the physical device.
+If a parent needs initialization, the caller rechecks the chain after
+initialization. A failed short mount can still release its lock, but
+a transfer needs a complete sector.
+
+`make test-disk-forwarding` links the guest routines into a host test.
+It checks each possible depth, changes the flags and stream length
+at each level, and tries valid and invalid controller links.
+`make time-disk-forwarding` compares the separate checks with the
+combined check on initialized images. It reports the median of 13
+samples in nanoseconds per validation. File I/O, drive locking, cache
+access and task switches run separately in the VMware comparison.
+
+The device count bounds each walk even for a cycle. `DrvLockBoth`
+acquires the controller first and retains it while waiting for a busy
+drive. `DrvUnlock` gives
 up the controller and yields before releasing the drive. A task that
 already gave up the controller on a deeper call only yields for its
 own drive. Neither yield holds `disk_lock_flags`.

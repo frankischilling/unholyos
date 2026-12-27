@@ -224,8 +224,8 @@ bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,
     auto &dv=blkdev.drvs[i];
     if (&dv==origin || (raw_ata && dv.bd==bd) ||
         dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
-        !BlkDevSameBacking(*dv.bd,*bd) ||
-        !dv.cur_fat_blk || !(dv.fat_blk_dirty&1))
+        !dv.cur_fat_blk || !(dv.fat_blk_dirty&1) ||
+        !BlkDevSameBacking(*dv.bd,*bd))
       continue;
     uint64_t blk1,blk2;
     if (!DrvFATSector(dv,dv.cur_fat_blk_num,0,blk1) ||
