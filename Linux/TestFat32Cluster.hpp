@@ -50,7 +50,9 @@ constexpr CTextProbe fat_sector_working_probe{
     "fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
     "FAT sector native ", "FAT sector native ", "FAT sector native 25\n", {}, true};
 constexpr CTextProbe vmware_fat_probes[]{
-    drive_init_probes[0], drive_init_probes[1], fat_info_probe, fat_sector_working_probe,
+    drive_init_probes[0], drive_init_probes[1],
+    {"ata-groups","/AtaWriteGroups.HC","","ATA groups ","DONE","ATA groups F DONE\n",{},true},
+    fat_info_probe, fat_sector_working_probe,
     {"fat-sector-restore", "/FatSectorRestore.HC", "", "Restore FSInfo ", "DONE",
      "Restore FSInfo 7 DONE\n", {}, true}};
 constexpr CTextProbe fat_cluster_probes[]{

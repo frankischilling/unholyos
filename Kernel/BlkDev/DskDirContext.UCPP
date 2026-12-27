@@ -1,6 +1,7 @@
 #include "../KernelB.UHPP"
 
 extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs);
+extern "C" void CdHC(),DirContextNewHC();
 
 static void DirContextRestore(CDrv *dv,const char *dir)
 {
@@ -59,7 +60,8 @@ static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
 
 static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
                                   uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive,bool guest,uint64_t *error)
+                                  bool *bad_drive,bool guest,uint64_t *error,
+                                  const CDiagnosticCaller &context)
 {
   auto &task = *CurrentTask();
   auto *heap = task.data_heap;
@@ -105,7 +107,8 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     valid=drive!=nullptr;
   }
   auto cd=[&](const char *path) {
-    return CdChecked(path,make_dirs,bad_drive,error);
+    const CDiagnosticCaller caller{CdHC,&context};
+    return CdChecked(path,make_dirs,bad_drive,error,&caller);
   };
   if (valid) {
     // The caller owns a writable mask sized from the untrimmed input.
@@ -156,9 +159,11 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
 
 CDirContext *DirContextNewChecked(const char *name,uint8_t make_mask,
                                   uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive,uint64_t *error)
+                                  bool *bad_drive,uint64_t *error,
+                                  const CDiagnosticCaller *caller)
 {
-  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false,error);
+  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false,error,
+                       {DirContextNewHC,caller});
 }
 
 extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
@@ -174,7 +179,8 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mas
   // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
   uint64_t error=0;
-  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error);
+  const auto context=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error,context);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)

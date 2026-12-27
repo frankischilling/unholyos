@@ -13,6 +13,7 @@ AtaWriteEntryProbe
 AtaFaultProbe
 AtaClusterProbe
 AtaStreamProbe
+AtaFinalWrite
 ATANativeMaxProbe
 AtaLBA48Probe
 DskPrtProbe
@@ -23,6 +24,8 @@ ATACommandProbe
 ATAPoll
 ATAPITrackProbe
 BootDVDProbe
+BootRead
+BootWrite
 
 FATEntryProbe
 FATRecordProbe

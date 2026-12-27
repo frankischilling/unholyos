@@ -294,6 +294,9 @@ extern "C" void GrPaletteSetCpp(const CBGR48 *bgr48);
 uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
                           uint64_t count,uint64_t date,uint64_t attr,
                           uint64_t &error);
+extern "C" uint64_t FileWriteAtCpp(const char *filename,const uint8_t *data,
+                                    uint64_t count,uint64_t date,uint64_t attr,
+                                    uint64_t &error,const CDiagnosticCaller &caller);
 extern "C" void PaletteSetStdCpp(), PaletteSetStdHC();
 extern "C" bool SysDefinesLoad();
 extern char *str2color_lst;
@@ -522,8 +525,9 @@ bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);
 enum class CBlkResult : uint8_t {Rejected,Done,ATAError,ATAIdleError};
+enum class CBlkWrite : uint8_t {Bytes,ATA,Guest};
 CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
-                         bool count_writes);
+                         CBlkWrite mode);
 bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent);
 bool ATAPIReadCapacity(CBlkDev &bd);
 bool ATAPIReadBlks2(CBlkDev &bd,uint8_t *buf,uint32_t lba,
@@ -691,7 +695,7 @@ bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
-                       uint64_t flags, int64_t fs_type);
+                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller);
 extern "C" uint8_t *FileReadStored(const char *filename,size_t &size,uint64_t &attr);
 extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
@@ -773,6 +777,10 @@ inline bool WritableFS(const CDrv &dv)
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
+void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name=nullptr);
+bool RedSeaCd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
+bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
+bool ISO1Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
 extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
@@ -784,7 +792,8 @@ inline bool FileFindAttr(uint16_t attr,uint64_t flags)
 
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags);
-bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error);
+bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error,
+                     const CDiagnosticCaller *caller=nullptr);
 bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
 uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks, bool dvd_align=false);
@@ -831,7 +840,7 @@ char *DirFileChecked(const char *dirname,const char *name,
 char *FileNameAbsChecked(const char *name,const CTask &task,uint64_t flags,uint64_t &error);
 char *DirNameAbsChecked(const char *name,const CTask &task,uint64_t &error);
 char *PathTrim(const char *name, CHeapCtrl *hc);
-void FileNameError(const char *name);
+void FileNameError(const char *name,const CDiagnosticCaller &caller=CDiagnosticCaller::Adapter(nullptr));
 void FileNotFoundError(const char *name);
 void FileNotFoundError(const char *name,const uintptr_t *frame);
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
@@ -839,7 +848,8 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask
 void DirContextRemap();
 CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
-                                  bool *bad_drive,uint64_t *error=nullptr);
+                                  bool *bad_drive,uint64_t *error=nullptr,
+                                  const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t CFileNameToCpp(char *dst,const char *src);
 bool IsDotExt(const char *name, char ext);
 bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
@@ -870,10 +880,12 @@ char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr);
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr,
+                   const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t IsDirGuestCpp(const char *name);
 uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error=nullptr);
-uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error);
+uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
+                      const CDiagnosticCaller *caller=nullptr);
 CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
                           uint64_t *dir_size,int64_t fs_type);
 bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type);

@@ -297,19 +297,24 @@ extern "C" uint8_t *ISO1FileReadCpp(CDrv *dv,const char *cur_dir,const char *nam
   return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_ISO9660);
 }
 
-extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus)
+bool ISO1Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller)
 {
   auto *dv=CurrentTask()->cur_dv;
   if (!dv || dv->fs_type!=FSt_ISO9660)
-    PrintErrCpp("Not ISO9660 Drv\n",0,nullptr,nullptr);
+    CdError(caller,"Not ISO9660 Drv\n");
   else if (ISO1FileFindCpp(dv,cur_dir_clus,name,nullptr,FUF_JUST_DIRS))
     return true;
   else {
     const uint64_t arg=reinterpret_cast<uintptr_t>(name);
     PrintCpp("%s ",1,&arg);
-    PrintErrCpp("File not found.\n",0,nullptr,nullptr);
+    CdError(caller,"File not found.\n");
   }
   return false;
+}
+
+extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus)
+{
+  return ISO1Cd(name,cur_dir_clus,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,

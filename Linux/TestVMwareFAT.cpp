@@ -13,7 +13,7 @@ static void Prepare(const fs::path &stock,const fs::path &native,const fs::path 
 {
   auto start=StockStartup();
   start+="\nDocClear(,1);\n";
-  for (auto *file:{"DriveInitProbe.HC","AtaSectorState.HC","Fat32InfoProbe.HC",
+  for (auto *file:{"DriveInitProbe.HC","AtaSectorState.HC","AtaWriteGroups.HC","Fat32InfoProbe.HC",
                    "FatSectorCacheNativeProbe.HC","FatSectorRestore.HC"})
     start+="\n"+Source(file);
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
@@ -27,8 +27,8 @@ static void Prepare(const fs::path &stock,const fs::path &native,const fs::path 
 static void Compare(const fs::path &dir,const fs::path &disk)
 {
   const auto original=ReadFixture(disk);
-  constexpr std::array<std::string_view,5> checks{
-    "Drive init F F DONE","ATA sectors FFFF DONE","FAT32 FSInfo 7 DONE",
+  constexpr std::array<std::string_view,6> checks{
+    "Drive init F F DONE","ATA sectors FFFF DONE","ATA groups F DONE","FAT32 FSInfo 7 DONE",
     "FAT sector native 25","Restore FSInfo 7 DONE"};
   for (auto *name:{"TempleOS-FAT","UnholyOS-FAT"}) {
     const auto vm=dir/name;
@@ -53,7 +53,7 @@ static void Compare(const fs::path &dir,const fs::path &disk)
     if (diff.first!=original.end() || diff.second!=bytes.end())
       throw std::runtime_error(std::string(name)+" changed sector "+
                                std::to_string((diff.first-original.begin())/512));
-    std::cout<<name<<" passed all five probes and restored "<<bytes.size()<<" disk bytes\n";
+    std::cout<<name<<" passed all six probes and restored "<<bytes.size()<<" disk bytes\n";
   }
 }
 

@@ -1028,7 +1028,7 @@ static const CTextProbe *SingleFileProbe(std::string_view mode)
 {
   static constexpr CTextProbe probes[]{
       {"boot-make-all","/BootMakeAll.HC","","Boot builds ","DONE",
-       "Boot builds 3 DONE\n",{},true,"B:/BootMakeAll.HC"},
+       "Boot builds F DONE\n",{},true,"B:/BootMakeAll.HC"},
       {"boot-labels","/BootLabels.HC","","Boot labels ","DONE",
        "Boot labels 7FF DONE\n",{},true,"B:/BootLabels.HC"},
       {"timer-callbacks","/TimerCallbacks.HC","","Timer callbacks ","DONE",

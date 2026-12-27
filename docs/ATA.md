@@ -71,6 +71,20 @@ changes one boot value at a time and restores all three. A match takes
 one sector read and each mismatch takes two. The test checks both the
 return value and the change in `blkdev.read_cnt`, in 512-byte blocks.
 
+The same test runs [BootRead.HC](../Linux/Fixtures/BootRead.HC).
+`BootDVDProbe` allocates a 2,048-byte buffer before printing the port.
+In `DskATAId.HC`, a match returns before `Free(img)`. The caller's heap
+therefore grows by `MSize2(img)` on every match. A failed probe releases
+the buffer. In five pairs of probes on VMware Workstation, both guests
+retained 2,536 bytes per match and zero per failure. The test measures
+the allocation on the guest so it also covers a change in heap layout.
+
+[BootWrite.HC](../Linux/Fixtures/BootWrite.HC) follows the probe with
+compiler output tests on temporary RedSea and FAT32 drives. A normal
+return with a rejected name prints a compiler summary. An exception
+must reach the caller without one. The expected results are
+`Boot readers 7F 7F 3 3 DONE` and `Boot writes 3FF 3FF DONE`.
+
 ### IDE polling and task exit
 
 In Terry A. Davis's `Kernel/BlkDev/DskATA.HC`, `ATAWaitNotBUSY` and
@@ -255,19 +269,41 @@ for data. `AtaFaultProbe.HC` fills the buffer with 0xAC and sets the
 write flag before the first read. It checks the buffer, flag and time
 after the read, then checks raw read and write commands on sector 4002.
 
-`ATAWriteBlks` checks for DRQ before each sector. After transferring the
-last sector it only waits for BSY to clear. On the stock DVD, a one-sector
-write that ended with an idle ERR returned true even though the disk
-kept its old bytes. The HolyC `BlkWrite` entry preserves that result if
-retries end in the same state. Native writes still report failure, and
-the cache invalidates the failed range. An error before the last sector
-has transferred does not qualify for this return value.
+The default `max_writes` for a hard disk is one sector. `BlkWrite`
+uses this limit and `ATAWriteBlks` takes the requested count directly.
+The PIO loop checks DRDY and DRQ before each sector. After the last
+data word, `Kernel/BlkDev/DskATA.HC` waits for BSY to clear. It issues
+no extra FLUSH CACHE command. This leaves write caching up to the
+device. A successful command does not guarantee persistence after a
+power loss.
+
+The final status matters. An idle ERR after the transfer returns normally
+to HolyC. `ATAWBlks` counts the requested blocks and continues with the
+next command. With `BDF_READ_CACHE` set, `BlkWrite` also caches the
+caller's bytes. On a failed sector, `BlkRead` can therefore return new
+data while a direct `ATAReadBlks` sees the old disk contents. Direct
+`ATAWriteBlks` bypasses the drive cache and the write counter.
+Native byte writes still retry a failed command and report a persistent
+failure to the filesystem. An error before the final data phase also
+remains eligible for a retry.
 
 `make test-ata-whole-device` uses a private 12,000-sector image. QEMU
 injects a persistent read error at sector 4000 on the first boot and
 a persistent write error at sector 4001 on the second. The host checks
 the entire image after each boot. Run `TestBoot --ata-whole-device-reference`
 with the original DVD for the same probes.
+
+`AtaFinalWrite.HC` checks both views of sector 4001, the next two sectors,
+the write count and lock release. On QEMU 8.2.2 the stock DVD gave
+`ATA final 3FF 0 DONE` and `ATA final 3FF 1 DONE`. The IDE command trace
+covers all six probes on each boot. It requires 20 writes on the first
+pass and 45 on the second, with no cache flushes on either pass.
+
+`make test-ata-recovery` checks a one-time failure 70 sectors into a
+128-sector command. `AtaWriteGroups.HC` verifies the result and restores
+the data with a 32-sector limit. In `make test-boot-storage` the same
+fixture runs without injection. The trace checks 141 writes across the
+default, grouped, raw and partial-sector cases.
 
 `Kernel/BlkDev/DskClus.HC` passes block errors through to the caller.
 `ClusBlkRead` and `ClusBlkWrite` release the drive only if they acquired

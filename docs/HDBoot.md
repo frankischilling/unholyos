@@ -121,10 +121,17 @@ original `Kernel/KCfg.HC` asks for the boot drive and device information.
 On RAM and ATA drives, the command moves the compiled kernel to
 `/Kernel.BIN.C` and installs the partition loader. The DVD command
 shares the build step and moves its output to `/0000Boot/0000Kernel.BIN.C`.
-The shared `MakeAll` checks that both project files can be read before
-compiling. The reference's `BootHDIns.HC::MakeAll` delegates straight
-to `Cmp`, whose DolDoc lexer can treat a missing include as empty.
-The check protects an existing kernel and its boot record in that case.
+Both `MakeAll` entries call `Cmp` directly, in the order used by
+`BootHDIns.HC` and `BootDVDIns.HC`. On a missing project the DolDoc lexer
+reports a file error and supplies empty input. The compiler still writes
+a 48-byte module and returns zero. A missing compiler project therefore
+doesn't prevent a kernel build.
+
+The native disk installers add a check in `BootInsBuild` after selecting
+the target drive. Both projects must be readable and nonempty before the
+installers call `MakeAll`. This protects the existing kernel and boot
+record if either project is missing. Calling `MakeAll` on its own leaves
+the reference behavior intact.
 
 `BootHDInsRecord('D')` installs the partition boot record using an
 existing `D:/Kernel.BIN.C`. It accepts writable ATA FAT32, ATA RedSea,

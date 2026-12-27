@@ -1134,23 +1134,32 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
   return FAT32ReadChain(dv, entry.clus, pos, buf, bytes);
 }
 
+extern "C" void FAT32FileFindHC();
+
 extern "C" uint64_t FAT32FileFindCpp(CDrv *dv, int64_t dir, const char *name,
                                      CDirEntry *res, uint64_t flags)
 {
-  return FsRawFileFind(dv, dir, name, res, flags, FSt_FAT32);
+  return FsRawFileFind(dv,dir,name,res,flags,FSt_FAT32,
+                       CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus)
+bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller)
 {
   CDirEntry de;
   auto *dv=CurrentTask()->cur_dv;
   if (!dv || dv->fs_type!=FSt_FAT32)
-    PrintErrCpp("Not FAT32 Drv\n",0,nullptr,nullptr);
-  else if (FAT32FileFindCpp(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
+    CdError(caller,"Not FAT32 Drv\n");
+  else if (FsRawFileFind(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS,FSt_FAT32,
+                         {FAT32FileFindHC,&caller}))
     return true;
   else
-    FileNotFoundError(name);
+    CdError(caller,nullptr,name);
   return false;
+}
+
+extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus)
+{
+  return FAT32Cd(name,cur_dir_clus,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,

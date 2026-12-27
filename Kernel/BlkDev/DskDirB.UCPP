@@ -33,7 +33,21 @@ static uint64_t ProtectedMkDir(CDrv &dv,const char *name,int64_t entry_cnt)
   return FAT32ProtectedAlloc(dv,0,(entries+2+per-1)/per,false);
 }
 
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error)
+extern "C" void RedSeaCdHC(),FAT32CdHC(),ISO1CdHC(),DirMkHC(),FileFindHC();
+
+// Build the HolyC caller list only when a component lookup fails.
+[[gnu::cold]] void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name)
+{
+  uintptr_t frames[4][2];
+  const auto *frame=caller.Frames(frames);
+  if (msg)
+    PrintErrCpp(msg,0,nullptr,frame);
+  else
+    FileNotFoundError(name,frame);
+}
+
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error,
+                   const CDiagnosticCaller *caller)
 {
   if (!name)
     name = "~";
@@ -135,11 +149,11 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
           FileNotFoundError(part);
           exists=false;
         } else if (dv->fs_type==FSt_REDSEA)
-          exists=RedSeaCdCpp(part,cur_dir_clus);
+          exists=RedSeaCd(part,cur_dir_clus,{RedSeaCdHC,caller});
         else if (dv->fs_type==FSt_ISO9660)
-          exists=ISO1CdCpp(part,cur_dir_clus);
+          exists=ISO1Cd(part,cur_dir_clus,{ISO1CdHC,caller});
         else
-          exists=FAT32CdCpp(part,cur_dir_clus);
+          exists=FAT32Cd(part,cur_dir_clus,{FAT32CdHC,caller});
       } else {
         exists=dv && FsIsDir(*dv,dir);
         if (!exists) FileNotFoundError(part);
@@ -160,7 +174,8 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         }
         Free(task.cur_dir);
         task.cur_dir=parent;
-        exists=DirMkChecked(part,0,error);
+        const CDiagnosticCaller mk{DirMkHC,caller};
+        exists=DirMkChecked(part,0,error,&mk);
       }
       if (exists) {
         // RedSeaCd and FAT32Cd look up the original name. Only the
@@ -200,7 +215,8 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
 {
   bool bad_drive=false;
   uint64_t error=0;
-  auto res=CdChecked(name,make_dirs,&bad_drive,&error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto res=CdChecked(name,make_dirs,&bad_drive,&error,&caller);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)
@@ -375,16 +391,25 @@ bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int6
   return res;
 }
 
-uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error)
+uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
+                      const CDiagnosticCaller *caller)
 {
-  if (!filename || FileFindCpp(filename, nullptr, FUF_JUST_DIRS))
+  const CDiagnosticCaller find{FileFindHC,caller};
+  uint64_t lookup;
+  if (!filename || FileFindChecked(filename,nullptr,FUF_JUST_DIRS,lookup,&find))
     return false;
+  if (lookup) {
+    if (error) *error=lookup;
+    else RaiseHolyC(lookup);
+    return false;
+  }
   bool res = false;
   bool bad_drive=false;
-  if (auto *dirc=DirContextNewChecked(filename,false,false,false,error?&bad_drive:nullptr,error)) {
+  if (auto *dirc=DirContextNewChecked(filename,false,false,false,error?&bad_drive:nullptr,
+                                      error,caller)) {
     if (*dirc->mask) {
       if (!FileNameChk(dirc->mask))
-        FileNameError(dirc->mask);
+        FileNameError(dirc->mask,caller?*caller:CDiagnosticCaller{DirMkHC});
       else {
         uint64_t arg = reinterpret_cast<uintptr_t>(filename);
         PrintCpp("Make Directory:%s\n", 1, &arg);
@@ -407,7 +432,8 @@ extern "C" uint64_t DirMkCpp(const char *filename,int64_t entry_cnt)
 extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt)
 {
   uint64_t error=0;
-  auto res=DirMkChecked(filename,entry_cnt,&error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto res=DirMkChecked(filename,entry_cnt,&error,&caller);
   if (error)
     RaiseHolyC(error);
   return res;

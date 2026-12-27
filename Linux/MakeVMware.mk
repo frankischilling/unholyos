@@ -107,7 +107,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 VMWARE_DOC_PROBES := LoadBootMaps AdamOrder DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer WholeFileFull RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
-VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers KCfgNative KCfgSizes KCfgCasts DVDWindow ATAPoll
+VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers BootRead BootWrite KCfgNative KCfgSizes KCfgCasts DVDWindow ATAPoll
 VMWARE_DOC_PROBES += UtilityFiles DocTreeErrors GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse HeaderLayout GlobalStorage
 VMWARE_DOC_PROBES += CompilerOperands LexNumbers
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
@@ -165,7 +165,7 @@ vmware-comm: $(BUILD)/Linux/TestVMwareComm $(VMWARE_TOOL) $(BUILD)/vmware-comm.i
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)-stock" stock "$(BUILD)/vmware-comm-reference.iso" "$(VMWARE_DIR)/TempleOS-Comm"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)" dvd "$(BUILD)/vmware-comm.iso" "$(VMWARE_DIR)/UnholyOS-Comm"
 
-VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
+VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState AtaWriteGroups Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
 VMWARE_FAT_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_FAT_PROBES)))
 
 $(BUILD)/Linux/TestVMwareFAT: Linux/TestVMwareFAT.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp
