@@ -32,11 +32,9 @@ static std::string SourceText(const RedSeaMedia::CFiles &dvd,const std::string &
 }
 
 // A compressed file and its plain name address the same document.
-// Original Home files are installed at the root of the source archive.
+// The wizard may copy a root startup file into Home.
 static std::string_view OriginalPath(std::string_view path)
 {
-  if (path.starts_with("Doc/Source/Home") && path.find('/',11)==path.npos)
-    path.remove_prefix(11);
   if (path.starts_with("Home/Home"))
     path.remove_prefix(5);
   if (path.ends_with(".Z"))

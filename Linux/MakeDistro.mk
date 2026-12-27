@@ -238,18 +238,18 @@ test-distro-probes: $(ISO) $(DISTRO_PROBE_ISO) $(SUPPLEMENTAL_TOOL)
 
 test-supplemental-media: test-distro-probes
 
-NATIVE_INSTALL_ISO := $(BUILD)/native-install.iso
-NATIVE_HOME := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeWrappers.HC HomeKeyPlugIns.HC
-$(NATIVE_INSTALL_ISO): Once.HC Misc/OSInstall.HC $(addprefix $(DOC_LINK_ROOT),$(NATIVE_HOME))
-$(NATIVE_INSTALL_ISO): private BOOT_FIXTURE_ARGS := --compress-at Once.HC.Z Once.HC \
+# The live DVD is also the installer.
+NATIVE_DISTRIBUTION := $(ISO) $(DISTRO_PROBE_ISO) $(HDD_IMAGE)
+$(NATIVE_DISTRIBUTION): Once.HC Misc/OSInstall.HC $(addprefix $(DOC_LINK_ROOT),$(NATIVE_HOME))
+$(NATIVE_DISTRIBUTION): private DISTRO_STARTUP_ARGS := --compress-at Once.HC.Z Once.HC \
 	--compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC \
 	$(foreach name,$(NATIVE_HOME),--compress-at $(name).Z $(DOC_LINK_ROOT)$(name))
 
 .PHONY: native-install-iso test-native-install-wizard
-native-install-iso: $(NATIVE_INSTALL_ISO)
+native-install-iso: $(ISO)
 
 NATIVE_INSTALL_TEST := $(BUILD)/native-install-wizard
-test-native-install-wizard: $(NATIVE_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
+test-native-install-wizard: $(ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
 	$(BOOT_TEST) --original-install-wizard "$(QEMU)" $< $(NATIVE_INSTALL_TEST)
 	$(SUPPLEMENTAL_TOOL) verify-native-install $< "$$(cat $(NATIVE_INSTALL_TEST)/installed-disk.txt)"
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(NATIVE_INSTALL_TEST)/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
@@ -257,7 +257,7 @@ test-native-install-wizard: $(NATIVE_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TO
 
 test: test-native-install-wizard
 
-DISTRO_DVDS := $(NATIVE_INSTALL_ISO) $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
+DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
 PROBE_HEADER_MEDIA := $(filter-out $(TEST_ISO) $(DISTRO_DVDS),$(BOOT_TEST_MEDIA)) $(BOOT_CFG_TEST_MEDIA)
 PROBE_HEADER_MEDIA += $(NATIVE_KERNEL_IMAGE_ISO)
 $(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS)) Linux/Fixtures/ProbeProject.HC
@@ -302,7 +302,7 @@ $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.H
 	--file Linux/Fixtures/DocBinCommands.HC \
 	--file Linux/Fixtures/MenuCommands.HC --file Linux/Fixtures/MenuArgProbe.HC $(addprefix --file ,$(WIN_MOUSE_PROBES))
 $(DISTRO_DVDS) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
-	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
+	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) $(DISTRO_STARTUP_ARGS) --dir Tmp/ScrnShots
 
 .PHONY: test-home-default-tools
 test-home-default-tools: $(HOME_DEFAULT_TOOLS_ISO) $(BOOT_TEST)
@@ -446,4 +446,4 @@ $(HDD_IMAGE): HDD_EXTRA_ARGS = $(subst $(KERNEL_MAP),$(HDD_KERNEL_MAP),$(NATIVE_
 $(HDD_IMAGE): $(HDD_KERNEL) $(HDD_KERNEL_MAP) $(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES)) $(HDD_EXTRA_FILES)
 $(HDD_IMAGE): private BOOT_KERNEL := $(HDD_KERNEL)
 $(HDD_IMAGE) $(HDD_TEST_IMAGE): $(FAT_TOOL) $(HDD_LOADERS) $(DISTRO_MEDIA) Linux/MakeDistro.mk
-	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(BOOT_KERNEL) $(HDD_FAT_ARGS) $(DISTRO_ARGS) $(HDD_EXTRA_ARGS)
+	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(BOOT_KERNEL) $(HDD_FAT_ARGS) $(DISTRO_ARGS) $(HDD_EXTRA_ARGS) $(DISTRO_STARTUP_ARGS)

@@ -484,23 +484,7 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
   std::cout << "Ring3.HC completed two round trips and restored the GP handler\n";
 }
 
-static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
-                             bool optional_tour=false)
-{
-  if (test.reference) {
-    test.WaitDesktop(prompt,false,optional_tour);
-    return;
-  }
-  Check(test.boot.find("UnholyOS: PS/2 heap FIFOs") == std::string::npos &&
-            test.boot.find("UnholyOS: text base") == std::string::npos,
-        "Distribution kernel ran fixture instrumentation");
-  test.base = ReadPhysical<1>(
-      test.vm, ReadBootExport(test.vm,"gr") + offsetof(CGrGlbls, text_base))[0];
-  Check(test.in_memory(test.base, sizeof(CCharacterGraphicsTest::Cells)),
-        "Invalid distribution graphics text layer");
-  test.wait_text(prompt);
-}
-
+#include "TestDistroStartup.hpp"
 #include "TestAccountHome.hpp"
 #include "TestDistroStorage.hpp"
 #include "TestCatalog.hpp"
@@ -1013,8 +997,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .text_probes = {}, .module_files = {}, .memory_limit = suite_disk?0x40000000U:0x20000000U,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
-    WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
-                     mode=="--account-home-reference");
+    DistroStartup(test,media,mode,hard_drive,distro_boot);
     if (catalog) {
       ObserveCatalog(test,catalog);
       vm.Quit();

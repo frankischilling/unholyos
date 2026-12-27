@@ -127,6 +127,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.cmd("WinMax;AutoComplete(0);");
   if (!test.reference)
     VerifySymbolDestinations(test,hard_drive);
+  if (!test.reference) {
+    test.enter_setup(R"(Ed("MN:Tmp");)");
+    test.wait_text("U0 Tmp()");
+    test.wait_text("OnceExe;");
+    test.key("shift-esc");
+  }
   test.upload(fs::absolute("Linux/Fixtures/HeaderLayout.HC"),true,true,true);
   test.wait_text("Header layout FFF DONE");
   test.upload(fs::absolute("Linux/Fixtures/NativeR9Probe.HC"),true,true,true);
@@ -336,6 +342,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.enter_setup(R"(Ed("FI:::/Doc/UnholyBoot.DD");)");
   test.wait_text("Booting from DVD");
   test.key("shift-esc");
+  for (const char *file:{"MakeHome.HC","HomeSys.HC","HomeKeyPlugIns.HC","HomeWrappers.HC",
+                         "HomeLocalize.HC","Once.HC","Misc/OSInstall.HC"})
+    verify_source(std::string("FI:::/")+file,std::string(file)+".Z");
+  verify_source("MN:VMInstallDrv","Misc/OSInstall.HC.Z");
+  verify_source("MN:VMInstallWiz","Misc/OSInstall.HC.Z");
   for (const char *file:{"PersonalMenu.DD","PersonalNotes.DD","HomeWrappers.HC","HomeSys.HC"}) {
     const auto archive=std::string("Doc/Source/")+file+".Z";
     verify_source("::/"+archive,archive);

@@ -16,6 +16,11 @@ The W541 boots from the SATA SSD. After startup, follow the
 
 ## Running the DVD in QEMU
 
+On the live DVD, answer **No** to installation. Choose **Yes** at
+**Take Tour** to open the tour, or **No** to use the terminal.
+[Install on a blank VMware disk](VMware.md#install-to-a-blank-virtual-disk)
+to keep changes across reboots.
+
 On Linux, `make run-qemu` tries KVM when `/dev/kvm` exists. QEMU can fall back
 to software emulation if the device is unavailable. Use
 `make run-qemu QEMU_ACCEL=kvm` to require acceleration or

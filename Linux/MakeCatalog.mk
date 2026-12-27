@@ -25,9 +25,10 @@ catalog-report: $(BUILD)/Linux/CatalogReport
 	$< "$(CATALOG_DIR)" $(CATALOG_SOURCES)
 
 VMWARE_CATALOG := $(BUILD)/Linux/VMwareCatalog
-$(VMWARE_CATALOG): Linux/VMwareCatalog.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp Linux/CatalogInput.hpp Linux/CatalogFrames.hpp
+$(VMWARE_CATALOG): Linux/VMwareCatalog.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp Linux/CatalogInput.hpp Linux/CatalogFrames.hpp \
+                   Kernel/Compress.UHPP $(HOST_COMPRESS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
 
 .PHONY: vmware-catalog vmware-catalog-reference vmware-catalog-report
 vmware-catalog: $(addprefix vmware-catalog/,$(CATALOG_CASES))

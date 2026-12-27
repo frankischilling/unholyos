@@ -33,6 +33,8 @@ make -j4 --output-sync=target all
 make run
 ```
 
+Choose **No** at the install prompt to use the live DVD. Then choose **Yes** for the tour or **No** to start at the HolyC prompt.
+
 | Task | Command |
 | --- | --- |
 | Live DVD in VMware Workstation | `make run` |

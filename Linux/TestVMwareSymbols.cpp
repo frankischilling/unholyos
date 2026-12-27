@@ -222,8 +222,31 @@ void MustReject(F check,std::string_view reason)
   throw std::runtime_error("Accepted invalid input, expected "+std::string(reason));
 }
 
+void TestOnce()
+{
+  auto source=FileRead("Once.HC");
+  Check(!source.empty(),"Empty startup file");
+  Bytes disc(512+source.size()+ARC_WRITE_OVERHEAD);
+  Write64(disc,40,1);
+  auto pack=[&]() {
+    CArcEncodeCtrl ctrl{};
+    const auto size=ArcCompressBuf(source.data(),source.size(),disc.data()+512,
+                                   disc.size()-512,ctrl);
+    Check(size,"Could not compress Once.HC");
+    Write64(disc,48,size);
+  };
+  pack();
+  CheckOnce(disc,0);
+  source.back()^=1;
+  pack();
+  MustReject([&] { CheckOnce(disc,0); },"Unexpected Once");
+  Write64(disc,48,disc.size());
+  MustReject([&] { CheckOnce(disc,0); },"Invalid Once.HC.Z extent");
+}
+
 void TestComparison()
 {
+  TestOnce();
   size_t count=0;
   Check(Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 2",count) &&
         Matches("FUN Rect","1FF 13F 0 2","13F 13F 0 2",count) && count==2,

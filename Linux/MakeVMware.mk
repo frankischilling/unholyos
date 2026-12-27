@@ -80,8 +80,8 @@ $(VMWARE_MENU_D): Linux/VMwareMenu.asm
 	$(NASM) -DVMWARE_MENU_SECOND -f bin -o $@ $<
 
 .PHONY: vmware-install run-vmware-install
-vmware-install: $(VMWARE_TOOL) $(NATIVE_INSTALL_ISO)
-	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) install "$(NATIVE_INSTALL_ISO)" "$(VMWARE_DIR)/UnholyOS-Install"
+vmware-install: $(VMWARE_TOOL) $(ISO)
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) install "$(ISO)" "$(VMWARE_DIR)/UnholyOS-Install"
 
 run-vmware-install: vmware-install
 	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-Install)" $(VMWARE_UI)
