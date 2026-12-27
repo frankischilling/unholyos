@@ -583,6 +583,7 @@ struct CCharacterGraphicsTest
   const bool extern_import = desktop == CDesktopTest::ExternImportOption ||
                              desktop == CDesktopTest::ExternImportOptionJIT;
   bool quick_commands = true;
+  unsigned disc_changes=0;
 
   bool in_memory(uint64_t addr, uint64_t size) {
     return addr && size <= memory_limit && addr <= memory_limit - size;
@@ -690,6 +691,15 @@ struct CCharacterGraphicsTest
     type_command(line);
     wait_text(line);
     key("ret");
+  }
+
+  void refresh_disc()
+  {
+    // DskChg can still be resetting the drive when the command echoes.
+    // A new marker on each swap distinguishes it from an earlier T:/> prompt.
+    const auto marker="Disc "+std::to_string(++disc_changes)+" ready ";
+    enter_setup("DskChg('T');\""+marker+R"(%C\n",Drv2Let(Fs->cur_dv);)");
+    wait_text(marker+"T",400);
   }
 
   void prompt_command(const std::string &line,bool wait_return=false)

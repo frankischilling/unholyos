@@ -21,7 +21,7 @@ static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::pa
       "Sup3Hymns/allowed.HC"};
   for (size_t i=0;i<std::size(paths);i++) {
     ChangeDVD(test.vm,media_dir/("TOS_Supplemental"+std::to_string(i+1)+".ISO.C"));
-    test.enter_setup("DskChg('T');");
+    test.refresh_disc();
     check_index(std::to_string(i+1),false);
     const std::string path=std::string("T:/")+paths[i];
     const auto source=FileRead(fs::path("Home/Supplemental")/paths[i]);
@@ -34,7 +34,7 @@ static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::pa
     test.wait_text(expected.str());
   }
   ChangeDVD(test.vm,boot_media);
-  test.enter_setup("DskChg('T');");
+  test.refresh_disc();
   check_index("after",true);
   if (!test.reference)
     std::cout<<"DskChg discarded the previous DVD index and reopened it on return\n";
@@ -77,7 +77,7 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
     WriteDVDImage(image,SupplementaryDVD(false));
     test.enter_setup("CDrv *rawiso=Let2Drv('T');");
     ChangeDVD(test.vm,image);
-    test.enter_setup("DskChg('T');");
+    test.refresh_disc();
     test.prompt="T:/>";
     test.prompt_command("I64 isz=123,ia=123;U8 *ib;");
     test.prompt_command(R"(ib=ISO1FileRead(rawiso,"/","READ.TXT",&isz,&ia);)");
