@@ -22,9 +22,10 @@ static bool BibleDigit(char ch)
   return '0' <= ch && ch <= '9';
 }
 
-static CDoc *BibleReadLine(int64_t line, const char *filename = BIBLE_FILENAME)
+static CDoc *BibleReadLine(int64_t line,const void *frame,
+                           const char *filename=BIBLE_FILENAME)
 {
-  auto *doc = DocReadCpp(filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR);
+  auto *doc=DocReadCall(filename,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR,frame);
   if (doc)
     DocGoToLineCpp(doc, line);
   return doc;
@@ -115,7 +116,7 @@ extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch)
   const auto i = BibleBookAtLine(line, last_start);
   if (i < 0)
     return nullptr;
-  auto *doc = BibleReadLine(line);
+  auto *doc=BibleReadLine(line,__builtin_frame_address(0));
   if (!doc)
     return nullptr;
   auto *res = BibleLine2Verse(doc, i, last_start, separate_ch);
@@ -141,7 +142,7 @@ void BiblePrintPassage(int64_t start, int64_t lines)
 {
   int64_t last_start;
   const auto book = BibleBookAtLine(start, last_start);
-  auto *doc = book >= 0 ? BibleReadLine(start) : nullptr;
+  auto *doc=book>=0?BibleReadLine(start,__builtin_frame_address(0)):nullptr;
   auto *verse = doc ? BibleLine2Verse(doc, book, last_start, ' ') : nullptr;
   const uint64_t arg = reinterpret_cast<uintptr_t>(verse);
   PrintCpp("%s\n\n", 1, &arg);
@@ -149,7 +150,7 @@ void BiblePrintPassage(int64_t start, int64_t lines)
   auto *out = DocPut();
   if (out && FileFindCpp(BIBLE_FILENAME, nullptr, 0)) {
     if (!doc)
-      doc = BibleReadLine(start);
+      doc=BibleReadLine(start,__builtin_frame_address(0));
     if (doc)
       BiblePutLines(out, doc, lines);
   }
@@ -162,7 +163,7 @@ extern "C" void BookLinesCpp(CDoc *doc_out, int64_t start, int64_t lines,
   if (!doc_out)
     doc_out = DocPut();
   if (doc_out && FileFindCpp(book_filename, nullptr, 0))
-    if (auto *doc_in = BibleReadLine(start, book_filename)) {
+    if (auto *doc_in=BibleReadLine(start,__builtin_frame_address(0),book_filename)) {
       BiblePutLines(doc_out, doc_in, lines);
       DocDelCpp(doc_in);
     }
@@ -185,9 +186,10 @@ extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines)
   }
   const auto i = DefineMatchCpp(reinterpret_cast<const uint8_t *>(book),
                                 "ST_BIBLE_BOOKS", 1); // LMF_IGNORE_CASE
-  if (i >= 0)
-    if (auto *doc_in =
-            DocReadCpp(BIBLE_FILENAME, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR)) {
+  uint64_t error=0;
+  if (i>=0)
+    if (auto *doc_in=DocReadAtCpp(BIBLE_FILENAME,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR,
+                                  error,CDiagnosticCaller::Adapter(__builtin_frame_address(0)))) {
       const auto start =
           Str2I64Cpp(DefineSubCpp(i, "ST_BIBLE_BOOK_LINES"), 10, nullptr);
       DocGoToLineCpp(doc_in, start);
@@ -201,11 +203,13 @@ extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines)
       DocDelCpp(doc_in);
     }
   Free(book);
+  if (error)
+    RaiseHolyC(error);
 }
 
 extern "C" CDoc *BibleDocCpp()
 {
-  auto *res = DocReadCpp(BIBLE_FILENAME, 0);
+  auto *res=DocReadCall(BIBLE_FILENAME,0,__builtin_frame_address(0));
   if (!res)
     return nullptr;
   auto *entry = res->head.next;

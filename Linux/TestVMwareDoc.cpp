@@ -47,6 +47,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DVDWindow.HC");
   start+="\n"+Source("ATAPoll.HC");
   start+="\n"+ReferenceStorageSource("utility-files");
+  start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
@@ -140,7 +141,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Read callers ","FFFF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
-      {"Utility files ","3FFFFFFFF 1FFF DONE"},
+      {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},

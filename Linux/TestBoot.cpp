@@ -612,20 +612,13 @@ int main(int argc, char **argv)
                  !extended_ascii && !mouse_grid && !screencast && !host_disc &&
                  !doc_highlight && !doc_macro && !doc_find && !doc_renum_asm && !doc_border_labels &&
                  !doc_border_title && !terminal_file_menu) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeProbe.HC",
-                              "DocTreeProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeStateProbe.HC",
-                              "DocTreeStateProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeLockProbe.HC",
-                              "DocTreeLockProbe.HC");
-        if (aot) {
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeAOTProbe.HC",
-                                "DocTreeAOTProbe.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeStateAOT.HC",
-                                "DocTreeStateAOT.HC");
-          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeLockAOT.HC",
-                                "DocTreeLockAOT.HC");
-        }
+        for (const auto &probe:doc_tree_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                probe.source+1);
+        if (aot)
+          for (const auto &probe:doc_tree_aot_probes)
+            VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                  probe.source+1);
       }
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();

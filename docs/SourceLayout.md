@@ -3186,6 +3186,21 @@ from the task queue before disposing of it. Terry A. Davis's
 a document and an Adam job. `make test-doc-tree` checks that a document
 can be locked again after Break and another document can run.
 
+Writing a tree has a different lock lifetime. In
+`Adam/DolDoc/DocTree.HC::DocTreeWriteJoin` and `DocTreeAppendJoin`,
+`DocWrite` runs after the edit and before `DocUnlock`. A caller that
+catches a write error still owns the document and sees the edit.
+The native routines keep that state. `RegDft` follows the same rule.
+`Adam/ARegistry.HC::RegCache` sets silent mode before reading the file.
+If that read fails, the cache stays empty and silent mode stays on.
+
+`DocTreeFFind`, `DocTreeFWrite`, `DocTreeFAppend` and `DocTreeFExe` pass
+through the opening error. `Adam/Training.HC::TipOfDay` already consumed
+its random number at that point. `Adam/God/GodBible.HC::BookLines`
+checks `FileFind` first, so it skips an absent drive but raises
+`'Compress'` for a damaged archive. `Adam/AHash.HC::MapFileLoad` reads
+the map before it updates any source links.
+
 `Compiler/AsmInit.UCPP` also exposes the run-level indices and masks from
 `Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native
