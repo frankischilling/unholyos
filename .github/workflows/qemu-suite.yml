@@ -28,11 +28,21 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
+      # A shallow fetch usually takes a few seconds. Bound the whole step
+      # as well as the transfer so a stuck connection gets a fresh attempt.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        # Let checkout retry a stalled fetch while other shards are still running.
+        id: checkout
+        timeout-minutes: 1
+        continue-on-error: true
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: '1024'
           GIT_HTTP_LOW_SPEED_TIME: '30'
+        with:
+          persist-credentials: false
+      - name: Retry checkout
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-tools
