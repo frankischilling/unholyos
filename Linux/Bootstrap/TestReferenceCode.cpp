@@ -201,7 +201,21 @@ public:
                              std::to_string(src.line));
   }
 
-  size_t assembly=0,cpp=0;
+  void Translation(const CSource &src,const CSource &wrapper,const std::string &name,
+                   const std::set<std::string> &text)
+  {
+    if (!wrapper.path.ends_with(".asm")) return;
+    const auto call=AssemblyEntry(sources.at(wrapper.path).at(wrapper.line-1));
+    if (call.guest!=name) return;
+    const auto body=Check(name+"Cpp",name);
+    if (!text.contains(name) || body.path!=src.path.substr(0,src.path.size()-3)+".UCPP" ||
+        !Body(body,name))
+      throw std::runtime_error("Missing translated body for "+name+" at "+body.path+","+
+                               std::to_string(body.line));
+    translations++;
+  }
+
+  size_t assembly=0,cpp=0,translations=0;
 };
 
 static void TestLinks()
@@ -209,6 +223,16 @@ static void TestLinks()
   auto menu=[](const std::string &row) {
     return CLinks::Definition({row,"int Next() {return 1;}"},1,"MenuNew",true);
   };
+  auto mesh=[](std::string_view row) {
+    return AssemblyEntry(row).guest;
+  };
+  if (mesh("MESH_ENTRY MeshInitGuestHC, MeshInit, 2")!="MeshInit" ||
+      !mesh("MESH_ENTRY MeshInitGuestHC, MeshInit2, 2").empty() ||
+      !mesh("MESH_ENTRY MeshInitGuestHC, MeshInit").empty() ||
+      !mesh("MESH_ENTRY MeshInitHC, MeshInit, 2").empty() ||
+      CLinks::Definition({"void MeshInit();","void Next() {return;}"},1,"MeshInit",false) ||
+      CLinks::Definition({"void MeshInitCpp() {MeshInit();}"},1,"MeshInit",false))
+    throw std::runtime_error("Invalid C++ translation link");
   if (!menu("int MenuNew(CFlags flags={1}) {return flags.x;}") ||
       !menu("int MenuNewCpp() {return MenuNew({1});}") ||
       menu("int MenuNew(CFlags flags={1});") || menu("int MenuNewHC();") ||
@@ -256,6 +280,7 @@ static bool Function(const CRoutine &f,CLinks &links,const std::set<std::string>
       if (target.path.starts_with(origin) ||
           (origin=="Adam/ASnd" && target.path.starts_with("Adam/Snd/"))) {
         links.Implementation(target,entry,text);
+        links.Translation(src,target,base,text);
         installed.insert(name);
         return true;
       }
@@ -324,12 +349,14 @@ try {
     Assembly(f,links,text);
   }
   std::cout<<links.cpp<<" C++ definitions and "<<links.assembly<<" assembly entries\n"
+           <<links.translations<<" C++ bodies behind installed HolyC names\n"
            <<entries.size()<<" linked HC and Cpp source entries, "
            <<installed.size()<<" names with installed HolyC bodies\n"
            <<project.functions.size()<<" HolyC bodies in "<<paths.size()<<" files, "
            <<names.size()<<" names, "<<inlined<<" inline helpers\n"
            <<project.assembly.size()<<" assembly declarations, "<<labels.size()<<" labels\n";
-  if (project.functions.size()!=1843 || paths.size()!=196 || names.size()!=1819 ||
+  if (links.translations!=83 || project.functions.size()!=1843 ||
+      paths.size()!=196 || names.size()!=1819 ||
       project.assembly.size()!=130 || labels.size()!=106)
     throw std::runtime_error("Unexpected routine counts for the pinned TempleOS projects");
   return 0;

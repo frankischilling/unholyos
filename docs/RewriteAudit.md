@@ -54,9 +54,9 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the IDE drive build, both compilers produced 1,877
-distinct `HC` names and 1,660 `Cpp` names. Of the latter, 42 opened
-assembly and 1,618 opened C++ definitions. The check rejects an absent
+source lines. In the IDE drive build, both compilers produced 1,879
+distinct `HC` names and 1,662 `Cpp` names. Of the latter, 42 opened
+assembly and 1,620 opened C++ definitions. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 454 names that open
 installed HolyC programs. For example, `MPDrawIt` opens
@@ -69,8 +69,26 @@ source link through to the native definition. Both toolchains found
 with braces cannot turn a declaration into a definition. The assembly
 entry must be a linked label or a macro call that defines that label.
 A reference in a comment or a `GLOBAL` directive fails the check.
-This verifies where the code lives. The runtime comparisons below
-exercise particular paths through it.
+
+For 83 Adam functions, the original HolyC and the translated C++ use
+the same name. The assembly entry calls the C++ function directly.
+The checker follows that call to a second definition, requires executable
+code under the callee's name and rejects prototypes and empty bodies.
+The DVD check reads the two macro arguments again from the installed
+assembly. For example, the editor opens all three of these links.
+
+| Manual name | File | Line |
+| --- | --- | ---: |
+| `MN:GrPlot1` | `Adam/Gr/GrPrimatives.HC` | 81 |
+| `MN:GrPlot1HC` | `Adam/Gr/GrPrimatives.asm` | 38 |
+| `MN:GrPlot1Cpp` | `Adam/Gr/GrPrimatives.UCPP` | 88 |
+
+The last spelling is an editor lookup. It adds no global to the
+compiler. The mesh wrappers have a `GuestHC` suffix. For example,
+`MN:MeshInitGuestHC` opens the assembly and `MN:MeshInitCpp` opens
+the C++ definition. A user's live definition takes precedence over an
+indexed name. These checks verify the source locations. The runtime
+comparisons below exercise particular paths through the code.
 
 The block transfer names illustrate the two calling conventions.
 When the active HolyC source link is unavailable, `MN:BlkRead` opens

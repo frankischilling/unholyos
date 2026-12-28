@@ -163,6 +163,24 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("},
       {"PopUp","static int64_t PopUp("},{"PopUpPrint","static int64_t PopUpPrint("}};
   const CAssemblyLinks assembly_links(dvd);
+  // Read the two macro arguments from the installed assembly. The
+  // HolyC source, assembly entry and C++ callee must all stay reachable.
+  size_t translations=0;
+  auto at=[&](const std::string &name,const std::string &prefix) {
+    const auto *p=lookup(name);
+    return p && std::string_view(p,index.data()+index.size()-p).starts_with(prefix);
+  };
+  for (const auto &[name,site]:assembly_links.adam_calls) {
+    const auto stem=site.file.substr(0,site.file.size()-4);
+    if (!at(name,stem+".HC,")) continue;
+    Require(at(name+"Cpp",stem+".UCPP,") &&
+            at(site.label,site.file+","+std::to_string(site.line)+"\n"),
+            "Missing native translation or assembly entry for "+name);
+    entries.emplace(name+"Cpp",name+"(");
+    translations++;
+  }
+  Require(translations==83,"Unexpected number of Adam source translations");
+  std::cout<<"Verified "<<translations<<" HolyC, assembly and C++ link sets\n";
   for (const auto &[name,site]:assembly_links.sites)
     entries.emplace(name,site.label);
   const auto bindings=DocBindings();

@@ -12434,6 +12434,17 @@ that call to `Kernel/BlkDev/DskCFile.UCPP`. It requires a unique exported
 the original HolyC file. The exact names `FBlkReadCpp`, `FBlkReadGuestCpp`
 and `FBlkReadHC` still have separate destinations.
 
+When Adam loads the HolyC file, the unsuffixed name stays with the
+program. For example, [ODECashKarp](https://tinkeros.github.io/WbTempleOS/Adam/AMathODE.html)
+and its translation have identical names. `MN:ODECashKarp` opens the
+HolyC function. `MN:ODECashKarpHC` opens the assembly call.
+`MN:ODECashKarpCpp` opens the definition in `Adam/AMathODE.UCPP`.
+The index follows `HOLYC_CPP` and `MESH_ENTRY` only when the callee has
+a unique C++ definition in the corresponding source. A real symbol
+with the `Cpp` suffix keeps its own entry. The guest checks all three
+spellings for this function, `GrPlot1` and `MeshInit`. It also shadows
+`GrPlot1Cpp` in the task hash table and checks the local source link.
+
 The nine `HEAP_ALLOC_HOLYC` wrappers in `Kernel/Mem/MAllocFree.asm`
 pass a caller frame to the function named by their second argument.
 The index follows that argument in the translation of Terry A. Davis's
