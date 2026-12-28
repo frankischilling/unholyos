@@ -10,8 +10,9 @@ extern "C" int64_t HasLowerCpp(const char *name)
   return false;
 }
 
-static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
-                           bool native=true)
+[[gnu::always_inline]]
+static inline bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
+                                  bool native=true)
 {
   const auto *info=static_cast<const CDbgInfo *>(fun.cls.sym.dbg_info);
   if (!info || info->max_line<info->min_line)
@@ -22,15 +23,19 @@ static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
   return !native || (first && first<end);
 }
 
+[[gnu::always_inline]] static inline bool NativeCodeAddr(uintptr_t addr)
+{
+  return (MEM_BOOT_BASE<=addr && addr<0xA0000) ||
+         (compiler_code_base<=addr && addr<compiler_code_limit);
+}
+
 // BindNativeEntry targets the kernel or the loaded compiler. A HolyC
 // function's first line can start after exe_addr or have no address at all.
-static bool NativeEntry(const CHashFun &fun)
+[[gnu::always_inline]] static inline bool NativeEntry(const CHashFun &fun)
 {
   constexpr auto mask=REGG_CLOBBERED;
   const auto addr=reinterpret_cast<uintptr_t>(fun.exe_addr);
-  return (fun.clobbered_reg_mask&mask)==mask &&
-         ((MEM_BOOT_BASE<=addr && addr<0xA0000) ||
-          (compiler_code_base<=addr && addr<compiler_code_limit));
+  return (fun.clobbered_reg_mask&mask)==mask && NativeCodeAddr(addr);
 }
 
 struct CFunSegMatch
@@ -41,14 +46,26 @@ struct CFunSegMatch
   uint8_t has_lower=0;
   const CNativeBodyMatch *body=nullptr;
 
-  void Check(const CHash *entry,uintptr_t base)
+  [[gnu::always_inline]] void Check(const CHash *entry,uintptr_t base,bool native)
   {
     // HashFunSegFind takes a U64 bound, which may include wrapped offsets.
+    if (addr-base<=offset) [[unlikely]]
+      Select(entry,base,native);
+  }
+
+  void Select(const CHash *entry,uintptr_t base,bool native)
+  {
     const uint64_t delta=addr-base;
-    if (delta>offset)
-      return;
     if (delta==offset && has_lower &&
         ((entry->type&HTT_EXPORT_SYS_SYM) || !symbol || !(symbol->type&HTT_EXPORT_SYS_SYM)))
+      return;
+    // A native export duplicates the HolyC name at the same entry. It
+    // would otherwise hide uppercase functions such as FF and S2T.
+    if (native && delta==offset && (entry->type&HTT_EXPORT_SYS_SYM) &&
+        symbol && (symbol->type&HTT_FUN) && NativeCodeAddr(base) &&
+        reinterpret_cast<uintptr_t>(reinterpret_cast<const CHashFun *>(symbol)->exe_addr)==base &&
+        !StrCmpCpp(reinterpret_cast<const uint8_t *>(symbol->str),
+                   reinterpret_cast<const uint8_t *>(entry->str)))
       return;
     has_lower=HasLowerCpp(entry->str);
     offset=delta;
@@ -59,8 +76,13 @@ struct CFunSegMatch
 template<bool native,size_t N>
 static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
 {
-  for (int64_t i=0;i<=table.mask;i++)
+  // Fetch one cache line of bucket pointers ahead. Ties still depend
+  // on visiting each chain in order, including user-supplied tables.
+  for (int64_t i=0;i<=table.mask;i++) {
+    if (table.mask-i>=8)
+      __builtin_prefetch(table.body[i+8]);
     for (auto *entry=table.body[i];entry;entry=entry->next) {
+      __builtin_prefetch(entry->next);
       uintptr_t base;
       if (entry->type&HTT_FUN) {
         auto &fun=*reinterpret_cast<const CHashFun *>(entry);
@@ -71,7 +93,7 @@ static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
           uintptr_t first,end;
           if (FunSourceRange(fun,first,end)) {
             for (auto &m:matches)
-              m.Check(entry,first<=m.addr && m.addr<end?first:base);
+              m.Check(entry,first<=m.addr && m.addr<end?first:base,native);
             continue;
           }
         }
@@ -81,8 +103,9 @@ static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
         continue;
       if (base)
         for (auto &m:matches)
-          m.Check(entry,base);
+          m.Check(entry,base,native);
     }
+  }
 }
 
 static void HashFunSegFind(const CHashTable &h,uintptr_t addr,uint8_t &has_lower,

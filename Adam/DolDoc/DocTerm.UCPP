@@ -3,7 +3,7 @@
 #include "../Ctrls/CtrlsA.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-extern "C" void TermRightClickLinkHC();
+extern "C" void TermRightClickLinkHC(),CopyHC(),MoveHC();
 extern "C" void InFileCpp(const char *filename);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -213,8 +213,9 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
       if (StrLen(st) < sizeof(fn.name)) {
         StrCpyCpp(fn.name, st);
         if (DocFileNameForm(fn)) {
-          res = action == RIGHT_COPY ? CopyCpp(st, fn.name)
-                                     : MoveCpp(st, fn.name);
+          const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+          res=action==RIGHT_COPY ? Copy(st,fn.name,{CopyHC,&caller})
+                                 : Move(st,fn.name,{MoveHC,&caller});
           break;
         }
       }

@@ -6111,6 +6111,16 @@ null-returning open path, including the optical-image module. The FAT32
 cluster probe checks both read and write rejection, unchanged file
 contents and successful ordinary opens.
 
+On a drive with an unsupported filesystem, the read path still calls
+`FileFind`. A write first calls `Del`, or `FileFind` for an update.
+Without preallocation both write modes return a handle with `FF_WRITE`,
+`FF_NEW_FILE` and `FF_NEEDS_WRITE` set. `FClose` then reaches `DirNew`
+and reports the unsupported format. A positive block count reaches
+`ClusAlloc` first and raises `Drv` during open. The handle cannot transfer
+data on an unknown filesystem. `UtilityCallers.HC` checks both paths on
+an empty RAM drive. It also checks the different stacks for a plain copy,
+a change of compression and a direct call to the `CopySingleZ` export.
+
 For a writable drive, `DskCFile.UCPP::FOpenNew` follows the same
 `Del`, `DirContextNew`, `ClusAlloc`, `DirNew` sequence as
 `Kernel/BlkDev/DskCFile.HC::FOpen`. A missing parent produces two
@@ -6238,9 +6248,18 @@ including a cluster offset, changed bytes and cancellation.
 `DelTree`, and `Touch`. It traverses the actual `FilesFind` lists, preserves their
 ordering, and builds target paths from the directory context. `CopyTree2`
 counts one for each visited directory, including the destination root, as
-the reference does despite its files-only API comment. A same-drive
-destination inside the resolved source directory is rejected. `ScanFlags`
-in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
+the reference does despite its files-only API comment.
+
+`CopyTree` compares the two absolute masks before opening a directory.
+It rejects `Src` to `Src/Child`. With `no_mask=FALSE`, the source
+`Src/*.TXT` passes that comparison. The command collects the source
+tree before it creates `Src/Child`, so it visits the original directories
+once. [CopyTreeMask.HC](../Linux/Fixtures/CopyTreeMask.HC) runs twelve
+copies each on RedSea and FAT32 RAM drives. It checks the count, current
+directory and file bytes. It calls `FileFind` before `FileRead` because
+`FileRead` alone could return a file in a parent directory.
+
+`ScanFlags` in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
 It updates arbitrary-length flag arrays with locked bit operations, as
 in `StrB.HC`. The native `Touch` adapter propagates allocation and flag
 errors after releasing its disk lock and directory entries.
@@ -10688,13 +10707,21 @@ initializes from the command types in `Adam/DolDoc/DocInit.HC`.
 
 `Kernel/BlkDev/DskFind.HC::FilesFind` can raise `'Drv'` while opening
 the directory context. File utilities pass that exception to the caller.
-The search, conversion and reporting commands use `FilesFindGuestCpp`.
-`Words`, `Merge`, `GR2MV`, `GR2BMPLst` and `ISO9660ISO` use
-`Adam/ABlkDev/ADskB.UHPP::FileUtilityFind` so they can release documents,
-directory lists, bitmaps or allocated paths before rethrowing. The ISO
-writer was the last compiler module caller of the private
-`__unholyos_sysv.FilesFindCpp` export. It now uses the HolyC `FilesFind`
-entry through the checked call adapter.
+The search, conversion and reporting commands pass their HolyC caller to
+`FilesFindGuestCpp`. `CopyTree`, `Words`, `Merge`, `GR2MV`, `GR2BMPLst` and
+`ISO9660ISO` already own a directory context, document, list, bitmap or
+path when they search.
+`Adam/ABlkDev/ADskB.UCPP::FileUtilityFind` catches the exception so they
+can release that storage before rethrowing. It passes the original caller
+through the checked call. Both searches in `Merge` now show the same
+stack. Its date warning starts with `&Merge`.
+
+[UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC) runs 39 cases on a
+private RAM disk. It checks an unsupported filesystem, then a missing
+directory or file. `test-directory-reports` compares the results, drive,
+exception tags and all 129 messages with Terry A. Davis's DVD, including
+the four callers and the DolDoc color commands. The `S2T` case checks the
+nested `SU` call. `FileOcc` runs silently.
 
 `test-tour-search`, `test-tour-masks` and `test-tour-filter` run Terry A.
 Davis's `Misc/Tour/Tour7.IN` through `Tour9.IN` from the tour menu. The
@@ -12580,6 +12607,14 @@ When offsets tie, the search uses the caller's lowercase flag and symbol
 type. The direct entry compares function entry addresses. Native lookup
 also checks the line table when a dispatch stub and its HolyC body start
 at different addresses.
+
+The native loader publishes an extra export for each adapter. When that
+export and its HolyC function have the same name and entry address,
+`FunSegFind` keeps the function. Without this check, `%,p` printed `FF`
+where the original DVD printed `&FF`. `UtilityCallers.HC` checks `FF`,
+`SU`, `S2T`, `GR2MV` and `U` at entry and one byte later. It also reverses
+the order of a function and an export at an address on the task's code
+heap to check the original tie rules.
 
 `StrPrintFunSeg` writes numeric addresses, exports and `SYS_IDLE_PT` into
 the caller's buffer. A function name still needs a temporary copy with

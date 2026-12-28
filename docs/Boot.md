@@ -498,6 +498,10 @@ remaining changes, verifies that aborting a file discards accepted
 changes, and checks that aborting all files suppresses the next menu.
 It verifies the written bytes, binary-only differences, `Merge`
 reports, the `NewFiles` cutoff, and `ZipRep` percentages and order.
+The test calls `FileDiffMerge` through two short HolyC functions, `DF1`
+and `DF2`. The four caller names and the entire warning then fit on one
+78-cell line. An anonymous command can resolve to a different preceding
+function on each boot.
 
 To run the same HolyC fixture on pinned TempleOS, use the original DVD
 with QEMU 8.2.2, PC, `qemu64`, one vCPU, and 512 MiB.

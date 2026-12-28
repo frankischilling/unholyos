@@ -13,6 +13,12 @@ void FileNotFoundError(const char *name,const uintptr_t *frame)
   PrintErrCpp("File not found: \"%s\".\n",1,&arg,frame);
 }
 
+[[gnu::cold]] void FileNotFoundError(const char *name,const CDiagnosticCaller &caller)
+{
+  uintptr_t frames[4][2];
+  FileNotFoundError(name,caller.Frames(frames));
+}
+
 void FileNotFoundError(const char *name)
 {
   FileNotFoundError(name,nullptr);

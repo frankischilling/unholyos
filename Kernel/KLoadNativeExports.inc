@@ -147,6 +147,7 @@
       KERNEL_EXPORT("FileReadAtCpp", reinterpret_cast<uintptr_t>(FileReadAtCpp))
       KERNEL_EXPORT("FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp))
+      KERNEL_EXPORT("FileUtilityFind", reinterpret_cast<uintptr_t>(FileUtilityFind))
       KERNEL_EXPORT("FileUtilityFlags", reinterpret_cast<uintptr_t>(FileUtilityFlags))
       KERNEL_EXPORT("FixSetCpp", reinterpret_cast<uintptr_t>(FixSetCpp))
       KERNEL_EXPORT("Free", reinterpret_cast<uintptr_t>(Free))

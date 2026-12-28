@@ -199,12 +199,13 @@ struct CACFileScan
   CDirEntry *files;
   CACScanIndex index;
   uint8_t *buf;
+  CDiagnosticCaller caller;
 };
 
 extern "C" void ACScanFilesCpp(CACFileScan &scan)
 {
   scan.files=FilesFindGuestCpp(scan.mask,FUF_RECURSE|FUF_JUST_TXT|
-                                         FUF_JUST_FILES|FUF_CLUS_ORDER);
+                                         FUF_JUST_FILES|FUF_CLUS_ORDER,scan.caller);
   if (!scan.files)
     return;
   if (auto *table=ac.hash_table) {
@@ -226,16 +227,21 @@ extern "C" void ACScanFilesCpp(CACFileScan &scan)
   }
 }
 
-extern "C" void ACMainFileLstTraverseCpp(const char *mask)
+static void ACMainFileLstTraverse(const char *mask,const CDiagnosticCaller &caller)
 {
   // ACInit.HC catches once around FilesFind and the entire scan. An error
   // leaves the earlier words in the table and skips the rest of the files.
-  CACFileScan scan{mask,nullptr,{},nullptr};
+  CACFileScan scan{mask,nullptr,{},nullptr,caller};
   CallHolyC1Checked(reinterpret_cast<uintptr_t>(ACScanFilesHC),
                     reinterpret_cast<uintptr_t>(&scan));
   DirTreeDelCpp(scan.files);
   Free(scan.buf);
   Free(scan.index.slots);
+}
+
+extern "C" void ACMainFileLstTraverseCpp(const char *mask)
+{
+  ACMainFileLstTraverse(mask,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static int64_t ACDDefBlocks();
@@ -319,8 +325,16 @@ extern "C" void ACInitCpp(const char *mask)
   Free(ac.cur_word);
   ac.cur_word = nullptr;
   if (ac.hash_table) {
-    if (mask)
-      ACMainFileLstTraverseCpp(mask);
+    if (mask) {
+      const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+      // MakeAC loads the HolyC entry after the kernel.
+      auto entry=HashValCpp(HashFind("ACMainFileLstTraverse",adam_task->hash_table,
+                                   HTT_EXPORT_SYS_SYM));
+      if (entry)
+        ACMainFileLstTraverse(mask,{reinterpret_cast<void (*)()>(entry),&caller});
+      else
+        ACMainFileLstTraverse(mask,caller);
+    }
     // ACInit.HC reaches the flag changes only after ACDWordsLoad returns.
     // ACTask refreshes the old prefix and choices when it next sees a line.
     ACDWordsLoadCpp();

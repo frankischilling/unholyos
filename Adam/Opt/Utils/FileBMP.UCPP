@@ -391,8 +391,9 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
     return 0;
   int64_t res = 0, cdt = INT64_MIN;
   const auto flags = FileUtilityFlags("+f+F", fu_flags);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   CDirEntry *tmpde1;
-  if (!FileUtilityFind(files_find_mask,flags & FUG_FILES_FIND,tmpde1)) {
+  if (!FileUtilityFind(files_find_mask,flags & FUG_FILES_FIND,tmpde1,caller)) {
     DCDelCpp(base);
     RethrowHolyC();
   }

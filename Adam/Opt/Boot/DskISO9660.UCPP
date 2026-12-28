@@ -521,8 +521,9 @@ extern "C" int64_t ISO9660ISOCpp(const char *filename,const char *src_files_find
   auto *path=name?FileNameAbs(name,task):nullptr;
   Free(name);
   auto *stage2=stage2_filename?FileNameAbs(stage2_filename,task):nullptr;
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   CDirEntry root{};
-  if (!FileUtilityFind(src_files_find_mask,flags,root.sub)) {
+  if (!FileUtilityFind(src_files_find_mask,flags,root.sub,caller)) {
     Free(stage2);
     Free(path);
     RethrowHolyC();

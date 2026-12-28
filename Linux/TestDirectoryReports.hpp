@@ -69,6 +69,13 @@ $ID,-2$         8 $LK,"A.HC",A="FI:B:/DR/A.HC"$
           ("Bad serialized directory record " + std::to_string(i)).c_str());
   }
   Check(!tree.back(), "Missing directory terminator");
+  vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/UtilityCallers.HC"),true,true,true);
+  test.wait_text("Utility callers 7FFFFFFFFF 89 3603BA0108D64AFA DONE",900);
+  test.wait_text("Missing callers 7FFFFFFFFF 40 F6F18A1A1A59DC08 DONE");
+  test.wait_text("Utility symbols 11111 7 DONE");
+  test.upload(fs::absolute("Linux/Fixtures/CopyTreeMask.HC"),true,true,true);
+  test.wait_text("Copy masks FFF FFF DONE",900);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Directory reports verified nested trees, stored and expanded "

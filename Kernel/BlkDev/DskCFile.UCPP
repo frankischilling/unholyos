@@ -1,6 +1,6 @@
 #include "../KernelB.UHPP"
 
-extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC();
+extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC(),FileFindHC(),DelHC(),DirNewHC();
 
 extern "C" int64_t FSizeCpp(CFile *f)
 {
@@ -424,7 +424,8 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
 
 // DskCFile.HC deletes a replacement before entering its directory. A
 // failed allocation leaves that directory current and the old file gone.
-extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
+static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,uint64_t &error,
+                            const CDiagnosticCaller &caller)
 {
   auto &dv=*f.dv;
   size_t prefix;
@@ -434,11 +435,10 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
         !FAT32NameValid(f.de.full_name+2+prefix))))
     return false;
   if (!update) {
-    DelChecked(f.de.full_name,false,false,false,&error);
+    Del(f.de.full_name,false,false,false,&error,{DelHC,&caller});
     if (error) return false;
   }
   bool bad_drive=false;
-  static constexpr CDiagnosticCaller caller{FOpenHC};
   auto *dirc=DirContextNewChecked(f.de.full_name,false,false,false,&bad_drive,&error,&caller);
   if (bad_drive) error=0x767244; // Drv
   if (!dirc) return false;
@@ -446,8 +446,10 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
   auto *dir=CurrentTask()->cur_dir;
   CRedSeaDirEntry de;
   uint64_t clus;
-  bool okay=Name2DirClus(dv,dir,StrLen(dir),clus) &&
-            !FsFileFind(dv,clus,dirc->mask,de,FUF_JUST_DIRS);
+  // DskCFile.HC permits a new empty handle before ClusAlloc or DirNew
+  // checks the filesystem. Never read the directory as the wrong format.
+  bool okay=!ReadableFS(dv) || (Name2DirClus(dv,dir,StrLen(dir),clus) &&
+                              !FsFileFind(dv,clus,dirc->mask,de,FUF_JUST_DIRS));
   if (okay) {
     StrCpyCpp(f.de.name,dirc->mask);
     f.flags|=FF_NEW_FILE;
@@ -464,7 +466,7 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
         f.de.clus=first;
         f.de.size=cnt*BLK_SIZE;
         f.max_blk=cnt-1;
-        error=DirNewChecked(dirc->dv,dir,&f.de,true);
+        error=DirNew(dirc->dv,dir,&f.de,true,{DirNewHC,&caller});
         f.flags&=~FF_NEW_FILE;
       }
     }
@@ -473,8 +475,13 @@ extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
   return okay && !error;
 }
 
-CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
-                    bool dvd_align,uint64_t &error,bool guest)
+extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
+{
+  return FOpenNewChecked(f,update,cnt,error,{FOpenHC});
+}
+
+CFile *FOpenWithCaller(const char *filename,const char *flags,int64_t cnt,
+                       bool dvd_align,uint64_t &error,bool guest,const CDiagnosticCaller &caller)
 {
   error=0;
   if (!filename || !flags)
@@ -490,7 +497,7 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     f->dv=Let2DrvCpp(*full_name,false);
   if (full_name && !f->dv)
     error=0x767244; // Drv
-  if (!f->dv || !ReadableFS(*f->dv) || f->dv->spc<=0) {
+  if (!f->dv || f->dv->spc<=0) {
     Free(full_name);
     FDel(f);
     return nullptr;
@@ -512,8 +519,9 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
   }
 
   const bool write=FFlag(flags,'w'),update=write && FFlag(flags,'+');
+  const CDiagnosticCaller find{FileFindHC,&caller};
   const bool found=(!write || update) &&
-                   FileFindChecked(full_name,&f->de,FUF_JUST_FILES,error);
+                   FileFindChecked(full_name,&f->de,FUF_JUST_FILES,error,&find);
   if (error) {
     Free(full_name);
     FDel(f);
@@ -532,7 +540,8 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     }
   }
   const bool protect=write && guest && FileWriteProtected(*f->dv);
-  if (write && ((!protect && !WritableFS(*f->dv)) || mounted)) {
+  const bool unsupported=write && guest && !dvd_align && !ReadableFS(*f->dv);
+  if (write && ((!protect && !unsupported && !WritableFS(*f->dv)) || mounted)) {
     Free(full_name);
     FDel(f);
     return nullptr;
@@ -556,7 +565,7 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
   f->de.full_name = full_name;
   // The native DVD builder needs the aligned kernel extent for BootDVD.
   if (write && guest && (!dvd_align || protect)) {
-    if (FOpenNew(*f,update,cnt,error))
+    if (FOpenNewChecked(*f,update,cnt,error,caller))
       return f;
   } else if (write) {
     bool prepared=f->dv->fs_type==FSt_FAT32?
@@ -571,6 +580,12 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
   }
   FDel(f);
   return nullptr;
+}
+
+CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
+                    bool dvd_align,uint64_t &error,bool guest)
+{
+  return FOpenWithCaller(filename,flags,cnt,dvd_align,error,guest,{FOpenHC});
 }
 
 CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
@@ -589,7 +604,8 @@ extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t c
   // DskCFile.HC raises after selecting the drive or checking contiguity.
   // Native callers need a failure result so they can release their resources.
   uint64_t error=0;
-  auto *f=FOpenChecked(filename,flags,cnt,false,error,true);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto *f=FOpenWithCaller(filename,flags,cnt,false,error,true,caller);
   if (error)
     RaiseHolyC(error);
   return f;
@@ -658,7 +674,7 @@ extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
   return c;
 }
 
-static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
+static uint64_t FClose2(CFile *f,bool guest,const CDiagnosticCaller &caller,bool owned=false)
 {
   if (!f)
     return 0;
@@ -676,14 +692,13 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
   }
   bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
-    static constexpr CDiagnosticCaller caller{FCloseHC};
     CDirContext *dirc=nullptr;
     if (guest || (owned && FileWriteProtected(*f->dv))) {
       // An empty copy makes its first write in DirNew. CopySingle owns
       // that handle, while an ordinary FClose caller can retry it.
       bool bad_drive=false;
       uint64_t path_error=0;
-      static constexpr CDiagnosticCaller context{DirContextNewHC,&caller};
+      const CDiagnosticCaller context{DirContextNewHC,&caller};
       dirc=guest ? DirContextNewOrThrow(f->de.full_name,false,false,false,context):
                    DirContextNewChecked(f->de.full_name,false,false,false,
                                         &bad_drive,&path_error,&caller);
@@ -697,8 +712,8 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
       MemCpy(&f->de.datetime, &date, sizeof(date));
     }
     if (dirc) {
-      auto error=DirNewChecked(dirc->dv,CurrentTask()->cur_dir,&f->de,
-                               (f->flags&FF_NEW_FILE)!=0);
+      auto error=DirNew(dirc->dv,CurrentTask()->cur_dir,&f->de,
+                        (f->flags&FF_NEW_FILE)!=0,{DirNewHC,&caller});
       // The exception skips the restore in FClose. Keep the selected directory.
       DirContextDelChecked(dirc,!error,&caller);
       if (error) {
@@ -716,18 +731,18 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
 
 uint64_t FCloseOwned(CFile *f)
 {
-  return FClose2(f,false,true);
+  return FClose2(f,false,{FCloseHC},true);
 }
 
 extern "C" void FCloseCpp(CFile *f)
 {
-  if (auto error=FClose2(f,false))
+  if (auto error=FClose2(f,false,{FCloseHC}))
     RaiseHolyC(error);
 }
 
 extern "C" void FCloseGuestCpp(CFile *f)
 {
-  if (auto error=FClose2(f,true))
+  if (auto error=FClose2(f,true,CDiagnosticCaller::Adapter(__builtin_frame_address(0))))
     RaiseHolyC(error);
 }
 

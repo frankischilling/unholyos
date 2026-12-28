@@ -858,7 +858,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   for (const char *name:{"CStoreOperand","CTraceImage","CCodeOut"})
     verify_source(std::string("MN:")+name,"Compiler/CompilerB.UHPP");
   verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
-  verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskB.UHPP");
+  verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskB.UCPP");
   verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:EdLinkCvtChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
