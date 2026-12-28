@@ -13511,6 +13511,15 @@ checks the commands and callback counts directly. It also checks the
 callers of `LexWarn` and `LexExcept`, literal percent signs, exception
 tags and the pending key that `LexExcept` discards before throwing.
 
+The compiler adapters in `Compiler/CExcept.asm` keep the return from
+`RaiseHolyC` in `LexExcept` or `UndefinedExtern`. `Kernel/KExcept.HC`
+saves eight caller addresses, while `StrPrint.HC` prints four diagnostic
+callers. When the parser calls C++ functions directly, `CCmpCaller`
+supplies up to seven parser frames after the throw site. A call from
+HolyC resumes the walk on the caller's stack. The test checks the first
+three saved addresses on a lexer error, a direct call to `UndefinedExtern`
+and a call to a declared function with no definition.
+
 The HolyC adapters for `PrintErr` and `PrintWarn` pass their own frames
 to the formatter. Depths 0 through 3 there correspond to `Caller(1)`
 through `Caller(4)` in Terry A. Davis's `Kernel/StrPrint.HC`. When

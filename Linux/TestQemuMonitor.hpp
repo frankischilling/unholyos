@@ -249,7 +249,8 @@ public:
   }
 
   std::string WaitSerial(const fs::path &serial, std::string_view marker,
-                         size_t offset = 0,Clock::duration module_timeout = 0s)
+                         size_t offset = 0,Clock::duration module_timeout = 0s,
+                         std::string_view alternate = {})
   {
     std::string output;
     auto until=module_timeout==0s?deadline:std::min(deadline,Clock::now()+module_timeout);
@@ -257,7 +258,8 @@ public:
     while (Clock::now() < until) {
       output = ReadText(serial);
       output.erase(0, offset);
-      if (output.find(marker) != std::string::npos)
+      if (output.find(marker) != std::string::npos ||
+          (!alternate.empty() && output.find(alternate)!=std::string::npos))
         return output;
       // Processor services compiles each module in a separate project.
       // Only a new successful module can renew the wait, up to the overall limit.

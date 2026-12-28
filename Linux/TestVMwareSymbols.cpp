@@ -42,7 +42,30 @@ uint64_t Hex(std::string_view word)
 
 #include "TestSymbolLinks.hpp"
 
-Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr)
+// Ten stock definitions point into temporary Home documents. EdLinkCvt
+// returns a filename for those entries, but Ed cannot open the document.
+void CheckEditor(const std::string &name,std::string_view result,std::string_view target,
+                 bool stock,bool editor)
+{
+  static const std::set<std::string> boot{
+      "SYS_MEM_INIT_FLAG","SYS_MEM_INIT_VAL","SYS_VAR_INIT_FLAG","SYS_VAR_INIT_VAL",
+      "SYS_HEAP_INIT_FLAG","SYS_HEAP_INIT_VAL","SYS_STAFF_MODE_FLAG","SYS_COMPILE_TIME"};
+  bool open=true;
+  if (stock) {
+    if (boot.contains(name)) {
+      Check(target=="3 1 T:/Home/T/Tmp.DD.Z","Unexpected stock boot setting link");
+      open=false;
+    } else if (name=="INS_REG_MACHINE_NUM" || name=="INS_REG_PERSONAL_INITIALS") {
+      Check(target=="3 2 T:/Home/Tmp.DD.Z","Unexpected stock registration link");
+      open=false;
+    } else if (target=="-1 1 -")
+      open=false;
+  }
+  if (result!=(editor ? (open ? "1" : "0") : "-1"))
+    throw std::runtime_error("Unexpected editor result for "+name+": "+std::string(result));
+}
+
+Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr,bool editor=false)
 {
   std::map<std::string,size_t> counts;
   Rows rows;
@@ -56,6 +79,8 @@ Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr)
       std::string_view data(line);
       data.remove_prefix(7);
       const std::string name(Word(data));
+      const auto opened=Word(data);
+      CheckEditor(name,opened,data,stock,editor);
       Check(!data.empty() && manual->emplace(name,data).second,"Empty or duplicate manual link");
       continue;
     }
@@ -88,13 +113,13 @@ Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr)
   return rows;
 }
 
-CTable ReadLog(const fs::path &path,bool stock)
+CTable ReadLog(const fs::path &path,bool stock,bool editor=false)
 {
   std::ifstream in(path);
   if (!in)
     throw std::runtime_error("Cannot open "+path.string());
   CTable table;
-  table.rows=ReadTable(in,stock,&table.manual);
+  table.rows=ReadTable(in,stock,&table.manual,editor);
   return table;
 }
 
@@ -312,10 +337,18 @@ void TestComparison()
   links.manual["Draw"]="-1 1 -";
   MustReject([&]{ CheckManual(links,{}); },"stock link failures");
   MustReject([&]{
-    std::istringstream duplicate(table.str()+"Manual Draw 3 1 T:/File\nManual Draw 3 2 T:/File\n");
+    std::istringstream duplicate(table.str()+"Manual Draw -1 3 1 T:/File\nManual Draw -1 3 2 T:/File\n");
     Rows manual;
     ReadTable(duplicate,false,&manual);
   },"duplicate manual link");
+  CheckEditor("SYS_COMPILE_TIME","0","3 1 T:/Home/T/Tmp.DD.Z",true,true);
+  CheckEditor("INS_REG_MACHINE_NUM","0","3 2 T:/Home/Tmp.DD.Z",true,true);
+  CheckEditor("ST_RAINBOW_10","0","-1 1 -",true,true);
+  CheckEditor("Draw","1","3 1 T:/File",false,true);
+  MustReject([&]{ CheckEditor("Draw","0","3 1 T:/File",false,true); },"editor result");
+  MustReject([&]{ CheckEditor("Draw","-1","3 1 T:/File",true,true); },"editor result");
+  MustReject([&]{ CheckEditor("Draw","1","3 1 T:/File",true,false); },"editor result");
+  MustReject([&]{ CheckEditor("SYS_MEM_INIT_VAL","1","3 3 T:/File",true,true); },"boot setting");
   constexpr auto index="Draw\tAdam/Draw.HC,4\n__unholyos_sysv.Draw\tAdam/Draw.UCPP,11\n";
   Check(AtDefinition(index,"Draw","Adam/Draw.HC.Z","4") &&
         !AtDefinition(index,"Draw","Doc/Source/Adam/Draw.HC.Z","4") &&
@@ -339,27 +372,31 @@ int main(int argc,char **argv)
 try {
   const std::string_view mode=argc>1?argv[1]:"";
   if (mode=="prepare" && argc==5) {
-    auto startup=Source("SymbolTables.HC");
+    auto startup=Source("SymbolTables.HC")+"\nTableProbe(TRUE);\n";
     const fs::path dir=argv[4];
     Check(fs::create_directories(dir),"Choose a new directory for the symbol comparison");
     WriteDVD(dir/"stock.iso",OnceDVD(argv[2],startup,true));
     WriteDVD(dir/"rewrite.iso",OnceDVD(argv[3],startup,false));
-  } else if (mode=="media" && argc==4)
-    WriteDVD(argv[3],OnceDVD(argv[2],Source("SymbolTables.HC"),false));
-  else if (mode=="check" && argc==4) {
+  } else if ((mode=="media" || mode=="editor-media") && argc==4) {
+    auto startup=Source("SymbolTables.HC");
+    startup+=mode=="media" ? "\nTableProbe(FALSE);\n" : "\nTableProbe(TRUE);\n";
+    WriteDVD(argv[3],OnceDVD(argv[2],startup,false));
+  } else if (mode=="check" && argc==4) {
     const auto table=ReadLog(argv[2],false);
     CheckManual(table,argv[3]);
     CheckNative(table.rows);
     std::cout<<"Checked "<<table.rows.size()<<" native records after MakeHome\n";
   } else if (mode=="compare" && argc==5) {
-    const auto stock=ReadLog(argv[2],true),native=ReadLog(argv[3],false);
+    const auto stock=ReadLog(argv[2],true,true),native=ReadLog(argv[3],false,true);
     CheckManual(stock,{});
     CheckManual(native,argv[4],stock.manual);
     Compare(stock.rows,native.rows);
+    std::cout<<"Ed opened "<<native.manual.size()<<" native names. The stock DVD had four "
+                "lookup failures and ten temporary files that could not be opened\n";
   } else if (mode=="test" && argc==2)
     TestComparison();
   else
-    throw std::runtime_error("Expected prepare, media, check, compare or test");
+    throw std::runtime_error("Expected prepare, media, editor-media, check, compare or test");
   return 0;
 } catch (const std::exception &e) {
   std::cerr<<"Symbol comparison failed: "<<e.what()<<'\n';

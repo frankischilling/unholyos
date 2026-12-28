@@ -1,7 +1,7 @@
 #pragma once
 
 constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
-constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler"};
+constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler","UndefExt","UndefExt"};
 constexpr std::string_view job_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
@@ -23,7 +23,7 @@ constexpr CTextProbe task_output_probes[]{
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
      "Character echo 3F 2 2 DONE\n", {}, true},
     {"diag-output", "/DiagOutputProbe.HC", "", "Diagnostic output ", "DONE",
-     "Diagnostic output FFF DONE\n",diag_output_exceptions,true},
+     "Diagnostic output 1FFFF DONE\n",diag_output_exceptions,true},
     {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
      "Hook list 7FF DONE\n", {}, true},
     {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",

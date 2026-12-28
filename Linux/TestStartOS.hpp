@@ -62,10 +62,10 @@ static void ResumeStartupDebugger(CMonitor &vm)
 
 static int TestStartupExceptions(char **argv)
 {
-  const auto dir=fs::absolute(argv[7]);
+  const auto dir=fs::absolute(argv[8]);
   try {
-    constexpr const char *names[]{"break","throw","zero","panic"};
-    for (int i=0;i<4;i++) {
+    constexpr const char *names[]{"break","throw","zero","panic","lex"};
+    for (int i=0;i<5;i++) {
       const auto run=dir/names[i];
       fs::create_directories(run);
       const auto serial=run/"serial.log";
@@ -78,6 +78,25 @@ static int TestStartupExceptions(char **argv)
         Check(boot.find("TempleOS Debugger")==boot.npos &&
               boot.find("Unreachable startup code")==boot.npos,
               "ExePutS did not catch the startup Break");
+      } else if (i==4) {
+        const auto prompt=vm.WaitSerial(serial,"T:/>");
+        const auto phase=prompt.find("Note: Still in boot phase.");
+        const auto error=prompt.find("Undefined identifier at",phase);
+        const auto fix=prompt.find("Type \"Fix;\"",error);
+        Check(fix!=prompt.npos && prompt.find("TempleOS Debugger")!=prompt.npos &&
+              prompt.find("Except:Compiler:")==prompt.npos,
+              "LexExcept did not enter the debugger before throwing");
+        ResumeStartupDebugger(vm);
+        const auto boot=vm.Boot(serial,prompt.size());
+        const auto report=CheckStartupReport(boot,"Except:Compiler:",true);
+        Check(boot.find("Except:Compiler:&LexExcept+0x",report)==report &&
+              boot.find(":PrsStmt+0x0000:&LexStmt2Bin+0x0000:&ExeCmdLine+0x0000:0:0",
+                        report)!=boot.npos,
+              "LexExcept lost the compiler callers on the way out of Dbg");
+        Check(boot.find("Exit Dbg")<boot.find("Except:Compiler:") &&
+              boot.find("Original StartOS.HC returned")==boot.npos &&
+              boot.find("Unreachable startup code")==boot.npos,
+              "G did not resume the startup compiler exception");
       } else if (i==3) {
         const auto prompt=vm.WaitSerial(serial,"T:/Home>");
         const auto report=CheckStartupReport(prompt,"Except:Child:",false);
@@ -114,7 +133,7 @@ static int TestStartupExceptions(char **argv)
       CheckStartupServer(vm);
       vm.Quit();
     }
-    std::cout<<"ExePutS caught Break. G resumed KMain and a startup task after exceptions.\n";
+    std::cout<<"ExePutS caught Break. G resumed KMain, a startup task and LexExcept.\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';

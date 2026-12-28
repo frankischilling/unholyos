@@ -189,11 +189,20 @@ bit and the restored interrupt entry. The result is
 `Supplemental memory FF F DONE`. Use `TestBoot --supplemental-memory-reference`
 to run the same files on the V5.03 DVD's RAM disk.
 
-Another source on disc 1, [`DocIDE.HC`](../Home/Supplemental/Sup1CodeScraps/DocIDE.HC),
-uses `DOCT_BPT` on line 275. Neither V5.03 nor the rewrite defines that
-document entry. Both stop at the same line when compiling the original.
-The same applies to [`KUSB.HC`](../Home/Supplemental/Sup1CodeScraps/KUSB.HC).
-Line 92 refers to `dev.uncached_heap`, a field absent from both systems.
+The same test compiles three unchanged drafts from `Sup1CodeScraps` in
+order with `CCF_JUST_LOAD`. Both systems report the following errors.
+
+| Source | Reported line | Diagnostic |
+| --- | ---: | --- |
+| [KUSB.HC](../Home/Supplemental/Sup1CodeScraps/KUSB.HC) | 92 | Invalid member at `uncached_heap` |
+| [USB.HC](../Home/Supplemental/Sup1CodeScraps/USB.HC) | 75 | Undefined identifier at `;` after `NewLine` |
+| [DocIDE.HC](../Home/Supplemental/Sup1CodeScraps/DocIDE.HC) | 275 | Invalid lvalue at `DOCT_BPT` |
+
+[SupplementalScraps.HC](../Linux/Fixtures/SupplementalScraps.HC)
+checks each exception, opens the reported line with `Ed` and checks
+which declarations survive. `USB.HC` uses types from the first draft.
+The expected result is `Supplemental drafts 3FFFFFF DONE`. The compiler
+stops before these drafts can run as drivers.
 
 The VMware document test runs [PaintingsProbe.HC](../Linux/Fixtures/PaintingsProbe.HC)
 with the original [Paintings1.HC](../Home/Supplemental/Sup1Blog/Paintings1.HC)

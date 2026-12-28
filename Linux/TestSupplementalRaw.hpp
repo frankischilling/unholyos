@@ -125,6 +125,19 @@ static void VerifySupplementalMemory(CCharacterGraphicsTest &test)
     test.prompt_command(R"(ExeFile("::/Linux/Fixtures/SupplementalMemory.HC");)");
   test.wait_text_at_column("Supplemental memory FF F DONE",1);
   std::cout<<"Heap reuse, 2 MiB pages, uncached aliases and the VGA write fault passed\n";
+
+  if (test.reference) {
+    const fs::path source="Home/Supplemental/Sup1CodeScraps";
+    for (const char *name:{"KUSB.HC","USB.HC","DocIDE.HC"})
+      test.upload_file(fs::absolute(source/name),std::string("B:/")+name);
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalScraps.HC"),true);
+  } else
+    test.prompt_command(R"(ExeFile("::/Linux/Fixtures/SupplementalScraps.HC");)");
+  test.wait_text_at_column("Supplemental drafts 3FFFFFF DONE",1);
+  test.snapshot("supplemental-drafts");
+  test.cmd("6*7;");
+  test.wait_text("ans=0x0000002A=42");
+  std::cout<<"KUSB, USB and DocIDE diagnostics, links and surviving declarations matched\n";
 }
 
 static void VerifySupplementalRezip(CCharacterGraphicsTest &test)

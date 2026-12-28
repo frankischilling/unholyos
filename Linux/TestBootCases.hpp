@@ -242,9 +242,30 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     }
     if (startup)
       DriveStartupInput(vm, serial);
-    std::string output = desktop
-                             ? vm.Boot(serial)
-                             : vm.WaitSerial(serial, CompilerFailureMarker(phase));
+    std::string output;
+    if (desktop)
+      output=vm.Boot(serial);
+    else if (phase==CBootPhase::AdamSourceFailed) {
+      // Some variants fail in the loader, others in LexExcept. Resume only
+      // the latter and require rollback after G returns to the compiler.
+      constexpr auto fix="!!! Type \"Fix;\" !!!"sv;
+      const auto failure=CompilerFailureMarker(phase);
+      output=vm.WaitSerial(serial,failure,0,0s,fix);
+      size_t resumes=0;
+      while (output.find(failure)==output.npos) {
+        Check(output.find("Note: Still in boot phase.")<output.find(fix) &&
+              output.find("Fault:0x32 Dbg")<output.find(fix) && ++resumes<=2,
+              "Unexpected debugger entry in Adam startup");
+        const auto after=ReadText(serial).rfind(fix)+fix.size();
+        vm.WaitSerial(serial,">",after);
+        ResumeStartupDebugger(vm);
+        const auto resumed=vm.WaitSerial(serial,"Exit Dbg",after);
+        output=vm.WaitSerial(serial,failure,after+resumed.find("Exit Dbg"),0s,fix);
+      }
+      if (!expected_fix.empty())
+        Check(resumes==1,"Expected one stop in LexExcept for the bad Adam declaration");
+    } else
+      output=vm.WaitSerial(serial,CompilerFailureMarker(phase));
     if (desktop) {
       Check(output.find("UnholyOS: native graphics setup 0x0000000000000001")!=output.npos,
             "The installed graphics initializer did not use the native implementation");

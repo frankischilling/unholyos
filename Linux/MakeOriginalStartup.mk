@@ -3,7 +3,7 @@
 .PHONY: test-original-distro test-original-ram-drives
 
 INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
-STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso StartupPanic.iso)
+STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso StartupPanic.iso StartupLex.iso)
 STARTOS_SPAWN_ISO := $(BUILD)/StartupSpawn.iso
 STARTOS_SPAWN_FILES := Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/SpawnCallers.HC
 $(STARTOS_SPAWN_ISO): private STARTOS_INCLUDE := $(STARTOS_SPAWN_FILES)

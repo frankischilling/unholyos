@@ -262,10 +262,16 @@ After allocating and releasing five 32 MiB blocks, both the original and
 native 512 MiB DVDs raised `OutMem` on the third recursion test. The
 continuous run uses 1 GiB. Allocation patterns can still differ.
 
-Both the native GCC run and the pinned stock DVD run advanced to XCaliber
-(stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
-the popup 100 ms after launching the application asynchronously. Whether
-the popup appeared too late or did not respond to the original input sequence
-is still unverified. The fresh-profile path remains open. Titanium can
-also stall during a continuous run. A two-minute pause in the stage
-counter saves the screen and CPU registers for inspection.
+With a new registry, the original `DoXCaliber` looks for the solar-storm
+tip once, after `Sleep(100)`. A tip that opens later can stall stage 20.
+The [Workstation probe](VMware.md#check-the-first-x-caliber-tip-and-supplemental-drafts)
+samples the popup every two milliseconds. If it still awaits a message
+after three seconds, the observer repeats Ctrl+Down and Space and
+records the intervention.
+
+In two paired runs the stock guest first showed the tip at 236 and
+258 ms and required the second set of keys. The GCC and Clang guests
+showed it at 29 and 20 ms and returned unaided. Timing depends on host
+load. These runs isolate a first-use delay. The continuous suite still
+checks for a two-minute pause and saves the screen and CPU registers
+if it sees one.

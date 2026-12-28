@@ -85,27 +85,40 @@ this root file and use the native Adam startup sequence. The instrumented
 test kernel always starts native Adam so its file probes can read the
 standalone `StartOS.HC.Z` fixture.
 
+In that test kernel [BootProbe.cpp](../Linux/BootProbe.cpp) checks
+source directives and document lexing during startup. Adam then serves
+CPU 0 jobs for command tests, including inputs that deliberately fail
+in `Cmp` or `Lex`. The harness sets `RLF_ADAM_SERVER` for those commands
+and restores its previous state before Home starts. The production
+kernel sets the bit in `KMain` after startup returns.
+
 ### Startup exceptions
 
-`make test-startos-exceptions` boots five small DVDs with the production
-kernel. In Adam, a compiler error or a `Break` ends the script and lets Adam
-start serving jobs. For other exceptions, including a zero tag, the kernel
-restores raw output, turns off silent mode, closes any unfinished dollar
-command and prints the exception. Type `G;` at the debugger prompt to
-continue into Adam's server. The script does not resume.
+`make test-startos-exceptions` boots five DVDs with the production
+kernel. `Break` stops the script. When a script throws `BootTest` or
+a zero tag, the kernel restores raw output,
+turns off silent mode, closes any unfinished dollar command and prints
+the exception. Type `G;` at the debugger prompt to continue into
+Adam's server. The failed script ends there.
 
-The test reads Adam's exception tag and checks the console flags and
-run level. For `Compiler` and `Break`, it checks that Adam prints the
-six caller slots after the serial trace. The tagged and zero cases pass
-`no_log=TRUE` to `throw`. Only the kernel's catch handler prints their
-exception reports.
+In [StartupLex.HC](../Linux/Fixtures/StartupLex.HC), the compiler finds
+an undefined name before Adam starts serving jobs. Following Terry A.
+Davis's `Compiler/CExcept.HC`, `LexExcept` prints the boot warning,
+records the source position, flushes input and enters the debugger
+with `Type "Fix;"`. The compiler throws only after `G;`. The report
+starts with `LexExcept`, `PrsStmt`, `LexStmt2Bin` and `ExeCmdLine`.
 
-The fifth DVD runs [StartupPanic.HC](../Linux/Fixtures/StartupPanic.HC).
+The test checks the console flags, run level and six caller slots.
+Adam prints the `Compiler` and `Break` reports after their serial
+traces. The tagged and zero cases use `no_log=TRUE` and print only
+through the kernel catch handler.
+
+Another DVD runs [StartupPanic.HC](../Linux/Fixtures/StartupPanic.HC).
 Adam waits for a child task that throws `'Child'` without a handler.
 At the child's `T:/Home>` debugger prompt, `G;` returns to the instruction
 after `throw`. The child checks its raw output and debugger flags before
 exiting. Adam then finishes the script and starts the server.
-None of these scripts reaches Home startup. The serial logs
+None of these scripts reaches Home startup. Their serial logs
 are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
 ### Original Adam startup

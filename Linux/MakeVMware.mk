@@ -44,6 +44,28 @@ vmware: $(VMWARE_TOOL) $(RUN_ISO)
 vmware-reference: $(VMWARE_TOOL)
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
+VMWARE_DRAFTS := Linux/Fixtures/SupplementalScraps.HC
+VMWARE_DRAFTS += $(addprefix Home/Supplemental/Sup1CodeScraps/,KUSB.HC USB.HC DocIDE.HC)
+VMWARE_FRESH := $(BUILD)/Linux/TestVMwareFresh
+$(VMWARE_FRESH): Linux/TestVMwareFresh.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp $(HOST_COMPRESS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
+
+.PHONY: vmware-fresh test-vmware-fresh test-vmware-fresh-reader
+vmware-fresh: $(VMWARE_FRESH) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/FreshXCaliber.HC $(VMWARE_DRAFTS)
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)/fresh"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/fresh/stock.iso" "$(VMWARE_DIR)/TempleOS-Fresh"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/fresh/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Fresh"
+
+test-vmware-fresh: $(VMWARE_FRESH)
+	$< report "$(VMWARE_DIR)/TempleOS-Fresh/serial.log"
+	$< unassisted "$(VMWARE_DIR)/UnholyOS-Fresh/serial.log"
+
+test-vmware-fresh-reader: $(VMWARE_FRESH)
+	$< test
+
+test: test-vmware-fresh-reader
+
 VMWARE_SYMBOLS := $(BUILD)/Linux/TestVMwareSymbols
 $(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp \
                    Linux/Bootstrap/RedSeaMedia.hpp Linux/TestSymbolLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP \

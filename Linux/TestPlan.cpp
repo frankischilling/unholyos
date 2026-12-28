@@ -386,6 +386,7 @@ static unsigned Weight(std::string_view target)
       {"test-vmware-clock-reader", 5},
       {"test-vmware-dvd", 5},
       {"test-vmware-fat-media", 5},
+      {"test-vmware-fresh-reader", 5},
       {"test-vmware-menu", 5},
       {"test-void-args", 25},
       {"test-wallpaper-ctrl", 25},

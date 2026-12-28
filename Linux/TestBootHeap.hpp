@@ -1100,8 +1100,11 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     const auto [scroll_x, scroll_y] =
         ReadPhysical<2>(vm, adam + offsetof(CTask, scroll_x));
     bool mouse=false;
-    // The Q35 cancellation can leave the Enter release in Adam's queue.
-    bool allow_enter_release=output.find(DVD_PORT_PROMPT)!=std::string::npos;
+    // LexExcept flushes Adam's messages before entering Dbg. A final
+    // Enter release may arrive after G or the Q35 port prompt returns.
+    const bool resumed=output.find("Exit Dbg",output.find("!!! Type \"Fix;\" !!!"))!=
+                       std::string::npos;
+    bool allow_enter_release=resumed || output.find(DVD_PORT_PROMPT)!=std::string::npos;
     uint64_t prev=srv;
     for (uint64_t job=queues[0];job!=srv;) {
       Check(job>16 && initial_message_used<0x100,"Invalid initial input queue");
@@ -1128,7 +1131,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
       prev=job;
       job=initial[0];
     }
-    Check(mouse && prev==queues[1],"Missing the initial mouse position message");
+    Check(prev==queues[1],"Invalid initial input queue tail");
+    Check(mouse!=resumed,"Unexpected initial mouse position after startup input");
   }
   uint64_t graphics_used = 0;
   if (desktop) {
