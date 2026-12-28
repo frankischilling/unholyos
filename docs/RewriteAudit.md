@@ -958,11 +958,11 @@ after each failed reload and restores the original dictionary.
   the width of an immediate after the displacement. The probe covers
   selected instructions in all three modes. Other forms and combinations
   of relocations still need comparison.
-- `COCHeaderPut` and the diagnostics in `Compiler/CExcept.UCPP` now
-  read the guest's linked instructions. `TraceRecordsProbe.HC` checks
-  selected operand forms and pass masks, direct warning and exception
-  calls, command input and source maps. The native parser still records
-  its own indexed instructions for `COCCompile` and pass tracing.
+- The statement parser and `COCHeaderPut` share the linked instructions
+  in `CCodeCtrl`. `TraceRecordsProbe.HC` checks operand forms, pass masks,
+  direct warnings and exceptions, command input and source maps.
+  `ICClassTraceProbe.HC` checks the caller names and yielding tasks for
+  36 invalid classes in the printer, compiler and optimizer.
 - HolyC callers can use `OptPass012` to build linked trees, infer argument
   types, fold constants and rewrite branches. `OptTreeProbe.HC` compares
   288 expressions. `OptFlowProbe.HC` checks conversions, bit scans, frame
@@ -1147,12 +1147,13 @@ after each failed reload and restores the original dictionary.
   `DCColorChg` and stack cleanup on return. The intrinsic probes check
   frame distances and register effects in JIT and AOT code.
   `SYS_POW` uses the reference
-  register ABI and a named module relocation. Template variants, general
-  clobber analysis and other intrinsic families remain incomplete. Locked
-  and unlocked bit operations, memory swaps, unsigned quotient/remainder
-  updates, and port I/O now have native instruction lowering. Source-level
-  `_intern` declarations work for the supported opcode and arity set in
-  JIT and AOT. The five original HolyC startup headers now compile
+  register ABI and a named module relocation. `BackTplProbe.HC` checks
+  19 templates in five modes from source and from a compiled module.
+  `CompilerBuiltins.HC` checks the 60 internal functions declared in
+  `Kernel/KernelB.HH` and compares the code and register masks for
+  120 pairs of calls through original names and fresh `_intern` aliases.
+  Execution tests cover selected bit operations, memory swaps,
+  quotient and remainder updates, and port I/O. The five startup headers now compile
   together on the distribution DVD. The compiler uses the 185 entries
   from `Compiler/CInit.HC` for instruction metadata. This does not verify
   every operand combination or every path through `StartOS.HC`.
@@ -1252,11 +1253,13 @@ after each failed reload and restores the original dictionary.
   The [original startup tests](Boot.md#original-adam-startup) run
   `StartOS.HC`, the original headers, `MakeAdam.HC` and Home on DVD
   and hard drive. Native adapters still share `gr` and `doldoc` with
-  the HolyC code. `Option` and `GetOption`
-  now operate on the current compiler context, including the no-register
-  optimization gate, and `HashTablePurge` removes superseded entries in
-  its own table. Complete option effects and source header support remain
-  outstanding.
+  the HolyC code. `Kernel/KernelACompiler.UHPP` gives the 12
+  compiler options the bit numbers from `Kernel/KernelA.HH`.
+  `Option` and `GetOption` use the current compiler context.
+  Tests cover individual effects such as private symbols, unused
+  variables and register allocation. Combinations of options and
+  nested compiler contexts still need broader comparison.
+  `HashTablePurge` removes superseded entries in its own table.
 - `Adam/DolDoc/DocTree.UCPP` implements nested branch lookup, creation,
   replacement, append, file persistence and execution from the actual
   document entries. `DocClipBoard.UCPP` supplies inclusive range copy and

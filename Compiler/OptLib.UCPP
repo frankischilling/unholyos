@@ -5,7 +5,7 @@
 {
   const uint64_t pass=cc.pass;
   PrintCpp("Pass:%d Missing IC hndlr\n",1,&pass);
-  ICPutCpp(cc,i);
+  ICPutLinked(cc,i,{ICPutHC,&caller});
   caller.Except(cc,"Compiler Optimization Error at ");
 }
 

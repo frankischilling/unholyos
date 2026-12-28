@@ -177,7 +177,7 @@ int main(int argc, char **argv)
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), compiler_trace_probe);
   if ((argc == 4 || argc == 5) &&
       (mode == "--compiler-pass-trace" || mode == "--compiler-pass-trace-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"), compiler_pass_trace_probe);
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"), compiler_pass_trace_probes);
   if ((argc == 4 || argc == 5) &&
       (mode == "--stream-doc" || mode == "--stream-doc-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),

@@ -25,6 +25,18 @@ struct CHashClass;
 struct CInst;
 struct CMemberLst;
 
+constexpr int64_t OPTf_ECHO=0x00,OPTf_TRACE=0x01,
+                  OPTf_WARN_UNUSED_VAR=0x10,OPTf_WARN_PAREN=0x11,
+                  OPTf_WARN_DUP_TYPES=0x12,OPTf_WARN_HEADER_MISMATCH=0x13,
+                  OPTf_EXTERNS_TO_IMPORTS=0x20,OPTf_KEEP_PRIVATE=0x21,
+                  OPTf_NO_REG_VAR=0x22,OPTf_GLBLS_ON_DATA_HEAP=0x23,
+                  OPTf_NO_BUILTIN_CONST=0x24,OPTf_USE_IMM64=0x25;
+constexpr int64_t OPTF_ECHO=1LL<<OPTf_ECHO,OPTF_TRACE=1LL<<OPTf_TRACE,
+                  OPTF_WARN_UNUSED_VAR=1LL<<OPTf_WARN_UNUSED_VAR,
+                  OPTF_WARN_PAREN=1LL<<OPTf_WARN_PAREN,
+                  OPTF_WARN_DUP_TYPES=1LL<<OPTf_WARN_DUP_TYPES,
+                  OPTF_WARN_HEADER_MISMATCH=1LL<<OPTf_WARN_HEADER_MISMATCH;
+
 struct CLexFile
 {
   CLexFile *next;

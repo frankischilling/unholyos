@@ -240,13 +240,15 @@ extern "C" void ParenWarningCpp(CCmpCtrl &cc)
   ParenWarningLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" void ICClassPutCpp(const CHashClass *c)
+extern "C" void ICClassPutHC();
+
+static void ICClassPutLinked(const CHashClass *c,const CCmpCaller &caller)
 {
   if (!c)
     return;
   const uint64_t n=c->ptr_stars_cnt;
   if (n>4) {
-    PrintErrCpp("put_class ptrcnt=%d\n",1,&n,nullptr);
+    caller.Error("put_class ptrcnt=%d\n",1,&n);
     for (;;)
       _YIELD();
   }
@@ -254,12 +256,17 @@ extern "C" void ICClassPutCpp(const CHashClass *c)
     PutCharsCpp('*');
   c-=n;
   if (!c->sym.hash.str) {
-    PrintErrCpp("put_class str=NULL\n",0,nullptr,nullptr);
+    caller.Error("put_class str=NULL\n",0,nullptr);
     for (;;)
       _YIELD();
   }
   PutS(c->sym.hash.str);
   PutCharsCpp(' ');
+}
+
+extern "C" void ICClassPutCpp(const CHashClass *c)
+{
+  ICClassPutLinked(c,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
@@ -305,6 +312,11 @@ extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
 
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
 {
+  ICPutLinked(cc,i,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void ICPutLinked(const CCmpCtrl &cc,const CIntermediateCodeABI &i,const CCmpCaller &caller)
+{
   const auto code=i.base.ic_code;
   if (code<IC_END_EXP || code==IC_NOP2 || code>=IC_ICS_NUM)
     return;
@@ -326,7 +338,7 @@ extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
     }
     PutS("$PURPLE$:$FG$");
   }
-  ICClassPutCpp(i.ic_class);
+  ICClassPutLinked(i.ic_class,{ICClassPutHC,&caller});
   static constexpr struct {
     int64_t mask;
     const char *text;

@@ -238,7 +238,8 @@ inline void OptStackReg(CICArg &a,uint16_t reg)
   a.disp=0;
 }
 
-void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth);
+void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth,
+                   const CCmpCaller &caller);
 
 inline bool ICMode(const CICArg &a,unsigned mask)
 {
@@ -375,7 +376,9 @@ inline void ICStoreReg(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t
   ICMovCpp(i,ICTypeBits(a.type),a.reg,a.disp,MDF_REG+RT_I64,r,0,rip);
 }
 
+extern "C" void ICPutHC();
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i);
+void ICPutLinked(const CCmpCtrl &cc,const CIntermediateCodeABI &i,const CCmpCaller &caller);
 void COCTraceHeader(uint64_t pass);
 
 extern "C" void ICAddEctCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,

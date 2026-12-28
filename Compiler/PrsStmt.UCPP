@@ -119,7 +119,7 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
     m->offset+=16;
   f->cls.size=0;
   if (header_return) {
-    if (GetOptionCpp(0x13)) {
+    if (GetOptionCpp(OPTf_WARN_HEADER_MISMATCH)) {
       uint64_t arg=reinterpret_cast<uintptr_t>(sym.hash.str);
       if (f->return_class!=header_return) {
         caller.Warn("Fun Header return mismatch '%s'\n",1,&arg);
@@ -221,7 +221,7 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
       if (m->use_cnt>1 && StrCmpCpp(reinterpret_cast<const uint8_t *>(m->str),
                                     reinterpret_cast<const uint8_t *>("_anon_")))
         fmt="Unneeded no_warn\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n";
-    } else if (!m->use_cnt && GetOptionCpp(0x10))
+    } else if (!m->use_cnt && GetOptionCpp(OPTf_WARN_UNUSED_VAR))
       fmt="Unused var\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n";
     if (fmt) {
       auto *file=cc.lex_include_stk;

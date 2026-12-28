@@ -8753,11 +8753,21 @@ and `TestBoot --trace-records-module-reference`.
 Its default follows the public declaration in `Compiler/CompilerB.HH`.
 `Compiler/PrsLib.UCPP` marks instructions when the parser creates them, so
 turning tracing off inside `#exe` leaves the current region marked.
-`PrsLib.UCPP::COCCompile` lists the marked indexed intermediate code for
-passes 0–6, then disassembles the selected statement ranges during layouts
-7–9 and final emission in pass 10. Layout tracing reads a separate byte
-buffer, so it uses the same relocation and branch relaxation steps as a
-compile with tracing disabled. Terry A. Davis's original
+The statement parser calls `PrsLib.UCPP::COCCompileLinked`.
+`COCHeaderPut` lists the marked instructions in the linked queue for
+passes 0–6. In passes 7–9, `OptPass789A` disassembles each marked
+instruction from its own byte buffer. Pass 10 reads the emitted code.
+The indexed `COCCompile` overload handles separate expression trees.
+
+When a class has no name or too many pointer stars, `ICClassPut`
+prints one error and yields until another task stops it.
+`ICPut`, `COCHeaderPut` and the optimizer carry the HolyC callers
+through the C++ helpers so `PrintErr` can show all four names.
+[ICClassTraceProbe.HC](../Linux/Fixtures/ICClassTraceProbe.HC) checks
+both errors through 18 paths, including missing instructions with
+tracing disabled.
+
+Terry A. Davis's original
 `Demo/TimeIns.HC` exercises the final pass trace around a floating multiply.
 The guest test reads the generated function on both systems and checks the
 empty and measured loops against the pinned reference bytes. The `FLD`
@@ -10434,12 +10444,19 @@ eighteen typed intrinsic signatures from `Kernel/KernelB.HH`.
 operand widths and lock prefix, width-specific swaps, `DIV` with quotient
 writeback, and immediate or DX-based port accesses. `BackCNative.UCPP` preserves
 right-to-left operand evaluation and stack alignment while lowering these
-operations. `PrsStmtNative.UCPP` evaluates `_intern` opcode expressions and creates
-typed function records for implemented intrinsic opcodes. These records
-hold an opcode rather than a machine-code address, so `AOTDel` does not
-free it. Unsupported opcodes, wrong arities and variadic or array arguments
-are rejected. Full reference intrinsic declarations and operand-selection
-parity remain incomplete.
+operations. The statement parser in `PrsStmt.UCPP` evaluates the
+`_intern` opcode with `LexExpressionI64`. The resulting function record
+stores the opcode in `exe_addr` and sets `Ff_INTERNAL`, so `AOTDel`
+leaves that value alone. The separate indexed parser in
+`PrsStmtNative.UCPP` checks the supported opcode and arity combinations.
+
+[CompilerBuiltins.HC](../Linux/Fixtures/CompilerBuiltins.HC) checks all
+60 `_intern` declarations in `Kernel/KernelB.HH`. Each wrapper calls
+one original name. A second wrapper calls a fresh declaration with the
+same opcode written as an expression. The test compares the generated
+bytes and register masks with register variables enabled and disabled.
+It leaves the wrappers uncalled, including the ones that change the
+stack pointer or access I/O ports.
 
 ## Adam math
 
