@@ -844,7 +844,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "FloodSpanBench.HC","Linux/Fixtures");
     if (mode == "--dictionary-marker") {
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
-      for (auto name:{"DictionaryMarkerProbe.HC","ACReloadProbe.HC","ACLargeScan.HC"})
+      for (auto name:{"DictionaryMarkerProbe.HC","ACReloadProbe.HC","EdPages.HC","ACLargeScan.HC"})
         VerifyHostModuleMedia(media,fs::path("Linux/Fixtures")/name,name,"Linux/Fixtures");
     }
     if (mode == "--statement-diagnostics")

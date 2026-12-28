@@ -70,6 +70,11 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   result("AC reload FF ");
   result("AC drive 1FFF ");
   if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/EdPages.HC"),true);
+  else
+    test.cmd(R"(ExeFile2("::/Linux/Fixtures/EdPages.HC");)");
+  result("Ed pages 3F ");
+  if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/ACLargeScan.HC"),true);
   else
     test.cmd(R"(ExeFile2("::/Linux/Fixtures/ACLargeScan.HC");)");

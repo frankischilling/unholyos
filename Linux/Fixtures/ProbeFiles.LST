@@ -29,6 +29,7 @@ FileReportsProbe
 LocalInitProbe
 LocalInitAOTProbe
 ArchiveStreamProbe
+LinkUserStart
 LinkChkProbe
 LinkHeapProbe
 DocEntryLinkProbe

@@ -98,6 +98,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Archive stream 2 14418 574AC5CB 3FF\n"
      "Archive stream 3 16158 2A90155A 3FF\n"
      "Archive stream done\n", {}, true},
+    {"link-user", "/LinkUserStart.HC", "", "Link user ", "DONE",
+     "Link user 1 DONE\n", {}, true, nullptr, true},
     {"link-check", "/LinkChkProbe.HC", "", "Link check ", "Link check done",
      "Link check 7F 3 0 0\nLink check done\n", link_check_exceptions, true},
     {"link-heap","/LinkHeapProbe.HC","","Link heap ","DONE",

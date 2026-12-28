@@ -131,7 +131,6 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
   if (edf_dof_flags & EDF_WAS_WRITE)
     res = false;
   if (!(edf_dof_flags & EDF_BAIL)) {
-    auto *old_dirc = doc->filename.dirc;
     static constexpr CDiagnosticCaller caller{DocFileEdHC};
     doc->filename.dirc=*doc->filename.name ?
         DirContextNewChecked(doc->filename.name,false,false,false,nullptr,nullptr,&caller) : nullptr;
@@ -146,7 +145,8 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
         okay = CallHolyC4Checked(reinterpret_cast<uintptr_t>(DocEntryRunHC),
                                  arg, reinterpret_cast<uintptr_t>(doc->cur_entry),
                                  true, 0, &action);
-      DocUnlock(*doc);
+      if (okay)
+        DocUnlock(*doc);
       if (okay && !in_memory) {
         okay = CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocWriteHC),
                                  arg, 0, &action);
@@ -155,12 +155,14 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       }
     }
     if (!okay) {
+      // DocLink.HC catches around the whole edit. A failed final action
+      // leaves the document, its lock and directory with the handler.
       threw=true;
       SilentCpp(old_silent);
-      res=false;
+      return false;
     }
+    // The field keeps the released address until the next edit replaces it.
     DirContextDelChecked(doc->filename.dirc,true,&caller);
-    doc->filename.dirc = old_dirc;
   }
   if (!in_memory)
     DocDelCpp(doc);
@@ -508,8 +510,8 @@ extern "C" bool DocLinkChkTypeCpp(const char *link_st)
     break;
   }
   default:
-    Free(filename);
-    return EdCpp(link_st, EDF_BAIL);
+    res=EdCpp(link_st,EDF_BAIL);
+    break;
   }
   Free(filename);
   return res;

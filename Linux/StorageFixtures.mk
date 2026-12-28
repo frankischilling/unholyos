@@ -1,7 +1,7 @@
 # Guest sources on the storage test discs, in the order passed to the ISO writer.
 STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
 	DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC \
-	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC \
+	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkUserStart.HC LinkChkProbe.HC \
 	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
 	DocUtilsProbe.HC StrUtilsProbe.HC UtilityFiles.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
 	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC \

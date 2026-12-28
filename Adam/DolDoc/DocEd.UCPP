@@ -195,24 +195,22 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
   bool res=false,threw=false;
   uint64_t error=0;
   if ((type == LK_DEF || type == LK_HELP_INDEX) && filename) {
-    res = !(edf_dof_flags & EDF_WAS_WRITE);
-    if (!(edf_dof_flags & EDF_BAIL)) {
-      auto *doc = DocNewCpp(nullptr, nullptr);
-      if (doc) {
-        if (type == LK_DEF) {
-          doc->desc = 0x0066654474636944; // DictDef
-          error=ACDDefsPutChecked(doc,filename,num);
-        } else {
-          doc->desc = 0x78646E49706C6548; // HelpIndx
-          DocHelpIdxCpp(doc, filename);
-        }
-        if (!error)
-          DocEdCpp(doc,0);
-        DocDelCpp(doc);
-      } else {
-        res = false;
-      }
+    auto *doc=DocNewCpp(nullptr,nullptr);
+    if (!doc)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    if (type==LK_DEF) {
+      doc->desc=0x0066654474636944; // DictDef
+      ACDDefsPutCpp(doc,filename,num);
+    } else {
+      doc->desc=0x78646E49706C6548; // HelpIndx
+      DocHelpIdxCpp(doc,filename);
     }
+    // DocEd.HC leaves the generated page on the caller's heap under EDF_BAIL.
+    if (!(edf_dof_flags & EDF_BAIL)) {
+      DocEdCpp(doc,0);
+      DocDelCpp(doc);
+    }
+    res=!(edf_dof_flags&EDF_WAS_WRITE);
   } else if (type >= 0 && filename && IsRawCpp()) {
     res=EdLite(filename,num,edf_dof_flags,error);
   } else if (type >= 0 && filename) {
@@ -223,10 +221,10 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
       res=DocFileEd(type,filename,needle_str,&num,edf_dof_flags,edit_name,threw);
   }
   Free(edit_name);
-  Free(filename);
-  Free(needle_str);
   if (threw)
     RethrowHolyC();
+  Free(filename);
+  Free(needle_str);
   if (error)
     RaiseHolyC(error);
   return res;
