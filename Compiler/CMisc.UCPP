@@ -1,46 +1,46 @@
 #include "CompilerB.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
-extern "C" void LexHC();
+extern "C" void StreamPrintHC();
 
 static void LexPointToken(CCmpCtrl &cc,int64_t token,const char *message,
-                          const CCmpCaller &caller)
+                          const CStmtCaller &caller)
 {
   if (cc.token!=token)
     caller.Except(cc,message);
-  LexLinked(cc,{LexHC,&caller});
+  caller.Lex(cc);
 }
 
-CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CCmpCaller &caller)
+CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CStmtCaller &caller)
 {
   LexPointToken(cc,'(',"Expecting '(' at ",caller);
-  point->x=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  point->x=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
   LexPointToken(cc,',',"Expecting ',' at ",caller);
-  point->y=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  point->y=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
   LexPointToken(cc,')',"Expecting ')' at ",caller);
   return point;
 }
 
-extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point)
+extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc,CD2I32 *point,CExeFrame frame)
 {
-  return LexD2I32Linked(cc,point,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexD2I32Linked(cc,point,{__builtin_frame_address(0),frame});
 }
 
-CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CCmpCaller &caller)
+CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CStmtCaller &caller)
 {
   LexPointToken(cc,'(',"Expecting '(' at ",caller);
-  point->x=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  point->x=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
   LexPointToken(cc,',',"Expecting ',' at ",caller);
-  point->y=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  point->y=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
   LexPointToken(cc,',',"Expecting ',' at ",caller);
-  point->z=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  point->z=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
   LexPointToken(cc,')',"Expecting ')' at ",caller);
   return point;
 }
 
-extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point)
+extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc,CD3I32 *point,CExeFrame frame)
 {
-  return LexD3I32Linked(cc,point,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexD3I32Linked(cc,point,{__builtin_frame_address(0),frame});
 }
 
 extern "C" uint64_t GetOptionCpp(int64_t num)
@@ -150,8 +150,10 @@ extern "C" void StreamPrintBuf(char *text,const uintptr_t *frame)
       RaiseHolyC(0x6D654D74754FULL); // OutMem
     Free(stream.body);
     stream.body=body;
-  } else
-    PrintErrCpp("No exe{} blk\n",0,nullptr,frame);
+  } else {
+    const auto outer=CDiagnosticCaller::Adapter(frame);
+    CDiagnosticCaller{StreamPrintHC,&outer}.Error("No exe{} blk\n",0,nullptr);
+  }
   Free(text);
 }
 
@@ -171,7 +173,7 @@ extern "C" void StreamDirCpp()
   if (file && file->full_name) {
     if (auto *dirname = DirFileGuestCpp(file->full_name, nullptr, nullptr)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(dirname);
-      StreamPrintCpp("\"%s\"",1,&arg,nullptr);
+      StreamPrintCpp("\"%s\"",1,&arg,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
       Free(dirname);
     }
   }

@@ -497,7 +497,7 @@ export LexExpressionF64HC LexExpressionF64
 export _Z11AsmHashLoadv __unholyos_sysv.AsmHashLoad
 export _Z11LexStmt2BinR9CCmpStateRPhR8CRawType __unholyos_sysv.LexStmt2Bin
 export ExeCmdLineRun __unholyos_sysv.ExeCmdLineRun
-export MenuParseCpp __unholyos_sysv.MenuParseCtx
+export MenuParseCpp __unholyos_sysv.MenuParseRbp
 export _Z7ExePutSPKcS0_lPK20CLexHashTableContext __unholyos_sysv.ExePutS
 export _Z17ClassMemberLstDelP10CHashClass __unholyos_sysv.ClassMemberLstDel
 export _Z14CmpAsmHashLoadP10CHashTable __unholyos_sysv.CmpAsmHashLoad
@@ -507,7 +507,7 @@ export _Z10CmpCtrlNewPKclPcP10CHashTable __unholyos_sysv.CmpCtrlNew
 export CmpCtrlDelCpp __unholyos_sysv.CmpCtrlDelCpp
 export _Z3LexR9CCmpState __unholyos_sysv.Lex
 export LexDefineCpp __unholyos_sysv.LexDefineCpp
-export PrsDollarCmdLinked __unholyos_sysv.PrsDollarCmdCaller
+export PrsDollarCmdLinked __unholyos_sysv.PrsDollarCmdFramed
 export PrsLayoutCpp __unholyos_sysv.PrsLayoutCpp
 export CmpBufBinCpp __unholyos_sysv.CmpBufBinCpp
 export MemberMetaDataCpp __unholyos_sysv.MemberMetaDataCpp

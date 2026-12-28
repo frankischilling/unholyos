@@ -4170,12 +4170,13 @@ points to the top of the menu stack. A throw while evaluating a menu
 argument keeps its original tag, including zero. The private compiler
 entry `MenuParseCpp` takes the compiler control, target task, first entry
 slot and a reference to `CMenuParse`. That record carries the caller, the
-`MenuNewSub` entry address and the single-entry flag. Nested menus append
-one `MenuNewSub` for each level. The kernel binds the new signature as
-`__unholyos_sysv.MenuParseCtx` at offset 264. Its return value reports
-success.
+`MenuNewSub` entry address and the single-entry flag. Each menu level
+calls `MenuNewSub(cc,task)` on the HolyC stack. An expression can walk
+back through the parent entries to `MenuNew`, `MenuFile` and either push
+routine. The kernel binds `__unholyos_sysv.MenuParseRbp` at offset 264.
+The return value reports success.
 `Adam/MenuParse.asm` places the four arguments on the HolyC side of
-one exception handler for the parse. On failure, the compiler unwinds
+the exception handler for each parse. On failure, the compiler unwinds
 unfinished stream and code queues. The kernel frees the partial menu
 and propagates the original exception from `Fs->except_ch`.
 `ZeroTagProbe.HC` checks `MenuNew` and `MenuNewSub` and then parses a
@@ -5159,7 +5160,12 @@ record keeps the number of pixels in the input, even when the dimensions
 specify a different count. The reader frees its temporary buffers and
 rethrows the lexer exception with its original callers. In a complete
 document `Code2Sprite` handles that exception and returns a null pointer.
-[SpriteEdText](https://tinkeros.github.io/WbTempleOS/Adam/Gr/SpriteEd.html)
+The packed reader shares the return sites in `Code2SpriteElemHC`. The
+document owns its scratch buffers, so the parser can write each record
+directly into the stream. Both readers pass the original compiler
+control and element type on the stack. A coordinate can call HolyC and
+inspect `LexD2I32` or `LexD3I32` above `Code2SpriteElem`.
+[SpriteEdText](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Gr/SpriteEd.HC)
 puts the message in a word-wrapped document and reopens the draft.
 
 The compiler module supplies the lexer and expression entry
@@ -6822,9 +6828,10 @@ editor commands. The source links point to the original HolyC files.
 
 `PrsDollarCmd` allocates the entry on the document heap. It calls
 `PrsDollarCmdLinked` in `DocPlainFlags.UCPP` through the compiler import
-at byte offset 64. `CPlainParse` keeps the caller available while a
-DolDoc argument runs through `LexExpression` or `LexExpressionI64`.
-The kernel looks up `__unholyos_sysv.PrsDollarCmdCaller` for this layout.
+at byte offset 64. `CPlainParse` keeps the caller and the HolyC frame
+available while a DolDoc argument runs through `LexExpression` or
+`LexExpressionI64`. The kernel looks up
+`__unholyos_sysv.PrsDollarCmdFramed` for this layout.
 Rebuild the kernel and compiler together. The module tests put the
 previous private names back one at a time and check that binding fails
 before either parser runs. Direct HolyC calls supply a terminated string.
@@ -13419,6 +13426,15 @@ propagates a compiler error while reading the next token before writing
 the caller's length. `LexIndexProbe.HC` checks the continued index from
 `Adam/DolDoc/DocFile.HC`, a supplemental sound title, empty and embedded
 zero bytes, and the error after two joined strings.
+
+Between literals, `#exe` can run while `LexExtStr` still owns the partial
+string. The lexer keeps the caller's length pointer and `lex_next` flag on
+the HolyC stack. The first two literals reserve their exact combined
+length including one terminator. Later literals grow the same buffer.
+The lexer can read a plain separator or another literal directly. A
+directive runs with the original `Lex` and `LexExtStr` return addresses.
+If it throws, the parser frees the partial string and preserves the
+exception tag and callers.
 
 `LexInStr` reserves the last byte of each buffer and counts the terminator
 only in the final chunk. Ordinary bytes go straight into the buffer.

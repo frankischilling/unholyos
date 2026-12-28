@@ -14,6 +14,20 @@ public:
     Free(data);
   }
 
+  bool Reserve(size_t count)
+  {
+    if (count<=capacity)
+      return true;
+    auto *larger=reinterpret_cast<char *>(MAlloc(count,CurrentTask()->data_heap));
+    if (!larger)
+      return false;
+    MemCpy(larger,data,size);
+    Free(data);
+    data=larger;
+    capacity=count;
+    return true;
+  }
+
   bool Append(const void *bytes, size_t count)
   {
     if (!count)
@@ -27,14 +41,8 @@ public:
           return false;
         next *= 2;
       }
-      auto *larger =
-          reinterpret_cast<char *>(MAlloc(next, CurrentTask()->data_heap));
-      if (!larger)
+      if (!Reserve(next))
         return false;
-      MemCpy(larger, data, size);
-      Free(data);
-      data = larger;
-      capacity = next;
     }
     MemCpy(data + size, bytes, count);
     size += count;

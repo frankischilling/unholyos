@@ -187,7 +187,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexSourceInit",
                                                    "LexSourceDel",
                                                    "Lex",
-                                                   "PrsDollarCmdCaller",
+                                                   "PrsDollarCmdFramed",
                                                    "MemberMetaDataCpp",
                                                    "AsmHashFind",
                                                    "CmpAsmHashNew",
@@ -197,7 +197,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "ExeFile",
                                                    "LexExceptReport"};
 constexpr std::string_view compiler_ctrl_names[]{
-    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCtx"};
+    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseRbp"};
 constexpr std::string_view compiler_public_names[]{
     "PCILookUpSingle", "PCILookUpDevs", "PCIRep",
     "MemBIOSRep", "MemPageRep", "SinPhaseCont",
@@ -556,10 +556,10 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
     image[4] ^= 1;
   } else if (phase==CBootPhase::CompilerOldMenu || phase==CBootPhase::CompilerOldDocument) {
     const bool menu=phase==CBootPhase::CompilerOldMenu;
-    const std::string_view current=menu ? "__unholyos_sysv.MenuParseCtx"
-                                        : "__unholyos_sysv.PrsDollarCmdCaller";
-    const std::string_view prior=menu ? "__unholyos_sysv.MenuParseCpp"
-                                      : "__unholyos_sysv.PrsDollarCmdLinked";
+    const std::string_view current=menu ? "__unholyos_sysv.MenuParseRbp"
+                                        : "__unholyos_sysv.PrsDollarCmdFramed";
+    const std::string_view prior=menu ? "__unholyos_sysv.MenuParseCtx"
+                                      : "__unholyos_sysv.PrsDollarCmdCaller";
     Check(current.size()==prior.size(),"Changing the parser export would move patch records");
     for (const auto &record:CompilerRecords(image))
       if (record.type==16 && record.name==current) {

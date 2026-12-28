@@ -525,8 +525,8 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(LexSourceInit),
     COMPILER_BIND(LexSourceDel),
     COMPILER_BIND(Lex),
-    // Reject modules predating the caller fields in CPlainParse and CMenuParse.
-    {"PrsDollarCmdCaller",offsetof(CCompilerImports,PrsDollarCmdLinked)},
+    // Require the live caller frames in CPlainParse and CMenuParse.
+    {"PrsDollarCmdFramed",offsetof(CCompilerImports,PrsDollarCmdLinked)},
     COMPILER_BIND(MemberMetaDataCpp),
     COMPILER_BIND(AsmHashFind),
     COMPILER_BIND(CmpAsmHashNew),
@@ -550,7 +550,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(CmpCtrlNew),
     COMPILER_BIND(CmpCtrlDelCpp),
     COMPILER_BIND(ExeCmdLineRun),
-    {"MenuParseCtx",offsetof(CCompilerImports,MenuParseCpp)},
+    {"MenuParseRbp",offsetof(CCompilerImports,MenuParseCpp)},
 #undef COMPILER_BIND
   };
   constexpr size_t count=sizeof(bindings)/sizeof(*bindings);

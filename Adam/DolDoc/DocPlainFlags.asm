@@ -7,8 +7,8 @@ EXTERN PrsDocFlagSingleCpp,PrsDocFlagsCpp,DocEntryToggleCpp,DocFlagsToggleCpp
 GLOBAL PrsDollarCmdBodyHC
 EXTERN PrsDollarCmdBodyCpp
 
-HOLYC_CPP PrsDocFlagSingleHC,PrsDocFlagSingleCpp,4
-HOLYC_CPP PrsDocFlagsHC,PrsDocFlagsCpp,3
+HOLYC_COMMAND PrsDocFlagSingleHC,PrsDocFlagSingleCpp,4
+HOLYC_COMMAND PrsDocFlagsHC,PrsDocFlagsCpp,3
 HOLYC_CPP PrsDollarCmdBodyHC,PrsDollarCmdBodyCpp,2,1
 HOLYC_CPP DocEntryToggleHC,DocEntryToggleCpp,1
 HOLYC_CPP DocFlagsToggleHC,DocFlagsToggleCpp,2

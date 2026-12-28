@@ -1049,11 +1049,11 @@ HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
 HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4
 HOLYC_CPP MenuSubEntryFindHC,MenuSubEntryFindCpp,2
 HOLYC_CPP MenuEntryFindHC,MenuEntryFindCpp,2
-HOLYC_CPP MenuNewHC,MenuNewCpp,3
-HOLYC_CPP MenuFileHC,MenuFileCpp,3
+HOLYC_COMMAND MenuNewHC,MenuNewCpp,3
+HOLYC_COMMAND MenuFileHC,MenuFileCpp,3
 HOLYC_CPP MenuDelHC,MenuDelCpp,1
-HOLYC_CPP MenuPushHC,MenuPushCpp,1
-HOLYC_CPP MenuFilePushHC,MenuFilePushCpp,1
+HOLYC_COMMAND MenuPushHC,MenuPushCpp,1
+HOLYC_COMMAND MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
 HOLYC_CPP SettingsPopHC,SettingsPop,2,0,{MOV RDX,R14}

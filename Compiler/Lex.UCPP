@@ -1229,13 +1229,13 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
   return false;
 }
 
-static bool LexHelpIndex(CCmpState &state)
+static bool LexHelpIndex(CCmpState &state,CExeFrame frame)
 {
   auto &cc=state.cc;
   size_t size;
   Free(const_cast<char *>(cc.cur_help_idx));
   cc.cur_help_idx=nullptr;
-  cc.cur_help_idx=LexExtStr(state,size,false);
+  cc.cur_help_idx=frame.execute ? LexExtStr(cc,frame,nullptr,false) : LexExtStr(state,size,false);
   return cc.cur_help_idx!=nullptr;
 }
 
@@ -1296,7 +1296,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
         if (!LexIncludeFile(cc, LexFileName(cc.cur_str, "HC.Z")))
           return cc.token = TK_ERROR;
       } else if (keyword == KW_HELP_FILE ? !LexHelpFile(cc)
-                                         : !LexHelpIndex(state)) {
+                                         : !LexHelpIndex(state,frame)) {
         return cc.token = TK_ERROR;
       }
       break;

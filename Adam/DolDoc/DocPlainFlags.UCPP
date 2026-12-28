@@ -1,8 +1,15 @@
 #include "DolDoc.UHPP"
 #include "../../Compiler/CompilerB.UHPP"
 
+extern "C" void PrsDocFlagSingleHC(),PrsDocFlagsHC();
+
+static int64_t DocLex(CCmpCtrl &cc,CExeFrame frame)
+{
+  return frame.execute ? int64_t(frame.Call(cc,LexHC)) : LexCpp(cc);
+}
+
 extern "C" int64_t PrsDocFlagSingleCpp(CCmpCtrl *cc,uint64_t *de_flags,
-                                       uint32_t *type,bool turn_on)
+                                       uint32_t *type,bool turn_on,CExeFrame frame)
 {
   if (cc->token!=TK_IDENT)
     return -1;
@@ -12,17 +19,24 @@ extern "C" int64_t PrsDocFlagSingleCpp(CCmpCtrl *cc,uint64_t *de_flags,
   const auto res=flag->user_data0;
   if (res<64)
     DocApplyFlag(*de_flags,*type,res,turn_on);
-  LexCpp(*cc);
+  DocLex(*cc,frame);
   return res;
 }
 
-extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type)
+static int64_t DocFlag(CCmpCtrl &cc,uint64_t *flags,uint32_t *type,bool on,CExeFrame frame)
+{
+  if (frame.execute)
+    return frame.Call(cc,PrsDocFlagSingleHC,flags,type,on);
+  return PrsDocFlagSingleCpp(&cc,flags,type,on,frame);
+}
+
+extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type,CExeFrame frame)
 {
   int64_t res=-1;
   while (cc->token=='+' || cc->token=='-') {
     const bool turn_on=cc->token=='+';
-    LexCpp(*cc);
-    res=PrsDocFlagSingleCpp(cc,de_flags,type,turn_on);
+    DocLex(*cc,frame);
+    res=DocFlag(*cc,de_flags,type,turn_on,frame);
   }
   return res;
 }
@@ -35,20 +49,15 @@ static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
   if (cc.token==TK_I64 && cc.last_U16==TK_EOF &&
       cc.flags==(CCF_DONT_FREE_BUF|CCF_USE_LAST_U16) && !(cc.opts&OPTF_TRACE)) {
     const auto value=cc.cur_i64;
-    LexCpp(cc);
+    DocLex(cc,p.frame);
     return value;
   }
   // LexExpression leaves F64 bits intact. LexExpressionI64 truncates them.
-  // Keep the allocation visible to the catch frame during a HolyC call.
-  int64_t type=RT_I64;
-  const CCmpCaller expr{integer?LexExpressionI64HC:LexExpressionHC,&p.caller};
-  p.machine=LexExpression2BinLinked(cc,integer?&type:nullptr,{LexExpression2BinHC,&expr});
-  if (!p.machine)
-    return 0;
-  auto value=CallHolyC0(p.machine);
-  Free(p.machine);
-  p.machine=nullptr;
-  return type==RT_F64?F64ToI64(value,0xC00):int64_t(value);
+  if (p.frame.execute)
+    return p.frame.Call(cc,integer ? LexExpressionI64HC : LexExpressionHC);
+  if (integer)
+    return LexExpressionI64Linked(cc,{LexExpressionI64HC,&p.caller});
+  return LexExpressionLinked(cc,{LexExpressionHC,&p.caller});
 }
 
 static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
@@ -59,7 +68,7 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
     return true;
   if (cc.token!=TK_STR)
     return false;
-  auto *s=LexExtStrCpp(cc);
+  auto *s=LexExtStr(cc,p.frame);
   if (!s)
     return false;
   const char *prefix="",*suffix="";
@@ -132,7 +141,7 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
   auto &b=e.base;
   auto *table=cc.htc.hash_table_lst;
   cc.htc.hash_table_lst=nullptr;
-  if (LexCpp(cc)!=TK_IDENT)
+  if (DocLex(cc,p.frame)!=TK_IDENT)
     return false;
   auto *cmd=reinterpret_cast<CHashGeneric *>(
       HashFind(cc.cur_str,doldoc.hash,DHT_DOC_CMD|DHT_COLOR));
@@ -142,16 +151,19 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
   const auto type=color?uint64_t(DOCT_FOREGROUND):cmd->user_data0;
   if (type>=DOCT_ERROR)
     return false;
-  LexCpp(cc);
+  DocLex(cc,p.frame);
   b.type=type|doldoc.dft_type_flags[type];
   b.de_flags=doldoc.dft_de_flags[type];
   e.raw_type=type==DOCT_CHECK_BOX?RT_I8:RT_I64;
   e.len=64;
-  PrsDocFlagsCpp(&cc,&b.de_flags,&b.type);
+  if (p.frame.execute)
+    p.frame.Call(cc,PrsDocFlagsHC,&b.de_flags,&b.type);
+  else
+    PrsDocFlagsCpp(&cc,&b.de_flags,&b.type,p.frame);
   cc.htc.hash_table_lst=table;
   auto commas=[&] {
     while (cc.token==',')
-      LexCpp(cc);
+      DocLex(cc,p.frame);
     return cc.token!=TK_EOF;
   };
   if (type==DOCT_HEX_ED) {
@@ -169,12 +181,12 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
     cc.htc.hash_table_lst=nullptr;
     commas();
     cc.htc.hash_table_lst=table;
-    auto arg=PrsDocFlagSingleCpp(&cc,&b.de_flags,&b.type,true);
+    auto arg=DocFlag(cc,&b.de_flags,&b.type,true,p.frame);
     auto remaining=~processed&b.de_flags&0xFFFF;
     if (!remaining)
       return true;
     if (cc.token=='=')
-      LexCpp(cc);
+      DocLex(cc,p.frame);
     else
       arg=__builtin_ctzll(remaining);
     if (arg<0 || arg>=16 || (processed&(1ULL<<arg)))
@@ -191,7 +203,7 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
         if (rt<0) return false;
         e.raw_type=rt;
         b.de_flags&=~DOCEF_DFT_RAW_TYPE;
-        LexCpp(cc);
+        DocLex(cc,p.frame);
         break;
       }
       default: {
@@ -232,7 +244,6 @@ extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
   if (cc && !CallHolyC2Checked(reinterpret_cast<uintptr_t>(PrsDollarCmdBodyHC),
                               reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&p),
                               &result)) {
-    Free(p.machine);
     CmpStreamAbort(*cc,nullptr);
     COCAbortParse(*cc,nullptr);
     result=0;

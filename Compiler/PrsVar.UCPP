@@ -65,7 +65,7 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
     if ((old&CCF_AOT_COMPILE) && str) {
       LexPopNoRestoreCpp(cc);
       int64_t len;
-      auto *text=LexExtStrCpp(cc,&len);
+      auto *text=LexExtStr(cc,caller.frame,&len);
       if (pass==2) {
         auto &aot=*cc.aotc;
         auto *addr=static_cast<CAOTAbsAddrABI *>(PrsMemory(
@@ -151,7 +151,7 @@ static void PrsVarInit2Linked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
              cc.token==TK_STR) {
     LexPopNoRestoreCpp(cc);
     int64_t n;
-    auto *text=LexExtStrCpp(cc,&n);
+    auto *text=LexExtStr(cc,caller.frame,&n);
     if (d->cnt<0) {
       d->cnt=n;
       dim.total_cnt=n*d->total_cnt;
@@ -524,7 +524,7 @@ static void PrsClassMeta(CCmpCtrl &cc,CMemberLst &m,const CStmtCaller &caller)
     meta->flags=0;
     cc.cur_str=nullptr;
     if (caller.Lex(cc)==TK_STR) {
-      meta->user_data=reinterpret_cast<uintptr_t>(LexExtStrCpp(cc));
+      meta->user_data=reinterpret_cast<uintptr_t>(LexExtStr(cc,caller.frame));
       meta->flags|=MLMF_IS_STR;
     } else
       meta->user_data=caller.Parse(cc,LexExpressionHC,LexExpressionLinked);

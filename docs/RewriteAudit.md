@@ -1057,6 +1057,12 @@ after each failed reload and restores the original dictionary.
   checks the error paths into that parser from the compiler, assembler,
   sprite editor, menus and DolDoc. The [boot checks](Boot.md) describe
   which callers and return values the guest compares.
+- [EmbeddedCallers.HC](../Linux/Fixtures/EmbeddedCallers.HC) walks the
+  live frames in 20 expressions and 12 `#exe` blocks. It checks argument
+  slots, return addresses, saved exception callers and the values read by
+  the coordinate, menu, sprite and DolDoc parsers. It also checks the
+  caller names printed by `StreamPrint` and `StreamDoc` outside a stream
+  block. The same probe runs in `test-doc-tree` and `run-vmware-doc`.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
