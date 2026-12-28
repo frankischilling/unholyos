@@ -105,7 +105,7 @@ static bool HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
       __builtin_memcpy(&base,reinterpret_cast<const uint8_t *>(entry)+field,sizeof(base));
       if (matches[0].addr-base>matches[0].offset &&
           (N==1 || matches[1].addr-base>matches[1].offset) &&
-          !(native && function && NativeCodeAddr(base)))
+          !(native && function && NativeCodeAddr(base))) [[likely]]
         continue;
       if (!field)
         continue;

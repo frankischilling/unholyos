@@ -24,8 +24,9 @@ endif
 GUEST_DEBUG := -gdwarf-4 -g1
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
-# Keep repeated instruction sequences out of the low-memory kernel image.
-KERNEL_CXXFLAGS += -mllvm -enable-machine-outliner=always
+# Save low memory except in FunSeg, where Clang extracts a three-instruction
+# lookup into a call for every record in the hash table.
+KERNEL_CXXFLAGS += $(if $(filter-out Kernel/FunSeg.UCPP,$<),-mllvm -enable-machine-outliner=always)
 endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \
