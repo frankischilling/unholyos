@@ -8,30 +8,39 @@ extern "C" bool KDDocPutSCpp(const char *text)
   return false;
 }
 
-static bool PutBase(CDoc &doc, uint8_t type, const char *text = nullptr,
-                    size_t size = 0, bool final = false, uint32_t columns = 0)
+static bool DocSkipChar(uint8_t ch,uint32_t skip)
+{
+  return ch<CH_SHIFT_SPACE && (skip & (uint32_t{1}<<ch));
+}
+
+static bool PutBase(CDoc &doc,uint8_t type,const char *text=nullptr,
+                    size_t size=0,uint32_t skip=0,uint32_t columns=0)
 {
   auto *entry =
       DocEntryNewBase(doc, type | (doc.settings_head.dft_text_attr << 8));
   if (!entry)
     return false;
   if (text) {
-    auto *tag =
-        reinterpret_cast<char *>(MAlloc(size + 1, MemTaskHeap(doc.mem_task)));
+    size_t len=size;
+    if (skip)
+      for (size_t i=0;i<size;i++)
+        len-=DocSkipChar(text[i],skip);
+    auto *tag=reinterpret_cast<char *>(MAlloc(len+1,MemTaskHeap(doc.mem_task)));
     if (!tag) {
       Free(entry);
       return false;
     }
-    size_t len = 0;
-    for (size_t i = 0; i < size; i++) {
-      unsigned char ch = text[i];
-      if (!(doc.flags & DOCF_NO_CURSOR) ||
-          (ch != CH_CURSOR && (!final || ch >= 0x1F)))
-        tag[len++] = ch;
+    if (len==size)
+      MemCpy(tag,text,size);
+    else {
+      auto *dst=tag;
+      for (size_t i=0;i<size;i++)
+        if (!DocSkipChar(text[i],skip))
+          *dst++=text[i];
     }
-    tag[len] = 0;
-    entry->tag = tag;
-    entry->max_col = columns ? columns : len;
+    tag[len]=0;
+    entry->tag=tag;
+    entry->max_col=columns ? columns : len;
   }
   if (!DocInsEntry(doc, *entry)) {
     Free(entry->tag);
@@ -66,15 +75,30 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
   CDocLock lock(doc);
   CDocEntryBase *last_command = nullptr;
   const char *end = src + size;
-  while (src < end && *src) {
-    const char *first = src;
-    while (src < end && *src && *src != '\r' && *src != '\n' &&
-           (*src != CH_CURSOR || (doc.flags & DOCF_NO_CURSOR)) &&
-           (*src != '\t' || (doc.flags & DOCF_PLAIN_TEXT_TABS)) &&
-           (*src != '$' || (doc.flags & DOCG_PLAIN)))
+  const uint32_t *char_bmp;
+  if (doc.flags&DOCF_PLAIN_TEXT_TABS)
+    char_bmp=char_bmp_zero_cr_nl_cursor;
+  else if (doc.flags&DOCF_PLAIN_TEXT)
+    char_bmp=char_bmp_zero_tab_cr_nl_cursor;
+  else
+    char_bmp=char_bmp_zero_tab_cr_nl_cursor_dollar;
+  while (src<end && *src) {
+    const char *first=src;
+    bool controls=false;
+    while (src<end) {
+      const uint8_t ch=*src;
+      if (!ch || ((char_bmp[ch>>5] & (uint32_t{1}<<(ch&31))) &&
+                  (ch!=CH_CURSOR || !(doc.flags&DOCF_NO_CURSOR))))
+        break;
+      controls|=ch<CH_SHIFT_SPACE;
       src++;
-    bool final = src == end || !*src;
-    if (src != first && !PutBase(doc, DOCT_TEXT, first, src - first, final))
+    }
+    const bool final=src==end || !*src;
+    // Only the last run goes through StrUtil(SUF_REM_CTRL_CHARS).
+    uint32_t skip=0;
+    if (controls && (doc.flags&DOCF_NO_CURSOR))
+      skip=final ? ~char_bmp_white_space[0] : uint32_t{1}<<CH_CURSOR;
+    if (src!=first && !PutBase(doc,DOCT_TEXT,first,src-first,skip))
       break;
     if (final)
       break;
@@ -96,7 +120,7 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
       }
       if (closing == body) {
         if (!PutBase(doc, DOCT_TEXT, "$$", doc.flags & DOCF_DBL_DOLLARS ? 2 : 1,
-                     false, 1))
+                     0, 1))
           break;
         continue;
       }
@@ -107,16 +131,15 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
       if (cursors) {
         for (size_t i = 0; i < cursors; i++)
           PutBase(doc, DOCT_CURSOR);
-        if (closing - body == static_cast<ptrdiff_t>(cursors))
-          continue;
         clean = reinterpret_cast<char *>(
-            MAlloc(closing - body - cursors, MemTaskHeap(doc.mem_task)));
+            MAlloc(closing - body - cursors + 1, MemTaskHeap(doc.mem_task)));
         if (!clean)
           break;
         char *write = clean;
         for (auto *p = body; p < closing; p++)
           if (*p != CH_CURSOR)
             *write++ = *p;
+        *write=0;
         body = clean;
         closing = write;
       }

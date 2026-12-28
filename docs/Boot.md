@@ -1671,6 +1671,36 @@ Two paired GCC runs on one host CPU lexed 49,152 tokens in
 1.25–1.28 seconds before the buffered scan and 0.43–0.47 seconds after.
 All four runs produced checksum `59D297C04133E325`.
 
+## DolDoc text and delimiters
+
+`make test-doc-print` runs [DocDelimiters.HC](../Linux/Fixtures/DocDelimiters.HC)
+at the prompt. [DocDelimitersBuild.HC](../Linux/Fixtures/DocDelimitersBuild.HC)
+then compiles that file on the guest RAM drive and loads the module.
+The test reads a tab on the last line of a file without a trailing
+newline, edits the first line and compares the saved bytes. It also
+moves the cursor inside a key callback to check which characters
+reach the callback.
+
+Run the same test on the original DVD with the host driver built by
+the target.
+
+```sh
+build/Linux/TestBoot --doc-print-reference qemu-system-x86_64 \
+  "$TEMPLEOS_REFERENCE_ISO" build/doc-print-reference
+```
+
+The expected lines on both systems are
+
+```text
+Doc print variants 7F DONE
+Doc delimiters FFFF FFFF FFF FFF DONE
+Delimiters compile 0
+Doc delimiters FFFF FFFF FFF FFF DONE
+```
+
+The four masks cover default delimiters, edited character tables,
+stored text and files, and partial or atomic output.
+
 ## DolDoc file utilities
 
 `DocUtilsProbe.HC` removes the cursor from a compressed text file

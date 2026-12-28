@@ -124,6 +124,21 @@ carry their definition lines and help indexes. `DocD` is public and
 leave the definitions visible. The three variadic print functions keep
 the two named arguments before the HolyC argument count and values.
 
+[DocPutS.UCPP](../Adam/DolDoc/DocPutS.UCPP) selects one writable
+delimiter table per call. `DOCF_PLAIN_TEXT_TABS` takes precedence over
+`DOCF_PLAIN_TEXT`. The rich text table also recognizes the dollar sign.
+With `DOCF_NO_CURSOR`, a run before a delimiter drops only cursor bytes.
+The final run follows Terry A. Davis's [StrUtil](https://tinkeros.github.io/WbTempleOS/Kernel/StrA.html)
+with `SUF_REM_CTRL_CHARS`. It keeps control characters marked as white
+space, including tabs in the default table. The scanner stops at a NUL
+or the end of its input and copies the filtered bytes into the document
+task's heap. This lets callers pass a read-only slice.
+
+`DocPrintPartial` sends the whole buffer through `DocPutKey` when the
+cursor starts in a data field. Elsewhere it checks the current flags
+and `char_bmp_safe_dollar` between runs. A key callback may move the
+cursor or change the flags before the next character.
+
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
 `make test-sprite-raw` runs it from the ISO and checks the raster produced by
@@ -6688,6 +6703,9 @@ previous private names back one at a time and check that binding fails
 before either parser runs. Direct HolyC calls supply a terminated string.
 `DocPutS` passes a slice that ends at the closing dollar sign. The parser
 copies short slices to the stack and longer ones to the task heap.
+A single cursor between the two signs produces a cursor and a literal
+dollar sign. Two or more cursors with no command text leave an empty
+string for the parser, which emits a `DOCT_ERROR` entry.
 An attempt to parse before compiler binding or `DocInit` returns a
 `DOCT_ERROR` entry. `MakeDoc` installs the output hooks after both steps.
 
