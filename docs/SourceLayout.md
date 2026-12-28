@@ -8474,8 +8474,8 @@ lookup in `Kernel/Mem/PageTables.UCPP` uses the level selected by the
 page size. Both boot paths build 2 MiB mappings. The pinned reference
 leaves its 1 GiB capability selection disabled.
 
-[DskDrv.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskDrv.html)
-and [DskBlkDev.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskBlkDev.html)
+[DskDrv.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDrv.HC)
+and [DskBlkDev.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskBlkDev.HC)
 let a task call the lock routines again without transferring ownership.
 The public entries in `DskDrv.UCPP` and `DskBlkDev.UCPP` follow
 `lock_fwding` on private devices as well as mounted drives. During
@@ -8521,6 +8521,22 @@ selection, cluster-walk retries and a pending mirror write. Cluster walks check 
 sector once and follow all consecutive links in it under the drive lock.
 Caller-supplied drive records have no private cache state and keep the
 original failed-read behavior.
+
+In [DskDrv.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDrv.HC#L89-L140),
+`DrvFATBlkSet` checks the cluster and filesystem before comparing the
+sector number. A hit needs no device. On a miss, the old sector stays
+selected until `DrvFATBlkClean` finishes. The new number is visible if
+the subsequent `BlkRead` throws. `DrvFATBlkAlloc` also publishes the new
+buffer and clears the dirty flags before its read.
+
+For a caller's own `CDrv`, [DskDrv.UCPP](../Kernel/BlkDev/DskDrv.UCPP)
+returns the requested sector in RDX when a transfer is due.
+[DskDrv.asm](../Kernel/BlkDev/DskDrv.asm) calls the public block routines
+on the HolyC stack. This keeps `BlkRead` or `BlkWrite` and the nested
+drive and device checks in `Fs->except_callers`. Writes still check that
+the sector lies inside the allocation table. [FatPrivate.HC](../Linux/Fixtures/FatPrivate.HC)
+checks 18 requests and eight results on a 32 KiB memory disk. It runs
+in `make test-storage-services` and the [Workstation comparison](VMware.md#compare-storage-document-configuration-and-graphics-behavior).
 
 Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT

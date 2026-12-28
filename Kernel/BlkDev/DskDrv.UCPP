@@ -720,39 +720,60 @@ static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk
   return okay?0:error?error:0x767244;
 }
 
-extern "C" void DrvFATBlkAllocCpp(CDrv *dv)
+static bool DrvFATBuffer(CDrv &dv)
 {
-  DrvChkCpp(dv,true);
+  Free(dv.cur_fat_blk);
+  dv.cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
+  if (!dv.cur_fat_blk) return false;
+  dv.cur_fat_blk_num=0;
+  dv.fat_blk_dirty=0;
+  return true;
+}
+
+extern "C" uint64_t DrvFATBlkAllocCpp(CDrv *dv)
+{
+  // DrvChk precedes allocation. A private CDrv owns the new buffer even
+  // if the first BlkRead throws before it can acquire the controller.
+  if (!DrvSlot(dv))
+    return DrvFATBuffer(*dv)?1:0x6D654D74754F; // OutMem
   BlkDevChkCpp(dv->bd,true);
   uint64_t error=0x767244,blk;
   const bool unlock=DrvLockCpp(dv);
-  if (BlkDevEnsureInitialized(*dv->bd) && DrvFATSector(*dv,0,0,blk)) {
-    Free(dv->cur_fat_blk);
-    dv->cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
-    dv->fat_blk_dirty=0;
-    error=dv->cur_fat_blk?DrvFATGuestRead(*dv,0,0,blk):0x6D654D74754F; // OutMem
-  }
+  if (BlkDevEnsureInitialized(*dv->bd) && DrvFATSector(*dv,0,0,blk))
+    error=DrvFATBuffer(*dv)?DrvFATGuestRead(*dv,0,0,blk):0x6D654D74754F; // OutMem
   if (unlock) DrvUnlockCpp(dv,false);
-  if (error) RaiseHolyC(error);
+  return error;
 }
 
-extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel)
+extern "C" uint64_t DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel)
 {
+  if (!dv) return 0x767244;
+  if ((dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA) ||
+      !DrvFATPending(*dv,fat_sel)) return 0;
+  if (!DrvSlot(dv)) {
+    // BlkWrite checks the signatures. Also guard the extent before
+    // allowing a private record to write a FAT or RedSea bitmap sector.
+    uint64_t blk;
+    if (DrvChkCpp(dv,false) && BlkDevChkCpp(dv->bd,false) &&
+        (!dv->cur_fat_blk || !DrvFATSector(*dv,dv->cur_fat_blk_num,0,blk) ||
+         !DrvFATSector(*dv,dv->cur_fat_blk_num,1,blk)))
+      return 0x767244;
+    return 1;
+  }
   DrvChkCpp(dv,true);
-  if (dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA) return;
   BlkDevChkCpp(dv->bd,true);
-  if (!DrvFATPending(*dv,fat_sel)) return;
   const bool unlock=DrvLockCpp(dv);
   auto error=DrvFATFlush(*dv,fat_sel,true,unlock);
   if (unlock) DrvUnlockCpp(dv,false);
-  if (error) RaiseHolyC(error);
+  return error;
 }
 
 static int64_t DrvFATIndex(const CDrv &dv,int64_t c)
 {
-  if (c>=0 && dv.fs_type==FSt_FAT32) return c/(BLK_SIZE/4);
-  if (dv.fs_type==FSt_REDSEA && c>=dv.data_area && dv.data_area>=0)
-    return (c-dv.data_area)/(BLK_SIZE*8);
+  // A sector holds 128 FAT32 entries or 4096 RedSea allocation bits.
+  if (dv.fs_type==FSt_FAT32) return c>>7;
+  if (dv.fs_type==FSt_REDSEA)
+    return int64_t(uint64_t(c)-dv.data_area)>>12;
   return -1;
 }
 
@@ -798,19 +819,26 @@ uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel)
   return DrvFATSelectHeld(dv,c,fat_sel,false);
 }
 
-extern "C" void DrvFATBlkSetCpp(CDrv *dv, int64_t c, int64_t fat_sel)
+extern "C" CDrvFATSelection DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel)
 {
-  DrvChkCpp(dv, true);
-  BlkDevChkCpp(dv->bd, true);
+  if (!dv || uint64_t(c)==INVALID_CLUS ||
+      (dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA))
+    return {0x767244,0}; // Drv
   const auto index=DrvFATIndex(*dv,c);
+  // DskDrv.HC compares the number alone. A mounted drive remembers a
+  // failed read so that a second request can retry the transfer.
+  if (!DrvSlot(dv))
+    return {uint64_t(dv->cur_fat_blk_num!=index),index};
+  if (DrvFATBlkCached(*dv,index)) return {};
+  DrvChkCpp(dv,true);
+  BlkDevChkCpp(dv->bd,true);
   uint64_t blk;
   if (!DrvFATSector(*dv,index,fat_sel!=0 && fat_sel!=3,blk))
-    RaiseHolyC(0x767244); // Drv
-  if (DrvFATBlkCached(*dv,index)) return;
+    return {0x767244,0};
   const bool unlock=DrvLockCpp(dv);
   auto error=DrvFATSelectHeld(*dv,c,fat_sel,unlock);
   if (unlock) DrvUnlockCpp(dv,false);
-  if (error) RaiseHolyC(error);
+  return {error,0};
 }
 
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except)

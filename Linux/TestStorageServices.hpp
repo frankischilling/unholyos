@@ -27,6 +27,8 @@ constexpr std::string_view open_failure_exceptions[]{
 constexpr std::string_view whole_full_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view stream_buffer_exceptions[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view fat_private_exceptions[]{
+    "Drv","Drv","BlkDev","BlkDev","Drv","BlkDev","Drv"};
 constexpr auto utility_file_exceptions=[] {
   std::array<std::string_view,32> errors;
   errors.fill("Drv");
@@ -69,6 +71,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",
      "DONE", "Raw sectors 7FF 1FFF FFF FFF DONE\n", {}, true},
+    {"fat-private", "/FatPrivate.HC", "", "Private FAT ",
+     "DONE", "Private FAT 3FFFF FF DONE\n", fat_private_exceptions, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",
      "DONE", "RAM write retries FFF FFF FFF DONE\n", ram_write_exceptions, true},
     {"ac-scan-errors", "/ACScanErrors.HC", "", "AC scan errors ",

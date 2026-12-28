@@ -882,8 +882,11 @@ static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, lock_fwding) == 0 &&
               offsetof(CBlkDev, owning_task) == 100);
 static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, locked_flags) == 0 &&
               offsetof(CDrv, dv_signature) == 8 && offsetof(CDrv, root_clus) == 64 &&
+              offsetof(CDrv, fat1) == 48 && offsetof(CDrv, fat2) == 56 &&
               offsetof(CDrv, owning_task) == 96 &&
-              offsetof(CDrv, bd) == 104 && offsetof(CDrv, fis) == 112);
+              offsetof(CDrv, bd) == 104 && offsetof(CDrv, fis) == 112 &&
+              offsetof(CDrv, fat_blk_dirty) == 120 && offsetof(CDrv, cur_fat_blk_num) == 128 &&
+              offsetof(CDrv, cur_fat_blk) == 136);
 static_assert(sizeof(CFreeLst) == 32 && offsetof(CFreeLst, start) == 16 &&
               offsetof(CFreeLst, size) == 24);
 static_assert(sizeof(CRedSeaBoot) == BLK_SIZE &&

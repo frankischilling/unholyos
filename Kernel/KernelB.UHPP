@@ -673,15 +673,23 @@ private:
   uint64_t rflags;
 };
 
-extern "C" void DrvFATBlkAllocCpp(CDrv *dv);
-extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel=3);
+// The HolyC adapters finish private drive transfers through BlkRead and
+// BlkWrite. Return zero on completion, one for a transfer or an exception tag.
+struct CDrvFATSelection
+{
+  uint64_t status;
+  int64_t sector;
+};
+static_assert(sizeof(CDrvFATSelection)==16 && offsetof(CDrvFATSelection,sector)==8);
+extern "C" uint64_t DrvFATBlkAllocCpp(CDrv *dv);
+extern "C" uint64_t DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel=3);
 bool DrvFATClean(CDrv &dv,int64_t fat_sel);
 uint64_t DrvFATBlkFlush(CDrv &dv,int64_t fat_sel);
 void DrvFATAllocFailed(CDrv &dv,uint64_t first=0,uint64_t end=0);
 bool DrvFATRetry(CDrv &dv);
 uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel);
 bool DrvFATBlkCached(const CDrv &dv,int64_t index);
-extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
+extern "C" CDrvFATSelection DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
 bool DrvFATCacheLoad(CDrv &dv,const uint32_t (&sector)[BLK_SIZE/4]);
 bool DrvFATCacheInit(CDrv &dv,CDrv *cache_slot=nullptr);
 void DrvFATCacheDrop(CDrv &dv);
