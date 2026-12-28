@@ -1206,10 +1206,8 @@ extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags
   return ExeSource(src,filename,flags,htc,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static int64_t ExeFormat(const char *fmt,int64_t argc,const uint64_t *argv,bool propagate,
-                         const CCmpCaller &caller)
+static int64_t ExeFormat(char *buf,bool propagate,const CCmpCaller &caller)
 {
-  auto *buf=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!buf)
     RaiseHolyC(0x6D654D74754FULL);
   auto res=ExeSource(buf,nullptr,0,nullptr,propagate,{propagate?ExePutS2HC:ExePutSHC,&caller});
@@ -1217,9 +1215,9 @@ static int64_t ExeFormat(const char *fmt,int64_t argc,const uint64_t *argv,bool 
   return res;
 }
 
-extern "C" int64_t ExePrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
+extern "C" int64_t ExePrintCpp(char *buf)
 {
-  return ExeFormat(fmt,argc,argv,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return ExeFormat(buf,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static int64_t ExeInclude(const char *name,int64_t flags,bool propagate,const CCmpCaller &caller)
@@ -1253,9 +1251,9 @@ extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flag
   return ExeSource(src,filename,flags,nullptr,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" int64_t ExePrint2Cpp(const char *fmt,int64_t argc,const uint64_t *argv)
+extern "C" int64_t ExePrint2Cpp(char *buf)
 {
-  return ExeFormat(fmt,argc,argv,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return ExeFormat(buf,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t ExeFile2Cpp(const char *name,int64_t flags)
@@ -1269,11 +1267,8 @@ extern "C" int64_t RunFile2Cpp(const char *name,int64_t flags,int64_t argc,const
   return LastFunCpp(argc,argv);
 }
 
-extern "C" int64_t StreamExePrintCpp(const char *fmt, int64_t argc,
-                                     const uint64_t *argv,
-                                     const uintptr_t *frame)
+extern "C" int64_t StreamExePrintCpp(char *source,const uintptr_t *frame)
 {
-  auto *source=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!source)
     RaiseHolyC(0x6D654D74754FULL);
   int64_t result=0;

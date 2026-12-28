@@ -154,11 +154,6 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
 
 extern "C" uint8_t *ExeCmdLineLex(uintptr_t lex_stmt,CCmpCtrl *cc,int64_t *type,int64_t flags);
 
-extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
-{
-  return ExeCmdLineRetainedCpp(cc,nullptr,nullptr);
-}
-
 extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *context,
                                          CLexStmtRetained compile)
 {

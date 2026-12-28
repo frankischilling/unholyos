@@ -1109,6 +1109,11 @@ after each failed reload and restores the original dictionary.
   `ExePutS` unlinks it on `Break` and `Compiler`. `ExePutS2` leaves it
   queued for both tags. The checks include the bytes still allocated
   after the exception handlers return.
+  The VMware run also checks every caller printed by `AdamLog` when
+  `StreamPrint` throws. [PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC)
+  checks all 88 combinations of eleven print entries and eight formats
+  with missing arguments. Each returned address must lie past the
+  start of the expected function.
 - [StreamContextProbe.HC](../Linux/Fixtures/StreamContextProbe.HC) checks
   `StreamDir` in Terry A. Davis's `Compiler/CMisc.HC`. Inside a macro,
   `__DIR__` and `__FILE__` use the same active lexer file. The compiler

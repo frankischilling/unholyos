@@ -19,12 +19,22 @@ struct CPrintArgs
   const uint64_t *argv;
   int64_t count;
   uint64_t error;
+  const uintptr_t *frame=nullptr;
   const char *undefined = nullptr;
+
+  [[noreturn]] void Missing() const
+  {
+    // The throws in StrPrint.HC belong to StrPrintJoin. Its frame
+    // returns to the adapter, which still points at the original caller.
+    if (frame)
+      ThrowNativeCpp(STR_PRINT_ERROR,0,frame);
+    RaiseHolyC(STR_PRINT_ERROR);
+  }
 
   uint64_t Take()
   {
     if (!argv || count <= 0)
-      RaiseHolyC(STR_PRINT_ERROR);
+      Missing();
     count--;
     return *argv++;
   }
@@ -827,13 +837,13 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   Free(allocated);
 }
 
-extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t argc,
-                             const uint64_t *argv)
+static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc,
+                              const uint64_t *argv,const uintptr_t *frame)
 {
+  CPrintArgs args{argv,argc,0,frame};
   if (!fmt)
-    RaiseHolyC(STR_PRINT_ERROR);
+    args.Missing();
   CPrintOut out(dst, size);
-  CPrintArgs args{argv, argc, 0};
   while (*fmt && !args.error && out.Good()) {
     char ch = *fmt++;
     if (ch != '%') {
@@ -869,7 +879,7 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
     auto spec = PrintFlags(fmt, args);
     // A missing width or precision leaves the supplied buffer unterminated.
     if (args.error)
-      RaiseHolyC(args.error);
+      args.Missing();
     if (!*fmt)
       break;
     OutFormatted(out, *fmt++, spec, args, dst != nullptr);
@@ -880,15 +890,24 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
       Free(result);
     if (args.undefined)
       UndefinedDefine(args.undefined);
-    RaiseHolyC(STR_PRINT_ERROR);
+    args.Missing();
   }
   return result;
 }
 
-extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
-                              const uint64_t *argv)
+extern "C" char *StrPrintBuf(char *dst,size_t size,const char *fmt,int64_t argc,
+                             const uint64_t *argv)
 {
-  return StrPrintBuf(dst, SIZE_MAX, fmt, argc, argv);
+  return StrPrintBufFrame(dst,size,fmt,argc,argv,nullptr);
+}
+
+extern "C" [[gnu::noinline]] char *StrPrintJoin(char *dst,const char *fmt,int64_t argc,
+                                                  const uint64_t *argv)
+{
+  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame);
+  asm volatile("" : "+r"(result)); // Keep the frame until formatting returns.
+  return result;
 }
 
 // DskStrA.HC and DskDirB.HC pass path components to CatPrint without
@@ -933,26 +952,31 @@ extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
   return dst;
 }
 
-extern "C" char *MStrPrintCpp(const char *fmt, int64_t argc,
-                              const uint64_t *argv)
+extern "C" char *MStrPrintBuf(char *buf)
 {
-  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
   auto *result = StrNew(buf, CurrentTask()->data_heap);
   Free(buf);
   return result;
 }
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv)
+extern "C" char *MStrPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  return MStrPrintBuf(StrPrintJoin(nullptr,fmt,argc,argv));
+}
+
+extern "C" void PrintBuf(char *buf)
+{
   PutS(buf);
   Free(buf);
 }
 
-static void PrintDiagnostic(const char *label, const uintptr_t *frame,
-                            const char *fmt, int64_t argc, const uint64_t *argv)
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  auto *buf = StrPrintJoin(nullptr, fmt, argc, argv);
+  PrintBuf(StrPrintJoin(nullptr,fmt,argc,argv));
+}
+
+static void PrintDiagnostic(const char *label,const uintptr_t *frame,char *buf)
+{
   GetOutOfDollarCpp();
   const auto &task = *CurrentTask();
   if (!(task.display_flags & DISPLAYF_SILENT)) {
@@ -967,14 +991,24 @@ static void PrintDiagnostic(const char *label, const uintptr_t *frame,
   Free(buf);
 }
 
+extern "C" void PrintErrBuf(char *buf,const uintptr_t *frame)
+{
+  PrintDiagnostic(ST_ERR_ST,frame,buf);
+}
+
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame)
 {
-  PrintDiagnostic(ST_ERR_ST,frame,fmt,argc,argv);
+  PrintErrBuf(StrPrintJoin(nullptr,fmt,argc,argv),frame);
+}
+
+extern "C" void PrintWarnBuf(char *buf,const uintptr_t *frame)
+{
+  PrintDiagnostic(ST_WARN_ST,frame,buf);
 }
 
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame)
 {
-  PrintDiagnostic(ST_WARN_ST,frame,fmt,argc,argv);
+  PrintWarnBuf(StrPrintJoin(nullptr,fmt,argc,argv),frame);
 }

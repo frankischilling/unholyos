@@ -7671,13 +7671,31 @@ saved hash contexts, task title and heap use. In a nested block the
 outer `#exe` consumes the generated expression and returns zero. A
 single block passes the same expression to the caller and returns 7.
 
+The VMware probe runs during Adam startup. Six calls to `StreamPrint`
+lack an argument. Each child needs Adam to accept a job before its
+handler can run. The probe serves those requests while it waits for
+the child. In the terminal, Adam is already serving jobs.
+
+The VMware check reads all six fields of each log entry. It expects
+`StrPrintJoin`, `StreamPrint`, `StreamContextCall`, the address of the
+generated statement, `ExeCmdLine` and `PrsStreamBlk`, in that order.
+The address and offsets depend on the build.
+
+[PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC) checks eight
+missing arguments through eleven kernel and compiler entry points.
+It counts the `StrPrint` exceptions, first frames in `StrPrintJoin`
+and call chains that lead back to the test function.
+
 The VMware and terminal checks expect these lines.
 
 ```text
 Task types 1FF FF 10 18 1F DONE
 Doc execution 7FFFF DONE
 Stream context 3FFFFFFFFFF DONE
+Print frames 88 88 88 DONE
 ```
+
+The VMware run also checks `Startup stream jobs 6 DONE`.
 
 ```sh
 make test-doc-tree

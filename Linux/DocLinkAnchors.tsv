@@ -129,7 +129,7 @@ DocTreeExe	Adam/DolDoc/DocTree.UCPP	CExeResult DocTreeExe(CDoc *doc,
 RegCache	Adam/ARegistry.UCPP	static bool RegCache(CDoc *&doc)
 RegInit	Adam/ARegistry.UCPP	static CExeResult RegInitRun()
 MapFileLoad	Adam/AHash.UCPP	static void MapFileLoad(
-StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2
+StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
 ISO1FilesFind	Kernel/BlkDev/FileSysISO.UCPP	static bool ISO1FilesFind(
 MenuNewSub	Adam/MenuParse.UCPP	static void MenuNewSub(CCmpCtrl &cc,

@@ -698,9 +698,12 @@ blocks, saved hash tables and code controls. `ExePutS2` propagates
 every tag, including zero.
 
 [StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) checks these
-paths in fresh tasks. The indexed compiler in the boot tests uses
-local records in `Compiler/PrsStmtNative.UCPP`. Its caller owns the
-records and unwinds them on a failed compilation.
+paths in fresh tasks. `Kernel/KTask.asm::ExeCmdLineCpp` clears the two
+optional arguments and jumps to the command loop. A second call here
+would put the adapter in the sixth exception slot, hiding the caller
+in `Compiler/PrsStmt.UCPP::PrsStreamBlk`. The indexed compiler in the
+boot tests uses local records in `Compiler/PrsStmtNative.UCPP`. Its
+caller owns the records and unwinds them on a failed compilation.
 
 `Compiler/KernelRecords.UCPP::CmpGlobal` sets `GVF_ARRAY` when
 it adds a dimension to a global. This follows
@@ -7501,6 +7504,15 @@ missing argument leaves that allocation in place. Bulk copies and padding
 stop at each `MSize` boundary so the next allocation matches `SPutChar`,
 even when only the terminator needs more room.
 
+The guest entries in `Kernel/KUtils.asm`, `Compiler/CMain.asm` and
+`Compiler/CMisc.asm` call `StrPrintJoin` with the original argument
+vector. `Kernel/KExcept.HC::throw` records the return addresses before
+running a handler. On a missing argument the native formatter starts
+the walk in `StrPrintJoin` as well. Its return address falls in the
+HolyC adapter. The next address identifies the public print function
+and the one after that identifies its caller. A direct call to
+`StrPrintJoin` has no intervening print function.
+
 Existing list index arrays
 still point to the original list strings, and `HashDel` still leaves
 their `sub_idx` allocation alone, following the pinned implementation.
@@ -13608,8 +13620,8 @@ as soon as the compiler is ready.
 
 `Kernel/KExcept.HC::throw` also calls `Kernel/Job.HC::AdamLog` unless
 the caller requests `no_log`. Adam can write to its own console while
-running `StartOS.HC`, before it accepts jobs from other tasks. The
-native kernel keeps a separate serial trace of all eight saved callers.
+running `StartOS.HC`. A child that calls Adam needs it to process the
+job. The native kernel keeps a serial trace of all eight saved callers.
 The guest log prints the first six, as in the original format string.
 
 The original startup images use the same kernel as the standard images.
@@ -13704,20 +13716,24 @@ in raw mode or has no valid output document.
 
 `Kernel/Job.UCPP` follows `Kernel/Job.HC::AdamLog` and `AdamErr`. Both
 format their output in the caller and dispatch it through Adam's own
-output chain. Calls from outside Adam use the job queue once the Adam
-server starts, and single-user mode suppresses those calls. The native
-boot path sends early cross-task diagnostics to serial while Adam is
-still starting.
+output chain. In single-user mode only Adam itself prints. Once the
+compiler is ready a child calls `TaskWait`, queues its command with
+`JOBf_WAKE_MASTER` and waits for the result. The call can happen
+before `RLf_ADAM_SERVER`. The child remains blocked until Adam
+accepts the job.
+
+[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+continues after spawning the window manager. `StartOS.UCPP` waits
+for the graphics tables so it can undo a failed initialization.
+During this wait `WinMgrInit` marks Adam idle and handles jobs
+between yields. Otherwise an exception in `GrSetUpTables` would
+leave Adam waiting for a child that needs it to print the error.
 
 `Kernel/KExcept.HC::throw` supplies eight callers to a format string
 with six `%p` fields. `PrepareException` uses that format before the
-catch runs. Adam can print directly once the compiler is ready. After
-the server starts, other tasks post a job with `JOBf_WAKE_MASTER`
-and wait for Adam. The server wakes the
-caller after publishing the result. The separate serial trace retains
-all eight addresses. Native frames can name C++ or assembly adapters
-where the HolyC image would name a compiled function. `no_log` skips
-both traces.
+catch runs. The separate serial trace retains all eight addresses.
+Native frames can name C++ or assembly adapters where the HolyC image
+would name a compiled function. `no_log` skips both traces.
 
 `Kernel/KTask.UCPP::UserTaskCont` uses the task's own output document and
 the `DocUnlock` import from `Kernel/KExts.HC` during exception recovery.

@@ -511,6 +511,36 @@ EXTERN %2
 ; The count follows the fixed arguments. Pass a pointer to the remaining
 ; words in the original HolyC frame and leave them for the caller to pop.
 %assign %%argc %3+1
+%ifidni %4,HC_JOIN
+; KExcept walks the return sites in StrPrintJoin, then the public
+; formatter and its caller. Keep those calls on the HolyC stack.
+	HC_FRAME_SETUP 0
+	LEA	RAX,[RBP+16+%%argc*8]
+	PUSH	RAX
+	PUSH	QWORD [RBP+8+%%argc*8]
+	PUSH	QWORD [RBP+%%argc*8]
+%if %3=2
+	MOV	RDI,[RBP+16]
+%ifidni %1,CatPrintHC
+	XOR	EAX,EAX
+	MOV	RCX,-1
+	CLD
+	REPNE	SCASB
+	DEC	RDI
+%endif
+	PUSH	RDI
+	CALL	StrPrintJoinHC
+%ifidni %1,CatPrintHC
+	MOV	RAX,[RBP+16]
+%endif
+%else
+	PUSH	BYTE 0
+	CALL	StrPrintJoinHC
+	MOV	RDI,RAX
+	MOV	RSI,RBP
+	CALL	%2
+%endif
+%else
 	HC_FRAME_SETUP %%argc
 %if %3=0
 	LEA	RSI,[RBP+24]
@@ -523,6 +553,7 @@ EXTERN %2
 	LEA	RCX,[RBP+40]
 %endif
 	CALL	%2
+%endif
 %ifdef HC_SHARED_RETURNS
 	JMP	HC_RETURN_0
 %else

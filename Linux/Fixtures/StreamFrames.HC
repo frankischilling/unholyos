@@ -86,7 +86,8 @@ U0 StreamContextChild(CStreamContext *w)
 
 U0 StreamContext()
 {
-  I64 i,bits=0;
+  I64 i,bits=0,jobs=0;
+  Bool idle;
   CTask *task;
   CStreamContext w;
   for (i=0;i<42;i++) {
@@ -95,11 +96,27 @@ U0 StreamContext()
     w.propagate=i/7&1;
     w.kind=i%7;
     task=Spawn(&StreamContextChild,&w,"Stream context",-1,Fs);
-    if (task) DeathWait(&task);
+    if (task) {
+      if (Fs==adam_task && w.kind==4) {
+        // StrPrint logs through Adam. Before SrvTaskCont this caller
+        // must accept the job while it waits for the child to return.
+        idle=Bt(&Fs->task_flags,TASKf_IDLE);
+        FlushMsgs;
+        while (TaskValidate(task)) {
+          LBts(&Fs->task_flags,TASKf_IDLE);
+          Yield;
+          jobs+=JobsHndlr(GetRFlags);
+        }
+        LBEqu(&Fs->task_flags,TASKf_IDLE,idle);
+      } else
+        DeathWait(&task);
+    }
     stream_ctx=NULL;
     if (w.okay) Bts(&bits,i);
   }
   "Stream context %X DONE\n",bits;
+  if (Fs==adam_task)
+    "Startup stream jobs %d DONE\n",jobs;
 }
 
 StreamContext;

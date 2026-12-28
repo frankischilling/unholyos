@@ -190,7 +190,7 @@ vmware-snd: $(BUILD)/Linux/TestVMwareSnd $(VMWARE_TOOL) $(BUILD)/snd-wave-test.i
 test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
-VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers AdamOrder TaskTypes DocExecContext StreamFrames
+VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers AdamOrder TaskTypes DocExecContext StreamFrames PrintFrames
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageTransferTime DiskLockTime

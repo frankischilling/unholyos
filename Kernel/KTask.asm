@@ -179,8 +179,16 @@ SpawnHC.end:
 GLOBAL TaskDerivedValsUpdateHC
 EXTERN TaskDerivedValsUpdateCpp
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
+; The one-argument SysV entry has no retained context or callback.
+; Leave the caller of ExeCmdLine on the stack for KExcept.
+GLOBAL ExeCmdLineCpp:function (ExeCmdLineCpp.end-ExeCmdLineCpp)
+EXTERN ExeCmdLineRetainedCpp
+ExeCmdLineCpp:
+	XOR	ESI,ESI
+	XOR	EDX,EDX
+	JMP	ExeCmdLineRetainedCpp
+.end:
 GLOBAL ExeCmdLineHC:function (__exe_cmd_line_asm_end-ExeCmdLineHC)
-EXTERN ExeCmdLineCpp
 HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
 ; Keep the late-bound LexStmt2Bin call inside the ExeCmdLine address range.
 GLOBAL ExeCmdLineLex,__exe_cmd_line_asm_end

@@ -136,10 +136,8 @@ extern "C" char *CmdLinePmt()
   return res;
 }
 
-extern "C" void StreamPrintCpp(const char *fmt, int64_t argc,
-                               const uint64_t *argv, const uintptr_t *frame)
+extern "C" void StreamPrintCpp(char *text,const uintptr_t *frame)
 {
-  auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
   auto *task=CurrentTask();
   auto *cc=task->last_cc;
   if (cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc) &&
@@ -167,7 +165,7 @@ extern "C" void StreamDirCpp()
   if (file && file->full_name) {
     if (auto *dirname = DirFileGuestCpp(file->full_name, nullptr, nullptr)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(dirname);
-      StreamPrintCpp("\"%s\"", 1, &arg, nullptr);
+      StreamPrintCpp(StrPrintJoin(nullptr,"\"%s\"",1,&arg),nullptr);
       Free(dirname);
     }
   }
