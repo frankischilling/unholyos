@@ -157,14 +157,15 @@ inline CDoc *DocReadCall(const char *name,int64_t flags,const void *frame)
 }
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task=nullptr,const char *source_name=nullptr,bool guest=false,
-              const CDiagnosticCaller *caller=nullptr,uint64_t *read_error=nullptr);
+              const CDiagnosticCaller *caller=nullptr,uint64_t *read_error=nullptr,
+              CExeFrame frame={});
 uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);
 extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source);
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
-                               int64_t trailing_new_lines);
-extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
+                               int64_t trailing_new_lines,CExeFrame frame={});
+extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines,CExeFrame frame={});
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st,CExeFrame frame={});
 extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len);
@@ -246,7 +247,7 @@ void EdLineUp(CDoc &doc,int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
 extern "C" void EdCharDel(CDoc &doc);
 extern "C" bool ChkDollarBufSize(CDoc &doc);
-extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc);
+extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame={});
 extern "C" void EdLineDel(CDoc &doc);
 void DocTop(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc);

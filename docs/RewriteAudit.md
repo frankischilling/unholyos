@@ -1063,6 +1063,17 @@ after each failed reload and restores the original dictionary.
   the coordinate, menu, sprite and DolDoc parsers. It also checks the
   caller names printed by `StreamPrint` and `StreamDoc` outside a stream
   block. The same probe runs in `test-doc-tree` and `run-vmware-doc`.
+- [AsmFrames.HC](../Linux/Fixtures/AsmFrames.HC) checks live arguments
+  and return addresses while parsing instructions, data definitions,
+  project headers and unresolved references. It also checks the saved
+  exception callers and the resulting project bytes.
+- [DocOutputFrames.HC](../Linux/Fixtures/DocOutputFrames.HC) follows
+  commands from file reads, printing, partial input and the two key
+  device hooks through the live HolyC stack. It reads the original
+  string during parsing, checks the restored delimiter and exercises
+  cursor removal inside an expression. Run `make test-doc-tree` or
+  `make run-vmware-doc` for both probes. The expected results are
+  `Assembler frames 7FFFFFFF DONE` and `Doc output frames 1FFFFF DONE`.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline

@@ -1,4 +1,4 @@
-#include "DocSource.UHPP"
+#include "DolDoc.UHPP"
 #include "../../Kernel/KExts.UHPP"
 
 const char doc_commands[] =
@@ -35,7 +35,6 @@ bool DocInit()
       !DefineLstLoadCpp("ST_DOC_FLAGS", doc_flags, nullptr) ||
       !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr))
     return false;
-  DocSourceInit();
   auto *hash=HashTableNew(512,CurrentTask()->data_heap);
   if (!hash)
     return false;

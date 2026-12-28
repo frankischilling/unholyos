@@ -39,8 +39,10 @@ static void LoadBins(CDoc &doc, const uint8_t *src, size_t size)
   }
 }
 
-static void DocLoad(CDoc &doc, const uint8_t *src, size_t size,
-                    const CDocReadContext *context)
+extern "C" void DocPutSBoundedHC(),DocLoadReadHC();
+
+static void DocLoad(CDoc &doc,const uint8_t *src,size_t size,
+                    const CDocReadContext *context,CExeFrame frame={})
 {
   CDocLock lock(doc);
   doc.find_replace->filter_lines = 0;
@@ -48,7 +50,10 @@ static void DocLoad(CDoc &doc, const uint8_t *src, size_t size,
     size_t text = 0;
     while (text < size && src[text])
       text++;
-    DocPutS(doc, reinterpret_cast<const char *>(src), text, context);
+    if (frame.execute)
+      frame.Invoke(&doc,DocPutSBoundedHC,src,text,context);
+    else
+      DocPutS(doc,reinterpret_cast<const char *>(src),text,context);
     if (text < size)
       LoadBins(doc, src + text + 1, size - text - 1);
   }
@@ -63,9 +68,21 @@ extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size)
     DocLoad(*doc, src, size, nullptr);
 }
 
+extern "C" void DocLoadGuestCpp(CDoc *doc,const uint8_t *src,int64_t size,CExeFrame frame)
+{
+  if (doc && doc->doc_signature==DOC_SIGNATURE_VAL && size>=0)
+    DocLoad(*doc,src,size,nullptr,frame);
+}
+
+extern "C" void DocLoadReadCpp(CDoc &doc,const uint8_t *src,size_t size,
+                                const CDocReadContext *context,CExeFrame frame)
+{
+  DocLoad(doc,src,size,context,frame);
+}
+
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task,const char *source_name,bool guest,
-              const CDiagnosticCaller *caller,uint64_t *read_error)
+              const CDiagnosticCaller *caller,uint64_t *read_error,CExeFrame frame)
 {
   if (read_error)
     *read_error=0;
@@ -103,7 +120,10 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
       auto *dirc=DirContextNewChecked(path,false,false,false,nullptr,nullptr,caller);
       if (dirc) {
         const CDocReadContext context{path, parent};
-        DocLoad(*doc, src, size, &context);
+        if (frame.execute)
+          frame.Invoke(doc,DocLoadReadHC,src,size,&context);
+        else
+          DocLoad(*doc,src,size,&context);
         DirContextDelChecked(dirc,true,caller);
       }
     }
@@ -129,6 +149,12 @@ extern "C" CDoc *DocReadGuestCpp(const char *name,int64_t flags)
 {
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   return DocRead(name,flags,nullptr,nullptr,nullptr,true,&caller);
+}
+
+extern "C" CDoc *DocReadFrameCpp(const char *name,int64_t flags,CExeFrame frame)
+{
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  return DocRead(name,flags,nullptr,nullptr,nullptr,true,&caller,nullptr,frame);
 }
 
 extern "C" void DocReadHC();
@@ -411,7 +437,7 @@ void DocUndoRestore(CDoc &doc)
 extern "C" void DocTypeHC();
 
 static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
-                        const CDiagnosticCaller &caller)
+                        const CDiagnosticCaller &caller,CExeFrame frame={})
 {
   if (!doc)
     doc = DocPut();
@@ -419,7 +445,8 @@ static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
     return 0;
   if (FilesFindMatch(name,FILEMASK_TXT) || DocNativeSource(name)) {
     const CDiagnosticCaller read{DocReadHC,&caller};
-    auto *source=DocRead(name,0,nullptr,nullptr,nullptr,true,&read);
+    auto *source=frame.execute ? reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0)) :
+                                DocRead(name,0,nullptr,nullptr,nullptr,true,&read);
     if (!source)
       return 0;
     const bool inserted=DocInsDoc(*doc,*source);
@@ -438,14 +465,16 @@ static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
 }
 
 extern "C" uint64_t DocTypeCpp(CDoc *doc,const char *name,
-                              int64_t trailing_new_lines)
+                              int64_t trailing_new_lines,CExeFrame frame)
 {
   return DocType(doc,name,trailing_new_lines,
-                 CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+                 CDiagnosticCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
-extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines)
+extern "C" uint64_t TypeCpp(const char *name,int64_t trailing_new_lines,CExeFrame frame)
 {
+  if (frame.execute)
+    return frame.Invoke(nullptr,DocTypeHC,name,trailing_new_lines);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   return DocType(nullptr,name,trailing_new_lines,{DocTypeHC,&caller});
 }

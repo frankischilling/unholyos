@@ -547,9 +547,13 @@ EXTERN %2
 	RET
 %endmacro
 
+; Callbacks can use the SysV nonvolatile registers. A variadic native
+; adapter preserves RBX and leaves all its arguments on our stack.
+%define HC_CALL_USER  2
+%define HC_CALL_PRINT 3
 %macro HC_COMMAND_EXECUTE 0-1 0
 .execute:
-%if %1
+%if %1=1
 	TEST	RDX,RDX
 	JNZ	.nested
 	HC_CALL_CODE
@@ -557,6 +561,16 @@ EXTERN %2
 %endif
 	PUSH	RBP
 	MOV	RBP,RSI
+%if %1=HC_CALL_USER
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+%elif %1=HC_CALL_PRINT
+	PUSH	RBX
+	MOV	RBX,RSP
+%endif
 	TEST	RCX,RCX
 	JZ	.single
 .push:
@@ -566,14 +580,26 @@ EXTERN %2
 .single:
 	PUSH	RDI
 	CALL	RDX
+%if %1=HC_CALL_USER
+	CLD
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+%elif %1=HC_CALL_PRINT
+	MOV	RSP,RBX
+	POP	RBX
+%endif
 	POP	RBP
 	RET
 %endmacro
 
 ; A command can return to HolyC while the parser is still running.
-; The guest takes cc first and pops its own arguments. As in HOLYC_CPP,
-; %4 selects a byte result. With %5 set a null target runs Call(code).
-%macro HOLYC_COMMAND 3-5 0,0
+; As in HOLYC_CPP, %4 selects a byte result. Mode 1 in %5 lets a null
+; target run Call(code). Private entries with extra arguments in the
+; same object can share the public return site named by %6.
+%macro HOLYC_COMMAND 3-6 0,0
 %1:
 %if %3>6
 	HC_FRAME_SETUP 6
@@ -608,11 +634,15 @@ EXTERN %2
 	HC_FRAME_LEAVE
 	RET	%3*8
 %endif
+%if %0=6
+.execute equ %6 %+ .execute
+%else
 	HC_COMMAND_EXECUTE %5
+%endif
 %endmacro
 
 ; The caller pops fixed arguments, argc, and the inline argv for variadics.
-%macro HOLYC_PRINT 3-4 0
+%macro HOLYC_PRINT 3-5 0,0
 %1:
 ; The count follows the fixed arguments. Pass a pointer to the remaining
 ; words in the original HolyC frame and leave them for the caller to pop.
@@ -657,6 +687,10 @@ EXTERN %2
 %endif
 %else
 	LEA	RCX,[RBP+40]
+%ifidni %4,HC_PRINT_FRAME
+	MOV	R8,RBP
+	LEA	R9,[REL .execute]
+%endif
 %endif
 	CALL	%2
 %endif
@@ -665,5 +699,8 @@ EXTERN %2
 %else
 	HC_FRAME_LEAVE
 	RET
+%endif
+%ifidni %4,HC_PRINT_FRAME
+	HC_COMMAND_EXECUTE %5
 %endif
 %endmacro

@@ -42,19 +42,27 @@ static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
   return true;
 }
 
-static void DocPrintPartialBuffer(CDoc &doc, char *buf)
+extern "C" void DocPrintHC(),DocPutKeyHC(),StrPrintJoinHC();
+
+static void DocPrintPartialBuffer(CDoc &doc,char *buf,CExeFrame frame={})
 {
-  if (doc.user_put_s &&
-      CallHolyC3(doc.user_put_s, reinterpret_cast<uintptr_t>(&doc),
-                 reinterpret_cast<uintptr_t>(doc.user_put_data),
-                 reinterpret_cast<uintptr_t>(buf)))
-    return;
+  if (doc.user_put_s) {
+    const auto handled=frame.execute ?
+        frame.Invoke(&doc,reinterpret_cast<void (*)()>(doc.user_put_s),doc.user_put_data,buf) :
+        CallHolyC3(doc.user_put_s,uintptr_t(&doc),uintptr_t(doc.user_put_data),uintptr_t(buf));
+    if (handled)
+      return;
+  }
   const bool unlock=DocLock(doc);
   // A key callback can move the cursor while this buffer is being printed.
   const bool data=doc.cur_entry->Type()==DOCT_DATA;
   for (auto *ptr=buf; *ptr;) {
     if (data || (doc.flags&(DOCF_OVERSTRIKE|DOCF_IN_DOLLAR)) || !DocSafeDollar(*ptr)) {
-      DocPutKeyCpp(&doc,uint8_t(*ptr++),0);
+      const uint8_t ch=*ptr++;
+      if (frame.execute)
+        frame.Invoke(&doc,DocPutKeyHC,ch,0);
+      else
+        DocPutKeyCpp(&doc,ch,0);
     } else {
       auto *first=ptr++;
       while (*ptr && DocSafeDollar(*ptr))
@@ -77,33 +85,43 @@ extern "C" void DocPrintPartialModule(CDoc *doc,const char *text)
   }
 }
 
+static char *DocPrintBuffer(const char *fmt,int64_t argc,const uint64_t *argv,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
+  return StrPrintJoin(nullptr,fmt,argc,argv);
+}
+
 extern "C" void DocPrintPartialCpp(CDoc *doc,const char *fmt,int64_t argc,
-                                    const uint64_t *argv)
+                                    const uint64_t *argv,CExeFrame frame)
 {
   if (!doc)
     doc=DocPut();
   if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return;
-  if (auto *buf=StrPrintJoin(nullptr,fmt,argc,argv)) {
-    DocPrintPartialBuffer(*doc,buf);
+  if (auto *buf=DocPrintBuffer(fmt,argc,argv,frame)) {
+    DocPrintPartialBuffer(*doc,buf,frame);
     Free(buf);
   }
 }
 
 extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
-                                   const uint64_t *argv)
+                                   const uint64_t *argv,CExeFrame frame)
 {
   if (!doc)
     doc=DocPut();
   if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return;
-  auto *buf=StrPrintJoin(nullptr,fmt,argc,argv);
+  auto *buf=DocPrintBuffer(fmt,argc,argv,frame);
   if (!buf)
     return;
   const bool unlock=DocLock(*doc);
   const auto flags=doc->flags;
   doc->flags|=DOCF_NO_CURSOR;
-  DocPutS(*doc,buf,StrLen(buf));
+  if (frame.execute)
+    frame.Invoke(doc,DocPrintHC,"%s",1,buf);
+  else
+    DocPutS(*doc,buf,StrLen(buf));
   DocRecalc(*doc);
   doc->flags=flags;
   if (unlock)

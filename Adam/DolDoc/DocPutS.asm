@@ -7,8 +7,8 @@ EXTERN DocPrintPartialCpp,DocPrintAtomicCpp
 
 SECTION .text
 BITS 64
-HOLYC_PRINT DocPrintPartialHC,DocPrintPartialCpp,2
-HOLYC_PRINT DocPrintAtomicHC,DocPrintAtomicCpp,2
+HOLYC_PRINT DocPrintPartialHC,DocPrintPartialCpp,2,HC_PRINT_FRAME,HC_CALL_USER
+HOLYC_PRINT DocPrintAtomicHC,DocPrintAtomicCpp,2,HC_PRINT_FRAME,HC_CALL_PRINT
 HOLYC_CPP DocDumpHC,DocDump,2
 HOLYC_CPP DocPutLineHC,DocPutLineCpp,2
 HOLYC_CPP DocDmHC,DocDmCpp,2

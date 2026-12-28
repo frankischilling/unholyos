@@ -40,6 +40,13 @@ extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st,CExeFrame frame)
                       CDiagnosticCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
+extern "C" CDocEntry *PrsDollarCmdReadCpp(CDoc &doc,const char *st,
+                                            const CDocReadContext *context,CExeFrame frame)
+{
+  return PrsDollarCmd(doc,st,nullptr,context,
+                      CDiagnosticCaller::Adapter(__builtin_frame_address(0)),frame);
+}
+
 void CDocOut::Put(const void *bytes, size_t size)
 {
   if (dst && size)

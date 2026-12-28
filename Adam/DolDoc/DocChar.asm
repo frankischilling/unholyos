@@ -9,5 +9,5 @@ BITS 64
 
 HOLYC_CPP EdCharDelHC,EdCharDel,1
 HOLYC_CPP ChkDollarBufSizeHC,ChkDollarBufSize,1
-HOLYC_CPP EdCharInsHC,EdCharIns,3
+HOLYC_COMMAND EdCharInsHC,EdCharIns,3,0,HC_CALL_PRINT
 HOLYC_CPP EdLineDelHC,EdLineDel,1

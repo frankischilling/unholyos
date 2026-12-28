@@ -3,21 +3,22 @@
 BITS 64
 SECTION .text
 %ifdef DOCFILE_KERNEL
-GLOBAL DocLoadHC,DocSaveHC,DocWriteHC
+GLOBAL DocLoadHC,DocLoadReadHC,DocSaveHC,DocWriteHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC
 GLOBAL DocInsDocHC
-EXTERN DocLoadCpp,DocSaveCpp,DocWriteGuestCpp
-EXTERN DocReadGuestCpp,DocTypeCpp,TypeCpp
+EXTERN DocLoadGuestCpp,DocLoadReadCpp,DocSaveCpp,DocWriteGuestCpp
+EXTERN DocReadFrameCpp,DocTypeCpp,TypeCpp
 EXTERN DocInsDocCpp
 
 HC_KERNEL_FRAMES EXTERN
-HOLYC_CPP DocLoadHC,DocLoadCpp,3
+HOLYC_COMMAND DocLoadHC,DocLoadGuestCpp,3
+HOLYC_COMMAND DocLoadReadHC,DocLoadReadCpp,4,0,0,DocLoadHC
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
 HOLYC_CPP DocWriteHC,DocWriteGuestCpp,2
-HOLYC_CPP DocReadHC,DocReadGuestCpp,2
+HOLYC_COMMAND DocReadHC,DocReadFrameCpp,2
 HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
-HOLYC_CPP DocTypeHC,DocTypeCpp,3
-HOLYC_CPP TypeHC,TypeCpp,2
+HOLYC_COMMAND DocTypeHC,DocTypeCpp,3
+HOLYC_COMMAND TypeHC,TypeCpp,2
 %undef HC_SHARED_RETURNS
 %else
 GLOBAL StreamDocHC,DocLineReadHC,DocLineWriteHC

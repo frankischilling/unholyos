@@ -1,10 +1,10 @@
 #include "DolDoc.UHPP"
 #include "../../Kernel/KExts.UHPP"
 
-extern "C" bool KDDocPutSCpp(const char *text)
+extern "C" bool KDDocPutSCpp(const char *text,CExeFrame frame)
 {
-  if (auto *doc = DocPut())
-    DocPrintPartialData(*doc,text);
+  if (auto *doc=DocPut(); doc && doc_imports.DocPrintPartial)
+    frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocPrintPartial),"%s",1,text);
   return false;
 }
 
@@ -65,10 +65,10 @@ bool DocPutPlainText(CDoc &doc,const char *src,size_t size)
   return true;
 }
 
-extern "C" void PrsDollarCmdHC(),DocPutSHC();
+extern "C" void PrsDollarCmdHC(),PrsDollarCmdReadHC(),DocPutSHC(),StrPrintJoinHC();
 
-CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
-                       const CDocReadContext *context)
+static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
+                              const CDocReadContext *context,CExeFrame frame)
 {
   if (!src)
     return nullptr;
@@ -108,8 +108,9 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
         break;
     } else if (ch == '$') {
       const char *body = src;
-      while (src < end && *src && *src != '$')
-        src++;
+      bool cursors=false;
+      while (src<end && *src && *src!='$')
+        cursors|=*src++==CH_CURSOR;
       if (src == end || !*src)
         break;
       const char *closing = src++;
@@ -124,27 +125,38 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
           break;
         continue;
       }
-      size_t cursors = 0;
-      for (auto *p = body; p < closing; p++)
-        cursors += *p == CH_CURSOR;
       char *clean = nullptr;
-      if (cursors) {
-        for (size_t i = 0; i < cursors; i++)
-          PutBase(doc, DOCT_CURSOR);
-        clean = reinterpret_cast<char *>(
-            MAlloc(closing - body - cursors + 1, MemTaskHeap(doc.mem_task)));
+      // PrsDollarCmd takes a separate, terminated string in its HolyC frame.
+      if (cursors || frame.execute) {
+        clean=reinterpret_cast<char *>(MAlloc(closing-body+1,CurrentTask()->data_heap));
         if (!clean)
           break;
         char *write = clean;
-        for (auto *p = body; p < closing; p++)
-          if (*p != CH_CURSOR)
-            *write++ = *p;
+        if (cursors) {
+          for (auto *p=body;p<closing;p++)
+            if (*p==CH_CURSOR)
+              PutBase(doc,DOCT_CURSOR);
+            else
+              *write++=*p;
+        } else {
+          MemCpy(write,body,closing-body);
+          write+=closing-body;
+        }
         *write=0;
         body = clean;
         closing = write;
       }
       static constexpr CDiagnosticCaller put{DocPutSHC},parse{PrsDollarCmdHC,&put};
-      auto *entry=PrsDollarCmd(doc,body,closing,context,parse);
+      CDocEntry *entry;
+      if (frame.execute) {
+        // DocPutS.HC zeros the closing dollar in the caller's writable
+        // buffer. A command can inspect that buffer through GetRBP.
+        auto *delimiter=const_cast<char *>(src-1);
+        *delimiter=0;
+        entry=reinterpret_cast<CDocEntry *>(frame.Invoke(&doc,PrsDollarCmdReadHC,body,context));
+        *delimiter='$';
+      } else
+        entry=PrsDollarCmd(doc,body,closing,context,parse);
       Free(clean);
       if (!entry)
         break;
@@ -170,13 +182,25 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
   return last_command;
 }
 
-extern "C" CDocEntryBase *DocPutSCpp(CDoc *doc,const char *st)
+CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
+                       const CDocReadContext *context)
+{
+  return DocPutS(doc,src,size,context,{});
+}
+
+extern "C" CDocEntryBase *DocPutSBoundedCpp(CDoc &doc,const char *src,size_t size,
+                                              const CDocReadContext *context,CExeFrame frame)
+{
+  return DocPutS(doc,src,size,context,frame);
+}
+
+extern "C" CDocEntryBase *DocPutSCpp(CDoc *doc,const char *st,CExeFrame frame={})
 {
   if (!doc)
     doc=DocPut();
   if (!st || !doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return nullptr;
-  return DocPutS(*doc,st,StrLen(st));
+  return DocPutS(*doc,st,StrLen(st),nullptr,frame);
 }
 
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
@@ -184,6 +208,15 @@ extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
 {
   auto *text = StrPrintJoin(nullptr, fmt, argc, argv);
   auto *entry=DocPutSCpp(doc,text);
+  Free(text);
+  return entry;
+}
+
+extern "C" CDocEntryBase *DocPrint(CDoc *doc,const char *fmt,int64_t argc,
+                                    const uint64_t *argv,CExeFrame frame)
+{
+  auto *text=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
+  auto *entry=reinterpret_cast<CDocEntryBase *>(frame.Invoke(doc,DocPutSHC,text));
   Free(text);
   return entry;
 }

@@ -546,6 +546,7 @@ export DocPutLineHC DocPutLine
 export DocPrintPartialHC DocPrintPartial
 export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
+export DocSourceHighlight __unholyos_sysv.DocSourceHighlight
 export DocLinkPathsModule __unholyos_sysv.DocLinkPathsChecked
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
 export DocLinkHelpModule __unholyos_sysv.DocLinkHelp
@@ -1232,6 +1233,8 @@ import holyc FilesFindHC FilesFind
 import holyc DirTreeDelHC DirTreeDel
 import holyc DocTopHC DocTop
 import holyc DocReadHC DocRead
+import holyc DocPrintHC DocPrint
+import holyc DocPutKeyHC DocPutKey
 import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay

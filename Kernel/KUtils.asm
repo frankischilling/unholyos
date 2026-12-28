@@ -192,7 +192,7 @@ GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL RebootHC
 GLOBAL CtrlAltWHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
-GLOBAL KDDocPutKeyHC,DocPutSHC,KDDocPutSHC
+GLOBAL KDDocPutKeyHC,DocPutSHC,KDDocPutSHC,DocPutSBoundedHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
@@ -223,7 +223,7 @@ EXTERN RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN CtrlAltWCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
-EXTERN KDDocPutKeyCpp,DocPutSCpp,KDDocPutSCpp
+EXTERN KDDocPutKeyCpp,DocPutSCpp,KDDocPutSCpp,DocPutSBoundedCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawGrabMsCpp
@@ -392,7 +392,7 @@ EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
 EXTERN OnceExeTryCpp
-EXTERN DocPrintCpp,DocBinsValidateCpp,DocPutKeyCpp
+EXTERN DocPrint,DocBinsValidateCpp,DocPutKey
 EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
@@ -508,8 +508,8 @@ SECTION .text
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1
 HOLYC_CPP CtrlAltSHC,CtrlAltSCpp,1
-HOLYC_CPP KDDocPutKeyHC,KDDocPutKeyCpp,2,1
-HOLYC_CPP KDDocPutSHC,KDDocPutSCpp,1,1
+HOLYC_COMMAND KDDocPutKeyHC,KDDocPutKeyCpp,2,1
+HOLYC_COMMAND KDDocPutSHC,KDDocPutSCpp,1,1,HC_CALL_PRINT
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
 
 HOLYC_CPP MemPageTableHC,MemPageTable,1
@@ -1079,7 +1079,7 @@ HOLYC_CPP TextBorderHC,TextBorderCpp,7
 HOLYC_CPP DocDisplayHC,DocDisplayCpp,1
 HOLYC_CPP DocBorderHC,DocBorderCpp,1
 HOLYC_CPP DocRecalcHC,DocRecalcCpp,2
-HOLYC_CPP DocPutKeyHC,DocPutKeyCpp,3
+HOLYC_COMMAND DocPutKeyHC,DocPutKey,3,0,HC_CALL_USER
 HOLYC_CPP DocTermNewHC,DocTermNewCpp,0
 HOLYC_CPP DocGetKeyHC,DocGetKeyCpp,1
 HOLYC_CPP DocScanLineHC,DocScanLineCpp,4
@@ -1198,7 +1198,7 @@ DOC_TREE_PRINT DocTreeAppendHC,DocTreeAppendCpp,4
 DOC_TREE_PRINT DocTreeFWriteHC,DocTreeFWriteCpp,3
 DOC_TREE_PRINT DocTreeFAppendHC,DocTreeFAppendCpp,3
 HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
-HOLYC_PRINT DocPrintHC,DocPrintCpp,2
+HOLYC_PRINT DocPrintHC,DocPrint,2,HC_PRINT_FRAME
 HOLYC_CPP RawPutCharHC,RawPutChar,1
 HOLYC_CPP VGAFlushHC,VGAFlush,0
 HOLYC_CPP WallPaperHC,WallPaper,1
@@ -1755,7 +1755,8 @@ HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
 HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
 HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
 %undef HC_SHARED_RETURNS
-HOLYC_CPP DocPutSHC,DocPutSCpp,2
+HOLYC_COMMAND DocPutSHC,DocPutSCpp,2
+HOLYC_COMMAND DocPutSBoundedHC,DocPutSBoundedCpp,4,0,0,DocPutSHC
 %define HC_SHARED_RETURNS
 EXTERN SettingsPop2,TermBttnNew,WallPaperInitCpp
 GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
