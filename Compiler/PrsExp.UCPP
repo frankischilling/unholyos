@@ -116,12 +116,12 @@ extern "C" void PrsSizeOfHC(),PrsOffsetOfHC();
 
 static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
                                   int64_t *max_prec,int64_t *pre,int64_t *paren,
-                                  const CCmpCaller &caller);
+                                  const CStmtCaller &caller);
 static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
-                                      CArrayDim **dim,int64_t *post,const CCmpCaller &caller);
+                                      CArrayDim **dim,int64_t *post,const CStmtCaller &caller);
 
 static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
-                           const CCmpCaller &caller)
+                           const CStmtCaller &caller)
 {
   int64_t max=0,pre=0,post=0,paren=0,left=PREC_MAX;
   int64_t state=PE_UNARY_TERM1,op=0,top=0;
@@ -135,7 +135,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
         cc.flags&=~(CCF_PAREN|CCF_INC_DEC|CCF_FUN_EXP);
         [[fallthrough]];
       case PE_UNARY_TERM2:
-        state=PrsUnaryTermLinked(cc,ps,&local,&dim,&max,&pre,&paren,{PrsUnaryTermHC,&caller});
+        state=caller.Parse(cc,PrsUnaryTermHC,PrsUnaryTermLinked,ps,&local,&dim,&max,&pre,&paren);
         break;
       case PE_MAYBE_MODIFIERS:
         if (cc.token!='(') {
@@ -145,7 +145,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
         cc.flags|=CCF_RAX;
         [[fallthrough]];
       case PE_UNARY_MODIFIERS:
-        state=PrsUnaryModifierLinked(cc,ps,&local,&dim,&post,{PrsUnaryModifierHC,&caller});
+        state=caller.Parse(cc,PrsUnaryModifierHC,PrsUnaryModifierLinked,ps,&local,&dim,&post);
         break;
       case PE_DEREFERENCE:
         PrsDeref(cc);
@@ -171,7 +171,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
         [[fallthrough]];
       case PE_DO_UNARY_OP:
         if (uint16_t(op)==IC_POWER && uint16_t(top)==IC_UNARY_MINUS) {
-          LexCpp(cc);
+          caller.Lex(cc);
           left=int8_t(op>>16);
           PrsOperator(ps,c,top);
           PrsOperator(ps,cc.coc.coc_head.last->ic_class,op);
@@ -214,7 +214,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
           --ps.ptr2;
           cc.flags&=~CCF_FUN_EXP;
         }
-        LexCpp(cc);
+        caller.Lex(cc);
         int64_t right=uint8_t(op>>16);
         if (paren>PREC_UNARY_PRE+ASSOC_MASK &&
             (paren&~ASSOC_MASK)<(left&~ASSOC_MASK)+(paren&ASSOCF_RIGHT) &&
@@ -279,22 +279,22 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
   }
 }
 
-extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
+extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,CExeFrame frame)
 {
-  PrsExpression2(cc,max_prec,ps,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  PrsExpression2(cc,max_prec,ps,{__builtin_frame_address(0),frame});
 }
 
 // The checked call sets up the exception handler between the two parsers.
 // Its saved frame belongs to the bridge, outside the HolyC caller chain.
 extern "C" void PrsExpressionBodyHC();
 extern "C" void PrsExpressionBodyCpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
-                                     const CCmpCaller &caller)
+                                     const CStmtCaller &caller)
 {
-  PrsExpression2(cc,max_prec,ps,{PrsExpression2HC,&caller});
+  caller.Parse(cc,PrsExpression2HC,PrsExpression2,max_prec,ps);
 }
 
 uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack,
-                            const CCmpCaller &caller)
+                            const CStmtCaller &caller)
 {
   int64_t old=cc.flags;
   auto *ps=stack;
@@ -326,14 +326,15 @@ uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *s
   return ok;
 }
 
-extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack)
+extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack,
+                                    CExeFrame frame)
 {
-  return PrsExpressionLinked(cc,prec,end,stack,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return PrsExpressionLinked(cc,prec,end,stack,{__builtin_frame_address(0),frame});
 }
 
-static CMemberLst *PrsField(CCmpCtrl &cc,CHashClass *c,const CCmpCaller &caller)
+static CMemberLst *PrsField(CCmpCtrl &cc,CHashClass *c,const CStmtCaller &caller)
 {
-  if (LexCpp(cc)!=TK_IDENT)
+  if (caller.Lex(cc)!=TK_IDENT)
     caller.Except(cc,"Invalid member at ");
   auto *m=MemberFindCpp(cc.cur_str,c);
   if (!m)
@@ -343,7 +344,7 @@ static CMemberLst *PrsField(CCmpCtrl &cc,CHashClass *c,const CCmpCaller &caller)
   return m;
 }
 
-static void PrsSizeOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+static void PrsSizeOfLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   if (cc.token!=TK_IDENT)
     caller.Except(cc,"Invalid class at ");
@@ -363,7 +364,7 @@ static void PrsSizeOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
     } else
       size=PrsSymbolSize(*h);
   }
-  LexCpp(cc);
+  caller.Lex(cc);
   while (h && cc.token=='.') {
     auto *c=PrsQueryClass(h);
     if (!c)
@@ -371,10 +372,10 @@ static void PrsSizeOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
     auto *m=PrsField(cc,c,caller);
     h=&m->member_class->sym.hash;
     size=uint64_t(m->member_class->size)*m->dim.total_cnt;
-    LexCpp(cc);
+    caller.Lex(cc);
   }
   if (cc.token=='*') {
-    while (LexCpp(cc)=='*') {}
+    while (caller.Lex(cc)=='*') {}
     size=sizeof(uint8_t *);
   }
   PrsInt(cc,IC_IMM_I64,size);
@@ -412,32 +413,32 @@ extern "C" bool PrsLayoutCpp(const char *name,CHashClass *&record,
   return true;
 }
 
-extern "C" void PrsSizeOfCpp(CCmpCtrl &cc)
+extern "C" void PrsSizeOfCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  PrsSizeOfLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  PrsSizeOfLinked(cc,{__builtin_frame_address(0),frame});
 }
 
-static void PrsOffsetOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+static void PrsOffsetOfLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   if (cc.token!=TK_IDENT)
     caller.Except(cc,"Invalid class at ");
   auto *c=cc.local_var_entry ? cc.local_var_entry->member_class : PrsQueryClass(cc.hash_entry);
   if (!c)
     caller.Except(cc,"Invalid class at ");
-  if (LexCpp(cc)!='.')
+  if (caller.Lex(cc)!='.')
     caller.Except(cc,"Expecting '.' at ");
   uint64_t offset=0;
   do {
     auto *m=PrsField(cc,c,caller);
     offset+=m->offset;
     c=m->member_class;
-  } while (LexCpp(cc)=='.');
+  } while (caller.Lex(cc)=='.');
   PrsInt(cc,IC_IMM_I64,offset);
 }
 
-extern "C" void PrsOffsetOfCpp(CCmpCtrl &cc)
+extern "C" void PrsOffsetOfCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  PrsOffsetOfLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  PrsOffsetOfLinked(cc,{__builtin_frame_address(0),frame});
 }
 
 static CCodeMisc *PrsString(CCmpCtrl &cc)
@@ -448,7 +449,7 @@ static CCodeMisc *PrsString(CCmpCtrl &cc)
 }
 
 int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f,
-                         const CCmpCaller &caller)
+                         const CStmtCaller &caller)
 {
   bool chars=!f && cc.token==TK_CHAR_CONST;
   bool print=!f && !chars;
@@ -457,7 +458,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
     if (!f)
       caller.Except(cc,"Missing header for Print() and PutChars() at ");
     if (chars?!cc.cur_i64:!*cc.cur_str)
-      LexCpp(cc);
+      caller.Lex(cc);
   }
   bool internal=f->cls.flags&FF_INTERNAL;
   auto addr=reinterpret_cast<uintptr_t>(f->exe_addr);
@@ -478,12 +479,12 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
   CHashClass *last=nullptr;
   bool first=true,paren=cc.token=='(';
   if (paren)
-    LexCpp(cc);
+    caller.Lex(cc);
   for (uint32_t j=0;j<f->arg_cnt;j++,m=m->next) {
     COCInitCpp(cc);
     if (!first && (print || paren)) {
       if (cc.token==',')
-        LexCpp(cc);
+        caller.Lex(cc);
       else if (cc.token!=(print?';':')'))
         caller.Except(cc,"Expecting ',' at ");
     }
@@ -500,7 +501,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
       } else
         ICAddCpp(cc,IC_IMM_I64,value,m->member_class);
     } else {
-      if (!PrsExpressionLinked(cc,nullptr,false,ps,{PrsExpressionHC,&caller}))
+      if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
         RaiseHolyC(COMPILER_ERROR);
       COCPushCpp(cc);
       const CCmpCaller pass{OptPass012HC,&caller};
@@ -528,10 +529,10 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
         if (!first) {
           if (cc.token!=',')
             caller.Except(cc,"Expecting ',' at ");
-          LexCpp(cc);
+          caller.Lex(cc);
         }
         COCInitCpp(cc);
-        if (!PrsExpressionLinked(cc,nullptr,false,ps,{PrsExpressionHC,&caller}))
+        if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
           RaiseHolyC(COMPILER_ERROR);
         COCPushCpp(cc);
         first=false;
@@ -543,7 +544,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
   if (paren) {
     if (cc.token!=')')
       caller.Except(cc,"Missing ')' at ");
-    LexCpp(cc);
+    caller.Lex(cc);
   }
 
   // The argument queues share the active sentinels. Append in reverse order.
@@ -592,9 +593,10 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
   return PE_UNARY_MODIFIERS;
 }
 
-extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f)
+extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f,
+                                 CExeFrame frame)
 {
-  return PrsFunCallLinked(cc,ps,indirect,f,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return PrsFunCallLinked(cc,ps,indirect,f,{__builtin_frame_address(0),frame});
 }
 
 static void PrsPrec(int64_t &prec,int64_t n)
@@ -633,7 +635,7 @@ static CHashExport *PrsNewSym(CCmpCtrl &cc,CHash *after)
 }
 
 static int64_t PrsExport(CCmpCtrl &cc,CHashExport &ex,int64_t &prec,
-                         const CCmpCaller &caller)
+                         const CStmtCaller &caller)
 {
   PrsPrec(prec,PREC_TERM);
   auto type=ex.sym.hash.type;
@@ -656,12 +658,12 @@ static int64_t PrsExport(CCmpCtrl &cc,CHashExport &ex,int64_t &prec,
       ++cc.abs_cnts.c_addres;
     PrsInt(cc,IC_IMM_I64,ex.val);
   }
-  LexCpp(cc);
+  caller.Lex(cc);
   return PE_MAYBE_MODIFIERS;
 }
 
 static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
-                        const CCmpCaller &caller)
+                        const CStmtCaller &caller)
 {
   auto *m=cc.local_var_entry;
   cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
@@ -684,7 +686,7 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
       caller.Except(cc,"Expecting '&' at ");
     PrsInt(cc,IC_IMM_I64,m->offset);
     *local=m;
-    LexCpp(cc);
+    caller.Lex(cc);
     return PE_MAYBE_MODIFIERS;
   } else {
     if (m->dim.next && m->offset>0 &&
@@ -696,13 +698,13 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
     ICAddCpp(cc,IC_IMM_I64,m->offset,c);
     ICAddCpp(cc,IC_ADD,0,c);
   }
-  LexCpp(cc);
+  caller.Lex(cc);
   *local=m;
   return PE_UNARY_MODIFIERS;
 }
 
 static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim **dim,
-                         const CCmpCaller &caller)
+                         const CStmtCaller &caller)
 {
   auto *c=PrsAddressClass(cc,g.var_class);
   cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
@@ -725,7 +727,7 @@ static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim *
     ICAddCpp(cc,IC_DEREF,0,c);
   } else
     ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(g.data_addr),c);
-  LexCpp(cc);
+  caller.Lex(cc);
   if (g.flags&GVF_FUN)
     PrsFunPtr(cc,ps,g.fun_ptr);
   return PE_UNARY_MODIFIERS;
@@ -733,7 +735,7 @@ static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim *
 
 static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
                                   int64_t *max_prec,int64_t *pre,int64_t *paren,
-                                  const CCmpCaller &caller)
+                                  const CStmtCaller &caller)
 {
   *local=nullptr;
   *paren=0;
@@ -743,7 +745,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
       *pre=PREC_UNARY_PRE;
       int64_t op=cc.token=='~'?IC_COM:cc.token=='!'?IC_NOT:cc.token=='-'?IC_UNARY_MINUS:
                  cc.token=='*'?IC_DEREF:IC_ADDR;
-      auto next=LexCpp(cc);
+      auto next=caller.Lex(cc);
       auto *h=cc.hash_entry;
       if (op==IC_ADDR && next==TK_IDENT) {
         if (h && (h->type&HTT_FUN)) {
@@ -767,7 +769,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
                 ++cc.abs_cnts.abs_addres;
             }
             ++cc.abs_cnts.c_addres;
-            LexCpp(cc);
+            caller.Lex(cc);
             return PE_MAYBE_MODIFIERS;
           }
         } else if (h && (h->type&HTT_EXPORT_SYS_SYM)) {
@@ -775,7 +777,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
           if ((cc.flags&CCF_ASM_EXPRESSIONS) && !(cc.flags&CCF_AOT_COMPILE) && (h->type&HTF_IMM)) {
             ++cc.abs_cnts.c_addres;
             PrsInt(cc,IC_IMM_I64,ex->val);
-            LexCpp(cc);
+            caller.Lex(cc);
             return PE_MAYBE_MODIFIERS;
           }
           return PrsExport(cc,*ex,*max_prec,caller);
@@ -787,11 +789,11 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
     }
     case TK_I64: case TK_CHAR_CONST: case TK_INS_BIN_SIZE:
       ICAddCpp(cc,IC_IMM_I64,cc.cur_i64,cmp.internal_types[cc.cur_i64<0?RT_U64:RT_I64]);
-      LexCpp(cc);
+      caller.Lex(cc);
       break;
     case TK_F64:
       ICAddCpp(cc,IC_IMM_F64,cc.cur_f64,cmp.internal_types[RT_F64]);
-      LexCpp(cc);
+      caller.Lex(cc);
       break;
     case TK_STR: {
       auto *cm=PrsString(cc);
@@ -805,7 +807,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
       cm->st_len=cc.cur_str_len;
       cc.cur_str=nullptr;
       cc.flags|=CCF_HAS_MISC_DATA;
-      LexCpp(cc);
+      caller.Lex(cc);
       break;
     }
     case '$':
@@ -816,20 +818,20 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
         PrsInt(cc,IC_IMM_I64,cc.class_dol_offset);
       else
         PrsInt(cc,IC_RIP);
-      LexCpp(cc);
+      caller.Lex(cc);
       break;
     case '(': {
-      if (LexCpp(cc)==TK_IDENT && cc.hash_entry && (cc.hash_entry->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
+      if (caller.Lex(cc)==TK_IDENT && cc.hash_entry && (cc.hash_entry->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
         caller.Except(cc,"Use TempleOS postfix typecasting at ");
       PrsPrec(*max_prec,PREC_TERM);
       bool define=cc.lex_include_stk->flags&LFSF_DEFINE;
-      if (!PrsExpressionLinked(cc,paren,false,&ps,{PrsExpressionHC,&caller}))
+      if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,paren,false,&ps))
         RaiseHolyC(COMPILER_ERROR);
       if (define)
         *paren=0;
       if (cc.token!=')')
         caller.Except(cc,"Missing ')' at ");
-      LexCpp(cc);
+      caller.Lex(cc);
       cc.flags=(cc.flags&~CCF_ARRAY)|CCF_RAX|CCF_PAREN;
       return PE_UNARY_MODIFIERS;
     }
@@ -838,7 +840,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
         cc.flags|=cc.token==TK_PLUS_PLUS?CCF_PREINC:CCF_PREDEC;
       PrsPrec(*max_prec,PREC_UNARY_PRE);
       *pre=PREC_UNARY_PRE;
-      LexCpp(cc);
+      caller.Lex(cc);
       return PE_UNARY_TERM2;
     case TK_IDENT: {
       if (cc.local_var_entry) {
@@ -856,14 +858,14 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
           return PrsExport(cc,*reinterpret_cast<CHashExport *>(h),*max_prec,caller);
         case HTT_FUN:
           PrsPrec(*max_prec,PREC_TERM);
-          LexCpp(cc);
-          return PrsFunCallLinked(cc,&ps,false,reinterpret_cast<CHashFun *>(h),
-                                  {PrsFunCallHC,&caller});
+          caller.Lex(cc);
+          return caller.Parse(cc,PrsFunCallHC,PrsFunCallLinked,&ps,false,
+                              reinterpret_cast<CHashFun *>(h));
         case HTT_GLBL_VAR:
           PrsPrec(*max_prec,PREC_TERM);
           return PrsGlobal(cc,ps,*reinterpret_cast<CHashGlblVar *>(h),dim,caller);
         case HTT_CLASS:
-          PrsOffsetOfLinked(cc,{PrsOffsetOfHC,&caller});
+          caller.Parse(cc,PrsOffsetOfHC,PrsOffsetOfLinked);
           return PE_MAYBE_MODIFIERS;
         case HTT_KEYWORD: {
           auto k=reinterpret_cast<CHashGeneric *>(h)->user_data0;
@@ -871,20 +873,20 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
             caller.Except(cc,"Missing expression at ");
           PrsPrec(*max_prec,PREC_TERM);
           int n=0;
-          while (LexCpp(cc)=='(')
+          while (caller.Lex(cc)=='(')
             ++n;
           if (k==KW_SIZEOF)
-            PrsSizeOfLinked(cc,{PrsSizeOfHC,&caller});
+            caller.Parse(cc,PrsSizeOfHC,PrsSizeOfLinked);
           else if (k==KW_OFFSET)
-            PrsOffsetOfLinked(cc,{PrsOffsetOfHC,&caller});
+            caller.Parse(cc,PrsOffsetOfHC,PrsOffsetOfLinked);
           else {
             PrsInt(cc,IC_IMM_I64,cc.token==TK_IDENT && (cc.hash_entry || cc.local_var_entry));
-            LexCpp(cc);
+            caller.Lex(cc);
           }
           while (n--) {
             if (cc.token!=')')
               caller.Except(cc,"Missing ')' at ");
-            LexCpp(cc);
+            caller.Lex(cc);
           }
           return PE_MAYBE_MODIFIERS;
         }
@@ -900,14 +902,14 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
 }
 
 extern "C" int64_t PrsUnaryTermCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
-                                  int64_t *max_prec,int64_t *pre,int64_t *paren)
+                                  int64_t *max_prec,int64_t *pre,int64_t *paren,CExeFrame frame)
 {
   return PrsUnaryTermLinked(cc,ps,local,dim,max_prec,pre,paren,
-                            CCmpCaller::Adapter(__builtin_frame_address(0)));
+                            {__builtin_frame_address(0),frame});
 }
 
 static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
-                                      CArrayDim **dim,int64_t *post,const CCmpCaller &caller)
+                                      CArrayDim **dim,int64_t *post,const CStmtCaller &caller)
 {
   auto *m=*local;
   bool paren=cc.flags&CCF_PAREN;
@@ -935,7 +937,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       if (!(c->sym.hash.type&HTT_CLASS))
         caller.Except(cc,"Invalid class at ");
       m=PrsField(cc,c,caller);
-      LexCpp(cc);
+      caller.Lex(cc);
       c=PrsAddressClass(cc,m->member_class);
       ICAddCpp(cc,IC_IMM_I64,m->offset,c);
       cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
@@ -952,19 +954,19 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       if (!*post)
         *post=PREC_TERM;
       if (cc.flags&CCF_FUN_EXP)
-        return PrsFunCallLinked(cc,&ps,true,reinterpret_cast<CHashFun *>(PrsPop2Cpp(ps)),
-                                {PrsFunCallHC,&caller});
-      if (LexCpp(cc)!=TK_IDENT)
+        return caller.Parse(cc,PrsFunCallHC,PrsFunCallLinked,&ps,true,
+                            reinterpret_cast<CHashFun *>(PrsPop2Cpp(ps)));
+      if (caller.Lex(cc)!=TK_IDENT)
         caller.Except(cc,"Invalid class at ");
       if (cc.flags&CCF_FUN_EXP)
         --ps.ptr2;
       cc.flags&=~(CCF_FUN_EXP|CCF_ARRAY);
       auto *c=reinterpret_cast<CHashClass *>(cc.hash_entry);
-      LexCpp(cc);
+      caller.Lex(cc);
       int64_t mode=PRS0_TYPECAST;
       CHashFun *f;
       CArrayDim d;
-      c=PrsTypeLinked(cc,&c,&mode,nullptr,nullptr,&f,nullptr,d,0,{PrsTypeHC,&caller});
+      c=caller.Parse(cc,PrsTypeHC,PrsTypeLinked,&c,&mode,nullptr,nullptr,&f,nullptr,d,0);
       if (f) {
         PrsPopDerefCpp(ps);
         cc.flags|=CCF_FUN_EXP;
@@ -983,13 +985,13 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       ICAddCpp(cc,IC_HOLYC_TYPECAST,paren,c);
       if (cc.token!=')')
         caller.Except(cc,"Missing ')' at ");
-      LexCpp(cc);
+      caller.Lex(cc);
       return PE_UNARY_MODIFIERS;
     }
     case '[': {
       if (!*post)
         *post=PREC_TERM;
-      LexCpp(cc);
+      caller.Lex(cc);
       auto *c=OptClassFwd(cc.coc.coc_head.last->ic_class);
       if (!c->ptr_stars_cnt)
         caller.Except(cc,"Not array or ptr ");
@@ -1006,12 +1008,12 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       }
       ICAddCpp(cc,IC_IMM_I64,stride,c);
       auto old=cc.flags;
-      if (!PrsExpressionLinked(cc,nullptr,false,&ps,{PrsExpressionHC,&caller}))
+      if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,&ps))
         RaiseHolyC(COMPILER_ERROR);
       cc.flags=(cc.flags&~CCF_FUN_EXP)|(old&CCF_FUN_EXP);
       if (cc.token!=']')
         caller.Except(cc,"Missing ']' at ");
-      LexCpp(cc);
+      caller.Lex(cc);
       cc.coc.coc_head.last->ic_flags|=ICF_RES_TO_INT;
       ICAddCpp(cc,IC_MUL,0,c);
       ICAddCpp(cc,IC_ADD,0,c);
@@ -1029,29 +1031,29 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       cc.flags|=cc.token==TK_PLUS_PLUS?CCF_POSTINC:CCF_POSTDEC;
       if (!*post)
         *post=PREC_UNARY_POST;
-      LexCpp(cc);
+      caller.Lex(cc);
       break;
   }
   return PE_DEREFERENCE;
 }
 
 extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
-                                      CArrayDim **dim,int64_t *post)
+                                      CArrayDim **dim,int64_t *post,CExeFrame frame)
 {
   return PrsUnaryModifierLinked(cc,ps,local,dim,post,
-                                CCmpCaller::Adapter(__builtin_frame_address(0)));
+                                {__builtin_frame_address(0),frame});
 }
 
 extern "C" void COCCompileHC();
 
-uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CCmpCaller &caller)
+uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CStmtCaller &caller)
 {
   auto trace=cc.flags&CCF_PASS_TRACE_PRESENT;
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
   COCPushCpp(cc);
   COCInitCpp(cc);
   uint8_t *res=nullptr;
-  if (PrsExpressionLinked(cc,nullptr,false,nullptr,{PrsExpressionHC,&caller})) {
+  if (caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,nullptr)) {
     ICAddCpp(cc,IC_RETURN_VAL,0,nullptr);
     ICAddCpp(cc,IC_RET,0,nullptr);
     int64_t size;
@@ -1062,61 +1064,61 @@ uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CCmpCaller &ca
   return res;
 }
 
-extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
+extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type,CExeFrame frame)
 {
-  return LexExpression2BinLinked(cc,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexExpression2BinLinked(cc,type,{__builtin_frame_address(0),frame});
 }
 
-bool IsLexExpression2BinLinked(CCmpCtrl &cc,uint8_t **code,const CCmpCaller &caller)
+bool IsLexExpression2BinLinked(CCmpCtrl &cc,uint8_t **code,const CStmtCaller &caller)
 {
-  return (*code=LexExpression2BinLinked(cc,nullptr,{LexExpression2BinHC,&caller}))!=nullptr;
+  return (*code=caller.Parse(cc,LexExpression2BinHC,LexExpression2BinLinked,nullptr))!=nullptr;
 }
 
-extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code)
+extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code,CExeFrame frame)
 {
-  return IsLexExpression2BinLinked(cc,code,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return IsLexExpression2BinLinked(cc,code,{__builtin_frame_address(0),frame});
 }
 
-static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type,const CCmpCaller &caller)
+static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type,const CStmtCaller &caller)
 {
-  auto *code=LexExpression2BinLinked(cc,type,{LexExpression2BinHC,&caller});
+  auto *code=caller.Parse(cc,LexExpression2BinHC,LexExpression2BinLinked,type);
   if (!code)
     return 0;
-  auto value=CallHolyC0(code);
+  auto value=caller.Run(code);
   Free(code);
   return value;
 }
 
-int64_t LexExpressionI64Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+int64_t LexExpressionI64Linked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   int64_t type=RT_I64;
   auto value=LexExpressionValue(cc,&type,caller);
   return type==RT_F64?F64ToI64(value,0x0C00):value;
 }
 
-extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
+extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return LexExpressionI64Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexExpressionI64Linked(cc,{__builtin_frame_address(0),frame});
 }
 
-uint64_t LexExpressionF64Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+uint64_t LexExpressionF64Linked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   int64_t type=RT_I64;
   auto value=LexExpressionValue(cc,&type,caller);
   return type==RT_F64?value:F64FromI64(value);
 }
 
-extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc)
+extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return LexExpressionF64Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexExpressionF64Linked(cc,{__builtin_frame_address(0),frame});
 }
 
-uint64_t LexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+uint64_t LexExpressionLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   return LexExpressionValue(cc,nullptr,caller);
 }
 
-extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
+extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return LexExpressionLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexExpressionLinked(cc,{__builtin_frame_address(0),frame});
 }

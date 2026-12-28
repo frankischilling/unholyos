@@ -2220,6 +2220,30 @@ try depth and break labels, then throws and compares the eight exception
 locations with the live callers. A direct call to `Lex` can use a
 compiler outside the task queue.
 
+In [PrsVar.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsVar.HC#L88-L114),
+the compiler calls the initializer before storing a scalar. Inside
+an array or a class each pending dimension or member has its own
+frame. A [default argument](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsVar.HC#L632-L653)
+returns directly to `PrsVarLst`. The three
+[expression evaluators](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsExp.HC#L1140-L1180)
+also call the generated code before converting its result.
+
+`HOLYC_COMMAND` keeps the arguments on the HolyC stack while passing
+the saved frame separately to C++. The seventh and later C++ arguments
+precede the two words of `CExeFrame` on the native stack. Each evaluator
+calls the kernel's [`_CALL`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KUtils.HC#L144-L154)
+from its own assembly range. The generated code can read its address
+in the first argument slot and follow the frame links to the declaration.
+The exception handler between `PrsExpression` and `PrsExpression2`
+keeps that same chain when a nested `#exe` runs.
+
+[InitCallers.HC](../Linux/Fixtures/InitCallers.HC) covers global and
+static data, nested arrays, classes, unions, function pointers, default
+arguments, directives, switch bounds and nested expressions. It checks
+38 paths and the return values and compiler context of direct calls.
+Both `make test-doc-tree` and `make run-vmware-doc` require
+`Initializer callers 7FFFFFFFFF DONE`.
+
 `AssemblerCallerProbe.HC` checks the fourth caller in an unused external
 warning while the guest processes a command.
 

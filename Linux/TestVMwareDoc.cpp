@@ -25,6 +25,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocExecContext.HC");
   start+="\n"+Source("CommandFrames.HC");
   start+="\n"+Source("StreamCallers.HC");
+  start+="\n"+Source("InitCallers.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
   start+="\n"+Source("StreamDocProbe.HC");
@@ -353,6 +354,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
       {"Command frames ","1FFF DONE"},
       {"Stream callers ","7FFFFF DONE"},
+      {"Initializer callers ","7FFFFFFFFF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
       {"Print frames ","88 88 88 DONE"},

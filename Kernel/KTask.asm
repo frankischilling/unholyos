@@ -203,23 +203,7 @@ ExeCmdLineHC:
 GLOBAL ExeCmdLineCall
 EXTERN _CALL
 ExeCmdLineCall:
-	PUSH	RBP
-	PUSH	RBX
-	PUSH	R12
-	PUSH	R13
-	PUSH	R14
-	PUSH	R15
-	MOV	RBP,RSI
-	PUSH	RDI
-	CALL	_CALL
-	CLD
-	POP	R15
-	POP	R14
-	POP	R13
-	POP	R12
-	POP	RBX
-	POP	RBP
-	RET
+	HC_CALL_CODE
 ; Keep the late-bound LexStmt2Bin call inside the ExeCmdLine address range.
 GLOBAL ExeCmdLineLex,__exe_cmd_line_asm_end
 CALL_HOLYC_CALLBACK ExeCmdLineLex,3,R8

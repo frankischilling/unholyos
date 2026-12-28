@@ -231,19 +231,29 @@
 %endif
 %endmacro
 
-%macro HC_FRAME_ALIGN 1
-	AND	RSP,-16
-%if %1>6
+%macro HC_FRAME_STACK 1-2 0
 ; Pad above the arguments so the seventh word borders the return address.
-%if (%1-6)&1
+%if %1>6 && (%1-6)&1
 	PUSH	RAX
 %endif
+%if %2
+	; The two words of CExeFrame no longer fit together in registers.
+	LEA	RAX,[REL .execute]
+	PUSH	RAX
+	PUSH	RBP
+%endif
+%if %1>6
 %assign %%arg %1-1
 %rep %1-6
 	PUSH	QWORD [RBP+16+%%arg*8]
 %assign %%arg %%arg-1
 %endrep
 %endif
+%endmacro
+
+%macro HC_FRAME_ALIGN 1
+	AND	RSP,-16
+	HC_FRAME_STACK %1
 %endmacro
 
 %macro HC_FRAME_INVOKE 1-2 0
@@ -515,12 +525,38 @@ EXTERN %2
 	RET
 %endmacro
 
+; KUtils.HC, Call(machine_code). Keep the live HolyC caller in RBP
+; while the compiled expression runs with its own register allocation.
+%macro HC_CALL_CODE 0
+	PUSH	RBP
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	MOV	RBP,RSI
+	PUSH	RDI
+	CALL	_CALL
+	CLD
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+	POP	RBP
+	RET
+%endmacro
+
 ; A command can return to HolyC while the parser is still running.
 ; The guest takes cc first and pops its own arguments. As in HOLYC_CPP,
-; %4 selects a byte result.
-%macro HOLYC_COMMAND 3-4 0
+; %4 selects a byte result. With %5 set a null target runs Call(code).
+%macro HOLYC_COMMAND 3-5 0,0
 %1:
+%if %3>6
+	HC_FRAME_SETUP 6
+%else
 	HC_FRAME_SETUP %3
+%endif
 %if %3=0
 	MOV	RDI,RBP
 	LEA	RSI,[REL .execute]
@@ -536,13 +572,8 @@ EXTERN %2
 %elif %3=4
 	MOV	R8,RBP
 	LEA	R9,[REL .execute]
-%elif %3=5
-	; The two words of CExeFrame no longer fit together in registers.
-	LEA	RAX,[REL .execute]
-	PUSH	RAX
-	PUSH	RBP
 %else
-	%error Unsupported command signature
+	HC_FRAME_STACK %3,1
 %endif
 	CALL	%2
 %if %4
@@ -555,6 +586,12 @@ EXTERN %2
 	RET	%3*8
 %endif
 .execute:
+%if %5
+	TEST	RDX,RDX
+	JNZ	.nested
+	HC_CALL_CODE
+.nested:
+%endif
 	PUSH	RBP
 	MOV	RBP,RSI
 	TEST	RCX,RCX

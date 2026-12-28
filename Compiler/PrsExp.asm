@@ -2,6 +2,7 @@
 
 BITS 64
 SECTION .text
+EXTERN _CALL
 GLOBAL LexExpressionHC,LexExpressionI64HC,LexExpressionF64HC
 GLOBAL LexExpression2BinHC,IsLexExpression2BinHC
 EXTERN LexExpressionCpp,LexExpressionI64Cpp,LexExpressionF64Cpp
@@ -13,39 +14,39 @@ HOLYC_CPP PrsAddOpHC,PrsAddOpCpp,3
 
 GLOBAL PrsExpression2HC
 EXTERN PrsExpression2Cpp
-HOLYC_CPP PrsExpression2HC,PrsExpression2Cpp,3
+HOLYC_COMMAND PrsExpression2HC,PrsExpression2Cpp,3
 GLOBAL PrsExpressionBodyHC
 EXTERN PrsExpressionBodyCpp
 HOLYC_CPP PrsExpressionBodyHC,PrsExpressionBodyCpp,4
 
 GLOBAL PrsExpressionHC
 EXTERN PrsExpressionCpp
-HOLYC_CPP PrsExpressionHC,PrsExpressionCpp,4
+HOLYC_COMMAND PrsExpressionHC,PrsExpressionCpp,4,1
 
 GLOBAL PrsSizeOfHC
 EXTERN PrsSizeOfCpp
-HOLYC_CPP PrsSizeOfHC,PrsSizeOfCpp,1
+HOLYC_COMMAND PrsSizeOfHC,PrsSizeOfCpp,1
 
 GLOBAL PrsOffsetOfHC
 EXTERN PrsOffsetOfCpp
-HOLYC_CPP PrsOffsetOfHC,PrsOffsetOfCpp,1
+HOLYC_COMMAND PrsOffsetOfHC,PrsOffsetOfCpp,1
 
 GLOBAL PrsFunCallHC
 EXTERN PrsFunCallCpp
-HOLYC_CPP PrsFunCallHC,PrsFunCallCpp,4
+HOLYC_COMMAND PrsFunCallHC,PrsFunCallCpp,4
 
 GLOBAL PrsUnaryTermHC
 EXTERN PrsUnaryTermCpp
-HOLYC_CPP PrsUnaryTermHC,PrsUnaryTermCpp,7
+HOLYC_COMMAND PrsUnaryTermHC,PrsUnaryTermCpp,7
 
 GLOBAL PrsUnaryModifierHC
 EXTERN PrsUnaryModifierCpp
-HOLYC_CPP PrsUnaryModifierHC,PrsUnaryModifierCpp,5
+HOLYC_COMMAND PrsUnaryModifierHC,PrsUnaryModifierCpp,5
 
-HOLYC_CPP LexExpression2BinHC,LexExpression2BinCpp,2
-HOLYC_CPP IsLexExpression2BinHC,IsLexExpression2BinCpp,2
-HOLYC_CPP LexExpressionHC,LexExpressionCpp,1
-HOLYC_CPP LexExpressionI64HC,LexExpressionI64Cpp,1
-HOLYC_CPP LexExpressionF64HC,LexExpressionF64Cpp,1
+HOLYC_COMMAND LexExpression2BinHC,LexExpression2BinCpp,2
+HOLYC_COMMAND IsLexExpression2BinHC,IsLexExpression2BinCpp,2
+HOLYC_COMMAND LexExpressionHC,LexExpressionCpp,1,0,1
+HOLYC_COMMAND LexExpressionI64HC,LexExpressionI64Cpp,1,0,1
+HOLYC_COMMAND LexExpressionF64HC,LexExpressionF64Cpp,1,0,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
