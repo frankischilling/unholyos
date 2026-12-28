@@ -71,6 +71,7 @@ Free(vm_adam_line);
   start+="\n"+ReferenceStorageSource("utility-files");
   start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("DirectoryCallers.HC");
+  start+="\n"+Source("DiskCallers.HC");
   start+="\n"+Source("GrLayoutProbe.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
@@ -337,6 +338,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Optical blocks ","FFFFFFFF FF DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
       {"Directory callers ","7FF 7FF DONE"},
+      {"Disk callers ","F F 1 0 35 81C74348EDAA081B DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},
       {"Layout pan ","1DEBE63AD54F378E 206EF33A5E523F"},
       {"Layout live ","95FB2A3140610582"},

@@ -697,12 +697,15 @@ static uint64_t RedSeaEntryPos(CRedSeaDir dir, uint64_t index)
 extern "C" void RedSeaFreeClusCpp(CDrv *dv, int64_t c, int64_t cnt)
 {
   DrvChkCpp(dv, true);
-  if (!c || cnt <= 0)
+  if (!c)
     return;
-  if (dv->fs_type != FSt_REDSEA) {
-    PrintErrCpp("Not RedSea Drv\n", 0, nullptr, nullptr);
+  if (dv->fs_type!=FSt_REDSEA) {
+    const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+    caller.Error("Not RedSea Drv\n",0,nullptr);
     return;
   }
+  if (cnt<=0)
+    return;
   CDiskLock lock(*dv);
   if (!RedSeaClusterRange(*dv,c,cnt) || !RedSeaCleanBitmap(*dv) ||
       !RedSeaNativeWriteReady(*dv))

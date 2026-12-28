@@ -1,6 +1,7 @@
 #include "ADskB.UHPP"
 
-extern "C" void CopyHC(),CopyTreeHC();
+extern "C" void CopyHC(),CopyTreeHC(),MoveHC(),FilesFindHC(),DelHC();
+extern "C" void DelTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
@@ -9,7 +10,8 @@ extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags);
 
 extern "C" uint64_t CopyCpp(const char *src,const char *dst)
 {
-  auto *first=FilesFindGuestCpp(src,FUF_CLUS_ORDER);
+  static constexpr CDiagnosticCaller caller{CopyHC};
+  auto *first=FilesFindOrThrow(src,FUF_CLUS_ORDER,{FilesFindHC,&caller});
   if (!first)
     return false;
   bool bad_drive=false;
@@ -21,7 +23,6 @@ extern "C" uint64_t CopyCpp(const char *src,const char *dst)
   }
   bool res=true;
   uint64_t error=0;
-  static constexpr CDiagnosticCaller caller{CopyHC};
   if (auto *dirc=DirContextNewChecked(dst,true,false,false,nullptr,nullptr,&caller)) {
     for (auto *de=first;de && !error;de=de->next)
       if (!(de->attr & RS_ATTR_DIR)) {
@@ -42,7 +43,8 @@ extern "C" uint64_t MoveCpp(const char *f1,const char *f2)
 {
   if (!CopyCpp(f1,f2))
     return false;
-  DelGuestCpp(f1,false,false,true);
+  static constexpr CDiagnosticCaller caller{MoveHC};
+  DelOrThrow(f1,false,false,true,{DelHC,&caller});
   return true;
 }
 
@@ -167,15 +169,35 @@ extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
   return res;
 }
 
-extern "C" int64_t DelTreeDirsCpp(CDirEntry *de)
+static int64_t DelTreeDirs(CDirEntry *de,const CDiagnosticCaller &caller)
 {
   int64_t res=0;
   while (de) {
     auto *next=de->next;
     if (de->attr & RS_ATTR_DIR) {
-      res+=DelTreeDirsCpp(de->sub);
-      res+=DelGuestCpp(de->full_name,true,true,true);
+      res+=DelTreeDirs(de->sub,{DelTreeDirsHC,&caller});
+      res+=DelOrThrow(de->full_name,true,true,true,{DelHC,&caller});
     }
+    DirEntryDelCpp(de);
+    de=next;
+  }
+  return res;
+}
+
+extern "C" int64_t DelTreeDirsCpp(CDirEntry *de)
+{
+  return DelTreeDirs(de,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
+static int64_t DelTreeFiles(CDirEntry *de,const CDiagnosticCaller &caller)
+{
+  int64_t res=0;
+  while (de) {
+    auto *next=de->next;
+    if (de->attr & RS_ATTR_DIR)
+      res+=DelTreeFiles(de->sub,{DelTreeFilesHC,&caller});
+    else
+      res+=DelOrThrow(de->full_name,false,true,true,{DelHC,&caller});
     DirEntryDelCpp(de);
     de=next;
   }
@@ -184,27 +206,21 @@ extern "C" int64_t DelTreeDirsCpp(CDirEntry *de)
 
 extern "C" int64_t DelTreeFilesCpp(CDirEntry *de)
 {
-  int64_t res=0;
-  while (de) {
-    auto *next=de->next;
-    if (de->attr & RS_ATTR_DIR)
-      res+=DelTreeFilesCpp(de->sub);
-    else
-      res+=DelGuestCpp(de->full_name,false,true,true);
-    DirEntryDelCpp(de);
-    de=next;
-  }
-  return res;
+  return DelTreeFiles(de,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto fuf_flags=FileUtilityFlags("+r",fu_flags);
-  if (!IsDirGuestCpp(mask))
-    return DelTreeFilesCpp(FilesFindGuestCpp(mask,fuf_flags));
-  int64_t res=DelTreeDirsCpp(FilesFindGuestCpp(mask,fuf_flags));
-  res+=DelGuestCpp(mask,true,true,true);
-  res+=DelGuestCpp(mask,false,true,true);
+  auto is_dir=IsDirGuestCpp(mask);
+  auto *de=FilesFindOrThrow(mask,fuf_flags,{FilesFindHC,&caller});
+  if (!is_dir)
+    return DelTreeFiles(de,{DelTreeFilesHC,&caller});
+  int64_t res=DelTreeDirs(de,{DelTreeDirsHC,&caller});
+  const CDiagnosticCaller del{DelHC,&caller};
+  res+=DelOrThrow(mask,true,true,true,del);
+  res+=DelOrThrow(mask,false,true,true,del);
   return res;
 }
 

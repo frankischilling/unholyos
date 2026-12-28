@@ -366,16 +366,6 @@ void ICPutLinked(const CCmpCtrl &cc,const CIntermediateCodeABI &i,const CCmpCall
   PutCharsCpp('\n');
 }
 
-void CCmpCaller::Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const
-{
-  uintptr_t frames[4][2];
-  auto *frame=Frames(frames);
-  if (error)
-    PrintErrCpp(fmt,argc,argv,frame);
-  else
-    PrintWarnCpp(fmt,argc,argv,frame);
-}
-
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun,
                       const CCmpCaller &caller)
 {

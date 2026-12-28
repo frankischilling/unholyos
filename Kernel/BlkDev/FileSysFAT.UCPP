@@ -629,7 +629,8 @@ extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
   if (!(0<c && c<FAT32_EOC))
     return;
   if (dv->fs_type!=FSt_FAT32) {
-    PrintErrCpp("Not FAT32 Drv\n",0,nullptr,nullptr);
+    const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+    caller.Error("Not FAT32 Drv\n",0,nullptr);
     return;
   }
   auto result=FAT32ClusUpdate(*dv,[&](uint64_t &error) {

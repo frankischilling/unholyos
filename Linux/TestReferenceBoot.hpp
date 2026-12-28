@@ -1,11 +1,12 @@
 #pragma once
 
-extern uint64_t sys_font_std[256];
+uint64_t *FontStdInit();
 
 static bool BootScreenHas(const fs::path &screen,std::string_view text,
                           uint8_t background=255,size_t columns=80,
                           std::string_view preceding={})
 {
+  static const uint64_t *const font=FontStdInit();
   std::ifstream file(screen,std::ios::binary);
   std::string magic;
   int width,height,depth;
@@ -29,7 +30,7 @@ static bool BootScreenHas(const fs::path &screen,std::string_view text,
     const auto end=row.begin()+std::min(columns,row.size());
     const auto has=[&](std::string_view marker) {
       return std::search(row.begin(),end,marker.begin(),marker.end(),
-          [](uint64_t glyph,unsigned char ch) {return glyph==sys_font_std[ch];})!=end;
+          [](uint64_t glyph,unsigned char ch) {return glyph==font[ch];})!=end;
     };
     if (ready && has(text)) return true;
     if (!ready && has(preceding)) ready=true;

@@ -20,15 +20,18 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
   return RedSeaFilesFind(dv,lock,clus,parent_clus,dir,mask,flags,parent,res,error);
 }
 
+extern "C" void FilesFind2HC(),FilesFindHC(),FileFindHC();
+
 static CDirEntry *FsRawFilesFindChecked(const char *mask,uint64_t flags,CDirEntry *parent,
-                                        uint64_t *dir_size,int64_t fs_type,uint64_t &error)
+                                        uint64_t *dir_size,int64_t fs_type,uint64_t &error,
+                                        const CDiagnosticCaller &caller)
 {
   if (flags&~FUG_FILES_FIND)
     RaiseHolyC(0x465546); // FUF
   auto *dv=CurrentTask()->cur_dv;
   if (dir_size) *dir_size=0;
   if (!dv || dv->fs_type!=fs_type || !ReadableFS(*dv)) {
-    PrintErrCpp("File System Not Supported\n", 0, nullptr, nullptr);
+    caller.Error("File System Not Supported\n",0,nullptr);
     return nullptr;
   }
   auto *dir=DirCurCpp(nullptr,nullptr);
@@ -52,16 +55,21 @@ CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
                           uint64_t *dir_size,int64_t fs_type)
 {
   uint64_t error=0;
-  auto *res=FsRawFilesFindChecked(mask,flags,parent,dir_size,fs_type,error);
+  auto *res=FsRawFilesFindChecked(mask,flags,parent,dir_size,fs_type,error,{FilesFind2HC});
   if (error)
     RaiseHolyC(error);
   return res;
 }
 
-static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &error)
+static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &error,
+                                    const CDiagnosticCaller &caller)
 {
   auto *dv=CurrentTask()->cur_dv;
-  auto *res=FsRawFilesFindChecked(mask,flags,nullptr,nullptr,dv?dv->fs_type:0,error);
+  if (!DrvChkCpp(dv,false)) {
+    error=0x767244; // Drv
+    return nullptr;
+  }
+  auto *res=FsRawFilesFindChecked(mask,flags,nullptr,nullptr,dv->fs_type,error,caller);
   if (!res) return nullptr;
   if (!DirFilesSort(res,false)) {
     DirTreeDelCpp(res);
@@ -79,33 +87,34 @@ static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &er
 extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
 {
   uint64_t error=0;
-  auto *res=FilesFind2Checked(mask,flags,error);
+  auto *res=FilesFind2Checked(mask,flags,error,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
   if (error)
     RaiseHolyC(error);
   return res;
 }
 
-extern "C" void FilesFindHC();
-
-CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
+static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
+                            const CDiagnosticCaller &caller)
 {
   constexpr uint64_t fuf_error = 'F' | uint64_t('U') << 8 | uint64_t('F') << 16;
   if (flags & ~FUG_FILES_FIND)
     RaiseHolyC(fuf_error);
   auto &task = *CurrentTask();
+  uint64_t error=0;
   if (flags & FUF_SINGLE) {
     auto *entry = reinterpret_cast<CDirEntry *>(
         MAlloc(sizeof(CDirEntry), task.data_heap));
-    if (entry && FileFindCpp(mask, entry, 0))
+    const CDiagnosticCaller find{FileFindHC,&caller};
+    if (entry && FileFindChecked(mask,entry,0,error,&find))
       return entry;
     Free(entry);
+    if (error)
+      RaiseHolyC(error);
     return nullptr;
   }
 
-  uint64_t error=0;
-  static constexpr CDiagnosticCaller caller{FilesFindHC};
   auto *dirc=DirContextNewChecked(mask,true,false,false,bad_drive,bad_drive?&error:nullptr,&caller);
-  auto *res=dirc ? FilesFind2Checked(dirc->mask,flags,error) : nullptr;
+  auto *res=dirc ? FilesFind2Checked(dirc->mask,flags,error,{FilesFind2HC,&caller}) : nullptr;
   if (dirc)
     DirContextDelChecked(dirc,!error || !bad_drive,&caller);
   if (bad_drive && error)
@@ -113,18 +122,33 @@ CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
   return res;
 }
 
+CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
+{
+  return FilesFind(mask,flags,bad_drive,{FilesFindHC});
+}
+
 extern "C" CDirEntry *FilesFindCpp(const char *mask,uint64_t flags)
 {
   return FilesFindChecked(mask,flags,nullptr);
 }
 
-extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
+CDirEntry *FilesFindOrThrow(const char *mask,uint64_t flags,const CDiagnosticCaller &caller)
 {
   bool bad_drive=false;
-  auto *res=FilesFindChecked(mask,flags,&bad_drive);
+  auto *res=FilesFind(mask,flags,&bad_drive,caller);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return res;
+}
+
+extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
+{
+  return FilesFindOrThrow(mask,flags,{FilesFindHC});
+}
+
+extern "C" CDirEntry *FilesFindAdapterCpp(const char *mask,uint64_t flags)
+{
+  return FilesFindOrThrow(mask,flags,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void RedSeaFileFindHC(),FAT32FileFindHC();
@@ -151,8 +175,18 @@ static bool FileFind2(const char *path,CDirEntry *res,uint64_t flags,
       break;
     uint64_t clus;
     CRedSeaDirEntry de;
-    if (!Name2DirClus(*dirc->dv, task.cur_dir, StrLen(task.cur_dir), clus))
+    if (!Name2DirClus(*dirc->dv, task.cur_dir, StrLen(task.cur_dir), clus)) {
+      if (!ReadableFS(*dirc->dv)) {
+        // Name2DirClus consumes no path components at the root.
+        if (task.cur_dir[1]) {
+          error=0x767244; // Drv
+          DirContextDelChecked(dirc,false,caller);
+          return false;
+        }
+        (caller?*caller:CDiagnosticCaller{FileFindHC}).Error("File System Not Supported\n",0,nullptr);
+      }
       break;
+    }
     if (dirc->dv->fs_type!=FSt_ISO9660 && !FileNameChk(dirc->mask))
       FileNameError(dirc->mask,
           {dirc->dv->fs_type==FSt_FAT32?FAT32FileFindHC:RedSeaFileFindHC,caller});

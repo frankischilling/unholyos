@@ -1,0 +1,81 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+// The 15 most frequent pixel rows fit in a nibble. Code 15 takes
+// the next literal byte from the end of the packed font.
+struct CFontCodes
+{
+  uint8_t rows[15];
+  size_t literals;
+};
+
+template<size_t n>
+consteval CFontCodes FontCodes(const uint64_t (&glyphs)[n])
+{
+  unsigned counts[256]{};
+  for (auto glyph:glyphs)
+    for (int y=0;y<8;y++,glyph>>=8)
+      counts[glyph&255]++;
+  CFontCodes codes{{},sizeof(glyphs)};
+  for (auto &row:codes.rows) {
+    for (int i=1;i<256;i++)
+      if (counts[i]>counts[row])
+        row=i;
+    codes.literals-=counts[row];
+    counts[row]=0;
+  }
+  return codes;
+}
+
+template<const auto &glyphs>
+consteval auto FontPack()
+{
+  constexpr auto codes=FontCodes(glyphs);
+  constexpr auto count=sizeof(glyphs);
+  struct {
+    uint8_t data[15+count/2+codes.literals];
+  } packed{};
+  uint8_t index[256];
+  for (auto &i:index)
+    i=15;
+  for (int i=0;i<15;i++) {
+    index[codes.rows[i]]=i;
+    packed.data[i]=codes.rows[i];
+  }
+  size_t at=0,literal=15+count/2;
+  for (auto glyph:glyphs)
+    for (int y=0;y<8;y++,glyph>>=8,at++) {
+      uint8_t row=glyph,code=index[row];
+      packed.data[15+at/2]|=code<<((at&1)*4);
+      if (code==15)
+        packed.data[literal++]=row;
+    }
+  return packed;
+}
+
+constexpr void FontUnpack(uint8_t *dst,size_t count,const uint8_t *data)
+{
+  auto *pairs=data+15,*raw=pairs+count/2;
+  for (size_t i=0;i<count;i+=2) {
+    uint8_t pair=*pairs++,a=pair&15,b=pair>>4;
+    dst[i]=a==15 ? *raw++ : data[a];
+    dst[i+1]=b==15 ? *raw++ : data[b];
+  }
+}
+
+template<size_t n>
+consteval bool FontMatches(const uint64_t (&glyphs)[n],const uint8_t *packed)
+{
+  uint8_t rows[sizeof(glyphs)]{};
+  FontUnpack(rows,sizeof(rows),packed);
+  size_t i=0;
+  for (auto glyph:glyphs)
+    for (int y=0;y<8;y++,glyph>>=8)
+      if (rows[i++]!=uint8_t(glyph))
+        return false;
+  return true;
+}
+
+uint64_t *FontStdInit();

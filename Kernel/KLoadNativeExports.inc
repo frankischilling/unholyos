@@ -75,6 +75,7 @@
       KERNEL_EXPORT("DocCursorCpp", reinterpret_cast<uintptr_t>(DocCursorCpp))
       KERNEL_EXPORT("DocSpriteCpp", reinterpret_cast<uintptr_t>(DocSpriteCpp))
       KERNEL_EXPORT("Drv2LetCpp", reinterpret_cast<uintptr_t>(Drv2LetCpp))
+      KERNEL_EXPORT("DrvChecked", reinterpret_cast<uintptr_t>(DrvChecked))
       KERNEL_EXPORT("DrvCpp", reinterpret_cast<uintptr_t>(DrvCpp))
       KERNEL_EXPORT("DrvTextAttrGetCpp", reinterpret_cast<uintptr_t>(DrvTextAttrGetCpp))
       KERNEL_EXPORT("F64CosBits", reinterpret_cast<uintptr_t>(F64CosBits))

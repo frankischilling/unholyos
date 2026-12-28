@@ -57,6 +57,9 @@ static void VerifyMemoryReport(CCharacterGraphicsTest &test, unsigned cpus)
     Check(report.find("$FG,5$CPU" + std::to_string(i) + "$FG$\n") !=
               report.npos,
           "MemRep omitted a CPU");
+  test.cmd("DefineLoad(\"DISK_TRACE_MEM\",\"1\");");
+  test.upload(fs::absolute("Linux/Fixtures/DiskCallers.HC"),true,true,true);
+  test.wait_text("Disk callers F F 1 0 41 BB320CA0FC2A5C7E DONE",450);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }

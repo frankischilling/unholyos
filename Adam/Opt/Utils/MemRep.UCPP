@@ -1,3 +1,4 @@
+#include "../../ABlkDev/DskChk.UHPP"
 #include "../../AMathODE.UHPP"
 #include "../../DolDoc/DolDoc.UHPP"
 #include "../../Gr/GrGlbls.UHPP"
@@ -7,7 +8,8 @@
 extern "C" {
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 int64_t DCSizeCpp(CDC *dc);
-int64_t DrvUnusedCpp(uint8_t drv_let);
+void BlkDevsSizeGuestHC();
+void MemRepTaskGuestHC();
 int64_t UnusedStkCpp(const CTask *task, uintptr_t rsp);
 int64_t HashTableSize2Cpp(const CHashTable *table);
 int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc);
@@ -72,7 +74,7 @@ extern "C" int64_t TaskQueSizeCpp(CTask *task)
   return size(&ctrl.next_waiting) + size(&ctrl.next_done);
 }
 
-extern "C" int64_t BlkDevsSizeCpp()
+static int64_t BlkDevsSize(const CDiagnosticCaller &caller)
 {
   int64_t res = MSize2(blkdev.blkdevs);
   for (size_t i = 0; i < BLKDEVS_NUM; i++) {
@@ -81,11 +83,16 @@ extern "C" int64_t BlkDevsSizeCpp()
       const auto j = (uint64_t(bd.max_blk) + 1) * BLK_SIZE;
       if (bd.type == BDT_RAM)
         RepPrint("RAMDsk %C\t:%010X/%010X\n", bd.first_drv_let,
-                 j - DrvUnusedCpp(bd.first_drv_let), j);
+                 j - DrvUnused(bd.first_drv_let,{DrvUnusedHC,&caller}), j);
       res += MSize2(bd.dev_id_record);
     }
   }
   return res;
+}
+
+extern "C" int64_t BlkDevsSizeCpp()
+{
+  return BlkDevsSize(CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t DrvsSizeCpp()
@@ -96,7 +103,7 @@ extern "C" int64_t DrvsSizeCpp()
   return res;
 }
 
-extern "C" bool MemRepTaskCpp(CTask *task, uint8_t override_validate)
+static bool MemRepTask(CTask *task,uint8_t override_validate,const CDiagnosticCaller &caller)
 {
   if (!override_validate && !TaskValidateCpp(task))
     return false;
@@ -166,7 +173,7 @@ extern "C" bool MemRepTaskCpp(CTask *task, uint8_t override_validate)
     RepPrint("HeapCtrls\t:%010X\n", m);
     if (n)
       RepPrint("TaskQues\t:%010X\n", n);
-    RepPrint("BlkDevs\t:%010X\n", BlkDevsSizeCpp());
+    RepPrint("BlkDevs\t:%010X\n", BlkDevsSize({BlkDevsSizeGuestHC,&caller}));
     RepPrint("Drvs\t:%010X\n", DrvsSizeCpp());
     if (DskCacheEnabled()) {
       int64_t size=0;
@@ -198,8 +205,15 @@ extern "C" bool MemRepTaskCpp(CTask *task, uint8_t override_validate)
   return true;
 }
 
+extern "C" bool MemRepTaskCpp(CTask *task,uint8_t override_validate)
+{
+  return MemRepTask(task,override_validate,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
 extern "C" void MemRepCpp()
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  const CDiagnosticCaller report{MemRepTaskGuestHC,&caller};
   const auto kernel = uintptr_t(MEM_BOOT_BASE) - sizeof(CBinFile);
   const auto *bfh = reinterpret_cast<const CBinFile *>(kernel);
 
@@ -225,11 +239,11 @@ extern "C" void MemRepCpp()
     RepPrint("$PURPLE$CPU%d$FG$\n$ID,2$", i);
     auto *task = c.seth_task;
     do {
-      if (!MemRepTaskCpp(task, false))
+      if (!MemRepTask(task,false,report))
         break;
       task = task->next_task;
     } while (task != c.seth_task);
-    MemRepTaskCpp(c.idle_task, true);
+    MemRepTask(c.idle_task,true,report);
     RepPrint("$ID,-2$");
   }
 }
@@ -240,9 +254,7 @@ void PenBrushesSizeGuestHC();
 void ScrnZoomTablesSizeGuestHC();
 void TaskStkSizeGuestHC();
 void TaskQueSizeGuestHC();
-void BlkDevsSizeGuestHC();
 void DrvsSizeGuestHC();
-void MemRepTaskGuestHC();
 void MemRepGuestHC();
 }
 

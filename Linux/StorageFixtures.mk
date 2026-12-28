@@ -5,7 +5,7 @@ STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
 	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
 	DocUtilsProbe.HC StrUtilsProbe.HC UtilityFiles.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
 	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC \
-	DocEntryLockProbe.HC TreeErrorProbe.HC DirectoryCallers.HC DirectoryPathErrorProbe.HC \
+	DocEntryLockProbe.HC TreeErrorProbe.HC DirectoryCallers.HC DiskCallers.HC DirectoryPathErrorProbe.HC \
 	DocLoadStateProbe.HC FileErrorStateProbe.HC ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC \
 	RamDiskResetNative.HC Fat32RAM.HC StreamOpenErrors.HC StreamOpenNative.HC \
 	StreamBuffer.HC WholeFileFull.HC RawSectorState.HC RAMWriteRetry.HC ACScanErrors.HC \

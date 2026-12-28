@@ -1,0 +1,6 @@
+#pragma once
+
+#include "../../Kernel/KernelB.UHPP"
+
+extern "C" void DrvUnusedHC();
+int64_t DrvUnused(uint8_t drv_let,const CDiagnosticCaller &caller);

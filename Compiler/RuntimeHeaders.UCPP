@@ -602,7 +602,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"DirEntryCompareClus", I64, FF_RET1, {{"e1", DirEntryPtr}, {"e2", DirEntryPtr}}},
       {"DirFilesSort", U0, FF_RET1, {{"_tmpde", DirEntryPtrPtr}, {"key", I64}}},
       {"DirFilesFlatten", DirEntryPtr, FF_RET1, {{"tmpde", DirEntryPtr}, {"_res", DirEntryPtrPtr}, {"fuf_flags", I64}}},
-      {"FilesFind2", DirEntryPtr, FF_RET1, {{"files_find_mask", U8Ptr}, {"fuf_flags", I64}}},
       {.name="DirContextNew", .result=DirContextPtr, .flags=FF_RET1,
        .args={{"mask", U8Ptr}, {"make_mask", Bool, true},
               {"make_dirs", Bool, true}, {"no_mask", Bool, true}},

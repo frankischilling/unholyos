@@ -54,6 +54,7 @@ PhotoDefaults
 ScaleIndentAllocationProbe
 TreeErrorProbe
 DirectoryCallers
+DiskCallers
 PartitionDeclProbe
 DskChkDeclProbe
 ADskDeclProbe

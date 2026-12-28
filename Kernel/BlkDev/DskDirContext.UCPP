@@ -14,7 +14,7 @@ static void DirContextRestore(CDrv *dv,const char *dir,const CDiagnosticCaller &
       RaiseHolyC(0x6D654D74754FULL); // OutMem
   } else if (dir) {
     // Drv resolves the saved letter again and starts Cd at the root.
-    DrvCpp(Drv2LetCpp(dv));
+    DrvChecked(Drv2LetCpp(dv),&context);
     CdOrThrow(dir,false,{CdHC,&context});
   }
 }

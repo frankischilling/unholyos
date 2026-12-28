@@ -487,12 +487,14 @@ exports before publishing any of them.
 of ten in `Kernel/KGlbls.HC` and the four SI labels in `Kernel/StrPrint.HC`
 refer to pointer slots.
 
-`Kernel/FontCyrillic.HC::sys_font_cyrillic` and `sys_font_std` have the
-same first 160 glyphs. To fit the kernel below the DVD loader, the boot
-image stores that prefix once. On entry to `KMainCpp`, `FontCyrillicInit`
-copies it and the remaining 96 glyphs into a separate writable array
-before `LoadKernel` publishes either address. `SysGrInit` still sets the
-two font pointers without changing any glyphs.
+Terry A. Davis's `Kernel/FontStd.HC` and `Kernel/FontCyrillic.HC` share
+their first 160 glyphs. `FontPack` in `Kernel/FontStd.UHPP` stores that
+prefix once. It assigns four-bit codes to each array's 15 most common
+pixel rows and keeps the rest as literal bytes. This leaves 1,868 bytes
+of font data below the relocated DVD loader. The build checks every row
+by unpacking both arrays. At the start of `KMainCpp`, `FontCyrillicInit`
+expands them into separate writable arrays before `LoadKernel` publishes
+their addresses. Drawing still reads a 64-bit value per glyph.
 
 `Kernel/KInts.asm` stores the low 32 bits of `IntMPCrash` at
 `INT_MP_CRASH_ADDR` for `IntInit2`. In `Kernel/KExcept.asm`, HolyC
@@ -3708,9 +3710,8 @@ task's end callback before teardown.
 Davis's two 256-glyph fonts from the corresponding HolyC sources.
 `SysGrInit` in `Kernel/KMain.UCPP` initializes `CTextGlbls`, the VGA
 aliases, border characters and raw-screen buffer. `CtrlAltF` in
-`Kernel/KeyDev.UCPP` exchanges the active and auxiliary fonts. The
-keyboard handler invokes it directly; the general shortcut callback
-registry remains pending.
+`Kernel/KeyDev.UCPP` exchanges the active and auxiliary fonts.
+`CtrlAltCBSet` registers the F shortcut in the keyboard callback table.
 
 `RawPutChar` in `Kernel/Display.UCPP` follows `Kernel/Display.HC`. It
 handles the raw cursor, dollar commands, control characters, and
@@ -6327,6 +6328,21 @@ The nine private names remain visible to the current task. The compiler
 records point to the installed `Adam/ABlkDev/DskChk.HC`. The native index
 uses the `Cpp` and `HC` suffixes for the C++ functions and assembly adapters.
 
+`Kernel/StrPrint.HC` prints four caller names for each error or warning.
+`CDiagnosticCaller` preserves that order when a native call skips a HolyC
+entry. A recursive directory or disk scan contributes one entry for each
+level. `DirContextDel` reports a failed drive change through `Drv` before
+trying to restore the old directory. The HolyC adapter supplies the rest
+of the stack.
+
+[DiskCallers.HC](../Linux/Fixtures/DiskCallers.HC) creates a RAM disk,
+checks and repairs unreferenced clusters on RedSea and FAT32, and tries
+operations with the wrong filesystem selected. `make test-tree-errors`
+and the VMware startup test check the bytes of 35 messages, including
+the color commands and newlines. After Home loads the memory reports,
+`make test-memory-report` checks all 41 messages, including the six from
+`BlkDevsSize`, `MemRepTask` and `MemRep`.
+
 `RedSeaChkDskLst` and `FAT32ChkDskLst` visit children first, update the
 caller's maps and free each directory entry. A FAT list caller may supply
 an allocation table containing flags. The walker clears each visited
@@ -8056,9 +8072,12 @@ provides extension-first sorting, cluster sorting, recursive flattening
 and entry/tree disposal. The flattening return value is the final link
 slot, which aliases the last entry because `next` is its first field.
 As in TempleOS, a flattened files-only result can retain parent pointer
-values belonging to freed directory entries; callers must not dereference
-them. `DskFind.UCPP` exposes `FilesFind2` for the current directory and
-`DskDirB.UCPP` emits the directory-creation diagnostic before dispatch.
+values belonging to freed directory entries. Callers must leave them
+alone. `Kernel/BlkDev/DskFind.HC` defines `FilesFind2` without a
+`KernelC.HH` declaration. The native kernel publishes the export alone,
+so HolyC can take its address and `PrintErr` shows `FilesFind2` without an
+ampersand. `DskDirB.UCPP` emits the directory-creation diagnostic before
+dispatch.
 
 The mount path checks drive letters, device types and partition geometry.
 `DrvLock` and `BlkDevLock` track the owning task. A nested call by that

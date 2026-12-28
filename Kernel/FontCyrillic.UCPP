@@ -1,10 +1,11 @@
 #include "KernelB.UHPP"
+#include "FontStd.UHPP"
 
 // Terry A. Davis's Kernel/FontCyrillic.HC shares glyphs 0..159 with FontStd.HC.
 // Store them once on the DVD and give each font its own writable array.
 uint64_t sys_font_cyrillic[256];
 
-static const uint64_t cyrillic[]{
+static constexpr uint64_t cyrillic[]{
   0x000F11110F01111F,0x000101010101111F,0x000F0107010F000A,0x001515150E151515,
   0x000F10100E10100F,0x0011111315191111,0x001113151911040A,0x001215141414141E,
   0x001111111111111F,0x000102040A111111,0x00040E1515150E04,0x001010101E111111,
@@ -31,9 +32,11 @@ static const uint64_t cyrillic[]{
   0x1C08090A0C0A0908,0x0609040A0A04120C,0x001414141E15151E,0xFFFFFFFFFFFFFFFF,
 };
 static_assert(sizeof(cyrillic)==96*sizeof(uint64_t));
+static constexpr auto cyr_rows=FontPack<cyrillic>();
+static_assert(FontMatches(cyrillic,cyr_rows.data));
 
 void FontCyrillicInit()
 {
-  MemCpy(sys_font_cyrillic,sys_font_std,160*sizeof(uint64_t));
-  MemCpy(sys_font_cyrillic+160,cyrillic,sizeof(cyrillic));
+  MemCpy(sys_font_cyrillic,FontStdInit(),160*sizeof(uint64_t));
+  FontUnpack(reinterpret_cast<uint8_t *>(sys_font_cyrillic+160),sizeof(cyrillic),cyr_rows.data);
 }

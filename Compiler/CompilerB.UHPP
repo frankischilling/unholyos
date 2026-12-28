@@ -13,15 +13,6 @@ struct CCmpCaller : CDiagnosticCaller
     caller.adapter=static_cast<const uintptr_t *>(frame);
     return caller;
   }
-  void Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const;
-  void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
-  {
-    Report(false,fmt,argc,argv);
-  }
-  void Error(const char *fmt,int64_t argc,const uint64_t *argv) const
-  {
-    Report(true,fmt,argc,argv);
-  }
   void WarnLex(CCmpCtrl &cc,const char *message) const;
   void ErrorLex(CCmpCtrl &cc,const char *message) const;
   [[noreturn]] void Except(CCmpCtrl &cc,const char *message) const;

@@ -113,10 +113,8 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                         bool del_dir,bool print_msg,uint64_t *error)
 {
-  if (dv.fs_type!=FSt_REDSEA && dv.fs_type!=FSt_FAT32) {
-    PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+  if (dv.fs_type!=FSt_REDSEA && dv.fs_type!=FSt_FAT32)
     return 0;
-  }
   // Both FilesDel routines release a caller's drive lock, even on a miss.
   // Native image rollback keeps its private lock until the image is restored.
   bool unlock_break=error && BreakLockCpp(nullptr);
@@ -129,22 +127,31 @@ int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags
   return res;
 }
 
-int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
-                   uint8_t print_msg,uint64_t *error)
+static int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,uint64_t *error,const CDiagnosticCaller &caller)
 {
   bool bad_drive=false;
   if (error) *error=0;
-  static constexpr CDiagnosticCaller caller{DelHC};
   auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr,error,&caller);
   if (!dirc) {
     if (bad_drive) *error=0x767244; // Drv
     return 0;
   }
-  auto res=FilesDelChecked(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,
-                           del_dir,print_msg,error);
+  int64_t res=0;
+  if (dirc->dv->fs_type==FSt_REDSEA || dirc->dv->fs_type==FSt_FAT32)
+    res=FilesDelChecked(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,
+                        del_dir,print_msg,error);
+  else
+    caller.Error("File System Not Supported\n",0,nullptr);
   // A failed directory write exits Del before it restores the caller.
   DirContextDelChecked(dirc,!error || !*error,&caller);
   return res;
+}
+
+int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,uint64_t *error)
+{
+  return Del(mask,make_mask,del_dir,print_msg,error,{DelHC});
 }
 
 extern "C" int64_t DelCpp(const char *mask,uint8_t make_mask,
@@ -153,12 +160,19 @@ extern "C" int64_t DelCpp(const char *mask,uint8_t make_mask,
   return DelChecked(mask,make_mask,del_dir,print_msg,nullptr);
 }
 
-extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
-                                uint8_t del_dir,uint8_t print_msg)
+int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,const CDiagnosticCaller &caller)
 {
   uint64_t error;
-  auto res=DelChecked(mask,make_mask,del_dir,print_msg,&error);
+  auto res=Del(mask,make_mask,del_dir,print_msg,&error,caller);
   if (error)
     RaiseHolyC(error);
   return res;
+}
+
+extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
+                                uint8_t del_dir,uint8_t print_msg)
+{
+  return DelOrThrow(mask,make_mask,del_dir,print_msg,
+                    CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
