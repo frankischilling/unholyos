@@ -13,7 +13,8 @@ DOC_LINK_ADAM := $(filter-out $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 # Preserve the sources already loaded by MakeAdam, including binary DolDoc data.
 ADAM_PROJECTS := $(filter-out $(DOC_LINK_ADAM_SOURCES),$(filter Adam/%.HC Adam/%.HH,$(DOC_LINK_ARCHIVED)))
 ADAM_PROJECT_LIST := $(BUILD)/Doc/Source/adam.list
-DOC_LINK_INSTALLED := $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
+NATIVE_HOME := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeWrappers.HC HomeKeyPlugIns.HC
+DOC_LINK_INSTALLED := $(NATIVE_HOME) Misc/OSInstall.HC Once.HC $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_TOS_502 := Linux/Fixtures/DocLinkHistory/TOSMisc.HC
 DOC_LINK_ANCHORS := Linux/DocLinkAnchors.tsv
 DOC_LINK_INPUTS := $(BUILD)/Doc/Source/inputs.list

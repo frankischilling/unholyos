@@ -3214,13 +3214,23 @@ the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
 Otherwise it calls `Lex` first.
 
 `MakeHome.UCPP::HomeInclude` searches Home before the root directory,
-following Terry A. Davis's `MakeHome.HC`. The native installer supplies
+following Terry A. Davis's `MakeHome.HC`. The distribution supplies
 all five original Home files at the root. `HomeOriginal` compares each
 selected file with its original under `::/Doc/Source`, including any
 binary data. An unchanged file uses the native entry. `ExeFile` executes
 an edited copy in its place. The native startup path uses the linked
 parser for boot defines and declarations for Home wrappers, keyboard
 handlers and startup hooks.
+
+`HomeSys.UCPP::StartUpTasks` sends the first terminal the same
+`#include "Once"` command as `HomeSys.HC`. Both the live DVD and the
+hard-drive image include the original `Once.HC.Z` at the root. A file
+in Home takes precedence. When Home has no local copy, the live link for
+`Tmp` keeps the requested Home path and line 10. `DocLinkFile` searches
+the parents and finds the root file. [DocIndexProbe.HC](../Linux/Fixtures/DocIndexProbe.HC)
+checks the requested name, the file that supplies the bytes and the
+line in the index. The editor test opens `MN:Tmp` and reads its body.
+
 `Compiler/PrsStmt.HC::PrsGlblVarLst` sets `FF__EXTERN` for an explicit
 `_extern` declaration. `HomeExports` verifies each adapter address and
 keeps this flag only on `HiCall` and `HiMemCpy`. The other Home functions

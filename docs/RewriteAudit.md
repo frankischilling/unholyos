@@ -107,11 +107,12 @@ DVD. The image used for this audit has SHA-256
 compares the 686 Git paths and 652 DVD paths with the built RedSea DVD.
 It expands compressed files and checks every byte, including attachments
 after the DolDoc text. Of 687 distinct paths, 617 match the Git copy and
-55 match the DVD copy. Nine of these originals come from `Doc/Source`.
-They are the startup and account files, `Misc/OSInstall.HC` and the
-original `PersonalMenu.DD`. The check requires the actual project paths
-for Kernel, Compiler and Adam. Where both originals match, it counts
-the file once under Git.
+55 match the DVD copy. Two originals come from `Doc/Source` alone.
+The native startup path replaces `StartOS.HC`, and the desktop uses a
+local `PersonalMenu.DD`. The installer, `Once.HC`, all five Home files
+and the Kernel, Compiler and Adam projects are available at their
+original paths. Where both originals match, the count includes the
+file once under Git.
 
 The three edited documents retain the reference bytes around the changes
 described below. The build generates the two binaries and two maps. Eight
@@ -1247,11 +1248,13 @@ after each failed reload and restores the original dictionary.
   transitions. The first user terminal runs the home script through
   `XTalk`. The registry's one-time notice uses a modal servant and writes
   the selected suppression bit. `Adam/InsReg.UCPP` runs the registration
-  form and replays its saved registry branch during startup. The stock
-  startup test DVD runs the install prompt and opens the original tour
-  menu. The original installer profile also runs the VM branch of Terry A.
-  Davis's `Misc/OSInstall.HC` against a scratch disk. Physical installation
-  remains unverified.
+  form and replays its saved registry branch during startup. The
+  distribution DVD runs Terry A. Davis's `Once.HC`. Declining installation
+  leads to the tour prompt. The hard drive offers the tour after the tip
+  of the day. Both the native and original startup profiles run the VM
+  branch of [OSInstall.HC](../Misc/OSInstall.HC) on blank test disks.
+  See the [partition checks](HDBoot.md#native-installation-wizard).
+  Physical installation remains unverified.
 - `Linux/TestDesktopSession.hpp` covers tour parts 1, 2 and 5.
   `Linux/TestTourPrograms.hpp` covers editing a program, adding macros,
   AutoComplete, search, masks, filters, debugging and Type. Part 12 uses

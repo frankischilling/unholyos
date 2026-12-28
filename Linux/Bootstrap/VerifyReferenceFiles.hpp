@@ -121,9 +121,7 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
   for (const auto &[name,bytes]:stock)
     paths.insert(name.ends_with(".Z")?name.substr(0,name.size()-2):name);
 
-  const std::set<std::string> startup{
-    "StartOS.HC","MakeHome.HC","HomeSys.HC","HomeLocalize.HC","HomeWrappers.HC",
-    "HomeKeyPlugIns.HC","Misc/OSInstall.HC","Once.HC","PersonalMenu.DD"};
+  const std::set<std::string> startup{"StartOS.HC","PersonalMenu.DD"};
   size_t from_git=0,from_disc=0,archived=0,tools=0,built=0,changes=0;
   for (const auto &name:paths) {
     if (host.contains(name)) {

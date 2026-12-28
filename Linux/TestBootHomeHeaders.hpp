@@ -40,16 +40,16 @@ struct CHomeSignature
 };
 
 static constexpr CHomeSignature home_signatures[]{
-    {"F",2,8,true,"Doc/Source/HomeWrappers.HC.Z,8"},
-    {"R",3,8,true,"Doc/Source/HomeWrappers.HC.Z,13"},
-    {"FD",2,8,true,"Doc/Source/HomeWrappers.HC.Z,18"},
-    {"RD",3,8,true,"Doc/Source/HomeWrappers.HC.Z,23"},
-    {"TimeIns",0,0,false,"Doc/Source/HomeKeyPlugIns.HC.Z,4"},
-    {"MyPutKey",2,1,false,"Doc/Source/HomeKeyPlugIns.HC.Z,11"},
-    {"MyPutS",1,1,false,"Doc/Source/HomeKeyPlugIns.HC.Z,197"},
-    {"UserStartUp",0,0,false,"Doc/Source/HomeSys.HC.Z,4"},
-    {"SrvStartUp",0,0,false,"Doc/Source/HomeSys.HC.Z,14"},
-    {"StartUpTasks",0,0,false,"Doc/Source/HomeSys.HC.Z,22"},
+    {"F",2,8,true,"HomeWrappers.HC.Z,8"},
+    {"R",3,8,true,"HomeWrappers.HC.Z,13"},
+    {"FD",2,8,true,"HomeWrappers.HC.Z,18"},
+    {"RD",3,8,true,"HomeWrappers.HC.Z,23"},
+    {"TimeIns",0,0,false,"HomeKeyPlugIns.HC.Z,4"},
+    {"MyPutKey",2,1,false,"HomeKeyPlugIns.HC.Z,11"},
+    {"MyPutS",1,1,false,"HomeKeyPlugIns.HC.Z,197"},
+    {"UserStartUp",0,0,false,"HomeSys.HC.Z,4"},
+    {"SrvStartUp",0,0,false,"HomeSys.HC.Z,14"},
+    {"StartUpTasks",0,0,false,"HomeSys.HC.Z,22"},
     {"HiCall",1,8,false,"Adam/Opt/Boot/BootRAM.HC,29"},
     {"HiMemCpy",3,8,false,"Adam/Opt/Boot/BootRAM.HC,30"}};
 

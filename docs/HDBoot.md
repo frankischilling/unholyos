@@ -21,11 +21,12 @@ qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -boot c \
   -drive file=build/unholyos-hd.img,if=ide,index=0,format=raw,snapshot=on
 ```
 
-The drive contains a FAT32 partition at sector 2048. The desktop opens at
-`D:/Home>`. With QEMU's `snapshot=on`, guest disk writes go to a temporary
-overlay. The image has 68,699,136 logical bytes and is sparse on the host.
-`make test-distro-boot` exercises this image at the HolyC prompt and
-saves its boot menu, serial log, and terminal capture in
+The image has 136,332,288 logical bytes. Its FAT32 partition starts at
+sector 2048. On startup, `Once.HC` displays the tip of the day and
+offers the tour. Answer **No** to work at `D:/Home>`. With QEMU's
+`snapshot=on`, writes go to a temporary overlay.
+`make test-distro-boot` exercises the HolyC prompt and saves the boot
+menu, serial log, tour prompt and terminal capture in
 `build/distro-hd-boot/`.
 The installer DVD identity defaults to port `0x170`, control port zero,
 unit zero. `HDD_BOOT_LETTER` controls the compiled drive letter and menu.
@@ -165,7 +166,8 @@ and installer DVD identity matched the FAT32 runs above.
 
 ## Native installation wizard
 
-`make native-install-iso` builds `build/native-install.iso`. The
+The live DVD doubles as the installer. Both `make` and
+`make native-install-iso` build `build/unholyos.iso`. The
 [Workstation installer](VMware.md#install-to-a-blank-virtual-disk)
 attaches it to a new VM with a blank IDE disk.
 

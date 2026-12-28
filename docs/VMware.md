@@ -15,7 +15,9 @@ make -j4 run
 This builds the live DVD, creates `VMs/UnholyOS-DVD/Boot.vmx` and opens
 it in Workstation. Use `make vmware` to create just the files. You can
 also open the VMX file from Workstation. The live VM has no writable
-hard disk. Power it off before rebuilding its ISO.
+hard disk. Answer **No** at the install prompt. Choose **Yes** to take
+the tour or **No** to work at `T:/Home>`. Power the VM off before
+rebuilding its ISO.
 
 ### Install to a blank virtual disk
 
@@ -94,9 +96,12 @@ live session. The [catalog](GameCatalog.md) lists the programs and the
 
 ### Compare live symbols after MakeHome
 
-Use the original 5.03 DVD and a new directory. The tool puts a copy of
-[SymbolTables.HC](../Linux/Fixtures/SymbolTables.HC) in `Once.HC` on two
-private DVDs. Each guest runs its usual Home startup.
+Use the original 5.03 DVD and a new directory. The tool replaces
+`Once.HC.Z` in two private DVD copies with a script that runs
+[SymbolTables.HC](../Linux/Fixtures/SymbolTables.HC). Both guests run
+their usual Home setup first. The catalog and symbol tools check the
+UnholyOS copy of `Once.HC.Z` against the unmodified HolyC source before
+replacing it. Neither tool changes the input DVD.
 
 ```sh
 make -j8 vmware-symbols VMWARE_DIR=VMs/tables TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO

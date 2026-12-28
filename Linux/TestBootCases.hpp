@@ -982,6 +982,7 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
             output.find(BOOT_MARKER) == std::string::npos,
         "The graphics exception stopped startup at the wrong phase");
   vm.Hmp("stop");
+  vm.ResetDeadline(60s);
   CacheBootRAM(vm,dir);
   const auto symbols = ReadBootSymbols(vm);
   const auto level =
@@ -1071,8 +1072,14 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
   }
   CMonitor vm(qemu,dvd.Write(image),dir,"pc","512",false);
   vm.Connect();
-  vm.Boot(dir/"serial.log");
+  const auto serial=dir/"serial.log";
+  // After the editor starts, BootProbe runs the programs on the test DVD.
+  // Check that phase independently of the edited graphics startup.
+  vm.WaitSerial(serial,"UnholyOS: editor menu ");
+  vm.ResetDeadline(60s);
+  vm.Boot(serial);
   vm.Hmp("stop");
+  vm.ResetDeadline(60s);
   CacheBootRAM(vm,dir);
   const auto table=ReadPhysical<4>(vm,ReadPhysical<1>(vm,0x100300+offsetof(CTask,hash_table))[0]);
   Check(table[1]==1023 && table[3],"Missing Adam table after source edits");

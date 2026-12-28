@@ -2,9 +2,25 @@
 
 #include "VMwareProbe.hpp"
 
-// Keep the original boot path through MakeHome and HomeSys. The reference
-// DVD has a compressed Once at the root. The rewrite normally uses its
-// built-in Once, which yields to a file with the same name.
+#include "../Kernel/Compress.UHPP"
+
+// Only replace the unmodified Once.HC on a private copy of the live DVD.
+static void CheckOnce(const Bytes &disc,size_t entry)
+{
+  const auto block=ReadLE(disc,entry+40,8),length=ReadLE(disc,entry+48,8);
+  Check(block<disc.size()/512 && length<=disc.size()-block*512,
+        "Invalid Once.HC.Z extent");
+  const auto *src=disc.data()+block*512;
+  const auto original=FileRead("Linux/Fixtures/DocLinkSources/Once.HC");
+  CArcCompress header{};
+  CArcDecodeCtrl ctrl{};
+  Bytes expanded(original.size());
+  Check(ArcReadHeader(src,length,header) && header.compressed_size==length &&
+        header.expanded_size==original.size() &&
+        ArcExpandBuf(src,length,expanded.data(),expanded.size(),&ctrl) && expanded==original,
+        "Unexpected Once on the input DVD");
+}
+
 static Bytes OnceDVD(const fs::path &input,const std::string &script,bool stock)
 {
   auto disc=FileRead(input);
@@ -23,12 +39,16 @@ static Bytes OnceDVD(const fs::path &input,const std::string &script,bool stock)
   for (size_t i=root+128;i<root+size;i+=64) {
     if (HasBytes(disc,i+2,"Once.HC") &&
         (!disc[i+9] || (HasBytes(disc,i+9,".Z") && !disc[i+11]))) {
-      Check(stock && !entry && disc.size()==17350656 && root_blk==98 &&
-            ReadLE(disc,i,2)==0xC00 && ReadLE(disc,i+40,8)==33881 &&
-            ReadLE(disc,i+48,8)==760,"Unexpected Once on the input DVD");
+      Check(!entry && disc[i+9] && ReadLE(disc,i,2)==0xC00,
+            "Expected one compressed Once.HC.Z");
+      if (stock)
+        Check(disc.size()==17350656 && root_blk==98 &&
+              ReadLE(disc,i+40,8)==33881 && ReadLE(disc,i+48,8)==760,
+              "Unexpected Once on the reference DVD");
+      else
+        CheckOnce(disc,i);
       entry=i;
-    } else if (!disc[i+2] && !stock && !entry && i+64<root+size)
-      entry=i;
+    }
   }
   Check(entry,"No slot for the startup probe");
   std::fill_n(disc.begin()+entry,40,0);

@@ -441,6 +441,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     else {
       test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
       test.wait_text("T:/Home>");
+      AnswerDistroOnce(test,false,false);
     }
     vm.ResetDeadline(120s);
     test.cmd("WinMax;AutoComplete(0);");
@@ -532,6 +533,7 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid DVD remount terminal text buffer");
   test.wait_text("T:/Home>");
+  AnswerDistroOnce(test,false,false);
   // Start the media-change interval after the desktop has booted.
   vm.ResetDeadline(30s);
   test.cmd("WinMax;AutoComplete(0);");

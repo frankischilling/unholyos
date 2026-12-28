@@ -28,9 +28,24 @@ I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
   U8 *file=NULL,*expected=NULL,*found;
   I64 line=0,want=0,res=0;
   if (EdLinkCvt(link,&file,,&line,EDF_BAIL)==LK_FILE_LINE && file && line>0 &&
-      *file==blkdev.boot_drv_let && FileFind(file)) {
+      *file==blkdev.boot_drv_let) {
     found=DocLinkFile(link);
-    if (found && !StrCmp(file,found)) {
+    // Lex.HC records the requested include name. DocLinkFile searches
+    // parent directories when a Home file has no local override.
+    if (found && StrCmp(file,found) && sym && sym->src_link && !FileFind(file)) {
+      U8 *actual=FileNameAbs(file,FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS);
+      if (actual && !StrCmp(actual,found) && FileFind(actual) &&
+          EdLinkCvt(sym->src_link,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
+          expected && !StrCmp(file,expected) && line==want) {
+        Free(expected);
+        expected=NULL;
+        if (EdLinkCvt(path,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
+            expected && !StrCmp(actual,expected) && line==want)
+          res=2;
+      }
+      Free(actual);
+    }
+    if (found && !StrCmp(file,found) && FileFind(file)) {
       if (EdLinkCvt(path,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
           expected && !StrCmp(file,expected) && line==want)
         res=1;
@@ -93,7 +108,7 @@ U0 DocIndexProbe()
     // A writable drive can change the archive between calls. Sample
     // the table there and always check native definitions and labels.
     if (!writable || !(total&127) || !StrNCmp(p,"DD_",3) || !StrNCmp(p,"ST_",3) ||
-        !StrNCmp(p,"INS_REG_",8) ||
+        !StrNCmp(p,"INS_REG_",8) || !StrCmp(p,"Tmp") ||
         sym && sym->type&HTT_EXPORT_SYS_SYM && StrMatch(".asm,",tab)) {
       checked++;
       switch (IndexDestination(p,tab,sym)) {
