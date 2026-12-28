@@ -7513,6 +7513,14 @@ HolyC adapter. The next address identifies the public print function
 and the one after that identifies its caller. A direct call to
 `StrPrintJoin` has no intervening print function.
 
+In `Compiler/CMisc.HC`, `StreamPrint` frees the string returned by
+`StrPrintJoin`. The HolyC adapter passes that allocation to
+`StreamPrintBuf`. The C++ calls from `StreamDir` and
+`Adam/DolDoc/DocFile.HC::StreamDoc` pass a format and arguments to
+`StreamPrintCpp` instead. Both use the declaration in
+`Compiler/CompilerB.UHPP` so a literal such as `"%s"` never goes
+to `Free`.
+
 Existing list index arrays
 still point to the original list strings, and `HashDel` still leaves
 their `sub_idx` allocation alone, following the pinned implementation.

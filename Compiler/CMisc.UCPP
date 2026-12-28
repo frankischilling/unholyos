@@ -136,7 +136,7 @@ extern "C" char *CmdLinePmt()
   return res;
 }
 
-extern "C" void StreamPrintCpp(char *text,const uintptr_t *frame)
+extern "C" void StreamPrintBuf(char *text,const uintptr_t *frame)
 {
   auto *task=CurrentTask();
   auto *cc=task->last_cc;
@@ -155,6 +155,12 @@ extern "C" void StreamPrintCpp(char *text,const uintptr_t *frame)
   Free(text);
 }
 
+extern "C" void StreamPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                               const uintptr_t *frame)
+{
+  StreamPrintBuf(StrPrintJoin(nullptr,fmt,argc,argv),frame);
+}
+
 extern "C" void StreamDirCpp()
 {
   auto *task = CurrentTask();
@@ -165,7 +171,7 @@ extern "C" void StreamDirCpp()
   if (file && file->full_name) {
     if (auto *dirname = DirFileGuestCpp(file->full_name, nullptr, nullptr)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(dirname);
-      StreamPrintCpp(StrPrintJoin(nullptr,"\"%s\"",1,&arg),nullptr);
+      StreamPrintCpp("\"%s\"",1,&arg,nullptr);
       Free(dirname);
     }
   }

@@ -3,7 +3,7 @@
 BITS 64
 SECTION .text
 GLOBAL StreamPrintHC,StreamDirHC
-EXTERN StreamPrintCpp,StreamDirCpp
+EXTERN StreamPrintBuf,StreamDirCpp
 EXTERN StrPrintJoinHC
 GLOBAL OptionHC,GetOptionHC
 EXTERN OptionCpp,GetOptionCpp
@@ -27,7 +27,7 @@ HOLYC_CPP _LAST_FUN,LastFunCpp,2
 HOLYC_CPP PassTraceHC,PassTraceCpp,1
 HOLYC_CPP TraceHC,TraceCpp,1
 HOLYC_CPP EchoHC,EchoCpp,1
-HOLYC_PRINT StreamPrintHC,StreamPrintCpp,1,HC_JOIN
+HOLYC_PRINT StreamPrintHC,StreamPrintBuf,1,HC_JOIN
 HOLYC_CPP StreamDirHC,StreamDirCpp,0
 
 ; _LAST_FUN in CMisc.HC, with SysV arguments for RunFile and RunFile2.

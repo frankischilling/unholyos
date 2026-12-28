@@ -1197,8 +1197,9 @@ inline void CCharacterGraphicsTest::RunTourHelp()
       std::this_thread::sleep_for(1575ms);
       continue;
     }
-    // Send the held chord together. ACTask can otherwise start a full
-    // Ctrl-only report between two monitor requests.
+    // Wait for ACTask to finish the previous 256-key report. The tour
+    // can advance to the next prompt while that report is still open.
+    wait_text("AutoComplete is in StandBy",900);
     const bool shift=i==5;
     KeyboardEvents(vm,KeyboardEvent("ctrl",true)+","+KeyboardEvent("alt",true)+
                       (shift?","+KeyboardEvent("shift",true):""));
@@ -1233,8 +1234,6 @@ inline void CCharacterGraphicsTest::RunTourHelp()
     }
     KeyboardEvents(vm,(shift?KeyboardEvent("shift",false)+",":"")+
                       KeyboardEvent("alt",false)+","+KeyboardEvent("ctrl",false));
-    if (i == 4)
-      wait_text("AutoComplete is in StandBy");
   }
   wait_text("TempleOS Tours");
   snapshot("first-tour-complete");

@@ -7695,7 +7695,11 @@ Stream context 3FFFFFFFFFF DONE
 Print frames 88 88 88 DONE
 ```
 
-The VMware run also checks `Startup stream jobs 6 DONE`.
+The VMware run also checks `Startup stream jobs 6 DONE` and
+`StreamDoc 42 1 DONE`. [StreamDocProbe.HC](../Linux/Fixtures/StreamDocProbe.HC)
+injects a function with tabs, newlines and a color change through
+`StreamDoc`. The function returns 42. The caller can still release the
+document lock it took before the call.
 
 ```sh
 make test-doc-tree

@@ -339,10 +339,13 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     Check(count-last==(reference?1U:3U),"Unexpected file mask count difference");
     key("spc");
   } else if (chapter==9) {
-    wait_text("to find.");
-    // TourPut can cover the border. Check DocEd's title at its source
-    // and wait for the book itself before sending Ctrl-F.
-    wait_text("The Project Gutenberg Etext of The King James Bible");
+    // The book and TourPut are drawn by different tasks. Wait for both
+    // to finish opening before checking DocEd's title and sending Ctrl-F.
+    wait([&](const Cells &cells) {
+      const auto view=visible(cells);
+      return view.find("to find.")!=view.npos &&
+             view.find("The Project Gutenberg Etext of The King James Bible")!=view.npos;
+    },"Tour9 did not display its Find prompt over the Bible",900);
     const auto title=std::bit_cast<std::array<char,48>>(ReadPhysical<6>(vm,progress[0]));
     Check(std::string_view(title.data(),title.size()).find("Bible.TXT")!=std::string_view::npos &&
           ReadPhysical<1>(vm,progress[1],'b')[0]==TTS_ED_FILENAME &&
