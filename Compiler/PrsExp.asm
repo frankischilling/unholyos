@@ -43,6 +43,10 @@ GLOBAL PrsUnaryModifierHC
 EXTERN PrsUnaryModifierCpp
 HOLYC_COMMAND PrsUnaryModifierHC,PrsUnaryModifierCpp,5
 
+GLOBAL LexExpressionCallHC
+EXTERN LexExpressionCallCpp
+HOLYC_CPP LexExpressionCallHC,LexExpressionCallCpp,2
+
 HOLYC_COMMAND LexExpression2BinHC,LexExpression2BinCpp,2
 HOLYC_COMMAND IsLexExpression2BinHC,IsLexExpression2BinCpp,2
 HOLYC_COMMAND LexExpressionHC,LexExpressionCpp,1,0,1

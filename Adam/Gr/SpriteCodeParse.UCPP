@@ -7,19 +7,20 @@
 #include <bit>
 
 extern "C" void Code2SpriteHC(),Code2SpriteElemHC();
-extern "C" void LexHC(),LexD2I32HC(),LexD3I32HC();
+extern "C" void Code2SpritePartHC(),LexD2I32HC(),LexD3I32HC();
 
 struct CCode2Sprite
 {
   CCmpCtrl &cc;
   int64_t element;
-  const CCmpCaller caller,elem;
+  const CStmtCaller caller;
+  CStmtCaller elem;
   CLexBuffer output, data, tris, color;
   char *text = nullptr;
 
-  CCode2Sprite(CCmpCtrl &cc,const CCmpCaller &from,int64_t element=-1)
+  CCode2Sprite(CCmpCtrl &cc,const CStmtCaller &from,int64_t element=-1)
       : cc(cc),element(element),caller(from),
-        elem(element==-1 ? CCmpCaller{Code2SpriteElemHC,&caller} : from)
+        elem(element==-1 ? CStmtCaller{Code2SpriteElemHC,&caller} : from)
   {
   }
 };
@@ -44,8 +45,8 @@ static void SpriteCodePut(CLexBuffer &buffer, uint8_t ch)
 static uint64_t SpriteCodeExpression(CCode2Sprite &source,bool floating)
 {
   if (floating)
-    return LexExpressionF64Linked(source.cc,{LexExpressionF64HC,&source.elem});
-  return LexExpressionI64Linked(source.cc,{LexExpressionI64HC,&source.elem});
+    return source.elem.Parse(source.cc,LexExpressionF64HC,LexExpressionF64Linked);
+  return source.elem.Parse(source.cc,LexExpressionI64HC,LexExpressionI64Linked);
 }
 
 static int32_t SpriteCodeI32(CCode2Sprite &source)
@@ -64,10 +65,10 @@ static CD3I32 SpriteCodePoint(CCode2Sprite &source,bool depth=false)
 {
   CD3I32 point;
   if (depth) {
-    LexD3I32Linked(source.cc,&point,{LexD3I32HC,&source.elem});
+    source.elem.Parse(source.cc,LexD3I32HC,LexD3I32Linked,&point);
   } else {
     CD2I32 p;
-    LexD2I32Linked(source.cc,&p,{LexD2I32HC,&source.elem});
+    source.elem.Parse(source.cc,LexD2I32HC,LexD2I32Linked,&p);
     point={p.x,p.y,0};
   }
   return point;
@@ -84,7 +85,7 @@ static int32_t SpriteCodePoints(CCode2Sprite &source, bool depth)
     SpriteCodeAppend(source.data, &point, depth ? sizeof(point) : offsetof(CD3I32, z));
     ++count;
     if (cc.token == ',')
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
   }
   return count;
 }
@@ -102,7 +103,7 @@ static uint32_t SpriteCodeColor(CCode2Sprite &source, int64_t marker)
   SpriteCodePut(text, 0);
   auto color = Str2ColorU32Cpp(text.Data());
   text.Clear();
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   return color;
 }
 
@@ -133,7 +134,7 @@ static void SpriteCodePolyPt(CCode2Sprite &source, CSprite &g)
   if (pending)
     SpriteCodePut(source.data, bits);
   cc.flags |= CCF_USE_LAST_U16;
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
 }
 
 static void SpriteCodeBitmap(CCode2Sprite &source, CSprite &g)
@@ -141,7 +142,7 @@ static void SpriteCodeBitmap(CCode2Sprite &source, CSprite &g)
   auto &cc = source.cc;
   auto p = SpriteCodePoint(source);
   SpriteCodeNeed(source, ':', "Expecting ':' at ");
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   auto size = SpriteCodePoint(source);
   SpriteCodeNeed(source, ',', "Expecting ',' at ");
   const bool pack = source.element == -1;
@@ -168,7 +169,7 @@ static void SpriteCodeBitmap(CCode2Sprite &source, CSprite &g)
       SpriteCodePut(source.data, 0);
   }
   cc.flags |= CCF_USE_LAST_U16;
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   // Code2SpriteElem returns all supplied pixels. Only the packed stream
   // needs the full declared extent for SpriteQue2Sprite's copy.
   if (pack && source.data.Size() != extent)
@@ -180,16 +181,16 @@ static void SpriteCodeMesh(CCode2Sprite &source, CSprite &g)
   auto &cc = source.cc;
   bool shiftable = SpriteCodeExpression(source, false);
   SpriteCodeNeed(source, ',', "Expecting ',' at ");
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   CD3I32 origin{};
   if (shiftable) {
     origin = SpriteCodePoint(source, true);
     SpriteCodeNeed(source, ':', "Expecting ':' at ");
-    LexLinked(cc,{LexHC,&source.elem});
+    source.elem.Lex(cc);
   }
   auto vertices = SpriteCodePoints(source, true);
   SpriteCodeNeed(source, ':', "Expecting ':' at ");
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   int32_t triangles = 0;
   CLexBuffer &mesh = source.tris;
   while (cc.token == '(') {
@@ -198,15 +199,15 @@ static void SpriteCodeMesh(CCode2Sprite &source, CSprite &g)
     CMeshTri tri{int32_t(SpriteCodeColor(source, ',')),{}};
     for (int i = 0; i < 3; ++i) {
       SpriteCodeNeed(source, ',', "Expecting ',' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       tri.nums[i] = SpriteCodeI32(source);
     }
     SpriteCodeNeed(source, ')', "Expecting ')' at ");
-    LexLinked(cc,{LexHC,&source.elem});
+    source.elem.Lex(cc);
     SpriteCodeAppend(mesh, &tri, sizeof(tri));
     ++triangles;
     if (cc.token == ',')
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
   }
   if (shiftable)
     g.pmu = {SPT_SHIFTABLE_MESH,origin.x,origin.y,origin.z,vertices,triangles};
@@ -231,7 +232,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       size = sizeof(g.c);
     }
   } else {
-    LexLinked(cc,{LexHC,&source.elem});
+    source.elem.Lex(cc);
     switch (type) {
     case SPT_TRANSFORM_ON:
     case SPT_TRANSFORM_OFF:
@@ -243,7 +244,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
     case SPT_PLANAR_SYMMETRY: {
       auto p = SpriteCodePoint(source);
       SpriteCodeNeed(source, ',', "Expecting ',' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       auto q = SpriteCodePoint(source);
       g.pp = {{type,p.x,p.y},q.x,q.y};
       size = sizeof(g.pp);
@@ -253,11 +254,11 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
     case SPT_ROTATED_RECT: {
       auto p = SpriteCodePoint(source);
       SpriteCodeNeed(source, ':', "Expecting ':' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       auto q = SpriteCodePoint(source);
       int32_t x2 = uint32_t(p.x) + q.x, y2 = uint32_t(p.y) + q.y;
       if (cc.token == ',') {
-        LexLinked(cc,{LexHC,&source.elem});
+        source.elem.Lex(cc);
         g.ppa = {{{SPT_ROTATED_RECT,p.x,p.y},x2,y2},0};
         SpriteCodeAngle(source, reinterpret_cast<uint8_t *>(&g) +
                               offsetof(CSprite, ppa) + offsetof(CSpritePtPtAng, angle));
@@ -276,7 +277,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       if (type == SPT_FLOOD_FILL || type == SPT_FLOOD_FILL_NOT) {
         type = SPT_FLOOD_FILL;
         if (cc.token == ',') {
-          LexLinked(cc,{LexHC,&source.elem});
+          source.elem.Lex(cc);
           if (SpriteCodeExpression(source, false))
             type = SPT_FLOOD_FILL_NOT;
         }
@@ -292,7 +293,7 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
     case SPT_CIRCLE: {
       auto p = SpriteCodePoint(source);
       SpriteCodeNeed(source, ':', "Expecting ':' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       g.pr = {{type,p.x,p.y},SpriteCodeI32(source)};
       size = sizeof(g.pr);
       break;
@@ -303,14 +304,14 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
       if (type == SPT_POLYGON) {
         sides = SpriteCodeI32(source);
         SpriteCodeNeed(source, ',', "Expecting ',' at ");
-        LexLinked(cc,{LexHC,&source.elem});
+        source.elem.Lex(cc);
       }
       auto p = SpriteCodePoint(source);
       SpriteCodeNeed(source, ':', "Expecting ':' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       auto q = SpriteCodePoint(source);
       SpriteCodeNeed(source, ',', "Expecting ',' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       if (type == SPT_POLYGON) {
         g.pwhas = {{{{type,p.x,p.y},q.x,q.y},0},sides};
         size = sizeof(g.pwhas);
@@ -327,9 +328,9 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
     case SPT_TEXT_DIAMOND: {
       auto p = SpriteCodePoint(source);
       SpriteCodeNeed(source, ',', "Expecting ',' at ");
-      LexLinked(cc,{LexHC,&source.elem});
+      source.elem.Lex(cc);
       SpriteCodeNeed(source, TK_STR, "Expecting string at ");
-      source.text = LexExtStrCpp(cc);
+      source.text = LexExtStr(cc,source.elem.frame);
       if (!source.text)
         source.elem.Except(cc,"Expecting string at ");
       size_t len = 0;
@@ -380,11 +381,30 @@ static void Code2SpriteElem(CCode2Sprite &source, uint8_t type)
     }
   }
   SpriteCodeNeed(source, '}', "Expecting '}' at ");
-  LexLinked(cc,{LexHC,&source.elem});
+  source.elem.Lex(cc);
   SpriteCodeNeed(source, ';', "Expecting ';' at ");
   SpriteCodeAppend(source.output, &g.type, size);
   SpriteCodeAppend(source.output, source.data.Data(), source.data.Size());
   SpriteCodeAppend(source.output, source.tris.Data(), source.tris.Size());
+}
+
+// Keep the public (cc,type) stack layout while appending directly to the
+// document's packed stream. Only Code2Sprite owns this extended control.
+struct CCode2SpriteDoc : CCmpCtrl
+{
+  CCode2Sprite source;
+
+  CCode2SpriteDoc(const CStmtCaller &caller) : source(*this,caller) {}
+};
+
+extern "C" void Code2SpritePartCpp(CCmpCtrl &cc,int64_t type,CExeFrame frame)
+{
+  auto &source=static_cast<CCode2SpriteDoc &>(cc).source;
+  // The C++ helper can tail-call the parser. Keep its diagnostic parent
+  // in the document and use the live HolyC frame for nested calls.
+  source.elem.frame=frame;
+  Code2SpriteElem(source,type);
+  source.elem.frame={};
 }
 
 extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
@@ -401,7 +421,7 @@ extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
   auto *symbols = cc.htc.hash_table_lst;
   do {
     cc.htc.hash_table_lst = nullptr;
-    auto token = LexLinked(cc,{LexHC,&source->caller});
+    auto token = source->caller.Lex(cc);
     if (token == TK_EOF)
       break;
     auto *elem = token == TK_IDENT
@@ -410,8 +430,13 @@ extern "C" void Code2SpriteBodyCpp(CCode2Sprite *source)
     if (!elem)
       source->caller.Except(cc,"Expecting sprite element type name at ");
     cc.htc.hash_table_lst = symbols;
-    if (LexLinked(cc,{LexHC,&source->caller}) == '{')
-      Code2SpriteElem(*source, reinterpret_cast<CHashGeneric *>(elem)->user_data0);
+    if (source->caller.Lex(cc)=='{') {
+      const auto type=reinterpret_cast<CHashGeneric *>(elem)->user_data0;
+      if (source->caller.frame.execute)
+        source->caller.frame.Call(cc,Code2SpritePartHC,type);
+      else
+        Code2SpriteElem(*source,type);
+    }
   } while (cc.token);
 }
 
@@ -426,13 +451,13 @@ static bool SpriteParse(CCode2Sprite &source)
   return okay;
 }
 
-extern "C" CSprite *Code2SpriteElemCpp(CCmpCtrl *cc, int64_t type)
+extern "C" CSprite *Code2SpriteElemCpp(CCmpCtrl *cc,int64_t type,CExeFrame frame)
 {
   if (!cc || type <= SPT_END || type >= SPT_TYPES_NUM)
     RaiseHolyC(COMPILER_ERROR);
   bool parsed;
   {
-    CCode2Sprite source(*cc,CCmpCaller::Adapter(__builtin_frame_address(0)),type);
+    CCode2Sprite source(*cc,{__builtin_frame_address(0),frame},type);
     parsed=SpriteParse(source);
     if (parsed)
       if (auto *record=source.output.TakeString())
@@ -445,16 +470,16 @@ extern "C" CSprite *Code2SpriteElemCpp(CCmpCtrl *cc, int64_t type)
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
 
-static uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CCmpCaller &caller)
+static uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CStmtCaller &caller)
 {
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !gr.sprite_hash) {
     if (size)
       *size = 0;
     return nullptr;
   }
-  CCmpCtrl cc;
+  CCode2SpriteDoc cc(caller);
+  auto &source=cc.source;
   CLexFile file;
-  CCode2Sprite source(cc,caller);
   auto *task = CurrentTask();
   LexSourceInit(cc, file, nullptr, CCF_DONT_FREE_BUF, nullptr,
                 task->hash_table);
@@ -494,10 +519,10 @@ static uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CCmpCaller &caller)
 
 uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CDiagnosticCaller &editor)
 {
-  return Code2Sprite(doc,size,CCmpCaller{Code2SpriteHC,&editor});
+  return Code2Sprite(doc,size,CStmtCaller{Code2SpriteHC,&editor});
 }
 
-extern "C" uint8_t *Code2SpriteCpp(CDoc *doc,int64_t *size)
+extern "C" uint8_t *Code2SpriteCpp(CDoc *doc,int64_t *size,CExeFrame frame)
 {
-  return Code2Sprite(doc,size,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return Code2Sprite(doc,size,{__builtin_frame_address(0),frame});
 }

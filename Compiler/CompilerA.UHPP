@@ -158,13 +158,13 @@ int64_t Lex(CCmpState &state);
   return Lex(state);
 }
 int64_t PrsKeyWord(const CCmpCtrl &cc);
-char *LexExtStr(CCmpState &state,size_t &size,bool lex_next);
+char *LexExtStr(CCmpState &state,size_t &size,bool lex_next,CExeFrame frame={});
 char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next = true);
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message);
 extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc,CExeFrame frame={});
 extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc,CExeFrame frame={});
-extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point);
-extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point);
+extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point,CExeFrame frame={});
+extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point,CExeFrame frame={});
 bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags);
 enum : uint16_t
 {

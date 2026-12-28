@@ -69,11 +69,20 @@ void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame={});
 extern "C" void LexPushCpp(CCmpCtrl &cc);
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
-extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len=nullptr,uint8_t lex_next=true);
+extern "C" void LexExtStrHC();
+extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len,uint8_t lex_next,CExeFrame frame);
+
+inline char *LexExtStr(CCmpCtrl &cc,CExeFrame frame,int64_t *len=nullptr,bool lex_next=true)
+{
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Call(cc,LexExtStrHC,len,lex_next));
+  return LexExtStrCpp(cc,len,lex_next,{});
+}
+
 extern "C" void StreamPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                                const uintptr_t *frame);
-CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CCmpCaller &caller);
-CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CCmpCaller &caller);
+CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CStmtCaller &caller);
+CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CStmtCaller &caller);
 extern "C" void LexExpression2BinHC(),IsLexExpression2BinHC(),LexExpressionHC();
 extern "C" void LexExpressionI64HC(),LexExpressionF64HC();
 uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CStmtCaller &caller);
@@ -182,7 +191,7 @@ struct CStmtCaller : CCmpCaller
 
   int64_t Lex(CCmpCtrl &cc) const
   {
-    return frame.execute ? int64_t(frame.Call(cc,LexHC)) : LexCpp(cc);
+    return frame.execute ? int64_t(frame.Call(cc,LexHC)) : LexLinked(cc,{LexHC,this});
   }
 
   void Stmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags=CMPF_PRS_SEMICOLON,

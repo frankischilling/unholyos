@@ -7,11 +7,12 @@ constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 extern "C" CTask *MenuTask();
 void MenuForgetTask(CTask *task);
 bool MenuKeyStart();
-extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task);
-struct CCmpCaller;
+extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task,
+                               CExeFrame frame={});
+struct CStmtCaller;
 struct CMenuParse
 {
-  const CCmpCaller &caller;
+  const CStmtCaller &caller;
   void (*sub)();
   bool single;
 };

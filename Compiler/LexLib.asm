@@ -19,7 +19,10 @@ HOLYC_CPP LexBackupLastCharHC,LexBackupLastChar,1
 HOLYC_CPP LexPushHC,LexPushCpp,1
 HOLYC_CPP LexPopRestoreHC,LexPopRestoreCpp,1
 HOLYC_CPP LexPopNoRestoreHC,LexPopNoRestoreCpp,1
-HOLYC_CPP LexExtStrHC,LexExtStrCpp,3
+GLOBAL LexExtStrNextHC
+EXTERN LexExtStrNextCpp
+HOLYC_CPP LexExtStrNextHC,LexExtStrNextCpp,2
+HOLYC_COMMAND LexExtStrHC,LexExtStrCpp,3
 HOLYC_CPP MemberMetaDataHC,MemberMetaDataCpp,2
 HOLYC_CPP MemberMetaFindHC,MemberMetaFindCpp,2
 HOLYC_CPP MemberFindHC,MemberFindCpp,2

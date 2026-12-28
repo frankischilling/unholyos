@@ -64,16 +64,43 @@ extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc)
   Free(tmpf);
 }
 
-static int64_t LexExtStrNext(CCmpState &state,bool lex_next)
+// Inside a plain buffer these tokens finish without entering a directive,
+// expanding a macro or reporting a token limit. Lex still consumes them.
+static bool LexSimpleToken(const CCmpCtrl &cc)
 {
-  auto &cc=state.cc;
-  if (lex_next || LexGetChar(cc)=='\\')
-    return Lex(state);
-  cc.flags|=CCF_USE_LAST_U16;
-  return TK_EOF;
+  auto *p=cc.cur_buf_ptr;
+  if (!p || (cc.opts&OPTF_ECHO))
+    return false;
+  int64_t ch=cc.flags&CCF_USE_LAST_U16 ? cc.last_U16 : *p++;
+  while (ch==' ' || ch=='\t')
+    ch=*p++;
+  return ch=='"' || ch==';' || ch==',' || ch==')' || ch==']' || ch=='}';
 }
 
-char *LexExtStr(CCmpState &state,size_t &size,bool lex_next)
+extern "C" void LexExtStrNextHC();
+extern "C" int64_t LexExtStrNextCpp(CCmpCtrl &cc,const CExeFrame &frame)
+{
+  return frame.Call(cc,LexHC);
+}
+
+static int64_t LexExtStrNext(CCmpState &state,bool lex_next,CExeFrame frame)
+{
+  auto &cc=state.cc;
+  if (!lex_next && LexGetChar(cc)!='\\') {
+    cc.flags|=CCF_USE_LAST_U16;
+    return TK_EOF;
+  }
+  if (!frame.execute || LexSimpleToken(cc))
+    return Lex(state);
+  // On a throw, release the partial string before continuing the unwind.
+  uint64_t token;
+  if (CallHolyC2Checked(uintptr_t(LexExtStrNextHC),uintptr_t(&cc),uintptr_t(&frame),&token))
+    return token;
+  state.jit_threw=true;
+  return TK_ERROR;
+}
+
+char *LexExtStr(CCmpState &state,size_t &size,bool lex_next,CExeFrame frame)
 {
   auto &cc=state.cc;
   auto *first = const_cast<char *>(cc.cur_str);
@@ -81,7 +108,7 @@ char *LexExtStr(CCmpState &state,size_t &size,bool lex_next)
   cc.cur_str = nullptr;
   if (cc.token != TK_STR)
     return first;
-  auto token=LexExtStrNext(state,lex_next);
+  auto token=LexExtStrNext(state,lex_next,frame);
   if (token == TK_ERROR) {
     Free(first);
     return nullptr;
@@ -89,8 +116,10 @@ char *LexExtStr(CCmpState &state,size_t &size,bool lex_next)
   if (token != TK_STR)
     return first;
 
+  // Reserve the exact joined size. A third literal grows the buffer as usual.
   CLexBuffer text;
-  bool copied = text.Append(first, size - 1);
+  bool copied=size && cc.cur_str_len>0 && uint64_t(cc.cur_str_len)<=SIZE_MAX-(size-1) &&
+              text.Reserve(size-1+cc.cur_str_len) && text.Append(first,size-1);
   Free(first);
   if (!copied)
     return nullptr;
@@ -99,7 +128,7 @@ char *LexExtStr(CCmpState &state,size_t &size,bool lex_next)
       return nullptr;
     Free(const_cast<char *>(cc.cur_str));
     cc.cur_str = nullptr;
-    if ((token=LexExtStrNext(state,lex_next)) == TK_ERROR)
+    if ((token=LexExtStrNext(state,lex_next,frame)) == TK_ERROR)
       return nullptr;
   }
   if (!text.Put(0))
@@ -114,13 +143,13 @@ char *LexExtStr(CCmpCtrl &cc,size_t &size,bool lex_next)
   return LexExtStr(state,size,lex_next);
 }
 
-extern "C" char *LexExtStrCpp(CCmpCtrl &cc, int64_t *len, uint8_t lex_next)
+extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len,uint8_t lex_next,CExeFrame frame)
 {
   CCmpState state{cc};
   state.linked_parser=true;
   const auto errors=cc.error_cnt;
   size_t size;
-  auto *text=LexExtStr(state,size,lex_next);
+  auto *text=LexExtStr(state,size,lex_next,frame);
   // Lex can fail while fetching the token after the last string.
   if (state.jit_threw || cc.error_cnt!=errors) {
     Free(text);

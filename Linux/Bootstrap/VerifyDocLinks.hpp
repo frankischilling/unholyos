@@ -219,7 +219,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     return std::string(path,std::string_view(path).find('\n'));
   };
   for (const std::string name:{
-           "PrsClass","PrsFunJoin","PrsNoWarn","PrsExpression","PrsSizeOf","PrsOffsetOf",
+           "LexD2I32","LexD3I32","PrsClass","PrsFunJoin","PrsNoWarn","PrsExpression","PrsSizeOf","PrsOffsetOf",
            "PrsFunCall","PrsUnaryTerm","PrsUnaryModifier","LexExpression2Bin","IsLexExpression2Bin",
            "LexExpression","LexExpressionI64","LexExpressionF64","PrsVarInit","PrsVarInit2",
            "PrsGlblInit","PrsStaticInit","PrsArrayDims","PrsType","PrsDotDotDot","PrsVarLst"}) {
@@ -228,6 +228,10 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(destination(name+"Cpp"),name+"Cpp(");
     check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
   }
+  for (const std::string name:{"LexExtStr","PrsDollarCmd","PrsDocFlags","PrsDocFlagSingle",
+                               "MenuNew","MenuNewSub","MenuFile","MenuPush","MenuFilePush",
+                               "Code2Sprite","Code2SpriteElem"})
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
   for (const char *name:{"ACDictGen","BootHDInsRecord","DVDEject","DitherColorDrawIt",
                          "EFIDim","EFIStretch","HDMicRead","ISightPreview","MacInfo",
                          "WebCamPreview","WebCamRead","WebCamStart","WebCamStop","WebCamWindow"})

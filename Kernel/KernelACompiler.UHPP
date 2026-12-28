@@ -122,13 +122,19 @@ struct CExeFrame
   uint64_t (*execute)(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
 
   template<class... T>
-  uint64_t Call(CCmpCtrl &cc,void (*entry)(),T... values) const
+  uint64_t Invoke(const void *first,void (*entry)(),T... values) const
   {
     if constexpr (sizeof...(T)) {
       const uint64_t args[]{uint64_t(values)...};
-      return execute(&cc,rbp,entry,sizeof...(T),args);
+      return execute(first,rbp,entry,sizeof...(T),args);
     } else
-      return execute(&cc,rbp,entry,0,nullptr);
+      return execute(first,rbp,entry,0,nullptr);
+  }
+
+  template<class... T>
+  uint64_t Call(CCmpCtrl &cc,void (*entry)(),T... values) const
+  {
+    return Invoke(&cc,entry,values...);
   }
 };
 static_assert(sizeof(CExeFrame)==16 && offsetof(CExeFrame,execute)==8);

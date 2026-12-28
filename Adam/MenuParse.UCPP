@@ -1,10 +1,8 @@
 #include "../Compiler/CompilerB.UHPP"
 #include "Menu.UHPP"
 
-extern "C" void LexHC();
-
 static void MenuNewSub(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
-                       const CMenuParse &parse,const CCmpCaller &caller)
+                       const CMenuParse &parse,const CStmtCaller &caller)
 {
   if (cc.token!=TK_IDENT)
     return;
@@ -15,34 +13,37 @@ static void MenuNewSub(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
   for (size_t i=0;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
     entry->name[i]=cc.cur_str[i];
 
-  if (LexLinked(cc,{LexHC,&caller})=='(') {
+  if (caller.Lex(cc)=='(') {
     entry->msg_code=MSG_KEY_DOWN_UP;
-    if (LexLinked(cc,{LexHC,&caller})!=',' && cc.token!=')')
-      entry->msg_code=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+    if (caller.Lex(cc)!=',' && cc.token!=')')
+      entry->msg_code=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
     if (cc.token==',')
-      LexLinked(cc,{LexHC,&caller});
+      caller.Lex(cc);
     if (cc.token!=',' && cc.token!=')')
-      entry->arg1=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+      entry->arg1=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
     if (cc.token==',')
-      LexLinked(cc,{LexHC,&caller});
+      caller.Lex(cc);
     if (cc.token!=',' && cc.token!=')')
-      entry->arg2=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+      entry->arg2=caller.Parse(cc,LexExpressionI64HC,LexExpressionI64Linked);
     if (cc.token!=')')
       caller.Except(cc,"Missing ')' at ");
-    if (LexLinked(cc,{LexHC,&caller})!=';')
+    if (caller.Lex(cc)!=';')
       caller.Except(cc,"Missing ';' at");
-    LexLinked(cc,{LexHC,&caller});
+    caller.Lex(cc);
   } else if (cc.token=='{') {
-    LexLinked(cc,{LexHC,&caller});
+    caller.Lex(cc);
     entry->dir=true;
     auto **sub=&entry->sub;
     while (cc.token==TK_IDENT) {
-      MenuNewSub(cc,task,sub,parse,{parse.sub,&caller});
+      if (caller.frame.execute)
+        *sub=reinterpret_cast<CMenuEntry *>(caller.frame.Call(cc,parse.sub,task));
+      else
+        MenuNewSub(cc,task,sub,parse,{parse.sub,&caller});
       sub=&(*sub)->next;
     }
     if (cc.token!='}')
       caller.Except(cc,"Missing '}' at ");
-    LexLinked(cc,{LexHC,&caller});
+    caller.Lex(cc);
   } else
     caller.Except(cc,"Expecting '{' at ");
 }
@@ -55,9 +56,12 @@ extern "C" void MenuParseBodyCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
     MenuNewSub(cc,task,link,parse,caller);
     return;
   }
-  LexLinked(cc,{LexHC,&caller});
+  caller.Lex(cc);
   while (cc.token==TK_IDENT) {
-    MenuNewSub(cc,task,link,parse,{parse.sub,&caller});
+    if (caller.frame.execute)
+      *link=reinterpret_cast<CMenuEntry *>(caller.frame.Call(cc,parse.sub,task));
+    else
+      MenuNewSub(cc,task,link,parse,{parse.sub,&caller});
     link=&(*link)->next;
   }
 }
