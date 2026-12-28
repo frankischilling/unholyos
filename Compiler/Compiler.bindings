@@ -1313,7 +1313,6 @@ import data SYS_RAM_REBOOT_END SYS_RAM_REBOOT_END
 import data adam_task adam_task
 import data blkdev blkdev
 import data SYS_PROGRESSES sys_progresses
-import data blkdev_text_attr blkdev_text_attr
 import data char_bmp_alpha char_bmp_alpha
 import data char_bmp_alpha_numeric char_bmp_alpha_numeric
 import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
@@ -1350,7 +1349,6 @@ import data MEM_HEAP_BASE MEM_HEAP_BASE
 import data MEM_HEAP_LIMIT MEM_HEAP_LIMIT
 import data MEM_PHYSICAL_SPACE MEM_PHYSICAL_SPACE
 import data MEM_MAPPED_SPACE MEM_MAPPED_SPACE
-import data drv_text_attr drv_text_attr
 import data god god
 import data gr gr
 import data gr_point_offsets gr_point_offsets

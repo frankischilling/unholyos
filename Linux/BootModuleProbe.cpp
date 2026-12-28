@@ -74,9 +74,8 @@ static bool BootRecordSource(const CDrv &dvd,CTask &task,const char *source)
     while (auto *h=*link) {
       if (h->type&HTT_FUN) {
         auto *f=reinterpret_cast<CHashFun *>(h);
-        auto *e=reinterpret_cast<CHashExport *>(
-            HashFind(h->str,task.hash_table,HTT_EXPORT_SYS_SYM));
-        if (e && e->val==reinterpret_cast<uintptr_t>(f->exe_addr) && f!=task.last_fun) {
+        auto addr=HashFunAddr(HashFind(h->str,task.hash_table,HTT_FUN|HTT_EXPORT_SYS_SYM));
+        if (addr && addr==reinterpret_cast<uintptr_t>(f->exe_addr) && f!=task.last_fun) {
           link=&h->next;
           continue;
         }
@@ -493,9 +492,7 @@ void BootNativeImportReport(const CDrv &dv, CTask &task)
   BootFileProgramReport(dv, "/MemoryLabelProbe.HC");
   BootFileProgramReport(dv, "/APEntryProbe.HC");
   auto address = [&](const char *name) {
-    auto *entry = reinterpret_cast<CHashExport *>(
-        HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));
-    return entry ? entry->val : 0;
+    return HashFunAddr(HashFind(name,task.hash_table,HTT_FUN|HTT_EXPORT_SYS_SYM));
   };
   const auto public_put = address("PutS");
   const auto native_put = address("__unholyos_sysv.PutS");

@@ -44,9 +44,10 @@ THIN_PLOT_BENCH=1 taskset -c 14 /tmp/w3-1936-base-gcc/Linux/TestBoot --horizonta
   qemu-system-x86_64 /tmp/w3-1936-baseline-gcc.iso /tmp/w3-1936-baseline-gcc-reverse
 ```
 
-`ThinPlotBench.HC` explicitly selects the native export on UnholyOS
-and uses the public HolyC function on stock. The driver checks that
-selection, return counts, and reference raster hashes. The fixture
+`ThinPlotBench.HC` uses [KernelImageEntry.HC](../Linux/Fixtures/KernelImageEntry.HC)
+to find the original `GrPlot3` entry in the kernel patch table. Stock
+TempleOS uses the public HolyC function. The driver checks that
+selection, return counts and reference raster hashes. The fixture
 runs a warm-up and five timed samples of 65,536 calls per mode with
 mixed EQU, MONO and XOR. The third mode uses depth and checkerboard
 dithering. It also checks clipping, final Z, extent recording without

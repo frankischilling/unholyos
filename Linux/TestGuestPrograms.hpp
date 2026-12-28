@@ -827,10 +827,13 @@ inline void CCharacterGraphicsTest::RunPrograms()
     return;
   }
   if (desktop == CDesktopTest::SpriteCurves) {
-    if (reference)
-      upload(fs::absolute("Linux/Fixtures/SpriteCurvesProbe.HC"), true);
-    else
+    if (reference) {
+      upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true);
+      upload(fs::absolute("Linux/Fixtures/SpriteCurvesProbe.HC"),true);
+    } else {
+      cmd(R"hc(ExeFile2("::/Linux/KernelImageEntry.HC");0;)hc");
       cmd(R"hc(ExeFile2("::/SpriteCurvesProbe.HC");0;)hc");
+    }
     const auto result = visible(wait_text("CURVES "));
     Check(result.find("CURVES 1FF 9 5120") != std::string::npos,
           ("Sprite curve layout or state differs from TempleOS\n" + result)

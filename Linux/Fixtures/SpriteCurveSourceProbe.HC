@@ -1,10 +1,9 @@
-// Sprite3 now points to the same adapter as the system export.
+// The public Sprite3 entry must agree with the kernel patch table.
 // Compare the adapter with the body Adam compiled from Terry A. Davis's
 // GrSpritePlot.HC, using the raster checks from SpriteCurvesProbe.HC.
 U0 SpriteCurveSourceProbe()
 {
   CHashFun *fun=HashFind("Sprite3",adam_task->hash_table,HTT_FUN);
-  CHash *entry=HashFind("Sprite3",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   I64 source,checks=0,i;
   static I64 frames[11]={0,0,5,5,-1,-2,-2,6,7,8,8};
   static I64 x[11]={3,3,0,3,9,3,3,-16,3,35,-11};
@@ -13,7 +12,7 @@ U0 SpriteCurveSourceProbe()
   CDC *dc=DCNew(80,64);
   U8 *copy=MAlloc(80*64),list[96];
   CSpritePtStr *ps=list;
-  if (entry && HashVal(entry)==&Sprite3 && fun && fun->dbg_info &&
+  if (KernelImageEntry("Sprite3")==&Sprite3 && fun && fun->dbg_info &&
       (source=fun->dbg_info->body[0]) && source!=&Sprite3) {
     DCMat4x4Set(dc,dc->r);
     dc->x=5; dc->y=2;

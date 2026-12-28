@@ -3,6 +3,11 @@ U0 DateOffsetProbe()
   I64 res=0;
   CDate old_offset=local_time_offset,zero_date,cdt,before,after,utc;
   CDateStruct ds,back;
+  U0 (*read_clock)(CDateStruct *);
+  I64 (*decode)(U64);
+
+  read_clock=&NowDateTimeStruct;
+  decode=&Bcd2Bin;
 
   local_time_offset=0;
   MemSet(&ds,0,sizeof(ds));
@@ -73,11 +78,11 @@ U0 DateOffsetProbe()
       Str2Date("EM(12/1/23)")==Str2Date("11/29/24"))
     res|=512;
   before=Now;
-  NowDateTimeStruct(&back);
+  (*read_clock)(&back);
   after=Now;
   cdt=Struct2Date(&back);
-  if (Bcd2Bin(0x1234567890123456)==1234567890123456 &&
-      Bcd2Bin(0xA)==10 && !back.sec100 && !back.sec10000 &&
+  if ((*decode)(0x1234567890123456)==1234567890123456 &&
+      (*decode)(0xA)==10 && !back.sec100 && !back.sec10000 &&
       2000<=back.year<=2255 && back.day_of_week<=6 &&
       cdt>=before && cdt<=after)
     res|=1024;

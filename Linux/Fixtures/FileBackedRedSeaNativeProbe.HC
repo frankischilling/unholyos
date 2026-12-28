@@ -1,6 +1,5 @@
 // Native guards for persistent image ownership and bounded device I/O.
 _extern _MHEAP_CTRL CHeapCtrl *FileBackedOwner(U8 *addr);
-extern CTask *adam_task;
 
 U0 FileBackedMountChild(U8 *opaque)
 {

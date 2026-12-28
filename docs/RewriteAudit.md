@@ -89,17 +89,18 @@ conventions, behavior or the completeness of a function body.
 The [VMware symbol comparison](VMware.md#compare-live-symbols-after-makehome)
 reads both running systems after `MakeHome`. It compares 12,544 visible
 records, including callback signatures, declarations, 1,043 instruction
-forms and the source lines for 42 help files. The 2,352 additional
-records on the native DVD include the C++ and assembly exports. For
-540 native bodies the used register mask omits HolyC locals. Their
-clobber masks agree. The test checks live declarations separately from
-the build map and the execution tests.
+forms and the source lines for 42 help files. Both native builds had
+845 additional records, including 611 loader exports. Of those exports,
+593 connect the native modules to the kernel and compiler. For 540
+native bodies the used register mask omits HolyC locals. Their clobber
+masks agree. The test checks live declarations separately from the
+build map and the execution tests.
 
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. On Workstation it then calls
 `Ed(link,EDF_BAIL)` to load the requested document and find the line.
-Both native builds opened 5,580 links in 380 installed files. Of those,
-3,219 matched indexed definitions and 2,340 matched stock HolyC locations.
+Both native builds opened 5,594 links in 379 installed files. Of those,
+3,224 matched indexed definitions and 2,349 matched stock HolyC locations.
 The other 21 were declarations in the installed DVD and sound sources.
 The stock Home table lacks those names. Of 4,928 names on the stock DVD,
 four failed lookup and ten pointed to missing temporary documents.

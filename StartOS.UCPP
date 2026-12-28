@@ -1,7 +1,12 @@
 #include "Kernel/KernelB.UHPP"
 
-// Spawn links a child to its parent's table. StartOS replaces Adam's
-// table after the idle and Seth tasks have inherited the kernel symbols.
+#include "Adam/DolDoc/DolDoc.UHPP"
+#ifndef UNHOLYOS_BOOT_TESTS
+#include "Adam/Gr/GrGlbls.UHPP"
+#include "Compiler/CompilerA.UHPP"
+
+// Running an installed StartOS.HC creates a new table after the idle
+// and Seth tasks have inherited Adam's boot table.
 static void StartOSHashInit()
 {
   auto *table=adam_task->hash_table;
@@ -12,11 +17,6 @@ static void StartOSHashInit()
       cpu.seth_task->hash_table->next=table;
   }
 }
-
-#include "Adam/DolDoc/DolDoc.UHPP"
-#ifndef UNHOLYOS_BOOT_TESTS
-#include "Adam/Gr/GrGlbls.UHPP"
-#include "Compiler/CompilerA.UHPP"
 
 CExeResult StartOSFile()
 {
@@ -57,7 +57,7 @@ CExeResult StartOSFile()
 // state and run between Gr/MakeGr and ADefine, in Adam's current directory.
 static bool AdamServices()
 {
-  StartOSHashInit();
+  HashTablePurgeCpp(adam_task->hash_table);
   GrEnd();
   MusicSettingsRstCpp();
   if (!WinInit()) {

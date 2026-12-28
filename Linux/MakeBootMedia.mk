@@ -125,6 +125,9 @@ $(eval $(call probe_project,MousePortProbe,MsHardPktRead MsHardGetType MsHardRst
 $(eval $(call probe_project,KeyboardCommandProbe,KbdCmdSend KbdCmdRead KbdLEDsSet KbdMsCmdAck KbdCmdFlush,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
+$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO) $(SPRITE_CURVES_TEST_ISO): Linux/Fixtures/KernelImageEntry.HC
+$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO) $(SPRITE_CURVES_TEST_ISO): private COMPILER_ISO_ARGS += \
+	--file-at Linux/KernelImageEntry.HC Linux/Fixtures/KernelImageEntry.HC
 $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StringUtilitiesProbe,StrFind MStrUtil,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,WildMatchProbe,WildMatch,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))

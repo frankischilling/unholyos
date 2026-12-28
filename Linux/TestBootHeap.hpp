@@ -221,7 +221,29 @@ static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
   return pc;
 }
 
+// The fixed table holds both the loader's records and the declarations
+// published by StartOS. Account for every heap block in just one walk.
+static bool BootRecord(CMonitor &vm,const CBootSymbols &symbols,uint32_t type,uint64_t name)
+{
+  switch (type&HTG_TYPE_MASK) {
+  case 0:
+  case HTT_MODULE:
+  case HTT_IMPORT_SYS_SYM:
+    return true;
+  case HTT_EXPORT_SYS_SYM:
+    return symbols.kernel_names.contains(ReadGuestName(vm,name));
+  case HTT_DEFINE_STR: {
+    auto str=ReadGuestName(vm,name);
+    auto named=[&](const auto &list) {return list.name==str;};
+    return std::ranges::any_of(system_defines,named) || std::ranges::any_of(compiler_defines,named);
+  }
+  default:
+    return false;
+  }
+}
+
 static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
+                                    const CBootSymbols &symbols,
                                     std::string_view output,
                                     uint64_t owner, uint64_t &graphics, uint64_t &music,
                                     uint64_t &winmgr_slot, uint64_t &disk,
@@ -239,7 +261,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
       {"NORMAL_KEY_SCAN_DECODE_TABLE",3},{"SHIFT_KEY_SCAN_DECODE_TABLE",9},
       {"CTRL_KEY_SCAN_DECODE_TABLE",15},{"scan_code_map",157},{"num_lock_map",179}};
   std::set<std::string> keyboard_links;
-  bool kernel = false, hash_del = false, hash_src = false, put_str = false;
+  bool kernel=false;
   std::array<bool, std::size(system_defines)> system_seen{};
   std::set<uint64_t> define_callers;
   std::array<bool, std::size(compiler_defines)> compiler_seen{};
@@ -252,6 +274,10 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         Check(addr >= 16 && seen_entries.insert(addr).second, "Bad boot hash chain");
         auto entry = ReadPhysical<11>(vm, addr - 16);
         auto type = static_cast<uint32_t>(entry[4]);
+        if (desktop && !BootRecord(vm,symbols,type,entry[3])) {
+          addr=entry[2];
+          continue;
+        }
         bool module = type == 0x01004000;
         bool define = type == 4;
         bool imported=type==2 || type==0;
@@ -383,56 +409,48 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           ++map_count[!in_kernel];
         }
         kernel |= module && str == "/Kernel/Kernel";
-        hash_del |= !module && str == "HashDel";
-        hash_src |= !module && str == "HashSrcFileSet";
-        put_str |= !module && str == "PUT_STR";
-        if (type == 0x08000001 && str == "dbg") {
-          const auto fix=ReadPhysical<1>(vm,entry[10]+offsetof(CDbgGlbls,fix_file_line))[0];
-          if (fix) {
-            const auto link=ReadGuestName(vm,fix);
-            Check(link.starts_with("FL:") &&
-                      output.find("UnholyOS: Fix "+link+"\r\n")!=output.npos,
-                  "The debugger's Fix link differs from the failed source report");
-            used+=VerifyCompilerAllocation(vm,fix,owner,link.size()+1);
-          }
-          const auto crash = ReadPhysical<1>(
-              vm, entry[10] + offsetof(CDbgGlbls, mp_crash))[0];
-          used += VerifyCompilerAllocation(vm, crash, owner, sizeof(CMPCrash));
-          Check(ReadPhysical<5>(vm, crash) == std::array<uint64_t, 5>{},
-                "Secondary processor crash record was not clear at startup");
-          const auto cache = ReadPhysical<1>(
-              vm, entry[10] + offsetof(CDbgGlbls, fun_seg_cache))[0];
-          used += VerifyCompilerAllocation(
-              vm, cache, owner, FUN_SEG_CACHE_SIZE * sizeof(CFunSegCache));
-        }
-        if (type == 0x08000001 && str == "winmgr") {
-          const auto timing = ReadPhysical<1>(vm, entry[10] + offsetof(CWinMgrGlbls, t))[0];
-          if (desktop)
-            used += VerifyCompilerAllocation(vm, timing, owner, sizeof(CWinMgrTimingGlbls));
-          else
-            Check(!timing, "Window timing initialized before desktop startup");
-        }
-        if (type == 0x08000001 && str == "gr")
-          graphics = ReadPhysical<1>(vm, addr + 64)[0];
-        if (type == 0x08000001 && str == "music")
-          music = ReadPhysical<1>(vm, addr + 64)[0];
-        if (type == 0x08000001 && str == "sys_winmgr_task")
-          winmgr_slot = ReadPhysical<1>(vm, addr + 64)[0];
-        if (type == 0x08000001 && str == "keydev")
-          key_device = ReadPhysical<1>(vm, addr + 64)[0];
-        if (type == 0x08000001 && str == "god")
-          god = ReadPhysical<1>(vm, addr + 64)[0];
-        if (type == 0x08000001 && str == "blkdev") {
-          Check(!disk, "Duplicate boot block device symbol");
-          disk = ReadPhysical<1>(vm, addr + 64)[0];
-        }
         used += entry[1] + name[1];
         addr = entry[2];
       }
     }
   }
-  Check(kernel && hash_del && hash_src && put_str && graphics && winmgr_slot &&
-            disk && key_device && god && music,
+  {
+    const auto dbg=symbols.exports.at("dbg");
+    const auto fix=ReadPhysical<1>(vm,dbg+offsetof(CDbgGlbls,fix_file_line))[0];
+    if (fix) {
+      const auto link=ReadGuestName(vm,fix);
+      Check(link.starts_with("FL:") &&
+                output.find("UnholyOS: Fix "+link+"\r\n")!=output.npos,
+            "The debugger's Fix link differs from the failed source report");
+      used+=VerifyCompilerAllocation(vm,fix,owner,link.size()+1);
+    }
+    const auto crash = ReadPhysical<1>(
+        vm, dbg + offsetof(CDbgGlbls, mp_crash))[0];
+    used += VerifyCompilerAllocation(vm, crash, owner, sizeof(CMPCrash));
+    Check(ReadPhysical<5>(vm, crash) == std::array<uint64_t, 5>{},
+          "Secondary processor crash record was not clear at startup");
+    const auto cache = ReadPhysical<1>(
+        vm, dbg + offsetof(CDbgGlbls, fun_seg_cache))[0];
+    used += VerifyCompilerAllocation(
+        vm, cache, owner, FUN_SEG_CACHE_SIZE * sizeof(CFunSegCache));
+  }
+  {
+    const auto winmgr=symbols.exports.at("winmgr");
+    const auto timing = ReadPhysical<1>(vm, winmgr + offsetof(CWinMgrGlbls, t))[0];
+    if (desktop)
+      used += VerifyCompilerAllocation(vm, timing, owner, sizeof(CWinMgrTimingGlbls));
+    else
+      Check(!timing, "Window timing initialized before desktop startup");
+  }
+  graphics=symbols.exports.at("gr");
+  music=symbols.exports.at("music");
+  winmgr_slot=symbols.exports.at("sys_winmgr_task");
+  key_device=symbols.exports.at("keydev");
+  god=symbols.exports.at("god");
+  disk=symbols.exports.at("blkdev");
+  Check(kernel && symbols.exports.contains("HashDel") && symbols.exports.contains("HashSrcFileSet") &&
+            symbols.exports.contains("PUT_STR") && graphics && winmgr_slot && disk &&
+            key_device && god && music,
         "Missing boot symbols");
   Check(keyboard_links.size()==key_tables.size(),
         "Missing keyboard table links");
@@ -450,10 +468,19 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   std::cout << "Verified compiler definitions "
             << (compiler.init_started ? std::size(compiler_defines) : 0)
             << ", heap bytes " << compiler_define_used << '\n';
-  Check(data_links.size()==native_maps.labels.size() &&
-            (!link_drive || link_drive==char(ReadPhysical<1>(
-                vm,disk+offsetof(CBlkDevGlbls,boot_drv_let))[0])),
-        "Missing data links or wrong boot drive");
+  for (const auto &[name,path]:native_maps.labels)
+    if (!data_links.contains(name)) {
+      const auto it=symbols.source_links.find(name);
+      Check(it!=symbols.source_links.end() && it->second,
+            ("Missing published data link for "+name).c_str());
+      const auto link=ReadGuestName(vm,it->second);
+      const auto expected=name=="sprite_elem_base_sizes" ? "Adam/Gr/SpriteNew.HC,6" : path;
+      Check(link.starts_with("FL:::/") ||
+                (link_drive && link==std::string("FL:")+link_drive+":/"+expected),
+            ("Invalid published data link for "+name+": "+link).c_str());
+    }
+  Check(!link_drive || link_drive==char(ReadPhysical<1>(
+            vm,disk+offsetof(CBlkDevGlbls,boot_drv_let))[0]),"Wrong data link drive");
   Check((map_count[0] != 0) == native_maps.present[0] &&
             (map_count[1] != 0) == native_maps.present[1],
         "Missing native source maps from boot media");
@@ -1177,17 +1204,15 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const auto kernel_table = ram_end - 0x248;
   std::array<uint64_t, 2> source_used{};
   if (desktop) {
-    const auto classes = ReadPhysical<1>(vm, adam_table)[0];
-    Check(adam_table != kernel_table && classes != kernel_table &&
-              classes != adam_table, "Missing Adam startup namespaces");
-    VerifyAdamClassRecords(vm, classes, adam_hc, expected_data_hc, code,
-                           pool ? data : code, kernel_table, symbols.exports.at("cmp"));
+    Check(adam_table==kernel_table,"Adam replaced the table inherited by the idle tasks");
+    VerifyAdamClassRecords(vm,adam_table,adam_hc,expected_data_hc,code,
+                           pool ? data : code,symbols.exports.at("cmp"));
     CAdamSourceAllocations graph(vm, dir, adam_hc, expected_data_hc,
                                  code, pool ? data : code);
     std::smatch retained;
     Check(std::regex_search(output, retained, std::regex(R"(retained code (0x[0-9a-f]+))")),
           "Missing retained Adam code list");
-    source_used = graph.Verify(adam_table, classes, kernel_table, graphics, music,
+    source_used = graph.Verify(adam_table,graphics,music,
                                std::stoull(retained[1].str(), nullptr, 16),compiler,symbols,maps,
                                media.heap_log,media.mem_rep,media.help_files);
   } else
@@ -1377,7 +1402,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   std::vector<CNativeSourceMap> maps;
   const CBootMaps no_maps;
   uint64_t symbol_used =
-      VerifyKernelSymbols(vm, top + 0x28, output, owner, graphics, music, winmgr_slot,
+      VerifyKernelSymbols(vm,top+0x28,symbols,output, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
                           symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp"),
                           desktop ? media.native_maps : no_maps,
@@ -1496,7 +1521,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   const auto adam_hash = ReadPhysical<1>(vm, adam + 0x3D0)[0];
   const auto dictionary = compiler.initialized ?
       ReadPhysical<1>(vm, symbols.exports.at("cmp"))[0] : 0;
-  Check((adam_hash != hash) == desktop &&
+  Check(adam_hash==hash &&
             ReadPhysical<4>(vm, hash) ==
                 std::array<uint64_t, 4>{dictionary, 1023, 0, top + 0x28},
         "Invalid Adam hash table");

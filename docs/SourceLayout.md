@@ -34,9 +34,10 @@ cursor when its soft break is removed. Inserting before the document
 sentinel skips the empty scan. The compiler reuses the typed functions
 when it reads the unchanged forward declarations in `Adam/AExts.HC`.
 
-After the graphics includes succeed, `MakeAdam` calls `AdamServices` in
-`StartOS.UCPP` while Adam still owns the current directory and hash table.
-The compiler module supplies the caller. The kernel owns the devices.
+After the graphics includes succeed, `MakeAdam` publishes the declarations
+in Adam's original table. It calls `AdamServices` in `StartOS.UCPP` with
+Adam still in `/Adam`. The compiler module supplies the caller. The kernel
+owns the devices.
 The callback finishes graphics and sound, sets up windows and God input,
 then calls `Adam/DolDoc/MakeDoc.UCPP`. As in `Adam/DolDoc/MakeDoc.HC`,
 the clipboard exists before the keyboard and output hooks go live.
@@ -10803,22 +10804,48 @@ the window manager callbacks, bitmap fallbacks and the edited menus.
 The test kernel reports the elapsed TSC ticks for `MakeAdam` on its
 serial log. This interval excludes the initial load of Compiler.BIN.
 
-Adam owns the JIT functions and typed symbols in its heaps. The shared compiler class
-table is chained above the kernel export table, preserving the raw
-exports needed by module relocations. The idle task and new child tasks
-inherit the published namespace. If an include is absent or compilation
-fails, the private tables and generated code are released and the
-startup gate prevents publication of the desktop. The graphics rollback
-restores the palette and releases the contexts before Adam frees their
-source tables.
+Adam owns the JIT functions and typed symbols. During startup the compiler
+builds two private tables for the includes and headers. If an include fails,
+Adam restores the palette and graphics contexts and frees both tables and
+the generated code. The desktop stays closed.
 
-All 27 files that `MakeAdam` and `MakeGr` load through `AdamSourceLoad`
-use the linked HolyC parser. The compiler installs typed native headers
-before `Adam/AExts.HC` and `Adam/Gr/GrExt.HC` run. `AdamExterns` removes
-forward declarations that would hide those definitions. A plain
-`extern` can also bind directly to a kernel export without setting
-`FF__EXTERN`. Rollback uses the compiled function's line table to
-distinguish its code from a borrowed address.
+`AdamPublish` joins the successful includes, header types and loader
+symbols in that order in each bucket. The original 1,024-bucket table
+stays at the same address for the idle and Seth tasks. Its next pointer
+leads to `cmp.asm_hash`, as in `Compiler/AsmInit.HC::AsmHashLoad`.
+
+[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+calls `HashTablePurge` after the headers. The native build defers that
+call until the last graphics include passes its checks so the original
+loader table survives a failed include. As in `Kernel/KHashB.HC`, each
+function or global displaces one older export of the same name.
+`MakeHome.UCPP` removes its temporary labels after binding the ten
+declarations and keeps the distinct assembly aliases. The original
+module patch records still describe the loader's relocation addresses.
+
+A compiler namespace created later can use the typed entry in Adam
+when the raw export has gone. A late call accepts an assembly label or
+the executable address of a bound function. `HashVal` itself still
+returns the declaration for an unresolved `extern`.
+
+All 27 files that `MakeAdam` and `MakeGr` read through `AdamSourceLoad`
+use the linked HolyC parser. The compiler installs typed headers before
+`Adam/AExts.HC`. `AdamExterns` removes forward declarations that would
+hide a bound definition. A plain `extern` in `GrExt.HC` can also bind
+directly to a kernel export. Once all the files compile, `AdamJoinHeaders`
+removes the older header or bound extern when a source definition
+has taken its place. Rollback uses the compiled function's line table
+to distinguish its code from a borrowed address.
+
+The Home task can still look up both definitions of `DrawIt` and
+`MakeAll`. Adam also keeps the two declarations of `winmgr` and the
+earlier values of `BOOT_DIR`, `KERNEL_BIN_C` and `MODULE_SIZE`.
+`UtilityCallers.HC` checks the repeated names in Adam's table and
+rejects a raw export that shadows a typed function or global.
+`Kernel/BlkDev/DskDrv.HC` defines `blkdev_text_attr` and `drv_text_attr`
+without publishing declarations in `KernelC.HH`. Both remain loader
+exports. The test reads the two arrays and checks `DrvTextAttrGet`
+against their entries for the current drive.
 
 `Adam/WinRegistry.UCPP` places the public definition of `winmgr` from
 `Adam/Win.HC` ahead of the private extern in `Adam/AExts.HC`. Both point
@@ -10871,9 +10898,15 @@ line table and calls `GrInit1Cpp` to register both sprite lists.
 An edited file runs its own top-level statements and retains its
 `GrInit1` entry. The startup test throws after creating both lists
 and checks that Adam removes the failed namespace.
-`Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
-guest namespace. `Gr/GrExt.HC` binds five forward declarations to native
-implementations. `Gr/GrBitMap.asm` adapts the four arguments to
+
+As in [MakeGr.HC](https://tinkeros.github.io/WbTempleOS/Adam/Gr/MakeGr.html),
+`Gr/Gr.HH` supplies the sprite and mesh classes before `Gr/GrExt.HC`
+declares its five functions. Adam reads the original definitions and
+the `sprite_elem_base_sizes` array in `SpriteNew.HC`. A compiler table
+built without these includes still needs the translated records from
+`Compiler/AdamRecords.UCPP` and `Compiler/RuntimeHeaders.UCPP`.
+
+`Gr/GrBitMap.asm` adapts the four arguments to
 `GrBitMap4ToBitMap8`, and `Gr/SpriteEd.asm` adapts the nine arguments to
 `SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC`
 declares `CGrGlbls` and publishes the graphics and text dimensions.
@@ -12604,17 +12637,25 @@ In debugger mode it searches each active CPU's task list, as in
 `HashFunSegFind` takes an unsigned bound from its caller. A bound of
 `U64_MAX` admits a wrapped offset from a label above the requested address.
 When offsets tie, the search uses the caller's lowercase flag and symbol
-type. The direct entry compares function entry addresses. Native lookup
-also checks the line table when a dispatch stub and its HolyC body start
-at different addresses.
+type. It takes the function's entry address for kernel and compiler PCs.
+For code on the guest heap it also checks the original HolyC body retained
+behind a native adapter. The scan prefetches a bucket four slots ahead and
+the next record in each chain. It still reads every record in order.
 
-The native loader publishes an extra export for each adapter. When that
-export and its HolyC function have the same name and entry address,
-`FunSegFind` keeps the function. Without this check, `%,p` printed `FF`
-where the original DVD printed `&FF`. `UtilityCallers.HC` checks `FF`,
-`SU`, `S2T`, `GR2MV` and `U` at entry and one byte later. It also reverses
-the order of a function and an export at an address on the task's code
-heap to check the original tie rules.
+After `HashTablePurge` the typed `FF` has no competing loader entry.
+`%,p` prints `&FF`. [UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC)
+checks `FF`, `SU`, `S2T`, `GR2MV` and `U` at entry and one byte later.
+It adds its own competing exports on the task's code heap and at `&FF`.
+The order and spelling of the two records decide the winner in both cases.
+
+Eight kernel labels have no function declaration in `KernelB.HH` or
+`KernelC.HH`. These are `Bcd2Bin`, `NowDateTimeStruct`, `CFileNameTo`,
+`DirEntryCompareClus`, `DirEntryCompareName`, `DirFilesFlatten`,
+`DirFilesSort` and `RedSeaValidate`. Each name opens the HolyC definition.
+The address opens its adapter in `Kernel/KUtils.asm`. The name with
+`Cpp` appended and the target of the adapter's call both lead to the
+native implementation. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
+checks all four destinations for each label.
 
 `StrPrintFunSeg` writes numeric addresses, exports and `SYS_IDLE_PT` into
 the caller's buffer. A function name still needs a temporary copy with

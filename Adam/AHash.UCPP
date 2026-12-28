@@ -2,6 +2,7 @@
 #include "ABlkDev/ADskB.UHPP"
 #include "DolDoc/DolDoc.UHPP"
 #include "../Kernel/KExts.UHPP"
+#include "../Kernel/KernelB.UHPP"
 
 extern "C" int64_t HashTypeNumCpp(const CHash *entry);
 extern "C" uint64_t HashValCpp(const CHash *entry);
@@ -392,6 +393,7 @@ static void MapFileLoad(const char *filename,CHashTable *table,const void *frame
   }
   if (!doc)
     return;
+  const bool native=base && (base==uintptr_t(SYS_KERNEL) || base==compiler_code_base);
   for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next) {
     if (entry->Type() != DOCT_LINK)
       continue;
@@ -408,7 +410,10 @@ static void MapFileLoad(const char *filename,CHashTable *table,const void *frame
     Free(st);
     if (!sym)
       continue;
-    if (tagged) {
+    // Keep an installed HolyC declaration for MN: even when its native
+    // instructions have a separate line table for AD:.
+    const bool declared=native && sym->src_link && !(sym->hash.type&HTT_EXPORT_SYS_SYM);
+    if (tagged && !declared) {
       Free(const_cast<char *>(sym->src_link));
       sym->src_link = link;
       doc_e->aux_str = nullptr;
@@ -419,6 +424,9 @@ static void MapFileLoad(const char *filename,CHashTable *table,const void *frame
           link[3] = *blkdev.home_dir;
       }
     }
+    if (declared && (sym->hash.type&HTT_FUN) &&
+        (reinterpret_cast<CHashFun *>(sym)->cls.flags&(FF__EXTERN|FF_INTERNAL)))
+      continue;
     auto *bin = entry->de_flags & DOCEF_HAS_BIN ? doc_e->bin_data : nullptr;
     if (!(sym->hash.type & (HTT_FUN | HTT_EXPORT_SYS_SYM)) || sym->dbg_info ||
         !bin || !bin->data)

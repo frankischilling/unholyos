@@ -114,6 +114,64 @@ bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code)
   return true;
 }
 
+// A source definition replaces its translated header. An extern in
+// GrExt.HC can also bind directly to a loader export, so PrsFunJoin
+// sees a bound function where the original has a forward declaration.
+// Keep distinct definitions such as DrawIt and MakeAll in source order.
+static void AdamJoinHeaders(CHash *head)
+{
+  for (auto *h=head;h;h=h->next) {
+    if (!(h->type&HTT_FUN))
+      continue;
+    auto *fun=reinterpret_cast<CHashFun *>(h);
+    if (!fun->cls.sym.src_link || (fun->cls.flags&CF_EXTERN))
+      continue;
+    auto **link=&h->next;
+    while (auto *older=*link) {
+      if ((older->type&HTT_FUN) &&
+          !StrCmpCpp(reinterpret_cast<const uint8_t *>(h->str),
+                     reinterpret_cast<const uint8_t *>(older->str))) {
+        auto *prior=reinterpret_cast<CHashFun *>(older);
+        const auto &sym=prior->cls.sym;
+        if (!sym.dbg_info && !sym.import_name &&
+            (sym.src_link ? StrMatchCpp("/Adam/Gr/GrExt.HC",sym.src_link)!=nullptr
+                          : (prior->cls.flags&FF__EXTERN)!=0)) {
+          *link=older->next;
+          HashDel(older);
+          continue;
+        }
+      }
+      link=&older->next;
+    }
+  }
+}
+
+// MakeAdam.HC shares the table that KMain passed to the idle tasks.
+// Keep the headers separate only while an include can still roll back.
+// Splice complete buckets so repeated names retain their instance order.
+static void AdamPublish(CHashTable *kernel,CHashTable *table)
+{
+  for (int64_t i=0;i<=kernel->mask;i++) {
+    AdamJoinHeaders(table->body[i]);
+    auto **tail=&table->body[i];
+    for (auto *t=table->next;;t=t->next) {
+      while (*tail)
+        tail=&(*tail)->next;
+      *tail=t->body[i];
+      if (t==kernel)
+        break;
+    }
+    kernel->body[i]=table->body[i];
+  }
+  adam_task->hash_table=kernel;
+  while (table!=kernel) {
+    auto *next=table->next;
+    Free(table->body);
+    Free(table);
+    table=next;
+  }
+}
+
 bool MakeAdam(bool (*services)())
 {
   auto *task = CurrentTask();
@@ -170,7 +228,8 @@ bool MakeAdam(bool (*services)())
   constexpr const char *math_source = "/Adam/AMath.HC";
   // Keep the boot allocation intact until all of Adam's includes succeed.
   task->cur_dir=StrNew("/Adam",data_heap);
-  if (!task->cur_dir || !AdamExterns(table,exts_source,&retained_code))
+  if (!task->cur_dir || !CmpLoadHeaders(table,true) ||
+      !AdamExterns(table,exts_source,&retained_code))
     return fail(exts_source);
   CAdamSourceVersion math_file{adam_math_source,adam_math_size};
   if (!AdamSourceLoad(math_source,&retained_code,0,&math_file) ||
@@ -232,6 +291,7 @@ bool MakeAdam(bool (*services)())
   ode_update = reinterpret_cast<uintptr_t>(solver->exe_addr);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
+  AdamPublish(kernel,table);
   adam_source_code = retained_code;
   // The installed callbacks now own the loaded code. Keep it alive even
   // when a later device allocation fails and startup stops.
@@ -240,7 +300,7 @@ bool MakeAdam(bool (*services)())
   if (!ready)
     return false;
   SerialPutS("UnholyOS: Adam source ready, table ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(table));
+  SerialPutHex(reinterpret_cast<uintptr_t>(task->hash_table));
   SerialPutS(", code bytes ");
   SerialPutHex(AdamSourceHeapUsed(code_heap)-code_used);
   SerialPutS(", data bytes ");

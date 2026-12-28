@@ -437,7 +437,7 @@ bool CmpDefine(CHashTable *table,const char *name,const char *value,
   return true;
 }
 
-static bool CmpFillHash(CHashTable *table)
+static bool CmpFillHash(CHashTable *table,bool gr_source)
 {
   if (!AsmHashLoad())
     return false;
@@ -475,20 +475,7 @@ static bool CmpFillHash(CHashTable *table)
   }
   static constexpr struct {
     const char *name, *data;
-  } defines[]{
-      {"SE_NOISE", "0"},
-      {"SE_SWEEP", "1"},
-      {"MV_FILE_MAX", "0x007FF000"},
-      {"WF_NULL", "0"},
-      {"WF_SQUARE", "1"},
-      {"WF_SINE", "2"},
-      {"WF_TRI", "3"},
-      {"WF_SAWTOOTH", "4"},
-      {"WF_NOISE", "5"},
-      {"WF_WAVEFORMS_NUM", "6"},
-      {"SNDFILE_SAMPLE_RATE", "8000"},
-      {"SND_FILE_DATA_MAX", "0x7FFFFF00"},
-      {"BMP_COLORS_NUM","16"},
+  } gr_defines[]{
       {"GR_SCALE","(1<<32)"},
       {"SPG_TYPE_MASK","0x7F"},
       {"SPF_SEL","0x80"},
@@ -523,6 +510,20 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_TEXT","27"},
       {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
+  },defines[]{
+      {"SE_NOISE", "0"},
+      {"SE_SWEEP", "1"},
+      {"MV_FILE_MAX", "0x007FF000"},
+      {"WF_NULL", "0"},
+      {"WF_SQUARE", "1"},
+      {"WF_SINE", "2"},
+      {"WF_TRI", "3"},
+      {"WF_SAWTOOTH", "4"},
+      {"WF_NOISE", "5"},
+      {"WF_WAVEFORMS_NUM", "6"},
+      {"SNDFILE_SAMPLE_RATE", "8000"},
+      {"SND_FILE_DATA_MAX", "0x7FFFFF00"},
+      {"BMP_COLORS_NUM","16"},
       {"C_INDENT_SPACES","2"},
       {"ASM_RENUM_SPACING","5"},
       {"EF_REINDENT", "0"},
@@ -669,31 +670,47 @@ static bool CmpFillHash(CHashTable *table)
   for (const auto &v:compiler_defines)
     if (!CmpDefine(table,v.name,v.data,v.line,v.index,"Compiler/CompilerA.HH"))
       return false;
+  // MakeGr reads these declarations from Gr.HH and GrDC.HC.
+  // Standalone compiler tables still need their translated forms.
+  if (!gr_source)
+    for (const auto &v:gr_defines)
+      if (!CmpDefine(table,v.name,v.data))
+        return false;
   for (const auto &v:defines)
     if (!CmpDefine(table,v.name,v.data))
       return false;
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
-  return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
+  return task && CmpKernelRecords(table, task) && CmpAdamRecords(table,task,gr_source) &&
          CmpGlblsInit(table) && CmpLexData(table, task) &&
          CmpCodeToolsData(table) && CmpRuntimeHeaders(table);
 }
 
-CHashTable *CmpAsmHashNew()
+static CHashTable *CmpHeaderTable(bool gr_source)
 {
   auto *table = HashTableNew(1024, CurrentTask()->data_heap);
   if (!table)
     return nullptr;
-  if (CmpFillHash(table))
+  if (CmpFillHash(table,gr_source))
     return table;
   HashTableDelCpp(table);
   return nullptr;
 }
 
+CHashTable *CmpAsmHashNew()
+{
+  return CmpHeaderTable(false);
+}
+
 bool CmpAsmHashLoad(CHashTable *table)
+{
+  return CmpLoadHeaders(table,false);
+}
+
+bool CmpLoadHeaders(CHashTable *table,bool gr_source)
 {
   if (FindType("I64", table))
     return true;
-  auto *asm_hash = CmpAsmHashNew();
+  auto *asm_hash=CmpHeaderTable(gr_source);
   if (!asm_hash)
     return false;
   if (!CmpAdamSourceLinks(asm_hash)) {

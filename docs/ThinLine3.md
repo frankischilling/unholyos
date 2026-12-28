@@ -12,8 +12,9 @@ operations, dither, extent recording, nearest-point searches, and
 disabled drawing. Rejected calls still use the original clipped pixel
 walk. Brush, depth-buffer, thickness, and step handling are unchanged.
 
-`ThinLine3Bench.HC` explicitly selects the native export if present;
-stock TempleOS uses its public HolyC function. The fixture checks a
+`ThinLine3Bench.HC` looks up `GrLine3` in the kernel patch table with
+[KernelImageEntry.HC](../Linux/Fixtures/KernelImageEntry.HC). Stock
+TempleOS uses its public HolyC function. The fixture checks a
 custom transform callback, symmetry and mirror-only drawing, clipping,
 XOR, dither, and extent recording without drawing. Three modes draw
 4,096 lines per timed sample: offscreen axis-aligned lines, offscreen

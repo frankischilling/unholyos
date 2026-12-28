@@ -3307,10 +3307,13 @@ It checks both rotated rectangle transform modes, the circle, ellipse,
 regular polygon, and four B-spline element types. It also checks that
 the original matrix, flags, and color are restored.
 
-In UnholyOS the HolyC function and the `Sprite3` export share an
-address. `SpriteCurveSourceProbe.HC` also finds the compiled HolyC
-body in Adam's source line table. It runs eleven comparisons against
-that distinct address, including transformed text and clipped splines.
+[KernelImageEntry.HC](../Linux/Fixtures/KernelImageEntry.HC) reads the
+original `Sprite3` entry from the kernel patch table. After startup the
+HolyC function points to that entry. `SpriteCurveSourceProbe.HC` finds
+the compiled HolyC body in Adam's line table. It runs eleven comparisons
+against that distinct address, including transformed text and clipped
+splines. The callback tests compare native and retained HolyC calls to
+`Bezier2`, `Bezier3`, `BSpline2` and `BSpline3`.
 
 `TestBoot --sprite-curves-reference` runs the unchanged probe on the
 pinned TempleOS ISO. Compare its `sprite-curves.bin` with the capture
@@ -7472,17 +7475,33 @@ UNHOLYOS_SUPPLEMENTAL_MEDIA=/path/to/discs \
 
 ## Adam startup source ownership
 
-The standard DVD contains Terry A. Davis's original `AExts.HC`,
-`AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`,
-followed by `Gr/GrInitA.HC`, `Gr/Gr.HH`, `Gr/GrExt.HC`,
-`Gr/GrGlbls.HC`, `Gr/GrTextBase.HC`, `Gr/GrAsm.HC`, `Gr/GrPalette.HC` and
-`Gr/GrDC.HC` from the start of `Gr/MakeGr.HC`. The native boot bridge compiles
-these files in reference order before desktop initialization. Host boot
-inspection checks the compiler classes, accounts for the live metadata
-and machine-code allocations, and verifies the source links for all 98
-original function definitions. It also checks that the forward
-declarations are present in the shared Adam namespace and that the
-`winmgr` declaration aliases the same global as the native header.
+The standard DVD starts with Terry A. Davis's `Adam/AExts.HC`,
+`AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`.
+The graphics includes follow in the order in
+[MakeGr.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Gr/MakeGr.HC).
+The desktop boot check counted 329 original function definitions. It
+checks their source links and the heap allocations for code, declarations
+and line tables. It also checks that the two `winmgr` declarations refer
+to the same storage.
+
+[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+uses one table for Adam and chains it to the assembler dictionary.
+After startup a typed function or global can take the place of an
+older export. [TestBootSymbols.hpp](../Linux/TestBootSymbols.hpp)
+reads the original relocation values from the kernel patch table in
+guest memory and the compiler on the boot DVD. It checks surviving
+exports and their replacements separately. `SignI64` and `ToUpper` use
+internal opcodes. On an edited test DVD a replacement must come from
+an edited file and point to the start of its compiled body.
+
+`make test-directory-reports` checks the live table, address formatting
+and equal-address lookup order. On VMware Workstation the original DVD
+and both native builds printed `Utility symbols 111111 F DONE`.
+`make test-doldoc-help` checks eight kernel labels without function
+declarations. In both native builds the original HolyC definition,
+stack adapter, C++ name and machine address all resolved to source.
+See [Adam source namespace](SourceLayout.md#adam-source-namespace)
+for the publication order and startup rollback.
 
 `AdamTrainingProbe.HC` checks that `KeyMap` and `TipOfDay` still resolve
 to the original `Adam/Training.HC` from a terminal. Boot inspection

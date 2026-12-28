@@ -853,7 +853,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            data_imports == 63 + std::size(device_data) &&
+            data_imports == 61 + std::size(device_data) &&
+            !import_names.contains("blkdev_text_attr") &&
+            !import_names.contains("drv_text_attr") &&
             std::ranges::all_of(device_data,[&](auto name) {
               return import_names.contains(std::string(name));
             }) && import_names.contains("doldoc") &&

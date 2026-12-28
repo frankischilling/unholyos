@@ -71,12 +71,12 @@ Bool GlyphChecks()
 
 U0 GlyphRun()
 {
-  CHash *entry=HashFind("GrPutChar",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 entry=KernelImageEntry("GrPutChar");
   CDC *scratch=DCNew(125,117);
   I64 mode,sample,unused,n,bytes=scratch->width_internal*scratch->height;
   Bool good=TRUE;
   glyph_draw=&GrPutChar;
-  if (entry) glyph_draw=HashVal(entry);
+  if (entry) glyph_draw=entry;
   good=GlyphChecks;
   for (mode=0;mode<3;mode++) {
     glyph_dc[mode]=DCNew(125,117);

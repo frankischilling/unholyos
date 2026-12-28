@@ -1,5 +1,3 @@
-extern U0 throw(I64 ch=0,Bool no_log=FALSE);
-
 U0 ThrowFromCursor(CDC *dc,I64 x,I64 y)
 {
   gr.fp_draw_ms=&DrawStdMs;

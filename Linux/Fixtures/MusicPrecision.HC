@@ -1,14 +1,19 @@
+// The project imports HashFind. Only the JIT has a live entry while
+// it reads directives. The module test always runs on the test DVD.
+#ifaot
+#define MP_CHECK_IMAGE 1
+#else
+#if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM))
+#define MP_CHECK_IMAGE 1
+#endif
+#endif
 U0 (*mp_play)(U8 *notes,U8 *words),(*mp_reset)();
 F64 (*mp_beat)();
 U8 *(*mp_note_len)(U8 *st);
 
-I64 MPKernelEntry(U8 *name)
-{
-  CHash *h=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
-  if (!h)
-    throw('MPEntry');
-  return HashVal(h);
-}
+#ifdef MP_CHECK_IMAGE
+#include "::/Linux/KernelImageEntry.HC"
+#endif
 
 U0 MPBind()
 {
@@ -16,11 +21,11 @@ U0 MPBind()
   mp_reset=&MusicSettingsRst;
   mp_beat=&Beat;
   mp_note_len=&MusicSetNoteLen;
-  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM)) {
-    if (mp_play!=MPKernelEntry("Play") || mp_reset!=MPKernelEntry("MusicSettingsRst") ||
-        mp_beat!=MPKernelEntry("Beat") || mp_note_len!=MPKernelEntry("MusicSetNoteLen"))
-      throw('MPEntry');
-  }
+#ifdef MP_CHECK_IMAGE
+  if (mp_play!=KernelImageEntry("Play") || mp_reset!=KernelImageEntry("MusicSettingsRst") ||
+      mp_beat!=KernelImageEntry("Beat") || mp_note_len!=KernelImageEntry("MusicSetNoteLen"))
+    throw('MPEntry');
+#endif
 }
 
 U0 MPMod(U8 *st)
@@ -86,9 +91,10 @@ U0 MPMusicTime()
   F64 a,b,c,old_correction=music.tM_correction;
   I64 old_jiffies;
   time_fn=&tM;
-  if (HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM) &&
-      time_fn!=MPKernelEntry("tM"))
+#ifdef MP_CHECK_IMAGE
+  if (time_fn!=KernelImageEntry("tM"))
     throw('MPEntry');
+#endif
   PUSHFD
   CLI
   old_jiffies=cnts.jiffies;

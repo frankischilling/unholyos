@@ -1462,9 +1462,7 @@ static bool CmpDirData(CHashTable *table)
       m->size = member.count * member.type->size;
     }
   }
-  return CmpKernelGlobal(table, "blkdev", glbls, &blkdev) &&
-         CmpKernelGlobal(table, "blkdev_text_attr", u8, blkdev_text_attr, 6) &&
-         CmpKernelGlobal(table, "drv_text_attr", u8, drv_text_attr, 3);
+  return CmpKernelGlobal(table, "blkdev", glbls, &blkdev);
 }
 
 static CHashClass *CmpExceptData(CHashTable *table)

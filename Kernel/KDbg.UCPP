@@ -440,17 +440,17 @@ static bool DbgInstruction(uintptr_t rip,bool just_ins)
   if (!(SYS_RUN_LEVEL&RLF_COMPILER) || !ChkPtrRange(ip,15))
     return false;
   const bool raw=just_ins || IsRawCpp();
-  const auto *fn=reinterpret_cast<const CHashExport *>(
-      HashFind(raw?"Ui":"U",adam_task->hash_table,HTT_EXPORT_SYS_SYM));
+  auto fn=HashFunAddr(HashFind(raw?"Ui":"U",adam_task->hash_table,
+                             HTT_FUN|HTT_EXPORT_SYS_SYM));
   if (!fn)
     return false;
   if (raw) {
     char buf[1024];
-    CallHolyC5(fn->val,reinterpret_cast<uintptr_t>(buf),
+    CallHolyC5(fn,reinterpret_cast<uintptr_t>(buf),
                reinterpret_cast<uintptr_t>(&ip),64,0,just_ins);
     PutS(buf);
   } else
-    CallHolyC3(fn->val,rip,1,64);
+    CallHolyC3(fn,rip,1,64);
   return true;
 }
 

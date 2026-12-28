@@ -388,9 +388,10 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       for (unsigned i = 0; entry && i < 1024; ++i) {
         auto header = ReadPhysical<3>(vm, entry);
         auto type = static_cast<uint32_t>(header[2]);
-        if ((type == 0x08000001 || type == 0x01000008) &&
+        if ((type==(HTT_EXPORT_SYS_SYM|HTF_IMM) || (type&HTG_TYPE_MASK)==HTT_GLBL_VAR) &&
             ReadPhysical<N>(vm, header[1], 'b') == expected)
-          return ReadPhysical<1>(vm, entry + (type == 0x08000001 ? 64 : 120))[0];
+          return ReadPhysical<1>(vm,entry+((type&HTT_EXPORT_SYS_SYM) ?
+              offsetof(CHashExport,val) : offsetof(CHashGlblVar,data_addr)))[0];
         entry = header[0];
       }
       table = fields[0];
