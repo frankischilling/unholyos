@@ -665,21 +665,8 @@ static void DrivePrompts(CMonitor &vm,const fs::path &serial)
     throw std::runtime_error("Prompt did not retry: "+std::string(marker));
   };
   auto type=[&](std::string_view input) {
-    auto key=[&](const std::string &name) {
-      vm.Hmp("sendkey "+name+" 30");
-      std::this_thread::sleep_for(70ms);
-    };
-    for (char ch:input) {
-      switch (ch) {
-        case '+': key("shift-equal"); break;
-        case '*': key("shift-8"); break;
-        case '-': key("minus"); break;
-        case '.': key("dot"); break;
-        case '/': key("slash"); break;
-        default: key(std::string(1,ch)); break;
-      }
-    }
-    key("ret");
+    TypeGuestText(vm,input,true);
+    TapGuestKey(vm,"ret",4ms,12ms);
   };
   vm.WaitSerial(serial,"probe int(42):");
   type("99");

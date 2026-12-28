@@ -1,8 +1,21 @@
 #pragma once
 
+static bool DolDocMediaMode(std::string_view mode)
+{
+  return mode=="--doldoc-search" || mode=="--doldoc-manuals" || mode=="--doldoc-files";
+}
+
+static bool DolDocHelpMode(std::string_view mode)
+{
+  return mode=="--doldoc-help" || mode=="--doldoc-help-reference" ||
+         mode=="--doldoc-index" || mode=="--doldoc-editor" || mode=="--doldoc-editor-hd" ||
+         mode=="--doldoc-sources" || mode=="--doldoc-sources-hd";
+}
+
 static bool DistroHardDrive(std::string_view mode)
 {
-  return mode == "--distro-hd-boot" || mode == "--distro-hd-tour" || mode == "--original-startup-hd" ||
+  return mode=="--distro-hd-startup" || mode=="--doldoc-editor-hd" || mode=="--doldoc-sources-hd" ||
+         mode == "--distro-hd-boot" || mode == "--distro-hd-tour" || mode == "--original-startup-hd" ||
          mode == "--multicore-load" || mode=="--ostest-multicore" || mode=="--ostest-disk" ||
          mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";
 }
@@ -100,7 +113,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--window-pump" || mode == "--window-pump-reference" ||
       mode == "--window-startup" || mode == "--window-startup-reference" ||
       mode == "--doc-list" || mode == "--doc-list-reference" ||
-      mode == "--doldoc-help" || mode == "--doldoc-help-reference" ||
+      DolDocHelpMode(mode) || DolDocMediaMode(mode) || mode=="--distro-hd-startup" ||
       mode == "--adam-help" || mode == "--adam-help-reference" ||
       mode == "--life-demo" || mode == "--life-demo-reference" ||
       mode == "--life-aot" ||

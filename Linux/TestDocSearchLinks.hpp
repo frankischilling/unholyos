@@ -315,10 +315,9 @@ static void VerifyRegistryLinks(CCharacterGraphicsTest &test)
   std::cout<<"Both registry links opened the installed Home file\n";
 }
 
-static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &media)
+static void VerifySearchTargets(CCharacterGraphicsTest &test,const RedSeaMedia::CFiles &files,
+                                const CDocMediaLinks &media_links)
 {
-  const auto files=RedSeaMedia::ReadRedSea(FileRead(media),RedSeaMedia::CTree::Distribution);
-  const auto media_links=DocSearchLinks(files);
   const auto &links=media_links.searches;
   const CAssemblyLinks assembly(files);
   Check(links.contains("FA:::/Adam/DolDoc/DocPlain.HC,DataTagWidth") &&
@@ -353,15 +352,28 @@ U0 CheckDocSearchLinks(){
   source.close();
   Check(bool(source),"Could not write the DVD search probe");
   test.vm.ResetDeadline(180s);
-  test.cmd("WinMax;AutoComplete(0);");
   test.upload(file,true,true,true);
   const auto result="Document searches "+std::to_string(links.size())+
                     " assembly links "+std::to_string(assembly.sites.size())+" DONE";
   test.wait_text(result,3000);
   std::cout<<"Ed found "<<links.size()<<" distinct DVD search and anchor targets\n";
   std::cout<<"EdLinkCvt matched "<<assembly.sites.size()<<" assembly files and lines\n";
-  VerifyManualLinks(test,media_links);
-  VerifyFileLinks(test,media_links);
-  VerifyHelpTopics(test,media_links);
-  VerifyBibleLinks(test,media_links);
+}
+
+static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &media,std::string_view mode)
+{
+  const auto files=RedSeaMedia::ReadRedSea(FileRead(media),RedSeaMedia::CTree::Distribution);
+  const auto links=DocSearchLinks(files);
+  const bool full=mode=="--doldoc-help";
+  test.cmd("WinMax;AutoComplete(0);");
+  if (full || mode=="--doldoc-search")
+    VerifySearchTargets(test,files,links);
+  if (full || mode=="--doldoc-manuals")
+    VerifyManualLinks(test,links);
+  if (full || mode=="--doldoc-files")
+    VerifyFileLinks(test,links);
+  if (full || mode=="--doldoc-search") {
+    VerifyHelpTopics(test,links);
+    VerifyBibleLinks(test,links);
+  }
 }

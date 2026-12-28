@@ -434,8 +434,8 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     vm.ResetDeadline(90s);
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,boot,reference);
-    // Use normal key timing while checking disc operations, including command echo.
-    test.quick_commands=false;
+    // Keep stock key timing on the reference DVD. Wait for the mount
+    // result on the rewrite before swapping the boot disc.
     if (reference)
       test.WaitDesktop("T:/Home>");
     else {
@@ -450,6 +450,10 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.enter_setup("CDrv *jd=Let2Drv('T');");
     test.enter_setup("U8 *jb=CAlloc(65536);");
     test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
+    if (!reference) {
+      test.enter_setup(R"("JOLMOUNT %d\n",!!Let2Drv('C',0);)");
+      test.wait_text("JOLMOUNT 1");
+    }
     ChangeDVD(vm,image);
     test.refresh_disc();
     test.cmd(R"("JOL1 %d %d %d\n",jd->fs_type,jd->spc,jd->size;)");

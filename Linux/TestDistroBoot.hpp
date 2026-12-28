@@ -896,8 +896,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--keyboard-lookup" || mode=="--dirty-vga" ||
-                    mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
-                    mode=="--distro-hd-boot" || mode=="--supplemental-boot" ||
+                    mode=="--dc-callback-identity" || DolDocHelpMode(mode) || DolDocMediaMode(mode) ||
+                    mode=="--distro-hd-boot" || mode=="--distro-hd-startup" || mode=="--supplemental-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
                     mode=="--tour-source" || chapter==8 || mode=="--supplemental-words" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
@@ -949,7 +949,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
                 cpus, optical_fault, CommMode(mode));
-    const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
+    const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot" || mode=="--distro-hd-startup";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
     if (mode=="--original-startup" || mode=="--original-startup-hd")
@@ -1045,11 +1045,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (mode.starts_with("--doldoc-help")) {
-      if (!reference)
-        VerifyDocSearchLinks(test,media);
-      vm.ResetDeadline(90s);
-      VerifyDolDocHelp(test);
+    if (DolDocMediaMode(mode) || DolDocHelpMode(mode)) {
+      if (DolDocMediaMode(mode) || mode=="--doldoc-help")
+        VerifyDocSearchLinks(test,media,mode);
+      if (DolDocHelpMode(mode))
+        VerifyDolDocHelp(test,hard_drive,mode);
       vm.Quit();
       return 0;
     }
@@ -1957,16 +1957,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
           "Unexpected temporary directory state for the boot drive");
     if (distro_boot || mode == "--distro-boot-reference")
       VerifyDistroStorage(test);
-    if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot")) {
+    if (!reference && distro_boot) {
       VerifySupplementalGuest(test);
       VerifyNativeBuildTools(test,media);
       if (mode=="--distro-boot")
         VerifyInstalledConfig(test);
     }
-    if (mode=="--distro-hd-boot") {
+    if (distro_boot && hard_drive)
       VerifyRegistryLinks(test);
-      VerifyDolDocHelp(test,true);
-    }
+    if (mode=="--distro-hd-boot")
+      VerifyDolDocHelp(test,true,mode);
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
               << (hard_drive ? "hard drive" : "DVD")

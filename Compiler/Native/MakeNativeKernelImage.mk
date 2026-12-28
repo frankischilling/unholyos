@@ -56,13 +56,28 @@ $(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/Native
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/NativeKernelImage.o
 
-.PHONY: test-native-kernel-image
-test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNEL_IMAGE_TEST)
+# Pack the images once per run. Each boot reads a finished image and
+# writes to its own directory, so Make can use any free job slots.
+PACKED_KERNEL_DIR := $(BUILD)/native-kernel-image
+PACKED_KERNEL_INPUTS := $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNEL_IMAGE_TEST)
+PACKED_KERNEL_BOOTS := test-packed-kernel-accounts test-packed-kernel-sizes test-packed-kernel-config
+.PHONY: test-native-kernel-image test-native-kernel-pack $(PACKED_KERNEL_BOOTS) test-packed-drives test-packed-debug
+test-native-kernel-pack: $(PACKED_KERNEL_INPUTS)
 	$(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL)
-	$(BOOT_TEST) --native-kernel-image "$(QEMU)" $< $(BUILD)/native-kernel-image
-	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(BUILD)/native-kernel-image/Debug.ISO.C $(BUILD)/native-kernel-image/debug-redsea
-	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(BUILD)/native-kernel-image/Debug.ISO $(BUILD)/native-kernel-image/debug-iso9660
-	$(BOOT_TEST) --boot-ram-drives "$(QEMU)" $(BUILD)/native-kernel-image/Drives.ISO.C $(BUILD)/native-kernel-image/drives
+	$(BOOT_TEST) --native-kernel-pack "$(QEMU)" $< $(PACKED_KERNEL_DIR)
+
+$(PACKED_KERNEL_BOOTS): test-%: test-native-kernel-pack
+	$(BOOT_TEST) --$* "$(QEMU)" $(PACKED_KERNEL_DIR)
+
+test-packed-drives: test-native-kernel-pack
+	$(BOOT_TEST) --boot-ram-drives "$(QEMU)" $(PACKED_KERNEL_DIR)/Drives.ISO.C $(PACKED_KERNEL_DIR)/drives
+
+test-packed-debug: test-native-kernel-pack
+	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(PACKED_KERNEL_DIR)/Debug.ISO.C $(PACKED_KERNEL_DIR)/debug-redsea
+	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(PACKED_KERNEL_DIR)/Debug.ISO $(PACKED_KERNEL_DIR)/debug-iso9660
+
+# List the files here too so TestPlan --inputs can prepare the first batch.
+test-native-kernel-image: $(PACKED_KERNEL_INPUTS) $(PACKED_KERNEL_BOOTS) test-packed-drives test-packed-debug
 
 test: test-native-kernel-image
 
