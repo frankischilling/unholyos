@@ -822,6 +822,8 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
                          bool dvd_align=false);
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
 extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error);
+CFile *FOpenWithCaller(const char *filename,const char *flags,int64_t cnt,
+                       bool dvd_align,uint64_t &error,bool guest,const CDiagnosticCaller &caller);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest=false);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous);
@@ -851,6 +853,8 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry
                                    uint8_t free_old_chain);
 extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                     uint8_t free_old_chain);
+uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
+                const CDiagnosticCaller &caller);
 uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain);
 char *DirFileChecked(const char *dirname,const char *name,
                      const char *extension,uint64_t &error);
@@ -859,6 +863,7 @@ char *DirNameAbsChecked(const char *name,const CTask &task,uint64_t &error);
 char *PathTrim(const char *name, CHeapCtrl *hc);
 void FileNameError(const char *name,const CDiagnosticCaller &caller=CDiagnosticCaller::Adapter(nullptr));
 void FileNotFoundError(const char *name);
+void FileNotFoundError(const char *name,const CDiagnosticCaller &caller);
 void FileNotFoundError(const char *name,const uintptr_t *frame);
 CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
                                    uint8_t no_mask,const CDiagnosticCaller &context);
@@ -871,13 +876,18 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t CFileNameToCpp(char *dst,const char *src);
 bool IsDotExt(const char *name, char ext);
-bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
+bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
+                       const CDiagnosticCaller &caller);
+int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,
+            uint64_t *error,const CDiagnosticCaller &caller);
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                         bool del_dir,bool print_msg,uint64_t *error);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
 int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,const CDiagnosticCaller &caller);
+uint64_t Copy(const char *src,const char *dst,const CDiagnosticCaller &caller);
+uint64_t Move(const char *f1,const char *f2,const CDiagnosticCaller &caller);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
 int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
@@ -898,7 +908,8 @@ extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry,CDirEntry **res,
 extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags);
 char *DirEntryFullName(const char *directory, const char *name);
 char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t *error);
-extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
+extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags,
+                                       const CDiagnosticCaller &caller);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 CDirEntry *FilesFindOrThrow(const char *mask,uint64_t flags,const CDiagnosticCaller &caller);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);

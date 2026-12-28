@@ -1408,7 +1408,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DelTree\tAdam/ABlkDev/ADskA.UCPP",
                            "TouchFile\tAdam/ABlkDev/ADskA.UCPP",
                            "Touch\tAdam/ABlkDev/ADskA.UCPP",
-                           "FileUtilityFind\tAdam/ABlkDev/ADskB.UHPP",
+                           "FileUtilityFind\tAdam/ABlkDev/ADskB.UCPP",
                            "EdLinkCvtPaths\tAdam/DolDoc/DocLink.UCPP",
                            "EdLinkCvtChecked\tAdam/DolDoc/DocLink.UCPP",
                            "DocLinkFileChecked\tAdam/DolDoc/DocLink.UCPP",

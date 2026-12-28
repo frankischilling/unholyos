@@ -10,8 +10,11 @@ struct CUtilityFile
   CDiagnosticCaller caller,inner;
   uint64_t error=0;
 
+  explicit CUtilityFile(const CDiagnosticCaller &parent,void (*entry)()=nullptr)
+    : caller(parent),inner(entry,&caller) {}
+
   explicit CUtilityFile(const void *frame,void (*entry)()=nullptr)
-    : caller(CDiagnosticCaller::Adapter(frame)),inner(entry,&caller) {}
+    : CUtilityFile(CDiagnosticCaller::Adapter(frame),entry) {}
 
   CDoc *Read(const char *name,int64_t flags)
   {

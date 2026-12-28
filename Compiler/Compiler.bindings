@@ -822,6 +822,7 @@ import native FOpenNew __unholyos_sysv.FOpenNew
 import native _Z11FCloseOwnedP5CFile __unholyos_sysv.FCloseOwned
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
+import native FileUtilityFind __unholyos_sysv.FileUtilityFind
 import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp

@@ -1,6 +1,6 @@
 #include "../KernelB.UHPP"
 
-extern "C" void DelHC();
+extern "C" void DelHC(),FileFindHC(),CopySingleZHC(),FOpenHC();
 
 static void CopyPrint(const char *f1,const char *f2)
 {
@@ -9,12 +9,14 @@ static void CopyPrint(const char *f1,const char *f2)
   PrintCpp("Copying %s to %s\n",2,args);
 }
 
-static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error)
+static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error,
+                        const CDiagnosticCaller &caller)
 {
   size_t size;
   uint64_t attr=0,date;
   CDirEntry de;
-  if (FileFindChecked(f1,&de,FUF_JUST_FILES,error)) {
+  const CDiagnosticCaller find{FileFindHC,&caller};
+  if (FileFindChecked(f1,&de,FUF_JUST_FILES,error,&find)) {
     Free(de.full_name);
     auto *file_buf=FileReadCheckedCpp(f1,&size,&attr,error);
     if (error)
@@ -28,14 +30,15 @@ static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error)
       return c!=0;
     }
   }
-  if (!error) FileNotFoundError(f1);
+  if (!error) FileNotFoundError(f1,caller);
   return false;
 }
 
 extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
 {
   uint64_t error=0;
-  const bool res=CopySingleZ(f1,f2,error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  const bool res=CopySingleZ(f1,f2,error,caller);
   if (error)
     RaiseHolyC(error);
   return res;
@@ -43,7 +46,8 @@ extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
-bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error)
+bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
+                       const CDiagnosticCaller &caller)
 {
   error=0;
   if (!f1 || !f2)
@@ -60,19 +64,21 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
     return false;
   auto attr1=FileAttrCpp(f1,0),attr2=FileAttrCpp(f2,0);
   if (attr1!=attr2)
-    return CopySingleZ(f1,f2,error);
+    return CopySingleZ(f1,f2,error,{CopySingleZHC,&caller});
   auto *buf=MAlloc(COPY_BUF_BLKS*BLK_SIZE,task.data_heap);
   if (!buf)
     return false;
-  auto *in_file=FOpenChecked(f1,attr1 & RS_ATTR_CONTIGUOUS ? "rc" : "r",0,false,error);
+  const CDiagnosticCaller open{FOpenHC,&caller};
+  auto *in_file=FOpenWithCaller(f1,attr1 & RS_ATTR_CONTIGUOUS ? "rc" : "r",0,
+                               false,error,false,open);
   bool res=false;
   if (in_file) {
     auto size=FSizeCpp(in_file);
     int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
     // CopySingle opens the destination before printing. Both Del and
     // ClusAlloc can throw here, before the first read from the source.
-    auto *out_file=FOpenChecked(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",
-                                cnt,dvd_align,error,true);
+    auto *out_file=FOpenWithCaller(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",
+                                  cnt,dvd_align,error,true,open);
     if (out_file) {
       CopyPrint(f1,f2);
       while (cnt>0) {
@@ -91,12 +97,12 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
       }
       error=FCloseOwned(out_file);
     } else if (!error)
-      FileNotFoundError(f2);
+      FileNotFoundError(f2,caller);
     const auto close_error=FCloseOwned(in_file);
     if (!error)
       error=close_error;
   } else if (!error)
-    FileNotFoundError(f1);
+    FileNotFoundError(f1,caller);
   Free(buf);
   return res && !error;
 }
@@ -104,7 +110,8 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
 {
   uint64_t error=0;
-  auto res=CopySingleChecked(f1,f2,false,error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto res=CopySingleChecked(f1,f2,false,error,caller);
   if (error)
     RaiseHolyC(error);
   return res;
@@ -127,8 +134,8 @@ int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags
   return res;
 }
 
-static int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,
-                   uint8_t print_msg,uint64_t *error,const CDiagnosticCaller &caller)
+int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,
+            uint64_t *error,const CDiagnosticCaller &caller)
 {
   bool bad_drive=false;
   if (error) *error=0;

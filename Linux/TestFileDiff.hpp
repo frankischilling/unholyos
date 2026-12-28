@@ -39,10 +39,14 @@ inline void CCharacterGraphicsTest::RunFileDiff()
   run();
   wait_text("Diff result 1 20 1 0");
 
-  cmd("DocClear(,1);FileDiffMerge;");
+  // An anonymous command can resolve to a different preceding symbol
+  // each run. Give Caller four known frames that fit the 78 text cells.
+  enter_setup("U0 DF2(){FileDiffMerge;}U0 DF1(){DF2;}");
+  cmd("DocClear(,1);DF1;");
   click("REMAINDER ALL FILE2");
   const auto merged=visible(wait_text("Merge result 1 1"));
-  Check(merged.find("WARNING: This is based strict")!=std::string::npos &&
+  Check(merged.find("&Merge &FileDiffMerge &DF2 &DF1 WARNING: "
+                    "This is based strictly on file dates.")!=std::string::npos &&
         merged.find("Does Not Exist:B:/DIFFB/Only.HC")!=std::string::npos &&
         merged.find("$FG$")==std::string::npos &&
         merged.find("$BROWN$")==std::string::npos &&

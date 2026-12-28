@@ -1,6 +1,8 @@
 #include "ADskB.UHPP"
 #include "../../Kernel/Compress.UHPP"
 
+extern "C" void MoveHC();
+
 constexpr size_t CDIR_START = offsetof(CDirEntry, attr);
 constexpr size_t CDIR_SIZE = sizeof(CDirEntry) - CDIR_START;
 static_assert(CDIR_SIZE == 64 && CDIR_SIZE == sizeof(CRedSeaDirEntry));
@@ -101,6 +103,20 @@ uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
   return flags;
 }
 
+extern "C" void FileUtilityFindHC();
+
+extern "C" bool FileUtilityFind(const char *mask,uint64_t flags,CDirEntry *&files,
+                               const CDiagnosticCaller &caller)
+{
+  uint64_t result;
+  if (!CallHolyC3Checked(reinterpret_cast<uintptr_t>(FileUtilityFindHC),
+                         reinterpret_cast<uintptr_t>(mask),flags,
+                         reinterpret_cast<uintptr_t>(&caller),&result))
+    return false;
+  files=reinterpret_cast<CDirEntry *>(result);
+  return true;
+}
+
 uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags)
 {
   if (de.size && (*flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
@@ -136,7 +152,8 @@ extern "C" uint64_t SizeCpp(const char *files_find_mask, const char *fu_flags,
                             uint64_t round_to)
 {
   auto flags = FileUtilityFlags("+r", fu_flags);
-  auto *tmpde = FilesFindGuestCpp(files_find_mask, flags & FUG_FILES_FIND);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto *tmpde = FilesFindGuestCpp(files_find_mask,flags & FUG_FILES_FIND,caller);
   flags &= FUF_EXPAND;
   auto res = Size1Cpp(tmpde, &flags, round_to);
   DirTreeDelCpp(tmpde);
@@ -153,8 +170,9 @@ extern "C" uint64_t FileCntCpp(const CDirEntry *tmpde)
 
 extern "C" uint64_t FFCpp(const char *files_find_mask, const char *fu_flags)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F", fu_flags));
+      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F",fu_flags),caller);
   uint64_t cnt = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
     PutFileLinkCpp(tmpde->full_name, nullptr, 0, false);
@@ -167,14 +185,15 @@ extern "C" uint64_t FFCpp(const char *files_find_mask, const char *fu_flags)
 
 extern "C" uint64_t ZipCpp(const char *files_find_mask, const char *fu_flags)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
+      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags),caller);
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (!IsDotZCpp(tmpde->full_name)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(tmpde->full_name);
       if (auto *st = StrPrintJoin(nullptr, "%s.Z", 1, &arg)) {
-        res += MoveCpp(tmpde->full_name, st);
+        res+=Move(tmpde->full_name,st,{MoveHC,&caller});
         Free(st);
       }
     }
@@ -184,14 +203,15 @@ extern "C" uint64_t ZipCpp(const char *files_find_mask, const char *fu_flags)
 
 extern "C" uint64_t UnzipCpp(const char *files_find_mask, const char *fu_flags)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
+      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags),caller);
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (IsDotZCpp(tmpde->full_name)) {
       if (auto *st = StrNew(tmpde->full_name, CurrentTask()->data_heap)) {
         StrLastRemCpp(st, reinterpret_cast<const uint8_t *>("."), nullptr);
-        res += MoveCpp(tmpde->full_name, st);
+        res+=Move(tmpde->full_name,st,{MoveHC,&caller});
         Free(st);
       }
     }

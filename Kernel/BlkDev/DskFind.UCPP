@@ -141,9 +141,10 @@ CDirEntry *FilesFindOrThrow(const char *mask,uint64_t flags,const CDiagnosticCal
   return res;
 }
 
-extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
+extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags,
+                                       const CDiagnosticCaller &caller)
 {
-  return FilesFindOrThrow(mask,flags,{FilesFindHC});
+  return FilesFindOrThrow(mask,flags,{FilesFindHC,&caller});
 }
 
 extern "C" CDirEntry *FilesFindAdapterCpp(const char *mask,uint64_t flags)

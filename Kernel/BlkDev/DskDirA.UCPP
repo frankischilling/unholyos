@@ -2,9 +2,6 @@
 
 extern "C" void DirNewHC();
 
-static uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
-                       const CDiagnosticCaller &caller);
-
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain)
 {
@@ -21,8 +18,8 @@ uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_o
   return DirNew(dv,cur_dir,entry,free_old_chain,{DirNewHC});
 }
 
-static uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
-                       const CDiagnosticCaller &caller)
+uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
+                const CDiagnosticCaller &caller)
 {
   if (!DrvChkCpp(dv,false))
     return 0x767244; // Drv
