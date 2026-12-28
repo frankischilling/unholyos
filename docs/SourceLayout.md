@@ -1253,6 +1253,15 @@ the original instruction pointer and output. The probe also writes both
 forms of the listing over their own input. The C++ routine builds the
 listing in local buffers before replacing the caller's bytes.
 
+For an instruction longer than six bytes, `Ui` copies the first line and
+passes the second to `CatPrint` as a format. A doubled percent in a
+symbol therefore prints twice on the first line and once on the second.
+If the second line asks for an argument, the first line and the text
+before that field reach the caller. The instruction pointer stays put.
+A relative branch has already written its destination by then.
+[UAsmAddressProbe.HC](../Linux/Fixtures/UAsmAddressProbe.HC) checks both
+exceptions and the cases that skip the second line.
+
 Even a one-byte instruction formats both addresses before decoding.
 Each address can add an entry to the function segment cache. A source
 link can add another entry in a document. The `just_ins` flag discards

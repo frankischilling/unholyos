@@ -42,6 +42,8 @@ Free(vm_adam_line);
   start+="\n"+Source("DiskLockTime.HC");
   start+="\n"+Source("SegEntryProbe.HC");
   start+="\n"+Source("SegTime.HC");
+  start+="\n"+Source("UAsmSourceProbe.HC");
+  start+="\n"+Source("UAsmAddressProbe.HC");
   start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
@@ -358,6 +360,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},{"Image timing ","1 DONE"},
       {"Lock timing ","1 DONE"},
       {"Segment calls ","3FF DONE"},{"Segment timing ","1 DONE"},
+      {"Ui source ","3FF DONE"},
+      {"Ui address ","1F 9288BAEDEFD321B1 A2EF67AC86E3DDF5 713BD8913DFF1DC1 DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},

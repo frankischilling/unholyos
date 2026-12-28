@@ -1152,8 +1152,11 @@ after each failed reload and restores the original dictionary.
   smaller of the first line address and the address being printed.
   Adam's native adapters retain their separate HolyC line tables. The
   kernel recognizes their register masks and entry points in the kernel
-  or compiler image. Instruction selection and formatting still need
-  comparisons across the full range of operand and address sizes.
+  or compiler image. [UAsmAddressProbe.HC](../Linux/Fixtures/UAsmAddressProbe.HC)
+  exercises all 256 ModR/M bytes in four opcode forms and six prefix
+  combinations per mode. It checks instruction length and operand text
+  in 16-, 32- and 64-bit mode. Other opcodes and SIB combinations need
+  separate checks.
 - The linked backend emits integer and floating-point operations in the
   `Back` files. It uses the register masks initialized in
   [CInit.UCPP](../Compiler/CInit.UCPP) and the tables translated from

@@ -204,10 +204,18 @@ struct CUiReader
       okay=false;
       return 0;
     }
-    uint64_t v=0;
-    for (unsigned i=0;i<n;++i)
-      v|=uint64_t(start[pos++])<<(i*8);
-    return v;
+    const auto *p=start+pos;
+    pos+=n;
+    // The displacement and immediate fields are little-endian and unaligned.
+    uint64_t value=0;
+    switch (n) {
+    case 1: return *p;
+    case 2: __builtin_memcpy(&value,p,2); break;
+    case 4: __builtin_memcpy(&value,p,4); break;
+    case 8: __builtin_memcpy(&value,p,8); break;
+    default: okay=false;
+    }
+    return value;
   }
   uint8_t Peek()
   {
@@ -509,11 +517,10 @@ static void UiMemory(CUiOut &out, CUiReader &r, const CUiPrefix &p,
 }
 
 static size_t UiDecode(CUiOut &out,const uint8_t *rip,
-                       size_t available,int64_t seg_size,int64_t &jump)
+                       size_t available,int64_t seg_size,int64_t *jump_dst)
 {
   CUiReader r{rip,available};
   const auto begin=out.len;
-  jump = -1;
   auto p = UiPrefixes(r, seg_size);
   const auto *ins=InstEntryFind(r,p.op_size,p.seg_size,true);
   if (ins && (ins->opcode_cnt || available==SIZE_MAX)) {
@@ -555,13 +562,13 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
       if (auto n=relative ? 1u<<(arg-ARGT_REL8) : UiImmSize(arg)) {
         auto bits = r.Read(n);
         if (relative) {
-          jump = uint64_t(reinterpret_cast<uintptr_t>(rip)) + r.pos +
-                 UiSigned(bits, n);
+          const uint64_t addr=reinterpret_cast<uintptr_t>(rip)+r.pos+UiSigned(bits,n);
           const bool debug = IsDbgModeCpp();
-          const uint64_t addr=jump;
           if (debug || !UiPutSrcLink(a,addr,512))
             a.Format(debug ? "%p" : "%P",1,&addr);
           a.Ch(' ');
+          if (jump_dst)
+            *jump_dst=addr;
         } else {
           a.Hex(bits, n * 2);
           if (!i && n == 1 && ins->opcode[0] == 0xCD)
@@ -609,7 +616,6 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
     }
   }
   // Keep the byte walk moving when the selected form cannot be decoded.
-  jump = -1;
   out.len=begin;
   const auto byte=*rip;
   out.Text("DU8\t");
@@ -620,19 +626,28 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
 }
 
 static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
-                        int64_t seg_size,int64_t &jump,bool just_ins=false)
+                        int64_t seg_size,int64_t *jump_dst,bool just_ins=false)
 {
+  if (jump_dst)
+    *jump_dst=-1;
   if (!available) {
     *buf=0;
-    jump=-1;
     return 0;
   }
-  char line1[1024],line2[512];
-  CUiOut out{line1,sizeof(line1)},second{line2,sizeof(line2)};
+  char line1[1024];
+  CUiOut out{line1,sizeof(line1)};
   // Both addresses update the function cache, even for just_ins.
   const auto addr=reinterpret_cast<uintptr_t>(rip);
   CFunSegColumns cols;
-  if (auto *link=FunSegColumnsCpp(addr,addr+6,cols,line1,sizeof(line1))) {
+  auto *link=FunSegColumnsCpp(addr,addr+6,cols,line1,sizeof(line1));
+  if (just_ins) {
+    if (link && link!=line1)
+      Free(link);
+    const auto n=UiDecode(out,rip,available,seg_size,jump_dst);
+    MemCpy(buf,line1,out.len+1);
+    return n;
+  }
+  if (link) {
     if (link==line1)
       out.len=StrLen(link);
     else {
@@ -644,30 +659,30 @@ static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
   out.Text(cols.first);
   out.Ch(' ');
   CUiOut bytes{line1+out.len,sizeof(line1)-out.len};
-  second.Text(cols.second);
-  second.Ch(' ');
-  if (just_ins)
-    out.len=0;
-  else
-    out.Text("             ");
-  const auto n=UiDecode(out,rip,available,seg_size,jump);
-  if (!just_ins) {
-    for (size_t i=0;i<n && i<6;i++)
-      bytes.Hex(rip[i],2);
-    if (n>6) {
-      second.Finish();
-      out.Text(line2);
-      for (size_t i=6;i<12;i++)
-        if (i<n)
-          out.Hex(rip[i],2);
-        else
-          out.Text("  ");
-      out.Ch('\n');
-      out.Finish();
-    }
+  out.Text("             ");
+  const auto n=UiDecode(out,rip,available,seg_size,jump_dst);
+  for (size_t i=0;i<n && i<6;i++)
+    bytes.Hex(rip[i],2);
+
+  // Finish reading the instruction before a listing replaces its own input.
+  char line2[sizeof(cols.second)+14]; // space, six hex bytes and newline
+  if (n>6) {
+    CUiOut second{line2,sizeof(line2)};
+    second.Text(cols.second);
+    second.Ch(' ');
+    for (size_t i=6;i<12;i++)
+      if (i<n)
+        second.Hex(rip[i],2);
+      else
+        second.Text("  ");
+    second.Ch('\n');
+    second.Finish();
   }
-  // A listing can replace its own input.
   MemCpy(buf,line1,out.len+1);
+  // Ui copies the first line verbatim, then calls CatPrint(buf,line2).
+  // A bad format in the second symbol leaves the first line in the caller.
+  if (n>6)
+    StrPrintJoin(buf+out.len,line2,0,nullptr);
   return n;
 }
 
@@ -675,12 +690,9 @@ extern "C" void UiCpp(char *buf,const uint8_t **rip,int64_t seg_size,
                       int64_t *jump_dst,int64_t just_ins)
 {
   if (!buf || !rip || !*rip) return;
-  int64_t jump=-1;
   const auto *start=*rip;
-  if (jump_dst) *jump_dst=-1;
   // Ui consumes the entire prefix run even when the listing shows only 12 bytes.
-  const auto n=UiListing(buf,start,SIZE_MAX,seg_size,jump,uint8_t(just_ins));
-  if (jump_dst) *jump_dst=jump;
+  const auto n=UiListing(buf,start,SIZE_MAX,seg_size,jump_dst,uint8_t(just_ins));
   *rip=start+n;
 }
 
@@ -705,8 +717,7 @@ static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
   char buf[1024];
   PutS("$HL,1$");
   while (cnt > 0) {
-    int64_t jump=-1;
-    auto size=UiListing(buf,rip,bounded ? size_t(cnt) : SIZE_MAX,seg_size,jump);
+    auto size=UiListing(buf,rip,bounded ? size_t(cnt) : SIZE_MAX,seg_size,nullptr);
     PutS(buf);
     ++i;
     // A live table may select the empty REP_OUTSB record. Ui leaves
