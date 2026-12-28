@@ -7,7 +7,8 @@ extern uint8_t BMHD_START[],BMHD_TEMPLATE_END[];
 extern uint8_t BMHD2_START[],BMHD2_TEMPLATE_END[];
 uint64_t RandU32Cpp();
 void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,const uintptr_t *frame);
+void BootInsPutExcept(uint8_t catch_it);
+void BootMHDInsBodyHC();
 }
 
 namespace {
@@ -20,11 +21,6 @@ constexpr size_t MENU_BYTES=256,MENU_ENTRIES=8,MENU_SIZE=2*BLK_SIZE;
 bool BootMHDFileSystem(const CDrv &dv)
 {
   return dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32;
-}
-
-void BootMHDErr(const char *s)
-{
-  PrintErrCpp(s,0,nullptr,nullptr);
 }
 
 bool BootMHDRead(CBlkDev &bd,CMasterBoot &mbr)
@@ -152,7 +148,8 @@ bool BootMHDInstall(CDrv &dv,CMasterBootMenu &menu,const CMasterBootLayout &b,
   if (de.size!=BLK_SIZE || !BootMHDExtent(dv,de,menu.blk[0]))
     return false;
 
-  uint8_t stage[MENU_SIZE]{},old_stage[MENU_SIZE];
+  uint8_t stage[MENU_SIZE],old_stage[MENU_SIZE];
+  MemSet(stage+b.size,0,MENU_SIZE-b.size);
   static uint64_t template_lock;
   {
     CMemLock lock(template_lock);
@@ -183,7 +180,8 @@ bool BootMHDInstall(CDrv &dv,CMasterBootMenu &menu,const CMasterBootLayout &b,
              !BootMHDExtent(dv,de,blk))
     return false;
 
-  CMasterBoot prior=mbr;
+  CMasterBoot prior;
+  MemCpy(&prior,&mbr,sizeof(prior));
   {
     CMemLock lock(template_lock);
     MemCpy(BMHD_START+b.count,&count,sizeof(count));
@@ -214,45 +212,55 @@ extern "C" uint8_t *BootMHDTemplate(CMasterBootLayout *layout,uint8_t **stage)
 // Port of Adam/Opt/Boot/BootMHDIns.HC by Terry A. Davis.
 extern "C" void BootMHDOldReadCpp(uint8_t src_drv,uint8_t dst_drv)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *bd=Let2BlkDevCpp(src_drv,true);
-  if (!DrvCpp(dst_drv)) return;
+  bool selected=DrvChecked(dst_drv,&caller);
   auto &dv=*CurrentTask()->cur_dv;
   if (!BootMHDFileSystem(dv)) {
-    BootMHDErr("File System Not Supported\n");
+    caller.Error("File System Not Supported\n",0,nullptr);
     return;
   }
+  if (!selected) return;
   CMasterBoot mbr;
-  if (!BootMHDRead(*bd,mbr) || !BootMHDSave(dv,mbr))
-    BootMHDErr("Could not save old boot record\n");
+  if (!BootMHDRead(*bd,mbr) || !DrvChecked(dst_drv,&caller) || !BootMHDSave(dv,mbr))
+    caller.Error("Could not save old boot record\n",0,nullptr);
 }
 
 extern "C" void BootMHDOldWriteCpp(uint8_t src_drv,uint8_t dst_drv)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *bd=Let2BlkDevCpp(dst_drv,true);
-  if (!DrvCpp(src_drv)) return;
+  // Drv still selects the root of a drive with an unsupported filesystem.
+  if (!DrvChecked(src_drv,&caller)) {
+    auto *dv=Let2DrvCpp(src_drv,true);
+    if (CurrentTask()->cur_dv!=dv || BootMHDFileSystem(*dv)) return;
+  }
   size_t size;
   uint64_t error;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *old=FileReadAtCpp(BOOT_DIR_OLDMBR_BIN_C,&size,nullptr,error,caller);
   if (error) RaiseHolyC(error);
   if (!old) return;
   bool okay=size==BLK_SIZE && BootMHDWrite(*bd,*reinterpret_cast<const CMasterBoot *>(old));
   Free(old);
-  if (!okay) BootMHDErr("Could not restore old boot record\n");
+  if (!okay) caller.Error("Could not restore old boot record\n",0,nullptr);
 }
 
 extern "C" void BootMHDZeroCpp(uint8_t dst_drv)
 {
-  CMasterBoot mbr{};
+  CMasterBoot mbr;
+  MemSet(&mbr,0,sizeof(mbr));
   if (!BootMHDWrite(*Let2BlkDevCpp(dst_drv,true),mbr))
-    BootMHDErr("Could not clear master boot record\n");
+    CDiagnosticCaller::Adapter(__builtin_frame_address(0)).Error(
+        "Could not clear master boot record\n",0,nullptr);
 }
 
-extern "C" uint64_t BootMHDInsCpp(uint8_t drv_let,const char *drv_lst)
+extern "C" uint64_t BootMHDInsBodyCpp(uint8_t drv_let,const char *drv_lst,
+                                      const CDiagnosticCaller &caller)
 {
-  auto *dv=Let2DrvCpp(drv_let,false);
-  if (!dv || !DrvCpp(drv_let) || !BootMHDFileSystem(*dv)) {
-    BootMHDErr("File System Not Supported\n");
+  bool selected=DrvChecked(drv_let,&caller);
+  auto *dv=CurrentTask()->cur_dv;
+  if (!selected || !BootMHDFileSystem(*dv)) {
+    caller.Error("File System Not Supported\n",0,nullptr);
     return false;
   }
   CMasterBootLayout layout;
@@ -265,7 +273,18 @@ extern "C" uint64_t BootMHDInsCpp(uint8_t drv_let,const char *drv_lst)
   bool rollback_failed=false;
   if (BootMHDLayout(layout) && BootMHDInstall(*dv,menu,layout,rollback_failed))
     return true;
-  if (rollback_failed) BootMHDErr("Boot loader rollback failed\n");
-  BootMHDErr("No Boot Loader Image\n");
+  if (rollback_failed) caller.Error("Boot loader rollback failed\n",0,nullptr);
+  PrintCpp("No Boot Loader Image\n",0,nullptr);
+  return false;
+}
+
+extern "C" uint64_t BootMHDInsCpp(uint8_t drv_let,const char *drv_lst)
+{
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  uint64_t result;
+  if (CallHolyC3Checked(uintptr_t(BootMHDInsBodyHC),drv_let,uintptr_t(drv_lst),
+                        uintptr_t(&caller),&result))
+    return result;
+  BootInsPutExcept(true);
   return false;
 }

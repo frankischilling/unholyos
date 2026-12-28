@@ -6,6 +6,11 @@ export CmpFillTablesHC CmpFillTables
 export BootRAMHC BootRAM
 export BootDVDInsHC BootDVDIns
 export BootHDInsHC BootHDIns
+export BootMHDOldReadHC BootMHDOldRead
+export BootMHDOldWriteHC BootMHDOldWrite
+export BootMHDZeroHC BootMHDZero
+export BootHDInsRecordHC BootHDInsRecord
+export BootMHDInsHC BootMHDIns
 export DVDFileCreate2HC DVDFileCreate2
 export DVDTableLenHC DVDTableLen
 export DVDFillPathTableHC DVDFillPathTable
@@ -852,8 +857,20 @@ import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
 import native BootDVDTemplate __unholyos_sysv.BootDVDTemplate
-import native BootHDTemplate __unholyos_sysv.BootHDTemplate
-import native BootMHDTemplate __unholyos_sysv.BootMHDTemplate
+import native _Z18BlkDevImageBackingPK7CBlkDev __unholyos_sysv.BlkDevImageBacking
+import native _Z19BlkDevImageCanWritePK7CBlkDev __unholyos_sysv.BlkDevImageCanWrite
+import native _Z15BlkDevReadBytesR7CBlkDevPhmm __unholyos_sysv.BlkDevReadBytes
+import native _Z16BlkDevWriteBytesR7CBlkDevPKhmmPK4CDrvb __unholyos_sysv.BlkDevWriteBytes
+import native BlkWriteCpp __unholyos_sysv.BlkWriteCpp
+import native Clus2BlkCpp __unholyos_sysv.Clus2BlkCpp
+import native _Z13DirNewCheckedP4CDrvPKcP9CDirEntryb __unholyos_sysv.DirNewChecked
+import native _Z12DrvReadBytesRK4CDrvPhmm __unholyos_sysv.DrvReadBytes
+import native _Z16FAT32GetClusLinkRK4CDrvmRj __unholyos_sysv.FAT32GetClusLink
+import native _Z10FAT32MkDirR4CDrvPKclm __unholyos_sysv.FAT32MkDir
+import native _Z17FAT32StreamEnsureR5CFilemb __unholyos_sysv.FAT32StreamEnsure
+import native _Z18FileWriteProtectedRK4CDrv __unholyos_sysv.FileWriteProtected
+import native _Z15RedSeaAllocatedRK4CDrvmm __unholyos_sysv.RedSeaAllocated
+import native _Z11RedSeaMkDirR4CDrvPKclm __unholyos_sysv.RedSeaMkDir
 import native TypeCpp __unholyos_sysv.TypeCpp
 import native UserCpp __unholyos_sysv.UserCpp
 import native WinBorderCpp __unholyos_sysv.WinBorderCpp
@@ -1268,7 +1285,6 @@ import holyc BlkDevInitHC BlkDevInit
 import holyc UnmountHC Unmount
 import holyc FmtHC Fmt
 import holyc RedSeaISOHC RedSeaISO
-import holyc BootHDInsRecordHC BootHDInsRecord
 import holyc Let2BlkDevTypeHC Let2BlkDevType
 import holyc DrvHC Drv
 import holyc PutExceptHC PutExcept

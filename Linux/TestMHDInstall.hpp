@@ -19,7 +19,7 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
     Check(mkdtemp(pattern.data()),"Could not create the install test directory");
     dir=pattern;
     auto disk=dir/"owned.img", install=dir/"install", cold=dir/"cold";
-    fs::copy_file(image,disk);
+    CopyBootDisk(image,disk);
     fs::create_directory(install);
     const auto master=MasterBootSector(disk);
     auto original=master;
@@ -42,9 +42,12 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
         return test.visible(cells).find("T:/Home>")!=std::string::npos;
       },"Missing installer desktop prompt",1200);
       test.cmd("WinMax;DocClear(,1);");
-      test.cmd("Unmount('C');ATAMount('D',BDT_ATA,0x1F0,0x3F4,0);");
-      test.cmd("Let2BlkDev('D')->flags&=~BDF_READ_ONLY;");
-      test.cmd(R"(ExeFile2("::/MHDInstallProbe.HC");)");
+      test.prompt_command(R"(ExeFile2("::/MHDCallers.HC");)",true);
+      test.wait_text_at_column("Installer callers 3FFF 25 1 B4B6966160981607 DONE",1);
+      Check(MasterBootSector(disk)==master,"The RAM probe touched the ATA disk");
+      test.prompt_command("Unmount('C');ATAMount('D',BDT_ATA,0x1F0,0x3F4,0);",true);
+      test.prompt_command("Let2BlkDev('D')->flags&=~BDF_READ_ONLY;",true);
+      test.prompt_command(R"(ExeFile2("::/MHDInstallProbe.HC");)",true);
       auto step=[&](unsigned n) {
         auto index=std::to_string(n);
         test.enter_setup("mhd"+index+";");

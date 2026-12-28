@@ -2,6 +2,30 @@
 
 #include "../Kernel/BlkDev/DskAddDev.UHPP"
 
+// Keep empty extents sparse in each private installer image. The guest
+// still sees every sector, including a zero-filled tail at the disk end.
+static void CopyBootDisk(const fs::path &image,const fs::path &disk)
+{
+  std::ifstream in(image,std::ios::binary);
+  Check(in && !fs::exists(disk),"Expected a new installer disk");
+  std::ofstream out(disk,std::ios::binary);
+  static constexpr std::array<char,64*1024> zeros{};
+  std::array<char,zeros.size()> buf;
+  uint64_t bytes=0;
+  while (in.read(buf.data(),buf.size()) || in.gcount()) {
+    auto n=in.gcount();
+    if (!std::memcmp(buf.data(),zeros.data(),n))
+      out.seekp(n,std::ios::cur);
+    else
+      out.write(buf.data(),n);
+    bytes+=n;
+  }
+  out.close();
+  Check(in.eof() && !in.bad() && out && bytes==fs::file_size(image),
+        "Could not copy the installer disk");
+  fs::resize_file(disk,bytes);
+}
+
 static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
 {
   const auto path=dir/"bios-text.bin";
@@ -74,7 +98,8 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
       return test.visible(cells).find("D:/Home>")!=std::string::npos;
     },"Missing hard-drive desktop prompt",1200);
     test.cmd("WinMax;DocClear(,1);");
-    test.cmd(R"(ExeFile("::/HDBootProbe.HC");)");
+    test.prompt="D:/Home>";
+    test.prompt_command(R"(ExeFile("::/HDBootProbe.HC");)",true);
     const auto visible=test.visible(test.wait_text("IDE END"));
     std::ofstream(dir/"guest.txt")<<visible;
     test.snapshot("guest");
@@ -82,8 +107,8 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
           visible.find(volume.str())!=std::string::npos &&
           visible.find("IDE INSTALL 170 0 0")!=std::string::npos,
           "Hard-drive boot state differs from TempleOS");
-    test.cmd(R"(FileWrite("HDBootWrite.TXT","ATA",3);)");
-    test.cmd(R"("IDE WRITE %s DONE\n",FileRead("HDBootWrite.TXT");)");
+    test.prompt_command(R"(FileWrite("HDBootWrite.TXT","ATA",3);)",true);
+    test.prompt_command(R"("IDE WRITE %s DONE\n",FileRead("HDBootWrite.TXT");)");
     std::ofstream(dir/"write.txt")<<test.visible(test.wait_text("IDE WRITE ATA DONE"));
     vm.Quit();
     std::cout<<"Cold ATA/"<<(fs_type==FSt_FAT32?"FAT32":"RedSea")

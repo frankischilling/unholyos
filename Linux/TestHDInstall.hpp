@@ -40,7 +40,7 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
       auto run=dir/(redsea?"redsea":"fat32");
       auto disk=run/"owned.img",install=run/"install";
       fs::create_directories(install);
-      fs::copy_file(image,disk);
+      CopyBootDisk(image,disk);
       auto initial=original;
       std::fill_n(initial.begin(),3,0);
       std::fill(initial.begin()+hd_code,initial.begin()+hd_signature,0);

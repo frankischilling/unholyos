@@ -33,7 +33,7 @@ static uint64_t ProtectedMkDir(CDrv &dv,const char *name,int64_t entry_cnt)
   return FAT32ProtectedAlloc(dv,0,(entries+2+per-1)/per,false);
 }
 
-extern "C" void RedSeaCdHC(),FAT32CdHC(),ISO1CdHC(),DirMkHC(),FileFindHC();
+extern "C" void CdHC(),RedSeaCdHC(),FAT32CdHC(),ISO1CdHC(),DirMkHC(),FileFindHC();
 
 // Build the HolyC caller list only when a component lookup fails.
 [[gnu::cold]] void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name)
@@ -154,9 +154,16 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
           exists=ISO1Cd(part,cur_dir_clus,{ISO1CdHC,caller});
         else
           exists=FAT32Cd(part,cur_dir_clus,{FAT32CdHC,caller});
+      } else if (!dv || len>1) {
+        // Name2DirClus throws on the first nonempty parent component.
+        if (bad_drive) *bad_drive=true;
+        if (error) *error=0x767244; // Drv
+        Free(dir);
+        Free(input);
+        return false;
       } else {
-        exists=dv && FsIsDir(*dv,dir);
-        if (!exists) FileNotFoundError(part);
+        CdError(caller?*caller:CDiagnosticCaller{CdHC},"File System Not Supported\n");
+        exists=false;
       }
       if (!exists && dv && make_dirs) {
         // Cd publishes the parent before DirMk. It stays current if
@@ -418,7 +425,10 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
         uint64_t arg = reinterpret_cast<uintptr_t>(filename);
         PrintCpp("Make Directory:%s\n", 1, &arg);
         auto *name = PathTrim(dirc->mask, CurrentTask()->data_heap);
-        res=FsRawMkDirChecked(dirc->dv,CurrentTask()->cur_dir,name,entry_cnt,dirc->dv->fs_type,error);
+        if (dirc->dv->fs_type==FSt_REDSEA || dirc->dv->fs_type==FSt_FAT32)
+          res=FsRawMkDirChecked(dirc->dv,CurrentTask()->cur_dir,name,entry_cnt,dirc->dv->fs_type,error);
+        else
+          (caller?*caller:CDiagnosticCaller{DirMkHC}).Error("File System Not Supported\n",0,nullptr);
         Free(name);
       }
     }

@@ -11,8 +11,6 @@
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "../Adam/Menu.UHPP"
 #include "../Adam/WallPaper.UHPP"
-#include "../Adam/Opt/Boot/BootHDIns.UHPP"
-#include "../Adam/Opt/Boot/BootMHDIns.UHPP"
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
 #include "Compress.UHPP"
 #include "../Compiler/CompilerA.UHPP"
