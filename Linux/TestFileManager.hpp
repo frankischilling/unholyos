@@ -128,7 +128,25 @@ inline void CCharacterGraphicsTest::RunFileManager()
     }, "The refreshed directory tree is missing the changed entry");
   };
   const auto choose_menu = [&](std::string_view name) {
-    click_cell(visible(wait_text(name)).find(name), mouse);
+    // The popup can move after the first text frame. The terminal also
+    // shows the name FMR_HELP behind the HELP button.
+    const auto label=std::string(name)+" ";
+    for (unsigned i=0;i<5;i++) {
+      const auto cells=wait([&](const Cells &screen) {
+        const auto text=visible(screen);
+        return text.find("MOUNT ISO.C FILE")!=text.npos &&
+               text.find(label)!=text.npos && input_ready(tasks,true,TASKF_IDLE);
+      }, "The File Manager menu did not take focus");
+      const auto at=visible(cells).find(label);
+      const auto center=at+name.size()/2;
+      move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
+      if (visible(capture()).compare(at,label.size(),label)==0) {
+        pointer_button(true,mouse);
+        pointer_button(false,mouse);
+        return;
+      }
+    }
+    throw std::runtime_error("Moving File Manager button "+std::string(name));
   };
   enter_setup("I64 fm_keys=0;");
   enter_setup("Bool FMWatch(I64 ch,I64 sc) {");
@@ -153,8 +171,12 @@ inline void CCharacterGraphicsTest::RunFileManager()
   enter_setup(R"(CHashDefineStr *fm_def=HashFind("FMR_HELP",Fs->hash_table,HTT_DEFINE_STR);)");
   enter_setup(R"(U8 *fm_saved=fm_def->data;I64 fm_choice;)");
   enter_setup(R"(fm_def->data="73";fm_choice=PopUpFMRight;)");
-  wait_text("MOUNT ISO.C FILE");
   choose_menu("HELP");
+  wait([&](const Cells &cells) {
+    const auto text=visible(cells);
+    return text.find("MOUNT ISO.C FILE")==text.npos && text.find("B:/Pick>")!=text.npos &&
+           input_ready(tasks,false,TASKF_IDLE);
+  }, "The terminal did not regain focus after HELP");
   enter_setup("fm_def->data=fm_saved;");
   enter_setup(R"("FM result %d %d\n",fm_choice,FMR_HELP;)");
   wait_text("FM result 73 13");
@@ -350,7 +372,7 @@ inline void CCharacterGraphicsTest::RunFileManager()
 
   vm.ResetDeadline(80s);
   enter_setup("DocClear(,1);Dir;0;");
-  choose_menu("Directory of B:/Pick");
+  click_cell(visible(wait_text("Directory of B:/Pick")).find("Directory of B:/Pick"),mouse);
   wait_text("Pick directory and press <ESC>");
   key("shift-esc");
   wait([&](const Cells &cells) {
@@ -361,7 +383,7 @@ inline void CCharacterGraphicsTest::RunFileManager()
   enter_setup("U8 *fm_cwd=DirCur;");
   enter_setup(R"("FM canceled cwd %s\n",fm_cwd;Free(fm_cwd);)");
   wait_text("FM canceled cwd B:/Pick");
-  choose_menu("Directory of B:/Pick");
+  click_cell(visible(wait_text("Directory of B:/Pick")).find("Directory of B:/Pick"),mouse);
   wait_text("Pick directory and press <ESC>");
   key("down");
   key("esc");
