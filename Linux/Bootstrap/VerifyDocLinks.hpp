@@ -199,14 +199,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second,true);
     if (key=="ICU8" || key=="AsmHashLoad")
       check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
-    if (key=="PrsExpression" || key=="PrsUnaryTerm" || key=="PrsFunCall" ||
-        key=="PrsType" || key=="PrsVarInit2" || key=="PrsFunJoin" || key=="PrsVarLst")
-      check(index.substr(tab+1,nl-tab-1),key+"Linked(");
-    if (key=="PrsExpression2" || key=="PrsStmt" || key=="PrsGlblVarLst" ||
-        key=="PrsExpressionCpp" || key=="PrsTypeCpp")
+    if (key=="PrsExpression2" || key=="PrsStmt" || key=="PrsGlblVarLst")
       check(index.substr(tab+1,nl-tab-1),key+"(");
-    if (key=="PrsExpressionHC" || key=="PrsTypeHC")
-      check(index.substr(tab+1,nl-tab-1),"HOLYC_CPP "+key+",");
     if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
       check(index.substr(tab+1,nl-tab-1),key+"(");
     if (key=="Char2ScanCodeHC" || key=="MsSetHC" || key=="KeyDevRemHC")
@@ -224,6 +218,16 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path,"Missing source for "+name);
     return std::string(path,std::string_view(path).find('\n'));
   };
+  for (const std::string name:{
+           "PrsClass","PrsFunJoin","PrsNoWarn","PrsExpression","PrsSizeOf","PrsOffsetOf",
+           "PrsFunCall","PrsUnaryTerm","PrsUnaryModifier","LexExpression2Bin","IsLexExpression2Bin",
+           "LexExpression","LexExpressionI64","LexExpressionF64","PrsVarInit","PrsVarInit2",
+           "PrsGlblInit","PrsStaticInit","PrsArrayDims","PrsType","PrsDotDotDot","PrsVarLst"}) {
+    Require(destination(name)==destination(name+"Linked"),"Wrong parser body for "+name);
+    check(destination(name),name+"Linked(");
+    check(destination(name+"Cpp"),name+"Cpp(");
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
+  }
   for (const char *name:{"ACDictGen","BootHDInsRecord","DVDEject","DitherColorDrawIt",
                          "EFIDim","EFIStretch","HDMicRead","ISightPreview","MacInfo",
                          "WebCamPreview","WebCamRead","WebCamStart","WebCamStop","WebCamWindow"})
