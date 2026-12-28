@@ -122,11 +122,8 @@ static void VerifySymbolDestinations(CCharacterGraphicsTest &test,bool hard_driv
   test.vm.ResetDeadline(90s);
 }
 
-static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
+static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,bool hard_drive)
 {
-  test.cmd("WinMax;AutoComplete(0);");
-  if (!test.reference)
-    VerifySymbolDestinations(test,hard_drive);
   if (!test.reference) {
     test.enter_setup(R"(Ed("MN:Tmp");)");
     test.wait_text("U0 Tmp()");
@@ -193,7 +190,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.snapshot("doldoc-overview");
   std::cout<<"DolDoc help opened the original document\n";
   if (test.reference)
-    return;
+    return mouse;
   test.key("shift-esc");
   test.key("shift-esc");
   test.wait_text("/Home>");
@@ -297,6 +294,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.enter_setup(R"(Ed("MN:Beeps");)");
   test.wait_text("_extern _BEEPS U0 Beeps(I64 cnt);");
   test.key("shift-esc");
+  return mouse;
+}
+
+static void VerifyDolDocSources(CCharacterGraphicsTest &test)
+{
   // Keep interactive navigation above and below. Run the path comparisons
   // inside the guest to avoid typing a command for every symbol.
   std::vector<CDocLinkTarget> sources;
@@ -1669,6 +1671,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
   VerifySourceDestinations(test,sources);
+}
+
+static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<uint64_t,3> &mouse)
+{
   test.vm.ResetDeadline(90s);
   test.upload(fs::absolute("Linux/Fixtures/DistributionFiles.HC"),true,true,true);
   const auto files=test.visible(test.wait_text("Distribution files "));
@@ -1761,4 +1767,27 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.key("shift-esc");
   test.verify_editor_input=false;
   std::cout<<"DolDoc opened native code, installed HolyC headers and the source archive\n";
+}
+
+static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive,std::string_view mode)
+{
+  test.vm.ResetDeadline(90s);
+  test.cmd("WinMax;AutoComplete(0);");
+  if (mode=="--doldoc-sources" || mode=="--doldoc-sources-hd") {
+    test.prompt=hard_drive?"D:/Home>":"T:/Home>";
+    test.verify_editor_input=true;
+    VerifyDolDocSources(test);
+    return;
+  }
+  const bool full=mode=="--doldoc-help" || mode=="--distro-hd-boot";
+  if (full || hard_drive || mode=="--doldoc-index")
+    VerifySymbolDestinations(test,hard_drive);
+  if (mode=="--doldoc-index")
+    return;
+  const auto mouse=VerifyDolDocOverview(test,hard_drive);
+  if (test.reference)
+    return;
+  if (full)
+    VerifyDolDocSources(test);
+  VerifyDolDocFallbacks(test,mouse);
 }

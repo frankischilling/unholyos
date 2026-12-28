@@ -69,8 +69,17 @@ jobs:
           CCACHE_DIR: ${{ runner.temp }}/ccache
         if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
         run: ccache --show-stats
-      - name: Save compiler cache
+      # Keep the full cache during the build. Only the writer needs to
+      # discard old objects before every shard downloads the next archive.
+      - name: Trim compiler cache
+        id: trim-cache
         if: success() && github.event_name == 'push' && matrix.shard == 2 && steps.compiler-cache.outputs.cache-hit != 'true'
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 64M
+        run: ccache --cleanup
+      - name: Save compiler cache
+        if: steps.trim-cache.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/ccache

@@ -686,8 +686,6 @@ $(OPT_PASS_TEST): Linux/Fixtures/OptPass012Probe.cpp Compiler/OptPass012.UCPP Co
 test-opt-pass012: $(OPT_PASS_TEST)
 	$(OPT_PASS_TEST)
 
-test: test-opt-pass012
-
 OPT_REG_SOURCES := Compiler/CInit.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptLib.UCPP Kernel/QSort.UCPP \
 	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.UHPP Compiler/CompilerB.UHPP Kernel/KernelB.UHPP $(KERNEL_A_HEADERS)
 
@@ -699,8 +697,6 @@ $(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp $(OPT_REG_SOURCES)
 test-opt-pass3: $(OPT_PASS3_TEST)
 	$(OPT_PASS3_TEST)
 
-test: test-opt-pass3
-
 $(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackLib.UCPP Compiler/OptPass5.UCPP Compiler/OptPass4.UCPP Compiler/CompilerA.UHPP Compiler/CompilerB.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
@@ -708,8 +704,6 @@ $(OPERAND_LOWERING_TEST): Linux/Fixtures/OperandLoweringProbe.cpp Compiler/BackL
 .PHONY: test-operand-lowering
 test-operand-lowering: $(OPERAND_LOWERING_TEST)
 	$(OPERAND_LOWERING_TEST)
-
-test: test-operand-lowering
 
 $(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.UCPP Compiler/BackLib.UCPP $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
@@ -1342,6 +1336,8 @@ test-file-backed-redsea: $(FILE_BACKED_REDSEA_TEST_ISO) $(BOOT_TEST)
 test: test-file-backed-redsea
 
 .PHONY: test-optimizer
+# Keep the host probes on the same shard as their guest tests. Listing
+# them under test as well would build and run them twice across shards.
 test-optimizer: $(OPTIMIZER_TEST_ISO) $(OPTIMIZER_AOT_TEST_ISO) $(BOOT_TEST) test-opt-pass012
 	$(BOOT_TEST) --optimizer "$(QEMU)" $(OPTIMIZER_TEST_ISO)
 	$(BOOT_TEST) --optimizer-aot "$(QEMU)" $(OPTIMIZER_AOT_TEST_ISO)

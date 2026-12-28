@@ -549,6 +549,11 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
   });
 }
 
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
+{
+  GuestTextKeys(text,[&](const std::string &key) { TapGuestKey(vm,key,2ms,7ms); });
+}
+
 // Uses the same QMP input and physical-memory readers as the boot tests.
 struct CCharacterGraphicsTest
 {
@@ -605,7 +610,7 @@ struct CCharacterGraphicsTest
     // Keep terminal input on one sendkey queue. Desktop tests mix
     // commands with held keys and shortcuts and need the longer interval.
     if (!reference && quick_commands && desktop == CDesktopTest::None)
-      GuestTextKeys(text, [&](const std::string &key) { TapGuestKey(vm, key, 2ms, 7ms); });
+      TypeTerminalCommand(vm,text);
     else
       type(text, true);
   }
