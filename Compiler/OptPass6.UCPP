@@ -22,13 +22,16 @@ extern "C" uint8_t OptIC6Cpp(CIntermediateCodeABI &i)
   return true;
 }
 
-extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI &i,
-                               int64_t &depth,int64_t size,int64_t &clobbered)
+extern "C" void OptPass6LagHC();
+
+static void OptPass6LagLinked(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI &i,
+                              int64_t &depth,int64_t size,int64_t &clobbered,
+                              const CCmpCaller &caller)
 {
   auto sp=depth,mask=clobbered;
   const auto code=i.base.ic_code;
   if ((i.ic_flags&ICF_PASS_TRACE) && (cc.saved_pass_trace&(1<<6)))
-    OptStackTrace(cc,i,sp);
+    OptStackTrace(cc,i,sp,caller);
   if (code==IC_CALL_START) {
     int64_t saved=size==1 && sp>0 ? REGG_STK_TMP : 0;
     if (auto *fun=reinterpret_cast<CHashFun *>(i.ic_data)) {
@@ -68,6 +71,13 @@ extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI 
   clobbered=mask;
 }
 
+extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI &i,
+                               int64_t &depth,int64_t size,int64_t &clobbered)
+{
+  OptPass6LagLinked(cc,ps,i,depth,size,clobbered,
+                    CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
 static bool OptDirectStore(const CIntermediateCodeABI &i,const CIntermediateCodeABI &prev)
 {
   const auto code=prev.base.ic_code;
@@ -85,6 +95,7 @@ extern "C" void OptPass6Cpp(CCmpCtrl &cc)
 
 void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
+  const CCmpCaller lag{OptPass6LagHC,&caller};
   int64_t sp=0,mask=REGG_CLOBBERED;
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
@@ -121,7 +132,7 @@ void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller)
       // OptPass6.HC compares the PUSH_RES type with MDF_STK without assigning it.
       if (old!=prev) {
         if (prev->base.ic_code>IC_NOP2)
-          OptPass6LagCpp(cc,ps,*prev,sp,size,mask);
+          OptPass6LagLinked(cc,ps,*prev,sp,size,mask,lag);
         old=prev;
       }
     }

@@ -60,6 +60,7 @@ FloatNegProbe
 FloatPromoteProbe
 IntrinsicProbe
 CompilerOperands
+CompilerBuiltins
 LexNumbers
 OperandPairProbe
 FoldedPairProbe

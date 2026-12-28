@@ -1081,6 +1081,13 @@ constexpr CTextProbe backend_probes[]{
     {"compiler-operands","/CompilerOperands.HC","","JIT code ","JIT values ",
      "JIT code 9011 9445DB69E7815839 C0F3BBB07739FE41 DONE\n"
      "JIT values 90903FD1C5E55503 1 DONE\n",{},true},
+    {"compiler-builtins","/CompilerBuiltins.HC","","Intrinsic types 0 ","Intrinsic bytes 1 ",
+     "Intrinsic types 0 FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF\n"
+     "Intrinsic aliases 0 60 FFFFFFFFFFFFFFF\n"
+     "Intrinsic bytes 0 1439 5F5B1BCFF8EA2EFD 92EA9052FE15FA39 DONE\n"
+     "Intrinsic types 1 FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF\n"
+     "Intrinsic aliases 1 60 FFFFFFFFFFFFFFF\n"
+     "Intrinsic bytes 1 1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE\n",{},true},
     {"lex-numbers","/LexNumbers.HC","","Lex numbers ","DONE",
      "Lex numbers 2361128BD1424001 1 3F FF FFF DONE\n",{},true},
     {"operand-pairs","/OperandPairProbe.HC","","Pairs ","DONE",
@@ -1585,9 +1592,11 @@ constexpr CTextProbe compiler_trace_probe{
     "compiler-trace", "/CompilerTraceProbe.HC", "", "Compiler trace ", "DONE",
     "Compiler trace 3F 3F 1 DONE\n", {}, true};
 
-constexpr CTextProbe compiler_pass_trace_probe{
-    "compiler-pass-trace", "/CompilerPassTraceProbe.HC", "", "Compiler pass trace ", "DONE",
-    "Compiler pass trace 7F 7F 1 3 DONE\n", {}, true};
+constexpr CTextProbe compiler_pass_trace_probes[]{
+    {"compiler-pass-trace", "/CompilerPassTraceProbe.HC", "", "Compiler pass trace ", "DONE",
+     "Compiler pass trace 7F 7F 1 3 DONE\n", {}, true},
+    {"ic-class-trace", "/ICClassTraceProbe.HC", "", "Class traces ", "DONE",
+     "Class traces FFFFFFFFF FFFFFFFFF DONE\n", {}, true}};
 
 #include "TestTaskOutput.hpp"
 

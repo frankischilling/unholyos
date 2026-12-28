@@ -1671,6 +1671,33 @@ Two paired GCC runs on one host CPU lexed 49,152 tokens in
 1.25–1.28 seconds before the buffered scan and 0.43–0.47 seconds after.
 All four runs produced checksum `59D297C04133E325`.
 
+## Compiler traces and internal functions
+
+Run `make test-compiler-pass-trace test-backend test-function-records-source test-function-records`.
+Use the same `TestBoot` binary with `--compiler-pass-trace-reference`
+and `--backend-reference` on TempleOS to compare the first two tests.
+
+[ICClassTraceProbe.HC](../Linux/Fixtures/ICClassTraceProbe.HC) starts
+a separate task for each invalid class. The first mask checks the full
+diagnostic including the caller names. The second checks that the task
+stayed alive until the test stopped it. Each mask has 36 bits.
+
+[CompilerBuiltins.HC](../Linux/Fixtures/CompilerBuiltins.HC) checks
+the opcodes and signatures in `Kernel/KernelB.HH`, then compiles a pair
+of wrappers for each function. The byte count and checksums cover the
+original wrappers. The alias mask records exact code and register mask
+matches within the guest. Mode 1 sets `OPTf_NO_REG_VAR`.
+
+```text
+Class traces FFFFFFFFF FFFFFFFFF DONE
+Intrinsic types 0 FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF
+Intrinsic aliases 0 60 FFFFFFFFFFFFFFF
+Intrinsic bytes 0 1439 5F5B1BCFF8EA2EFD 92EA9052FE15FA39 DONE
+Intrinsic types 1 FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF
+Intrinsic aliases 1 60 FFFFFFFFFFFFFFF
+Intrinsic bytes 1 1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE
+```
+
 ## DolDoc text and delimiters
 
 `make test-doc-print` runs [DocDelimiters.HC](../Linux/Fixtures/DocDelimiters.HC)

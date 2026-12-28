@@ -938,7 +938,7 @@ int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo
     auto &i=*p;
     p=i.base.next;
     if ((i.ic_flags&ICF_PASS_TRACE) && trace)
-      ICPutCpp(cc,i);
+      ICPutLinked(cc,i,{ICPutHC,&caller});
     int64_t rip2=start+rip;
     cc.cur_ic_float_op_num=0;
     bool skip_copy=false;

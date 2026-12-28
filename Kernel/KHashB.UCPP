@@ -231,7 +231,6 @@ extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
 extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc,CHashSrcSym *h,
                                   int64_t line_num_offset)
 {
-  constexpr uint64_t OPTF_KEEP_PRIVATE=uint64_t{1}<<0x21;
   const auto *tmpf=cc->lex_include_stk;
   int64_t line_num=static_cast<int64_t>(uint64_t(tmpf->line_num)+line_num_offset);
   if (line_num<1) line_num=1;
@@ -242,7 +241,7 @@ extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc,CHashSrcSym *h,
   h->src_link=MStrPrintCpp("FL:%s,%d",2,args);
   if (!h->src_link)
     RaiseHolyC(0x6D654D74754FULL);
-  if (cc->opts&OPTF_KEEP_PRIVATE)
+  if (cc->opts&(1LL<<OPTf_KEEP_PRIVATE))
     h->hash.type|=HTF_PRIVATE;
   Free(const_cast<char *>(h->idx));
   h->idx=nullptr;

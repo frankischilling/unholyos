@@ -82,6 +82,7 @@ Free(vm_adam_line);
   start+="\n#include \"::/Adam/Opt/Utils/Profiler\"\n";
   start+="\n"+Source("GlobalStorage.HC");
   start+="\n"+Source("CompilerOperands.HC");
+  start+="\n"+Source("CompilerBuiltins.HC");
   start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
@@ -349,6 +350,12 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Global storage ","FFFF DONE"},
       {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
       {"JIT values ","90903FD1C5E55503 1 DONE"},
+      {"Intrinsic types 0 ","FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF"},
+      {"Intrinsic aliases 0 ","60 FFFFFFFFFFFFFFF"},
+      {"Intrinsic bytes 0 ","1439 5F5B1BCFF8EA2EFD 92EA9052FE15FA39 DONE"},
+      {"Intrinsic types 1 ","FFFFFFFFFFFFFFF FFFFFFFFFFFFFFF"},
+      {"Intrinsic aliases 1 ","60 FFFFFFFFFFFFFFF"},
+      {"Intrinsic bytes 1 ","1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},

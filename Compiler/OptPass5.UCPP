@@ -1,11 +1,12 @@
 #include "CompilerB.UHPP"
 
 // Compiler/OptPass5.HC, Terry A. Davis.
-void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth)
+void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth,
+                   const CCmpCaller &caller)
 {
   const uint64_t arg=depth;
   PrintCpp("%2d:",1,&arg);
-  ICPutCpp(cc,i);
+  ICPutLinked(cc,i,{ICPutHC,&caller});
 }
 
 void OptStackCheck(CCmpCtrl &cc,const CCmpCaller &caller)
@@ -61,7 +62,7 @@ void OptPass5Linked(CCmpCtrl &cc,const CCmpCaller &caller)
     if (code<=IC_NOP2)
       continue;
     if ((i->ic_flags&ICF_PASS_TRACE) && (cc.saved_pass_trace&(1<<5)))
-      OptStackTrace(cc,*i,ps.ptr);
+      OptStackTrace(cc,*i,ps.ptr,caller);
     if (intermediate_code_table[code].arg_cnt==IS_V_ARG)
       ps.ptr-=i->ic_data>>3;
     if (code==IC_PUSH_REGS || code==IC_POP_REGS)
