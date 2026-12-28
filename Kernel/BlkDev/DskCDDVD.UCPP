@@ -18,11 +18,13 @@ static bool ISO1Joliet(const CISOVolumeDescriptor &desc)
          (escape[2]=='@' || escape[2]=='C' || escape[2]=='E');
 }
 
-static bool ISODescriptorID(const CISOPriDesc &iso)
+extern "C" void ISOInitHC();
+
+static bool ISODescriptorID(const CISOPriDesc &iso,const CDiagnosticCaller &caller)
 {
   if (!StrNCmpCpp(reinterpret_cast<const char *>(iso.id),"CD001",sizeof(iso.id)))
     return true;
-  PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+  caller.Error("File System Not Supported\n",0,nullptr);
   return false;
 }
 
@@ -30,6 +32,7 @@ static bool ISODescriptorID(const CISOPriDesc &iso)
 // block. Unlike a tray change it leaves the last attempted extent on failure.
 extern "C" bool ISOInitCpp(CDrv *dv,int64_t blk)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto &bd=*BlkDevChkCpp(DrvChkCpp(dv,true)->bd,true);
   const int64_t spc=bd.blk_size/BLK_SIZE;
   if (blk<0 || (bd.blk_size!=BLK_SIZE && bd.blk_size!=DVD_BLK_SIZE))
@@ -46,7 +49,7 @@ extern "C" bool ISOInitCpp(CDrv *dv,int64_t blk)
   for (int64_t i=blk/spc;i<INT64_MAX/spc;i++) {
     dv->size=(i+1)*spc;
     if (!BlkReadCpp(dv,reinterpret_cast<uint8_t *>(&descriptor),i*spc,spc) ||
-        !ISODescriptorID(iso) || iso.type==ISOT_TERMINATOR)
+        !ISODescriptorID(iso,caller) || iso.type==ISOT_TERMINATOR)
       break;
     if (iso.type==ISOT_BOOT_RECORD)
       drv_offset+=3*(DVD_BLK_SIZE/BLK_SIZE);
@@ -140,7 +143,7 @@ bool ISOInit(CDrv &dv)
       return false;
     }
     // The reference selects only entry zero of its descriptor ID list.
-    if (!ISODescriptorID(iso))
+    if (!ISODescriptorID(iso,{ISOInitHC}))
       return false;
     switch (iso.type) {
       case ISOT_PRI_VOL_DESC:

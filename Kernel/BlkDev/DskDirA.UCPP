@@ -1,9 +1,15 @@
 #include "../KernelB.UHPP"
 
+extern "C" void DirNewHC();
+
+static uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
+                       const CDiagnosticCaller &caller);
+
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain)
 {
-  if (auto error=DirNewChecked(dv,cur_dir,entry,free_old_chain))
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  if (auto error=DirNew(dv,cur_dir,entry,free_old_chain,caller))
     RaiseHolyC(error);
   // Both reference directory writers return FALSE after publishing the entry.
   return false;
@@ -12,24 +18,28 @@ extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
 // Native callers release their locks and directory contexts before throwing.
 uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain)
 {
+  return DirNew(dv,cur_dir,entry,free_old_chain,{DirNewHC});
+}
+
+static uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
+                       const CDiagnosticCaller &caller)
+{
   if (!DrvChkCpp(dv,false))
     return 0x767244; // Drv
+  if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32) {
+    caller.Error("File System Not Supported\n",0,nullptr);
+    return 0;
+  }
   if (entry && FileWriteProtected(*dv)) {
     // RedSeaDirNew changes attr before the first protected BlkWrite.
     if (dv->fs_type==FSt_REDSEA)
       entry->attr|=RS_ATTR_CONTIGUOUS;
     return 0x7665446B6C42; // BlkDev
   }
-  switch (dv->fs_type) {
-    case FSt_REDSEA:
-      RedSeaDirNewCpp(dv,cur_dir,entry,free_old_chain);
-      break;
-    case FSt_FAT32:
-      FAT32DirNewCpp(dv,cur_dir,entry,free_old_chain);
-      break;
-    default:
-      PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
-  }
+  if (dv->fs_type==FSt_REDSEA)
+    RedSeaDirNewCpp(dv,cur_dir,entry,free_old_chain);
+  else
+    FAT32DirNewCpp(dv,cur_dir,entry,free_old_chain);
   return 0;
 }
 

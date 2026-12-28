@@ -271,7 +271,8 @@ extern "C" bool ISO1FileFindCpp(CDrv *dv,int64_t dir,const char *name,
     RaiseHolyC(0x465546); // FUF
   DrvChkCpp(dv,true);
   if (dv->fs_type!=FSt_ISO9660) {
-    PrintErrCpp("Not ISO9660 Drv\n",0,nullptr,nullptr);
+    const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+    caller.Error("Not ISO9660 Drv\n",0,nullptr);
     return false;
   }
   CRedSeaDirEntry de;

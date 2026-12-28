@@ -351,14 +351,17 @@ static void VerifyDocLinks(const CFiles &dvd)
                                "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
                                "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                "FileWrite","FilesFind","IsDir"}) {
-    const auto guest=destination(name+"GuestCpp"),native=destination(name+"Cpp");
+    const auto callee=name+(name=="FilesFind"?"AdapterCpp":"GuestCpp");
+    const auto guest=destination(callee),native=destination(name+"Cpp");
     Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);
-    check(guest,name+"GuestCpp(");
+    check(guest,callee+"(");
     check(native,name+"Cpp(");
     if (name=="BlkRead" || name=="BlkWrite")
       check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
     else
-      check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+      check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
+    if (name=="FilesFind")
+      check(destination("FilesFindGuestCpp"),"FilesFindGuestCpp(");
   }
   for (const std::string name:{"DrvChk","BlkDevChk","Let2BlkDev","DrvIsWritable"}) {
     check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");

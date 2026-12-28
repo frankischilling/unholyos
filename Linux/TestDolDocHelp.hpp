@@ -197,6 +197,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.key("shift-esc");
   test.key("shift-esc");
   test.wait_text("/Home>");
+  // Closing a large source can still be drawing the terminal when the next keys arrive.
+  test.prompt=hard_drive?"D:/Home>":"T:/Home>";
+  test.verify_editor_input=true;
   test.upload(fs::absolute("Linux/Fixtures/DocIndexChanges.HC"),true,true,true);
   test.wait_text("Source index edits 3FFF DONE");
   std::cout<<"Verified source links after archive edits, deletion and resident file changes\n";
@@ -1744,5 +1747,6 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.snapshot("doldoc-history-link");
   test.key("shift-esc");
   test.key("shift-esc");
+  test.verify_editor_input=false;
   std::cout<<"DolDoc opened native code, installed HolyC headers and the source archive\n";
 }

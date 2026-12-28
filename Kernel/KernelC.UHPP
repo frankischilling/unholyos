@@ -117,6 +117,16 @@ struct CDiagnosticCaller
     return caller;
   }
 
+  void Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const;
+  void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
+  {
+    Report(false,fmt,argc,argv);
+  }
+  void Error(const char *fmt,int64_t argc,const uint64_t *argv) const
+  {
+    Report(true,fmt,argc,argv);
+  }
+
   template<size_t count>
   const uintptr_t *Frames(uintptr_t (&frames)[count][2]) const
   {
@@ -143,6 +153,19 @@ extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame);
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame);
+
+// The adapter frame must outlive the printer, including on a return path.
+[[gnu::cold,gnu::noinline]] inline void CDiagnosticCaller::Report(bool error,const char *fmt,
+                                                                 int64_t argc,const uint64_t *argv) const
+{
+  uintptr_t frames[4][2];
+  auto *frame=Frames(frames);
+  if (error)
+    PrintErrCpp(fmt,argc,argv,frame);
+  else
+    PrintWarnCpp(fmt,argc,argv,frame);
+}
+
 extern "C" uint64_t PutCharsCpp(uint64_t chars);
 extern "C" void PutHexCpp(uint64_t num, int64_t width);
 extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc);

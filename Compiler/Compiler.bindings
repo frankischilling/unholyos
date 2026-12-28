@@ -908,6 +908,7 @@ import native DocClearCpp __unholyos_sysv.DocClearCpp
 import native DocCursorCpp __unholyos_sysv.DocCursorCpp
 import native DocSpriteCpp __unholyos_sysv.DocSpriteCpp
 import native Drv2LetCpp __unholyos_sysv.Drv2LetCpp
+import native _Z10DrvCheckedhPK17CDiagnosticCaller __unholyos_sysv.DrvChecked
 import native DrvCpp __unholyos_sysv.DrvCpp
 import native DrvTextAttrGetCpp __unholyos_sysv.DrvTextAttrGetCpp
 import native F64CosBits __unholyos_sysv.F64CosBits

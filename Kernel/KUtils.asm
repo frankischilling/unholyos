@@ -329,7 +329,7 @@ EXTERN DrvTextAttrGetCpp
 EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindGuestCpp,FileFindCpp,FilesFindMatchCpp
+EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN ClusNumNextCpp
 EXTERN Clus2BlkCpp
@@ -696,7 +696,7 @@ HOLYC_CPP CdHC,CdGuestCpp,2
 HOLYC_CPP IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
 HOLYC_CPP PutDirLinkHC,PutDirLinkCpp,2
-HOLYC_CPP FilesFindHC,FilesFindGuestCpp,2
+HOLYC_CPP FilesFindHC,FilesFindAdapterCpp,2
 HOLYC_CPP FileFindHC,FileFindCpp,3
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1

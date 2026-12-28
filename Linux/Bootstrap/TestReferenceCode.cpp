@@ -53,7 +53,7 @@ static bool Spelling(std::string_view row,std::string_view name)
     while (end<row.size() && NameChar(row[end])) end++;
     auto suffix=row.substr(pos,end-pos);
     if (suffix.empty() || suffix=="Cpp" || suffix=="HC" || suffix=="GuestCpp" ||
-        suffix=="GuestHC" || suffix=="Linked" || suffix=="Guest" ||
+        suffix=="AdapterCpp" || suffix=="GuestHC" || suffix=="Linked" || suffix=="Guest" ||
         suffix=="Text" || suffix=="Run" || suffix=="Cnt" || suffix=="Checked" ||
         suffix=="OrThrowCpp" || suffix=="OrThrowFromHolyC" || suffix=="FromHolyC")
       return true;

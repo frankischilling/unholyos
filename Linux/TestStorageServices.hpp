@@ -4,11 +4,14 @@ constexpr std::string_view link_check_exceptions[]{"BadLink"};
 constexpr std::string_view file_find_exceptions[]{"FUF"};
 constexpr std::string_view touch_exceptions[]{"ScanFlag"};
 constexpr std::string_view directory_call_exceptions[]{"File","File"};
+constexpr std::string_view disk_call_exceptions[]{"Drv"};
 constexpr CTextProbe tree_error_probes[]{
     {"tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
      "Tree errors F DONE\n", {}, true},
     {"directory-callers", "/DirectoryCallers.HC", "", "Directory callers ", "DONE",
-     "Directory callers 7FF 7FF DONE\n", directory_call_exceptions, true}};
+     "Directory callers 7FF 7FF DONE\n", directory_call_exceptions, true},
+    {"disk-callers", "/DiskCallers.HC", "", "Disk callers ", "DONE",
+     "Disk callers F F 1 0 35 81C74348EDAA081B DONE\n", disk_call_exceptions, true}};
 constexpr std::string_view entry_link_exceptions[]{"OutMem","OutMem"};
 constexpr std::string_view link_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
@@ -126,4 +129,4 @@ constexpr CTextProbe storage_services_probes[]{
     {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
      "ScaleIndent allocation ", "ScaleIndent allocation ",
      "ScaleIndent allocation 1\n", {}, true, nullptr, true},
-    tree_error_probes[0],tree_error_probes[1]};
+    tree_error_probes[0],tree_error_probes[1],tree_error_probes[2]};

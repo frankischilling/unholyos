@@ -876,8 +876,8 @@ int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags
                         bool del_dir,bool print_msg,uint64_t *error);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
-extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
-                                uint8_t del_dir,uint8_t print_msg);
+int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,const CDiagnosticCaller &caller);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
 int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
@@ -900,6 +900,7 @@ char *DirEntryFullName(const char *directory, const char *name);
 char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t *error);
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
+CDirEntry *FilesFindOrThrow(const char *mask,uint64_t flags,const CDiagnosticCaller &caller);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);
 bool DrvChecked(uint8_t drv_let,const CDiagnosticCaller *caller);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr,

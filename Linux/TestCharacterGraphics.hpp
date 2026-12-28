@@ -676,7 +676,8 @@ struct CCharacterGraphicsTest
   }
 
   Cells wait_text_at_column(std::string_view wanted, size_t column,
-                            const char *error = "Missing terminal text at the expected column") {
+                            const char *error = "Missing terminal text at the expected column",
+                            unsigned attempts=180) {
     return wait([&](const Cells &cells) {
       const auto screen = visible(cells);
       for (size_t row = 0; row < 60; row++)
@@ -684,10 +685,16 @@ struct CCharacterGraphicsTest
                 .starts_with(wanted))
           return true;
       return false;
-    }, error);
+    }, error, attempts);
   }
 
+  bool verify_editor_input=false;
+
   void enter_setup(std::string_view line) {
+    if (verify_editor_input && line.starts_with("Ed(") && prompt.size()+line.size()<78) {
+      prompt_command(std::string(line));
+      return;
+    }
     type_command(line);
     wait_text(line);
     key("ret");
