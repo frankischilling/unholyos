@@ -534,6 +534,30 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
          body.find_first_not_of(" \t")==body.npos;
 }
 
+// A default argument such as CExeFrame frame={} can span the next
+// line of a declaration. Only a brace outside the parameters starts a body.
+static size_t NativeSignatureEnd(std::string_view row,unsigned &depth)
+{
+  char quote=0;
+  for (size_t i=0;i<row.size();i++) {
+    const char ch=row[i];
+    if (quote) {
+      if (ch=='\\')
+        i++;
+      else if (ch==quote)
+        quote=0;
+    } else if (ch=='"' || ch=='\'')
+      quote=ch;
+    else if (ch=='(')
+      depth++;
+    else if (ch==')' && depth)
+      depth--;
+    else if (!depth && (ch=='{' || ch=='}' || ch==';'))
+      return i;
+  }
+  return row.npos;
+}
+
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
 static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
@@ -560,7 +584,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   unsigned block=0;
   bool continued=false;
   std::string row,name,adapter,body;
-  unsigned start=0,rank=0,adapter_line=0;
+  unsigned start=0,rank=0,adapter_line=0,parameters=0;
   auto record=[&](const std::string &stem,unsigned line,std::string_view text) {
     if (ForwardsTo(text,stem))
       forwarders.emplace(std::pair{path,line},stem);
@@ -621,7 +645,9 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     // Leave the C++ and assembly entry points under their exact names.
     if (!rank && row.find("const CCmpCaller &")!=row.npos)
       rank=2;
-    const auto end=row.find_first_of(";{}");
+    if (line==start)
+      parameters=0;
+    const auto end=NativeSignatureEnd(row,parameters);
     if (end==row.npos)
       continue;
     if (row[end]=='{') {

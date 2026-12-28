@@ -1285,9 +1285,9 @@ constexpr bool ExeRethrow(const CExeResult &result)
   return result.threw && !ExePutSCatches(result.exception);
 }
 
-enum class CExeInput : uint8_t { Tokens,Text,Document };
+enum class CExeInput : uint8_t { Tokens,Text,Document,Terminal };
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                              CExeInput input);
+                              CExeInput input,CExeFrame frame={});
 CExeResult ExeCmdLineChecked(CCmpCtrl &cc);
 CExeResult ExePrintText(const char *src);
 CExeResult ExeIncludeRetained(char *source,const char *filename,bool compressed,
@@ -1296,12 +1296,11 @@ CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
 CExeResult ExeFile(const char *name, int64_t flags = 0,
                    const CExeGlblAlias *glbl_alias = nullptr);
-CExeResult ExeDoc(CDoc &doc,int64_t flags=0,bool dispose=false);
+CExeResult ExeDoc(CDoc &doc,int64_t flags=0,bool dispose=false,CExeFrame frame={});
 uint64_t DocResult(CExeResult result);
 CExeResult DocTreeExe(CDoc *doc, const char *path);
-extern "C" int64_t ExeFileCpp(const char *name, int64_t flags);
 extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
-                              const CLexHashTableContext *htc);
+                              const CLexHashTableContext *htc,CExeFrame frame={});
 
 bool CmpLoadDefines();
 extern "C" int64_t CInitStatus;

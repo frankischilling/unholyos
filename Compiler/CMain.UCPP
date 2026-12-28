@@ -1105,17 +1105,20 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
 extern "C" void ExePutSBodyHC();
 
-extern "C" void ExePutSHC(),ExePutS2HC(),ExeDocHC();
+extern "C" void ExePutSHC(),UserTaskContHC(),ExeDocHC();
 
 struct CExeBody
 {
   const CExeContext *context;
   const CCmpCaller &caller;
+  CExeFrame frame{};
 };
 
 extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeBody &body)
 {
   LexLinked(cc,{LexHC,&body.caller});
+  if (body.frame.execute)
+    return body.frame.execute(&cc,body.frame.rbp);
   auto *context=body.context;
   if (context && (context->retained_code || context->glbl_alias))
     return ExeCmdLineRetainedCpp(&cc,context,LexStmtRetained);
@@ -1123,14 +1126,15 @@ extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeBody &body)
 }
 
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                              CExeInput input)
+                              CExeInput input,CExeFrame frame)
 {
-  if (input!=CExeInput::Document)
+  if (input!=CExeInput::Document && input!=CExeInput::Terminal)
     return ExeCmdLineCheckedRun(cc,result,exception,input==CExeInput::Text,nullptr);
-  // DocTree.HC catches Break and Compiler with the current title and
-  // compiler state intact. The task can inspect them after the throw.
-  const CCmpCaller caller{ExeDocHC};
-  const CExeBody body{nullptr,caller};
+  // The document and terminal handlers both see the interrupted compiler.
+  const auto outer=CCmpCaller::Adapter(frame.rbp);
+  const CCmpCaller caller{input==CExeInput::Document ? ExeDocHC : UserTaskContHC,
+                          frame.rbp ? &outer : nullptr};
+  const CExeBody body{nullptr,caller,frame};
   result=0;
   const bool okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
       reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(&body),&result);
@@ -1174,13 +1178,14 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
 }
 
 static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
-                         const CLexHashTableContext *htc,bool propagate,const CCmpCaller &caller)
+                         const CLexHashTableContext *htc,bool propagate,const CCmpCaller &caller,
+                         CExeFrame frame)
 {
   auto *task=CurrentTask();
   auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
   ExeQueue(*task,*cc,htc);
   uint64_t result=0;
-  const CExeBody body{nullptr,caller};
+  const CExeBody body{nullptr,caller,frame};
   if (propagate)
     result=ExePutSBodyCpp(*cc,body);
   else if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
@@ -1201,90 +1206,51 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
 }
 
 extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
-                              const CLexHashTableContext *htc)
+                              const CLexHashTableContext *htc,CExeFrame frame)
 {
-  return ExeSource(src,filename,flags,htc,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return ExeSource(src,filename,flags,htc,false,
+                   CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
-static int64_t ExeFormat(char *buf,bool propagate,const CCmpCaller &caller)
+// ExeFile and ExeFile2 hold both strings until the nested call returns.
+struct CExeInclude
 {
-  if (!buf)
-    RaiseHolyC(0x6D654D74754FULL);
-  auto res=ExeSource(buf,nullptr,0,nullptr,propagate,{propagate?ExePutS2HC:ExePutSHC,&caller});
-  Free(buf);
-  return res;
-}
+  char *buf,*path;
+};
+static_assert(sizeof(CExeInclude)==16 && offsetof(CExeInclude,path)==8);
 
-extern "C" int64_t ExePrintCpp(char *buf)
-{
-  return ExeFormat(buf,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
-}
-
-static int64_t ExeInclude(const char *name,int64_t flags,bool propagate,const CCmpCaller &caller)
+extern "C" CExeInclude ExeFileCpp(const char *name)
 {
   auto *path=ExtDftCpp(name,"HC.Z");
   if (!path)
-    return 0;
+    return {};
   auto arg=reinterpret_cast<uintptr_t>(path);
   auto *buf=MStrPrintCpp("#include \"%s\";",1,&arg);
   if (!buf)
     RaiseHolyC(0x6D654D74754FULL);
-  auto res=ExeSource(buf,name,flags,nullptr,propagate,{propagate?ExePutS2HC:ExePutSHC,&caller});
-  Free(buf);
-  Free(path);
-  return res;
+  return {buf,path};
 }
 
-extern "C" int64_t ExeFileCpp(const char *name,int64_t flags)
+extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags,CExeFrame frame)
 {
-  return ExeInclude(name,flags,false,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return ExeSource(src,filename,flags,nullptr,true,
+                   CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
-extern "C" int64_t RunFileCpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)
-{
-  ExeFileCpp(name,flags);
-  return LastFunCpp(argc,argv);
-}
-
-extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags)
-{
-  return ExeSource(src,filename,flags,nullptr,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
-}
-
-extern "C" int64_t ExePrint2Cpp(char *buf)
-{
-  return ExeFormat(buf,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
-}
-
-extern "C" int64_t ExeFile2Cpp(const char *name,int64_t flags)
-{
-  return ExeInclude(name,flags,true,CCmpCaller::Adapter(__builtin_frame_address(0)));
-}
-
-extern "C" int64_t RunFile2Cpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)
-{
-  ExeFile2Cpp(name,flags);
-  return LastFunCpp(argc,argv);
-}
-
-extern "C" int64_t StreamExePrintCpp(char *source,const uintptr_t *frame)
+extern "C" CLexHashTableContext *StreamExePrintCpp(char *source,const uintptr_t *frame)
 {
   if (!source)
     RaiseHolyC(0x6D654D74754FULL);
-  int64_t result=0;
   auto *task=CurrentTask();
   auto *cc=task->last_cc;
-  if (cc==reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+  if (cc==reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
     PrintErrCpp("Not Compiling\n",0,nullptr,frame);
-  else {
-    if (!(cc->flags&CCF_EXE_BLK))
-      CCmpCaller::Adapter(__builtin_frame_address(0)).Except(
-          *cc,"StreamExePrint only allowed in AOT compiled #exe{} mode.");
-    if (cc->htc.next)
-      result=ExePutSCpp(source,nullptr,0,cc->htc.next);
+    return nullptr;
   }
-  Free(source);
-  return result;
+  if (!(cc->flags&CCF_EXE_BLK))
+    CCmpCaller::Adapter(__builtin_frame_address(0)).Except(
+        *cc,"StreamExePrint only allowed in AOT compiled #exe{} mode.");
+  return cc->htc.next;
 }
 
 int64_t CInitStatus = 0;

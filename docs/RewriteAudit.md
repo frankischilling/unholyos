@@ -55,8 +55,8 @@ names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
 source lines. In the IDE drive build, both compilers produced 1,879
-distinct `HC` names and 1,662 `Cpp` names. Of the latter, 42 opened
-assembly and 1,620 opened C++ definitions. The check rejects an absent
+distinct `HC` names and 1,658 `Cpp` names. Of the latter, 43 opened
+assembly and 1,615 opened C++ definitions. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 454 names that open
 installed HolyC programs. For example, `MPDrawIt` opens
@@ -65,10 +65,17 @@ in `Adam/Gr/SpriteMesh.UCPP`.
 
 For each of the 1,843 original bodies, the checker follows the selected
 source link through to the native definition. Both toolchains found
-1,708 C++ definitions and 135 assembly entries. A default argument
+1,701 C++ definitions and 142 assembly entries. A default argument
 with braces cannot turn a declaration into a definition. The assembly
 entry must be a linked label or a macro call that defines that label.
 A reference in a comment or a `GLOBAL` directive fails the check.
+
+`ExeCmdLine` opens the loop that calls the loaded compiler and runs each
+statement. The file and formatted execution links open the assembly
+calls in `Compiler/CMain.asm`. The C++ helpers that build the include
+string and check the stream context have their own `Cpp` links.
+[CommandFrames.HC](../Linux/Fixtures/CommandFrames.HC) checks the saved
+arguments, callers and return values of those commands.
 
 For 83 Adam functions, the original HolyC and the translated C++ use
 the same name. The assembly entry calls the C++ function directly.

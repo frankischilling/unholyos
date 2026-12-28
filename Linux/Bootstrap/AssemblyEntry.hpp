@@ -28,7 +28,8 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   const bool imported=token=="SPRITE_DRAW_IMPORT" || token=="COMPILER_IMPORT";
   const bool global=token=="HEAP_ALLOC_HOLYC" || token=="MESH_ENTRY" || imported;
   static constexpr std::string_view macros[]{
-      "HOLYC_CPP","HOLYC_PRINT","IRQ_FRAME","GR_PRINT","DOC_TREE_PRINT",
+      "HOLYC_CPP","HOLYC_PRINT","HOLYC_COMMAND","IRQ_FRAME","GR_PRINT","DOC_TREE_PRINT",
+      "EXE_PRINT","EXE_FILE","RUN_FILE",
       "GR_POINT","GR_DEPTH_GUEST","AMATH_INVERSE","HYPERBOLIC",
       "CALL_HOLYC_CALLBACK","CALL_HOLYC_CHECKED","F64_BINOP","F64_UNOP",
       "F64_ROUND","F64_EXP","F64_LOG","ODE_SCALE","ODE_KARP","MEMSET",
@@ -46,7 +47,8 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   // These macros call their second argument. The block and drive
   // adapters have no third argument after the C++ entry.
   const bool disk=token=="BLK_TRANSFER" || token=="DRV_LOOKUP";
-  if ((disk || token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC" ||
+  const bool adapter=token=="HOLYC_CPP" || token=="HOLYC_COMMAND";
+  if ((disk || adapter || token=="HEAP_ALLOC_HOLYC" ||
        token=="MESH_ENTRY") && name.ends_with("HC")) {
     const auto next=row.find_first_not_of(" \t",comma+1);
     const auto end=disk?row.size():row.find(',',next);
@@ -58,7 +60,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       const auto stem=name.substr(0,name.size()-2);
       if (!stem.empty() && callee.starts_with(stem)) {
         const auto suffix=callee.substr(stem.size());
-        if (token=="HOLYC_CPP" && suffix=="Cpp")
+        if (adapter && suffix=="Cpp")
           return {name,global,{},false,callee};
         if ((token=="BLK_TRANSFER" && suffix=="GuestCpp") ||
             (token=="DRV_LOOKUP" && suffix=="Cpp") ||

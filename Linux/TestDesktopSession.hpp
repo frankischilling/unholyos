@@ -726,11 +726,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::CompilerDiagnostic) {
-    cmd("NoSuchParserName; // undefined statement");
-    wait_compiler_exception("A:/>");
-    const auto prompt_doc = save_diagnostic("compiler-prompt.bin");
-    Check(prompt_doc.find(R"(Undefined identifier at ";")") != std::string::npos,
-          "Missing undefined identifier diagnostic or lookahead token");
+    CheckPromptCompiler();
     cmd("DocClear(,1);");
     cmd(R"(U8 *bad="I64 Broke(){return 4+; } // bad expression\n";)");
     cmd(R"("DW %X\n",FileWrite("Bad.HC",bad,StrLen(bad));)");

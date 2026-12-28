@@ -1065,6 +1065,27 @@ struct CCharacterGraphicsTest
     }, "The terminal did not return after its Compiler exception");
   }
 
+  void CheckPromptCompiler() {
+    cmd("CCmpCtrl *before_prompt=Fs->last_cc;");
+    cmd("NoSuchParserName; // undefined statement");
+    wait_compiler_exception("A:/>");
+    cmd(R"("Queue %d\n",Fs->last_cc->last==before_prompt;)");
+    wait_text("Queue 1");
+    const auto doc=save_diagnostic("compiler-prompt.bin");
+    Check(doc.find(R"(Undefined identifier at ";")")!=doc.npos,
+          "Missing undefined identifier diagnostic or lookahead token");
+    auto pos=doc.find("Except:Compiler:");
+    Check(pos!=doc.npos,"Missing compiler exception");
+    const auto end=doc.find('\n',pos);
+    for (auto name:{"&LexExcept","PrsStmt","&LexStmt2Bin","&ExeCmdLine",
+                    "&UserTaskCont","&UserCmdLine"}) {
+      pos=doc.find(std::string("$LK,\"")+name+"+0x",pos);
+      pos=doc.find("\",A=\"AD:0x",pos);
+      if (pos>=end)
+        throw std::runtime_error("Wrong caller link in the prompt exception for "+std::string(name));
+    }
+  }
+
   std::string save_diagnostic(const char *filename, bool clear = false,
                               const char *doc = "DocPut",
                               const char *marker = "DGP ") {
