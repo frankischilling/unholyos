@@ -546,9 +546,9 @@ scratch. Its inline frames omit the extra push and pop.
 `HC_KERNEL_FRAMES` makes the same entry and return sequences available
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
-message adapters in `Kernel/SerialDev/`. The kernel also shares these
-frames across `Adam/ABlkDev/ADskA.asm`, `ADskB.asm` and the disk installers
-in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`. The kernel entries in
+message adapters in `Kernel/SerialDev/`. The kernel shares these frames
+across `Adam/ABlkDev/ADskA.asm`, `ADskB.asm` and the RedSea ISO writer.
+The kernel entries in
 `PCIBIOS.asm`, `Win.asm`, `WinMgr.asm`, `DocNew.asm`, `DocFile.asm`,
 `DocForm.asm` and `DocPopUp.asm` use the same frame helpers. This removes
 four local return tables. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate`
@@ -13400,12 +13400,14 @@ wallpaper setup and creating `/Tmp` on writable media before `MakeHome`.
 The call uses the existing `DrvIsWritable` and `DirMk` implementations.
 The distribution includes Terry A. Davis's unchanged `Misc/DoDistro.HC`
 as `/Misc/DoDistro.HC.Z` and includes the `/Tmp/ScrnShots` directory
-created by `MakeMyISO`. The built-in `MakeHome` calls `MakeBoot` to load
-the HolyC path definitions from the reference `BootDVDIns` and `BootMHDIns`
-includes. It also binds the BIOS labels to the writable templates that
-the installers patch. The original distribution script uses those definitions when
-staging the DVD kernel and removing the installed-disk kernel from its
-output tree.
+created by `MakeMyISO`. As in Terry A. Davis's `Adam/Opt/Boot/MakeBoot.HC`,
+the boot tools load together. The compiler module carries the DVD, hard
+drive, master record and RAM installers. `MakeHome` calls `MakeBoot` to
+publish the HolyC paths and bind the BIOS labels to the writable
+templates in that module. `BootHDIns.asm` and `BootMHDIns.asm` use the
+module's inline HolyC frames. The distribution script uses those paths
+to stage the DVD kernel and remove the installed kernel from its output
+tree.
 
 `Adam/Opt/Utils/TOS.UCPP` keeps `TOSStaffIns` and `TOSStdIns` in the
 compiler module. The HolyC declarations preserve the `Misc/TOS` help

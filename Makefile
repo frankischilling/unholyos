@@ -1194,9 +1194,9 @@ test-partition-boot-install: $(HD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 		$(word 3,$(HDD_LOADERS)) $(HDD_TEST_KERNEL) $(BUILD)/partition-boot-install
 
 $(MHD_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(COMPILER_MODULE) $(COMPILER_RESOURCE) \
-		$(STARTUP_DOC) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Linux/Fixtures/MHDInstallProbe.HC
+		$(STARTUP_DOC) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Linux/Fixtures/MHDInstallProbe.HC Linux/Fixtures/MHDCallers.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
-		--dir Home --file Linux/Fixtures/MHDInstallProbe.HC
+		--dir Home --file Linux/Fixtures/MHDInstallProbe.HC --file Linux/Fixtures/MHDCallers.HC
 
 test-master-boot-install: $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --master-boot-install "$(QEMU)" $(MHD_TEST_ISO) $(HDD_TEST_IMAGE) $(BUILD)/master-boot-install

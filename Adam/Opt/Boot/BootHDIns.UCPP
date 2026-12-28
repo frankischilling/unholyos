@@ -4,7 +4,6 @@
 extern "C" {
 extern uint8_t BHD_START[],BHD_TEMPLATE_END[];
 void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,const uintptr_t *frame);
 }
 
 namespace {
@@ -23,7 +22,8 @@ bool BootHDExtent(CDrv &dv,const CRedSeaDirEntry &de,uint16_t limit,
     return false;
   count=(de.size+BLK_SIZE-1)/BLK_SIZE;
   if (dv.fs_type==FSt_FAT32) {
-    CFile f{};
+    CFile f;
+    MemSet(&f,0,sizeof(f));
     f.dv=&dv;
     f.flags=FF_CONTIGUOUS;
     f.de.clus=de.clus;
@@ -99,9 +99,10 @@ const char *BootHDInstall(CDrv &dv)
 
 extern "C" uint64_t BootHDInsRecordCpp(uint8_t drv_let)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *dv=Let2DrvCpp(drv_let,false);
-  const char *err=dv && DrvCpp(drv_let)?BootHDInstall(*dv):"Drive Not Found\n";
-  if (err) PrintErrCpp(err,0,nullptr,nullptr);
+  const char *err=dv && DrvChecked(drv_let,&caller)?BootHDInstall(*dv):"Drive Not Found\n";
+  if (err) caller.Error(err,0,nullptr);
   else PrintCpp("Modifying partition boot record.\n",0,nullptr);
   return !err;
 }

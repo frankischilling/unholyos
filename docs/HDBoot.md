@@ -107,12 +107,17 @@ updates its recorded size when the sector count matches. It reports
 failure if the existing file lacks a matching contiguous extent. This
 keeps the previous MBR pointing to allocated sectors while reinstalling.
 
-`make test-master-boot-install` copies a prepared FAT32 image into a
-scratch directory. It boots a DVD, runs the HolyC backup, clear, restore,
-install, and reinstall commands, then boots the installed disk without
-the DVD. The test checks sector zero and the partition table byte for
-byte at the relevant steps. It also verifies the stage size update
-during reinstall.
+Before writing to the test disk, `make test-master-boot-install` runs
+[`MHDCallers.HC`](../Linux/Fixtures/MHDCallers.HC) on a private RAM
+drive. It checks the callers in 25 diagnostics and the return values,
+current drive and exceptions in 14 cases. In Terry A. Davis's
+`BootMHDIns.HC`, `BootMHDIns` catches an invalid drive and calls
+`PutExcept`. The backup, restore and clear commands let `Drv` escape.
+
+The test then saves, clears and restores sector zero on a scratch
+copy of a FAT32 disk. It installs the menu twice, checks the stage size
+and compares the partition table byte for byte. Finally it boots the
+installed disk without the DVD and reads back a file written from Home.
 
 The pinned TempleOS installer ran the same sector-zero probe on a copy
 of the test image. Its installed MBR also booted the native partition.
@@ -152,8 +157,9 @@ and the loader at bytes 90–509. The existing volume header and signature
 are preserved. As in the reference, the installer writes the primary
 record, leaving the FAT32 backup sector untouched. The installed loader
 uses the kernel file's absolute sector address and rounded-up sector
-count. The build commands run in the loaded compiler module, and the
-kernel supplies the existing record writer.
+count. The partition and master record writers live in the compiler
+module with their build commands and writable BIOS templates. The boot
+kernel supplies the block, drive and file operations.
 
 `make test-partition-boot-install` clears the primary boot code in a
 scratch FAT32 image. It also formats a second scratch disk as RedSea and
