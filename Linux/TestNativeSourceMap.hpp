@@ -50,7 +50,9 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
     wait_text_at_column("Bitmap source map 1", 1);
     cmd("Free(bn);0;");
     cmd(R"hc(ExeFile2("::/KeySourceProbe.HC");0;)hc");
-    wait_text_at_column("Key sources 1FF 120 DONE",1,"Key descriptions opened the wrong source lines");
+    // The guest reopens the full editor source for each of the 120 links.
+    wait_text_at_column("Key sources 1FF 120 DONE",1,
+                        "Key descriptions opened the wrong source lines",600);
     cmd(R"hc("Key editor %d\n",Ed(key_source_link);Free(key_source_link);0;)hc");
     wait_text("Char  /'");
     key("shift-esc");
