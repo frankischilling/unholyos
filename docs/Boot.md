@@ -7636,10 +7636,31 @@ Doc tree 3FF
 ```
 
 The AOT runner reports `Tree AOT done` after a successful guest compile
-and load. The pinned reference produced the same disk results and `3FF`
-mask in its terminal. The first reference capture failed before executing
-the fixture; a fresh VM completed it successfully. Full regression is
-required before this batch is merged.
+and load. The pinned reference produced the same disk results and
+`3FF` mask in its terminal.
+
+Two more source programs run in `test-doc-tree` and the VMware document
+suite. [TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) checks the symbols
+of a parent, child and grandchild. The child declares a class that adds
+a two-byte field to an eight-byte class. Four more tasks evaluate a menu
+argument, a document, an input string and a text command with only the
+assembler's names behind their own tables.
+
+[DocExecContext.HC](../Linux/Fixtures/DocExecContext.HC) checks a direct
+call and a tree copy, both before and after the lexer reaches the end.
+Each child raises `Break`, `Compiler`, `DocThrow` or zero. The checks cover
+the compiler queue, current title, document ownership and lock. A normal
+two-statement document returns 42 and leaves no allocation behind.
+An empty document stays with the caller. On an interrupted command,
+increasing the saved title from 7 to 143 characters costs 136 more bytes
+in the task heap.
+
+The VMware and native test images printed the same two lines.
+
+```text
+Task types 1FF FF 10 18 1F DONE
+Doc execution 7FFFF DONE
+```
 
 ```sh
 make test-doc-tree

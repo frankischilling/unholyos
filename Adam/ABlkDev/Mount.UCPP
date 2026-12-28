@@ -165,9 +165,7 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
     if (_doc)
       cnt++;
     else {
-      auto result=ExeDoc(*doc);
-      DocDelCpp(doc);
-      cnt=DocResult(result);
+      cnt=DocResult(ExeDoc(*doc,0,true));
       if (cnt && whole_drv) {
         auto *dv=Let2DrvCpp(drv_let,false);
         if (dv && dv->bd && dv->bd->type==BDT_ATA && dv->bd->first_drv_let==drv_let &&

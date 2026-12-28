@@ -1291,6 +1291,11 @@ after each failed reload and restores the original dictionary.
   `make test-doc-tree` runs the source and compiled module.
   `TestBoot --doc-tree-reference` runs the source on TempleOS. The
   expected result is `Tree file errors FFFFFFFF DONE`.
+  [DocExecContext.HC](../Linux/Fixtures/DocExecContext.HC) checks which
+  compiler and document survive each exception before and after the last
+  statement. [TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) checks the
+  class records inherited by children and command evaluation without
+  kernel declarations. Both run on the VMware document image too.
   `Linux/TestFileManager.hpp` checks copying a selected file into
   another directory with Shift+Insert.
   `Linux/TestGuestPrograms.hpp` checks the sprite editor's Insert Clip

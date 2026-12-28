@@ -650,7 +650,7 @@ static void BootFunctionReport(const CDrv &dv)
                   inputs.series,
                   0, nullptr, table);
     Lex(state);
-    command = ExeCmdLineRun(cc,result,nullptr,false) && result == 42 &&
+    command = ExeCmdLineRun(cc,result,nullptr,CExeInput::Tokens) && result == 42 &&
               adam_task->answer == 42 && adam_task->answer_type == RT_I64;
     LexSourceDel(cc);
     auto *target = reinterpret_cast<CHashFun *>(

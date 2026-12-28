@@ -1296,12 +1296,22 @@ on TempleOS and the rewrite. It reads the records in the running guest.
 After failed completion of a forward class, `PrsClassDef` retains the
 sentinel restored by `ClassMemberLstDel`; it no longer overwrites it
 with null. That retry path is checked as native recovery behavior.
-The constructor still returns null if allocation fails, whereas the
-pinned constructor assumes allocation succeeds. Function-record
-construction is covered separately below. Lazy per-task type registration
-remains unfinished.
-The common lifecycle comparison and native retry checks are recorded in
-[Boot.md](Boot.md#compiler-class-records).
+The constructor returns null if allocation fails. The pinned constructor
+assumes the allocation succeeds. See [Boot.md](Boot.md#compiler-class-records)
+for class lifetimes and the native retry checks.
+
+[TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) follows
+[Spawn](https://tinkeros.github.io/WbTempleOS/Kernel/KTask.html) through two
+generations. Each new task starts with its own table followed by its
+parent's. All four table pointers in a new `CCmpCtrl` start at that
+task's table. The parent's `I64` class and the internal `I64i` in
+`cmp.asm_hash` keep their identities. A derived class declared by the
+child is visible to the grandchild and stays out of its parent's table.
+
+The prompt, menu parser, input filter and document executor use the
+current table. A task with just the assembler table behind
+its private table can evaluate expressions without acquiring an `I64`
+class, a `CTask` class or a `Print` declaration.
 
 `PrsClassDef` creates a separate record for each `extern class` declaration,
 as `Compiler/PrsStmt.HC::PrsClass` does. The definition completes the latest
@@ -3227,9 +3237,11 @@ The linked lexer evaluates `#if` and `#assert` with `LexExpression`
 and uses this same command loop for `#exe` in `PrsStreamBlk`.
 The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
 registry defaults and address links use this loop through
-`Compiler/CMain.UCPP::ExeCmdLineRun`. With a token already available,
-the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
-Otherwise it calls `Lex` first.
+`Compiler/CMain.UCPP::ExeCmdLineRun`. Its one-byte input selector keeps
+the original values 0 for an existing token and 1 for text. Mode 2 calls
+the lexer with the `ExeDoc` caller from the kernel, then runs the same
+statement compiler. This private dispatch leaves the HolyC arguments
+unchanged.
 
 `MakeHome.UCPP::HomeInclude` searches Home before the root directory,
 following Terry A. Davis's `MakeHome.HC`. The distribution supplies
@@ -3304,13 +3316,15 @@ kernel exports.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.
-HolyC exceptions bypass C++ destructors. The native callers therefore
-restore an unlocked title, unwind nested streams and remove the compiler
-from the task queue before disposing of it. Terry A. Davis's
-`Adam/DolDoc/DocTree.HC::ExeDoc` skips disposal on Compiler and Break.
+[ExeCmdLine](https://tinkeros.github.io/WbTempleOS/Kernel/KTask.html)
+saves the old task title on the task heap and restores it on return
+unless the command has locked the title. A throw skips that return.
+The native boot and prompt callers track the allocation in their
+private `CExeContext` so they can restore the title and release the copy
+when they recover. Direct HolyC calls and document execution leave the
+interrupted title and compiler state visible to their callers.
 `make test-user-terminal` checks the instruction queue in the prompt,
-a document and an Adam job. `make test-doc-tree` checks that a document
-can be locked again after Break and another document can run.
+a document and an Adam job.
 
 Writing a tree has a different lock lifetime. In
 `Adam/DolDoc/DocTree.HC::DocTreeWriteJoin` and `DocTreeAppendJoin`,
@@ -11091,12 +11105,23 @@ The native code stops there to avoid using that cursor for another insertion.
 
 `DocClipBoard.UCPP` copies inclusive
 entry ranges with owned payloads and cuts ranges without deleting the
-document sentinel. The native `ExeDoc` attaches a root document to a
-compiler context, executes it through the normal statement compiler and
-restores the context and document lock on failure. Like Terry A. Davis's
-`Adam/DolDoc/DocTree.HC::DocTreeExe`, the caller holds the source lock
-while it copies, executes and deletes the branch copy. A nested `RegExe`
-or `DocTreeExe` on the same document leaves the outer lock in place.
+document sentinel.
+
+[ExeDoc](https://tinkeros.github.io/WbTempleOS/Adam/DolDoc/DocTree.html)
+locks the source and queues the compiler. It attaches the document at
+depth zero above the temporary file at depth minus one. When the lexer
+reads through the end, [LexFilePop](https://tinkeros.github.io/WbTempleOS/Compiler/Lex.html)
+releases the source. The final statement can already see the temporary
+file. A document with no source entries supplies an empty byte buffer
+instead and stays with its caller.
+
+On `Break` or `Compiler`, `ExeDoc` unlinks the compiler without deleting
+it and releases a lock it acquired on any surviving source. A different
+tag leaves the compiler in the task queue and the surviving document
+locked for the outer handler. `DocTreeExe` holds the original tree lock
+while it runs a copy. Its caller can inspect that lock after a throw.
+The tree and mount callers dispose of their own temporary documents
+only when the lexer has left them alive.
 The `ExeDoc` and `DocTreeExe` links open those implementations. Their
 `Cpp` and `HC` links open the C++ and assembly adapters respectively.
 

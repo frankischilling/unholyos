@@ -1105,7 +1105,7 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
 extern "C" void ExePutSBodyHC();
 
-extern "C" void ExePutSHC(),ExePutS2HC();
+extern "C" void ExePutSHC(),ExePutS2HC(),ExeDocHC();
 
 struct CExeBody
 {
@@ -1119,13 +1119,24 @@ extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeBody &body)
   auto *context=body.context;
   if (context && (context->retained_code || context->glbl_alias))
     return ExeCmdLineRetainedCpp(&cc,context,LexStmtRetained);
-  return ExeCmdLineRetainedCpp(&cc,nullptr,nullptr);
+  return ExeCmdLineRetainedCpp(&cc,context,nullptr);
 }
 
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                              bool lex_first)
+                              CExeInput input)
 {
-  return ExeCmdLineCheckedRun(cc,result,exception,lex_first,nullptr);
+  if (input!=CExeInput::Document)
+    return ExeCmdLineCheckedRun(cc,result,exception,input==CExeInput::Text,nullptr);
+  // DocTree.HC catches Break and Compiler with the current title and
+  // compiler state intact. The task can inspect them after the throw.
+  const CCmpCaller caller{ExeDocHC};
+  const CExeBody body{nullptr,caller};
+  result=0;
+  const bool okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
+      reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(&body),&result);
+  if (exception)
+    *exception=okay ? 0 : CurrentTask()->except_ch;
+  return okay;
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
@@ -1142,7 +1153,10 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
   result=0;
   auto arg=reinterpret_cast<uintptr_t>(&cc);
   const CCmpCaller caller{ExePutSHC,parent};
-  const CExeBody body{context,caller};
+  uint8_t *saved_title=nullptr;
+  CExeContext checked=context ? *context : CExeContext{};
+  checked.saved_title=&saved_title;
+  const CExeBody body{&checked,caller};
   bool okay=lex_first ?
       CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),arg,
                        reinterpret_cast<uintptr_t>(&body),&result) :
@@ -1151,6 +1165,7 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
     *exception=okay?0:task.except_ch;
   if (!okay) {
     TaskTitleRestore(task,source,title);
+    Free(saved_title);
     CmpStreamAbort(cc,outer);
     while (cc.coc.coc_next && cc.coc.coc_next!=saved)
       COCPopCpp(cc);

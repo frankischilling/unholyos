@@ -1055,6 +1055,7 @@ import native _Z10ExeCmdLineR9CCmpStateRm __unholyos_sysv.ExeCmdLine
 import native ExeCmdLineCpp __unholyos_sysv.ExeCmdLineCpp
 import native ExeCmdLineRetainedCpp __unholyos_sysv.ExeCmdLineRetainedCpp
 import holyc ExeCmdLineHC ExeCmdLine
+import holyc ExeDocHC ExeDoc
 import native _Z10HashRemoveP5CHashP10CHashTable __unholyos_sysv.HashRemove
 import native _Z11FileNameAbsPKcRK5CTaskm __unholyos_sysv.FileNameAbs
 import native _Z18FileNameAbsCheckedPKcRK5CTaskmRm __unholyos_sysv.FileNameAbsChecked

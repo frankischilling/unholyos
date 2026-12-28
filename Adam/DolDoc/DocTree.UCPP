@@ -279,27 +279,40 @@ extern "C" uint64_t DocTreeFAppendCpp(const char *name, const char *path,
   return found;
 }
 
-// Compile the real DolDoc entries, including inserted binary operands.
-CExeResult ExeDoc(CDoc &doc, int64_t flags)
+// DocTree.HC attaches the document above CmpCtrlNew's temporary file.
+// LexFilePop can delete it before the last statement executes.
+CExeResult ExeDoc(CDoc &doc,int64_t flags,bool dispose)
 {
-  auto *task = CurrentTask();
-  if (!CmpAsmHashLoad(task->hash_table))
-    return {};
-  CDocLock lock(doc);
-  auto *name=StrNew(doc.filename.name,task->data_heap);
-  auto *cc=name ? CmpCtrlNew(nullptr,flags|CCF_DONT_FREE_BUF,name) : nullptr;
-  if (!cc)
-    return {};
-  if (task->last_cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc))
-    cc->opts = task->last_cc->opts;
-  if (!LexAttachDoc(*cc,doc,cc->lex_include_stk)) {
-    CmpCtrlDelCpp(cc);
-    return {};
+  CExeResult result{};
+  const bool unlock=DocLock(doc);
+  bool consumed=false;
+  if (auto *cc=CmpCtrlNew(nullptr,flags|CCF_DONT_FREE_BUF)) {
+    auto *task=CurrentTask();
+    if (task->last_cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+      cc->opts=task->last_cc->opts;
+    QueIns(*cc,*task->last_cc);
+    auto *root=cc->lex_include_stk;
+    if (LexAttachDoc(*cc,doc)) {
+      consumed=cc->lex_include_stk->flags&LFSF_DOC;
+      result.okay=ExeCmdLineRun(*cc,result.value,&result.exception,CExeInput::Document);
+      result.threw=!result.okay;
+      result.parse_error=cc->error_cnt!=0;
+      if (ExeRethrow(result))
+        return result;
+      if (result.threw && cc->lex_include_stk!=root)
+        consumed=false;
+    }
+    QueRem(*cc);
+    // A caught Break or Compiler leaves the interrupted compiler alive.
+    if (!result.threw)
+      CmpCtrlDelCpp(cc);
   }
-  if (cc->lex_include_stk->buf)
-    cc->flags&=~CCF_DONT_FREE_BUF;
-  auto result=ExeCmdLineChecked(*cc);
-  CmpCtrlDelCpp(cc);
+  if (!consumed) {
+    if (dispose)
+      DocDelCpp(&doc);
+    else if (unlock)
+      DocUnlock(doc);
+  }
   return result;
 }
 
@@ -321,15 +334,14 @@ CExeResult DocTreeExe(CDoc *doc, const char *path)
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return {};
   // A nested DocTreeExe or RegExe sees the caller as the source owner.
-  CDocLock lock(*doc);
+  const bool unlock=DocLock(*doc);
   CDocEntryBase *tree,*end;
-  if (!DocTreeFindCpp(doc,path,&tree,nullptr,&end))
-    return {};
-  auto *copy=DocCopyCpp(doc,tree,end);
-  if (!copy)
-    return {};
-  auto result=ExeDoc(*copy,0);
-  DocDelCpp(copy);
+  CExeResult result{};
+  if (DocTreeFindCpp(doc,path,&tree,nullptr,&end))
+    if (auto *copy=DocCopyCpp(doc,tree,end))
+      result=ExeDoc(*copy,0,true);
+  if (unlock && !ExeRethrow(result))
+    DocUnlock(*doc);
   return result;
 }
 
@@ -342,6 +354,7 @@ extern "C" uint64_t DocTreeFExeCpp(const char *name, const char *path)
 {
   auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
   auto result = DocTreeExe(doc, path);
-  DocDelCpp(doc);
+  if (!ExeRethrow(result))
+    DocDelCpp(doc);
   return DocResult(result);
 }

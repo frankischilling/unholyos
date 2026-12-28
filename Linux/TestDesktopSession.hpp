@@ -344,7 +344,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
 
     enter_setup("CDoc *utdoc=DocNew;");
     enter_setup(R"(DocPrint(utdoc,"Fs->last_cc->coc.coc_head.next!=NULL;");)");
-    enter_setup("I64 utd=ExeDoc(utdoc);DocDel(utdoc);");
+    enter_setup("I64 utd=ExeDoc(utdoc);");
     enter_setup(R"(I64 uta=Adam("Fs->last_cc->coc.coc_head.next!=NULL;");)");
     enter_setup(R"("UTCOC %d %d %d\n",utd,uta,Fs->last_cc->coc.coc_head.next!=NULL;)");
     wait_text("UTCOC 1 1 1");
