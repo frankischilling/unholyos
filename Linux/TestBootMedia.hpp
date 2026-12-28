@@ -56,6 +56,8 @@ enum class CBootPhase
   CompilerUnavailable,
   CompilerInvalid,
   CompilerMissingExport,
+  CompilerOldMenu,
+  CompilerOldDocument,
   CompilerInvalidExport,
   CompilerUnresolvedImport,
   CompilerUnknownDocImport,
@@ -185,7 +187,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexSourceInit",
                                                    "LexSourceDel",
                                                    "Lex",
-                                                   "PrsDollarCmdLinked",
+                                                   "PrsDollarCmdCaller",
                                                    "MemberMetaDataCpp",
                                                    "AsmHashFind",
                                                    "CmpAsmHashNew",
@@ -195,7 +197,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "ExeFile",
                                                    "LexExceptReport"};
 constexpr std::string_view compiler_ctrl_names[]{
-    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
+    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCtx"};
 constexpr std::string_view compiler_public_names[]{
     "PCILookUpSingle", "PCILookUpDevs", "PCIRep",
     "MemBIOSRep", "MemPageRep", "SinPhaseCont",
@@ -550,6 +552,19 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
   if (phase == CBootPhase::CompilerInvalid) {
     Check(HasBytes(image, 4, "TOSB"), "Missing compiler signature to corrupt");
     image[4] ^= 1;
+  } else if (phase==CBootPhase::CompilerOldMenu || phase==CBootPhase::CompilerOldDocument) {
+    const bool menu=phase==CBootPhase::CompilerOldMenu;
+    const std::string_view current=menu ? "__unholyos_sysv.MenuParseCtx"
+                                        : "__unholyos_sysv.PrsDollarCmdCaller";
+    const std::string_view prior=menu ? "__unholyos_sysv.MenuParseCpp"
+                                      : "__unholyos_sysv.PrsDollarCmdLinked";
+    Check(current.size()==prior.size(),"Changing the parser export would move patch records");
+    for (const auto &record:CompilerRecords(image))
+      if (record.type==16 && record.name==current) {
+        std::copy(prior.begin(),prior.end(),image.begin()+record.name_offset);
+        return image;
+      }
+    throw std::runtime_error("Missing private parser export "+std::string(current));
   } else if (phase == CBootPhase::CompilerMissingExport ||
              phase == CBootPhase::CompilerInvalidExport ||
              phase == CBootPhase::CompilerUnresolvedImport ||

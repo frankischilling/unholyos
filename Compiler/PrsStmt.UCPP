@@ -727,11 +727,11 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
       if (cc.token==':')
         start=start==INT64_MIN?0:uint64_t(start)+1;
       else
-        start=LexExpressionI64Cpp(cc);
+        start=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
       int64_t end=start;
       if (cc.token==TK_ELLIPSIS) {
         LexCpp(cc);
-        end=LexExpressionI64Cpp(cc);
+        end=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
         if (start>end) {
           auto tmp=start;
           start=end;
@@ -980,7 +980,7 @@ static bool PrsExternal(CCmpCtrl &cc,int64_t k,int64_t flags,const CCmpCaller &c
     }
     LexCpp(cc);
   } else if (k==KW__INTERN) {
-    value=LexExpressionI64Cpp(cc);
+    value=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
     mode=PRS0__INTERN;
   } else
     mode=k==KW_EXTERN?PRS0_EXTERN:PRS0_IMPORT;

@@ -8481,7 +8481,29 @@ the implicit `argc` on a variadic function. It feeds both `CmpBuf` and
 constant. It also tests an identifier of exactly `STR_LEN` bytes. The
 last call goes through two HolyC functions to an undefined external.
 The document records all four names and links to `PCRef+0x0010`.
-Both guests report `Parser callers 7FFF DONE`.
+Both guests report `Parser callers 7FFF DONE`. The probe also checks
+`Fs->except_callers` for an out-of-range branch in `AsmResolve` and
+an unbound function in `UndefinedExtern`.
+
+Run `make test-task-output` for two more comparisons with Terry A. Davis's
+[expression parser](https://tinkeros.github.io/WbTempleOS/Compiler/PrsExp.html)
+and [point readers](https://tinkeros.github.io/WbTempleOS/Compiler/CMisc.html).
+
+* [ExpressionCallerProbe.HC](../Linux/Fixtures/ExpressionCallerProbe.HC)
+  checks all 32 cases in `Expression callers FFFFFFFF DONE`. It compares the
+  point of failure, error count, catch behavior and up to eight saved caller
+  names. The cases include array bounds, defaults, metadata, switches,
+  assembly alignment, directives, menu arguments, DolDoc and sprites.
+* [SpriteSyntaxProbe.HC](../Linux/Fixtures/SpriteSyntaxProbe.HC)
+  reports `Point callers 1FFFF DONE`. It tests 17 direct and nested failures
+  in point readers, sprite elements, complete sprite documents and
+  `StreamExePrint`. A failed element parse logs one compiler exception.
+
+In `make test-sprite-code` the editor displays
+`&LexExcept &Code2Sprite &SpriteEdText &SpriteTextEditProbe ERROR: Expecting`.
+The next row starts with `sprite element type name at "Bogus"` in the same
+column. Escape reopens the draft. Shift-Escape cancels the edit and leaves
+the original 12 attachment bytes in place.
 
 [AssemblerCallerProbe.HC](../Linux/Fixtures/AssemblerCallerProbe.HC)
 passes 29 malformed inputs to `CmpBuf` and checks label scope across

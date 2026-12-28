@@ -796,7 +796,9 @@ static CSprite *SMColor(uint32_t color)
   return elem;
 }
 
-extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
+extern "C" void EdSpriteInsHC(),EdSpriteEdHC(),SpriteMainEdHC(),SpriteEdHC();
+
+static int64_t SpriteMainEd(CDoc *doc,const CDiagnosticCaller &caller)
 {
   auto *doc_ce = reinterpret_cast<CDocEntry *>(doc->cur_entry);
   auto *bin = doc_ce->bin_data;
@@ -875,7 +877,7 @@ extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
     }
     SMTaskTitleSetCpp(eletype);
     if (eletype == SPT_ED_MENU) {
-      res = SpriteEdCpp(doc, doc_ce, org.x, org.y, &head, &cur_elem_num);
+      res=SpriteEd(doc,doc_ce,org.x,org.y,&head,&cur_elem_num,{SpriteEdHC,&caller});
       doc_ce->base.de_flags = old_de_flags;
       if (res == SPE_CONT) {
         eletype = SPT_MENU;
@@ -1142,6 +1144,11 @@ ei_done:
   return res;
 }
 
+extern "C" int64_t SpriteMainEdCpp(CDoc *doc)
+{
+  return SpriteMainEd(doc,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
 static void SpriteSelAll(CDocBin &bin)
 {
   size_t left = bin.size;
@@ -1172,7 +1179,8 @@ extern "C" void EdSpriteInsCpp(CDoc *doc)
         DocUnlock(*doc);
       DocRecalc(*doc);
       CDocEntry *doc_ce = reinterpret_cast<CDocEntry *>(base);
-      const bool abort = SpriteMainEdCpp(doc) == SPE_ABORT;
+      static constexpr CDiagnosticCaller insert{EdSpriteInsHC},main_ed{SpriteMainEdHC,&insert};
+      const bool abort=SpriteMainEd(doc,main_ed)==SPE_ABORT;
       const bool done_unlock = DocLock(*doc);
       if (abort)
         DocEntryDel(*doc, *base);
@@ -1204,7 +1212,8 @@ extern "C" void EdSpriteEdCpp(CDoc *doc)
   if (!data)
     return;
 
-  const bool abort = SpriteMainEdCpp(doc) == SPE_ABORT;
+  static constexpr CDiagnosticCaller edit{EdSpriteEdHC},main_ed{SpriteMainEdHC,&edit};
+  const bool abort=SpriteMainEd(doc,main_ed)==SPE_ABORT;
   const bool unlock = DocLock(*doc);
   if (abort) {
     Free(bin->data);

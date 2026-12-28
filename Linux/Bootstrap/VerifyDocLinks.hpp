@@ -877,10 +877,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TEXT_ROWS\tAdam/Gr/GrGlbls.HC,52",
                            "TEXT_COLS\tAdam/Gr/GrGlbls.HC,54",
                            "ST_RAINBOW_10\tAdam/Gr/GrPalette.UCPP,14",
-                           "ST_SPRITE_ED_MENU\tAdam/Gr/SpriteEd.UCPP,805",
-                           "ST_SPRITE_BITMAP_MENU\tAdam/Gr/SpriteBitMap.UCPP,64",
-                           "ST_SPRITE_ELEM_TYPES\tAdam/Gr/GrInitA.UCPP,23",
-                           "ST_SPRITE_ELEM_CODES\tAdam/Gr/GrInitA.UCPP,25",
                            "ST_OFF_ON\tKernel/KDefine.UCPP,172",
                            "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,183",
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,807",
@@ -932,6 +928,17 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
+  // Follow the registration call. DefineSub in the editor refers to
+  // the same name each time it draws an entry.
+  const auto sprite_list=[&](const std::string &name,const std::string &file) {
+    const auto target=destination(name);
+    Require(target.starts_with("Adam/Gr/"+file+".UCPP,"),"Wrong source for "+name);
+    check(target,"DefineLstLoadCpp(\""+name+"\",");
+  };
+  sprite_list("ST_SPRITE_ED_MENU","SpriteEd");
+  sprite_list("ST_SPRITE_BITMAP_MENU","SpriteBitMap");
+  sprite_list("ST_SPRITE_ELEM_TYPES","GrInitA");
+  sprite_list("ST_SPRITE_ELEM_CODES","GrInitA");
   const auto jobs=destination("JOB_DONE");
   Require(jobs.starts_with("Kernel/Job.UCPP,") &&
           jobs==destination("JOB_CONT") && jobs==destination("JOB_EXIT"),
@@ -1102,7 +1109,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "HashEntrySize\tCompiler/CHashSize.UCPP",
                            "LexDocRead\tCompiler/Lex.asm",
                            "LexSkipBuffered\tCompiler/Lex.UCPP",
+                           "MenuNew\tAdam/Menu.UCPP",
+                           "MenuNewCpp\tAdam/Menu.UCPP",
                            "MenuNewSub\tAdam/MenuParse.UCPP",
+                           "MenuFile\tAdam/Menu.UCPP",
                            "Cmd2MT\tAdam/DolDoc/DocMacro.UCPP",
                            "DocWordWrapDel\tAdam/DolDoc/DocRecalc.UCPP",
                            "DocRecalc\tAdam/DolDoc/DocRecalc.UCPP",

@@ -8,7 +8,15 @@ extern "C" CTask *MenuTask();
 void MenuForgetTask(CTask *task);
 bool MenuKeyStart();
 extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task);
-extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,bool single);
+struct CCmpCaller;
+struct CMenuParse
+{
+  const CCmpCaller &caller;
+  void (*sub)();
+  bool single;
+};
+static_assert(sizeof(CMenuParse)==24);
+extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,const CMenuParse &parse);
 int64_t MenuKeyMove(int64_t x,uint8_t key);
 extern "C" void DrawMenu(CDC *dc);
 void MenuSend(CTask *focus);

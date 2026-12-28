@@ -210,7 +210,6 @@ extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
     ctrl.num_bin_U8s=rip;
 }
 
-extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **machine_code);
 extern "C" void LexSkipEolCpp(CCmpCtrl &cc);
 
 bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller)
@@ -218,7 +217,7 @@ bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller)
   cc.asm_undef_hash=nullptr;
   cc.flags&=~(CCF_UNRESOLVED|CCF_LOCAL);
   cc.abs_cnts={};
-  if (!IsLexExpression2BinCpp(cc,&code)) {
+  if (!IsLexExpression2BinLinked(cc,&code,{IsLexExpression2BinHC,&caller})) {
     LexSkipEolCpp(cc);
     return false;
   }

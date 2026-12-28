@@ -9,6 +9,13 @@ I64 PCValue()
   return 42;
 }
 
+Bool PCSite(I64 depth,U8 *name)
+{
+  I64 offset;
+  CHash *sym=FunSegFind(Fs->except_callers[depth],&offset);
+  return sym && offset>0 && !StrCmp(sym->str,name);
+}
+
 I64 PCInner(CCmpCtrl *cc)
 {
   CAsmNum2 n;
@@ -40,7 +47,9 @@ I64 PCInner(CCmpCtrl *cc)
   try {
     AsmResolve(cc,&ref,"far",FALSE);
   } catch {
-    if (Fs->except_ch=='Compiler' && cc->error_cnt==1 && !cc->aotc->bin->body[8])
+    if (Fs->except_ch=='Compiler' && cc->error_cnt==1 && !cc->aotc->bin->body[8] &&
+        PCSite(0,"LexExcept") && PCSite(1,"AsmResolve") &&
+        PCSite(2,"PCInner") && PCSite(3,"PCOuter"))
       bits|=8;
     Fs->catch_except=TRUE;
   }
@@ -125,7 +134,8 @@ I64 PCDeclarations()
   try {
     PCPair;
   } catch {
-    if (Fs->except_ch=='UndefExt')
+    if (Fs->except_ch=='UndefExt' && PCSite(0,"UndefinedExtern") &&
+        PCSite(1,"PCRef") && PCSite(2,"PCPair") && PCSite(3,"PCDeclarations"))
       bits|=16384;
     Fs->catch_except=TRUE;
   }

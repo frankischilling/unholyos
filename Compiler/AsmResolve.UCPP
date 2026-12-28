@@ -61,7 +61,7 @@ static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
     value-=ref.rel_rip;
     if (!AsmBranchCheck(value,width,true,ref.U8_avail,ref.line_num,
                         cc.aotc->last_label,label,&caller))
-      LexExceptCpp(cc,nullptr);
+      caller.Except(cc,nullptr);
   }
   AOTPatch(*cc.aotc,ref.rip,value,width);
 }
@@ -103,7 +103,7 @@ void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller)
         const uint64_t args[]{uint64_t(ref->line_num),reinterpret_cast<uintptr_t>(ctrl.last_label),
                               reinterpret_cast<uintptr_t>(entry.str)};
         caller.Error("Undefined sym at line:%04d %s %s\n",3,args);
-        LexExceptCpp(cc,nullptr);
+        caller.Except(cc,nullptr);
       }
       label=entry.str;
     }
@@ -153,13 +153,13 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
       if (!(entry.type&HTF_IMPORT)) {
         if (!cc.htc.local_var_lst) {
           caller.Error("Undefined sym at line:%04d %s\n",2,args);
-          LexExceptCpp(cc,nullptr);
+          caller.Except(cc,nullptr);
         }
         entry.type|=HTF_GOTO_LABEL;
         ++entry.use_cnt;
       } else if (undefined) {
         caller.Error("Two imports in same expression not allowed at line:%04d %s\n",2,args);
-        LexExceptCpp(cc,nullptr);
+        caller.Except(cc,nullptr);
       }
       undefined=true;
     }
@@ -185,7 +185,7 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
         if (entry->type&HTF_UNRESOLVED) {
           const uint64_t arg=reinterpret_cast<uintptr_t>(entry->str);
           caller.Error("Undefined sym at %s\n",1,&arg);
-          LexExceptCpp(cc,nullptr);
+          caller.Except(cc,nullptr);
         }
         auto *fun=reinterpret_cast<CHashFun *>(entry);
         if (entry->type&HTF_RESOLVE) {

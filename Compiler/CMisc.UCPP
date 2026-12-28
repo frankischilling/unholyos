@@ -1,33 +1,46 @@
 #include "CompilerB.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
-static void LexPointToken(CCmpCtrl &cc, int64_t token, const char *message)
+extern "C" void LexHC();
+
+static void LexPointToken(CCmpCtrl &cc,int64_t token,const char *message,
+                          const CCmpCaller &caller)
 {
   if (cc.token!=token)
-    LexExceptCpp(cc, message);
-  LexCpp(cc);
+    caller.Except(cc,message);
+  LexLinked(cc,{LexHC,&caller});
+}
+
+CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CCmpCaller &caller)
+{
+  LexPointToken(cc,'(',"Expecting '(' at ",caller);
+  point->x=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  LexPointToken(cc,',',"Expecting ',' at ",caller);
+  point->y=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  LexPointToken(cc,')',"Expecting ')' at ",caller);
+  return point;
 }
 
 extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point)
 {
-  LexPointToken(cc, '(', "Expecting '(' at ");
-  point->x=LexExpressionI64Cpp(cc);
-  LexPointToken(cc, ',', "Expecting ',' at ");
-  point->y=LexExpressionI64Cpp(cc);
-  LexPointToken(cc, ')', "Expecting ')' at ");
+  return LexD2I32Linked(cc,point,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CCmpCaller &caller)
+{
+  LexPointToken(cc,'(',"Expecting '(' at ",caller);
+  point->x=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  LexPointToken(cc,',',"Expecting ',' at ",caller);
+  point->y=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  LexPointToken(cc,',',"Expecting ',' at ",caller);
+  point->z=LexExpressionI64Linked(cc,{LexExpressionI64HC,&caller});
+  LexPointToken(cc,')',"Expecting ')' at ",caller);
   return point;
 }
 
 extern "C" CD3I32 *LexD3I32Cpp(CCmpCtrl &cc, CD3I32 *point)
 {
-  LexPointToken(cc, '(', "Expecting '(' at ");
-  point->x=LexExpressionI64Cpp(cc);
-  LexPointToken(cc, ',', "Expecting ',' at ");
-  point->y=LexExpressionI64Cpp(cc);
-  LexPointToken(cc, ',', "Expecting ',' at ");
-  point->z=LexExpressionI64Cpp(cc);
-  LexPointToken(cc, ')', "Expecting ')' at ");
-  return point;
+  return LexD3I32Linked(cc,point,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" uint64_t GetOptionCpp(int64_t num)

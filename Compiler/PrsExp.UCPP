@@ -1041,16 +1041,15 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
                                 CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" void LexExpression2BinHC(),COCCompileHC();
+extern "C" void COCCompileHC();
 
-extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
+uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CCmpCaller &caller)
 {
   auto trace=cc.flags&CCF_PASS_TRACE_PRESENT;
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
   COCPushCpp(cc);
   COCInitCpp(cc);
   uint8_t *res=nullptr;
-  const CCmpCaller caller{LexExpression2BinHC};
   if (PrsExpressionLinked(cc,nullptr,false,nullptr,{PrsExpressionHC,&caller})) {
     ICAddCpp(cc,IC_RETURN_VAL,0,nullptr);
     ICAddCpp(cc,IC_RET,0,nullptr);
@@ -1062,14 +1061,24 @@ extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
   return res;
 }
 
-extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code)
+extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
 {
-  return (*code=LexExpression2BinCpp(cc,nullptr))!=nullptr;
+  return LexExpression2BinLinked(cc,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type)
+bool IsLexExpression2BinLinked(CCmpCtrl &cc,uint8_t **code,const CCmpCaller &caller)
 {
-  auto *code=LexExpression2BinCpp(cc,type);
+  return (*code=LexExpression2BinLinked(cc,nullptr,{LexExpression2BinHC,&caller}))!=nullptr;
+}
+
+extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code)
+{
+  return IsLexExpression2BinLinked(cc,code,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type,const CCmpCaller &caller)
+{
+  auto *code=LexExpression2BinLinked(cc,type,{LexExpression2BinHC,&caller});
   if (!code)
     return 0;
   auto value=CallHolyC0(code);
@@ -1077,21 +1086,36 @@ static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type)
   return value;
 }
 
-extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
+int64_t LexExpressionI64Linked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   int64_t type=RT_I64;
-  auto value=LexExpressionValue(cc,&type);
+  auto value=LexExpressionValue(cc,&type,caller);
   return type==RT_F64?F64ToI64(value,0x0C00):value;
+}
+
+extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
+{
+  return LexExpressionI64Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+uint64_t LexExpressionF64Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+{
+  int64_t type=RT_I64;
+  auto value=LexExpressionValue(cc,&type,caller);
+  return type==RT_F64?value:F64FromI64(value);
 }
 
 extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc)
 {
-  int64_t type=RT_I64;
-  auto value=LexExpressionValue(cc,&type);
-  return type==RT_F64?value:F64FromI64(value);
+  return LexExpressionF64Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+uint64_t LexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+{
+  return LexExpressionValue(cc,nullptr,caller);
 }
 
 extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
 {
-  return LexExpressionValue(cc,nullptr);
+  return LexExpressionLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }

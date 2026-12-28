@@ -993,9 +993,13 @@ after each failed reload and restores the original dictionary.
   They cover selected jump encodings, conversions, inline assembly,
   debug maps and AOT records. These tests start after parsing.
 - HolyC callers of `LexExpression2Bin` and the expression evaluators
-  use the linked parser in `Compiler/PrsExp.UCPP`. The four parser probes
+  use the linked parser in `Compiler/PrsExp.UCPP`. The parser probes
   cover precedence, calls, declarations, globals and static initializers.
   `PrsClass` and `PrsFunJoin` parse class bodies and function headers.
+  [ExpressionCallerProbe.HC](../Linux/Fixtures/ExpressionCallerProbe.HC)
+  checks the error paths into that parser from the compiler, assembler,
+  sprite editor, menus and DolDoc. The [boot checks](Boot.md) describe
+  which callers and return values the guest compares.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline

@@ -12,12 +12,12 @@ static bool HasAttribute(unsigned type)
 }
 
 CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
-                        const CDocReadContext *context)
+                        const CDocReadContext *context,const CDiagnosticCaller &caller)
 {
   auto *heap = MemTaskHeap(doc.mem_task);
   auto *entry = reinterpret_cast<CDocEntry *>(CAlloc(sizeof(CDocEntry), heap));
   if (entry) {
-    CPlainParse parse{*entry,heap,doc,context,DocBinPtrRst};
+    CPlainParse parse{*entry,heap,doc,context,DocBinPtrRst,caller};
     if (!doldoc.hash || !(SYS_RUN_LEVEL&RLF_COMPILER) ||
         !PrsDollarCmdLinked(parse,text,end ? end-text : 0))
       DocEntryError(*entry);
@@ -35,7 +35,7 @@ extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st)
 {
   if (!doc || !st || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return nullptr;
-  return PrsDollarCmd(*doc,st,nullptr,nullptr);
+  return PrsDollarCmd(*doc,st,nullptr,nullptr,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 void CDocOut::Put(const void *bytes, size_t size)

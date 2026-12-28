@@ -36,6 +36,8 @@ extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head);
 extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num);
 extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t y,
                                CSprite **_head, int64_t *_cur_elem_num);
+int64_t SpriteEd(CDoc *doc,CDocEntry *doc_ce,int64_t x,int64_t y,
+                 CSprite **_head,int64_t *_cur_elem_num,const CDiagnosticCaller &caller);
 
 CTask *SpriteSideBarStart(CSprite **_head, int64_t *_cur_elem_num);
 void SpriteSideBarStop(CTask *task, CSprite **_head, int64_t *_cur_elem_num);
