@@ -117,12 +117,13 @@ struct CDiagnosticCaller
     return caller;
   }
 
-  const uintptr_t *Frames(uintptr_t (&frames)[4][2]) const
+  template<size_t count>
+  const uintptr_t *Frames(uintptr_t (&frames)[count][2]) const
   {
     // Caller walks frames in order of increasing stack address.
     auto *p=this;
     unsigned n=0;
-    while (p && p->entry && n<4) {
+    while (p && p->entry && n<count) {
       frames[n][1]=reinterpret_cast<uintptr_t>(p->entry);
       if (n)
         frames[n-1][0]=reinterpret_cast<uintptr_t>(frames[n]);

@@ -13,6 +13,27 @@ HOLYC_CPP LexPutPosHC,LexPutPosCpp,1
 HOLYC_CPP LexWarnHC,LexWarnCpp,2
 HOLYC_CPP LexExceptHC,LexExceptEntryCpp,2
 
+GLOBAL LexExceptHC.raise
+EXTERN RaiseHolyC
+
+; Keep the throw return address in LexExcept. RSI points to the
+; linked parser frames, which KExcept walks before entering the catch.
+LexExceptHC.raise:
+	PUSH	RBP
+	MOV	RBP,RSI
+	CALL	RaiseHolyC
+	UD2
+
+GLOBAL LexBootDbg
+EXTERN DbgHC
+
+; Dbg takes the HolyC message and number and pops both on G.
+LexBootDbg:
+	PUSH	0
+	PUSH	RDI
+	CALL	DbgHC
+	RET
+
 GLOBAL UnusedExternWarningHC
 EXTERN UnusedExternWarningCpp
 HOLYC_CPP UnusedExternWarningHC,UnusedExternWarningCpp,2
@@ -39,6 +60,8 @@ UndefinedExternHC:
 	MOV	RDI,[RBP+8]
 	AND	RSP,-16
 	CALL	UndefinedExternCpp
+	MOV	RDI,'UndefExt'
+	CALL	RaiseHolyC
 	UD2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

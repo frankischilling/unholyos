@@ -154,9 +154,10 @@ comparison. The probe checks whether a function has an entry address
 and records the operation number for intrinsics. It does not compare
 machine addresses across kernels or call every function.
 
-For each visible source name, the probe asks `EdLinkCvt` to resolve
-`MN:` in the Home task. The checker opens the corresponding source on
-`symbols/rewrite.iso`. Keep that file with the two logs. A module name
+For each visible source name, the probe resolves `MN:` in the Home task
+and calls `Ed(link,EDF_BAIL)`. The editor loads the document and seeks
+the requested line without opening a window. The host checker reads the
+source from `symbols/rewrite.iso`. Keep that file with the two logs. A module name
 must match the exact file and line in `Doc/Source/Symbols.TXT`.
 A live HolyC declaration can take precedence over the index. The
 checker compares it with TempleOS when available and accepts a
@@ -164,13 +165,33 @@ declaration that continues immediately after `(` or `::`.
 
 The stock DVD resolves 4,924 of 4,928 names. The four misses are
 `ST_HOST_OSES`, `ST_HOST_VMS`, `ST_RAINBOW_10` and
-`ST_RHYTHM_COMPLEXITY`. All four open source on the native DVD.
-A missing or duplicate name, a line outside its file or a missing
-module definition fails the run.
+`ST_RHYTHM_COMPLEXITY`. Ten more names refer to temporary files under
+`T:/Home` that the editor cannot open. The checker accepts those exact
+stock destinations. On the native DVD it requires every name to open,
+including those fourteen. A duplicate name, an invalid line or a missing
+module definition fails the comparison.
 
-`make test-symbol-comparison` runs the reader tests, boots the native
-probe DVD in QEMU and checks the live records. The paired Workstation
-run above supplies the stock comparison.
+`make test-symbol-comparison` runs the reader tests and checks live
+lookups in QEMU. The paired Workstation run exercises the editor on
+both guests.
+
+### Check the first X-Caliber tip and supplemental drafts
+
+Use a new directory for each pair. Run the first command and start
+`TempleOS-Fresh/Boot.vmx` and `UnholyOS-Fresh/Boot.vmx` under
+`VMs/fresh`. Run the second command when both serial logs contain
+`Fresh XCaliber end`.
+
+```sh
+make vmware-fresh VMWARE_DIR=VMs/fresh TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+make test-vmware-fresh VMWARE_DIR=VMs/fresh
+```
+
+The probe checks [DoXCaliber](OSTestSuite.md) with a writable copy of
+the registry and no saved X-Caliber entry. It records the first tip,
+any repeated keys and a `RegCnt` of six on that branch after exit. The native
+guest must finish with the original keys. Both guests then check the
+same three compiler errors from [disc 1](Supplemental.md).
 
 ### Compare the raw boot screen
 
@@ -205,7 +226,10 @@ drive ranges to reconstruct the expected 640 by 480 monochrome image.
 It checks all 38,400 bytes of `text.raw_scrn_image`, including the
 blank rows and the bit order inside each glyph. Workstation 17.6.4
 reported IDE subcode 0x8A at 0:7:1 for both machines. This check
-assumes that controller and port layout.
+assumes that controller and port layout. With an IDE disk at 0:0,
+use `build/Linux/TestVMwareMP --boot-text-disk 1 Boot.vmem` for
+a single CPU. The primary port probe prints `Nope` for both units.
+The disk stays unmounted on the standard DVD.
 
 Repeat in a fresh directory with `VMWARE_MEMORY=480` on the first
 command for the low memory warning. The guest may pause there while

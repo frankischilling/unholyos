@@ -36,6 +36,38 @@ U0 DiagFail(CCmpCtrl *cc)
   LexExcept(cc,"Stop 100%% ");
 }
 
+Bool DiagFrame(U8 *pc,U8 *entry)
+{
+  I64 offset;
+  return FunSegFind(pc,&offset) && offset>0 && pc-offset==entry;
+}
+
+extern U0 UndefinedExtern();
+extern U0 DiagUnresolved(I64 a,I64 b);
+
+U0 DiagMiss(Bool direct)
+{
+  if (direct)
+    UndefinedExtern;
+  else
+    DiagUnresolved(6,7);
+}
+
+Bool DiagMissing(Bool direct)
+{
+  Bool okay=FALSE;
+  try {
+    DiagMiss(direct);
+  } catch {
+    Fs->catch_except=TRUE;
+    okay=Fs->except_ch=='UndefExt' &&
+         DiagFrame(Fs->except_callers[0],&UndefinedExtern) &&
+         DiagFrame(Fs->except_callers[1],&DiagMiss) &&
+         DiagFrame(Fs->except_callers[2],&DiagMissing);
+  }
+  return okay;
+}
+
 U0 DiagOutputProbe()
 {
   I64 bits=0;
@@ -93,8 +125,13 @@ U0 DiagOutputProbe()
     if (StrMatch("DiagFail",diag_error) && StrMatch("DiagOutputProbe",diag_error) &&
         StrMatch("ERROR:$$FG$$$$BK,0$$ Stop 100% ",diag_error)) bits|=1024;
     if (!ScanMsg(,,1<<MSG_KEY_DOWN)) bits|=2048;
+    if (DiagFrame(Fs->except_callers[0],&LexExcept)) bits|=4096;
+    if (DiagFrame(Fs->except_callers[1],&DiagFail)) bits|=8192;
+    if (DiagFrame(Fs->except_callers[2],&DiagOutputProbe)) bits|=16384;
     Fs->catch_except=TRUE;
   }
+  if (DiagMissing(TRUE)) bits|=32768;
+  if (DiagMissing(FALSE)) bits|=65536;
   KeyDevRem(hook);
   diag_owner=NULL;
   Raw(raw);

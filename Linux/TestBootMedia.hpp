@@ -735,7 +735,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "DocEntryLink", "DocLinkChk", "_MEMCMP"};
+      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {

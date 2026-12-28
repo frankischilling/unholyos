@@ -164,12 +164,17 @@ void LexExceptReport(const CCmpCtrl &cc,const char *message)
 }
 
 extern "C" void LexExceptHC();
+extern "C" void LexBootDbg(const char *msg);
+extern "C" [[noreturn]] void LexRaise(uint64_t tag,const uintptr_t *frames)
+    asm("LexExceptHC.raise");
 
 static void LexError(CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
 {
   LexExceptAt(cc,message,caller);
   cc.error_cnt++;
   FlushMsgsCpp(CurrentTask());
+  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))
+    LexBootDbg("Type \"Fix;\"");
 }
 
 // The indexed parser returns through its C++ cleanup scopes. Linked HolyC
@@ -182,27 +187,27 @@ void CCmpCaller::ErrorLex(CCmpCtrl &cc,const char *message) const
 
 [[noreturn]] void CCmpCaller::Except(CCmpCtrl &cc,const char *message) const
 {
+  uintptr_t frames[TASK_EXCEPT_CALLERS-1][2];
   ErrorLex(cc,message);
-  RaiseHolyC(COMPILER_ERROR);
+  LexRaise(COMPILER_ERROR,Frames(frames));
 }
 
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc,const char *message)
 {
   LexError(cc,message,nullptr);
-  RaiseHolyC(COMPILER_ERROR);
+  LexRaise(COMPILER_ERROR,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }
 
 extern "C" [[noreturn]] void LexExceptEntryCpp(CCmpCtrl &cc,const char *message)
 {
   const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
   LexError(cc,message,&caller);
-  RaiseHolyC(COMPILER_ERROR);
+  LexRaise(COMPILER_ERROR,reinterpret_cast<const uintptr_t *>(caller.adapter[0]));
 }
 
-extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
+extern "C" void UndefinedExternCpp(uint64_t caller)
 {
   CCmpCaller::Adapter(__builtin_frame_address(0)).Error("Undefined Extern\nat %P\n",1,&caller);
-  RaiseHolyC(0x7478456665646E55); // UndefExt
 }
 
 extern "C" void LexWarnHC(),UnusedExternWarningHC();

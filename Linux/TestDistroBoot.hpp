@@ -979,8 +979,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode=="--invalid-startup-global") {
       const auto output=vm.Boot(dir/"serial.log");
       CheckStartupReport(output,"Except:Compiler:",true);
-      Check(output.find("Invalid bootstrap global alias")!=output.npos &&
-            output.find("TempleOS Debugger")==output.npos &&
+      const auto invalid=output.find("Invalid bootstrap global alias");
+      const auto debug=output.find("TempleOS Debugger",invalid);
+      const auto fix=output.find("Type \"Fix;\"",debug);
+      Check(fix<output.find("Except:Compiler:") &&
             output.find("Original StartOS.HC returned")==output.npos,
             "StartOS did not reject the mismatched graphics record");
       CheckStartupServer(vm);

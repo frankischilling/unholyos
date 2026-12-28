@@ -222,16 +222,20 @@ U0 TableProbeOpcode(CHashOpcode *op)
 
 // Test the visible manual lookup, even when a function and an export
 // have the same name. The debugger still uses the instruction map.
-U0 TableProbeManual(CHash *h)
+U0 TableProbeManual(CHash *h,Bool editor)
 {
   U8 *link=MStrPrint("MN:%s",h->str),*file=NULL;
   I64 line=-1,kind=EdLinkCvt(link,&file,,&line,EDF_BAIL);
-  TableProbeWrite(MStrPrint("Manual %s %d %d %s\n",h->str,kind,line,TableProbeName(file)));
+  I64 opened=-1;
+  if (editor)
+    opened=Ed(link,EDF_BAIL);
+  TableProbeWrite(MStrPrint("Manual %s %d %d %d %s\n",
+      h->str,opened,kind,line,TableProbeName(file)));
   Free(file);
   Free(link);
 }
 
-U0 TableProbe()
+U0 TableProbe(Bool editor)
 {
   CHashTable *t;
   CHash *h;
@@ -246,7 +250,7 @@ U0 TableProbe()
         ty=h->type&HTG_TYPE_MASK;
         if (h->str && ty&HTG_SRC_SYM && StrMatch("TableProbe",h->str)!=h->str &&
             HashFind(h->str,Fs->hash_table,HTG_SRC_SYM)==h)
-          TableProbeManual(h);
+          TableProbeManual(h,editor);
         if (h->str && HashFind(h->str,Fs->hash_table,ty)==h)
           switch (ty) {
             case HTT_FUN:
@@ -293,4 +297,4 @@ U0 TableProbe()
 
 Sleep(1000);
 AutoComplete(OFF);
-TableProbe;
+// The host calls TableProbe(TRUE) for the paired editor test.

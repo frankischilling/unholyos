@@ -201,7 +201,8 @@ U0 ManualAt(U8 *link)
   U8 *file=NULL;
   I64 row=0;
   if (EdLinkCvt(link,&file,,&row,EDF_BAIL)==LK_FILE_LINE && row>0 &&
-      file && FileFind(file,,FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
+      file && FileFind(file,,FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS) &&
+      Ed(link,EDF_BAIL))
     media_manuals++;
   else
     "Missing %s at %s,%d\n",link,file,row;
@@ -217,7 +218,7 @@ U0 ManualAt(U8 *link)
   test.vm.ResetDeadline(180s);
   test.upload(file,true,true,true);
   test.wait_text("Media manuals "+std::to_string(links.manuals.size())+" DONE",6000);
-  std::cout<<"EdLinkCvt found "<<links.manuals.size()<<" DVD manual destinations\n";
+  std::cout<<"Ed opened "<<links.manuals.size()<<" DVD manual destinations\n";
 }
 
 static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
@@ -230,16 +231,19 @@ static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &l
 I64 media_hits=0,media_lines=0;
 U0 LinkAt(U8 *link,Bool numbered)
 {
-  if (DocLinkChk(media_doc,link))
+  U8 *path=FileNameAbs(media_doc->filename.name);
+  CDirContext *dirc;
+  Bool valid=DocLinkChk(media_doc,link);
+
+  dirc=DirContextNew(path);
+  Free(path);
+  if (valid && Ed(link,EDF_BAIL)) {
     media_hits++;
-  else
-    "Missing %s in %s\n",link,media_doc->filename.name;
-  if (numbered) {
-    if (Ed(link,EDF_BAIL))
+    if (numbered)
       media_lines++;
-    else
-      "Missing row %s\n",link;
-  }
+  } else
+    "Missing %s in %s\n",link,media_doc->filename.name;
+  DirContextDel(dirc);
 }
 )";
   // RegDft creates the file only on a writable drive. Check the same
@@ -286,7 +290,8 @@ Free(reg_target);
   // Wait for the rendered count and terminator from this probe.
   test.wait_text("Media links "+std::to_string(links.files.size())+" lines "+
                  std::to_string(lines.size())+" DONE",6000);
-  std::cout<<"Ed opened "<<lines.size()<<" numbered DVD links\n";
+  std::cout<<"Ed opened "<<links.files.size()-2<<" DVD file links, including "
+           <<lines.size()<<" numbered links\n";
   std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
   // EdLinkCvt executes AD expressions. Keep the literal in the fixture
   // and require a separate check for any new address on the DVD.
@@ -303,6 +308,8 @@ static void VerifyRegistryLinks(CCharacterGraphicsTest &test)
   test.cmd(R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");)");
   test.cmd(R"("Registry source %s %d %d\n",reg_target+1,DocLinkChk(reg_doc,"FI:~/Registry.HC"),DocLinkChk(reg_doc,"~/Registry.HC");)");
   test.wait_text("Registry source :/Home/Registry.HC.Z 1 1");
+  test.cmd(R"("Registry editor %d %d\n",Ed("FI:~/Registry.HC",EDF_BAIL),Ed("~/Registry.HC",EDF_BAIL);)");
+  test.wait_text("Registry editor 1 1");
   test.cmd("DocDel(reg_doc);Free(reg_target);");
   std::cout<<"Both registry links opened the installed Home file\n";
 }

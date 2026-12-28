@@ -151,7 +151,7 @@ public:
     throw std::runtime_error("Missing StartUpTasks boot time in Adam");
   }
 
-  void BootText()
+  void BootText(bool disk)
   {
     // Both stock and rewritten DVD profiles use the primary channel
     // for the first two probes and put the DVD on the secondary master.
@@ -179,11 +179,13 @@ public:
     std::snprintf(banner,sizeof(banner),"TempleOS V5.030 %02d/%02d/%02d %02d:%02d:%02d",
                   ds.mon,ds.day_of_mon,ds.year%100,ds.hour,ds.min,ds.sec);
     const bool low=size<19*uint64_t(MEM_MIN_MEG)*0x100000/20;
+    // BootDVDProbe prints the ATAPI retries only on an empty primary channel.
+    const std::string probe=disk ? " Nope" : " ATAPI Started Read Read Nope";
     std::array<std::string,60> rows{
         banner,"",low?"!!! Requires 512Meg of RAM Memory !!!Enable IRQ's":"Enable IRQ's",
         "Subcode:0x8A Bus:0x0 Dev:0x7 Fun:0x1",
-        "Port: 01F0,0000 Unit: 00   ATAPI Started Read Read Nope",
-        "Port: 01F0,0000 Unit: 01   ATAPI Started Read Read Nope",
+        "Port: 01F0,0000 Unit: 00  "+probe,
+        "Port: 01F0,0000 Unit: 01  "+probe,
         "Port: 0170,0000 Unit: 00   ATAPI Started Found",
         "DskChg(':');","","Defined Drives:",
         "B REDSEA   RAM        0000 0000 00",range('B'),
@@ -329,13 +331,13 @@ try {
   }
   const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
   const bool mount=argc>1 && std::string_view(argv[1])=="--boot-mount";
-  const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
-  const bool devices=argc>1 && std::string_view(argv[1])=="--boot-devices";
   const std::string_view mode=argc>1 ? argv[1] : "";
+  const bool text=mode=="--boot-text" || mode=="--boot-text-disk";
+  const bool devices=argc>1 && std::string_view(argv[1])=="--boot-devices";
   const bool live=mode=="--live" || mode=="--rom" || mode=="--null-source";
   if (boot || mount || text || devices || live) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-mount|--boot-text|--live|--rom|--null-source] cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-mount|--boot-text|--boot-text-disk|--live|--rom|--null-source] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
@@ -343,7 +345,7 @@ try {
     memory.Check(count,devices);
     if (boot || mount) memory.BootSizes(mount);
     if (devices) memory.BootDevices();
-    if (text) memory.BootText();
+    if (text) memory.BootText(mode=="--boot-text-disk");
     if (live) memory.Live(mode=="--live" ? BOOT_SRC_DVD : mode=="--rom" ? BOOT_SRC_ROM : BOOT_SRC_NULL);
     if (installed) memory.Installed(installed);
   }
