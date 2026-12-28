@@ -75,6 +75,16 @@ struct CFunSegMatch
   asm volatile("PREFETCHT0 (%0)" :: "r"(entry));
 }
 
+// HashFunSegFind reads exe_addr when both type bits are set. One table
+// serves the single address search and both columns of a Ui listing.
+static constexpr auto fun_seg_fields=[] {
+  struct { uint8_t offset[(HTT_FUN|HTT_EXPORT_SYS_SYM)+1]{}; } fields;
+  fields.offset[HTT_EXPORT_SYS_SYM]=offsetof(CHashExport,val);
+  fields.offset[HTT_FUN]=fields.offset[HTT_FUN|HTT_EXPORT_SYS_SYM]=offsetof(CHashFun,exe_addr);
+  return fields;
+}();
+static_assert(offsetof(CHash,next)==0);
+
 template<bool native,size_t N>
 static bool HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
 {
@@ -87,19 +97,19 @@ static bool HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
     for (auto *entry=table.body[i];entry;entry=next) {
       next=entry->next;
       HashPrefetch(next);
-      if (!(entry->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)))
-        continue;
       const bool function=entry->type&HTT_FUN;
-      // Read the address once. A distant symbol need not touch the flags
-      // unless its retained HolyC body can cover this PC.
-      const auto field=function?offsetof(CHashFun,exe_addr):offsetof(CHashExport,val);
+      const auto field=fun_seg_fields.offset[entry->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)];
+      // At offset zero we just reread next. Reject it even if the
+      // requested address happens to be that of the following record.
       uintptr_t base;
       __builtin_memcpy(&base,reinterpret_cast<const uint8_t *>(entry)+field,sizeof(base));
-      const auto *fun=function?reinterpret_cast<const CHashFun *>(entry):nullptr;
       if (matches[0].addr-base>matches[0].offset &&
           (N==1 || matches[1].addr-base>matches[1].offset) &&
-          !(native && fun && NativeCodeAddr(base)))
+          !(native && function && NativeCodeAddr(base)))
         continue;
+      if (!field)
+        continue;
+      const auto *fun=function?reinterpret_cast<const CHashFun *>(entry):nullptr;
       if (fun && (fun->cls.flags&(CF_EXTERN|FF_INTERNAL)))
         continue;
       uintptr_t first=0,end=0;

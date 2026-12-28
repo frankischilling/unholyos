@@ -12819,6 +12819,14 @@ No later label or function can win that tie. An uppercase name, an
 export or a nonzero offset still needs the remaining records. The two
 addresses in a disassembly row share a complete walk.
 
+The scan uses the two type bits to select the byte offset of `exe_addr`
+or `val`. In [Kernel/FunSeg.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/FunSeg.HC#L10-L52),
+a record with both bits takes the function address and follows the
+export rule on a tie. A record with neither bit supplies no address.
+Its offset of zero reads the existing chain link inside `CHash`. The
+search discards that word even if it equals the target. Only the offsets
+are constant. Each search reads the current names, flags and addresses.
+
 After `HashTablePurge` the typed `FF` has no competing loader entry.
 `%,p` prints `&FF`. [UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC)
 checks `FF`, `SU`, `S2T`, `GR2MV` and `U` at entry and one byte later.
