@@ -131,18 +131,31 @@ static void VerifyInFileEditor(CCharacterGraphicsTest &test)
   Check(first!=std::string::npos && last!=std::string::npos,
         "InEd.DD is missing its first or last opcode");
 
-  test.cmd("CBlkDev *inbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("inbd->max_blk=1023;BlkDevAdd(inbd,,FALSE,TRUE);");
-  test.cmd(R"(I64 inz;U8 *ind=FileRead("InEd.DD.Z",&inz);)");
-  test.cmd(std::string("ind[")+std::to_string(first+2)+"]='E';ind["+
-           std::to_string(last+2)+"]='E';");
-  test.cmd(R"(FileWrite("B:/InEd.DD.Z",ind,inz);)");
-  test.enter_setup("Free(ind);");
-  test.enter_setup(R"(Cd("B:");)");
-  test.wait_text("B:/>");
-  test.cmd(R"("InEd task %X %X %X\n",&Fs->task_flags,Fs,Fs;)");
-  const auto flags=test.addresses("InEd task ",{4,1,1})[0];
-  test.cmd(R"(InFile("T:/Demo/InFile/InEd");)");
+  // An empty editor also accepts the macro. Check the input before sending it.
+  const auto saved_prompt=test.prompt;
+  test.prompt="T:/Demo/InFile>";
+  test.prompt_command("CBlkDev *inbd=BlkDevNextFreeSlot('B',BDT_RAM);",true);
+  test.prompt_command(R"(inbd->max_blk=1023;"Disk %d\n",BlkDevAdd(inbd,,0,1);)",true);
+  test.wait_text("Disk 1");
+  test.prompt_command(R"(I64 inz;U8 *ind=FileRead("InEd.DD.Z",&inz);)",true);
+  test.prompt_command(R"("Read %d %d\n",!!ind,inz;)",true);
+  test.wait_text("Read 1 "+std::to_string(original.size()));
+  test.prompt_command("ind["+std::to_string(first+2)+"]='E';ind["+
+                      std::to_string(last+2)+"]='E';",true);
+  test.prompt_command(R"("Copy %d\n",!!FileWrite("B:/InEd.DD.Z",ind,inz);)",true);
+  test.wait_text("Copy 1");
+  test.prompt_command(R"(Free(ind);Cd("B:");)");
+  test.prompt="B:/>";
+  test.prompt_command(R"(ind=FileRead("InEd.DD.Z",&inz);)",true);
+  test.prompt_command(R"("InEd task %X %X %X\n",&Fs->task_flags,ind,&inz;)",true);
+  const auto [flags,data,count]=test.addresses("InEd task ",{4,original.size(),8});
+  Check(ReadPhysical<1>(test.vm,count)[0]==original.size(),"Wrong InEd.DD copy size");
+  auto expected=original;
+  expected[first+2]=expected[last+2]='E';
+  const auto copy=CaptureCompilerMemory(test.vm,test.dir/"in-ed-input.dd",data,expected.size());
+  Check(!std::memcmp(copy.data(),expected.data(),expected.size()),"Wrong InEd.DD input");
+  test.prompt_command("Free(ind);",true);
+  test.prompt_command(R"(InFile("T:/Demo/InFile/InEd");)");
   test.wait([&](const auto &cells) {
     constexpr uint64_t taskf_filter_input=uint64_t{1}<<6;
     const auto screen=CCharacterGraphicsTest::visible(cells);
@@ -153,8 +166,8 @@ static void VerifyInFileEditor(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.wait_text("B:/>");
 
-  test.cmd(R"(ind=FileRead("B:/InEd.DD.Z",&inz);)");
-  test.cmd(R"("InEd file %X %X %X\n",ind,&inz,&ind;)");
+  test.prompt_command(R"(ind=FileRead("B:/InEd.DD.Z",&inz);)",true);
+  test.prompt_command(R"("InEd file %X %X %X\n",ind,&inz,&ind;)",true);
   const auto fields=test.addresses("InEd file ",{1,8,8});
   const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
   Check(size && size<=8192 && test.in_memory(fields[0],size),
@@ -174,8 +187,9 @@ static void VerifyInFileEditor(CCharacterGraphicsTest &test)
     pos+=4;
   }
   Check(saved.find("0x",pos)==std::string::npos,"InEd.IN saved extra opcodes");
-  test.cmd(R"(Free(ind);Cd("::/Demo/InFile");)");
+  test.prompt_command(R"(Free(ind);Cd("::/Demo/InFile");)");
   test.wait_text("T:/Demo/InFile>");
+  test.prompt=saved_prompt;
   std::cout<<"InEd.IN renumbered the writable copy, including the two wrapped edits\n";
 }
 

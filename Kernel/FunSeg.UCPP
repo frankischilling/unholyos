@@ -80,37 +80,32 @@ static bool HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
 {
   // Keep the bucket and chain order even for equal addresses.
   for (int64_t i=0;i<=table.mask;i++) {
-    if (table.mask-i>=4)
-      HashPrefetch(table.body[i+4]);
+    if (table.mask-i>=8)
+      HashPrefetch(table.body[i+8]);
     CHash *next;
     for (auto *entry=table.body[i];entry;entry=next) {
       next=entry->next;
       HashPrefetch(next);
-      uintptr_t base;
-      if (entry->type&HTT_FUN) {
-        auto &fun=*reinterpret_cast<const CHashFun *>(entry);
-        if (fun.cls.flags&(CF_EXTERN|FF_INTERNAL))
-          continue;
-        base=reinterpret_cast<uintptr_t>(fun.exe_addr);
-        if (native && NativeEntry(fun)) {
-          uintptr_t first,end;
-          if (FunSourceRange(fun,first,end)) {
-            for (size_t j=0;j<N;j++) {
-              auto &m=matches[j];
-              if (m.Check(entry,first<=m.addr && m.addr<end?first:base) && N==1)
-                return true;
-            }
-            continue;
-          }
-        }
-      } else if (entry->type&HTT_EXPORT_SYS_SYM)
-        base=reinterpret_cast<const CHashExport *>(entry)->val;
-      else
+      if (!(entry->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)))
         continue;
-      if (base)
-        for (size_t j=0;j<N;j++)
-          if (matches[j].Check(entry,base) && N==1)
-            return true;
+      const bool function=entry->type&HTT_FUN;
+      // Read the address once. A distant symbol need not touch the flags
+      // unless its retained HolyC body can cover this PC.
+      const auto field=function?offsetof(CHashFun,exe_addr):offsetof(CHashExport,val);
+      uintptr_t base;
+      __builtin_memcpy(&base,reinterpret_cast<const uint8_t *>(entry)+field,sizeof(base));
+      const auto *fun=function?reinterpret_cast<const CHashFun *>(entry):nullptr;
+      if (!native && N==1 && matches[0].addr-base>matches[0].offset)
+        continue;
+      if (fun && (fun->cls.flags&(CF_EXTERN|FF_INTERNAL)))
+        continue;
+      uintptr_t first=0,end=0;
+      const bool body=native && fun && NativeEntry(*fun) && FunSourceRange(*fun,first,end);
+      for (auto &m:matches) {
+        const auto start=body && first<=m.addr && m.addr<end?first:base;
+        if ((body || base) && m.Check(entry,start) && N==1)
+          return true;
+      }
     }
   }
   return false;

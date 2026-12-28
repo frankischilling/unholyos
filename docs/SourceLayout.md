@@ -12672,9 +12672,12 @@ In debugger mode it searches each active CPU's task list, as in
 When offsets tie, the search uses the caller's lowercase flag and symbol
 type. It takes the function's entry address for kernel and compiler PCs.
 For code on the guest heap it also checks the original HolyC body retained
-behind a native adapter. The scan prefetches a bucket four slots ahead
-and the next record in each chain. For one address the scan stops when
-a function whose name contains lowercase letters wins at offset zero.
+behind a native adapter. The scan prefetches a bucket eight slots ahead
+and the next record in each chain. For a single kernel or compiler address
+it can discard a distant entry before reading the function flags. A guest
+heap address can still match a body far from its adapter.
+The single-address search stops when a function whose name contains
+lowercase letters wins at offset zero.
 No later label or function can win that tie. An uppercase name, an
 export or a nonzero offset still needs the remaining records. The two
 addresses in a disassembly row share a complete walk.
