@@ -10828,13 +10828,24 @@ when the raw export has gone. A late call accepts an assembly label or
 the executable address of a bound function. `HashVal` itself still
 returns the declaration for an unresolved `extern`.
 
-All 27 files that `MakeAdam` and `MakeGr` load through `AdamSourceLoad`
-use the linked HolyC parser. The compiler installs typed native headers
-before `Adam/AExts.HC` and `Adam/Gr/GrExt.HC` run. `AdamExterns` removes
-forward declarations that would hide those definitions. A plain
-`extern` can also bind directly to a kernel export without setting
-`FF__EXTERN`. Rollback uses the compiled function's line table to
-distinguish its code from a borrowed address.
+All 27 files that `MakeAdam` and `MakeGr` read through `AdamSourceLoad`
+use the linked HolyC parser. The compiler installs typed headers before
+`Adam/AExts.HC`. `AdamExterns` removes forward declarations that would
+hide a bound definition. A plain `extern` in `GrExt.HC` can also bind
+directly to a kernel export. Once all the files compile, `AdamJoinHeaders`
+removes the older header or bound extern when a source definition
+has taken its place. Rollback uses the compiled function's line table
+to distinguish its code from a borrowed address.
+
+The Home task can still look up both definitions of `DrawIt` and
+`MakeAll`. Adam also keeps the two declarations of `winmgr` and the
+earlier values of `BOOT_DIR`, `KERNEL_BIN_C` and `MODULE_SIZE`.
+`UtilityCallers.HC` checks the repeated names in Adam's table and
+rejects a raw export that shadows a typed function or global.
+`Kernel/BlkDev/DskDrv.HC` defines `blkdev_text_attr` and `drv_text_attr`
+without publishing declarations in `KernelC.HH`. Both remain loader
+exports. The test reads the two arrays and checks `DrvTextAttrGet`
+against their entries for the current drive.
 
 `Adam/WinRegistry.UCPP` places the public definition of `winmgr` from
 `Adam/Win.HC` ahead of the private extern in `Adam/AExts.HC`. Both point
@@ -10887,9 +10898,15 @@ line table and calls `GrInit1Cpp` to register both sprite lists.
 An edited file runs its own top-level statements and retains its
 `GrInit1` entry. The startup test throws after creating both lists
 and checks that Adam removes the failed namespace.
-`Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
-guest namespace. `Gr/GrExt.HC` binds five forward declarations to native
-implementations. `Gr/GrBitMap.asm` adapts the four arguments to
+
+As in [MakeGr.HC](https://tinkeros.github.io/WbTempleOS/Adam/Gr/MakeGr.html),
+`Gr/Gr.HH` supplies the sprite and mesh classes before `Gr/GrExt.HC`
+declares its five functions. Adam reads the original definitions and
+the `sprite_elem_base_sizes` array in `SpriteNew.HC`. A compiler table
+built without these includes still needs the translated records from
+`Compiler/AdamRecords.UCPP` and `Compiler/RuntimeHeaders.UCPP`.
+
+`Gr/GrBitMap.asm` adapts the four arguments to
 `GrBitMap4ToBitMap8`, and `Gr/SpriteEd.asm` adapts the nine arguments to
 `SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC`
 declares `CGrGlbls` and publishes the graphics and text dimensions.

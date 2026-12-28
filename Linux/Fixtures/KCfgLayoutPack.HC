@@ -53,9 +53,11 @@ I64 LayoutPack()
       "CBootLongRecord.last",70001,70001)) bits|=8;
   if (LayoutImages("sizeof(CBootRecord **)*1024","sizeof(boot_records)*16",
       sizeof(CBootRecord **)*1024,sizeof(boot_records)*16)) bits|=16;
+  Bool old=Silent(TRUE);
   if (LayoutImage(bad,"sizeof(CBootRecord.part.bad)","2048")==10) bits|=32;
   if (LayoutImage(bad,"1024","offset(CBootRecord)")==10) bits|=64;
   if (LayoutImage(bad,"boot_records.tail","2048")==10 && !FileFind(bad)) bits|=128;
+  Silent(old);
   if (LayoutImages("LAYOUT_MUL*512","2048+LAYOUT_MUL",4*2+3*512,2048+11)) bits|=256;
   if (LayoutImages("LAYOUT_SIZE*LAYOUT_MUL","2048+LAYOUT_GUARD+LAYOUT_OFFSET",
       24*4*2+3,2048+9+9)) bits|=512;
@@ -65,9 +67,11 @@ I64 LayoutPack()
       8*512,2048+'L')) bits|=2048;
   if (LayoutImages("(-2)(LAYOUT_TYPE)>>62","4096+(LAYOUT_NODE.LAYOUT_SUB)",
       3,4105)) bits|=4096;
+  old=Silent(TRUE);
   if (LayoutImage(bad,"LAYOUT_LOOP","2048")==10) bits|=8192;
   if (LayoutImage(bad,"512","2048+LAYOUT_LOOP")==10) bits|=16384;
   if (LayoutImage(bad,"512","2048+LAYOUT_LEFT 0")==10 && !FileFind(bad)) bits|=32768;
+  Silent(old);
   return bits;
 }
 

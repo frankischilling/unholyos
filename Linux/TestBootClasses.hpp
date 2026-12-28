@@ -34,7 +34,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   const auto dictionary = table_header(cmp[0]);
   std::map<std::string, uint64_t> internal;
   constexpr std::string_view nonpublic[]{
-      "CFind","CSndWaveCtrl","CSoundEffectFrame","CFileSND","CWho","CCPURep","CPlannedDrv",
+      "CMeshTri","CQueMeshTri","CFind","CSndWaveCtrl","CSoundEffectFrame","CFileSND","CWho","CCPURep","CPlannedDrv",
       "CFMUncollapsedLst","CMacroTmp","CElTorito","CEdLineGoTo","CEdFileLink",
       "CCDVDUserData","CISO1PathEntry","CISO1Date","CISO1DirEntry","CISO1PriDesc",
       "CEdFileAnchorLink","CEdFileFindLink","CEdFileLineLink","CEdManPageLink","CEdAddrLink",
@@ -47,7 +47,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
   };
   constexpr std::string_view records[]{
-      "CDolDocGlbls","CFileBMP","CMeshTri","CSpriteBase","CSpriteColor",
+      "CDolDocGlbls","CFileBMP","CSpriteBase","CSpriteColor",
       "CSpriteDitherColor","CSpriteT","CSpritePt","CSpritePtRad","CSpritePtPt",
       "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
       "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
@@ -55,7 +55,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==258);
+  static_assert(class_count==259);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -147,9 +147,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           const auto found = expected.find(name);
           if (!shared) {
             const auto source=ReadPhysical<1>(vm,address+offsetof(CHashSrcSym,src_link))[0];
-            // Gr.HH defines CSprite and CMeshTri after their native headers.
-            // The source graph checks those definitions independently.
-            if (source && !ReadGuestName(vm,source).starts_with("FL:::/")) {
+            const auto link=source ? ReadGuestName(vm,source) : "";
+            if (source && !link.starts_with("FL:::/") &&
+                link.find("/Adam/Gr/Gr.HH,")==std::string::npos) {
               Check(ended && (type&HTG_TYPE_MASK)==HTT_CLASS,"Invalid Adam source class");
               address=entry[0];
               continue;
@@ -357,6 +357,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 65, "Startup CGodGlbls record has the wrong size");
           if (name == "CMakeSongSettings")
             Check(block[8] == 26, "Startup song settings record has the wrong size");
+          if (name == "CQueMeshTri")
+            Check(block[8]==32,"Startup queued triangle has the wrong size");
           if (name == "CMeshTri")
             Check(block[8] == 16, "Startup mesh triangle has the wrong size");
           if (name == "CSpriteBase")

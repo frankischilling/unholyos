@@ -127,6 +127,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     JobFn,
     VariadicI64Fn,
   };
+  auto *tri=FindType("CMeshTri",table),*sprite=FindType("CSprite",table);
   CHashClass *types[]{
       FindType("U0", table),     FindType("U64", table),
       FindType("I64", table),    FindType("I8", table),
@@ -182,8 +183,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CHashGeneric", table) + 1,
       FindType("CKeyDevEntry", table) + 1,
       FindType("CBpt", table) + 1,
-      FindType("CMeshTri", table) + 1,
-      FindType("CSprite", table) + 1, FindType("CSprite", table) + 2,
+      tri ? tri+1 : nullptr,
+      sprite ? sprite+1 : nullptr, sprite ? sprite+2 : nullptr,
       FindType("CHeapCtrl", table) + 1,
       FindType("CCtrlBttnState", table) + 1,
       FindType("CTemplateCS", table) + 1,
@@ -1821,6 +1822,19 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"name", U8Ptr}, {"ccf_flags", I64, true}}, .resolved_extern=true},
   };
   for (const auto &header : headers) {
+    // Gr.HH supplies the sprite and mesh records before the first
+    // declaration that uses them. Leave these functions to MakeGr.
+    if (!sprite) {
+      bool graphics=header.result==SpritePtr;
+      for (const auto &arg:header.args) {
+        if (!arg.name)
+          break;
+        if (arg.type>=MeshTriPtr && arg.type<=SpritePtrPtr)
+          graphics=true;
+      }
+      if (graphics)
+        continue;
+    }
     auto symbol=CmpSysExport(header.name);
     if (!symbol && header.import_name)
       symbol=CmpSysExport(header.import_name);

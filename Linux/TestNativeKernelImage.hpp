@@ -271,9 +271,7 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Boot layouts 1FFF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgNumbers.HC");)");
     test.wait_text("Boot numbers FF DONE",1000);
-    // DocRecalc restores word wrap from the entries on each redraw. Keep
-    // the wide diagnostics from scrolling the result off the left edge.
-    test.cmd(R"(DocClear(,1);"$$WW,1$$";ExeFile2("::/KCfgLayoutPack.HC");)");
+    test.cmd(R"(DocClear(,1);ExeFile2("::/KCfgLayoutPack.HC");)");
     test.wait_text("Packed layouts FFFF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgNumberPack.HC");)");
     test.wait_text("Packed numbers FF DONE",1000);

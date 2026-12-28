@@ -1591,13 +1591,13 @@ static bool CmpElTorito(CHashTable *table)
   return CmpKernelMembers(*cls,fields);
 }
 
-bool CmpAdamRecords(CHashTable *table, CHashClass *task)
+bool CmpAdamRecords(CHashTable *table,CHashClass *task,bool gr_source)
 {
   return CmpACData(table, task) &&
          CmpTextData(table) && CmpWallPaperData(table) &&
          CmpMouseData(table) && CmpPaletteClass(table) && CmpDCData(table) &&
          CmpBMPRecords(table) &&
-         CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
+         (gr_source || CmpSpriteData(table)) && CmpScrnCastData(table) && CmpMusicData(table) &&
          CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) &&
          CmpFileSNDData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&

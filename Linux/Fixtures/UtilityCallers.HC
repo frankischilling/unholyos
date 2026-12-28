@@ -155,24 +155,49 @@ U0 FURun()
 }
 FURun;
 
+Bool FUDriveColors(CHashTable *h)
+{
+  CHashExport *bg=HashSingleTableFind("blkdev_text_attr",h,HTT_EXPORT_SYS_SYM);
+  CHashExport *fg=HashSingleTableFind("drv_text_attr",h,HTT_EXPORT_SYS_SYM);
+  static U8 backgrounds[6]={BLACK,LTCYAN,WHITE,LTGREEN,LTRED,LTBLUE};
+  static U8 foregrounds[3]={BLACK,BLUE,RED};
+  U8 letter=Let2Let;
+  if (!bg || !fg || bg->type!=(HTT_EXPORT_SYS_SYM|HTF_IMM) || fg->type!=bg->type ||
+      MemCmp(bg->val,backgrounds,sizeof(backgrounds)) ||
+      MemCmp(fg->val,foregrounds,sizeof(foregrounds)))
+    return FALSE;
+  return DrvTextAttrGet==(backgrounds[Let2BlkDevType(letter)]<<4|foregrounds[letter%3]);
+}
+
 Bool FUAdam()
 {
   CHashTable *h=adam_task->hash_table;
   CHash *e;
-  I64 i;
+  I64 i,t,repeated=0;
   if (!h || h->next!=cmp.asm_hash || h->mask!=1023 ||
       !HashSingleTableFind("FF",h,HTT_FUN) ||
       !HashSingleTableFind("CTask",h,HTT_CLASS) ||
       !HashSingleTableFind("blkdev",h,HTT_GLBL_VAR) ||
       !HashSingleTableFind("SYS_KERNEL",h,HTT_EXPORT_SYS_SYM) ||
-      !HashSingleTableFind("CFileNameTo",h,HTT_EXPORT_SYS_SYM))
+      !HashSingleTableFind("CFileNameTo",h,HTT_EXPORT_SYS_SYM) || !FUDriveColors(h))
     return FALSE;
   for (i=0;i<=h->mask;i++)
-    for (e=h->body[i];e;e=e->next)
-      if (e->type&HTT_EXPORT_SYS_SYM &&
-          HashSingleTableFind(e->str,h,HTT_FUN|HTT_GLBL_VAR))
+    for (e=h->body[i];e;e=e->next) {
+      t=e->type&HTG_TYPE_MASK;
+      if (t==HTT_EXPORT_SYS_SYM && HashSingleTableFind(e->str,h,HTT_FUN|HTT_GLBL_VAR))
         return FALSE;
-  return TRUE;
+      if (t&(HTT_FUN|HTT_GLBL_VAR|HTT_CLASS|HTT_DEFINE_STR) &&
+          HashSingleTableFind(e->str,h,t)!=e) {
+        if (t==HTT_FUN && !StrCmp(e->str,"DrawIt")) repeated|=1;
+        else if (t==HTT_FUN && !StrCmp(e->str,"MakeAll")) repeated|=2;
+        else if (t==HTT_GLBL_VAR && !StrCmp(e->str,"winmgr")) repeated|=4;
+        else if (t==HTT_DEFINE_STR && !StrCmp(e->str,"KERNEL_BIN_C")) repeated|=8;
+        else if (t==HTT_DEFINE_STR && !StrCmp(e->str,"BOOT_DIR")) repeated|=16;
+        else if (t==HTT_DEFINE_STR && !StrCmp(e->str,"MODULE_SIZE")) repeated|=32;
+        else return FALSE;
+      }
+    }
+  return repeated==63;
 }
 
 // Check the address and one byte inside each entry.

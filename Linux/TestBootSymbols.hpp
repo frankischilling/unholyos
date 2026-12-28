@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Adam/Gr/Gr.UHPP"
+
 struct CBootSymbols
 {
   std::map<std::string, uint64_t> exports, modules;
@@ -41,9 +43,26 @@ static void BootPublishedSymbols(CMonitor &vm,CBootSymbols &symbols,const Bytes 
             ("Bad boot export "+name).c_str());
       return;
     }
-    // A newer graphics definition can hide the typed kernel declaration.
-    // Check the original binding too. Internal functions hold IC opcodes.
-    const auto bound=name=="SignI64" ? 0xAA : name=="ToUpper" ? 0x1E : value;
+    // The published graphics function can be an adapter or the entry
+    // assembled from GrTextBase.HC or GrAsm.HC during startup.
+    auto bound=name=="SignI64" ? 0xAA : name=="ToUpper" ? 0x1E : value;
+    static const std::map<std::string,std::string> labels{
+        {"TextChar","_TEXT_CHAR"},{"TextLenStr","_TEXT_LEN_STR"},
+        {"TextLenAttrStr","_TEXT_LEN_ATTR_STR"},{"TextLenAttr","_TEXT_LEN_ATTR"},
+        {"IsPixCovered0","_IS_PIX_COVERED0"}};
+    if (auto it=labels.find(name);it!=labels.end())
+      bound=symbols.exports.at(it->second);
+    else if (name=="GrPlot" || name=="GrPlot3" || name=="GrPlot3B" || name=="GrLine" ||
+             name=="GrBlot3" || name=="GrPeek" || name=="GrHLine" || name=="GrVLine" ||
+             name=="WinZBufUpdate")
+      bound=symbols.exports.at("__unholyos_holyc."+name+"Guest");
+    else if (name=="sprite_elem_base_sizes") {
+      // MakeGr publishes the source array through sprite_source_sizes.
+      // The original kernel array remains available for bounded reads.
+      bound=ReadPhysical<1>(vm,symbols.exports.at("sprite_source_sizes"))[0];
+      Check(bound && bound!=value && ReadPhysical<SPT_TYPES_NUM>(vm,bound)==
+                ReadPhysical<SPT_TYPES_NUM>(vm,value),"Mismatched sprite element sizes");
+    }
     Check(bindings.contains({name,bound}) || rebuilt.contains(name),
           ("Lost boot binding "+name).c_str());
     symbols.exports.emplace(name,value);
@@ -148,6 +167,9 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm,const Bytes *compiler=nullptr,
   }
   std::cout << "Checked " << seen.size() << " boot symbols across "
             << tables.size() << " hash tables\n";
+  if (edits.contains("/Adam/Gr/GrInitB.HC"))
+    for (const auto *name:{"GrSetUpTables","WinZBufFill","WinZBufUpdate","GrInit2"})
+      Check(rebuilt.contains(name),("Lost edited graphics function "+std::string(name)).c_str());
   if (!symbols.published.empty())
     BootPublishedSymbols(vm,symbols,compiler,bindings,rebuilt);
   return symbols;

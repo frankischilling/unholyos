@@ -2,6 +2,13 @@
 
 inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictionary)
 {
+  std::map<std::pair<uint32_t,std::string>,unsigned> seen;
+  auto definition=[&](uint32_t type,const std::string &name) {
+    auto n=++seen[{type,name}];
+    Check(n==1 || (n==2 && ((type==HTT_FUN && (name=="DrawIt" || name=="MakeAll")) ||
+                              (type==HTT_GLBL_VAR && name=="winmgr"))),
+          ("Repeated Adam definition "+name).c_str());
+  };
   const auto header = Read<4>(table);
   Check(header[0]==dictionary && header[1] == 1023 && !header[2],
         "Adam startup namespace inherited the wrong table");
@@ -24,6 +31,7 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
           String(cls[6]);
           Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
           const auto name=ReadGuestName(vm,cls[1]);
+          definition(type,name);
           const bool classes=!cls[3] || ReadGuestName(vm,cls[3]).starts_with("FL:::/");
           if (classes && cls[3]) {
             InputHeaders::Record(vm,name,cls,input_symbols);
@@ -114,6 +122,7 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
           Check(!fun[7] && !fun[20],
                 "Unexpected Adam function relocation metadata");
           const auto name = ReadGuestName(vm, fun[1]);
+          definition(type,name);
           // A native map now belongs to the typed record. Check its
           // allocation and rows before checking the original header.
           if (fun[5]) {
@@ -311,6 +320,7 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
         } else if (type == 8) {
           const auto var = Read<17>(address);
           const auto name = ReadGuestName(vm, var[1]);
+          definition(type,name);
           const bool registry=name=="sys_registry_doc" || name=="sys_msg_flags" ||
                               name=="registry_version" || name=="ins_reg";
           const bool colors=name=="highlight_hash_type_colors";

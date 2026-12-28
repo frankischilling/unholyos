@@ -1006,7 +1006,7 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
   vm.Hmp("stop");
   vm.ResetDeadline(60s);
   CacheBootRAM(vm,dir);
-  const auto symbols = ReadBootSymbols(vm);
+  const auto symbols=ReadBootSymbols(vm,nullptr,{"/Adam/Gr/GrInitB.HC"});
   const auto level =
       ReadPhysical<1>(vm, symbols.exports.at("SYS_RUN_LEVEL"), 'w')[0];
   constexpr auto ready=RLF_RAW | RLF_BLKDEV | RLF_COMPILER | RLF_DOC;

@@ -377,12 +377,14 @@ public:
          it != end; ++it)
       declared.insert((*it)[1].str());
     auto available = adam_declarations;
-    for (const auto &name : adam_runtime)
-      if (declared.contains(name))
+    for (const auto &name:declared)
+      if (adam_runtime.contains(name) || sound_functions.contains(name) || sources.contains(name))
         available.insert(name);
-    for (const auto &name:sound_functions)
-      if (declared.contains(name))
-        available.insert(name);
+    for (const auto *name:{"DC2Sprite","DocSprite","GrPlot0"})
+      Check(sources.contains(name) && !adam_runtime.contains(name) &&
+                !adam_declarations.contains(name) &&
+                boot_symbols->published.at(name)==boot_symbols->exports.at(name),
+            ("AExts retained a second graphics declaration for "+std::string(name)).c_str());
     if (declared.empty() || declared != available || !adam_winmgr ||
         adam_winmgr != native_winmgr) {
       std::ostringstream error;
@@ -410,7 +412,7 @@ public:
       Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     std::cout << "Verified Adam forward declarations " << declared.size()
-              << ", native definitions reused " << available.size() - adam_declarations.size()
+              << ", definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
     constexpr const char *mem_rep_functions[]{"TSSSize","PenBrushesSize",
         "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",

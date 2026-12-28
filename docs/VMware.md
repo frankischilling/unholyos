@@ -128,7 +128,10 @@ make test-vmware-symbols VMWARE_DIR=VMs/tables
 
 The probe uses `HashFind` to select the visible definition of each name
 and type. The comparison requires all 12,544 stock records and reports
-additional native records separately.
+additional native records separately. It also checks that a loader
+export no longer exists under the same name as a function or global.
+Ten names that TempleOS exposes only as loader exports must keep that
+type, including both drive color tables in `Kernel/BlkDev/DskDrv.HC`.
 
 | Records in TempleOS | Count |
 | --- | ---: |

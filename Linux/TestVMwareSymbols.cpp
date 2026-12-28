@@ -194,10 +194,22 @@ void CheckNative(const Rows &rows)
   for (const auto &[key,value]:expected)
     if (!rows.contains(key) || rows.at(key)!=value)
       throw std::runtime_error("Incorrect _extern record for "+key);
+  for (const auto *label:{"Bcd2Bin","NowDateTimeStruct","CFileNameTo","DirEntryCompareClus",
+                          "DirEntryCompareName","DirFilesFlatten","DirFilesSort","RedSeaValidate",
+                          "blkdev_text_attr","drv_text_attr"}) {
+    const auto key=std::string("EXP ")+label;
+    Check(rows.contains(key) && rows.at(key)=="8000001 - -",
+          ("Expected a loader export for "+std::string(label)).c_str());
+  }
   Check(SourceMask(rows.at("DEF FILEMASK_SRC"),false),"Invalid native source mask");
   for (const auto &[key,text]:rows) {
     std::string_view data(text);
     unsigned fields=0;
+    if (key.starts_with("EXP ")) {
+      const auto name=key.substr(4);
+      Check(!rows.contains("FUN "+name) && !rows.contains("GLB "+name),
+            ("Redundant loader export "+name).c_str());
+    }
     if (key.starts_with("HLP "))
       Help(data);
     if (key.starts_with("FUN "))
