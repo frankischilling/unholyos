@@ -97,7 +97,7 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
     test.wait([&](const auto &cells) {
       return test.visible(cells).find("D:/Home>")!=std::string::npos;
     },"Missing hard-drive desktop prompt",1200);
-    test.cmd("WinMax;DocClear(,1);");
+    test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
     test.prompt="D:/Home>";
     test.prompt_command(R"(ExeFile("::/HDBootProbe.HC");)",true);
     const auto visible=test.visible(test.wait_text("IDE END"));

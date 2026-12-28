@@ -41,7 +41,7 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
       test.wait([&](const auto &cells) {
         return test.visible(cells).find("T:/Home>")!=std::string::npos;
       },"Missing installer desktop prompt",1200);
-      test.cmd("WinMax;DocClear(,1);");
+      test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
       test.prompt_command(R"(ExeFile2("::/MHDCallers.HC");)",true);
       test.wait_text_at_column("Installer callers 3FFF 25 1 B4B6966160981607 DONE",1);
       Check(MasterBootSector(disk)==master,"The RAM probe touched the ATA disk");

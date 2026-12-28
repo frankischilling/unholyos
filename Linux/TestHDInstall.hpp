@@ -68,7 +68,7 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
                                     CStockStartup::None,CDesktopTest::None};
         test.base=std::stoull(match[1].str(),nullptr,16);
         test.wait_text("T:/Home>");
-        test.cmd("WinMax;DocClear(,1);");
+        test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
         test.cmd("Unmount('C');ATAMount('D',BDT_ATA,0x1F0,0x3F4,0);");
         test.cmd("Let2BlkDev('D')->flags&=~BDF_READ_ONLY;");
         test.cmd(R"(ExeFile2("::/HDInstallProbe.HC");)");
