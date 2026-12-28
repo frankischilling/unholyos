@@ -211,8 +211,10 @@ static int TestNativeLink(int argc,char **argv)
 static bool IsNativeBuildMode(int argc,std::string_view mode)
 {
   return (argc==9 && mode=="--startup-exceptions") ||
+         (argc==4 && IsPackedKernelMode(mode)) ||
          ((argc==4 || argc==5) && mode=="--native-link") ||
-         (argc==5 && (mode=="--startup-spawn" || mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
+         (argc==5 && (mode=="--startup-spawn" || mode=="--native-kernel-image" ||
+                      mode=="--native-kernel-pack" || mode=="--native-raw-compiler" ||
                       mode=="--debug-distro" || mode=="--debug-embedded"));
 }
 
@@ -224,8 +226,8 @@ static int TestNativeBuild(int argc,char **argv,std::string_view mode)
     return TestStartupSpawn(argv);
   if (mode=="--debug-distro" || mode=="--debug-embedded")
     return TestDebugDistro(argv);
-  if (mode=="--native-kernel-image")
-    return TestNativeKernelImage(argv);
+  if (mode=="--native-kernel-image" || mode=="--native-kernel-pack" || IsPackedKernelMode(mode))
+    return TestNativeKernelImage(argc,argv);
   if (mode=="--native-raw-compiler")
     return TestNativeRawCompiler(argv);
   return TestNativeLink(argc,argv);

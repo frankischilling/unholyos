@@ -115,12 +115,112 @@ static void TestAccountDVD(const char *qemu,const fs::path &dir,const std::strin
   vm.Quit();
 }
 
-static int TestNativeKernelImage(char **argv)
+static void CheckKernelConfigFile(CMonitor &guest,CCharacterGraphicsTest &term,
+                                  const fs::path &run,char drive)
 {
-  const fs::path dir=fs::absolute(argv[4]);
-  const auto first=dir/"first",second=dir/"second";
-  const auto image=dir/"KernelBuild.ISO.C";
+  term.cmd(std::string("I64 cfg_len;U8 *cfg_bytes=FileRead(\"")+drive+
+           ":/TOSCfg.HC\",&cfg_len);");
+  term.cmd(R"("KCFGFILE %X %X %X\n",cfg_bytes,&cfg_len,&cfg_bytes;)");
+  const auto file=term.addresses("KCFGFILE ",{1,8,8});
+  const auto size=ReadPhysical<1>(guest,file[1])[0];
+  const auto original=FileRead("Demo/AcctExample/TOS/TOSCfg.HC");
+  Check(size==original.size() && term.in_memory(file[0],size) &&
+        FileRead(CaptureGuestFile(guest,run/"TOSCfg.HC",file[0],size))==original,
+        "Mounted TOSCfg.HC differs from the original");
+}
+
+static void TestPackedKernelSizes(const char *qemu,const fs::path &dir)
+{
+  for (const std::string name:{"Distro","Numbers","Mount"}) for (bool large:{false,true}) {
+    auto folder=name;
+    folder[0]+='a'-'A';
+    const auto run=dir/(folder+(large?"-1024":""));
+    fs::create_directories(run);
+    const auto dvd=dir/(name+".ISO.C");
+    CMonitor debug(qemu,dvd,run,"pc",large?"1024":"512",false,{},false,true);
+    debug.Connect();
+    debug.Boot(run/"serial.log");
+    const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
+    const auto patch=ReadBootExport(debug,"SYS_BOOT_PATCH_TABLE_BASE");
+    Check(ReadPhysical<1>(debug,patch,'w')[0]==end+25 &&
+          ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
+          ReadPhysical<1>(debug,end+24,'b')[0]=='!',
+          "Debug payload or relocated BIOS patch table differs");
+    CheckBootSizes(ReadBootExport(debug,"blkdev"),large,[&](uint64_t addr) {
+      return ReadPhysical<1>(debug,addr)[0];
+    },name=="Mount");
+    debug.Quit();
+    std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
+             <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";
+  }
+}
+
+static void TestConfiguredKernel(const char *qemu,const fs::path &dir)
+{
+  const auto configured=dir/"Configured.ISO.C",third=dir/"configured";
+  fs::create_directories(third);
+  CMonitor next(qemu,configured,third,"pc","512",false,{},false,true);
+  next.Connect();
+  const auto log=next.Boot(third/"serial.log");
+  auto live=OriginalKernelTerminal(next,third,log,false);
+  live.base=ReadPhysical<1>(next,ReadBootExport(next,"gr")+offsetof(CGrGlbls,text_base))[0];
+  Check(live.in_memory(live.base,sizeof(CCharacterGraphicsTest::Cells)),
+        "Invalid configured text buffer");
+  live.wait_text("T:/Account>");
+  live.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  live.cmd(R"("Config fills %d %d %d DONE\n",sys_mem_init_flag && !sys_mem_init_val,sys_heap_init_flag && sys_heap_init_val==165,sys_var_init_flag && sys_var_init_val==90;)");
+  live.wait_text("Config fills 1 1 1 DONE");
+  // BlkDevInit uses the usable allocation size after rounding the 0x10000-block request.
+  live.cmd(R"("Config devices %X %X %X DONE\n",Let2BlkDev('B')->max_blk,Let2BlkDev('T')->base0,blkdev.cache_size;)");
+  live.wait_text("Config devices 10000 170 0 DONE");
+  live.cmd(R"("Config image %d %d DONE\n",Let2BlkDev('M')->type,DrvIsWritable('M',FALSE);)");
+  live.wait_text("Config image 3 0 DONE");
+  CheckBootDevices(ReadBootExport(next,"blkdev"),[&](uint64_t a) {return ReadPhysical<1>(next,a)[0];});
+  CheckKernelConfigFile(next,live,third,'M');
+  live.cmd(R"(I64 len,i,hits=0;U8 *bytes,*letters="NOPTUV",*path=StrNew("N:/TOSCfg.HC");)");
+  live.cmd(R"(for (i=0;i<6;i++) { *path=letters[i];bytes=FileRead(path,&len);if (bytes && len==cfg_len && !MemCmp(bytes,cfg_bytes,len)) hits++;Free(bytes); })");
+  live.cmd(R"("Config copies %d DONE\n",hits;Free(path);Free(cfg_bytes);)");
+  live.wait_text("Config copies 6 DONE");
+  live.cmd(R"(FileWrite("A:/Check","First",5);FileWrite("B:/Check","Last",4);)");
+  live.cmd(R"(path=FileRead("A:/Check");bytes=FileRead("B:/Check");)");
+  live.cmd(R"("Config RAM %s %s DONE\n",path,bytes;Free(path);Free(bytes);)");
+  live.wait_text("Config RAM First Last DONE");
+  live.snapshot("configured-kernel");
+  next.Quit();
+  std::cout<<"KCfgNew selected T:/Account, nine devices, zero cache and three initialization bytes\n";
+}
+
+static void TestPackedAccounts(const char *qemu,const fs::path &dir)
+{
+  TestAccountDVD(qemu,dir,"Account",512,"40000");
+  TestAccountDVD(qemu,dir,"Account",1024,"80000");
+  TestAccountDVD(qemu,dir,"Staff",512,"20000");
+  TestAccountDriveOrder(qemu,dir);
+  std::cout<<"TOS_CFG scaled drive B at 512 and 1024 MiB and TOS_DVD_CFG used fixed blocks\n";
+}
+
+static bool IsPackedKernelMode(std::string_view mode)
+{
+  return mode=="--packed-kernel-sizes" || mode=="--packed-kernel-config" ||
+         mode=="--packed-kernel-accounts";
+}
+
+static int TestNativeKernelImage(int argc,char **argv)
+{
+  const std::string_view mode=argv[1];
+  const fs::path dir=fs::absolute(argv[argc-1]);
   try {
+    if (IsPackedKernelMode(mode)) {
+      if (mode=="--packed-kernel-sizes")
+        TestPackedKernelSizes(argv[2],dir);
+      else if (mode=="--packed-kernel-config")
+        TestConfiguredKernel(argv[2],dir);
+      else
+        TestPackedAccounts(argv[2],dir);
+      return 0;
+    }
+    const auto first=dir/"first",second=dir/"second";
+    const auto image=dir/"KernelBuild.ISO.C";
     fs::create_directories(first);
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
@@ -233,7 +333,6 @@ static int TestNativeKernelImage(char **argv)
     vm.ResetDeadline(120s);
     test.cmd(R"(ExeFile2("::/NativeKernelConfigProbe.HC");)");
     test.wait_text("Configured DVD 1 DONE",1000);
-    const auto configured=dir/"Configured.ISO.C",third=dir/"configured";
     auto capture=[&](const fs::path &file) {
       test.cmd(R"("KCFGISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
       const auto cfg=test.addresses("KCFGISO ",{1,8,1});
@@ -242,7 +341,7 @@ static int TestNativeKernelImage(char **argv)
       vm.Command(R"({"execute":"stop"})");
       CaptureGuestFile(vm,file,cfg[0],count);
     };
-    capture(configured);
+    capture(dir/"Configured.ISO.C");
     vm.Command(R"({"execute":"cont"})");
     test.cmd("DocClear(,1);");
     test.cmd(R"("Account DVD %d DONE\n",NativeAccountDVD(TOS_CFG);)");
@@ -331,82 +430,18 @@ static int TestNativeKernelImage(char **argv)
     ram.cmd("WinMax;AutoComplete(0);DocClear(,1);");
     ram.cmd(R"("RAM boot %d %d %d DONE\n",sys_boot_src.u16[0],Let2BlkDev(':')->type,!Let2Drv('T',FALSE);)");
     ram.wait_text("RAM boot 2 1 1 DONE");
-    auto check_config=[](CMonitor &guest,CCharacterGraphicsTest &term,const fs::path &run,
-                         char drive) {
-      term.cmd(std::string("I64 cfg_len;U8 *cfg_bytes=FileRead(\"")+drive+
-               ":/TOSCfg.HC\",&cfg_len);");
-      term.cmd(R"("KCFGFILE %X %X %X\n",cfg_bytes,&cfg_len,&cfg_bytes;)");
-      const auto file=term.addresses("KCFGFILE ",{1,8,8});
-      const auto size=ReadPhysical<1>(guest,file[1])[0];
-      const auto original=FileRead("Demo/AcctExample/TOS/TOSCfg.HC");
-      Check(size==original.size() && term.in_memory(file[0],size) &&
-            FileRead(CaptureGuestFile(guest,run/"TOSCfg.HC",file[0],size))==original,
-            "Mounted TOSCfg.HC differs from the original");
-    };
-    check_config(vm,ram,second,':');
+    CheckKernelConfigFile(vm,ram,second,':');
     ram.snapshot("ram-boot");
     vm.Quit();
     std::cout<<"BootRAM loaded Adam and read TOSCfg.HC from A without a DVD drive\n";
-    for (const std::string name:{"Distro","Numbers","Mount"}) for (bool large:{false,true}) {
-      auto folder=name;
-      folder[0]+='a'-'A';
-      const auto run=dir/(folder+(large?"-1024":""));
-      fs::create_directories(run);
-      const auto dvd=dir/(name+".ISO.C");
-      CMonitor debug(argv[2],dvd,run,"pc",large?"1024":"512",false,{},false,true);
-      debug.Connect();
-      debug.Boot(run/"serial.log");
-      const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
-      const auto patch=ReadBootExport(debug,"SYS_BOOT_PATCH_TABLE_BASE");
-      Check(ReadPhysical<1>(debug,patch,'w')[0]==end+25 &&
-            ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
-            ReadPhysical<1>(debug,end+24,'b')[0]=='!',
-            "Debug payload or relocated BIOS patch table differs");
-      CheckBootSizes(ReadBootExport(debug,"blkdev"),large,[&](uint64_t addr) {
-        return ReadPhysical<1>(debug,addr)[0];
-      },name=="Mount");
-      debug.Quit();
-      std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
-               <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";
-    }
-    fs::create_directories(third);
-    CMonitor next(argv[2],configured,third,"pc","512",false,{},false,true);
-    next.Connect();
-    const auto log=next.Boot(third/"serial.log");
-    auto live=OriginalKernelTerminal(next,third,log,false);
-    live.base=ReadPhysical<1>(next,ReadBootExport(next,"gr")+offsetof(CGrGlbls,text_base))[0];
-    Check(live.in_memory(live.base,sizeof(CCharacterGraphicsTest::Cells)),
-          "Invalid configured text buffer");
-    live.wait_text("T:/Account>");
-    live.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-    live.cmd(R"("Config fills %d %d %d DONE\n",sys_mem_init_flag && !sys_mem_init_val,sys_heap_init_flag && sys_heap_init_val==165,sys_var_init_flag && sys_var_init_val==90;)");
-    live.wait_text("Config fills 1 1 1 DONE");
-    // BlkDevInit uses the usable allocation size after rounding the 0x10000-block request.
-    live.cmd(R"("Config devices %X %X %X DONE\n",Let2BlkDev('B')->max_blk,Let2BlkDev('T')->base0,blkdev.cache_size;)");
-    live.wait_text("Config devices 10000 170 0 DONE");
-    live.cmd(R"("Config image %d %d DONE\n",Let2BlkDev('M')->type,DrvIsWritable('M',FALSE);)");
-    live.wait_text("Config image 3 0 DONE");
-    CheckBootDevices(ReadBootExport(next,"blkdev"),[&](uint64_t a) {return ReadPhysical<1>(next,a)[0];});
-    check_config(next,live,third,'M');
-    live.cmd(R"(I64 len,i,hits=0;U8 *bytes,*letters="NOPTUV",*path=StrNew("N:/TOSCfg.HC");)");
-    live.cmd(R"(for (i=0;i<6;i++) { *path=letters[i];bytes=FileRead(path,&len);if (bytes && len==cfg_len && !MemCmp(bytes,cfg_bytes,len)) hits++;Free(bytes); })");
-    live.cmd(R"("Config copies %d DONE\n",hits;Free(path);Free(cfg_bytes);)");
-    live.wait_text("Config copies 6 DONE");
-    live.cmd(R"(FileWrite("A:/Check","First",5);FileWrite("B:/Check","Last",4);)");
-    live.cmd(R"(path=FileRead("A:/Check");bytes=FileRead("B:/Check");)");
-    live.cmd(R"("Config RAM %s %s DONE\n",path,bytes;Free(path);Free(bytes);)");
-    live.wait_text("Config RAM First Last DONE");
-    live.snapshot("configured-kernel");
-    next.Quit();
-    TestAccountDVD(argv[2],dir,"Account",512,"40000");
-    TestAccountDVD(argv[2],dir,"Account",1024,"80000");
-    TestAccountDVD(argv[2],dir,"Staff",512,"20000");
-    TestAccountDriveOrder(argv[2],dir);
-    std::cout<<"TOS_CFG scaled drive B at 512 and 1024 MiB and TOS_DVD_CFG used fixed blocks\n";
-    std::cout<<"KCfgNew selected T:/Account, nine devices, zero cache and three initialization bytes\n";
     std::cout<<"Guest-packed native kernel and compiler match host images; "
                 "separately linked linker and packer installed on DVD, cold boot and "
                 "second-generation kernel packing and module linking passed\n";
+    if (mode=="--native-kernel-image") {
+      TestPackedKernelSizes(argv[2],dir);
+      TestConfiguredKernel(argv[2],dir);
+      TestPackedAccounts(argv[2],dir);
+    }
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';

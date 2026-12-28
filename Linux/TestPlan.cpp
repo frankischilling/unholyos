@@ -295,7 +295,7 @@ static unsigned Weight(std::string_view target)
       {"test-multiproc-4", 25},
       {"test-native-imports", 5},
       {"test-native-install-wizard", 80},
-      {"test-native-kernel-image", 140},
+      {"test-native-kernel-image", 175},
       {"test-native-link", 10},
       {"test-native-raw-compiler", 30},
       {"test-native-source-map", 25},

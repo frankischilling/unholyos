@@ -259,6 +259,8 @@ static void PrintBootUsage(const char *program)
             << " --debug-distro qemu dvd.iso capture-dir\n"
             << " --debug-embedded qemu dvd.iso capture-dir\n"
             << " --native-kernel-image qemu seed.iso capture-dir\n"
+            << " --native-kernel-pack qemu seed.iso capture-dir\n"
+            << " --packed-kernel-{sizes,config,accounts} qemu capture-dir\n"
             << " --native-raw-compiler qemu seed.iso capture-dir\n"
             << " --original-distro qemu seed.iso stock.iso capture-dir\n"
             << " --original-install-wizard qemu image.iso capture-dir\n"
