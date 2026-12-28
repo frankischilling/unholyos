@@ -12,6 +12,11 @@ constexpr auto expression_exceptions=[] {
   exceptions.fill("Compiler");
   return exceptions;
 }();
+constexpr auto optimizer_exceptions=[] {
+  std::array<std::string_view,14+24> exceptions;
+  exceptions.fill("Compiler");
+  return exceptions;
+}();
 constexpr std::string_view job_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
@@ -38,6 +43,8 @@ constexpr CTextProbe task_output_probes[]{
      "Point callers 1FFFF DONE\n",point_exceptions,true},
     {"expression-callers","/ExpressionCallerProbe.HC","","Expression callers ","DONE",
      "Expression callers FFFFFFFF DONE\n",expression_exceptions,true},
+    {"optimizer-callers","/OptimizerCallerProbe.HC","","Optimizer callers ","DONE",
+     "Optimizer callers 1FFFFF FFFFFFFFFFFFFF DONE\n",optimizer_exceptions,true},
     {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
      "Hook list 7FF DONE\n", {}, true},
     {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",

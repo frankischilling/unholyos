@@ -110,7 +110,7 @@ static void PrsDeref(CCmpCtrl &cc)
     ICAddCpp(cc,op,0,OptClassFwd(i->ic_class-1));
 }
 
-extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC();
+extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC(),OptPass012HC();
 extern "C" void PrsUnaryTermHC(),PrsUnaryModifierHC(),PrsFunCallHC(),PrsTypeHC();
 extern "C" void PrsSizeOfHC(),PrsOffsetOfHC();
 
@@ -503,10 +503,11 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
       if (!PrsExpressionLinked(cc,nullptr,false,ps,{PrsExpressionHC,&caller}))
         RaiseHolyC(COMPILER_ERROR);
       COCPushCpp(cc);
+      const CCmpCaller pass{OptPass012HC,&caller};
       cc.pass=0;
-      OptPass012Cpp(cc);
+      OptPass012Linked(cc,pass);
       cc.pass=1;
-      auto *i=OptPass012Cpp(cc);
+      auto *i=OptPass012Linked(cc,pass);
       COCPopCpp(cc);
       last=OptClassFwd(i->ic_class);
       auto *c=OptClassFwd(m->member_class);

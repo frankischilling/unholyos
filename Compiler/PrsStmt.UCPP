@@ -3,7 +3,7 @@
 
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),PrsStmtHC(),COCCompileHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
-extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC();
+extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC(),CmpFixUpJITAsmHC();
 extern "C" void PrsTypeHC(),PrsGlblInitHC(),PrsExpressionHC(),PrsFunCallHC(),PrsNoWarnHC();
 
 // Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
@@ -935,7 +935,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
         Free(code);
         RaiseHolyC(0x6D654D74754FULL);
       }
-      CmpFixUpJITAsmCpp(cc,*aot);
+      CmpFixUpJITAsmLinked(cc,*aot,{CmpFixUpJITAsmHC,&caller});
     }
     if (!single)
       LexCpp(cc);

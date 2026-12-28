@@ -80,6 +80,11 @@ static bool OptDirectStore(const CIntermediateCodeABI &i,const CIntermediateCode
 
 extern "C" void OptPass6Cpp(CCmpCtrl &cc)
 {
+  OptPass6Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+{
   int64_t sp=0,mask=REGG_CLOBBERED;
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
@@ -124,7 +129,7 @@ extern "C" void OptPass6Cpp(CCmpCtrl &cc)
       OptFreeCpp(i);
     i=next;
   }
-  OptStackCheck(cc);
+  OptStackCheck(cc,caller);
   if (auto *fun=cc.htc.fun) {
     fun->used_reg_mask=(fun->used_reg_mask&~REGG_STK_TMP)|mask;
     fun->clobbered_reg_mask=mask;

@@ -227,7 +227,9 @@ extern "C" void CmpF2PushPopCpp(CIntermediateCodeABI &i,const CIntermediateCodeA
                                 const CIntermediateCodeABI &b);
 extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name);
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-void OptStackCheck(CCmpCtrl &cc);
+[[noreturn]] void OptMissingIC(CCmpCtrl &cc,const CIntermediateCodeABI &i,
+                               const CCmpCaller &caller);
+void OptStackCheck(CCmpCtrl &cc,const CCmpCaller &caller);
 void OptFoldArg(CIntermediateCodeABI *src,CIntermediateCodeABI &i,CICArg &arg,bool first);
 inline void OptStackReg(CICArg &a,uint16_t reg)
 {
@@ -455,19 +457,27 @@ extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t 
                          uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip);
 extern "C" void ICDerefCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc);
+CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs);
 void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller);
 extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type);
+void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller);
 extern "C" void OptPass5Cpp(CCmpCtrl &cc);
+void OptPass5Linked(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" void OptPass6Cpp(CCmpCtrl &cc);
+void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 void AOTDiscardAsm(const CIntermediateCodeABI &i);
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
+void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
+void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
 void COCAbortParse(CCmpCtrl &cc,CCodeCtrlABI *stop);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
 extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
+int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg,
+                          const CCmpCaller &caller);
 
 struct CFloatConsts
 {

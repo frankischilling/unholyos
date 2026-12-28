@@ -547,7 +547,7 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags,const CCmpCaller &call
   AOTGlblsResolveLinked(cc,res,{AOTGlblsResolveHC,&caller});
 }
 
-static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)
+static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   if (ctrl.num_bin_U8s) {
@@ -562,7 +562,7 @@ static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)
       RaiseHolyC(0x6D654D74754FULL);
     res.aot_U8s=ctrl.num_bin_U8s;
     if (!AOTCopyImage(ctrl,res.buf))
-      LexExceptCpp(cc,"Missing AOT block at ");
+      caller.Except(cc,"Missing AOT block at ");
   }
   res.abss=ctrl.abss;
   res.heap_glbls=ctrl.heap_glbls;
@@ -690,7 +690,7 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   if (okay) {
     if (map_name)
       MapFileWrite(*table,map_name,mapfile_drv_let);
-    CmpJoinResult(cc,*res);
+    CmpJoinResult(cc,*res,caller);
   } else {
     if (cc.error_cnt<1)
       cc.error_cnt=1;
@@ -776,7 +776,8 @@ static void CmpFixAbs(uint8_t *buf,CAOTAbsAddrABI &a,uint64_t base)
     CmpAdjust(buf+a.rip,1U<<(a.type>>1),a.type&1 ? -base : base);
 }
 
-static void CmpFixSite(CCmpCtrl &cc,uint8_t *ptr,uint8_t type,uint64_t value)
+static void CmpFixSite(CCmpCtrl &cc,uint8_t *ptr,uint8_t type,uint64_t value,
+                       const CCmpCaller &caller)
 {
   auto width=ImportWidth(type);
   if (!width)
@@ -784,7 +785,7 @@ static void CmpFixSite(CCmpCtrl &cc,uint8_t *ptr,uint8_t type,uint64_t value)
   if (!(type&1)) {
     value-=reinterpret_cast<uintptr_t>(ptr)+width;
     if (!AsmBranchFits(value,width))
-      LexExceptCpp(cc,"Branch out of range at ");
+      caller.Except(cc,"Branch out of range at ");
   }
   AsmWriteField(ptr,value,width);
 }
@@ -807,6 +808,11 @@ static CCodeMisc *CmpGoToLabel(CCmpCtrl &cc,const char *name)
 }
 
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+{
+  CmpFixUpJITAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
 {
   auto *buf=aot.buf+aot.rip;
   auto rip2=reinterpret_cast<uintptr_t>(buf);
@@ -862,7 +868,7 @@ extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
         }
       }
       if (resolved)
-        CmpFixSite(cc,buf+ie->rip,ie->type,value);
+        CmpFixSite(cc,buf+ie->rip,ie->type,value,caller);
     }
     Free(ie->src_link);
     Free(ie);
@@ -876,6 +882,11 @@ extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
 }
 
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+{
+  CmpFixUpAOTAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   auto rip2=aot.rip+ctrl.rip;
@@ -899,7 +910,7 @@ extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
       lb=ie->flags&IEF_GOTO_LABEL ? CmpGoToLabel(cc,ie->str) : nullptr;
     if (lb) {
       auto value=reinterpret_cast<uintptr_t>(aot.buf)+reinterpret_cast<uintptr_t>(lb->addr);
-      CmpFixSite(cc,buf+ie->rip,ie->type,value);
+      CmpFixSite(cc,buf+ie->rip,ie->type,value,caller);
       Free(ie->src_link);
       Free(ie);
     } else {
