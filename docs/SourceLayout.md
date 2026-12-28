@@ -698,7 +698,7 @@ blocks, saved hash tables and code controls. `ExePutS2` propagates
 every tag, including zero.
 
 [StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) checks these
-paths in fresh tasks. `Kernel/KTask.asm::ExeCmdLineCpp` clears the two
+paths in fresh tasks. `Kernel/KTask.asm::ExeCmdLineCpp` clears the three
 optional arguments and jumps to the command loop. A second call here
 would put the adapter in the sixth exception slot, hiding the caller
 in `Compiler/PrsStmt.UCPP::PrsStreamBlk`. The indexed compiler in the
@@ -2194,10 +2194,21 @@ and `%p` can identify it before the source maps load. `JobQue` keeps the
 return from `MultCore` separate from `OutMem`. Sharing that instruction
 put the first address on the allocation failure or in an inline header.
 
-`ExeCmdLine` uses a separate callback for the lexical loop so the stack
-walker can identify the return address without changing the entry points
-of other three-argument callbacks. `Kernel/FunSeg.UCPP` maps that return
-and the C++ body to `ExeCmdLine`. Both kernel linkers supply the bounds.
+In [Kernel/KTask.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC#L302-L369),
+`ExeCmdLine` calls `LexStmt2Bin` and then `Call(machine_code)`. The native
+loop passes its HolyC frame to both assembly calls. The latter uses
+`_CALL` so the debugger can read the code address and the enclosing
+`CCmpCtrl` directly from the stack. `Kernel/FunSeg.UCPP` identifies both
+return addresses and the C++ body as `ExeCmdLine`.
+
+`HOLYC_COMMAND` gives the lexer a `CExeFrame` with the saved frame pointer
+and a call site inside the invoking routine. Once the first token is
+ready, that routine calls `ExeCmdLine` with one HolyC argument. The
+formatting and file entries in `Compiler/CMain.asm` keep their own
+arguments live across nested calls, including the variable arguments for
+`RunFile`. [CommandFrames.HC](../Linux/Fixtures/CommandFrames.HC)
+compares raw stack slots, `Caller` and the eight exception addresses for
+text, files, formatted input, documents and `StreamExePrint`.
 `AssemblerCallerProbe.HC` checks the fourth caller in an unused external
 warning while the guest processes a command.
 
@@ -3257,10 +3268,9 @@ and uses this same command loop for `#exe` in `PrsStreamBlk`.
 The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
 registry defaults and address links use this loop through
 `Compiler/CMain.UCPP::ExeCmdLineRun`. Its one-byte input selector keeps
-the original values 0 for an existing token and 1 for text. Mode 2 calls
-the lexer with the `ExeDoc` caller from the kernel, then runs the same
-statement compiler. This private dispatch leaves the HolyC arguments
-unchanged.
+the original values 0 for an existing token and 1 for text. Mode 2 starts
+in `ExeDoc` and mode 3 starts in `UserTaskCont`. Both preserve the
+interrupted compiler for their exception handlers.
 
 `MakeHome.UCPP::HomeInclude` searches Home before the root directory,
 following Terry A. Davis's `MakeHome.HC`. The distribution supplies
@@ -3333,15 +3343,14 @@ the function address from the loader. The source run still reads the
 original file, and the music test checks the addresses against the
 kernel exports.
 
-`Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
-calls `PutExcept` after unlocking the output document on a throw.
-[ExeCmdLine](https://tinkeros.github.io/WbTempleOS/Kernel/KTask.html)
-saves the old task title on the task heap and restores it on return
-unless the command has locked the title. A throw skips that return.
-The native boot and prompt callers track the allocation in their
-private `CExeContext` so they can restore the title and release the copy
-when they recover. Direct HolyC calls and document execution leave the
-interrupted title and compiler state visible to their callers.
+After a normal return, [UserTaskCont](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC#L384-L406)
+checks `CCF_PMT`, removes the compiler from the queue and deletes it.
+After a throw it unlocks the output document, calls `PutExcept` and
+queues a fresh compiler after the interrupted one. The interrupted title
+stays visible. The native boot path tracks the saved title in its own
+`CExeContext` and releases the copy on recovery.
+`make test-compiler-diagnostic` checks the queue and all six caller links
+printed at the prompt.
 `make test-user-terminal` checks the instruction queue in the prompt,
 a document and an Adam job.
 
@@ -13790,9 +13799,7 @@ would name a compiled function. `no_log` skips both traces.
 `Kernel/KTask.UCPP::UserTaskCont` uses the task's own output document and
 the `DocUnlock` import from `Kernel/KExts.HC` during exception recovery.
 `Adam/DolDoc/MakeDoc.UCPP` binds the HolyC entries when DolDoc starts.
-The native compiler loop also calls `DocBottom` through this binding to
-preserve its cursor recovery. The providers still live in the linked
-bootstrap image.
+The providers live in the linked bootstrap image.
 
 `Linux/Bootstrap/MakeBIN.cpp` supplies a C++20 host producer for the native TOSB
 module format. It converts explicitly bound ELF64 objects and retains

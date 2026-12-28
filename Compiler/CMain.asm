@@ -14,7 +14,7 @@ EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
 GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
-EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
+EXTERN ExeCmdLineHC,ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp
 
@@ -23,16 +23,99 @@ HOLYC_CPP CmpJoinHC,CmpJoinCpp,4
 HOLYC_CPP CmpBufHC,CmpBufCpp,5
 HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,3
 HOLYC_CPP CmpHC,CmpCpp,4
-HOLYC_CPP ExePutSHC,ExePutSCpp,4
 HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
-HOLYC_PRINT ExePrintHC,ExePrintCpp,1,HC_JOIN
-HOLYC_CPP ExeFileHC,ExeFileCpp,2
-HOLYC_PRINT RunFileHC,RunFileCpp,2
-HOLYC_CPP ExePutS2HC,ExePutS2Cpp,3
-HOLYC_PRINT ExePrint2HC,ExePrint2Cpp,1,HC_JOIN
-HOLYC_CPP ExeFile2HC,ExeFile2Cpp,2
-HOLYC_PRINT RunFile2HC,RunFile2Cpp,2
-HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,HC_JOIN
+
+; Keep the nested HolyC calls in the public functions. The saved
+; arguments belong to the caller until ExePutS or ExePutS2 returns.
+%macro EXE_PRINT 2
+%1:
+	HC_FRAME_SETUP 0
+	LEA	RAX,[RBP+32]
+	PUSH	RAX
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	PUSH	BYTE 0
+	CALL	StrPrintJoinHC
+	TEST	RAX,RAX
+	JZ	.oom
+	SUB	RSP,16
+	MOV	[RSP],RAX
+%ifidni %1,StreamExePrintHC
+	MOV	RDI,RAX
+	MOV	RSI,RBP
+	CALL	StreamExePrintCpp
+	TEST	RAX,RAX
+	JZ	.free
+	PUSH	RAX
+	MOV	RAX,[RSP+8]
+%elifidni %2,ExePutSHC
+	PUSH	BYTE 0
+%endif
+	PUSH	BYTE 0
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	%2
+.free:
+	MOV	[RSP+8],RAX
+	MOV	RDI,[RSP]
+	CALL	_Z4FreePv
+	MOV	RAX,[RSP+8]
+	HC_FRAME_LEAVE
+	RET
+.oom:
+	MOV	RDI,'OutMem'
+	CALL	RaiseHolyC
+	UD2
+%endmacro
+
+%macro EXE_FILE 2
+%1:
+	HC_FRAME_SETUP 1
+	CALL	ExeFileCpp
+	TEST	RAX,RAX
+	JZ	.done
+	PUSH	RDX
+	PUSH	RAX
+%ifidni %2,ExePutSHC
+	PUSH	BYTE 0
+%endif
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	PUSH	RAX
+	CALL	%2
+	MOV	RDI,[RSP]
+	MOV	[RSP],RAX
+	CALL	_Z4FreePv
+	MOV	RDI,[RSP+8]
+	CALL	_Z4FreePv
+	MOV	RAX,[RSP]
+.done:
+	HC_FRAME_LEAVE
+	RET	16
+%endmacro
+
+%macro RUN_FILE 2
+%1:
+	HC_FRAME_SETUP 0
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	%2
+	MOV	RDI,[RBP+32]
+	LEA	RSI,[RBP+40]
+	CALL	LastFunCpp
+	HC_FRAME_LEAVE
+	RET
+%endmacro
+
+HOLYC_COMMAND ExePutSHC,ExePutSCpp,4
+EXE_PRINT ExePrintHC,ExePutSHC
+EXE_FILE ExeFileHC,ExePutSHC
+RUN_FILE RunFileHC,ExeFileHC
+HOLYC_COMMAND ExePutS2HC,ExePutS2Cpp,3
+EXE_PRINT ExePrint2HC,ExePutS2HC
+EXE_FILE ExeFile2HC,ExePutS2HC
+RUN_FILE RunFile2HC,ExeFile2HC
+EXE_PRINT StreamExePrintHC,ExePutSHC
 HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2
 HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
 HOLYC_CPP CInitBootHC,CInitBootCpp,0

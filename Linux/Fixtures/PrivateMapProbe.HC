@@ -1,6 +1,7 @@
-// Read the relative CALL in each HOLYC_CPP adapter independently of
+// Read the relative CALL in each HolyC adapter independently of
 // the debug data. The kernel shares its entry sequence. Compiler
-// adapters inline the prologue and load four arguments here.
+// adapters inline the prologue. ExePutS also passes the frame and
+// the address of its call to ExeCmdLine after the four HolyC arguments.
 U8 *private_kpc,*private_cpc;
 
 U8 *PrivateCall(U8 *name,I64 pos)
@@ -60,7 +61,7 @@ U0 PrivateMapProbe()
   CHashExport *kernel=HashFind("SYS_KERNEL",table,HTT_EXPORT_SYS_SYM);
   CHashExport *compiler=HashFind("__unholyos_sysv.ExePutS",table,HTT_EXPORT_SYS_SYM);
   private_kpc=PrivateCall("FileRead",5);
-  private_cpc=PrivateCall("ExePutS",30);
+  private_cpc=PrivateCall("ExePutS",40);
   I64 k=kernel->use_cnt,c=compiler->use_cnt;
   I64 a=PrivateLocation(private_kpc,"FileReadGuestCpp","/Kernel/BlkDev/DskFile.UCPP");
   I64 b=PrivateLocation(private_cpc,"ExePutSCpp","/Compiler/CMain.UCPP");

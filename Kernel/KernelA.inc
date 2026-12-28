@@ -471,10 +471,15 @@ EXTERN %2
 .import_end:
 %endmacro
 
-%macro CALL_HOLYC_CALLBACK 2
+%macro CALL_HOLYC_CALLBACK 2-3
 %1:
 	PUSH	RBP
 	MOV	RBP,RSP
+%if %0=3
+	; A HolyC caller can supply its frame across the native part of a call.
+	TEST	%3,%3
+	CMOVNZ	RBP,%3
+%endif
 	PUSH	RBX
 	PUSH	R12
 	PUSH	R13
@@ -506,6 +511,42 @@ EXTERN %2
 	POP	R13
 	POP	R12
 	POP	RBX
+	POP	RBP
+	RET
+%endmacro
+
+; CExeFrame lets Lex run under the caller's exception handler. Once it
+; has a token, resume on the original HolyC frame for ExeCmdLine(cc).
+%macro HOLYC_COMMAND 3
+%1:
+	HC_FRAME_SETUP %3
+%if %3=0
+	MOV	RDI,RBP
+	LEA	RSI,[REL .execute]
+%elif %3=2
+	MOV	RDX,RBP
+	LEA	RCX,[REL .execute]
+%elif %3=3
+	MOV	RCX,RBP
+	LEA	R8,[REL .execute]
+%elif %3=4
+	MOV	R8,RBP
+	LEA	R9,[REL .execute]
+%else
+	%error Unsupported command signature
+%endif
+	CALL	%2
+%ifdef HC_SHARED_RETURNS
+	JMP	HC_RETURN_%3
+%else
+	HC_FRAME_LEAVE
+	RET	%3*8
+%endif
+.execute:
+	PUSH	RBP
+	MOV	RBP,RSI
+	PUSH	RDI
+	CALL	ExeCmdLineHC
 	POP	RBP
 	RET
 %endmacro

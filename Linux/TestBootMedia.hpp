@@ -728,7 +728,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   CheckCompilerTemplates(expected,records);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
-      "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "ExeDoc", "StrPrintJoin",
+      "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",

@@ -186,20 +186,50 @@ EXTERN ExeCmdLineRetainedCpp
 ExeCmdLineCpp:
 	XOR	ESI,ESI
 	XOR	EDX,EDX
+	XOR	ECX,ECX
 	JMP	ExeCmdLineRetainedCpp
 .end:
 GLOBAL ExeCmdLineHC:function (__exe_cmd_line_asm_end-ExeCmdLineHC)
-HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
+ExeCmdLineHC:
+	HC_FRAME_SETUP 1
+	XOR	ESI,ESI
+	XOR	EDX,EDX
+	MOV	RCX,RBP
+	CALL	ExeCmdLineRetainedCpp
+	JMP	HC_RETURN_1
+
+; KTask.HC calls Call(machine_code). Keep the stack argument and
+; the caller's CCmpCtrl visible to both Caller and the debugger.
+GLOBAL ExeCmdLineCall
+EXTERN _CALL
+ExeCmdLineCall:
+	PUSH	RBP
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	MOV	RBP,RSI
+	PUSH	RDI
+	CALL	_CALL
+	CLD
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+	POP	RBP
+	RET
 ; Keep the late-bound LexStmt2Bin call inside the ExeCmdLine address range.
 GLOBAL ExeCmdLineLex,__exe_cmd_line_asm_end
-CALL_HOLYC_CALLBACK ExeCmdLineLex,3
+CALL_HOLYC_CALLBACK ExeCmdLineLex,3,R8
 __exe_cmd_line_asm_end:
 GLOBAL SrvTaskContHC
 EXTERN SrvTaskContCpp
 HOLYC_CPP SrvTaskContHC,SrvTaskContCpp,0
 GLOBAL UserTaskContHC
-EXTERN _Z12UserTaskContv
-HOLYC_CPP UserTaskContHC,_Z12UserTaskContv,0
+EXTERN UserTaskContCpp
+HOLYC_COMMAND UserTaskContHC,UserTaskContCpp,0
 ; KernelC.HH exposes the command loops without arguments. Their task
 ; entry points consume the dummy argument pushed by Spawn.
 GLOBAL SrvCmdLineHC
@@ -207,7 +237,14 @@ EXTERN SrvCmdLineCpp
 HOLYC_CPP SrvCmdLineHC,SrvCmdLineCpp,1
 GLOBAL UserCmdLineHC
 EXTERN UserCmdLineCpp
-HOLYC_CPP UserCmdLineHC,UserCmdLineCpp,1
+UserCmdLineHC:
+	HC_FRAME_SETUP 1
+	CALL	UserCmdLineCpp
+	TEST	AL,AL
+	JZ	.done
+	CALL	UserTaskContHC
+.done:
+	JMP	HC_RETURN_1
 GLOBAL UserHC
 EXTERN UserCpp
 HOLYC_PRINT UserHC,UserCpp,1

@@ -281,7 +281,7 @@ extern "C" uint64_t DocTreeFAppendCpp(const char *name, const char *path,
 
 // DocTree.HC attaches the document above CmpCtrlNew's temporary file.
 // LexFilePop can delete it before the last statement executes.
-CExeResult ExeDoc(CDoc &doc,int64_t flags,bool dispose)
+CExeResult ExeDoc(CDoc &doc,int64_t flags,bool dispose,CExeFrame frame)
 {
   CExeResult result{};
   const bool unlock=DocLock(doc);
@@ -294,7 +294,7 @@ CExeResult ExeDoc(CDoc &doc,int64_t flags,bool dispose)
     auto *root=cc->lex_include_stk;
     if (LexAttachDoc(*cc,doc)) {
       consumed=cc->lex_include_stk->flags&LFSF_DOC;
-      result.okay=ExeCmdLineRun(*cc,result.value,&result.exception,CExeInput::Document);
+      result.okay=ExeCmdLineRun(*cc,result.value,&result.exception,CExeInput::Document,frame);
       result.threw=!result.okay;
       result.parse_error=cc->error_cnt!=0;
       if (ExeRethrow(result))
@@ -323,10 +323,10 @@ uint64_t DocResult(CExeResult result)
   return result.value;
 }
 
-extern "C" uint64_t ExeDocCpp(CDoc *doc, int64_t flags)
+extern "C" uint64_t ExeDocCpp(CDoc *doc,int64_t flags,CExeFrame frame)
 {
   return doc && doc->doc_signature == DOC_SIGNATURE_VAL
-             ? DocResult(ExeDoc(*doc, flags)) : 0;
+             ? DocResult(ExeDoc(*doc,flags,false,frame)) : 0;
 }
 
 CExeResult DocTreeExe(CDoc *doc, const char *path)

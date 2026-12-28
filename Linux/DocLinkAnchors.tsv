@@ -125,6 +125,9 @@ DocTreeMake	Adam/DolDoc/DocTree.UCPP	bool DocTreeMake(CDoc &doc,
 DocTreeWriteJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeWriteJoin(
 DocTreeAppendJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeAppendJoin(
 ExeDoc	Adam/DolDoc/DocTree.UCPP	CExeResult ExeDoc(CDoc &doc,
+ExeCmdLine	Kernel/KTask.UCPP	extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,
+ExeFile	Compiler/CMain.asm	EXE_FILE ExeFileHC,ExePutSHC
+StreamExePrint	Compiler/CMain.asm	EXE_PRINT StreamExePrintHC,ExePutSHC
 DocTreeExe	Adam/DolDoc/DocTree.UCPP	CExeResult DocTreeExe(CDoc *doc,
 RegCache	Adam/ARegistry.UCPP	static bool RegCache(CDoc *&doc)
 RegInit	Adam/ARegistry.UCPP	static CExeResult RegInitRun()

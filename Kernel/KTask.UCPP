@@ -3,7 +3,7 @@
 #include "KExts.UHPP"
 #include "BlkDev/DskATA.UHPP"
 
-extern "C" void UserCmdLineHC(),ExitHC();
+extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC();
 
 extern "C" void ExitLogCpp(const uintptr_t *frame)
 {
@@ -152,10 +152,12 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
   }
 }
 
-extern "C" uint8_t *ExeCmdLineLex(uintptr_t lex_stmt,CCmpCtrl *cc,int64_t *type,int64_t flags);
+extern "C" uint8_t *ExeCmdLineLex(uintptr_t lex_stmt,CCmpCtrl *cc,int64_t *type,
+                                  int64_t flags,const uintptr_t *frame);
+extern "C" uint64_t ExeCmdLineCall(const uint8_t *machine,const uintptr_t *frame);
 
 extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *context,
-                                         CLexStmtRetained compile)
+                                         CLexStmtRetained compile,const uintptr_t *frame)
 {
   if (!cc)
     RaiseHolyC(COMPILER_ERROR);
@@ -178,7 +180,7 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
     cc->flags &= ~CCF_HAS_MISC_DATA;
     int64_t type = RT_I64;
     auto *machine=compile ? compile(*cc,&type,CMPF_PRS_SEMICOLON,context) :
-        ExeCmdLineLex(lex_stmt,cc,&type,CMPF_PRS_SEMICOLON);
+        ExeCmdLineLex(lex_stmt,cc,&type,CMPF_PRS_SEMICOLON,frame);
     if (machine==reinterpret_cast<uint8_t *>(INVALID_PTR))
       continue;
     if (retained_code && (cc->flags&CCF_HAS_MISC_DATA) &&
@@ -188,7 +190,7 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
     }
     if (!(cc->flags & CCF_JUST_LOAD)) {
       const auto start=tSCpp();
-      result=CallHolyC0(machine);
+      result=frame ? ExeCmdLineCall(machine,frame) : CallHolyC0(machine);
       ExeCmdLineAnswer(task,*cc,result,type,start);
     }
     if (!(cc->flags & CCF_HAS_MISC_DATA))
@@ -225,32 +227,36 @@ CExeResult ExePrintText(const char *src)
 
 void UserTaskCont()
 {
+  CallHolyC0(reinterpret_cast<const uint8_t *>(UserTaskContHC));
+}
+
+extern "C" void UserTaskContCpp(CExeFrame frame)
+{
   auto *task = CurrentTask();
   for (;;) {
     auto *cc=CmpCtrlNew(nullptr,CCF_CMD_LINE|CCF_PMT|CCF_QUESTION_HELP,nullptr);
     if (!cc)
       return;
-    auto result=ExeCmdLineChecked(*cc);
-    bool cont=cc->flags&CCF_PMT;
-    CmpCtrlDelCpp(cc);
-    if (result.okay) {
+    QueIns(*cc,*task->last_cc);
+    uint64_t result;
+    if (ExeCmdLineRun(*cc,result,nullptr,CExeInput::Terminal,frame)) {
+      bool cont=cc->flags&CCF_PMT;
+      QueRem(*cc);
+      CmpCtrlDelCpp(cc);
       if (!cont)
         break;
       continue;
     }
+    // UserTaskCont leaves the interrupted compiler and its stream on Fs.
     auto *doc = task->put_doc;
-    if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
-      break;
-    if (auto unlock = doc_imports.DocUnlock)
-      CallHolyC1(unlock, reinterpret_cast<uintptr_t>(doc));
-    if (auto bottom = doc_imports.DocBottom)
-      CallHolyC1(bottom, reinterpret_cast<uintptr_t>(doc));
+    if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
+      if (auto unlock=doc_imports.DocUnlock)
+        CallHolyC1(unlock,reinterpret_cast<uintptr_t>(doc));
     PutExceptCpp(true);
-    task->new_answer=false;
   }
 }
 
-extern "C" void UserCmdLineCpp(int64_t)
+extern "C" bool UserCmdLineCpp(int64_t)
 {
   auto *task = CurrentTask();
   task->win_inhibit = WIG_USER_TASK_DFT;
@@ -258,8 +264,7 @@ extern "C" void UserCmdLineCpp(int64_t)
   if (!(__atomic_fetch_or(&task->display_flags, DISPLAYF_SHOW, __ATOMIC_RELAXED) &
         DISPLAYF_SHOW))
     PanicCpp(nullptr, 0, false);
-  if (task->put_doc && task->put_doc->doc_signature == DOC_SIGNATURE_VAL)
-    UserTaskCont();
+  return task->put_doc && task->put_doc->doc_signature==DOC_SIGNATURE_VAL;
 }
 
 extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv)
