@@ -325,9 +325,12 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
                            GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
                            GodHeaders::SongTable(vm,*boot_symbols,name,var,god_symbols) ||
                            ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
-          const bool from_source = var[3] && !registry && !bound &&
+          // A native map supplies source links for storage aliases too.
+          // AExts.HC's winmgr extern still belongs to the HolyC compiler.
+          const bool alias=(var[9]&(GVF_ALIAS|GVF_EXTERN))==GVF_ALIAS;
+          const bool from_source = var[3] && !registry && !bound && !alias &&
                                    (name!="winmgr" || !(var[2]&HTF_PUBLIC)) &&
-                                   name!="music" && name!="scrncast";
+                                   name!="music";
           Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
           String(var[1]);
           String(var[3]);
@@ -360,6 +363,12 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
                   "Invalid graphics storage alias");
             gr_data = data;
             gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
+          } else if (name=="ms_paint_palette") {
+            Check(data==boot_symbols->exports.at(name) && var[8]==16 &&
+                      var[9]==(GVF_ARRAY|GVF_ALIAS) && var[12] && Read<3>(var[12])[1]==16 &&
+                      ReadPhysical<2>(vm,data)==std::array<uint64_t,2>{
+                        0x0803050106020400,0x0F0B0D090E0A0C07},
+                  "Invalid BMP palette alias or color order");
           } else if (name=="scrncast") {
             Check(!capture_data && data==boot_symbols->exports.at(name) &&
                       var[8]==sizeof(CScrnCastGlbls) && !var[6] && var[9]==GVF_ALIAS &&

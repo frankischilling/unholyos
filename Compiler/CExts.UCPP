@@ -7,7 +7,7 @@ uintptr_t CmpSysExport(const char *name)
   auto *task=CurrentTask();
   auto *entry=task?HashFind(name,task->hash_table,HTT_EXPORT_SYS_SYM):nullptr;
   if (!entry && task && adam_task)
-    entry=HashSingleTableFind(name,adam_task->hash_table,HTT_FUN|HTT_GLBL_VAR);
+    entry=HashFind(name,adam_task->hash_table,HTT_FUN|HTT_GLBL_VAR);
   if (!entry || !(entry->type&HTT_GLBL_VAR))
     return HashFunAddr(entry);
   const auto *var=reinterpret_cast<const CHashGlblVar *>(entry);
