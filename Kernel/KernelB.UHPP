@@ -559,7 +559,19 @@ CDrv *MountedDrive(char letter);
 extern uint64_t disk_lock_flags;
 extern uint64_t mount_flags;
 CBlkDev *BlkDevLockTarget(CBlkDev *bd);
+CBlkDev *BlkDevLockFwding(CBlkDev *bd);
 CBlkDev *BlkDevImageTarget(CBlkDev &bd,bool write,bool *initialized);
+// Only the owning task can drop its lock. Read the bit and owner as
+// in DskBlkDev.HC and DskDrv.HC. CBlkDev has an unaligned owner field.
+template <typename T> inline bool DiskLockOwned(const T *p,CTask *task)
+{
+  bool locked,owned;
+  asm volatile("testb $1,%1" : "=@ccnz"(locked) : "m"(p->locked_flags));
+  if (!locked) return false;
+  asm volatile("cmpq %2,%1" : "=@ccz"(owned) : "m"(p->owning_task),"r"(task));
+  return owned;
+}
+
 bool BlkDevLockOwner(CBlkDev *bd);
 bool BlkDevUnlockOwner(CBlkDev *bd,bool rst);
 // The caller holds disk_lock_flags and releases it before any yield.
@@ -674,7 +686,7 @@ bool DrvFATCacheLoad(CDrv &dv,const uint32_t (&sector)[BLK_SIZE/4]);
 bool DrvFATCacheInit(CDrv &dv,bool guest=false);
 void DrvFATCacheDrop(CDrv &dv);
 void DrvFATCacheReset(CDrv &dv);
-void DrvFATCacheResetDevice(CBlkDev *bd,bool controller=false);
+void DrvFATCacheResetDevice(CBlkDev *bd);
 void DrvFATCachePublish(CDrv &dv);
 void DrvFATInfoDrop(CDrv &dv);
 bool DrvFATInfoRefresh(CDrv &dv);

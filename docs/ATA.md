@@ -460,12 +460,26 @@ body have different instruction offsets.
 
 ## Drive and controller ownership
 
-`Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.
-The caller yields while it still owns the drive, clears the drive lock
-and yields again. A failed unlock leaves both owners alone. The explicit
-`DrvsRelease` and `BlkDevsRelease` calls also yield after each release.
-The native scheduler calls the same cleanup routines without yielding
-inside `TaskEnd`, where it is already switching away from a dying task.
+In [DskBlkDev.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskBlkDev.html),
+`BlkDevLock` checks its argument, then follows `lock_fwding` to the
+last device. The device can be a private record. An image can share
+a controller lock even before it has a backing file. Registering the
+device, checking its geometry and validating its backing file still
+apply to block transfers.
+
+[DrvUnlock](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskDrv.html)
+first checks whether the caller owns the drive. A different task
+returns false without inspecting the device. For the owner, a missing
+device raises `BlkDev` and leaves the drive locked. On success, the
+caller releases the controller, yields while it still owns the drive,
+clears the drive lock and yields again.
+
+`BlkDevsRelease` checks the owner in the device table and calls
+`BlkDevUnlock` with reset enabled. That call follows the link in effect
+at release time. If the link changed after acquisition, the controller
+loses its initialization flags and the original record keeps its lock.
+The scheduler clears locks still held by a dying task without yielding
+inside `TaskEnd`.
 
 HolyC `BlkRead` and `BlkWrite` follow the same release order after a
 transfer or an error. A caller that owns the drive keeps both locks.
@@ -477,8 +491,11 @@ and mirror. When the caller has no drive lock, another task can run
 between those writes. The C++ code rechecks the selected sector after
 reacquiring the drive. A chain walk holds the drive across all links.
 
-Reset clears the initialization flags. `BlkDevInit` discards cached
-blocks before the next transfer. This keeps `TaskEnd` from waiting for
+Reset clears the final controller's initialization flags. The mounted
+images keep their own flags and pending bitmap edits. If a read hits
+an image's cache, the controller stays idle. On a miss that reaches
+the RAM drive, `BlkDevInit` reloads the bitmap and discards cached
+blocks. This keeps `TaskEnd` from waiting for
 `SEMA_DSK_CACHE` while holding the disk spinlock. The test lets a task
 exit owning a RAM drive while another task holds that semaphore. It
 checks the old cached byte, changes the backing byte, then verifies
@@ -487,8 +504,21 @@ that the next read returns the new byte.
 `make test-disk-cache` runs the unlock probe with one and four CPUs.
 One task observes the interval between releases. Another tries to
 unlock the caller's drive, waits for ownership and releases both locks.
-On four CPUs the waiter runs on CPU 1. Use `TestBoot --disk-cache-reference`
-or `TestBoot --disk-cache-smp-reference` with the original DVD to run
+On four CPUs the waiter runs on CPU 1. The final `forward 3FF` covers
+a private image and two IDE units, a chain longer than the device table,
+a changed forwarding link and a second release with no controller lock.
+If a task keeps its drive after releasing the controller, its next
+`DrvLock` reacquires the controller and still returns false.
+
+`checks 3FFFF` covers bad signatures, an out-of-range device type and
+null pointers. The probe checks each exception and caller in order.
+For example, unlocking a drive with a missing device records
+`BlkDevChk`, `BlkDevUnlock`, `DrvUnlock` and the probe. The caller
+still owns the drive after catching `BlkDev`. During bulk release,
+`DrvsRelease` or `BlkDevsRelease` also appears before the probe.
+
+Use `TestBoot --disk-cache-reference` or
+`TestBoot --disk-cache-smp-reference` with the original DVD to run
 the same fixtures under TempleOS.
 
 ## RedSea file writes

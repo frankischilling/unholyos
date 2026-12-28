@@ -88,6 +88,7 @@ void BlkDevMediaUnpin(CBlkDev &bd)
 bool BlkDevLockOwner(CBlkDev *bd)
 {
   auto *task=CurrentTask();
+  if (DiskLockOwned(bd,task)) return false;
   for (;;) {
     {
       CMemLock lock(disk_lock_flags);
@@ -106,21 +107,10 @@ bool BlkDevUnlockOwnerHeld(CBlkDev *bd,bool rst)
 {
   if (!(bd->locked_flags&1) || bd->owning_task!=CurrentTask())
     return false;
-  if (rst) {
-    // BlkDevInit invalidates cached blocks before the next transfer.
-    // Taking SEMA_DSK_CACHE here could yield under disk_lock_flags,
-    // even during TaskEnd on the scheduler stack.
+  // DskBlkDev.HC resets just the final device. A mounted image can
+  // still satisfy a read before the controller is initialized again.
+  if (rst)
     bd->flags&=~(BDF_INITIALIZED|BDF_INIT_IN_PROGRESS);
-    if (blkdev.blkdevs)
-      for (size_t i=0;i<BLKDEVS_NUM;i++) {
-        auto &image=blkdev.blkdevs[i];
-        if (image.bd_signature==BD_SIGNATURE_VAL &&
-            (image.type==BDT_ISO_FILE_READ || image.type==BDT_ISO_FILE_WRITE) &&
-            BlkDevLockTarget(&image)==bd)
-          image.flags&=~(BDF_INITIALIZED|BDF_INIT_IN_PROGRESS);
-      }
-    DrvFATCacheResetDevice(bd,true);
-  }
   bd->owning_task=nullptr;
   bd->locked_flags&=~uint64_t(1);
   return true;
@@ -128,19 +118,37 @@ bool BlkDevUnlockOwnerHeld(CBlkDev *bd,bool rst)
 
 bool BlkDevUnlockOwner(CBlkDev *bd,bool rst)
 {
+  if (!DiskLockOwned(bd,CurrentTask())) return false;
   CMemLock lock(disk_lock_flags);
   return BlkDevUnlockOwnerHeld(bd,rst);
 }
 
+// DskBlkDev.HC checks the caller's device once and follows lock_fwding.
+// A private device can share a lock before it has a mounted volume.
+// Keep the extent and registration checks in BlkDevLockTarget for I/O.
+CBlkDev *BlkDevLockFwding(CBlkDev *bd)
+{
+  if (!BlkDevChkCpp(bd,false)) return nullptr;
+  auto *slow=bd;
+  bool advance=false;
+  while (auto *next=bd->lock_fwding) {
+    bd=next;
+    if (advance) slow=slow->lock_fwding;
+    if (bd==slow) return nullptr;
+    advance=!advance;
+  }
+  return bd;
+}
+
 extern "C" uint64_t BlkDevLockCpp(CBlkDev *bd)
 {
-  if (!(bd=BlkDevLockTarget(bd))) RaiseHolyC(0x7665446B6C42);
+  if (!(bd=BlkDevLockFwding(bd))) RaiseHolyC(0x7665446B6C42);
   return BlkDevLockOwner(bd);
 }
 
 extern "C" uint64_t BlkDevUnlockCpp(CBlkDev *bd,uint8_t rst)
 {
-  if (!(bd=BlkDevLockTarget(bd))) RaiseHolyC(0x7665446B6C42);
+  if (!(bd=BlkDevLockFwding(bd))) RaiseHolyC(0x7665446B6C42);
   bool res=BlkDevUnlockOwner(bd,rst);
   if (res) _YIELD();
   return res;
@@ -215,7 +223,8 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
   }
   if (bd.flags&BDF_INITIALIZED) return true;
   if (bd.flags&BDF_INIT_IN_PROGRESS) return false;
-  if (blkdev.drvs)
+  // RedSeaInit replaces the RAM drive's bitmap buffer on reentry.
+  if (bd.type!=BDT_RAM && blkdev.drvs)
     for (size_t i=0;i<DRVS_NUM;i++)
       if (blkdev.drvs[i].bd==&bd && (blkdev.drvs[i].fat_blk_dirty&1))
         return false;
@@ -343,24 +352,29 @@ extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
   return BlkDevInitDriveCpp(bd,Let2DrvCpp(bd->first_drv_let,true));
 }
 
-void BlkDevsRelease(bool can_yield)
+extern "C" CBlkDev *BlkDevsReleaseNext(size_t *i)
 {
   auto *task=CurrentTask();
-  ATAChannelsRelease(task);
-  if (!blkdev.blkdevs) return;
-  for (size_t i=0;i<BLKDEVS_NUM;i++) {
-    {
-      CMemLock lock(disk_lock_flags);
-      while (i<BLKDEVS_NUM) {
-        auto &bd=blkdev.blkdevs[i];
-        if (bd.bd_signature==BD_SIGNATURE_VAL && bd.owning_task==task &&
-            (bd.locked_flags&1))
-          break;
-        i++;
-      }
-    }
-    if (i<BLKDEVS_NUM && BlkDevUnlockOwner(&blkdev.blkdevs[i],true) && can_yield)
-      _YIELD();
+  if (!*i) ATAChannelsRelease(task);
+  if (!blkdev.blkdevs) return nullptr;
+  CMemLock lock(disk_lock_flags);
+  while (*i<BLKDEVS_NUM) {
+    auto *bd=&blkdev.blkdevs[(*i)++];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->owning_task==task)
+      return bd;
+  }
+  return nullptr;
+}
+
+void BlkDevsRelease(bool can_yield)
+{
+  size_t i=0;
+  while (auto *bd=BlkDevsReleaseNext(&i)) {
+    if (can_yield)
+      BlkDevUnlockCpp(bd,true);
+    else
+      // TaskEnd releases the lock held by the dying task without yielding.
+      BlkDevUnlockOwner(bd,true);
   }
 }
 

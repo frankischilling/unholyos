@@ -291,11 +291,11 @@ EXTERN DirFilesFlattenCpp
 EXTERN FilesFind2Cpp
 EXTERN DrvLockCpp
 EXTERN DrvUnlockCpp
-EXTERN DrvsReleaseCpp
+EXTERN DrvsReleaseNext
 EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
 EXTERN BlkDevInitDriveCpp,RaiseHolyC
-EXTERN BlkDevsReleaseCpp
+EXTERN BlkDevsReleaseNext
 EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
 EXTERN DskCacheQueRem
@@ -606,11 +606,128 @@ HOLYC_CPP DirEntryCompareClusHC,DirEntryCompareClusCpp,2
 HOLYC_CPP DirFilesSortHC,DirFilesSortCpp,2
 HOLYC_CPP DirFilesFlattenHC,DirFilesFlattenCpp,3
 HOLYC_CPP FilesFind2HC,FilesFind2Cpp,2
-HOLYC_CPP DrvLockHC,DrvLockCpp,1
-HOLYC_CPP DrvUnlockHC,DrvUnlockCpp,2
-HOLYC_CPP DrvsReleaseHC,DrvsReleaseCpp,0
-HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1
-HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2
+
+; The four public calls can return FALSE on the original HolyC stack.
+; Changes of ownership, resets and yields stay in DskDrv and DskBlkDev.
+; Enter the nested HolyC checks on errors for Fs->except_callers.
+%macro DISK_LOCK_CHECK 2
+	MOV	RCX,[RSP+8]
+%ifidni %1,DRV
+	TEST	RCX,RCX
+	JZ	%%bad_drv
+	CMP	DWORD [RCX+CDrv_DV_SIGNATURE],DRV_SIGNATURE_VAL
+	JNE	%%bad_drv
+%ifidni %2,UNLOCK
+	TEST	BYTE [RCX+CDrv_LOCKED_FLAGS],1
+	JZ	%%no
+	MOV	RDX,[FS:0]
+	CMP	[RCX+CDrv_OWNING_TASK],RDX
+	JNE	%%no
+%endif
+	MOV	RCX,[RCX+CDrv_BD]
+%endif
+	TEST	RCX,RCX
+	JZ	%%bad_bd
+	CMP	DWORD [RCX+CBlkDev_BD_SIGNATURE],BD_SIGNATURE_VAL
+	JNE	%%bad_bd
+	MOV	EAX,[RCX+CBlkDev_TYPE]
+	DEC	EAX
+	CMP	EAX,BDT_TYPES_NUM-2
+	JA	%%bad_bd
+%ifidni %1 %+ %2,DRVUNLOCK
+	JMP	%%native
+%else
+	; Longer private chains and cycles go through BlkDevLockFwding.
+	MOV	EAX,BLKDEVS_NUM
+%%next:
+	MOV	RDX,[RCX+CBlkDev_LOCK_FWDING]
+	TEST	RDX,RDX
+	JZ	%%owner
+	MOV	RCX,RDX
+	DEC	EAX
+	JNZ	%%next
+	JMP	%%native
+%%owner:
+	TEST	BYTE [RCX+CBlkDev_LOCKED_FLAGS],1
+%ifidni %2,LOCK
+	JZ	%%native
+	MOV	RDX,[FS:0]
+	CMP	[RCX+CBlkDev_OWNING_TASK],RDX
+	JNE	%%native
+%ifidni %1,DRV
+	MOV	RCX,[RSP+8]
+	TEST	BYTE [RCX+CDrv_LOCKED_FLAGS],1
+	JZ	%%native
+	CMP	[RCX+CDrv_OWNING_TASK],RDX
+	JNE	%%native
+%endif
+	XOR	EAX,EAX
+	RET	8
+%else
+	JZ	%%no
+	MOV	RDX,[FS:0]
+	CMP	[RCX+CBlkDev_OWNING_TASK],RDX
+	JE	%%native
+%endif
+%endif
+%ifidni %2,UNLOCK
+%%no:
+	XOR	EAX,EAX
+	RET	16
+%endif
+%ifidni %1,DRV
+%%bad_drv:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	BYTE 1
+	PUSH	RCX
+	CALL	DrvChkHC
+	LEAVE
+	JMP	%%native
+%endif
+%%bad_bd:
+	PUSH	RBP
+	MOV	RBP,RSP
+%ifidni %1,DRV
+%ifidni %2,UNLOCK
+	PUSH	QWORD [RBP+24]
+	PUSH	RCX
+	CALL	BlkDevUnlockHC
+%else
+	PUSH	RCX
+	CALL	BlkDevLockHC
+%endif
+%else
+	PUSH	BYTE 1
+	PUSH	RCX
+	CALL	BlkDevChkHC
+%endif
+	LEAVE
+%%native:
+%endmacro
+HOLYC_CPP DrvLockHC,DrvLockCpp,1,0,{DISK_LOCK_CHECK DRV,LOCK}
+HOLYC_CPP DrvUnlockHC,DrvUnlockCpp,2,0,{DISK_LOCK_CHECK DRV,UNLOCK}
+; Resume after the last slot even when Unlock yields or follows a
+; different controller. Keep the public release frame for exceptions.
+%macro DISK_RELEASE 3
+%1:
+	HC_FRAME_SETUP 0
+	SUB	RSP,16
+	MOV	QWORD [RSP],0
+%%next:
+	MOV	RDI,RSP
+	CALL	%2
+	TEST	RAX,RAX
+	JZ	HC_RETURN_0
+	PUSH	BYTE 1
+	PUSH	RAX
+	CALL	%3
+	JMP	%%next
+%endmacro
+DISK_RELEASE DrvsReleaseHC,DrvsReleaseNext,DrvUnlockHC
+HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1,0,{DISK_LOCK_CHECK BD,LOCK}
+HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2,0,{DISK_LOCK_CHECK BD,UNLOCK}
+
 BlkDevInitHC:
 	HC_FRAME_SETUP 1
 	TEST	RDI,RDI
@@ -627,7 +744,7 @@ BlkDevInitHC:
 	MOV	RDI,'BlkDev'
 	CALL	RaiseHolyC
 	UD2
-HOLYC_CPP BlkDevsReleaseHC,BlkDevsReleaseCpp,0
+DISK_RELEASE BlkDevsReleaseHC,BlkDevsReleaseNext,BlkDevUnlockHC
 HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
 HOLYC_CPP DskCacheQueRemHC,DskCacheQueRem,1

@@ -311,6 +311,13 @@ probe compares the bytes, guard bytes, stream positions, timestamps,
 lock owners and task switches. Both logs must contain
 `Image read edges FFFFFF DONE`.
 
+[ImageReset.HC](../Linux/Fixtures/ImageReset.HC) marks pending bitmap
+edits on all three drives. It releases the inner drive with reset set
+and checks the three flags, bitmap positions and owners. The first read
+ends in the outer cache with the RAM drive still awaiting initialization.
+The next read goes through to RAM. Both guests should report
+`Image reset 1FFF DONE`.
+
 [ImageTransferTime.HC](../Linux/Fixtures/ImageTransferTime.HC) uses
 fresh images for timing. It writes and reads two consecutive sectors
 256 times per sample and checks all 1,024 bytes after each read. The
@@ -412,6 +419,15 @@ returned by the two assembly entries, rounded sizes and the private
 heap's page and byte counts. It measures nine runs of 100,000
 `Free(MAlloc(39,hc))` pairs after warming the free list. The reported
 median covers small, repeated allocations on one CPU.
+
+[DiskLockTime.HC](../Linux/Fixtures/DiskLockTime.HC) runs five batches
+of 16,384 requests on private records. The first two repeat `BlkDevLock`
+and `DrvLock` on a controller the task owns. The next two follow an
+image and a second IDE unit to that controller. The last batch calls
+both unlock routines with no lock held. Each batch starts with one
+warmup run. The comparator reads nine `Lock clocks` samples per batch.
+The guest checks return values and final ownership. These intervals
+exclude transfers, changes of owner and the yields on release.
 
 The [compiler tests](Boot.md#holyc-operands-and-number-scanning) run
 nine passes. Each `Compiler clocks` sample adds the ticks spent in

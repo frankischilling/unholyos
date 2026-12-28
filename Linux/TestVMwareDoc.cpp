@@ -32,7 +32,9 @@ Free(vm_adam_line);
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
   start+="\n"+Source("ImageReadEdges.HC");
+  start+="\n"+Source("ImageReset.HC");
   start+="\n"+Source("ImageTransferTime.HC");
+  start+="\n"+Source("DiskLockTime.HC");
   start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
@@ -165,7 +167,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,12> samples{{
+  std::array<CSamples,17> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -173,6 +175,11 @@ struct CTimings
     {"Open clocks FAT32 ","32 FAT32 replacements and reopens,"},
     {"Image clocks 0 ","256 nested image pairs, cache off,"},
     {"Image clocks 1 ","256 nested image pairs, outer cache on,"},
+    {"Lock clocks 0 ","16,384 repeated BlkDevLock calls,"},
+    {"Lock clocks 1 ","16,384 repeated DrvLock calls,"},
+    {"Lock clocks 2 ","16,384 forwarded BlkDevLock calls,"},
+    {"Lock clocks 3 ","16,384 forwarded DrvLock calls,"},
+    {"Lock clocks 4 ","16,384 unowned drive and device unlock pairs,"},
     {"AC clocks ","65,536 AutoComplete words"},
     {"Heap clocks ","100,000 heap pairs"},
     {"Compiler clocks ","96 HolyC functions"},
@@ -313,7 +320,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
-      {"Image read edges ","FFFFFF DONE"},{"Image timing ","1 DONE"},
+      {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},{"Image timing ","1 DONE"},
+      {"Lock timing ","1 DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},

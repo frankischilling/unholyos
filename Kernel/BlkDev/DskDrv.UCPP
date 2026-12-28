@@ -152,13 +152,12 @@ bool DrvFATInfoRefresh(CDrv &dv)
   return true;
 }
 
-void DrvFATCacheResetDevice(CBlkDev *bd,bool controller)
+void DrvFATCacheResetDevice(CBlkDev *bd)
 {
   if (!bd || !blkdev.drvs) return;
   for (size_t i=0;i<DRVS_NUM;i++) {
     auto &dv=blkdev.drvs[i];
-    if (dv.dv_signature==DRV_SIGNATURE_VAL &&
-        (dv.bd==bd || (controller && BlkDevLockTarget(dv.bd)==bd))) {
+    if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==bd) {
       DrvFATCacheReset(dv);
       if (dv.fis)
         if (auto *state=DrvFATState(dv)) state->fis_stale=true;
@@ -435,6 +434,8 @@ bool DrvFATRead(const CDrv &drive,uint64_t index,void *buf,size_t offset,size_t 
 bool DrvLockBoth(CDrv *dv,CBlkDev *target)
 {
   auto *task=CurrentTask();
+  if ((!target || DiskLockOwned(target,task)) && DiskLockOwned(dv,task))
+    return false;
   for (;;) {
     {
       CMemLock lock(disk_lock_flags);
@@ -479,7 +480,7 @@ bool DrvUnlockOwner(CDrv *dv)
 extern "C" uint64_t DrvLockCpp(CDrv *dv)
 {
   DrvChkCpp(dv,true);
-  auto *target=BlkDevLockTarget(dv->bd);
+  auto *target=BlkDevLockFwding(dv->bd);
   if (!target) RaiseHolyC(0x7665446B6C42); // BlkDev
   return DrvLockBoth(dv,target);
 }
@@ -488,17 +489,22 @@ extern "C" uint64_t DrvLockCpp(CDrv *dv)
 // acquire the controller in that interval, but must wait for the drive.
 static bool DrvUnlockHeld(CDrv *dv,bool rst,bool can_yield)
 {
+  CBlkDev *bd;
   bool controller;
+  if (!DiskLockOwned(dv,CurrentTask())) return false;
   {
     CMemLock lock(disk_lock_flags);
     if (!(dv->locked_flags&1) || dv->owning_task!=CurrentTask())
       return false;
-    auto *bd=BlkDevLockTarget(dv->bd);
+    bd=can_yield ? BlkDevLockFwding(dv->bd) : BlkDevLockTarget(dv->bd);
     controller=bd && BlkDevUnlockOwnerHeld(bd,rst);
-    if (!controller || !can_yield)
+    if ((!controller && bd) || !can_yield)
       DrvUnlockOwnerHeld(dv);
   }
   if (!can_yield) return true;
+  // BlkDevUnlock throws before DrvUnlock releases the drive. Leave
+  // disk_lock_flags before transferring control to the HolyC handler.
+  if (!bd) RaiseHolyC(0x7665446B6C42); // BlkDev
   if (controller) {
     _YIELD();
     if (!DrvUnlockOwner(dv)) return false;
@@ -513,24 +519,24 @@ extern "C" uint64_t DrvUnlockCpp(CDrv *dv,uint8_t rst)
   return DrvUnlockHeld(dv,rst,true);
 }
 
+extern "C" CDrv *DrvsReleaseNext(size_t *i)
+{
+  if (!blkdev.drvs) return nullptr;
+  auto *task=CurrentTask();
+  CMemLock lock(disk_lock_flags);
+  while (*i<DRVS_NUM) {
+    auto *dv=&blkdev.drvs[(*i)++];
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->owning_task==task)
+      return dv;
+  }
+  return nullptr;
+}
+
 void DrvsRelease(bool can_yield)
 {
-  if (!blkdev.drvs) return;
-  auto *task=CurrentTask();
-  for (size_t i=0;i<DRVS_NUM;i++) {
-    {
-      CMemLock lock(disk_lock_flags);
-      while (i<DRVS_NUM) {
-        auto &dv=blkdev.drvs[i];
-        if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.owning_task==task &&
-            (dv.locked_flags&1))
-          break;
-        i++;
-      }
-    }
-    if (i<DRVS_NUM)
-      DrvUnlockHeld(&blkdev.drvs[i],true,can_yield);
-  }
+  size_t i=0;
+  while (auto *dv=DrvsReleaseNext(&i))
+    DrvUnlockHeld(dv,true,can_yield);
 }
 
 extern "C" void DrvsReleaseCpp()

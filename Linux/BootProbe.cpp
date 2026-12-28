@@ -93,22 +93,6 @@ static bool BootSourcesRead(const CDrv &dv)
 
 static CExeResult BootIndexed(const char *src);
 
-static void BootSourceFile(const CDrv &dv,const char *source,const char *export_name)
-{
-  // A standalone fixture can redeclare a symbol already typed by Adam.
-  // Expose the system export for that declaration only.
-  auto *table=adam_task->hash_table;
-  auto *symbol=export_name ? HashFind(export_name,table,HTT_EXPORT_SYS_SYM) : nullptr;
-  CHashExport binding{};
-  if (symbol)
-    binding=*reinterpret_cast<CHashExport *>(symbol);
-  if (binding.sym.hash.str)
-    HashAdd(&binding.sym.hash,table);
-  BootFileProgramReport(dv,source);
-  if (binding.sym.hash.str)
-    HashRemove(&binding.sym.hash,table);
-}
-
 static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
 {
   char source[STR_LEN];
@@ -118,8 +102,7 @@ static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
     bool indexed=!StrNCmpCpp(stems,prefix,sizeof(prefix)-1);
     if (indexed)
       stems+=sizeof(prefix)-1;
-    auto *stem=stems;
-    stems+=BootHolyCPath(source,stem);
+    stems+=BootHolyCPath(source,stems);
     if (!*source)
       continue;
     if (indexed) {
@@ -131,17 +114,8 @@ static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
         BootProgramFinish(source,run.okay);
         Free(src);
       }
-    } else {
-      auto *p=source+1;
-      while (*p && *p!='|')
-        p++;
-      const char *name=nullptr;
-      if (*p) {
-        name=stem+(p-source);
-        __builtin_memcpy(p,".HC",4);
-      }
-      BootSourceFile(dv,source,name);
-    }
+    } else
+      BootFileProgramReport(dv,source);
   }
   return stems;
 }
