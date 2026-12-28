@@ -972,6 +972,20 @@ try {
   LoadAnchors(argv[2],root,symbols);
   // Keep every kernel, compiler and Adam entry ahead of optional code.
   symbols.merge(programs);
+  // An installed HolyC function keeps its spelling. If its C++ body
+  // has that same name, offer the usual Cpp lookup for the translation.
+  // Existing exports, wrapper labels and program names take precedence.
+  for (const auto &[site,name]:calls.guests) {
+    if (!site.first.starts_with("Adam/")) continue;
+    auto source=symbols.find(name),body=bodies.find(name);
+    if (source==symbols.end() || source->second.ambiguous ||
+        body==bodies.end() || body->second.ambiguous ||
+        !body->second.file.ends_with(".UCPP")) continue;
+    const auto file=destination(source->second.file);
+    if (file.starts_with("Adam/") && file.ends_with(".HC") &&
+        OriginalSource(body->second.file)=="Doc/Source/"+std::string(file))
+      symbols.emplace(name+"Cpp",body->second);
+  }
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.
   if (projects!=argv+argc)

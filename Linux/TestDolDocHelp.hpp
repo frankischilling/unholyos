@@ -665,6 +665,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   sources.push_back({"MN:god","Adam/God/GodExt.HC.Z",17});
   sources.push_back({"MN:CmpBuf","Compiler/CMain.HC.Z",157});
   sources.push_back({"MN:DVDImageRead","Kernel/BlkDev/DskCDDVD.HC.Z",65});
+  sources.push_back({"MN:GrPlot1","Adam/Gr/GrPrimatives.HC",81});
+  sources.push_back({"MN:GrPlot1HC","Adam/Gr/GrPrimatives.asm",38});
+  sources.push_back({"MN:GrPlot1Cpp","Adam/Gr/GrPrimatives.UCPP",88});
+  sources.push_back({"MN:MeshInit","Adam/Gr/SpriteMesh.HC",823});
+  sources.push_back({"MN:MeshInitGuestHC","Adam/Gr/SpriteMesh.asm",63});
+  sources.push_back({"MN:MeshInitCpp","Adam/Gr/SpriteMesh.UCPP",962});
+  sources.push_back({"MN:ODECashKarp","Adam/AMathODE.HC",488});
+  sources.push_back({"MN:ODECashKarpHC","Adam/AMathODE.asm",422});
+  sources.push_back({"MN:ODECashKarpCpp","Adam/AMathODE.UCPP",496});
+  test.enter_setup(R"(Ed("MN:GrPlot1Cpp");)");
+  test.wait_text("bool GrPlot1(CDC *dc, int64_t x, int64_t y)");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocExt.HC,extern U8 *DocSave(");)");
   test.wait_text("extern U8 *DocSave(CDoc *doc");
   test.key("shift-esc");

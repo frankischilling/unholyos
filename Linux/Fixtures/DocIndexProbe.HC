@@ -1,25 +1,26 @@
 // Adam/DolDoc/DocLink.HC follows the current task's live source link.
 // A user definition can shadow a document value even on the boot DVD.
-Bool IndexShadow()
+Bool IndexShadow(U8 *name)
 {
-  CHashDefineStr *orig=HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR);
-  CHashDefineStr *def=DefineLoad("DD_TEMPLEOS_LOC","local");
+  CHashDefineStr *orig=HashFind(name,Fs->hash_table,HTT_DEFINE_STR);
+  CHashDefineStr *def=DefineLoad(name,"local");
   CHashDefineStr *other=HashFind("ST_DOC_CMDS",Fs->hash_table,HTT_DEFINE_STR);
-  U8 *actual=NULL,*expected=NULL;
+  U8 *link=MStrPrint("MN:%s",name),*actual=NULL,*expected=NULL;
   I64 line,want;
   Bool ok=FALSE;
-  if (orig && other && other->src_link) {
+  if (other && other->src_link) {
     Free(def->src_link);
     def->src_link=StrNew(other->src_link);
     if (EdLinkCvt(other->src_link,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
-        EdLinkCvt("MN:DD_TEMPLEOS_LOC",&actual,,&line,EDF_BAIL)==LK_FILE_LINE &&
+        EdLinkCvt(link,&actual,,&line,EDF_BAIL)==LK_FILE_LINE &&
         actual && expected && !StrCmp(actual,expected) && line==want)
       ok=TRUE;
   }
   Free(actual);
   Free(expected);
+  Free(link);
   HashRemDel(def,Fs->hash_table);
-  return ok && HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR)==orig;
+  return ok && HashFind(name,Fs->hash_table,HTT_DEFINE_STR)==orig;
 }
 
 I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
@@ -119,7 +120,11 @@ U0 DocIndexProbe()
     total++;
     p=end;
   }
-  if (!table || p!=table+size || checked!=matched+live || !IndexShadow || !IndexExportLinks)
+  if (!table || p!=table+size || checked!=matched+live ||
+      !HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR) ||
+      !IndexShadow("DD_TEMPLEOS_LOC") ||
+      HashFind("GrPlot1Cpp",Fs->hash_table,HTG_SRC_SYM) ||
+      !IndexShadow("GrPlot1Cpp") || !IndexExportLinks)
     "Index check failed %d %d %d %d DONE\n",total,checked,matched,live;
   else
     "Index rows %d %d %d %d DONE\n",total,checked,matched,live;

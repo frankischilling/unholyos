@@ -46,11 +46,15 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   // These macros call their second argument. The block and drive
   // adapters have no third argument after the C++ entry.
   const bool disk=token=="BLK_TRANSFER" || token=="DRV_LOOKUP";
-  if ((disk || token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC") && name.ends_with("HC")) {
+  if ((disk || token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC" ||
+       token=="MESH_ENTRY") && name.ends_with("HC")) {
     const auto next=row.find_first_not_of(" \t",comma+1);
     const auto end=disk?row.size():row.find(',',next);
     if (end!=row.npos && end>next) {
       const auto callee=row.substr(next,row.find_last_not_of(" \t\r",end-1)-next+1);
+      if (token=="MESH_ENTRY" && !callee.empty() && name.ends_with("GuestHC") &&
+          name.substr(0,name.size()-7)==callee)
+        return {name,global,callee};
       const auto stem=name.substr(0,name.size()-2);
       if (!stem.empty() && callee.starts_with(stem)) {
         const auto suffix=callee.substr(stem.size());

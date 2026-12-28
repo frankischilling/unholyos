@@ -14,6 +14,7 @@ struct CAssemblyLinks
     std::string label;
   };
   std::map<std::string,CSite> sites;
+  std::map<std::string,CSite> adam_calls;
   std::set<std::string> bodies;
 
   explicit CAssemblyLinks(const RedSeaMedia::CFiles &dvd)
@@ -50,6 +51,17 @@ struct CAssemblyLinks
       for (unsigned line=1;std::getline(input,row);line++) {
         if (row.ends_with('\r'))
           row.pop_back();
+        if (file.starts_with("Adam/") &&
+            (row.starts_with("HOLYC_CPP") || row.starts_with("MESH_ENTRY"))) {
+          std::istringstream fields(row);
+          std::string macro,wrapper,body;
+          fields>>macro;
+          if ((macro=="HOLYC_CPP" || macro=="MESH_ENTRY") &&
+              std::getline(fields>>std::ws,wrapper,',') &&
+              std::getline(fields>>std::ws,body,',') && !body.empty() &&
+              wrapper==body+(macro=="MESH_ENTRY"?"GuestHC":"HC"))
+            adam_calls.emplace(body,CSite{file,line,wrapper});
+        }
         if (plain) {
           if (row.starts_with("extern \"C\" bool PrsDollarCmdLinked("))
             sites.emplace("PrsDollarCmdLinked",CSite{file,line,row});
