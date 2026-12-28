@@ -13026,12 +13026,21 @@ stands alone. A pair can produce the value `#` without starting a
 directive. `LexToken` returns a private marker for an actual directive
 so the HolyC entry only needs a parser context for those tokens.
 
-`LexGetChar` first consumes any saved lookahead. It returns buffered
-bytes 32 through 255 directly when echo is off. `LexGetCharSlow`
-handles the remaining cases, including the cursor, shifted spaces,
-line counts and transitions between inputs. Both paths update
-`last_U16`. [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) checks
-these rules with the live operator tables, then restores the entries.
+The `LexGetChar` entry and the token loop use `LexNextChar`.
+It consumes saved lookahead first, then returns buffered bytes 32
+through 255 directly when echo is off. `LexGetCharSlow` handles the
+cursor, shifted spaces, line counts and transitions between inputs.
+Both paths update `last_U16`.
+
+`LexDigits` in [Lex.UCPP](../Compiler/Lex.UCPP) consumes buffered
+digits up to the first control byte or delimiter. Decimal and hex
+literals consult the same writable character maps as Terry A. Davis's
+[lexer](https://tinkeros.github.io/WbTempleOS/Compiler/Lex.html).
+Only the first character after the leading digit and the hexadecimal
+test use uppercase. A rejected letter keeps its original case in
+`last_U16`. Echo, a cursor or a change of input returns control to
+`LexGetChar`. [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) checks
+these rules and restores the operator tables and character maps.
 
 `Compiler/AsmInit.UCPP` exports `TK_CHAR_CONST` with the value from
 `Kernel/KernelA.HH` so HolyC programs can name the token returned by

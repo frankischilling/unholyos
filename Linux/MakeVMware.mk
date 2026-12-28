@@ -202,6 +202,26 @@ VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PRO
 VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_PAINTINGS := $(addprefix Home/Supplemental/Sup1Blog/,Paintings1.HC Paintings2.HC)
+
+VMWARE_GALLERY := $(BUILD)/Linux/TestVMwarePaintings
+$(VMWARE_GALLERY): Linux/TestVMwarePaintings.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp $(HOST_COMPRESS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
+
+.PHONY: vmware-paintings test-vmware-paintings test-vmware-paintings-reader
+vmware-paintings: $(VMWARE_GALLERY) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/PaintingsMacro.HC $(VMWARE_PAINTINGS)
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)/paintings"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/paintings/stock.iso" "$(VMWARE_DIR)/TempleOS-Paintings"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/paintings/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Paintings"
+
+test-vmware-paintings: $(VMWARE_GALLERY)
+	$< compare "$(VMWARE_DIR)/TempleOS-Paintings/serial.log" "$(VMWARE_DIR)/UnholyOS-Paintings/serial.log"
+
+test-vmware-paintings-reader: $(VMWARE_GALLERY)
+	$< test
+
+test: test-vmware-paintings-reader
+
 VMWARE_REZIP := Home/Supplemental/Sup1CodeScraps/Rezip.HC
 VMWARE_MEM_FILES := $(addprefix Home/Supplemental/Sup1CodeScraps/Mem/,\
 	Mem2Meg.HC UncachedAlloc.HC UncachedAlias.HC PageTableEntries.HC)

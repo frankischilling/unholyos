@@ -415,8 +415,13 @@ nine passes. Each `Compiler clocks` sample adds the ticks spent in
 96 calls to `ExePrint`. Code inspection and execution happen outside
 that interval. Each `Lex clocks` sample covers 4,096 calls returning
 numeric tokens, the final end of input and the checksum arithmetic.
+The guest then checks lookahead, including a number split across an
+include and its parent. These cases run outside the timed loop.
 The comparator checks both sets of results before reporting the
 medians. The timing samples can vary with host load.
+
+The [Paintings comparison](Supplemental.md#run-the-complete-paintings-macro)
+uses separate DVDs to run the full 1,000-record editor macro.
 
 The [supplemental memory test](Supplemental.md) runs the four disc 1
 sources on the installed DVD and on the stock guest's scratch drive.

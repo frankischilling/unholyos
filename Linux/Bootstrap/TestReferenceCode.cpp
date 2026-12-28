@@ -114,24 +114,33 @@ public:
                              std::to_string(src.line));
   }
 
-  // Exclude declarations and empty bodies. Do not read beyond the
-  // opening statement of a function to decide if it has a definition.
-  bool Body(const CSource &src,const std::string &name)
+  // Read through the first statement. Initializers in the argument
+  // list can contain braces, even in a declaration with no body.
+  static bool Definition(const std::vector<std::string> &lines,size_t line,
+                         std::string_view name,bool translated)
   {
-    const auto &lines=sources.at(src.path);
     std::string start;
-    for (size_t i=src.line-1;i<lines.size();i++) {
+    for (size_t i=line-1;i<lines.size();i++) {
       start+=lines[i];
       start+='\n';
       if (lines[i].find_first_of("{;}")==std::string::npos) continue;
       const auto t=Tokens(start);
       size_t pos=0;
-      while (pos<t.size() && t[pos].line==1 && t[pos].text!=name) pos++;
-      if (pos+1>=t.size() || t[pos].line!=1 || t[pos+1].text!="(") return false;
+      for (;pos+1<t.size() && t[pos].line==1;pos++)
+        if (t[pos+1].text=="(" &&
+            (t[pos].text==name || (translated && Spelling(t[pos].text,name))))
+          break;
+      if (pos+1>=t.size() || t[pos].line!=1) return false;
+      size_t depth=1;
       for (pos+=2;pos<t.size();pos++) {
-        if (t[pos].text==";") return false;
-        if (t[pos].text=="{") {
-          if (pos+1<t.size()) return t[pos+1].text!="}";
+        auto token=t[pos].text;
+        if (token=="(") depth++;
+        if (token==")" && depth) depth--;
+        if (depth) continue;
+        if (token==";" || token=="}") return false;
+        if (token=="{") {
+          while (++pos<t.size() && t[pos].text==";") {}
+          if (pos<t.size()) return t[pos].text!="}";
           break;
         }
       }
@@ -139,22 +148,77 @@ public:
     return false;
   }
 
+  bool Body(const CSource &src,const std::string &name,bool translated=false) const
+  {
+    return Definition(sources.at(src.path),src.line,name,translated);
+  }
+
+  static std::string Entry(std::string_view row,std::string_view name)
+  {
+    if (auto entry=AssemblyEntry(row);!entry.name.empty())
+      return std::string(entry.name);
+    if (auto stem=RandomEntry(row);!stem.empty())
+      return std::string(stem)+(name.ends_with("Cpp")?"Cpp":"HC");
+    const auto first=row.find_first_not_of(" \t");
+    if (first==row.npos)
+      return {};
+    const auto end=row.find_first_of(": \t;",first);
+    if (end==row.npos || row[end]!=':')
+      return {};
+    return std::string(row.substr(first,end-first));
+  }
+
   void Native(const std::string &name)
   {
     const auto stem=name.substr(0,name.size()-(name.ends_with("HC")?2:3));
     const auto src=Check(name,name,stem);
-    const auto &row=sources.at(src.path).at(src.line-1);
     if (src.path.ends_with(".asm")) {
-      auto first=row.find_first_not_of(" \t");
-      if ((first!=row.npos && row.compare(first,name.size()+1,name+":")==0) ||
-          AssemblyEntry(row).name==name || (!stem.empty() && RandomEntry(row)==stem))
+      if (Entry(sources.at(src.path).at(src.line-1),name)==name)
         return;
     } else if (src.path.ends_with(".UCPP") && name.ends_with("Cpp") && Body(src,name))
       return;
     throw std::runtime_error("Wrong native entry for "+name+" in "+src.path+","+
                              std::to_string(src.line));
   }
+
+  // Check the line selected by the original name independently of the
+  // exported adapter. A declaration and an implementation can share a file.
+  void Implementation(const CSource &src,const std::string &name,
+                      const std::set<std::string> &text)
+  {
+    if (src.path.ends_with(".asm")) {
+      const auto entry=Entry(sources.at(src.path).at(src.line-1),name);
+      if (!entry.empty() && Spelling(entry,name) && text.contains(entry)) {
+        assembly++;
+        return;
+      }
+    } else if ((src.path.ends_with(".UCPP") || src.path.ends_with(".UHPP")) &&
+               Body(src,name,true)) {
+      cpp++;
+      return;
+    }
+    throw std::runtime_error("No native body for "+name+" at "+src.path+","+
+                             std::to_string(src.line));
+  }
+
+  size_t assembly=0,cpp=0;
 };
+
+static void TestLinks()
+{
+  auto menu=[](const std::string &row) {
+    return CLinks::Definition({row,"int Next() {return 1;}"},1,"MenuNew",true);
+  };
+  if (!menu("int MenuNew(CFlags flags={1}) {return flags.x;}") ||
+      !menu("int MenuNewCpp() {return MenuNew({1});}") ||
+      menu("int MenuNew(CFlags flags={1});") || menu("int MenuNewHC();") ||
+      menu("int MenuNew() { /*empty*/ ; }") || menu("int MenuNewSub() {return 1;}") ||
+      !CLinks::Entry("GLOBAL IntNop","IntNop").empty() ||
+      !CLinks::Entry("  PUSH RAX ; IntNop:","IntNop").empty() ||
+      CLinks::Entry("IntNop:","IntNop")!="IntNop" ||
+      CLinks::Entry("RAND_ENTRY Rand","RandCpp")!="RandCpp")
+    throw std::runtime_error("Source link checks failed");
+}
 
 static std::string NativeName(const CRoutine &f)
 {
@@ -188,15 +252,17 @@ static bool Function(const CRoutine &f,CLinks &links,const std::set<std::string>
     for (const auto suffix:{"Cpp","HC","GuestHC"}) {
       const auto entry=base+suffix;
       if (!entries.contains(entry)) continue;
-      const auto target=links.Check(entry,entry,base).path;
-      if (target.starts_with(origin) ||
-          (origin=="Adam/ASnd" && target.starts_with("Adam/Snd/"))) {
+      const auto target=links.Check(entry,entry,base);
+      if (target.path.starts_with(origin) ||
+          (origin=="Adam/ASnd" && target.path.starts_with("Adam/Snd/"))) {
+        links.Implementation(target,entry,text);
         installed.insert(name);
         return true;
       }
     }
     throw std::runtime_error("No native entry for installed "+name+" in "+src.path);
   }
+  links.Implementation(src,name,text);
   if (text.contains(name)) return true;
   if (name==f.name && (text.contains(name+"Cpp") || text.contains(name+"HC") ||
                        text.contains(name+"GuestHC"))) return true;
@@ -237,6 +303,7 @@ int main(int argc,char **argv)
 try {
   if (argc!=4 || !*argv[1])
     throw std::runtime_error("Usage: TestReferenceCode TEMPLEOS_REFERENCE_DIR Symbols.TXT ReferenceCode.nm");
+  TestLinks();
   CLinks links(argv[2]);
   std::set<std::string> entries;
   const auto text=TextSymbols(argv[3],entries);
@@ -256,7 +323,8 @@ try {
     labels.insert(f.label);
     Assembly(f,links,text);
   }
-  std::cout<<entries.size()<<" linked HC and Cpp source entries, "
+  std::cout<<links.cpp<<" C++ definitions and "<<links.assembly<<" assembly entries\n"
+           <<entries.size()<<" linked HC and Cpp source entries, "
            <<installed.size()<<" names with installed HolyC bodies\n"
            <<project.functions.size()<<" HolyC bodies in "<<paths.size()<<" files, "
            <<names.size()<<" names, "<<inlined<<" inline helpers\n"

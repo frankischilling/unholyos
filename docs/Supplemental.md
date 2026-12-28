@@ -211,8 +211,43 @@ It loads the first script with `CCF_JUST_LOAD`, calls `Main` with a missing
 HTML file and checks the message. It supplies three title and ID pairs
 in the saved editor format for the second script. The test compares the
 input, two-line sort and generated links byte for byte. Both guests print
-`Paintings FF DONE`. This covers the offline conversion. It leaves the
-first script's editor macro and the external website untested.
+`Paintings FF DONE`.
+
+## Run the complete Paintings macro
+
+[PaintingsMacro.HC](../Linux/Fixtures/PaintingsMacro.HC) supplies
+1,000 local HTML records in reverse order. The original first script
+converts the file and posts 23,027 key messages. The test checks the
+queue, consumes the opening editor command and calls `Ed` on the named
+document. The remaining messages drive the editor through the repeat
+searches and the final save. The second script reads that file, sorts
+the records and generates the links. The guest compares every byte of
+the three outputs, including the cursor in the last opening tag.
+It never requests the website.
+
+Set `TEMPLEOS_REFERENCE_ISO` to the unmodified V5.03 image and choose
+a new directory on the host.
+
+```sh
+make vmware-paintings VMWARE_DIR=VMs/gallery
+```
+
+Start `TempleOS-Paintings/Boot.vmx` and `UnholyOS-Paintings/Boot.vmx`
+in that directory. Leave the keyboards alone until both serial logs
+reach `Gallery done 1`. The stock guest reads copies of the two original
+scripts from B. The native guest reads them from `::/Home/Supplemental` on
+the DVD. Each guest leaves its results in `B:/Gallery`.
+
+```sh
+make test-vmware-paintings VMWARE_DIR=VMs/gallery
+```
+
+The expected editor file is 79,894 bytes. The sorted file is 22,000
+bytes and the links occupy 94,001 bytes. The reader also requires the
+key checksum `BDC148E9AEE06966`, 2,001 scan codes, no unconsumed
+messages and a return value of 2,000 from the second script.
+
+## Other supplemental tests
 
 `make test-supplemental-boot` runs two BIOS examples from the first disc.
 It copies Terry A. Davis's original files to B and saves the guest output

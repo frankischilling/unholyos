@@ -63,6 +63,15 @@ installed HolyC programs. For example, `MPDrawIt` opens
 `Adam/Gr/SpriteMesh.HC` and `MeshMPDrawItCpp` opens the native entry
 in `Adam/Gr/SpriteMesh.UCPP`.
 
+For each of the 1,843 original bodies, the checker follows the selected
+source link through to the native definition. Both toolchains found
+1,708 C++ definitions and 135 assembly entries. A default argument
+with braces cannot turn a declaration into a definition. The assembly
+entry must be a linked label or a macro call that defines that label.
+A reference in a comment or a `GLOBAL` directive fails the check.
+This verifies where the code lives. The runtime comparisons below
+exercise particular paths through it.
+
 The block transfer names illustrate the two calling conventions.
 When the active HolyC source link is unavailable, `MN:BlkRead` opens
 `BlkReadGuestCpp` in `Kernel/BlkDev/DskBlk.UCPP`. `MN:BlkReadCpp`
@@ -832,7 +841,8 @@ Linux/make_tosz
   linked HolyC compiler. It covers narrow arguments, bit operations,
   field and array updates, floating-point temporaries and loops.
   [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) checks six operator
-  table cases and eight input and lookahead cases. See the
+  table cases, eight input and lookahead cases and twelve numeric
+  cases against the running compiler. See the
   [expected results](Boot.md#holyc-operands-and-number-scanning).
   These checks leave the separate indexed emitter outside their scope.
 

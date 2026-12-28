@@ -76,6 +76,83 @@ I64 LexBufferedChars()
   return bits;
 }
 
+// Numeric scanning in Terry A. Davis's Compiler/Lex.HC.
+#ifaot
+import U0 LexIncludeStr(CCmpCtrl *cc,U8 *name,U8 *src,Bool actual_file);
+#else
+extern U0 LexIncludeStr(CCmpCtrl *cc,U8 *name,U8 *src,Bool actual_file);
+#endif
+
+I64 LexNumericEdges()
+{
+  I64 flags=GetRFlags,bits=0;
+  Bool q,Q,g,old;
+  CCmpCtrl *cc=CmpCtrlNew("1q2 12q3 1.2q3 0xgFz",CCF_DONT_FREE_BUF);
+  CLI
+  q=Bts(char_bmp_dec_numeric,'q');
+  Q=Bts(char_bmp_dec_numeric,'Q');
+  g=Bts(char_bmp_hex_numeric,'G');
+  if (Lex(cc)==TK_I64 && cc->cur_i64==432 &&
+      Lex(cc)==TK_I64 && cc->cur_i64==1853)
+    bits|=1;
+  if (Lex(cc)==TK_F64 && cc->cur_f64==1853*Pow10I64(-3))
+    bits|=2;
+  if (Lex(cc)==TK_I64 && cc->cur_i64==0x10F && cc->last_U16=='z' &&
+      (cc->flags&CCF_USE_LAST_U16))
+    bits|=4;
+  if (!q) Btr(char_bmp_dec_numeric,'q');
+  if (!Q) Btr(char_bmp_dec_numeric,'Q');
+  if (!g) Btr(char_bmp_hex_numeric,'G');
+  SetRFlags(flags);
+  if (Lex(cc)==TK_IDENT && !StrCmp(cc->cur_str,"z") && !Lex(cc))
+    bits|=8;
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("0b1023 0x19f..2 3...4 5E+3 .125 1xA 2B1",CCF_DONT_FREE_BUF);
+  if (Lex(cc)==TK_I64 && cc->cur_i64==2 && cc->last_U16=='2' &&
+      Lex(cc)==TK_I64 && cc->cur_i64==23)
+    bits|=16;
+  if (Lex(cc)==TK_I64 && cc->cur_i64==0x19F && Lex(cc)==TK_DOT_DOT &&
+      Lex(cc)==TK_I64 && cc->cur_i64==2 && Lex(cc)==TK_I64 &&
+      (cc->flags&CCF_LAST_WAS_DOT) && Lex(cc)==TK_ELLIPSIS &&
+      !(cc->flags&CCF_LAST_WAS_DOT) && Lex(cc)==TK_I64 && cc->cur_i64==4)
+    bits|=32;
+  if (Lex(cc)==TK_F64 && cc->cur_f64==5.0 && Lex(cc)=='+' &&
+      Lex(cc)==TK_I64 && cc->cur_i64==3 &&
+      Lex(cc)==TK_F64 && cc->cur_f64==0.125)
+    bits|=64;
+  if (Lex(cc)==TK_I64 && cc->cur_i64==26 &&
+      Lex(cc)==TK_I64 && cc->cur_i64==5 && !Lex(cc))
+    bits|=128;
+  CmpCtrlDel(cc);
+
+  cc=CmpCtrlNew("+45 67\x05" "89\nAB ",CCF_DONT_FREE_BUF);
+  if (Lex(cc)=='+' && cc->last_U16=='4') {
+    LexIncludeStr(cc,NULL,StrNew("123"),FALSE);
+    if (Lex(cc)==TK_I64 && cc->cur_i64==12345 && cc->last_U16==' ')
+      bits|=256;
+  }
+  if (Lex(cc)==TK_I64 && cc->cur_i64==6789 && cc->last_U16=='\n' &&
+      cc->lex_include_stk->line_num==2 && *cc->lex_include_stk->line_start=='A')
+    bits|=512;
+  LexIncludeStr(cc,NULL,StrNew("0xC"),FALSE);
+  if (Lex(cc)==TK_I64 && cc->cur_i64==12 && cc->last_U16=='\n' &&
+      Lex(cc)==TK_IDENT && !StrCmp(cc->cur_str,"AB") && !Lex(cc))
+    bits|=1024;
+  CmpCtrlDel(cc);
+
+  old=Silent(TRUE);
+  cc=CmpCtrlNew("0X1e2 12.34e-2 0B11",CCF_DONT_FREE_BUF);
+  cc->opts|=OPTF_ECHO;
+  if (Lex(cc)==TK_I64 && cc->cur_i64==482 &&
+      Lex(cc)==TK_F64 && cc->cur_f64==1234*Pow10I64(-4) &&
+      Lex(cc)==TK_I64 && cc->cur_i64==3 && !Lex(cc))
+    bits|=2048;
+  CmpCtrlDel(cc);
+  Silent(old);
+  return bits;
+}
+
 U0 LexNumbers()
 {
   U8 *row="12345678901234567890 0xABcdef7654321098 0b1101010110010110 "
@@ -110,7 +187,7 @@ U0 LexNumbers()
   Free(src);
   for (j=0;j<9;j++)
     "Lex clocks %d %d\n",j,ticks[j];
-  "Lex numbers %X %d %X %X DONE\n",value,same,LexPairs,LexBufferedChars;
+  "Lex numbers %X %d %X %X %X DONE\n",value,same,LexPairs,LexBufferedChars,LexNumericEdges;
 }
 
 LexNumbers;

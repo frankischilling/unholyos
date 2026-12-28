@@ -6859,13 +6859,18 @@ these bodies need an address adjustment.
 
 [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) reads 512 lines of
 decimal, hexadecimal, binary and floating-point literals. It checks
-the final input pointer and line number on every pass. It also edits
-the three operator tables and checks lookahead across control bytes.
+the final input pointer and line number on every pass. The three
+masks check six operator-table cases, eight input cases and twelve
+numeric cases. The latter change the decimal and hexadecimal bitmaps,
+cross an include boundary with a digit in lookahead, split a number
+at the cursor and check the characters after a literal. They also
+check echo, ranges, ellipses, exponents and nonzero base prefixes.
+The probe restores the maps before it resumes normal input.
 
 ```text
 JIT code 9011 9445DB69E7815839 C0F3BBB07739FE41 DONE
 JIT values 90903FD1C5E55503 1 DONE
-Lex numbers 2361128BD1424001 1 3F FF DONE
+Lex numbers 2361128BD1424001 1 3F FF FFF DONE
 ```
 
 ## CPU divide errors
