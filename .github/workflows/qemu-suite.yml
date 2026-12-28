@@ -28,7 +28,21 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
+      # A shallow fetch usually takes a few seconds. Bound the whole step
+      # as well as the transfer so a stuck connection gets a fresh attempt.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        id: checkout
+        timeout-minutes: 1
+        continue-on-error: true
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+          GIT_HTTP_LOW_SPEED_TIME: '30'
+        with:
+          persist-credentials: false
+      - name: Retry checkout
+        if: steps.checkout.outcome != 'success'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-tools
@@ -69,8 +83,17 @@ jobs:
           CCACHE_DIR: ${{ runner.temp }}/ccache
         if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
         run: ccache --show-stats
-      - name: Save compiler cache
+      # Keep the full cache during the build. Only the writer needs to
+      # discard old objects before every shard downloads the next archive.
+      - name: Trim compiler cache
+        id: trim-cache
         if: success() && github.event_name == 'push' && matrix.shard == 2 && steps.compiler-cache.outputs.cache-hit != 'true'
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
+          CCACHE_MAXSIZE: 64M
+        run: ccache --cleanup
+      - name: Save compiler cache
+        if: steps.trim-cache.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ runner.temp }}/ccache

@@ -360,7 +360,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       key(name);
   };
   auto type_cmd = [&](std::string_view cmd) {
-    TypeGuestText(vm, cmd, true);
+    TypeTerminalCommand(vm,cmd);
     key("ret");
   };
   auto wait_mem = [&](uint64_t field, uint64_t value, const char *error) {

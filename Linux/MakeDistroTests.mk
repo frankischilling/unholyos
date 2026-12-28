@@ -70,7 +70,14 @@ DISTRO_APP_TESTS += test-lattice
 DISTRO_APP_TESTS += test-pick-demo test-pick-3d test-light-table test-low-pass-filter test-bounce test-scroll-bars test-rotate-tank
 DISTRO_APP_TESTS += test-net-of-dots test-budget test-psalmody test-window-grab test-ring3-demo test-stack-grow-demo
 DISTRO_APP_TESTS += test-wallpaper-fish test-wallpaper-ctrl test-slider-demo test-drive-reports
-DISTRO_APP_TESTS += test-cartesian test-doc-list test-doldoc-help test-click-callback test-doc-display
+DISTRO_APP_TESTS += test-cartesian test-doc-list test-click-callback test-doc-display
+# Give each link scan its own guest. The combined TestBoot modes still run
+# the checks in one session for anyone tracing state between probes.
+DOLDOC_DVD_TESTS := test-doldoc-search test-doldoc-manuals test-doldoc-files \
+                    test-doldoc-index test-doldoc-editor test-doldoc-sources
+DISTRO_APP_TESTS += $(DOLDOC_DVD_TESTS)
+.PHONY: test-doldoc-help
+test-doldoc-help: $(DOLDOC_DVD_TESTS)
 DISTRO_APP_TESTS += test-adam-help
 DISTRO_APP_TESTS += test-life-demo test-life-aot
 DISTRO_APP_TESTS += test-hanoi test-mouse-demo
@@ -466,12 +473,19 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 
 test: $(PREDATOR_PREY_TESTS)
 
-.PHONY: test-distro-boot
-test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
+DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup test-doldoc-editor-hd test-doldoc-sources-hd
+.PHONY: test-distro-boot $(DISTRO_BOOT_TESTS)
+test-distro-boot: $(DISTRO_BOOT_TESTS)
+test-distro-dvd-boot: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-boot "$(QEMU)" $(ISO) $(BUILD)/distro-dvd-boot
-	$(BOOT_TEST) --distro-hd-boot "$(QEMU)" $(HDD_IMAGE) $(BUILD)/distro-hd-boot
 
-test: test-distro-boot
+test-distro-hd-startup: $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --distro-hd-startup "$(QEMU)" $< $(BUILD)/distro-hd-boot
+
+test-doldoc-editor-hd test-doldoc-sources-hd: test-%: $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
+
+test: $(DISTRO_BOOT_TESTS)
 
 .PHONY: test-distro-tour
 test-distro-tour: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
