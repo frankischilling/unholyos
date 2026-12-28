@@ -26,6 +26,8 @@ constexpr CTextProbe nested_redsea_probes[]{
      "DONE", "Image transfers FFFFFFFFFFFF DONE\n", image_transfer_exceptions, true},
     {"image-read-edges", "/ImageReadEdges.HC", "", "Image read edges ",
      "DONE", "Image read edges FFFFFF DONE\n", {}, true},
+    {"image-reset", "/ImageReset.HC", "", "Image reset ",
+     "DONE", "Image reset 1FFF DONE\n", {}, true},
     {"redsea-free-list", "/RedSeaFreeListProbe.HC", "", "RedSea free list ",
      "RedSea free list ", "RedSea free list 7F\n", {}, true},
     {"redsea-bitmap", "/RedSeaBitmapProbe.HC", "", "RedSea bitmap ",

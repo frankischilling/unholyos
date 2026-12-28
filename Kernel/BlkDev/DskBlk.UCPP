@@ -199,12 +199,15 @@ static bool BlkRange(const CDrv *dv,int64_t blk,int64_t count)
 
 // The drive lock may have yielded. Check the current forwarding links,
 // initialization bits and write access together before touching the cache.
-static bool BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool write)
+static bool BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool write,bool guest=false)
 {
   auto &bd=*dv->bd;
   if (bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) {
     bool ready;
-    if (!BlkDevImageTarget(bd,write,&ready) || !ready) {
+    // HolyC checks each device as it reaches it through FBlkRead or
+    // FBlkWrite. A cache hit can stop short of a reset controller.
+    if (!BlkDevImageTarget(bd,write,&ready) ||
+        (!ready && (!guest || !(bd.flags&BDF_INITIALIZED)))) {
       // Initialization can change the extent or the physical disk size.
       if (!BlkDevEnsureInitialized(bd) || !BlkDevImageTarget(bd,write,nullptr))
         return false;
@@ -228,7 +231,7 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
                                   const CFile *image_origin=nullptr)
 {
   auto *bd=dv->bd;
-  if ((!dst && !src) || !BlkReadyRange(dv,blk,count,guest && src))
+  if ((!dst && !src) || !BlkReadyRange(dv,blk,count,guest && src,guest))
     return CBlkResult::Rejected;
   if (dst && (bd->flags&BDF_READ_CACHE)) RCacheCpp(dv,&dst,&blk,&count);
   if (!count) return CBlkResult::Done;

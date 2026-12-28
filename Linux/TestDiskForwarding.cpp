@@ -111,6 +111,7 @@ int main(int argc,char **argv)
     bool ready=false;
     Check(BlkDevImageChain(bd,true,&ready)==&base && ready,"initialized chain",i);
     Check(BlkDevLockTarget(&bd)==&base,"forwarded RAM drive",i);
+    Check(BlkDevLockFwding(&bd)==&base,"owner before opening a file",i);
     if (i) {
       ready=false;
       Check(BlkDevImageTarget(bd,true,&ready)==&base && ready,"writable target",i);
@@ -203,11 +204,21 @@ int main(int argc,char **argv)
   last.base0=base.base0;
   last.lock_fwding=&base;
   Check(!BlkDevLockTarget(inner),"channel cycle");
+  Check(!BlkDevLockFwding(inner),"owner cycle");
   last.lock_fwding=nullptr;
   base.lock_fwding=reinterpret_cast<CBlkDev *>(reinterpret_cast<uint8_t *>(&last)+1);
   Check(!BlkDevLockTarget(inner),"misaligned controller slot");
   CBlkDev outside=last;
   base.lock_fwding=&outside;
   Check(!BlkDevLockTarget(inner),"unregistered controller");
+  Check(BlkDevLockFwding(inner)==&outside,"private controller");
+  outside.lock_fwding=&outside;
+  Check(!BlkDevLockFwding(&outside),"self forwarding");
+  outside.lock_fwding=nullptr;
+  last.lock_fwding=&outside;
+  base.lock_fwding=&last;
+  Check(BlkDevLockFwding(inner)==&outside,"private extension of a full table");
+  inner->bd_signature=0;
+  Check(!BlkDevLockFwding(inner),"invalid owner source");
   std::puts("Checked every image depth, write access, cold and changed extents and IDE forwarding");
 }

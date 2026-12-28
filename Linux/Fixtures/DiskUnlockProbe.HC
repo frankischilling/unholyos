@@ -206,9 +206,210 @@ I64 DUReset(CDrv *dv)
   return bits;
 }
 
+// Private devices share a controller before any partition or file is mounted.
+I64 DUForward()
+{
+  CBlkDev primary,other,image,chain[BLKDEVS_NUM+1];
+  CDrv dv;
+  I64 bits=0,n,i;
+  MemSet(&primary,0,sizeof(CBlkDev));
+  primary.bd_signature=BD_SIGNATURE_VAL;
+  primary.type=BDT_ATA;
+  primary.base0=0x1F0;
+  primary.flags=BDF_INITIALIZED|BDF_INIT_IN_PROGRESS|BDF_READ_CACHE;
+  MemCpy(&other,&primary,sizeof(CBlkDev));
+  other.unit=1;
+  other.lock_fwding=&primary;
+  MemCpy(&image,&other,sizeof(CBlkDev));
+  image.type=BDT_ISO_FILE_READ;
+  image.lock_fwding=&other;
+  MemSet(&dv,0,sizeof(CDrv));
+  dv.dv_signature=DRV_SIGNATURE_VAL;
+  dv.bd=&image;
+  PUSHFD
+  CLI
+  n=Fs->swap_cnter;
+  if (BlkDevLock(&other) && !BlkDevLock(&primary) && primary.owning_task==Fs &&
+      !other.owning_task && Fs->swap_cnter==n) bits|=1;
+  if (!BlkDevLock(&image) && !image.owning_task &&
+      BlkDevUnlock(&image,TRUE) && Fs->swap_cnter==n+1 &&
+      !primary.owning_task && primary.flags==BDF_READ_CACHE &&
+      image.flags==other.flags && image.flags&BDF_INIT_IN_PROGRESS) bits|=2;
+  n=Fs->swap_cnter;
+  if (DrvLock(&dv) && !DrvLock(&dv) && dv.owning_task==Fs &&
+      primary.owning_task==Fs && !image.owning_task && !other.owning_task &&
+      Fs->swap_cnter==n) bits|=4;
+  if (DrvUnlock(&dv) && !dv.owning_task && !primary.owning_task &&
+      !BlkDevUnlock(&other) && Fs->swap_cnter==n+2) bits|=8;
+  n=Fs->swap_cnter;
+  if (DrvLock(&dv) && BlkDevUnlock(&other) && !primary.owning_task &&
+      !DrvLock(&dv) && primary.owning_task==Fs && dv.owning_task==Fs &&
+      DrvUnlock(&dv) && Fs->swap_cnter==n+3) bits|=256;
+  n=Fs->swap_cnter;
+  if (DrvLock(&dv) && BlkDevUnlock(&image) && DrvUnlock(&dv) &&
+      !dv.owning_task && !primary.owning_task && Fs->swap_cnter==n+2) bits|=32;
+  dv.bd=NULL;
+  if (!DrvUnlock(&dv)) bits|=16;
+  // Only the caller's record needs a signature. The chain can extend
+  // past the end of the global table because all records are private.
+  MemSet(chain,0,sizeof(chain));
+  MemCpy(chain,&image,sizeof(CBlkDev));
+  for (i=0;i<BLKDEVS_NUM;i++)
+    chain[i].lock_fwding=&chain[i+1];
+  chain[i].lock_fwding=&primary;
+  dv.bd=chain;
+  n=Fs->swap_cnter;
+  if (BlkDevLock(chain) && primary.owning_task==Fs && !BlkDevLock(chain) &&
+      DrvLock(&dv) && !DrvLock(&dv) && DrvUnlock(&dv) &&
+      !primary.owning_task && !BlkDevUnlock(chain) && Fs->swap_cnter==n+2)
+    bits|=512;
+  POPFD
+  return bits;
+}
+
+Bool DUCaller(U8 *pc,U8 *name)
+{
+  I64 offset;
+  CHash *sym=FunSegFind(pc,&offset);
+  return sym && offset>0 && !StrCmp(sym->str,name);
+}
+
+Bool DUInvalid(I64 mode,I64 bad)
+{
+  CDrv dv,*drv=&dv;
+  CBlkDev bd,*dev=&bd;
+  U8 **p=Fs->except_callers;
+  Bool drive=mode==2 || mode==3,res=FALSE;
+  MemSet(&dv,0,sizeof(CDrv));
+  MemSet(&bd,0,sizeof(CBlkDev));
+  if (bad==1) {
+    bd.bd_signature=BD_SIGNATURE_VAL;
+    bd.type=BDT_TYPES_NUM;
+    if (drive) drv=NULL;
+  } else if (bad==2) dev=NULL;
+  if (!drive) dv.dv_signature=DRV_SIGNATURE_VAL;
+  dv.bd=dev;
+  if (mode>=4) {
+    dv.owning_task=Fs;
+    LBts(&dv.locked_flags,DVlf_LOCKED);
+  }
+  try {
+    switch (mode) {
+      case 0: BlkDevLock(dev); break;
+      case 1: BlkDevUnlock(dev); break;
+      case 2: DrvLock(drv); break;
+      case 3: DrvUnlock(drv); break;
+      case 4: DrvLock(drv); break;
+      case 5: DrvUnlock(drv); break;
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    if (drive)
+      res=Fs->except_ch=='Drv' && DUCaller(*p++,"DrvChk");
+    else {
+      res=Fs->except_ch=='BlkDev' && DUCaller(*p++,"BlkDevChk");
+      if (mode&1) res=res && DUCaller(*p++,"BlkDevUnlock");
+      else res=res && DUCaller(*p++,"BlkDevLock");
+    }
+    if (mode>=2) {
+      if (mode&1) res=res && DUCaller(*p++,"DrvUnlock");
+      else res=res && DUCaller(*p++,"DrvLock");
+    }
+    if (mode>=4)
+      res=res && dv.owning_task==Fs && Bt(&dv.locked_flags,DVlf_LOCKED);
+    return res && DUCaller(*p,"DUInvalid");
+  }
+  return FALSE;
+}
+
+Bool DUBulk(I64 mode)
+{
+  CBlkDev *bd;
+  CDrv *dv;
+  U8 **p=Fs->except_callers;
+  Bool res=FALSE;
+  if (Let2Drv('A',FALSE)) return FALSE;
+  bd=BlkDevNextFreeSlot('A',BDT_RAM);
+  bd->bd_signature=BD_SIGNATURE_VAL;
+  dv=DrvMakeFreeSlot('A');
+  dv->dv_signature=DRV_SIGNATURE_VAL;
+  dv->bd=bd;
+  if (mode) {
+    bd->owning_task=Fs;
+    LBts(&bd->locked_flags,BDlf_LOCKED);
+    bd->type=BDT_TYPES_NUM;
+  } else {
+    dv->owning_task=Fs;
+    LBts(&dv->locked_flags,DVlf_LOCKED);
+    dv->bd=NULL;
+  }
+  try {
+    if (mode) BlkDevsRelease;
+    else DrvsRelease;
+  } catch {
+    Fs->catch_except=TRUE;
+    res=Fs->except_ch=='BlkDev' && DUCaller(*p++,"BlkDevChk") &&
+        DUCaller(*p++,"BlkDevUnlock");
+    if (mode)
+      res=res && bd->owning_task==Fs && DUCaller(*p++,"BlkDevsRelease");
+    else
+      res=res && dv->owning_task==Fs && DUCaller(*p++,"DrvUnlock") &&
+          DUCaller(*p++,"DrvsRelease");
+    res=res && DUCaller(*p,"DUBulk");
+  }
+  MemSet(bd,0,sizeof(CBlkDev));
+  MemSet(dv,0,sizeof(CDrv));
+  return res;
+}
+
+I64 DUChecks()
+{
+  I64 i,bad,n=0,bits=0;
+  for (bad=0;bad<3;bad++)
+    for (i=0;i<6;i++)
+      if (bad!=2 || i!=2 && i!=3) {
+        if (DUInvalid(i,bad)) Bts(&bits,n);
+        n++;
+      }
+  if (DUBulk(0)) bits|=0x10000;
+  if (DUBulk(1)) bits|=0x20000;
+  return bits;
+}
+
+// BlkDevsRelease checks the owner in the device table, then follows
+// the link present at release time, even if it changed after acquisition.
+I64 DURelease()
+{
+  CBlkDev *p,root;
+  I64 n,res=0;
+  PUSHFD
+  CLI
+  p=BlkDevNextFreeSlot('A',BDT_RAM);
+  p->bd_signature=BD_SIGNATURE_VAL;
+  p->flags|=BDF_INITIALIZED;
+  MemCpy(&root,p,sizeof(CBlkDev));
+  if (BlkDevLock(p) && BlkDevLock(&root)) {
+    p->lock_fwding=&root;
+    n=Fs->swap_cnter;
+    BlkDevsRelease;
+    if (!root.owning_task && !(root.flags&BDF_INITIALIZED) &&
+        p->owning_task==Fs && p->flags&BDF_INITIALIZED && Fs->swap_cnter==n+1)
+      res|=1;
+    n=Fs->swap_cnter;
+    BlkDevsRelease;
+    if (Fs->swap_cnter==n && p->owning_task==Fs) res|=2;
+    p->lock_fwding=NULL;
+    BlkDevUnlock(p);
+    BlkDevUnlock(&root);
+  }
+  MemSet(p,0,sizeof(CBlkDev));
+  POPFD
+  return res;
+}
+
 U0 DiskUnlockProbe()
 {
-  I64 bits=0,n,flags,blocks,mirror,rst;
+  I64 bits=0,n,flags,blocks,mirror,rst,fwd,checks;
   CBlkDev *bd;
   CDrv *dv;
   CTask *watch;
@@ -252,8 +453,11 @@ U0 DiskUnlockProbe()
   mirror=DUMirror(dv);
   rst=DUReset(dv);
   BlkDevDel(bd);
-  "Disk unlock %X %d/%d blocks %X mirror %X reset %X DONE\n",
-      bits,du_cpu,mp_cnt,blocks,mirror,rst;
+  fwd=DUForward;
+  fwd|=DURelease<<6;
+  checks=DUChecks;
+  "Disk unlock %X %d/%d blocks %X mirror %X reset %X forward %X checks %X DONE\n",
+      bits,du_cpu,mp_cnt,blocks,mirror,rst,fwd,checks;
 }
 
 DiskUnlockProbe;

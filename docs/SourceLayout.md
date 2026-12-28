@@ -3279,10 +3279,9 @@ the linked command loop. In `Compiler/PrsStmt.HC::PrsGlblVarLst`, a plain
 example, `AsmResolveProbe.HC` and `AsmOperandProbe.HC` both declare
 `AOTLocalsResolve`. The record tests give each file a temporary table
 and keep its JIT definitions for comparison with the loaded module.
-They drop the local declarations bound to existing exports. A suffix
-such as `|throw` in a boot list puts that export ahead of the existing
-prototype while the fixture runs. `CursorExcept.HC` redeclares `throw`
-and `FileBackedRedSeaNativeProbe.HC` redeclares `adam_task`.
+They drop the local declarations bound to existing exports.
+`CursorExcept.HC` and `FileBackedRedSeaNativeProbe.HC` use the
+declarations of `throw` and `adam_task` that Adam already loaded.
 
 `Kernel/KLoad.HC::LoadOneImport` reads a visible function's `exe_addr`
 even when it still points at `UndefinedExtern`. The late import test
@@ -8410,15 +8409,16 @@ lookup in `Kernel/Mem/PageTables.UCPP` uses the level selected by the
 page size. Both boot paths build 2 MiB mappings. The pinned reference
 leaves its 1 GiB capability selection disabled.
 
-`DskDrv.UCPP` and `DskBlkDev.UCPP` implement task ownership, same-task
-reentry, contention, reset and release. The native filesystem scopes
-retain interrupt exclusion after acquiring ownership, without yielding
-while unwinding a C++ scope. Task exit and Break release owned drives
-and devices. Controller-sharing IDE devices forward to the common
-device lock. Native release clears the drive before the device and
-does not reproduce every intermediate reference yield. SMP and
-contention across multiple partitions sharing a controller remain
-untested.
+[DskDrv.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskDrv.html)
+and [DskBlkDev.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskBlkDev.html)
+let a task call the lock routines again without transferring ownership.
+The public entries in `DskDrv.UCPP` and `DskBlkDev.UCPP` follow
+`lock_fwding` on private devices as well as mounted drives. During
+`DrvUnlock`, another task can acquire the controller while the caller
+still holds the drive. The [ownership tests](ATA.md#drive-and-controller-ownership)
+cover this interval and a waiter on a second CPU. Native I/O scopes
+that mask interrupts restore the caller's flags on exit. `TaskEnd`
+releases a dying task's locks without yielding on the scheduler stack.
 
 `DskBlk.UCPP` routes filesystem reads of published drives through the
 cache, including partial-sector reads. Temporary drive records stay
@@ -8429,7 +8429,8 @@ entries for directories changed with `Del`. Native byte writes update
 overlapping entries in enabled caches. A failed ATA write invalidates
 affected blocks. RedSea mutations
 use bounded device I/O and update or invalidate cached blocks.
-Device reset and RAM replacement invalidate cached state.
+After reset the first transfer that reaches the device invalidates
+its cache. A hit in a mounted image can stop the read before that point.
 Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices.
 [Disc changes](ATA.md#changing-an-optical-disc) include locked trays,
 cache reloads, removal, invalid descriptors and reinsertion.
@@ -8509,8 +8510,9 @@ reference's less guarded behavior.
 
 Mounting publishes a stable buffer only after successful geometry and
 initial sector reads. Temporary drives are not retained in the cache.
-Normal replacement refuses dirty state. Explicit reset and format
-discard it. A guest `BlkWrite` leaves the FSInfo copy in `CDrv.fis`
+Normal replacement refuses dirty state. `BlkDevUnlock` with reset set
+preserves the selected sector and its dirty bit. RAM initialization
+and formatting replace it. A guest `BlkWrite` leaves the FSInfo copy in `CDrv.fis`
 unchanged until `FAT32Init` rereads the sector. Native byte writes update
 overlapping bytes in that copy. After an overlapping write failure or device
 reset, fragmented allocation refreshes the sector before using its
@@ -8522,7 +8524,7 @@ anchored in `CDrv`. Allocation selects the smallest sufficient extent;
 freeing merges the first adjacent extent in queue order. Successful native
 bitmap writes maintain the queue and sector cache. A `BlkWrite` on the
 same drive preserves its free list. Writes through another device and
-device resets invalidate the queue so the next allocation rebuilds it.
+device reinitialization invalidate the queue so the next allocation rebuilds it.
 Direct releases also rebuild a missing queue before returning the extent.
 As in `Kernel/BlkDev/FileSysRedSea.HC`, a free-list scan confined to the
 selected bitmap sector sees pending edits without writing them. When the
@@ -8710,14 +8712,31 @@ combined check on initialized images. It reports the median of 13
 samples in nanoseconds per validation. File I/O, drive locking, cache
 access and task switches run separately in the VMware comparison.
 
-The device count bounds each walk even for a cycle. `DrvLockBoth`
-acquires the controller first and retains it while waiting for a busy
-drive. `DrvUnlock` gives
-up the controller and yields before releasing the drive. A task that
-already gave up the controller on a deeper call only yields for its
-own drive. Neither yield holds `disk_lock_flags`.
+The device count bounds each mounted image walk. The public lock
+routines can also receive a chain of private records. For those calls
+`BlkDevLockFwding` checks the first device and follows the pointers
+without consulting the mount table. A second pointer advances at half
+speed to detect cycles. A loop raises `BlkDev` instead of spinning
+forever. A successful lock gives the caller no extra I/O permissions.
 
-Checking lock forwarding uses the drive geometry with the disable bit
+`DrvLockBoth` acquires the controller first and retains it while waiting
+for a busy drive. When the current task owns both locks it returns
+false after reading the two lock bits and owners. If the task still
+owns the drive but released its controller, it reacquires the
+controller and returns false. `DrvUnlock` gives up the controller and
+yields before releasing the drive. A task that already gave up the
+controller on a deeper call only yields for its own drive. Neither yield holds
+`disk_lock_flags`.
+
+`Kernel/KUtils.asm` checks the caller's lock bit and task pointer
+on the HolyC stack. The four public entries can return false without
+building a C++ frame. They call `DrvChk` or `BlkDevChk` through the
+original HolyC call chain on an invalid argument. The assembly walk
+hands chains longer than the device table to `BlkDevLockFwding`.
+The native functions handle every ownership change and recheck it
+under `disk_lock_flags`. See the [drive tests](ATA.md#drive-and-controller-ownership).
+
+Checking a mounted image uses the drive geometry with the disable bit
 masked out. A cache miss that reaches `Clus2Blk` on a disabled drive
 raises `Drv`. A hit higher in the chain still returns the cached data.
 

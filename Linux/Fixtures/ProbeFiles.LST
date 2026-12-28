@@ -106,10 +106,11 @@ ResidentFileNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
 ImageMountErrors
-FileBackedRedSeaNativeProbe|adam_task
+FileBackedRedSeaNativeProbe
 NestedRedSeaProbe
 ImageTransfers
 ImageReadEdges
+ImageReset
 RedSeaFreeListProbe
 RedSeaBitmapProbe
 RedSeaISOImageProbe

@@ -367,6 +367,11 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");
     Require(destination(name)==destination(name+"Cpp"),"Wrong drive entry for "+name);
   }
+  for (const std::string name:{"DrvsRelease","BlkDevsRelease"}) {
+    const auto unlock=name=="DrvsRelease"?"DrvUnlockHC":"BlkDevUnlockHC";
+    check(destination(name+"HC"),"DISK_RELEASE "+name+"HC,"+name+"Next,"+unlock);
+    check(destination(name+"Next"),name+"Next(");
+  }
   for (const auto &[name,callee]:std::map<std::string,std::string>{
            {"AMAlloc","AMAllocOrThrowCpp"},{"CAlloc","CAllocOrThrowCpp"},
            {"ACAlloc","ACAllocOrThrowFromHolyC"},{"MAllocIdent","MAllocIdentFromHolyC"},

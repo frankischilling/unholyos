@@ -58,7 +58,7 @@ BitmapDiffProbe
 CaptureProbe
 
 CursorProbe
-CursorExcept|throw
+CursorExcept
 
 DocFrame
 DocButton
