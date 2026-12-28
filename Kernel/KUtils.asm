@@ -80,7 +80,6 @@ GLOBAL RCacheHC
 GLOBAL DrvMakeFreeSlotHC
 GLOBAL DrvNextFreeLetHC
 GLOBAL DrvChkHC
-GLOBAL DrvFATBlkAllocHC
 GLOBAL DrvEnableHC
 GLOBAL DrvDelHC
 GLOBAL DrvBlkDevDelHC
@@ -88,8 +87,6 @@ GLOBAL BlkDevDelHC
 GLOBAL DskCacheInvalidateHC
 GLOBAL DskChgHC
 GLOBAL DVDEjectHC
-GLOBAL DrvFATBlkCleanHC
-GLOBAL DrvFATBlkSetHC
 GLOBAL Drv2LetHC
 GLOBAL Let2LetHC
 GLOBAL Let2BlkDevTypeHC
@@ -307,7 +304,6 @@ EXTERN RCacheCpp
 EXTERN DrvMakeFreeSlotCpp
 EXTERN DrvNextFreeLetCpp
 EXTERN DrvChkCpp
-EXTERN DrvFATBlkAllocCpp
 EXTERN DrvEnableCpp
 EXTERN DrvDelCpp
 EXTERN DrvBlkDevDelCpp
@@ -315,8 +311,6 @@ EXTERN BlkDevDelCpp
 EXTERN DskCacheInvalidateCpp
 EXTERN DskChgCpp
 EXTERN DVDEjectCpp
-EXTERN DrvFATBlkCleanCpp
-EXTERN DrvFATBlkSetCpp
 EXTERN Drv2LetCpp
 EXTERN Let2LetCpp
 EXTERN Let2BlkDevTypeCpp
@@ -607,16 +601,31 @@ HOLYC_CPP DirFilesSortHC,DirFilesSortCpp,2
 HOLYC_CPP DirFilesFlattenHC,DirFilesFlattenCpp,3
 HOLYC_CPP FilesFind2HC,FilesFind2Cpp,2
 
+%macro DISK_DRIVE_CHECK 2
+	TEST	%1,%1
+	JZ	%2
+	CMP	DWORD [%1+CDrv_DV_SIGNATURE],DRV_SIGNATURE_VAL
+	JNE	%2
+%endmacro
+
+%macro DISK_DEVICE_CHECK 3
+	TEST	%1,%1
+	JZ	%3
+	CMP	DWORD [%1+CBlkDev_BD_SIGNATURE],BD_SIGNATURE_VAL
+	JNE	%3
+	MOV	%2,[%1+CBlkDev_TYPE]
+	DEC	%2
+	CMP	%2,BDT_TYPES_NUM-2
+	JA	%3
+%endmacro
+
 ; The four public calls can return FALSE on the original HolyC stack.
 ; Changes of ownership, resets and yields stay in DskDrv and DskBlkDev.
 ; Enter the nested HolyC checks on errors for Fs->except_callers.
 %macro DISK_LOCK_CHECK 2
 	MOV	RCX,[RSP+8]
 %ifidni %1,DRV
-	TEST	RCX,RCX
-	JZ	%%bad_drv
-	CMP	DWORD [RCX+CDrv_DV_SIGNATURE],DRV_SIGNATURE_VAL
-	JNE	%%bad_drv
+	DISK_DRIVE_CHECK RCX,%%bad_drv
 %ifidni %2,UNLOCK
 	TEST	BYTE [RCX+CDrv_LOCKED_FLAGS],1
 	JZ	%%no
@@ -626,27 +635,22 @@ HOLYC_CPP FilesFind2HC,FilesFind2Cpp,2
 %endif
 	MOV	RCX,[RCX+CDrv_BD]
 %endif
-	TEST	RCX,RCX
-	JZ	%%bad_bd
-	CMP	DWORD [RCX+CBlkDev_BD_SIGNATURE],BD_SIGNATURE_VAL
-	JNE	%%bad_bd
-	MOV	EAX,[RCX+CBlkDev_TYPE]
-	DEC	EAX
-	CMP	EAX,BDT_TYPES_NUM-2
-	JA	%%bad_bd
+	DISK_DEVICE_CHECK RCX,EAX,%%bad_bd
 %ifidni %1 %+ %2,DRVUNLOCK
 	JMP	%%native
 %else
 	; Longer private chains and cycles go through BlkDevLockFwding.
-	MOV	EAX,BLKDEVS_NUM
-%%next:
 	MOV	RDX,[RCX+CBlkDev_LOCK_FWDING]
 	TEST	RDX,RDX
 	JZ	%%owner
+	MOV	EAX,BLKDEVS_NUM
+%%next:
 	MOV	RCX,RDX
 	DEC	EAX
+	JZ	%%native
+	MOV	RDX,[RCX+CBlkDev_LOCK_FWDING]
+	TEST	RDX,RDX
 	JNZ	%%next
-	JMP	%%native
 %%owner:
 	TEST	BYTE [RCX+CBlkDev_LOCKED_FLAGS],1
 %ifidni %2,LOCK
@@ -771,7 +775,6 @@ DRV_LOOKUP DrvChkHC,DrvChkCpp
 	MOV	EDI,'Drv'
 	CALL	RaiseHolyC
 	UD2
-HOLYC_CPP DrvFATBlkAllocHC,DrvFATBlkAllocCpp,1
 HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
 HOLYC_CPP DrvDelHC,DrvDelCpp,1
 HOLYC_CPP DrvBlkDevDelHC,DrvBlkDevDelCpp,1
@@ -779,8 +782,6 @@ HOLYC_CPP BlkDevDelHC,BlkDevDelCpp,1
 HOLYC_CPP DskCacheInvalidateHC,DskCacheInvalidateCpp,1
 HOLYC_CPP DskChgHC,DskChgCpp,1
 HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
-HOLYC_CPP DrvFATBlkCleanHC,DrvFATBlkCleanCpp,2
-HOLYC_CPP DrvFATBlkSetHC,DrvFATBlkSetCpp,3
 HOLYC_CPP Drv2LetHC,Drv2LetCpp,1
 HOLYC_CPP Let2LetHC,Let2LetCpp,1
 HOLYC_CPP Let2BlkDevTypeHC,Let2BlkDevTypeCpp,1
@@ -988,6 +989,24 @@ Let2DrvHC:
 	CALL	%2
 	CMP	RAX,1
 	JBE	HC_RETURN_4
+	; DskBlk.HC checks the drive before calling DrvLock. Recover those
+	; nested frames only for a rejected signature or device type.
+	MOV	RCX,[RBP+16]
+	DISK_DRIVE_CHECK RCX,%%bad_drv
+	MOV	RDX,[RCX+CDrv_BD]
+	DISK_DEVICE_CHECK RDX,R8D,%%bad_bd
+	JMP	%%raise
+%%bad_bd:
+	PUSH	RCX
+	CALL	DrvLockHC
+	MOV	RAX,'BlkDev'
+	JMP	%%raise
+%%bad_drv:
+	PUSH	BYTE 1
+	PUSH	RCX
+	CALL	DrvChkHC
+	MOV	EAX,'Drv'
+%%raise:
 	MOV	RDI,RAX
 	CALL	RaiseHolyC
 	UD2

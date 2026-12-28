@@ -50,6 +50,7 @@ Free(vm_adam_line);
   start+="\n"+Source("StreamBuffer.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("RawSectorState.HC");
+  start+="\n"+Source("FatPrivate.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
   start+="\n"+Source("ACScanErrors.HC");
@@ -367,6 +368,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
+      {"Private FAT ","3FFFF FF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC large 0 ","65537 A6A3667174FB61B4 DONE"},

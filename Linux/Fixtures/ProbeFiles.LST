@@ -14,6 +14,7 @@ StreamOpenNative
 StreamBuffer
 WholeFileFull
 RawSectorState
+FatPrivate
 RAMWriteRetry
 ACScanErrors
 DictionaryErrors

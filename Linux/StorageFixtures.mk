@@ -8,7 +8,7 @@ STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
 	DocEntryLockProbe.HC TreeErrorProbe.HC DirectoryCallers.HC DiskCallers.HC DirectoryPathErrorProbe.HC \
 	DocLoadStateProbe.HC FileErrorStateProbe.HC ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC \
 	RamDiskResetNative.HC Fat32RAM.HC StreamOpenErrors.HC StreamOpenNative.HC \
-	StreamBuffer.HC WholeFileFull.HC RawSectorState.HC RAMWriteRetry.HC ACScanErrors.HC \
+	StreamBuffer.HC WholeFileFull.HC RawSectorState.HC FatPrivate.HC RAMWriteRetry.HC ACScanErrors.HC \
 	DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 

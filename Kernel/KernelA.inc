@@ -19,8 +19,13 @@
 %define CBlkDev_OWNING_TASK	100
 %define CDrv_LOCKED_FLAGS	0
 %define CDrv_DV_SIGNATURE	8
+%define CDrv_FAT1		48
+%define CDrv_FAT2		56
 %define CDrv_OWNING_TASK	96
 %define CDrv_BD			104
+%define CDrv_FAT_BLK_DIRTY	120
+%define CDrv_CUR_FAT_BLK_NUM	128
+%define CDrv_CUR_FAT_BLK	136
 %define DVD_BLK_SIZE		2048
 %define DVD_BOOT_LOADER_SIZE	DVD_BLK_SIZE
 %define BOOT_DVD_RELOC_SIZE	DVD_BOOT_LOADER_SIZE
