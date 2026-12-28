@@ -216,7 +216,8 @@ extern "C" void PrsDollarCmdBodyHC();
 
 extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
 {
-  // Direct calls already supply a string. DocPutS passes a nonempty slice.
+  // A zero length means a terminated string, including an empty command
+  // left after DocPutS removes the cursor bytes.
   char local[STR_LEN],*buf=nullptr;
   if (len) {
     buf=len<sizeof(local)?local:reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));

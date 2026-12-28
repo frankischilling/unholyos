@@ -164,7 +164,7 @@ int main(int argc, char **argv)
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), rip_address_probe);
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-print" || mode == "--doc-print-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"), doc_print_probe);
+    return TestDocPrint(argc,argv,mode.ends_with("-reference"));
   if (argc==4 || argc==5)
     if (const auto *probe=SingleFileProbe(mode))
       return TestSingleFile(argc,argv,mode.ends_with("-reference"),*probe);

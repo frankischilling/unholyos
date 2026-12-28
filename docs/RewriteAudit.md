@@ -369,6 +369,12 @@ module exports the HolyC entry and imports the C++ function from the kernel.
 `make test-doc-find` opens the form both ways, checks the cursor and exercises
 search, selection, replacement and filtering.
 
+[DocDelimiters.HC](../Linux/Fixtures/DocDelimiters.HC) checks 56 cases
+from `Adam/DolDoc/DocPutS.HC` and the line helpers in `DocFile.HC`.
+The [print tests](Boot.md#doldoc-text-and-delimiters) exercise all three
+writable delimiter tables and verify callback order, tag allocation,
+column counts and the saved file after a line edit.
+
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.

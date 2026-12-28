@@ -231,6 +231,15 @@ static int TestNativeBuild(int argc,char **argv,std::string_view mode)
   return TestNativeLink(argc,argv);
 }
 
+static int TestDocPrint(int argc,char **argv,bool reference)
+{
+  if (!reference)
+    return TestTextProgram(argc,argv,false,doc_print_probes);
+  const CModuleFile source{fs::absolute("Linux/Fixtures/DocDelimiters.HC"),
+                           "DocDelimiters.HC","doc-delimiters-source"};
+  return TestTextProgram(argc,argv,true,doc_print_probes,{&source,1});
+}
+
 static int TestClassReturns(int argc,char **argv,bool reference)
 {
   const CModuleFile sources[]{

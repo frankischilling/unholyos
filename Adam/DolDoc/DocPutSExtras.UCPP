@@ -14,7 +14,8 @@ static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
     const size_t len=StrLen(entry->tag);
     if (col<0 || uint64_t(col)>len || size>UINT32_MAX-entry->max_col)
       return false;
-    auto *tag=reinterpret_cast<char *>(MAlloc(len+size+1,MemTaskHeap(doc.mem_task)));
+    const size_t cols=len>entry->max_col ? len : entry->max_col;
+    auto *tag=reinterpret_cast<char *>(MAlloc(cols+size+1,MemTaskHeap(doc.mem_task)));
     if (!tag)
       return false;
     MemCpy(tag,entry->tag,col);
@@ -49,13 +50,14 @@ static void DocPrintPartialBuffer(CDoc &doc, char *buf)
                  reinterpret_cast<uintptr_t>(buf)))
     return;
   const bool unlock=DocLock(doc);
+  // A key callback can move the cursor while this buffer is being printed.
+  const bool data=doc.cur_entry->Type()==DOCT_DATA;
   for (auto *ptr=buf; *ptr;) {
-    if (doc.cur_entry->Type()==DOCT_DATA ||
-        (doc.flags&(DOCF_OVERSTRIKE|DOCF_IN_DOLLAR)) || !DocSafeDollar(*ptr)) {
+    if (data || (doc.flags&(DOCF_OVERSTRIKE|DOCF_IN_DOLLAR)) || !DocSafeDollar(*ptr)) {
       DocPutKeyCpp(&doc,uint8_t(*ptr++),0);
     } else {
       auto *first=ptr++;
-      while (DocSafeDollar(*ptr))
+      while (*ptr && DocSafeDollar(*ptr))
         ptr++;
       if (!DocInsertTextRun(doc,first,ptr))
         break;
