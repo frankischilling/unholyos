@@ -1791,6 +1791,10 @@ void BootProbe()
     BootLexReport(dvd);
     BootDirectiveReport(dvd);
     BootDocLexReport(dvd);
+    // The remaining programs exercise user commands on Adam, with
+    // BootProbeServeSpawn handling their CPU 0 jobs. Their deliberate
+    // compiler errors belong to the command loop, after startup.
+    const auto level=__atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);
     BootExpressionReport(dvd);
     BootFunctionReport(dvd);
     BootFileProgramReport(dvd, inputs.path_print);
@@ -1899,6 +1903,8 @@ void BootProbe()
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
     BootISOReport(dvd);
+    if (!(level&RLF_ADAM_SERVER))
+      __atomic_fetch_and(&SYS_RUN_LEVEL,~RLF_ADAM_SERVER,__ATOMIC_RELEASE);
     serve_spawns=false;
     if (project)
       HashRemDelCpp(project,task.hash_table,1);

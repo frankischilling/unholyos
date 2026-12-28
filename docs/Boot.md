@@ -85,6 +85,13 @@ this root file and use the native Adam startup sequence. The instrumented
 test kernel always starts native Adam so its file probes can read the
 standalone `StartOS.HC.Z` fixture.
 
+In that test kernel [BootProbe.cpp](../Linux/BootProbe.cpp) checks
+source directives and document lexing during startup. Adam then serves
+CPU 0 jobs for command tests, including inputs that deliberately fail
+in `Cmp` or `Lex`. The harness sets `RLF_ADAM_SERVER` for those commands
+and restores its previous state before Home starts. The production
+kernel sets the bit in `KMain` after startup returns.
+
 ### Startup exceptions
 
 `make test-startos-exceptions` boots five DVDs with the production
