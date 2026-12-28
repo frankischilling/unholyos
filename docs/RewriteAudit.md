@@ -88,12 +88,18 @@ the build map and the execution tests.
 
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. Both native builds opened 5,580 links
-in 380 installed files. Of those, 3,211 matched indexed definitions
-and 2,348 more matched the stock HolyC locations. The remaining 21
+in 380 installed files. Of those, 3,221 matched indexed definitions
+and 2,338 more matched the stock HolyC locations. The remaining 21
 were declarations in the installed DVD and sound sources. Those names
 were absent from the stock Home table. The probe checks line numbers
 and reads the files from the test DVD. It does not open 5,580 editor
 windows.
+
+`make test-doldoc-help` also opens 485 absolute `FL:` links with explicit
+line numbers through `Ed` and `EDF_BAIL`. They name 167 files, including
+supplemental sources. The check reads the raw `A=` fields as well as
+escaped strings. Both native Workstation guests opened all 485. The
+stock DVD opened the 440 for which it has the files.
 
 ## Distribution files
 

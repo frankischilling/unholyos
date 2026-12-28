@@ -1146,7 +1146,7 @@ struct CCharacterGraphicsTest
   void RunDebuggerSession(bool demo=false, unsigned crash_cpus=0);
   void RunNativeSourceMap();
   void RunTourHelp();
-  void RunTourBasics();
+  void RunTourBasics(bool hard_drive=false);
   void PrepareTourPrograms();
   void RunTourPrograms(bool macros);
   void RunTourSource();

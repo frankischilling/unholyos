@@ -1249,13 +1249,18 @@ inline void CCharacterGraphicsTest::RunTourHelp()
   std::cout << "Completed the first tour chapter and returned to the prompt\n";
 }
 
-inline void CCharacterGraphicsTest::RunTourBasics()
+inline void CCharacterGraphicsTest::RunTourBasics(bool hard_drive)
 {
+  const std::string home=hard_drive ? "D:/Home" : "T:/Home";
   if (reference) {
     cmd(R"(Cd("::/Misc/Tour");InFile("Tour");)");
   } else {
-    wait_text("Install onto hard drive (y or n)?");
-    key("n");
+    if (hard_drive)
+      wait_text("Tip of the Day");
+    else {
+      wait_text("Install onto hard drive (y or n)?");
+      key("n");
+    }
     wait_text("Take Tour(y or n)?");
     key("y");
   }
@@ -1293,8 +1298,8 @@ inline void CCharacterGraphicsTest::RunTourBasics()
   wait([&](const Cells &cells) {
     const auto text = visible(cells);
     return text.find("TempleOS Tours") == std::string::npos &&
-           text.find("Directory of T:/Home") != std::string::npos &&
-           text.find("T:/Home>") != std::string::npos;
+           text.find("Directory of "+home) != std::string::npos &&
+           text.find(home+">") != std::string::npos;
   }, "The second tour chapter did not return to the home prompt");
   std::cout << "Completed the second tour chapter and returned to the prompt\n";
 }

@@ -3,6 +3,12 @@
 #include "Bootstrap/AssemblyLinks.hpp"
 #include <iomanip>
 
+static bool DocPathTarget(std::string_view path)
+{
+  return path.starts_with("::/") || path.starts_with("~/") ||
+         path.starts_with("/") || path.starts_with("./") || path.starts_with("../");
+}
+
 struct CDocMediaLinks
 {
   std::set<std::string> searches,topics,bible,addresses,manuals;
@@ -38,8 +44,7 @@ struct CDocMediaLinks
         path.starts_with("FF:") || path.starts_with("FA:") ||
         path.starts_with("PI:") || path.starts_with("PL:") || path.starts_with("PF:"))
       path.remove_prefix(3);
-    else if (!path.starts_with("::") && !path.starts_with("~/") &&
-             !path.starts_with("/") && !path.starts_with("./") && !path.starts_with("../"))
+    else if (!DocPathTarget(path))
       return;
     const bool relative=path.starts_with("./") || path.starts_with("../");
     const bool drive=path.size()>1 && path[1]==':' && path[0]!=':';
@@ -67,7 +72,8 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
     // literal. Leave computed names and format fields to the program.
     for (size_t pos=0;(pos=text.find("A=\\\"",pos))!=text.npos;) {
       pos+=4;
-      if (pos+3>text.size() || text[pos+2]!=':')
+      if (pos+3>text.size() || (text[pos+2]!=':' &&
+          !DocPathTarget(std::string_view(text).substr(pos))))
         continue;
       const auto end=text.find_first_of("%\\\"\r\n$",pos);
       if (end!=text.npos && text.compare(end,2,"\\\"")==0)
@@ -79,10 +85,10 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
     for (size_t pos=0;(pos=text.find("A=\"",pos))!=text.npos;) {
       pos+=3;
       const auto target=std::string_view(text).substr(pos);
-      if (target.size()<3 || target[2]!=':' ||
+      if (!DocPathTarget(target) && (target.size()<3 || target[2]!=':' ||
           (target[0]!='F' && target[0]!='P' && !target.starts_with("HI:") &&
            !target.starts_with("BF:") && !target.starts_with("AD:") &&
-           !target.starts_with("MN:")))
+           !target.starts_with("MN:"))))
         continue;
       std::string link;
       for (;pos<text.size() && text[pos]!='"';pos++) {
@@ -92,7 +98,8 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
       }
       Check(pos<text.size() && link.find_first_of("\r\n$")==link.npos,
             ("Malformed search link in "+path).c_str());
-      links.Add(path,link);
+      if (!DocPathTarget(link) || link.find('%')==link.npos)
+        links.Add(path,link);
     }
   }
   return links;
@@ -215,16 +222,24 @@ U0 ManualAt(U8 *link)
 
 static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
 {
+  // DocLinkChk accepts any line in an existing file. Use Ed with EDF_BAIL
+  // to check DocGoToLine on the parsed document as well.
   const auto file=test.dir/"DocFiles.HC";
   std::ofstream out(file);
   out<<R"(CDoc *media_doc=DocNew("::/Doc/Print.DD");
-I64 media_hits=0;
-U0 LinkAt(U8 *link)
+I64 media_hits=0,media_lines=0;
+U0 LinkAt(U8 *link,Bool numbered)
 {
   if (DocLinkChk(media_doc,link))
     media_hits++;
   else
     "Missing %s in %s\n",link,media_doc->filename.name;
+  if (numbered) {
+    if (Ed(link,EDF_BAIL))
+      media_lines++;
+    else
+      "Missing row %s\n",link;
+  }
 }
 )";
   // RegDft creates the file only on a writable drive. Check the same
@@ -233,6 +248,7 @@ U0 LinkAt(U8 *link)
         links.files.contains({"FI:~/Registry.HC",""}) &&
         links.files.contains({"FI:./Camp.HC","Home/Supplemental/Sup1Games/AfterEgypt"}) &&
         links.files.contains({"~/Sup1/Sup1Games/Rocks.HC",""}) &&
+        links.files.contains({"::/Doc/TimeDate.DD",""}) &&
         links.files.contains({"FL:::/Adam/Gr/SpriteEd.HC,789",""}),
         "Missing Home, relative or line link");
   out<<R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");
@@ -243,16 +259,24 @@ if (reg_target && *reg_target==blkdev.boot_drv_let &&
 Free(reg_target);
 )";
   std::map<std::string,std::vector<std::string>> by_source;
+  std::set<std::string> lines;
   for (const auto &[key,src]:links.files)
     if (key.first!="~/Registry.HC" && key.first!="FI:~/Registry.HC")
       by_source[src].push_back(key.first);
   for (const auto &[src,targets]:by_source) {
     out<<"StrCpy(media_doc->filename.name,"<<std::quoted("::/"+src)<<");\n";
-    for (const auto &target:targets)
-      out<<"LinkAt("<<std::quoted(target)<<");\n";
+    for (const auto &target:targets) {
+      const bool numbered=target.starts_with("FL:::/") || target.starts_with("FL:/") ||
+                          target.starts_with("PL:::/") || target.starts_with("PL:/");
+      if (numbered)
+        lines.insert(target);
+      out<<"LinkAt("<<std::quoted(target)<<","<<numbered<<");\n";
+    }
   }
+  Check(lines.contains("FL:/StartOS.HC,1") && lines.contains("FL:::/Adam/Gr/SpriteEd.HC,789"),
+        "Missing numbered links to installed and archived sources");
   out<<R"(DocDel(media_doc);
-"Media links %d DONE\n",media_hits;
+"Media links %d lines %d DONE\n",media_hits,media_lines;
 )";
   out.close();
   Check(bool(out),"Could not write the media link probe");
@@ -260,7 +284,9 @@ Free(reg_target);
   test.upload(file,true,true,true);
   // The title bar can show part of the format string during compilation.
   // Wait for the rendered count and terminator from this probe.
-  test.wait_text("Media links "+std::to_string(links.files.size())+" DONE",6000);
+  test.wait_text("Media links "+std::to_string(links.files.size())+" lines "+
+                 std::to_string(lines.size())+" DONE",6000);
+  std::cout<<"Ed opened "<<lines.size()<<" numbered DVD links\n";
   std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
   // EdLinkCvt executes AD expressions. Keep the literal in the fixture
   // and require a separate check for any new address on the DVD.

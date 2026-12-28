@@ -2,7 +2,8 @@
 
 VMware Workstation is the default for interactive boots. The build uses
 GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils and NASM.
-On Windows, install Workstation and run Make in WSL from a Windows drive.
+On Windows, install Workstation and run Make in WSL. Keep the VM files
+on a Windows drive.
 On Linux, make sure `vmrun` is on the path. Set `VMRUN` to the full path
 of the executable if Workstation is installed elsewhere.
 
@@ -13,11 +14,21 @@ make -j4 run
 ```
 
 This builds the live DVD, creates `VMs/UnholyOS-DVD/Boot.vmx` and opens
-it in Workstation. Use `make vmware` to create just the files. You can
-also open the VMX file from Workstation. The live VM has no writable
+it in Workstation. From a Linux directory in WSL, run
+`make -j4 run VMWARE_DIR=/mnt/c/VMs` instead. Use `make vmware` to
+create just the files and open the VMX yourself. The live VM has no writable
 hard disk. Answer **No** at the install prompt. Choose **Yes** to take
 the tour or **No** to work at `T:/Home>`. Power the VM off before
 rebuilding its ISO.
+
+If the ISO and the VM directory live on different volumes in WSL,
+Workstation can't follow the relative path between them. The setup tool
+copies the DVD to `Boot.iso` beside the VMX and records the input path
+in `Boot.source`. When reusing the VM, it checks the source path and
+compares the two files. After rebuilding a different ISO, use a fresh
+`VMWARE_DIR` to keep the old machine intact. On the same volume the
+VM points directly at the ISO. Use `build/Linux/VMware --copy-dvd dvd
+build/unholyos.iso VMs/copy` to take a private copy there too.
 
 ### Install to a blank virtual disk
 
@@ -174,10 +185,22 @@ Start both `Boot.vmx` files. At the install prompt, leave the
 machines running and check their flat RAM files.
 
 ```sh
-make test-vmware-boot-text VMWARE_DIR=VMs/boot
+make test-vmware-live test-vmware-boot-text VMWARE_DIR=VMs/boot
 ```
 
-The test uses the guest's active font, compilation date and mounted
+`test-vmware-live` reads each guest's startup flags, checks the RedSea
+volume on T and checks that C is still unmounted. It looks for the command
+that runs `Once.HC` and the installation question. It prints the
+`Boot Time` line from Adam's terminal.
+`HomeSys.HC` samples `tS` just before sending the command. The time
+excludes the rest of Home setup and the wait for your answer.
+
+For the [boot source tests](Boot.md#rom-and-null-boot-sources), use
+`build/Linux/TestVMwareMP --rom 1 Boot.vmem` at the hard drive question
+or `--null-source` at the first prompt. Replace `Boot.vmem` with the
+path to the running machine's RAM file.
+
+`test-vmware-boot-text` uses the guest's active font, compilation date and mounted
 drive ranges to reconstruct the expected 640 by 480 monochrome image.
 It checks all 38,400 bytes of `text.raw_scrn_image`, including the
 blank rows and the bit order inside each glyph. Workstation 17.6.4

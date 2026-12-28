@@ -100,13 +100,19 @@ prints `Could not mount the configured boot drive`.
 | `KCFG_FIRST_HD_DRV_LET` | `'C'` | First drive letter for ATA partitions (C through L). |
 | `KCFG_FIRST_DVD_DRV_LET` | `'T'` | First drive letter for automatically mounted ATAPI drives (T through Z). |
 | `KCFG_MOUNT_IDE_AUTO` | `0` | Mount legacy IDE drives before registering the explicit boot DVD. |
-| `KCFG_MOUNT_PRIMARY_HD` | `1` | Discover and mount supported partitions of the primary IDE disk when IDE auto-mount is disabled. |
+| `KCFG_MOUNT_PRIMARY_HD` | `0` | With IDE auto-mount off, set this to `1` to mount the primary IDE disk. The instrumented storage fixtures use `1`. |
 | `KCFG_CACHE_MIN` | `0x80000` | Minimum disk cache request in bytes. |
 | `KCFG_CACHE_MAX` | `0x8000000` | Maximum disk cache request in bytes. |
 | `KCFG_CACHE_LIMIT` | `0x80000000` | Pool size at which the cache reaches its maximum. |
 
-The three initialization settings accept -1 (disabled) or a byte from 0
-through 255. Zero is a valid fill value. The compiler can also change
+The standard DVD sets up B and T, as specified by `STD_DISTRO_DVD_CFG`
+in `Kernel/KernelA.HH`. Attaching a disk leaves C unmounted. To make
+its partitions available on a PC with a primary IDE master, run
+`ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);` in the terminal. The VM installer
+finds the disk with `ATARep` and `ATAIDDrvs` before partitioning it.
+
+`KCFG_MEM_INIT`, `KCFG_HEAP_INIT` and `KCFG_VAR_INIT` accept -1 to
+disable filling or a byte from 0 through 255. The compiler can also change
 the variable initialization flag and value at runtime. CAlloc still
 zeros the requested bytes after MAlloc, as in the reference.
 

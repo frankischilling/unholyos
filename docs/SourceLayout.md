@@ -5516,8 +5516,12 @@ remount, later drives retain their records. `BlkDevAddBootHD` selects a
 single volume for the native boot partition setting and the AHCI write
 window. The compiler exposes the 16-byte
 `CMBRPrt` and 512-byte `CMasterBoot` records from `Kernel/KernelA.HH`,
-including the four packed entries at byte 446. DVD startup probes the primary IDE
-master and assigns free drive letters starting at `C:`. FAT32 and
+including the four packed entries at byte 446. The standard DVD mounts
+B and T. In `Kernel/BlkDev/DskAddDev.HC`, `BlkDevsInitAll` follows the
+configured device list for every boot source. `MountIDEAuto` runs only
+when the kernel configuration requests it. For tests that start with a
+mounted partition, `KCFG_MOUNT_PRIMARY_HD` adds the primary IDE master
+and assigns free drive letters starting at `C:`. FAT32 and
 RedSea entries receive filesystem validation. NTFS and other disk types
 keep their reference drive records for low-level access. ATA devices
 retain the caller's write-protection flag, as in TempleOS. `DskBlk.UCPP` dispatches reads and protected

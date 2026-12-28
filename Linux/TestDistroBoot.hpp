@@ -997,6 +997,15 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .text_probes = {}, .module_files = {}, .memory_limit = suite_disk?0x40000000U:0x20000000U,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
+    if (mode=="--distro-tour" || mode=="--distro-hd-tour") {
+      WaitDistroDesktop(test,hard_drive ? "D:/Home>" : "T:/Home>");
+      test.RunTourBasics(hard_drive);
+      test.cmd(R"("After tour %d DONE\n",6*7;)");
+      test.wait_text("After tour 42 DONE");
+      test.snapshot("tour-return");
+      vm.Quit();
+      return 0;
+    }
     DistroStartup(test,media,mode,hard_drive,distro_boot);
     if (catalog) {
       ObserveCatalog(test,catalog);

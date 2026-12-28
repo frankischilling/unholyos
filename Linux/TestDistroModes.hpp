@@ -2,7 +2,7 @@
 
 static bool DistroHardDrive(std::string_view mode)
 {
-  return mode == "--distro-hd-boot" || mode == "--original-startup-hd" ||
+  return mode == "--distro-hd-boot" || mode == "--distro-hd-tour" || mode == "--original-startup-hd" ||
          mode == "--multicore-load" || mode=="--ostest-multicore" || mode=="--ostest-disk" ||
          mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";
 }
@@ -218,6 +218,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" || mode == "--supplemental-install" ||
+      mode == "--distro-tour" || mode == "--distro-hd-tour" ||
       mode == "--neofetch" || mode == "--neofetch-reference" ||
       mode == "--elijah" || mode == "--elijah-hd" ||
       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
