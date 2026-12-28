@@ -50,14 +50,35 @@ static int TestStartupSpawn(char **argv)
   }
 }
 
-static void ResumeStartupDebugger(CMonitor &vm)
+static void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;")
 {
   const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
   Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
         "Adam started serving jobs before G");
   auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
-  GuestTextKeys("G;",tap);
+  GuestTextKeys(command,tap);
   tap("ret");
+}
+
+static int TestInvalidStartupGlobal(CMonitor &vm,const fs::path &serial)
+{
+  const auto prompt=vm.WaitSerial(serial,"T:/>");
+  const auto invalid=prompt.find("Invalid bootstrap global alias");
+  const auto debug=prompt.find("TempleOS Debugger",invalid);
+  Check(prompt.find("Type \"Fix;\"",debug)!=prompt.npos &&
+        prompt.find("Except:Compiler:")==prompt.npos,
+        "Expected the raw debugger before the first header");
+  // Before KernelC.HH the bare G expression returns its export address.
+  ResumeStartupDebugger(vm,"extern U0i G(I64i ip,I64i t);G(0x7FFFFFFFFFFFFFFF,0);");
+  const auto output=vm.Boot(serial,prompt.size());
+  const auto report=CheckStartupReport(output,"Except:Compiler:",true);
+  Check(output.find("Exit Dbg")<report &&
+        output.find("Original StartOS.HC returned")==output.npos,
+        "StartOS did not reject the mismatched graphics record");
+  CheckStartupServer(vm);
+  vm.Quit();
+  std::cout<<"Rejected a one-byte declaration for the shared graphics record\n";
+  return 0;
 }
 
 static int TestStartupExceptions(char **argv)

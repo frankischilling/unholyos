@@ -16,6 +16,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Task types 1FF FF 10 18 1F DONE\n",{},true},
     {"doc-execution","/DocExecContext.HC","","Doc execution "," DONE",
      "Doc execution 7FFFF DONE\n",{},true},
+    {"stream-context","/StreamFrames.HC","","Stream context "," DONE",
+     "Stream context 3FFFFFFFFFF DONE\n",{},true},
     {"doc-tree-errors","/DocTreeErrors.HC","","Tree file errors "," DONE",
      "Tree file errors FFFFFFFF DONE\n",doc_tree_errors,true}};
 

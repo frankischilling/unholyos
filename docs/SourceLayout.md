@@ -688,12 +688,19 @@ borrowed context chain before disposal so the caller can keep using it.
 `PrsEvalProbe.HC` checks the visibility of a local define during two
 stream evaluations and the queue left by an exception.
 
-When a statement in `#exe` throws, `Kernel/KTask.UCPP::ExeCmdLineCpp`
-releases its temporary machine code unless the statement has embedded
-data. The nonthrowing text entry unwinds its own stream blocks before
-passing a runtime error back to the caller. This extra cleanup keeps
-the task queues and heap totals stable across the nested formatting
-failure in `Linux/BootProbe.cpp::BootStreamReport`.
+When a statement in `#exe` throws, `Kernel/KTask.HC::ExeCmdLine` never
+reaches the instructions that free the code and the saved task title.
+The linked compiler follows that order. In
+[ExePutS](https://tinkeros.github.io/WbTempleOS/Compiler/CMain.html),
+`Break` and `Compiler` remove the compiler from the queue without
+deleting it. A different exception leaves it queued with its stream
+blocks, saved hash tables and code controls. `ExePutS2` propagates
+every tag, including zero.
+
+[StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) checks these
+paths in fresh tasks. The indexed compiler in the boot tests uses
+local records in `Compiler/PrsStmtNative.UCPP`. Its caller owns the
+records and unwinds them on a failed compilation.
 
 `Compiler/KernelRecords.UCPP::CmpGlobal` sets `GVF_ARRAY` when
 it adds a dimension to a global. This follows

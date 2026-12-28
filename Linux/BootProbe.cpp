@@ -935,6 +935,8 @@ static void BootStreamReport(const CDrv &dv)
   };
   auto thrown = BootIndexed(inputs.stream_throw);
   heaps_ok&=retained_buffer();
+  // The indexed compiler owns both stream frames. StreamFrames.HC
+  // checks the public ExePutS path, where the caller keeps those frames.
   auto nested = BootIndexed(inputs.stream_nested);
   heaps_ok&=retained_buffer();
   auto recovery = BootIndexed(inputs.stream_recovery);

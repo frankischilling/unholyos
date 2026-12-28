@@ -1179,7 +1179,6 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
   auto *task=CurrentTask();
   auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
   ExeQueue(*task,*cc,htc);
-  auto *outer=cc->htc.next;
   uint64_t result=0;
   const CExeBody body{nullptr,caller};
   if (propagate)
@@ -1187,19 +1186,11 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
   else if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
                               reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&body),
                               &result)) {
-    bool caught=ExePutSCatches(task->except_ch);
-    if (!caught && cc->htc.next==outer)
+    // In CMain.HC a propagated exception leaves the compiler queued.
+    // This includes a throw while Lex is executing a #exe block.
+    if (!ExePutSCatches(task->except_ch))
       RethrowHolyC();
     QueRem(*cc);
-    if (cc->htc.next!=outer) {
-      CmpStreamAbort(*cc,outer);
-      while (cc->coc.coc_next)
-        COCPopCpp(*cc);
-      cc->htc.next=nullptr;
-      CmpCtrlDelCpp(cc);
-    }
-    if (!caught)
-      RethrowHolyC();
     return 0;
   }
   QueRem(*cc);

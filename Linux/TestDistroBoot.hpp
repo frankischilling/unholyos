@@ -976,20 +976,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (hard_drive)
       ChooseHDBoot(vm, dir);
-    if (mode=="--invalid-startup-global") {
-      const auto output=vm.Boot(dir/"serial.log");
-      CheckStartupReport(output,"Except:Compiler:",true);
-      const auto invalid=output.find("Invalid bootstrap global alias");
-      const auto debug=output.find("TempleOS Debugger",invalid);
-      const auto fix=output.find("Type \"Fix;\"",debug);
-      Check(fix<output.find("Except:Compiler:") &&
-            output.find("Original StartOS.HC returned")==output.npos,
-            "StartOS did not reject the mismatched graphics record");
-      CheckStartupServer(vm);
-      vm.Quit();
-      std::cout<<"Rejected a one-byte declaration for the shared graphics record\n";
-      return 0;
-    }
+    if (mode=="--invalid-startup-global")
+      return TestInvalidStartupGlobal(vm,dir/"serial.log");
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
     CCharacterGraphicsTest test{
         .vm = vm, .dir = dir, .boot = boot,

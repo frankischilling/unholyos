@@ -23,6 +23,7 @@ Free(vm_adam_line);
   start+="\n"+Source("AdamOrder.HC");
   start+="\n"+Source("TaskTypes.HC");
   start+="\n"+Source("DocExecContext.HC");
+  start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
   start+="\n"+ReferenceStorageSource("doc-load-state");
@@ -324,6 +325,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   const CResult results[]{
       {"Local spawn ","FF DONE"},{"Spawn callers ","7 1 DONE"},{"Adam definitions ","FF DONE"},
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
+      {"Stream context ","3FFFFFFFFFF DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"Resident spellings ","FF DONE"},
