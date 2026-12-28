@@ -18,8 +18,6 @@ struct CCmpCaller : CDiagnosticCaller
   [[noreturn]] void Except(CCmpCtrl &cc,const char *message) const;
 };
 
-struct CStmtCaller;
-
 enum CmpTemplate : uint8_t
 {
   CMP_TEMPLATE_INC,CMP_TEMPLATE_DEC,CMP_TEMPLATE_MOD,
@@ -161,17 +159,16 @@ extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CH
 int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f,
                          const CStmtCaller &caller);
 extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *name,char *src,uint8_t actual_file);
-extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
+extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags,CExeFrame frame);
 uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error,
                     const CDiagnosticCaller *caller=nullptr);
-void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller);
-void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller);
-void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
-extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
+void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CStmtCaller &caller);
+void AOTLocalsResolveLinked(CCmpCtrl &cc,const CStmtCaller &caller);
+void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller);
 void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer);
 enum class CJoinOwner { Caller,Buffer,Inline };
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller,
+                       uint8_t mapfile_drv_let,const CStmtCaller &caller,
                        CJoinOwner owner=CJoinOwner::Caller);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON,CExeFrame frame={});

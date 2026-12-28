@@ -522,20 +522,25 @@ static CBinFile *AOTBinMake(CAOTABI &res)
 }
 
 extern "C" void CmpJoinBodyHC();
-extern "C" void CmpJoinHC(),CmpBufHC(),AOTGlblsResolveHC(),LexHC();
+extern "C" void CmpJoinHC(),CmpJoinBufferHC(),CmpBufHC(),AOTGlblsResolveHC();
 
 // The HolyC adapter gives the whole parse one exception frame. Assembly
 // callers keep their own frame and can inspect an unfinished block.
-extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller)
+extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,uintptr_t native_flags,const CStmtCaller &caller)
 {
+  // CMain.HC changes cmp_flags in its own argument slot after the first Lex.
+  // A #exe block can read that slot both before and after the change.
+  auto &flags=caller.frame.execute ? const_cast<uintptr_t &>(caller.frame.rbp[3]) : native_flags;
   auto &res=*reinterpret_cast<CAOTABI *>(cc.aot);
   if (flags&CMPF_LEX_FIRST)
-    LexLinked(cc,{LexHC,&caller});
+    caller.Lex(cc);
   if (!(flags&CMPF_ONE_ASM_INS))
     flags|=CMPF_PRS_SEMICOLON;
   if (cc.flags&CCF_AOT_COMPILE) {
     while (cc.token!=TK_EOF) {
-      auto *buf=LexStmtLinked(cc,nullptr,flags,nullptr,{LexStmt2BinHC,&caller});
+      auto *buf=caller.frame.execute ?
+          reinterpret_cast<uint8_t *>(caller.frame.Call(cc,LexStmt2BinHC,nullptr,flags)) :
+          LexStmtLinked(cc,nullptr,flags,nullptr,{LexStmt2BinHC,&caller});
       if (buf!=reinterpret_cast<uint8_t *>(INVALID_PTR)) {
         auto *ie=AOTSiteNew(nullptr,reinterpret_cast<uintptr_t>(buf),IET_MAIN);
         if (!ie)
@@ -546,8 +551,8 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags,const CCmpCaller &call
         break;
     }
   } else
-    PrsStmtRetained(cc,0,nullptr,flags,nullptr,&caller);
-  AOTGlblsResolveLinked(cc,res,{AOTGlblsResolveHC,&caller});
+    caller.Stmt(cc,0,nullptr,flags);
+  caller.Parse(cc,AOTGlblsResolveHC,AOTGlblsResolveLinked,res);
 }
 
 static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res,const CCmpCaller &caller)
@@ -638,7 +643,7 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
 }
 
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller,CJoinOwner owner)
+                       uint8_t mapfile_drv_let,const CStmtCaller &caller,CJoinOwner owner)
 {
   bool inline_aot=owner==CJoinOwner::Inline;
   auto *task=CurrentTask();
@@ -716,22 +721,28 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   return res;
 }
 
+// CMain.asm passes ownership to C++ outside the four HolyC arguments.
+static_assert(int(CJoinOwner::Caller)==0 && int(CJoinOwner::Buffer)==1 &&
+              int(CJoinOwner::Inline)==2);
+
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                               uint8_t mapfile_drv_let)
+                               uint8_t mapfile_drv_let,CExeFrame frame,CJoinOwner owner)
 {
-  return CmpJoinLinked(cc,flags,map_name,mapfile_drv_let,
-                       CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return CmpJoinLinked(cc,flags,map_name,mapfile_drv_let,{__builtin_frame_address(0),frame},owner);
 }
 
 static CAOTABI *CmpBufLinked(const char *buf,const char *map_name,int64_t *error_cnt,
-                              int64_t *warning_cnt,uint8_t mapfile_drv_let,const CCmpCaller &caller)
+                              int64_t *warning_cnt,uint8_t mapfile_drv_let,const CStmtCaller &caller)
 {
   auto *cc=CmpCtrlNew(buf,CCF_DONT_FREE_BUF);
   PrsMemory(cc);
   cc->flags|=CCF_AOT_COMPILE;
   QueIns(*cc,*CurrentTask()->last_cc);
-  auto *res=CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,
-                          {CmpJoinHC,&caller},CJoinOwner::Buffer);
+  auto *res=caller.frame.execute ?
+      reinterpret_cast<CAOTABI *>(caller.frame.Call(*cc,CmpJoinBufferHC,CMPF_LEX_FIRST,
+                                                     map_name,mapfile_drv_let)) :
+      CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,{CmpJoinHC,&caller},
+                    CJoinOwner::Buffer);
   if (error_cnt)
     *error_cnt=cc->error_cnt;
   if (warning_cnt)
@@ -742,10 +753,10 @@ static CAOTABI *CmpBufLinked(const char *buf,const char *map_name,int64_t *error
 }
 
 extern "C" CAOTABI *CmpBufCpp(const char *buf,const char *map_name,int64_t *error_cnt,
-                              int64_t *warning_cnt,uint8_t mapfile_drv_let)
+                              int64_t *warning_cnt,uint8_t mapfile_drv_let,CExeFrame frame)
 {
   return CmpBufLinked(buf,map_name,error_cnt,warning_cnt,mapfile_drv_let,
-                      CCmpCaller::Adapter(__builtin_frame_address(0)));
+                      {__builtin_frame_address(0),frame});
 }
 
 extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name);
@@ -963,7 +974,7 @@ extern "C" CBinFile *CmpBufBinCpp(const char *source)
 }
 
 extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
-                          const char *out_name,uint8_t mapfile_drv_let)
+                          const char *out_name,uint8_t mapfile_drv_let,CExeFrame frame)
 {
   auto *path=filename ? ExtDftCpp(filename,"PRJ.Z") : nullptr;
   const uint64_t arg=reinterpret_cast<uintptr_t>(path);
@@ -971,9 +982,16 @@ extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
   auto *map=map_name ? ExtDftCpp(map_name,"MAP.Z") : nullptr;
   int64_t errors=0,warnings=0;
   uint64_t bytes=0,size=0,error=0;
-  const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
-  auto *aot=source && (!map_name || map) ?
-      CmpBufLinked(source,map,&errors,&warnings,mapfile_drv_let,{CmpBufHC,&caller}) : nullptr;
+  CAOTABI *aot=nullptr;
+  if (source && (!map_name || map)) {
+    if (frame.execute)
+      aot=reinterpret_cast<CAOTABI *>(frame.Invoke(source,CmpBufHC,map,&errors,&warnings,
+                                                 mapfile_drv_let));
+    else {
+      const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
+      aot=CmpBufLinked(source,map,&errors,&warnings,mapfile_drv_let,{CmpBufHC,&caller});
+    }
+  }
   if (aot) {
     bytes=aot->aot_U8s;
     if (auto *bfh=AOTBinMake(*aot)) {

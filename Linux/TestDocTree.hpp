@@ -24,6 +24,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Initializer callers 7FFFFFFFFF DONE\n",{},true},
     {"embedded-callers","/EmbeddedCallers.HC","","Embedded callers "," DONE",
      "Embedded callers 3FFFFFFFF DONE\n",{},true},
+    {"asm-frames","/AsmFrames.HC","","Assembler frames "," DONE",
+     "Assembler frames 7FFFFFFF DONE\n",{},true},
     {"stream-context","/StreamFrames.HC","","Stream context "," DONE",
      "Stream context 3FFFFFFFFFF DONE\n",{},true},
     {"print-frames","/PrintFrames.HC","","Print frames "," DONE",

@@ -43,9 +43,9 @@ static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_av
 // Compiler/AsmResolve.HC evaluates a deferred HolyC expression before
 // choosing the relocation and truncating it to the operand's width.
 static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
-                       uint8_t undefined,const CCmpCaller &caller)
+                       uint8_t undefined,const CStmtCaller &caller)
 {
-  auto value=CallHolyC0(ref.machine_code);
+  auto value=caller.Run(ref.machine_code);
   const unsigned width=ref.type<IET_REL_I16 ? 1 : ref.type<IET_REL_I32 ? 2 :
                        ref.type<IET_REL_I64 ? 4 : 8;
   if (undefined) {
@@ -67,9 +67,9 @@ static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
 }
 
 extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
-                              const char *label,uint8_t undefined)
+                              const char *label,uint8_t undefined,CExeFrame frame)
 {
-  AsmResolve(cc,ref,label,undefined,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  AsmResolve(cc,ref,label,undefined,{__builtin_frame_address(0),frame});
 }
 
 static void AsmUnresolvedDel(CAsmUnresolvedRef *ref)
@@ -92,7 +92,7 @@ void AsmUnresolvedListDel(CAsmUnresolvedRef *ref)
   }
 }
 
-void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+void AOTLocalsResolveLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   const char *label=nullptr;
@@ -107,7 +107,7 @@ void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller)
       }
       label=entry.str;
     }
-    AsmResolve(cc,*ref,label,false,{AsmResolveHC,&caller});
+    caller.Parse(cc,AsmResolveHC,AsmResolve,*ref,label,false);
     ctrl.local_unresolved=ref->next;
     AsmUnresolvedDel(ref);
   }
@@ -122,12 +122,12 @@ void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller)
   locals->next=htc.glbl_hash_table;
 }
 
-extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
+extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  AOTLocalsResolveLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  AOTLocalsResolveLinked(cc,{__builtin_frame_address(0),frame});
 }
 
-void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
+void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   while (auto *ref=ctrl.glbl_unresolved) {
@@ -163,7 +163,7 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
       }
       undefined=true;
     }
-    AsmResolve(cc,*ref,label,undefined,{AsmResolveHC,&caller});
+    caller.Parse(cc,AsmResolveHC,AsmResolve,*ref,label,undefined);
     ctrl.glbl_unresolved=ref->next;
     AsmUnresolvedDel(ref);
   }
@@ -209,9 +209,9 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
     }
 }
 
-extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
+extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame)
 {
-  AOTGlblsResolveLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  AOTGlblsResolveLinked(cc,aot,{__builtin_frame_address(0),frame});
 }
 
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,

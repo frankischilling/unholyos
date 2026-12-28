@@ -4881,13 +4881,16 @@ an unspecified address.
 one successful assertion, and a function call that returns 42.
 GCC and Clang startup images both passed source execution, AOT
 compilation with `Errs:0 Warns:1`, and execution of the resulting
-`AssertWarningProbe.BIN.Z`. The source and AOT warning is:
+`AssertWarningProbe.BIN.Z`. The startup test checks both caller chains.
+`ExeFile` runs the source first. `Cmp` then reads it through the project
+that [ProbeProject.HC](../Linux/Fixtures/ProbeProject.HC) writes to `B:`.
 
 ```text
-. . . . WARNING: Assert Failed T:/AssertWarningProbe.HC,4
+&LexWarn &Lex &ExePutS &ExeFile WARNING: Assert Failed "I64" T:/AssertWarningProbe.HC,4 I64 AssertWarningValue(I64 value)
+&LexWarn &Lex PrsStreamBlk &Lex WARNING: Assert Failed "I64" T:/AssertWarningProbe.HC,4 I64 AssertWarningValue(I64 value)
 ```
 
-Both source execution and the loaded module print:
+Both the source and the loaded module print the same result.
 
 ```text
 AW result 42
@@ -4896,8 +4899,14 @@ AW DONE
 
 The loaded module emits no assertion warning. The native diagnostic
 reports line 4 after the lexer consumes the consecutive directives.
-This test verifies the warning call ABI and continued execution;
-reference diagnostic formatting remains separate work.
+The last `#exe` in [ProbeHeaders.HH](../Linux/Fixtures/ProbeHeaders.HH)
+calls `Lex` before [PrsStreamBlk](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsStmt.HC#L805-L840)
+returns. That call reaches the assertion in the next include. On VMware
+Workstation 17.6.4 with one CPU and 1 GiB, I put the header and source
+on drive B in both guests and compiled the two includes in that order.
+The V5.03 DVD and UnholyOS printed the second caller chain and
+`Errs:0 Warns:1 Code:60 Size:D0`. The desktop displayed a link to line
+4 on B in place of the startup test's plain text location on T.
 
 The focused commands are:
 
@@ -4924,8 +4933,8 @@ the same `AW result 42` and `AW DONE` body and a return to the prompt.
 The reference prints its caller chain and lexer position, including
 token `I64` at line 4 of the uploaded source. The capture retains the
 full visible diagnostic, terminal cells, and screenshot. This reference
-run covers source continuation only; it does not establish reference
-AOT warning counts or diagnostic-format parity.
+run covers source continuation. The Workstation run above covers the
+project warning and compiler summary.
 
 ```sh
 build/Linux/TestBoot --assert-warning-reference qemu-system-x86_64 \

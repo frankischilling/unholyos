@@ -547,6 +547,29 @@ EXTERN %2
 	RET
 %endmacro
 
+%macro HC_COMMAND_EXECUTE 0-1 0
+.execute:
+%if %1
+	TEST	RDX,RDX
+	JNZ	.nested
+	HC_CALL_CODE
+.nested:
+%endif
+	PUSH	RBP
+	MOV	RBP,RSI
+	TEST	RCX,RCX
+	JZ	.single
+.push:
+	PUSH	QWORD [R8+RCX*8-8]
+	DEC	RCX
+	JNZ	.push
+.single:
+	PUSH	RDI
+	CALL	RDX
+	POP	RBP
+	RET
+%endmacro
+
 ; A command can return to HolyC while the parser is still running.
 ; The guest takes cc first and pops its own arguments. As in HOLYC_CPP,
 ; %4 selects a byte result. With %5 set a null target runs Call(code).
@@ -585,26 +608,7 @@ EXTERN %2
 	HC_FRAME_LEAVE
 	RET	%3*8
 %endif
-.execute:
-%if %5
-	TEST	RDX,RDX
-	JNZ	.nested
-	HC_CALL_CODE
-.nested:
-%endif
-	PUSH	RBP
-	MOV	RBP,RSI
-	TEST	RCX,RCX
-	JZ	.single
-.push:
-	PUSH	QWORD [R8+RCX*8-8]
-	DEC	RCX
-	JNZ	.push
-.single:
-	PUSH	RDI
-	CALL	RDX
-	POP	RBP
-	RET
+	HC_COMMAND_EXECUTE %5
 %endmacro
 
 ; The caller pops fixed arguments, argc, and the inline argv for variadics.
