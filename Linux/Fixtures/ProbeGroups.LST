@@ -41,6 +41,8 @@ CurveFlagsProbe
 FloodFillProbe
 SpriteFloodProbe
 
+FunctionPtrCastRejectProbe
+
 MemberMetaProbe
 MemSetProbe
 DocShowFlagsProbe

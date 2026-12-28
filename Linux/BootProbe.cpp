@@ -1795,6 +1795,7 @@ void BootProbe()
     // BootProbeServeSpawn handling their CPU 0 jobs. Their deliberate
     // compiler errors belong to the command loop, after startup.
     const auto level=__atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);
+    BootProbeGroup(dvd,group,groups_end);
     BootExpressionReport(dvd);
     BootFunctionReport(dvd);
     BootFileProgramReport(dvd, inputs.path_print);
