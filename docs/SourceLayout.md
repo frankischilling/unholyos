@@ -12643,12 +12643,26 @@ The two queries have different bounds in Terry A. Davis's `Kernel/FunSeg.HC`.
 `SrcFileName` needs a mapped address at or below the requested byte within
 the given count. `SrcLineNum` advances through gaps to the next mapped
 line and then tests the count against that address. A zero count can
-therefore yield a line number and no filename. `SourceRangeProbe.HC`
+therefore yield a line number and no filename. The line check compares
+the signed sum of the row address and count. The chained comparison in
+`SrcFileName` uses that same sum as an unsigned bound. At `I64_MAX`
+the original DVD can return a filename with no line. `SrcEdLink` then
+uses line 1. [SourceRangeProbe.HC](../Linux/Fixtures/SourceRangeProbe.HC)
 checks these bounds, duplicate addresses, a filename with a comma and
 the fallback to a source link when a function has no line table. In that
 case `SrcLineNum` copies the link twice and uses `StrLastRem` to extract
 the number after the last comma. `SrcEdLink` copies the result into the
 requested task's heap even when the caller uses the default task.
+
+A map can end at a lower address than it starts. The first guess in
+`SrcLineNum` uses the signed distance from the first row, the number of
+rows and the signed distance between the endpoints plus one. The x87
+sequence in [FunSeg.asm](../Kernel/FunSeg.asm) keeps the intermediate
+values on the stack and converts the result with `FISTTP`, as in
+`Compiler/BackFA.HC::ICFCvt`. The C++ code clamps the guess and walks
+the line table in both directions. [SourceMapProbe.HC](../Linux/Fixtures/SourceMapProbe.HC)
+checks descending addresses, a zero divisor and two `AD:` links that
+land on different lines of the same function.
 
 `FunSegFind` searches the current task's symbol tables in normal mode.
 In debugger mode it searches each active CPU's task list, as in
@@ -12658,8 +12672,15 @@ In debugger mode it searches each active CPU's task list, as in
 When offsets tie, the search uses the caller's lowercase flag and symbol
 type. It takes the function's entry address for kernel and compiler PCs.
 For code on the guest heap it also checks the original HolyC body retained
-behind a native adapter. The scan prefetches a bucket four slots ahead and
-the next record in each chain. It still reads every record in order.
+behind a native adapter. The scan prefetches a bucket eight slots ahead
+and the next record in each chain. For a single kernel or compiler address
+it can discard a distant entry before reading the function flags. A guest
+heap address can still match a body far from its adapter.
+The single-address search stops when a function whose name contains
+lowercase letters wins at offset zero.
+No later label or function can win that tie. An uppercase name, an
+export or a nonzero offset still needs the remaining records. The two
+addresses in a disassembly row share a complete walk.
 
 After `HashTablePurge` the typed `FF` has no competing loader entry.
 `%,p` prints `&FF`. [UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC)
@@ -12677,18 +12698,23 @@ native implementation. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
 checks all four destinations for each label.
 
 `StrPrintFunSeg` writes numeric addresses, exports and `SYS_IDLE_PT` into
-the caller's buffer. A function name still needs a temporary copy with
-an initial `&`. In `Kernel/StrPrint.UCPP`, `OutPointer` uses local buffers
-for `%p` and the `%P` DolDoc link. The native profiler receives an owned
-string. [SegPrintProbe.HC](../Linux/Fixtures/SegPrintProbe.HC) checks
+the caller's buffer. The short form `%,p` copies an unpadded name or
+the fallback `.` directly when the destination has room. A function
+still gets a temporary copy with an initial `&`. `OutStr` applies the
+outer field width. In `Kernel/StrPrint.UCPP`, `OutPointer` uses local
+buffers for `%p` and the `%P` DolDoc link. The native profiler receives
+an owned string. [SegPrintProbe.HC](../Linux/Fixtures/SegPrintProbe.HC) checks
 these formats, clipping and the two paths that raise `OutMem` on an empty
 heap. The HolyC adapters for this group live in `Kernel/FunSeg.asm`.
 The DolDoc index recognizes functions such as `OutPointer` with a
 compiler attribute before their return type.
 
 `SysGlblsInit` in `Kernel/KMain.UCPP` allocates the 256-entry function
-segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
-entry qualifies only if its timestamp is greater than `tS+8.0`.
+segment cache. `FunSegCacheFind` in `Kernel/FunSeg.HC` compares
+`time_stamp>tS+8.0`. The original DVD also accepts unordered x87
+comparisons, including a signaling NaN. [SegEntryProbe.HC](../Linux/Fixtures/SegEntryProbe.HC)
+checks ten timestamps, both ends of a range, the order of overlapping
+entries and competing names across two hash tables.
 The direct `FunSegCacheAdd` entry extends the debug range to include
 the supplied address. Native lookup keeps a separate dispatch stub
 outside that range. A cache miss leaves the caller's offset untouched.

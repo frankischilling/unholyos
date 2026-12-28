@@ -6,6 +6,15 @@ I64 SourceRangeBody(I64 x)
   return x^5;
 }
 
+I64 SourceRangeCompare(U8 *addr,U32 *body,I64 i,I64 cnt)
+{
+  I64 bits=0;
+  // Preserve the two expressions in SrcLineNum and SrcFileName.
+  if (addr<body[i]+cnt) bits|=1;
+  if (0<body[i]<=addr<body[i]+cnt) bits|=2;
+  return bits;
+}
+
 U0 SourceRangeProbe(Bool reference=FALSE)
 {
   CHashFun *fun=HashFind("SourceRangeBody",Fs->hash_table,HTT_FUN);
@@ -29,6 +38,24 @@ U0 SourceRangeProbe(Bool reference=FALSE)
         SrcLineNum(pc+7)==44) bits|=1;
     if (SrcLineNum(pc,0)==-1 && SrcLineNum(pc+1,0)==42) bits|=2;
     if (SrcLineNum(pc+1,-4)==42 && SrcLineNum(pc+1,-5)==-1) bits|=4;
+    s=SrcEdLink(pc,I64_MAX);
+    if (SrcLineNum(pc+1,I64_MIN)==-1 && SrcLineNum(pc,I64_MAX)==-1 &&
+        s && !StrCmp(s,"FL:B:/Source,Range.HC,1"))
+      bits|=256;
+    Free(s);
+    s=SrcFileName(pc,I64_MIN);
+    if (s && !StrCmp(s,"B:/Source,Range.HC") &&
+        !SrcFileName(pc,-pc(I64))) bits|=1024;
+    Free(s);
+    if (SrcLineNum(pc,I64_MAX-pc)==40 && SrcLineNum(pc,I64_MAX-pc+1)==-1 &&
+        SrcLineNum(pc+1,I64_MAX-pc-6)==42 && SrcLineNum(pc+1,I64_MAX-pc-5)==-1)
+      bits|=512;
+    if (SourceRangeCompare(pc,rows,2,1)==3 &&
+        SourceRangeCompare(pc,rows,2,0)==0 &&
+        SourceRangeCompare(pc,rows,2,I64_MAX)==2 &&
+        SourceRangeCompare(pc,rows,2,I64_MIN)==2 &&
+        SourceRangeCompare(pc+1,rows,4,-4)==1)
+      bits|=2048;
     if (!SrcFileName(pc+1,0) && !SrcFileName(pc+1,-4) &&
         !SrcEdLink(pc+1,1)) bits|=8;
     s=SrcEdLink(pc+1,2,Fs);

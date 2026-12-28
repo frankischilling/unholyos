@@ -35,6 +35,8 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageReset.HC");
   start+="\n"+Source("ImageTransferTime.HC");
   start+="\n"+Source("DiskLockTime.HC");
+  start+="\n"+Source("SegEntryProbe.HC");
+  start+="\n"+Source("SegTime.HC");
   start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
@@ -167,7 +169,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,17> samples{{
+  std::array<CSamples,21> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -180,6 +182,10 @@ struct CTimings
     {"Lock clocks 2 ","16,384 forwarded BlkDevLock calls,"},
     {"Lock clocks 3 ","16,384 forwarded DrvLock calls,"},
     {"Lock clocks 4 ","16,384 unowned drive and device unlock pairs,"},
+    {"Segment clocks 0 ","64 Size lookups,"},
+    {"Segment clocks 1 ","64 FF lookups,"},
+    {"Segment clocks 2 ","64 formatted Size pointers,"},
+    {"Segment clocks 3 ","64 formatted FF pointers,"},
     {"AC clocks ","65,536 AutoComplete words"},
     {"Heap clocks ","100,000 heap pairs"},
     {"Compiler clocks ","96 HolyC functions"},
@@ -322,6 +328,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
       {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},{"Image timing ","1 DONE"},
       {"Lock timing ","1 DONE"},
+      {"Segment calls ","3FF DONE"},{"Segment timing ","1 DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
@@ -409,9 +416,14 @@ static CTimings CheckResults(const fs::path &path,bool native)
     }
     for (const auto &result:results)
       if (line.starts_with(result.prefix)) {
-        if (next==std::size(results) || result.prefix!=results[next].prefix ||
-            std::string_view(line).substr(result.prefix.size())!=result.expected)
-          throw std::runtime_error("Unexpected probe output in "+path.string()+"\n"+line);
+        if (next==std::size(results))
+          throw std::runtime_error("Extra probe output in "+path.string()+"\n"+line);
+        const auto &want=results[next];
+        if (result.prefix!=want.prefix ||
+            std::string_view(line).substr(result.prefix.size())!=want.expected)
+          throw std::runtime_error("Unexpected probe output in "+path.string()+
+                                   "\nExpected "+std::string(want.prefix)+std::string(want.expected)+
+                                   "\nObserved "+line);
         next++;
         break;
       }

@@ -429,6 +429,14 @@ warmup run. The comparator reads nine `Lock clocks` samples per batch.
 The guest checks return values and final ownership. These intervals
 exclude transfers, changes of owner and the yields on release.
 
+[SegTime.HC](../Linux/Fixtures/SegTime.HC) alternates the entry address
+and the next byte of `Size` and `FF`. For each name it measures 64
+`FunSegFind` calls and 64 `MStrPrint("%,p",addr)` calls in separate
+batches. The first checks the symbol and offset. The second compares
+the name and frees each string. Each batch runs once to warm up and
+nine more times for the median. These times include the guest's live
+symbol tables. Pointer formatting also reads the guest clock.
+
 The [compiler tests](Boot.md#holyc-operands-and-number-scanning) run
 nine passes. Each `Compiler clocks` sample adds the ticks spent in
 96 calls to `ExePrint`. Code inspection and execution happen outside

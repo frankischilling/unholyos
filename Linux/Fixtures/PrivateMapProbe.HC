@@ -27,9 +27,13 @@ I64 PrivateLocation(U8 *pc,U8 *name,U8 *path)
     if (text && *text) bits|=4;
     Free(text);
   }
+  U8 *wide=SrcEdLink(pc+1,I64_MAX),*first=MStrPrint("FL:%s,1",file);
   if (SrcLineNum(pc,0)==-1 && !SrcFileName(pc,0) && !SrcEdLink(pc,0) &&
+      SrcLineNum(pc+1,I64_MAX)==-1 && wide && !StrCmp(wide,first) &&
       !HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM))
     bits|=8;
+  Free(first);
+  Free(wide);
   U8 buf[1024],*rip=pc;
   Bool raw=Raw(FALSE);
   if (PutSrcLink(pc+1,1,buf) && link && StrMatch(link,buf) && StrMatch(expect,buf))
