@@ -905,6 +905,7 @@ import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
 import native DocPutLineCpp __unholyos_sysv.DocPutLineCpp
+import native DocPutLine __unholyos_sysv.DocPutLine
 import native DocReadCpp __unholyos_sysv.DocReadCpp
 import native SettingsPushCpp __unholyos_sysv.SettingsPushCpp
 import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
@@ -1007,6 +1008,7 @@ import native Pow10I64Cpp __unholyos_sysv.Pow10I64Cpp
 import native PrintCpp __unholyos_sysv.PrintCpp
 import native PrintErrCpp __unholyos_sysv.PrintErrCpp
 import native PrintWarnCpp __unholyos_sysv.PrintWarnCpp
+import holyc PrintErrHC PrintErr
 import holyc PrintWarnHC PrintWarn
 import holyc DbgHC Dbg
 import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
@@ -1267,6 +1269,7 @@ import holyc LowPass1HC LowPass1
 import holyc SYS_POW SYS_POW
 import holyc _ARG Arg
 import holyc PutCharsHC PutChars
+import holyc PrintHC Print
 import holyc SilentHC Silent
 import holyc LoadHC Load
 import holyc MoveHC Move

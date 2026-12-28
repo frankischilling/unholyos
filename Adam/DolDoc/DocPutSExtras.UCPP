@@ -131,8 +131,9 @@ extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
 
 
 extern "C" void DocDumpBusy(int64_t us_delay);
+extern "C" void PrintHC(),PutCharsHC();
 
-extern "C" void DocDump(CDoc *doc,int64_t us_delay)
+static void DocDump(CDoc *doc,int64_t us_delay,CExeFrame frame)
 {
   if (!doc)
     return;
@@ -143,15 +144,33 @@ extern "C" void DocDump(CDoc *doc,int64_t us_delay)
     auto *text=DocScanLineCpp(doc,entry,nullptr,&end);
     if (!text)
       break;
-    PutS(text);
+    if (frame.execute)
+      frame.Invoke("%s",PrintHC,1,text);
+    else {
+      const uint64_t arg=uintptr_t(text);
+      PrintCpp("%s",1,&arg);
+    }
     Free(text);
     entry=end;
     if (entry->Type()==DOCT_NEW_LINE) {
-      PutS("\n");
+      if (frame.execute)
+        frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
+      else
+        PutCharsCpp('\n');
       DocDumpBusy(us_delay);
       entry=entry->next;
     }
   }
   if (unlock)
     DocUnlock(*doc);
+}
+
+extern "C" void DocDump(CDoc *doc,int64_t us_delay)
+{
+  DocDump(doc,us_delay,{});
+}
+
+extern "C" void DocDumpGuestCpp(CDoc *doc,int64_t us_delay,CExeFrame frame)
+{
+  DocDump(doc,us_delay,frame);
 }

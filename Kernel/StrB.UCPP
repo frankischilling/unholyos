@@ -93,17 +93,32 @@ extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
   return dst2;
 }
 
-extern "C" void GetOutOfDollarCpp()
+extern "C" void PutCharsHC();
+
+extern "C" void GetOutOfDollar(CExeFrame frame)
 {
   if (IsRawCpp()) {
-    if (text.raw_flags & RWF_IN_DOLLAR)
-      PutCharsCpp('$');
-  } else if (const auto doc_put = fp_doc_put) {
-    auto *doc = reinterpret_cast<CDoc *>(
-        CallHolyC1(doc_put, reinterpret_cast<uintptr_t>(CurrentTask())));
-    if (doc && (doc->flags & DOCF_IN_DOLLAR))
-      PutCharsCpp('$');
+    if (!(text.raw_flags&RWF_IN_DOLLAR))
+      return;
+  } else {
+    const auto doc_put=fp_doc_put;
+    if (!doc_put)
+      return;
+    auto *doc=reinterpret_cast<CDoc *>(frame.execute ?
+        frame.Invoke(CurrentTask(),reinterpret_cast<void (*)()>(doc_put)) :
+        CallHolyC1(doc_put,uintptr_t(CurrentTask())));
+    if (!doc || !(doc->flags&DOCF_IN_DOLLAR))
+      return;
   }
+  if (frame.execute)
+    frame.Invoke(reinterpret_cast<void *>('$'),PutCharsHC);
+  else
+    PutCharsCpp('$');
+}
+
+extern "C" void GetOutOfDollarCpp()
+{
+  GetOutOfDollar({});
 }
 
 extern "C" int64_t PressAKeyCpp()

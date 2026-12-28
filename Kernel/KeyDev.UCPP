@@ -179,7 +179,7 @@ static bool KeyDevSerial()
   return !task || !task->put_doc || task->put_doc->doc_signature!=DOC_SIGNATURE_VAL;
 }
 
-extern "C" void PutS(const char *text)
+static void PutS(const char *text,CExeFrame frame)
 {
   auto &task = *CurrentTask();
   if (!text || (task.display_flags & DISPLAYF_SILENT))
@@ -197,12 +197,18 @@ extern "C" void PutS(const char *text)
     auto *next=entry->next;
     auto priority=entry->priority;
     if (auto put_s = entry->put_s) {
-      if (CallHolyC1(put_s,reinterpret_cast<uintptr_t>(text)))
+      if (frame.execute ? frame.Invoke(text,reinterpret_cast<void (*)()>(put_s)) :
+                          CallHolyC1(put_s,uintptr_t(text)))
         return;
     } else if (auto put_key = entry->put_key) {
       bool handled = false;
-      for (const auto *p = reinterpret_cast<const uint8_t *>(text); *p; p++)
-        handled |= CallHolyC2(put_key,*p,0)!=0;
+      for (const auto *p=reinterpret_cast<const uint8_t *>(text);*p;p++) {
+        const auto result=frame.execute ?
+            frame.Invoke(reinterpret_cast<void *>(uintptr_t(*p)),
+                         reinterpret_cast<void (*)()>(put_key),0) :
+            CallHolyC2(put_key,*p,0);
+        handled|=result!=0;
+      }
       if (handled)
         return;
     }
@@ -212,9 +218,19 @@ extern "C" void PutS(const char *text)
     SerialPutS(text);
 }
 
+extern "C" void PutS(const char *text)
+{
+  PutS(text,{});
+}
+
+extern "C" void PutSGuestCpp(const char *text,CExeFrame frame)
+{
+  PutS(text,frame);
+}
+
 // Although PutKey is U0, HeapRep falls through after PutChars and exposes
 // the final handler's RAX or the address of the list head.
-extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
+extern "C" uint64_t PutKey(int64_t ch,int64_t sc,CExeFrame frame)
 {
   auto &task = *CurrentTask();
   if (!ch && !sc)
@@ -231,7 +247,9 @@ extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
     auto priority=entry->priority;
     if (entry->put_key &&
         (!(sc & SCF_KEY_DESC) || (entry->flags & KDF_HAS_DESCS))) {
-      const auto result = CallHolyC2(entry->put_key, ch, sc);
+      const auto result=frame.execute ?
+          frame.Invoke(reinterpret_cast<void *>(ch),reinterpret_cast<void (*)()>(entry->put_key),sc) :
+          CallHolyC2(entry->put_key,ch,sc);
       if (result)
         return result;
     }
@@ -242,6 +260,11 @@ extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
     SerialPutS(text);
   }
   return reinterpret_cast<uintptr_t>(&keydev.put_key_head);
+}
+
+extern "C" uint64_t PutKeyCpp(int64_t ch,int64_t sc)
+{
+  return PutKey(ch,sc,{});
 }
 
 extern "C" bool KDInputFilterPutKeyCpp(int64_t ch, int64_t sc)

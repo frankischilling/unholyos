@@ -742,7 +742,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
-      "DocPrint", "DocPutKey",
+      "DocPrint", "DocPutKey", "Print",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
@@ -753,7 +753,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
+      "HostChgDsk", "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
@@ -824,7 +824,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "RawCpp", "PutCharsCpp", "FlushMsgsCpp",
       "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
       "PopUpReplaceSkipAllCancelCpp", "StrPrintBuf",
-      "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
+      "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "DocPutLine", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{
       "Date2Struct", "DvdFileExtent", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "StrICmpCpp", "ATAPIReadBlks2", "FOpenChecked", "FOpenNew", "FCloseOwned"};

@@ -54,9 +54,8 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the IDE drive build, both compilers produced 1,879
-distinct `HC` names and 1,658 `Cpp` names. Of the latter, 43 opened
-assembly and 1,615 opened C++ definitions. The check rejects an absent
+source lines. In the IDE drive build, both compilers produced 3,556
+distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 454 names that open
 installed HolyC programs. For example, `MPDrawIt` opens
@@ -1074,6 +1073,16 @@ after each failed reload and restores the original dictionary.
   cursor removal inside an expression. Run `make test-doc-tree` or
   `make run-vmware-doc` for both probes. The expected results are
   `Assembler frames 7FFFFFFF DONE` and `Doc output frames 1FFFFF DONE`.
+- [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
+  stack from both key device callbacks and from a document's output
+  hooks. It checks packed characters, the key description handler,
+  line and tab output, and the diagnostic arguments from `StreamPrint`,
+  `StreamDoc` and `StreamDir`. Each callback compares the live return
+  addresses with the ones saved by a caught throw. Two heap hooks
+  follow the buffer from `MAlloc` through `Print` to `Free`. The probe
+  checks ten inputs, including a null string and terminators on
+  both sides of two allocation boundaries. Both targets above
+  expect `Key device frames FFFFFFFFFFF DONE`.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline

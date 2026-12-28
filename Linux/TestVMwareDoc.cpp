@@ -29,6 +29,7 @@ Free(vm_adam_line);
   start+="\n"+Source("EmbeddedCallers.HC");
   start+="\n"+Source("AsmFrames.HC");
   start+="\n"+Source("DocOutputFrames.HC");
+  start+="\n"+Source("KeyOutputFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
   start+="\n"+Source("StreamDocProbe.HC");
@@ -361,6 +362,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Embedded callers ","3FFFFFFFF DONE"},
       {"Assembler frames ","7FFFFFFF DONE"},
       {"Doc output frames ","1FFFFF DONE"},
+      {"Key device frames ","FFFFFFFFFFF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
       {"Print frames ","88 88 88 DONE"},

@@ -672,9 +672,32 @@ EXTERN %2
 %else
 	PUSH	BYTE 0
 	CALL	StrPrintJoinHC
+%ifidni %1,PrintHC
+	; Print in StrPrint.HC passes its buffer to PutS and then to Free.
+	PUSH	RAX
+	PUSH	RAX
+	CALL	%2
+	POP	RAX
+	PRINT_HEAP _FREE
+%else
+%ifidni %1,PrintErrHC
+%define %%close_dollar
+%elifidni %1,PrintWarnHC
+%define %%close_dollar
+%endif
+%ifdef %%close_dollar
+	; PrintErr and PrintWarn close any open command before printing.
+	PUSH	RAX
+	CALL	GetOutOfDollarHC
+	POP	RAX
+%endif
 	MOV	RDI,RAX
 	MOV	RSI,RBP
+%if %5
+	LEA	RDX,[REL .execute]
+%endif
 	CALL	%2
+%endif
 %endif
 %else
 	HC_FRAME_SETUP %%argc
@@ -700,7 +723,9 @@ EXTERN %2
 	HC_FRAME_LEAVE
 	RET
 %endif
-%ifidni %4,HC_PRINT_FRAME
+%if %5
 	HC_COMMAND_EXECUTE %5
+%elifidni %4,HC_PRINT_FRAME
+	HC_COMMAND_EXECUTE
 %endif
 %endmacro

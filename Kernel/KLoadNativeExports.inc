@@ -70,6 +70,7 @@
       KERNEL_EXPORT("DocBinFindNum", reinterpret_cast<uintptr_t>(DocBinFindNum))
       KERNEL_EXPORT("DocReadCpp", reinterpret_cast<uintptr_t>(DocReadCpp))
       KERNEL_EXPORT("DocPutS", reinterpret_cast<uintptr_t>(DocPutS))
+      KERNEL_EXPORT("DocPutLine", reinterpret_cast<uintptr_t>(DocPutLine))
       KERNEL_EXPORT("DocSaveCpp", reinterpret_cast<uintptr_t>(DocSaveCpp))
       KERNEL_EXPORT("CallExtStr0", reinterpret_cast<uintptr_t>(CallExtStr0))
       KERNEL_EXPORT("DCSizeCpp", reinterpret_cast<uintptr_t>(DCSizeCpp))

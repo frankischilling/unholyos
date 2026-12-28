@@ -77,8 +77,6 @@ inline char *LexExtStr(CCmpCtrl &cc,CExeFrame frame,int64_t *len=nullptr,bool le
   return LexExtStrCpp(cc,len,lex_next,{});
 }
 
-extern "C" void StreamPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                               const uintptr_t *frame);
 CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CStmtCaller &caller);
 CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CStmtCaller &caller);
 extern "C" void LexExpression2BinHC(),IsLexExpression2BinHC(),LexExpressionHC();
