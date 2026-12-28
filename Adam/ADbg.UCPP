@@ -300,16 +300,14 @@ extern "C" void UfCpp(const char *st)
         reinterpret_cast<const uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));
     const auto lines = size_t(dbg_info->max_line) - dbg_info->min_line + 1;
     const int64_t size = int64_t(body[lines]) - body[0];
-    const auto *un = reinterpret_cast<const CHashExport *>(
-        HashFind("Un", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
+    auto un=HashFunAddr(HashFind("Un",adam_task->hash_table,HTT_FUN|HTT_EXPORT_SYS_SYM));
     if (un)
-      CallHolyC3(un->val, body[0], size, 64);
+      CallHolyC3(un, body[0], size, 64);
     const uint64_t size_arg = size;
     PrintCpp("Code Size:%04X\n", 1, &size_arg);
   } else {
-    const auto *u = reinterpret_cast<const CHashExport *>(
-        HashFind("U", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
+    auto u=HashFunAddr(HashFind("U",adam_task->hash_table,HTT_FUN|HTT_EXPORT_SYS_SYM));
     if (u)
-      CallHolyC3(u->val, HashValCpp(&sym->hash), 20, 64);
+      CallHolyC3(u, HashValCpp(&sym->hash), 20, 64);
   }
 }

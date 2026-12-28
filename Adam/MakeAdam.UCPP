@@ -114,6 +114,31 @@ bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code)
   return true;
 }
 
+// MakeAdam.HC shares the table that KMain passed to the idle tasks.
+// Keep the headers separate only while an include can still roll back.
+// Splice complete buckets so repeated names retain their instance order.
+static void AdamPublish(CHashTable *kernel,CHashTable *table)
+{
+  for (int64_t i=0;i<=kernel->mask;i++) {
+    auto **tail=&table->body[i];
+    for (auto *t=table->next;;t=t->next) {
+      while (*tail)
+        tail=&(*tail)->next;
+      *tail=t->body[i];
+      if (t==kernel)
+        break;
+    }
+    kernel->body[i]=table->body[i];
+  }
+  adam_task->hash_table=kernel;
+  while (table!=kernel) {
+    auto *next=table->next;
+    Free(table->body);
+    Free(table);
+    table=next;
+  }
+}
+
 bool MakeAdam(bool (*services)())
 {
   auto *task = CurrentTask();
@@ -232,6 +257,7 @@ bool MakeAdam(bool (*services)())
   ode_update = reinterpret_cast<uintptr_t>(solver->exe_addr);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
+  AdamPublish(kernel,table);
   adam_source_code = retained_code;
   // The installed callbacks now own the loaded code. Keep it alive even
   // when a later device allocation fails and startup stops.
@@ -240,7 +266,7 @@ bool MakeAdam(bool (*services)())
   if (!ready)
     return false;
   SerialPutS("UnholyOS: Adam source ready, table ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(table));
+  SerialPutHex(reinterpret_cast<uintptr_t>(task->hash_table));
   SerialPutS(", code bytes ");
   SerialPutHex(AdamSourceHeapUsed(code_heap)-code_used);
   SerialPutS(", data bytes ");

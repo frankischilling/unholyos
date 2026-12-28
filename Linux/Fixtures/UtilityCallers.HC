@@ -155,7 +155,26 @@ U0 FURun()
 }
 FURun;
 
-// The native module publishes an export as well as the HolyC function.
+Bool FUAdam()
+{
+  CHashTable *h=adam_task->hash_table;
+  CHash *e;
+  I64 i;
+  if (!h || h->next!=cmp.asm_hash || h->mask!=1023 ||
+      !HashSingleTableFind("FF",h,HTT_FUN) ||
+      !HashSingleTableFind("CTask",h,HTT_CLASS) ||
+      !HashSingleTableFind("blkdev",h,HTT_GLBL_VAR) ||
+      !HashSingleTableFind("SYS_KERNEL",h,HTT_EXPORT_SYS_SYM) ||
+      !HashSingleTableFind("CFileNameTo",h,HTT_EXPORT_SYS_SYM))
+    return FALSE;
+  for (i=0;i<=h->mask;i++)
+    for (e=h->body[i];e;e=e->next)
+      if (e->type&HTT_EXPORT_SYS_SYM &&
+          HashSingleTableFind(e->str,h,HTT_FUN|HTT_GLBL_VAR))
+        return FALSE;
+  return TRUE;
+}
+
 // Check the address and one byte inside each entry.
 Bool FUSymbol(U8 *name)
 {
@@ -203,6 +222,13 @@ I64 FUTies()
     fun.next=NULL;
     ex.next=&fun;
     if (FunSegFind(pc+1,&off)==&fun && off==1) bits|=4;
+    table.next=NULL;
+    head=&fun;
+    fun.next=&ex;
+    ex.next=NULL;
+    fun.str=ex.str="FF";
+    ex.val=fun.exe_addr=&FF;
+    if (FunSegFind(fun.exe_addr+1,&off)==&ex && off==1) bits|=8;
   } catch {
     Fs->catch_except=TRUE;
   }
@@ -211,5 +237,5 @@ I64 FUTies()
   Free(pc);
   return bits;
 }
-"Utility symbols %d%d%d%d%d %X DONE\n",FUSymbol("FF"),FUSymbol("SU"),
+"Utility symbols %d%d%d%d%d%d %X DONE\n",FUAdam,FUSymbol("FF"),FUSymbol("SU"),
   FUSymbol("S2T"),FUSymbol("GR2MV"),FUSymbol("U"),FUTies;

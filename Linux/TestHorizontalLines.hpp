@@ -5,6 +5,7 @@ static void VerifyThinPlotBench(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(180s);
   test.type("WinMax;AutoComplete(0);",false);
   test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true,true,true);
   test.upload(fs::absolute("Linux/Fixtures/ThinPlotBench.HC"),true,true,true);
   const auto fields=test.addresses("TPRESULT ",{24,120,40},2000);
   const auto dc=ReadPhysical<3>(test.vm,fields[0]);
@@ -47,6 +48,7 @@ static void VerifyThinLine3Bench(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(180s);
   test.type("WinMax;AutoComplete(0);",false);
   test.key("ret");
+  test.upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true,true,true);
   test.upload(fs::absolute("Linux/Fixtures/ThinLine3Bench.HC"),true,true,true);
   const auto fields=test.addresses("TL3RESULT ",{24,72,40},2000);
   const auto dc=ReadPhysical<3>(test.vm,fields[0]);

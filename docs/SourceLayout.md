@@ -34,9 +34,10 @@ cursor when its soft break is removed. Inserting before the document
 sentinel skips the empty scan. The compiler reuses the typed functions
 when it reads the unchanged forward declarations in `Adam/AExts.HC`.
 
-After the graphics includes succeed, `MakeAdam` calls `AdamServices` in
-`StartOS.UCPP` while Adam still owns the current directory and hash table.
-The compiler module supplies the caller. The kernel owns the devices.
+After the graphics includes succeed, `MakeAdam` publishes the declarations
+in Adam's original table. It calls `AdamServices` in `StartOS.UCPP` with
+Adam still in `/Adam`. The compiler module supplies the caller. The kernel
+owns the devices.
 The callback finishes graphics and sound, sets up windows and God input,
 then calls `Adam/DolDoc/MakeDoc.UCPP`. As in `Adam/DolDoc/MakeDoc.HC`,
 the clipboard exists before the keyboard and output hooks go live.
@@ -10803,14 +10804,29 @@ the window manager callbacks, bitmap fallbacks and the edited menus.
 The test kernel reports the elapsed TSC ticks for `MakeAdam` on its
 serial log. This interval excludes the initial load of Compiler.BIN.
 
-Adam owns the JIT functions and typed symbols in its heaps. The shared compiler class
-table is chained above the kernel export table, preserving the raw
-exports needed by module relocations. The idle task and new child tasks
-inherit the published namespace. If an include is absent or compilation
-fails, the private tables and generated code are released and the
-startup gate prevents publication of the desktop. The graphics rollback
-restores the palette and releases the contexts before Adam frees their
-source tables.
+Adam owns the JIT functions and typed symbols. During startup the compiler
+builds two private tables for the includes and headers. If an include fails,
+Adam restores the palette and graphics contexts and frees both tables and
+the generated code. The desktop stays closed.
+
+`AdamPublish` joins the successful includes, header types and loader
+symbols in that order in each bucket. The original 1,024-bucket table
+stays at the same address for the idle and Seth tasks. Its next pointer
+leads to `cmp.asm_hash`, as in `Compiler/AsmInit.HC::AsmHashLoad`.
+
+[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+calls `HashTablePurge` after the headers. The native build defers that
+call until the last graphics include passes its checks so the original
+loader table survives a failed include. As in `Kernel/KHashB.HC`, each
+function or global displaces one older export of the same name.
+`MakeHome.UCPP` removes its temporary labels after binding the ten
+declarations and keeps the distinct assembly aliases. The original
+module patch records still describe the loader's relocation addresses.
+
+A compiler namespace created later can use the typed entry in Adam
+when the raw export has gone. A late call accepts an assembly label or
+the executable address of a bound function. `HashVal` itself still
+returns the declaration for an unresolved `extern`.
 
 All 27 files that `MakeAdam` and `MakeGr` load through `AdamSourceLoad`
 use the linked HolyC parser. The compiler installs typed native headers
@@ -12604,17 +12620,25 @@ In debugger mode it searches each active CPU's task list, as in
 `HashFunSegFind` takes an unsigned bound from its caller. A bound of
 `U64_MAX` admits a wrapped offset from a label above the requested address.
 When offsets tie, the search uses the caller's lowercase flag and symbol
-type. The direct entry compares function entry addresses. Native lookup
-also checks the line table when a dispatch stub and its HolyC body start
-at different addresses.
+type. It takes the function's entry address for kernel and compiler PCs.
+For code on the guest heap it also checks the original HolyC body retained
+behind a native adapter. The scan prefetches a bucket four slots ahead and
+the next record in each chain. It still reads every record in order.
 
-The native loader publishes an extra export for each adapter. When that
-export and its HolyC function have the same name and entry address,
-`FunSegFind` keeps the function. Without this check, `%,p` printed `FF`
-where the original DVD printed `&FF`. `UtilityCallers.HC` checks `FF`,
-`SU`, `S2T`, `GR2MV` and `U` at entry and one byte later. It also reverses
-the order of a function and an export at an address on the task's code
-heap to check the original tie rules.
+After `HashTablePurge` the typed `FF` has no competing loader entry.
+`%,p` prints `&FF`. [UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC)
+checks `FF`, `SU`, `S2T`, `GR2MV` and `U` at entry and one byte later.
+It adds its own competing exports on the task's code heap and at `&FF`.
+The order and spelling of the two records decide the winner in both cases.
+
+Eight kernel labels have no function declaration in `KernelB.HH` or
+`KernelC.HH`. These are `Bcd2Bin`, `NowDateTimeStruct`, `CFileNameTo`,
+`DirEntryCompareClus`, `DirEntryCompareName`, `DirFilesFlatten`,
+`DirFilesSort` and `RedSeaValidate`. Each name opens the HolyC definition.
+The address opens its adapter in `Kernel/KUtils.asm`. The name with
+`Cpp` appended and the target of the adapter's call both lead to the
+native implementation. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
+checks all four destinations for each label.
 
 `StrPrintFunSeg` writes numeric addresses, exports and `SYS_IDLE_PT` into
 the caller's buffer. A function name still needs a temporary copy with

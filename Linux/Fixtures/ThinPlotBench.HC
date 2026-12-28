@@ -54,12 +54,12 @@ Bool TPChecks()
 
 U0 TPRun()
 {
-  CHash *entry=HashFind("GrPlot3",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 entry=KernelImageEntry("GrPlot3");
   CDC *scratch=DCNew(125,117);
   I64 mode,sample,unused,n,bytes=scratch->width_internal*scratch->height;
   Bool good;
   tp_plot=&GrPlot3;
-  if (entry) tp_plot=HashVal(entry);
+  if (entry) tp_plot=entry;
   tp_results[4]=entry!=NULL;
   good=TPChecks;
   for (mode=0;mode<3;mode++) {

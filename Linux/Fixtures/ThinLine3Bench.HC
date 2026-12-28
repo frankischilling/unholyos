@@ -101,12 +101,12 @@ Bool TL3Checks()
 
 U0 TL3Run()
 {
-  CHash *entry=HashFind("GrLine3",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 entry=KernelImageEntry("GrLine3");
   CDC *scratch=DCNew(125,117);
   I64 mode,sample,unused,n,bytes=scratch->width_internal*scratch->height;
   Bool good=TRUE;
   tl3_line=&GrLine3;
-  if (entry) tl3_line=HashVal(entry);
+  if (entry) tl3_line=entry;
   tl3_results[4]=entry!=NULL;
   good=TL3Checks;
   for (mode=0;mode<3;mode++) {

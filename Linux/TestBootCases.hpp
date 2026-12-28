@@ -163,7 +163,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     VerifyHandoff(rebuilt,boot,media,registers,true,pml2);
     VerifyBootDrive(rebuilt, boot, media, true, false);
     VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
-                   ReadBootSymbols(rebuilt),pml2);
+                   ReadBootSymbols(rebuilt,&media.compiler),pml2);
     rebuilt.DropStoppedRAM();
     rebuilt.Command(R"({"execute":"cont"})");
     DriveUserTask(rebuilt, reboot, boot, true, false);
@@ -302,10 +302,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto pml2=VerifyNativeBootStorage(output);
     CacheBootRAM(vm,dir);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
-    const auto symbols = ReadBootSymbols(vm);
+    const auto symbols=ReadBootSymbols(vm,&media.compiler);
     if (desktop && !startup && std::string_view(memory)=="3072") {
       for (const auto &[name,value]:symbols.exports)
-        if (ReadBootExport(vm,name)!=value)
+        if (ReadBootExport(vm,name)!=(symbols.published.contains(name) ?
+                                      symbols.published.at(name) : value))
           throw std::runtime_error("Hash lookup disagrees with boot export "+name);
       std::cout<<"Checked "<<symbols.exports.size()<<" boot exports by name\n";
     }
@@ -1120,7 +1121,14 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
           ("Native binding replaced edited "+std::string(name)).c_str());
     return fun[19];
   };
-  const auto symbols=ReadBootSymbols(vm);
+  std::set<std::string> files;
+  for (const auto &edit:sources)
+    files.insert(std::string("/Adam/")+edit.file);
+  for (const auto &edit:graphics)
+    files.insert(std::string("/Adam/Gr/")+edit.file);
+  for (const auto &edit:edits)
+    files.insert(std::string("/Adam/Gr/")+edit.file);
+  const auto symbols=ReadBootSymbols(vm,nullptr,files);
   for (const auto &edit:sources) {
     const auto entry=check_body(edit.name);
     if (edit.name=="ODEsUpdate"sv)

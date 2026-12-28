@@ -1,11 +1,16 @@
 #include "CompilerB.UHPP"
 
-// Register-ABI entries are exports rather than ordinary HolyC functions.
+// A new compiler namespace can be built before or after StartOS has
+// replaced the loader's symbols with Adam's typed declarations.
 uintptr_t CmpSysExport(const char *name)
 {
   auto *task=CurrentTask();
   auto *entry=task?HashFind(name,task->hash_table,HTT_EXPORT_SYS_SYM):nullptr;
-  if (!entry || (entry->type&HTF_UNRESOLVED))
-    return 0;
-  return reinterpret_cast<const CHashExport *>(entry)->val;
+  if (!entry && task && adam_task)
+    entry=HashSingleTableFind(name,adam_task->hash_table,HTT_FUN|HTT_GLBL_VAR);
+  if (!entry || !(entry->type&HTT_GLBL_VAR))
+    return HashFunAddr(entry);
+  const auto *var=reinterpret_cast<const CHashGlblVar *>(entry);
+  return (entry->type&HTF_UNRESOLVED) || (var->flags&GVF_EXTERN) ? 0 :
+         uintptr_t(var->data_addr);
 }

@@ -300,8 +300,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"min", I64}, {"max", I64}, {"limit", I64, true, 0x80000000}}, .resolved_extern=true},
       {.name="Now", .result=Date, .flags=0,
        .args={}, .resolved_extern=true},
-      {"NowDateTimeStruct", U0, FF_RET1, {{"_ds", DateStructPtr}}},
-      {"Bcd2Bin", I64, FF_RET1, {{"b", U64}}},
       {.name="Struct2Date", .result=Date, .flags=FF_RET1,
        .args={{"_ds", DateStructPtr}}, .resolved_extern=true},
       {.name="Date2Struct", .result=U0, .flags=FF_RET1,
@@ -352,7 +350,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"filename", U8Ptr}}, .resolved_extern=true},
       {.name="FileNameChk", .result=Bool, .flags=FF_RET1,
        .args={{"filename", U8Ptr}}, .resolved_extern=true},
-      {"CFileNameTo", Bool, FF_RET1, {{"dst", U8Ptr}, {"src", U8Ptr}}},
       {.name="ToggleZorNotZ", .result=U8Ptr, .flags=FF_RET1,
        .args={{"name", U8Ptr}}, .resolved_extern=true},
       {.name="FileNameTmpTxt", .result=U8Ptr, .flags=0,
@@ -409,7 +406,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {.name="RedSeaFreeClus", .result=U0, .flags=FF_RET1,
        .args={{"dv", DrvPtr}, {"c", I64}, {"cnt", I64}},
        .published=false, .resolved_extern=true},
-      {"RedSeaValidate", Bool, FF_RET1, {{"drv_let", U8}}},
       {.name="DirNew", .result=Bool, .flags=FF_RET1,
        .args={{"dv", DrvPtr}, {"cur_dir", U8Ptr}, {"tmpde", DirEntryPtr},
               {"free_old_chain", Bool, true, 1}}, .resolved_extern=true},
@@ -598,10 +594,6 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"tmpde", DirEntryPtr}}, .resolved_extern=true},
       {.name="DirTreeDel2", .result=U0, .flags=FF_RET1,
        .args={{"tmpde", DirEntryPtr}}, .resolved_extern=true},
-      {"DirEntryCompareName", I64, FF_RET1, {{"e1", DirEntryPtr}, {"e2", DirEntryPtr}}},
-      {"DirEntryCompareClus", I64, FF_RET1, {{"e1", DirEntryPtr}, {"e2", DirEntryPtr}}},
-      {"DirFilesSort", U0, FF_RET1, {{"_tmpde", DirEntryPtrPtr}, {"key", I64}}},
-      {"DirFilesFlatten", DirEntryPtr, FF_RET1, {{"tmpde", DirEntryPtr}, {"_res", DirEntryPtrPtr}, {"fuf_flags", I64}}},
       {.name="DirContextNew", .result=DirContextPtr, .flags=FF_RET1,
        .args={{"mask", U8Ptr}, {"make_mask", Bool, true},
               {"make_dirs", Bool, true}, {"no_mask", Bool, true}},
@@ -1829,11 +1821,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"name", U8Ptr}, {"ccf_flags", I64, true}}, .resolved_extern=true},
   };
   for (const auto &header : headers) {
-    auto *symbol = reinterpret_cast<CHashExport *>(
-        HashFind(header.name, task->hash_table, HTT_EXPORT_SYS_SYM));
+    auto symbol=CmpSysExport(header.name);
     if (!symbol && header.import_name)
-      symbol=reinterpret_cast<CHashExport *>(
-          HashFind(header.import_name,task->hash_table,HTT_EXPORT_SYS_SYM));
+      symbol=CmpSysExport(header.import_name);
     if (!symbol && !(header.flags & FF_INTERNAL))
       continue;
     auto *fun = PrsFunNew();
@@ -1942,7 +1932,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     fun->return_class = types[header.result];
     fun->exe_addr = reinterpret_cast<uint8_t *>(
         header.flags & FF_INTERNAL ? uintptr_t{header.internal_op}
-                                   : symbol->val);
+                                   : symbol);
     HashAdd(&fun->cls.sym.hash, table);
   }
   return true;

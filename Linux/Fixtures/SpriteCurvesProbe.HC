@@ -74,11 +74,11 @@ Bool SpriteRasterCompare(CDC *dc,U8 *list,U8 *copy,I64 native,I64 x,I64 y,
 
 U0 SpriteRasterNativeProbe(CDC *dc,U8 *list)
 {
-  CHash *entry=HashFind("Sprite3",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 entry=KernelImageEntry("Sprite3");
   I64 native=&Sprite3,checks=0;
   U8 *copy=MAlloc(dc->width_internal*dc->height);
   if (entry)
-    native=HashVal(entry);
+    native=entry;
   CurveProbePack(list,0);
   if (SpriteRasterCompare(dc,list,copy,native,3,2,FALSE))
     checks|=1;
@@ -142,10 +142,15 @@ Bool CurveTracePlot(U8 *aux,I64 x,I64 y,I64 z)
   return ++a->count!=a->stop;
 }
 
-I64 CurveTraceExport(U8 *name,I64 source)
+I64 CurveTraceBody(U8 *name,I64 published)
 {
-  CHash *entry=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
-  if (entry) return HashVal(entry);
+  I64 entry=KernelImageEntry(name),source;
+  CHashFun *fun;
+  if (!entry) return published;
+  fun=HashSingleTableFind(name,adam_task->hash_table,HTT_FUN);
+  if (entry!=published || !fun || !fun->dbg_info ||
+      !(source=fun->dbg_info->body[0]) || source==published)
+    throw('BadEntry');
   return source;
 }
 
@@ -175,21 +180,21 @@ U0 CurveTraceProbe()
     cnt=5;
     if (frame>=8) cnt=12;
     if (frame==0) {
-      bez=CurveTraceExport("Bezier2",&Bezier2);
-      source_res=Bezier2(&a,c,&CurveTracePlot);
-      native_res=bez(&b,c,&CurveTracePlot,TRUE);
+      bez=CurveTraceBody("Bezier2",&Bezier2);
+      native_res=Bezier2(&a,c,&CurveTracePlot);
+      source_res=bez(&b,c,&CurveTracePlot,TRUE);
     } else if (frame<3) {
-      bez=CurveTraceExport("Bezier3",&Bezier3);
-      source_res=Bezier3(&a,c,&CurveTracePlot,frame==2);
-      native_res=bez(&b,c,&CurveTracePlot,frame==2);
+      bez=CurveTraceBody("Bezier3",&Bezier3);
+      native_res=Bezier3(&a,c,&CurveTracePlot,frame==2);
+      source_res=bez(&b,c,&CurveTracePlot,frame==2);
     } else if (frame==3 || frame==4 || frame==8) {
-      spline=CurveTraceExport("BSpline2",&BSpline2);
-      source_res=BSpline2(&a,c,cnt,&CurveTracePlot,frame==4);
-      native_res=spline(&b,c,cnt,&CurveTracePlot,frame==4);
+      spline=CurveTraceBody("BSpline2",&BSpline2);
+      native_res=BSpline2(&a,c,cnt,&CurveTracePlot,frame==4);
+      source_res=spline(&b,c,cnt,&CurveTracePlot,frame==4);
     } else {
-      spline=CurveTraceExport("BSpline3",&BSpline3);
-      source_res=BSpline3(&a,c,cnt,&CurveTracePlot,frame==6 || frame==9);
-      native_res=spline(&b,c,cnt,&CurveTracePlot,frame==6 || frame==9);
+      spline=CurveTraceBody("BSpline3",&BSpline3);
+      native_res=BSpline3(&a,c,cnt,&CurveTracePlot,frame==6 || frame==9);
+      source_res=spline(&b,c,cnt,&CurveTracePlot,frame==6 || frame==9);
     }
     if (source_res==native_res && a.count==b.count && a.hash==b.hash &&
         a.cw_ok && b.cw_ok && Fstcw==a.cw)

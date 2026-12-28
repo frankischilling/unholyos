@@ -145,6 +145,39 @@ Bool NativeTextLinks()
          EdLinkCvt("Genesis,0:1")==LK_FILE && EdLinkCvt("Genesis,1:1.HC")==LK_FILE;
 }
 
+// The kernel exports these labels without a function declaration in
+// KernelB.HH or KernelC.HH. The name, entry and body have different rows.
+I64 NativeKernelRows(U8 *name,U8 *base)
+{
+  CHashTable *table=adam_task->hash_table;
+  CHashExport *e=HashSingleTableFind(name,table,HTT_EXPORT_SYS_SYM);
+  I64 ok=0;
+  U8 *link,*path,*s,*pc,*file;
+  if (!e || !e->val || HashFind(name,table,HTT_FUN)) return 0;
+  link=MStrPrint("MN:%s",name);
+  path=MStrPrint(":/Kernel/%s.HC",base);
+  s=MStrPrint("%s(",name);
+  if (NativeLinkRow(link,path,s)) ok|=1;
+  Free(link);Free(path);Free(s);
+  pc=e->val;
+  link=MStrPrint("AD:0x%X",pc);
+  s=MStrPrint("HOLYC_CPP %sHC,",name);
+  if (NativeLinkRow(link,":/Kernel/KUtils.asm",s)) ok|=2;
+  Free(link);Free(s);
+  link=MStrPrint("MN:%sCpp",name);
+  path=MStrPrint(":/Kernel/%s.UCPP",base);
+  s=MStrPrint("%sCpp(",name);
+  if (NativeLinkRow(link,path,s)) ok|=4;
+  if (pc[5]==0xE8) {
+    pc+=10+*(pc+6)(I32 *);
+    file=SrcFileName(pc,1);
+    if (file && !StrCmp(file+1,path) && SrcLineNum(pc,1)>0) ok|=8;
+    Free(file);
+  }
+  Free(link);Free(path);Free(s);
+  return ok;
+}
+
 U0 DocNativeLinks()
 {
   I64 bits=0;
@@ -173,6 +206,16 @@ U0 DocNativeLinks()
   if (NativePartitionLink) bits|=4096;
   if (NativeTextLinks) bits|=8192;
   "Native link rows %X DONE\n",bits;
+  bits=0;
+  if (NativeKernelRows("Bcd2Bin","KDate")==15) bits|=1;
+  if (NativeKernelRows("NowDateTimeStruct","KDate")==15) bits|=2;
+  if (NativeKernelRows("CFileNameTo","BlkDev/DskStrB")==15) bits|=4;
+  if (NativeKernelRows("DirEntryCompareClus","BlkDev/DskDirA")==15) bits|=8;
+  if (NativeKernelRows("DirEntryCompareName","BlkDev/DskDirA")==15) bits|=16;
+  if (NativeKernelRows("DirFilesFlatten","BlkDev/DskDirA")==15) bits|=32;
+  if (NativeKernelRows("DirFilesSort","BlkDev/DskDirA")==15) bits|=64;
+  if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea")==15) bits|=128;
+  "Kernel label rows %X DONE\n",bits;
 }
 
 DocNativeLinks;

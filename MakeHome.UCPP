@@ -78,6 +78,7 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
     HashAdd(pending, task->hash_table);
     pending = next;
   }
+  bool resolved=false;
   if (ExePutSCpp(decls,nullptr,CCF_JUST_LOAD,nullptr)) {
     // ExePutS assigns the temporary document to each declaration. Link the
     // verified adapters to the definitions a user would edit in TempleOS.
@@ -101,13 +102,16 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
         f->used_reg_mask=f->clobbered_reg_mask;
       }
     }
-    if (i==count)
-      return true;
+    resolved=i==count;
   }
 
+  // The temporary export supplies the address for each declaration.
+  // Only an _extern with its own label needs both names after binding.
   const uint32_t types[]{HTT_FUN, HTT_EXPORT_SYS_SYM};
   for (unsigned i = 0; i < count; i++) {
     for (const auto type : types) {
+      if (resolved && (type==HTT_FUN || exports[i].alias))
+        continue;
       const auto *name=type==HTT_FUN ? exports[i].FunName() : exports[i].name;
       if (auto *entry = HashSingleTableFind(name, task->hash_table, type)) {
         HashRemove(entry, task->hash_table);
@@ -115,7 +119,7 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
       }
     }
   }
-  return false;
+  return resolved;
 }
 
 extern "C" bool MakeHome(CHashTable *kernel)
@@ -138,7 +142,7 @@ extern "C" bool MakeHome(CHashTable *kernel)
   if (!HomeInclude("~/HomeWrappers.HC.Z",&found) || (!found && !HomeWrappers()))
     return false;
 
-  // Native exports live below the Adam source task's compiler headers.
+  // StartOS has already removed exports superseded by the headers.
   const char *maps[]{"::/Kernel/Kernel.MAP.Z", "::/Compiler/Compiler.MAP.Z"};
   for (const char *name : maps)
     if (FileFindCpp(name, nullptr, FUF_JUST_FILES))

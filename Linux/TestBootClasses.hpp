@@ -3,7 +3,7 @@
 static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                    uint64_t code_heap, uint64_t data_heap,
                                    const CTestHeap &code, const CTestHeap &data,
-                                   uint64_t inherited_table, uint64_t cmp_address)
+                                   uint64_t cmp_address)
 {
   auto contains = [](const BlockRanges &ranges, uint64_t address,
                      uint64_t bytes) {
@@ -27,12 +27,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
     allocation(header[3], 1024 * 8, data_heap, data.ranges);
     return header;
   };
-  const auto classes = table_header(class_table);
-  Check(classes[0] == inherited_table,
-        "Startup class table inherited the wrong symbols");
-  const auto cmp = ReadPhysical<17>(vm, cmp_address);
-  Check(ReadPhysical<1>(vm, inherited_table)[0] == cmp[0],
-        "Adam cannot reach the compiler dictionary through the kernel table");
+  const auto classes=ReadPhysical<4>(vm,class_table);
+  const auto cmp=ReadPhysical<17>(vm,cmp_address);
+  Check(classes[0]==cmp[0] && classes[1]==1023 && !classes[2],
+        "Adam does not inherit the compiler dictionary directly");
   const auto dictionary = table_header(cmp[0]);
   std::map<std::string, uint64_t> internal;
   constexpr std::string_view nonpublic[]{
@@ -147,7 +145,17 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             }
           }
           const auto found = expected.find(name);
-          Check(ended && found != expected.end() && found->second == type &&
+          if (!shared) {
+            const auto source=ReadPhysical<1>(vm,address+offsetof(CHashSrcSym,src_link))[0];
+            // Gr.HH defines CSprite and CMeshTri after their native headers.
+            // The source graph checks those definitions independently.
+            if (source && !ReadGuestName(vm,source).starts_with("FL:::/")) {
+              Check(ended && (type&HTG_TYPE_MASK)==HTT_CLASS,"Invalid Adam source class");
+              address=entry[0];
+              continue;
+            }
+          }
+          Check(ended && found!=expected.end() && found->second==type &&
                     CompilerAllocationSize(name.size() + 1) == name_header[1],
                 ("Unexpected, duplicated or mistyped startup class " + name).c_str());
           uint64_t hash = 0;

@@ -5,9 +5,9 @@ U8 *private_kpc,*private_cpc;
 
 U8 *PrivateCall(U8 *name,I64 pos)
 {
-  CHashExport *sym=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashFun *sym=HashFind(name,Fs->hash_table,HTT_FUN);
   if (!sym) return NULL;
-  U8 *pc=sym->val+pos;
+  U8 *pc=sym->exe_addr+pos;
   if (*pc!=0xE8) return NULL;
   return pc+5+*(pc+1)(I32 *);
 }

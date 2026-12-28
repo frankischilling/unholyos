@@ -565,7 +565,8 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   test.wait_text("Tray cache 0 0 0");
   test.snapshot("dvd-ejected");
   ChangeDVD(vm,media);
-  test.cmd(R"(DskChg('T');"Tray reload %d %d\n",RedSeaValidate('T'),Cd("/Home");)");
+  test.cmd("Bool (*validate)(U8);validate=&RedSeaValidate;");
+  test.cmd(R"(DskChg('T');"Tray reload %d %d\n",(*validate)('T'),Cd("/Home");)");
   test.wait_text("Tray reload 1 1");
   test.snapshot("dvd-reloaded");
   vm.Quit();
