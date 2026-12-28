@@ -27,6 +27,16 @@ $(VMWARE_TOOL): Linux/VMware.cpp Linux/VMware.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
+$(BUILD)/Linux/TestVMwareDVD: Linux/TestVMwareDVD.cpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: test-vmware-dvd
+test-vmware-dvd: $(BUILD)/Linux/TestVMwareDVD $(VMWARE_TOOL)
+	$< $(VMWARE_TOOL)
+
+test: test-vmware-dvd
+
 RUN_ISO ?= $(ISO)
 vmware: $(VMWARE_TOOL) $(RUN_ISO)
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
@@ -129,12 +139,16 @@ run-vmware-reference: vmware-reference
 	"$(VMRUN)" -T ws start "$(call vmx_path,TempleOS-DVD)" $(VMWARE_UI)
 
 $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux/VMware.hpp \
-                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP Adam/Gr/GrGlbls.UHPP \
+                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP \
+                             Kernel/KernelADolDoc.UHPP Adam/Gr/GrGlbls.UHPP \
                              $(BUILD)/Kernel/KDate.o
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $< $(BUILD)/Kernel/KDate.o
 
-.PHONY: test-vmware-boot-text test-vmware-mp
+.PHONY: test-vmware-boot-text test-vmware-mp test-vmware-live
+test-vmware-live: $(BUILD)/Linux/TestVMwareMP
+	$< --live "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
+
 test-vmware-boot-text: $(BUILD)/Linux/TestVMwareMP
 	$< --boot-text "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
 

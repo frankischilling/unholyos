@@ -67,7 +67,7 @@
 %define KCFG_MOUNT_IDE_AUTO 0
 %endif
 %ifndef KCFG_MOUNT_PRIMARY_HD
-%define KCFG_MOUNT_PRIMARY_HD 1
+%define KCFG_MOUNT_PRIMARY_HD 0
 %endif
 %ifndef KCFG_CACHE_MIN
 %define KCFG_CACHE_MIN 0x80000

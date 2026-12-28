@@ -28,6 +28,12 @@ offers the tour. Answer **No** to work at `D:/Home>`. With QEMU's
 `make test-distro-boot` exercises the HolyC prompt and saves the boot
 menu, serial log, tour prompt and terminal capture in
 `build/distro-hd-boot/`.
+
+`make test-distro-tour` takes the tour on the DVD and hard drive. It
+runs the second chapter, toggles plain text in the personal menu and
+checks that `6*7` returns 42 at Home. See the screenshots in
+`build/distro-dvd-tour/` and `build/distro-hd-tour/`.
+
 The installer DVD identity defaults to port `0x170`, control port zero,
 unit zero. `HDD_BOOT_LETTER` controls the compiled drive letter and menu.
 Use `HDD_KCFG_NASMFLAGS` for the compiled ATA ports, unit, or partition.

@@ -1,5 +1,10 @@
 // Create a Workstation VM with a DVD, a private disk copy or both.
 #include <algorithm>
+#include <array>
+#include <cstdlib>
+#ifdef __linux__
+#include <sys/stat.h>
+#endif
 #include "VMware.hpp"
 #include <filesystem>
 #include <fstream>
@@ -16,6 +21,51 @@ static void Write(const fs::path &path,const std::string &text)
   out.open(path,std::ios::binary);
   out<<text;
   out.close();
+}
+
+// A relative path cannot leave a Windows drive. WSL can resolve that path
+// through the Linux mount tree even when Workstation cannot.
+static bool SeparateVolume(const fs::path &image,fs::path dir)
+{
+#ifdef __linux__
+  if (std::getenv("WSL_INTEROP") || std::getenv("WSL_DISTRO_NAME")) {
+    dir=fs::weakly_canonical(dir);
+    while (!fs::exists(dir) && dir.has_relative_path())
+      dir=dir.parent_path();
+    struct stat source{},dest{};
+    if (::stat(image.c_str(),&source) || ::stat(dir.c_str(),&dest))
+      throw std::runtime_error("Cannot check the DVD and VM volumes");
+    return source.st_dev!=dest.st_dev;
+  }
+#endif
+  return image.root_name()!=dir.root_name();
+}
+
+static bool SameDVD(const fs::path &dir,const fs::path &image)
+{
+  const auto copy=dir/"Boot.iso",record=dir/"Boot.source";
+  if (!fs::is_regular_file(fs::symlink_status(copy)) ||
+      !fs::is_regular_file(fs::symlink_status(record)) ||
+      fs::file_size(image)!=fs::file_size(copy) || fs::equivalent(image,copy))
+    return false;
+  std::ifstream source(record,std::ios::binary);
+  const auto name=image.generic_string();
+  std::string stored(name.size(),'\0');
+  if (!source.read(stored.data(),stored.size()) || stored!=name || source.peek()!=EOF)
+    return false;
+
+  // The build can replace an ISO without changing its path or size.
+  std::ifstream original(image,std::ios::binary),local(copy,std::ios::binary);
+  std::array<char,65536> a,b;
+  auto left=fs::file_size(image);
+  while (left) {
+    const auto n=std::min<uintmax_t>(left,a.size());
+    if (!original.read(a.data(),n) || !local.read(b.data(),n) ||
+        !std::equal(a.begin(),a.begin()+n,b.begin()))
+      return false;
+    left-=n;
+  }
+  return original.peek()==EOF && local.peek()==EOF && !original.bad() && !local.bad();
 }
 
 static void CheckDisk(const fs::path &image)
@@ -99,11 +149,17 @@ static void CheckPort(const fs::path &config,unsigned port,const std::string &pi
 int main(int argc,char **argv)
 try {
   unsigned cpus=1,memory=1024;
-  bool set_cpus=false,set_memory=false;
+  bool set_cpus=false,set_memory=false,copy_dvd=false;
   fs::path scratch,menu_floppy;
   std::string comm;
   while (argc>=3) {
     const std::string_view option=argv[1];
+    if (option=="--copy-dvd" && !copy_dvd) {
+      copy_dvd=true;
+      argv++;
+      argc--;
+      continue;
+    }
     if (option=="--cpus" && !set_cpus) {
       cpus=VMwareCPUCount(argv[2]);
       set_cpus=true;
@@ -133,7 +189,7 @@ try {
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--menu-floppy image] [--comm-pipe name] dvd|stock|disk|install image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--copy-dvd] [--scratch-disk image] [--menu-floppy image] [--comm-pipe name] dvd|stock|disk|install image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   const bool install=mode=="install";
@@ -150,6 +206,10 @@ try {
   if (!comm.empty() && SamePipe(comm,pipe))
     throw std::runtime_error("COM1 and paste need different pipe names");
   const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
+  if ((disk || install) && copy_dvd)
+    throw std::runtime_error("--copy-dvd requires dvd or stock");
+  if (!disk && !install)
+    copy_dvd=copy_dvd || SeparateVolume(image,dir);
   if (!fs::is_regular_file(image) || !fs::file_size(image))
     throw std::runtime_error("Missing boot image");
   if (install && (!scratch.empty() || slot=="0:0" || fs::exists(dir)))
@@ -206,7 +266,10 @@ try {
           medium=line.substr(key.size(),line.rfind('"')-key.size());
       std::replace(medium.begin(),medium.end(),'\\','/');
       std::error_code ec;
-      if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
+      if (copy_dvd) {
+        if (medium!="Boot.iso" || !SameDVD(dir,image))
+          throw std::runtime_error("Existing VM uses a different DVD copy or IDE slot. Choose a fresh VMWARE_DIR");
+      } else if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
         throw std::runtime_error("Existing VM uses a different DVD or IDE slot. Choose a fresh VMWARE_DIR");
     }
     CheckPort(config,0,comm);
@@ -214,13 +277,18 @@ try {
     std::cout<<"Keeping existing machine "<<config<<'\n';
     return 0;
   }
-  const auto iso=install ? "Install.iso" : fs::relative(image,dir).generic_string();
+  const auto iso=install ? "Install.iso" : copy_dvd ? "Boot.iso" :
+                 fs::relative(image,dir).generic_string();
   if (!disk && (iso.empty() || iso.find_first_of("\"\n\r|")!=iso.npos))
     throw std::runtime_error("Cannot represent the DVD path in a VMX file");
   if (disk)
     CheckDisk(image);
   if (!fs::create_directories(dir))
     throw std::runtime_error("Cannot create VM directory");
+  if (copy_dvd) {
+    fs::copy_file(image,dir/iso);
+    Write(dir/"Boot.source",image.generic_string());
+  }
   if (install) {
     fs::copy_file(image,dir/iso);
     Disk(dir,{});

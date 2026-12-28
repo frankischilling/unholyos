@@ -7609,6 +7609,24 @@ and the default single CPU. The configured home-script boot check
 runs on the native test DVD. The pinned run checks the shared queue
 operations.
 
+## ROM and null boot sources
+
+`make test-boot-sources` checks the low word of `sys_boot_src` with a
+512 MiB PC, a DVD and a FAT32 disk in snapshot mode. Run the same cases
+on TempleOS with `make test-boot-sources-reference TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO`.
+The test changes one byte in a private copy of the loader. It leaves the
+kernel, block shift and `Once.HC` intact. This tests the register handoff
+from the last far jump. It does not test a physical ROM.
+
+With `BOOT_SRC_ROM` the terminal asks whether to continue booting the
+hard drive. **No** returns to Home. **Yes** calls `ExeFile("C:/Home/Once")`.
+The normal DVD leaves C unmounted, so the first call reports `Except:Drv`.
+After `ATAMount`, the same startup file runs the test script on C and
+prints `C Once 42 DONE`. With `BOOT_SRC_NULL` the terminal reaches Home
+without a question. Each case checks the block shift in RAM and evaluates
+`6*7` in the terminal. The screenshots are in `build/boot-sources/` and
+`build/boot-sources-reference/`.
+
 ## Startup file execution and input
 
 `StartupExecProbe.HC` checks formatted execution, `LastFun`, extension

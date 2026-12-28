@@ -1,3 +1,10 @@
+# The storage fixtures expect C to exist before their startup jobs run.
+$(BUILD)/Linux/KStart32Test.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeBootMedia.mk
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) $(KCFG_NASMFLAGS) $(AHCI_ASM) \
+		$(if $(filter -DKCFG_MOUNT_PRIMARY_HD%,$(KCFG_NASMFLAGS)),,-DKCFG_MOUNT_PRIMARY_HD=1) \
+		-g -F dwarf -f elf64 -o $@ $<
+
 ifneq ($(findstring clang,$(CXX)),)
 # Keep boot configuration, debugger, parser and editor switches below the DVD loader.
 SMALL_SWITCH_OBJ := $(addprefix $(BUILD)/,Kernel/KMain.o Kernel/KDbg.o Kernel/EdLite.o \

@@ -659,7 +659,7 @@ $(COMPILER_MODULE): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $@
 
 $(BUILD)/Kernel/Kernel.elf: $(ASM_OBJ) $(CXX_OBJ)
-$(BUILD)/Linux/KernelTest.elf: $(TEST_ASM_OBJ) $(TEST_CXX_OBJ)
+$(BUILD)/Linux/KernelTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Linux/KStart32Test.asm.o,$(TEST_ASM_OBJ)) $(TEST_CXX_OBJ)
 $(BUILD)/Kernel/Kernel.elf $(BUILD)/Kernel/KernelHD.elf \
 $(BUILD)/Linux/KernelTest.elf $(BUILD)/Linux/KernelHDTest.elf: Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
 	mkdir -p $(@D)

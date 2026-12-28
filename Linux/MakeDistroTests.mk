@@ -473,6 +473,25 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 
 test: test-distro-boot
 
+.PHONY: test-distro-tour
+test-distro-tour: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --distro-tour "$(QEMU)" $(ISO) $(BUILD)/distro-dvd-tour
+	$(BOOT_TEST) --distro-hd-tour "$(QEMU)" $(HDD_IMAGE) $(BUILD)/distro-hd-tour
+
+test: test-distro-tour
+
+$(BUILD)/rom-home.img: Linux/Fixtures/ROMHomeOnce.HC $(FAT_TOOL) $(HDD_KERNEL) $(HDD_LOADERS)
+	$(FAT_TOOL) $@ boot C $(HDD_LOADERS) $(HDD_KERNEL) --dir Home --file-at Home/Once.HC $<
+
+.PHONY: test-boot-sources test-boot-sources-reference
+test-boot-sources: $(ISO) $(BUILD)/rom-home.img $(BOOT_TEST)
+	$(BOOT_TEST) --boot-sources "$(QEMU)" $(ISO) $(BUILD)/rom-home.img $(BUILD)/boot-sources
+
+test-boot-sources-reference: $(BUILD)/rom-home.img $(BOOT_TEST)
+	$(BOOT_TEST) --boot-sources-reference "$(QEMU)" "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/rom-home.img $(BUILD)/boot-sources-reference
+
+test: test-boot-sources
+
 .PHONY: test-neofetch test-neofetch-reference
 test-neofetch: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --neofetch "$(QEMU)" $(ISO) $(BUILD)/neofetch

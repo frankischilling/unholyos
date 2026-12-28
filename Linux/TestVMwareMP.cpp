@@ -67,6 +67,11 @@ public:
           Word(dv+offsetof(CDrv,prt_num))!=uint64_t(i))
         throw std::runtime_error("Expected both installed FAT32 partitions");
     }
+    OncePrompt(letter,BOOT_SRC_HARDDRV);
+  }
+
+  void OncePrompt(char letter,unsigned source)
+  {
     const auto base=Word(Export("gr")+offsetof(CGrGlbls,text_base));
     std::array<uint32_t,60*80> cells;
     const auto prompt=std::string(1,letter)+":/Home>";
@@ -79,13 +84,71 @@ public:
       text.reserve(cells.size());
       for (auto ch:cells)
         text+=char(ch&255);
-      if (text.find(prompt)!=text.npos && text.find("Tip of the Day")!=text.npos &&
-          text.find("Take Tour(y or n)?")!=text.npos) {
+      if (text.find(prompt)==text.npos)
+        continue;
+      if (source!=BOOT_SRC_HARDDRV) {
+        const auto start=text.find(prompt+"Cd;#include \"Once\";");
+        if (start==text.npos)
+          continue;
+        const auto next=text.find(prompt,(start/80+1)*80);
+        const bool install=text.find("Install onto hard drive (y or n)?")!=text.npos;
+        const bool rom=text.find("Continue booting hard drive (y or n)?")!=text.npos;
+        if (install!=(source==BOOT_SRC_DVD) || rom!=(source==BOOT_SRC_ROM) ||
+            (source==BOOT_SRC_NULL && (next==text.npos || next%80>=40 ||
+                                      text.find("Take Tour")!=text.npos)))
+          continue;
+        std::cout<<prompt<<" source "<<source<<", "
+                 <<(install ? "install question" : rom ? "hard drive question" : "terminal")<<'\n';
+        return;
+      } else if (text.find("Tip of the Day")!=text.npos &&
+                 text.find("Take Tour(y or n)?")!=text.npos) {
         std::cout<<prompt<<" both partitions mounted, tip and tour prompt visible\n";
         return;
       }
     }
     throw std::runtime_error("Waiting for Once.HC on "+prompt);
+  }
+
+  void Live(unsigned source)
+  {
+    constexpr auto ready=RLF_BLKDEV|RLF_COMPILER|RLF_DOC|RLF_WINMGR|RLF_HOME|
+                         RLF_AUTO_COMPLETE|RLF_ADAM_SERVER|RLF_ONCE_ADAM|RLF_ONCE_USER;
+    if (uint16_t(Word(Export("sys_boot_src")))!=source ||
+        (Word(Export("sys_run_level"))&ready)!=ready)
+      throw std::runtime_error("Expected a running live DVD after OnceExe");
+    const auto drives=Export("blkdev");
+    const auto dv=Word(drives+offsetof(CBlkDevGlbls,let_to_drv)+('T'-'A')*8);
+    if (uint8_t(Word(drives+offsetof(CBlkDevGlbls,boot_drv_let)))!='T' ||
+        !dv || uint16_t(Word(dv+offsetof(CDrv,fs_type)))!=FSt_REDSEA)
+      throw std::runtime_error("Expected the RedSea DVD on T");
+    const auto table=drives+offsetof(CBlkDevGlbls,let_to_drv);
+    const auto c=Word(table+('C'-'A')*8);
+    if (c && Word(c+offsetof(CDrv,bd)))
+      throw std::runtime_error("The standard live configuration mounted C");
+    OncePrompt('T',source);
+
+    // HomeSys.HC prints tS in Adam before sending the command to user1.
+    // Read the saved line even when another window covers it.
+    const auto doc=Word(0x100300+offsetof(CTask,put_doc));
+    if (!doc)
+      throw std::runtime_error("Missing Adam terminal document");
+    const auto head=doc+offsetof(CDoc,head);
+    auto entry=Word(head+offsetof(CDocEntryBase,last));
+    for (unsigned i=0;entry && entry!=head && i<128;i++,entry=Word(entry+offsetof(CDocEntryBase,last))) {
+      if (uint8_t(Word(entry+offsetof(CDocEntryBase,type)))!=DOCT_TEXT)
+        continue;
+      const auto tag=Word(entry+offsetof(CDocEntryBase,tag));
+      if (!tag)
+        continue;
+      char buf[48]{};
+      Read(tag,buf,sizeof(buf)-1);
+      const std::string_view text(buf);
+      if (text.starts_with("Boot Time:") && text.ends_with('s')) {
+        std::cout<<text<<'\n';
+        return;
+      }
+    }
+    throw std::runtime_error("Missing StartUpTasks boot time in Adam");
   }
 
   void BootText()
@@ -268,9 +331,11 @@ try {
   const bool mount=argc>1 && std::string_view(argv[1])=="--boot-mount";
   const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
   const bool devices=argc>1 && std::string_view(argv[1])=="--boot-devices";
-  if (boot || mount || text || devices) {argc--; argv++;}
+  const std::string_view mode=argc>1 ? argv[1] : "";
+  const bool live=mode=="--live" || mode=="--rom" || mode=="--null-source";
+  if (boot || mount || text || devices || live) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-mount|--boot-text] cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-mount|--boot-text|--live|--rom|--null-source] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
@@ -279,6 +344,7 @@ try {
     if (boot || mount) memory.BootSizes(mount);
     if (devices) memory.BootDevices();
     if (text) memory.BootText();
+    if (live) memory.Live(mode=="--live" ? BOOT_SRC_DVD : mode=="--rom" ? BOOT_SRC_ROM : BOOT_SRC_NULL);
     if (installed) memory.Installed(installed);
   }
   return 0;
