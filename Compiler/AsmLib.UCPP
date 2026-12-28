@@ -212,12 +212,12 @@ extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
 
 extern "C" void LexSkipEolCpp(CCmpCtrl &cc);
 
-bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller)
+bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CStmtCaller &caller)
 {
   cc.asm_undef_hash=nullptr;
   cc.flags&=~(CCF_UNRESOLVED|CCF_LOCAL);
   cc.abs_cnts={};
-  if (!IsLexExpression2BinLinked(cc,&code,{IsLexExpression2BinHC,&caller})) {
+  if (!caller.Parse(cc,IsLexExpression2BinHC,IsLexExpression2BinLinked,&code)) {
     LexSkipEolCpp(cc);
     return false;
   }
@@ -231,7 +231,7 @@ bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller)
   return true;
 }
 
-int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   uint8_t *code;
   if (!AsmExpressionBin(cc,code,caller))
@@ -242,14 +242,14 @@ int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller)
     cc.asm_undef_hash=nullptr;
     caller.Except(cc,"Undefined sym at ");
   }
-  auto res=CallHolyC0(code);
+  auto res=caller.Run(code);
   Free(code);
   return res;
 }
 
-extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc)
+extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return AsmLexExpressionLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return AsmLexExpressionLinked(cc,{__builtin_frame_address(0),frame});
 }
 
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width)

@@ -11,7 +11,7 @@ GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
 GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
 EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
-GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
+GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC,CmpJoinBufferHC,CmpJoinInlineHC
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
@@ -19,10 +19,31 @@ GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp
 
 HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3
-HOLYC_CPP CmpJoinHC,CmpJoinCpp,4
-HOLYC_CPP CmpBufHC,CmpBufCpp,5
+
+; CmpJoin owns a different part of a failed parse for each caller.
+; Pass CJoinOwner privately and keep the public frame and return PC.
+CmpJoinBufferHC:
+	MOV	EAX,1
+	JMP	CmpJoinHC.enter
+CmpJoinInlineHC:
+	MOV	EAX,2
+	JMP	CmpJoinHC.enter
+CmpJoinHC:
+	XOR	EAX,EAX
+.enter:
+	HC_FRAME_SETUP 4
+	MOV	R8,RBP
+	LEA	R9,[REL .execute]
+	SUB	RSP,16
+	MOV	[RSP],RAX
+	CALL	CmpJoinCpp
+	HC_FRAME_LEAVE
+	RET	32
+	HC_COMMAND_EXECUTE
+
+HOLYC_COMMAND CmpBufHC,CmpBufCpp,5
 HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,3
-HOLYC_CPP CmpHC,CmpCpp,4
+HOLYC_COMMAND CmpHC,CmpCpp,4
 HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 
 ; Keep the nested HolyC calls in the public functions. The saved

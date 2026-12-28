@@ -2,7 +2,7 @@
 #include "../../../Kernel/KernelB.UHPP"
 
 extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
-                          const char *out_name,uint8_t mapfile_drv_let);
+                          const char *out_name,uint8_t mapfile_drv_let,CExeFrame frame={});
 extern "C" uint64_t BootInsDrv(uint8_t drv_let);
 extern "C" void BootInsPutExcept(uint8_t catch_it);
 extern "C" void BootInsBeep(int8_t ona,uint8_t busy);

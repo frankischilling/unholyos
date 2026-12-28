@@ -148,6 +148,7 @@ void ParenWarning(CCmpCtrl &cc);
 void LexExceptReport(const CCmpCtrl &cc, const char *message);
 void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
 struct CCmpCaller;
+struct CStmtCaller;
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun,
                       const CCmpCaller &caller);
 int64_t LexRaw(CCmpCtrl &cc);
@@ -1122,8 +1123,8 @@ bool IsAsmStatement(const CCmpCtrl &cc);
 unsigned AsmKeyword(const char *name);
 uint64_t AsmImmediateMask(int64_t value);
 extern "C" uint8_t asm_seg_prefixes[6];
-bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CCmpCaller &caller);
-int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CCmpCaller &caller);
+bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CStmtCaller &caller);
+int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CStmtCaller &caller);
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,
                                     int64_t rip,int64_t rel_rip,CAsmUndefHash *local,
                                     CAsmUndefHash *glbl,int64_t line_num,uint8_t U8_avail);
