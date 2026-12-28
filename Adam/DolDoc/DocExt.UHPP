@@ -12,6 +12,7 @@ extern "C" void DocFormBwdCpp(CDoc *doc,uint64_t giveup);
 extern "C" bool DocGoToLineCpp(CDoc *doc,int64_t line_num);
 extern "C" void DocBinsValidateCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc,const uint8_t *src,int64_t size);
+extern "C" CDocEntryBase *DocPutLine(CDoc *doc,CDocEntryBase *entry,CExeFrame frame);
 extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc,CDocEntryBase *entry);
 extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
                                    const uint64_t *argv,CExeFrame frame={});

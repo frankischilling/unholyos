@@ -27,7 +27,7 @@ EXTERN StreamDocCpp,DocLineReadCpp,DocLineWriteCpp
 EXTERN DocReadHC
 EXTERN _Z14DocCaptureUndoR4CDocb,_Z14DocUndoRestoreR4CDoc
 
-HOLYC_CPP StreamDocHC,StreamDocCpp,1
+HOLYC_COMMAND StreamDocHC,StreamDocCpp,1,0,HC_CALL_PRINT
 
 ; Keep DocRead directly under each line operation for FileRead diagnostics.
 %macro DOC_LINE 1

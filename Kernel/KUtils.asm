@@ -368,8 +368,9 @@ GLOBAL ISightPreviewHC
 EXTERN CompressBufFromHolyC,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
-EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
-EXTERN StrPrintJoin,MStrPrintBuf,PrintBuf,PrintErrBuf,PrintWarnBuf
+EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollar,AreYouSureCpp
+EXTERN StrPrintJoinGuest,MStrPrintBuf,PutSHC,PrintErrBuf,PrintWarnBuf
+EXTERN _MALLOC,_FREE
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
@@ -1017,16 +1018,54 @@ HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP YorNHC,YorNCpp,0
 HOLYC_CPP StrPrintFlagsHC,StrPrintFlagsCpp,3
-HOLYC_CPP GetOutOfDollarHC,GetOutOfDollarCpp,0
+HOLYC_COMMAND GetOutOfDollarHC,GetOutOfDollar,0,0,HC_CALL_USER
 HOLYC_CPP AreYouSureHC,AreYouSureCpp,0
-HOLYC_CPP StrPrintJoinHC,StrPrintJoin,4
+; Heap hooks run under the original MAlloc or Free frame. They may
+; change registers held by a native caller of the print adapters.
+%macro PRINT_HEAP 1
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+%ifidni %1,_MALLOC
+	PUSH	BYTE 0
+	PUSH	144	; STR_LEN
+%else
+	PUSH	RAX
+%endif
+	CALL	%1
+	CLD
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+%endmacro
+
+StrPrintJoinHC:
+	HC_FRAME_SETUP 0
+	XOR	EAX,EAX
+	CMP	QWORD [RBP+16],0
+	JNE	.format
+	CMP	QWORD [RBP+24],0
+	JE	.format
+	PRINT_HEAP _MALLOC
+.format:
+	MOV	R8,RAX
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+	MOV	RDX,[RBP+32]
+	MOV	RCX,[RBP+40]
+	CALL	StrPrintJoinGuest
+	JMP	HC_RETURN_4
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT MStrPrintHC,MStrPrintBuf,1,HC_JOIN
-HOLYC_PRINT PrintHC,PrintBuf,1,HC_JOIN
-HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN
-HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN
+HOLYC_PRINT PrintHC,PutSHC,1,HC_JOIN
+HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN,HC_CALL_PRINT
+HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN,HC_CALL_PRINT
 %define HC_SHARED_RETURNS
 HOLYC_CPP PutHexHC,PutHexCpp,2
 HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3

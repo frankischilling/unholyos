@@ -1,25 +1,22 @@
 #include "DolDoc.UHPP"
-#include "../../Compiler/CompilerB.UHPP"
 
+extern "C" void StreamPrintHC();
 extern "C" bool StreamDocLock(CDoc *doc);
 extern "C" void StreamDocUnlock(CDoc *doc);
 
-extern "C" void StreamDocCpp(CDoc *doc)
+extern "C" void StreamDocCpp(CDoc *doc,CExeFrame frame)
 {
   const bool unlock_doc = StreamDocLock(doc);
-  const auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
   for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next) {
     switch (entry->Type()) {
-    case DOCT_TEXT: {
-      const uint64_t tag = reinterpret_cast<uintptr_t>(entry->tag);
-      StreamPrintCpp("%s", 1, &tag, frame);
+    case DOCT_TEXT:
+      frame.Invoke("%s",StreamPrintHC,1,entry->tag);
       break;
-    }
     case DOCT_NEW_LINE:
-      StreamPrintCpp("\n", 0, nullptr, frame);
+      frame.Invoke("\n",StreamPrintHC,0);
       break;
     case DOCT_TAB:
-      StreamPrintCpp("\t", 0, nullptr, frame);
+      frame.Invoke("\t",StreamPrintHC,0);
       break;
     }
   }

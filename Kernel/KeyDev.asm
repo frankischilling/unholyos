@@ -2,9 +2,9 @@
 
 BITS 64
 GLOBAL PutKeyHC,PutCharsHC
-EXTERN PutKeyCpp,PutCharsCpp
+EXTERN PutKey
 GLOBAL PutSHC,KeyDescSetHC,KeyDevRemHC,KeyDevAddHC
-EXTERN PutS,KeyDescSetCpp,KeyDevRemCpp,KeyDevAddCpp
+EXTERN PutSGuestCpp,KeyDescSetCpp,KeyDevRemCpp,KeyDevAddCpp
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
@@ -22,16 +22,31 @@ PutKeyHC:
 	CMP	QWORD [RSP+16],0
 	JNE	.send
 	RET	16
-HOLYC_CPP .send,PutKeyCpp,2
+HOLYC_COMMAND .send,PutKey,2,0,HC_CALL_USER
 
 PutCharsHC:
 	CMP	QWORD [RSP+8],0
 	JNE	.send
 	RET	8
-HOLYC_CPP .send,PutCharsCpp,1
+.send:
+	; Keep the packed argument in its original slot during every callback.
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RBX
+	MOV	RBX,[RBP+16]
+.loop:
+	MOVZX	EAX,BL
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	PutKeyHC
+	SHR	RBX,8
+	JNZ	.loop
+	POP	RBX
+	POP	RBP
+	RET	8
 
 HC_KERNEL_FRAMES EXTERN
-HOLYC_CPP PutSHC,PutS,1
+HOLYC_COMMAND PutSHC,PutSGuestCpp,1,0,HC_CALL_USER
 HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,1
 HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
 HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4

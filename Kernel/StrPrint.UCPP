@@ -52,10 +52,10 @@ struct CPrintArgs
 class CPrintOut
 {
 public:
-  explicit CPrintOut(char *dst, size_t size = SIZE_MAX)
-      : data(dst), initial(dst), capacity(dst ? size : 0)
+  explicit CPrintOut(char *dst,size_t size=SIZE_MAX,char *buf=nullptr)
+      : data(buf ? buf : dst), initial(dst), capacity(buf ? STR_LEN : dst ? size : 0)
   {
-    if (!dst)
+    if (!data)
       Reserve(STR_LEN);
   }
 
@@ -838,12 +838,12 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
 }
 
 static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc,
-                              const uint64_t *argv,const uintptr_t *frame)
+                              const uint64_t *argv,const uintptr_t *frame,char *buf=nullptr)
 {
   CPrintArgs args{argv,argc,0,frame};
   if (!fmt)
     args.Missing();
-  CPrintOut out(dst, size);
+  CPrintOut out(dst,size,buf);
   while (*fmt && !args.error && out.Good()) {
     char ch = *fmt++;
     if (ch != '%') {
@@ -910,6 +910,29 @@ extern "C" [[gnu::noinline]] char *StrPrintJoin(char *dst,const char *fmt,int64_
   return result;
 }
 
+// StrPrintJoinHC allocates the initial buffer before decoding the format.
+// A short %s needs only the copy through NUL. At the end of this allocation
+// SPutChar still controls growth, including the case of a final NUL.
+static_assert(STR_LEN==144);
+extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,int64_t argc,
+                                                     const uint64_t *argv,char *buf)
+{
+  if (buf && argc>0 && argv && fmt[0]=='%' && fmt[1]=='s' && !fmt[2]) {
+    const auto *src=reinterpret_cast<const char *>(*argv);
+    if (!src) {
+      *buf=0;
+      return buf;
+    }
+    for (size_t i=0;i<STR_LEN;i++)
+      if (!(buf[i]=src[i]))
+        return buf;
+  }
+  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame,buf);
+  asm volatile("" : "+r"(result));
+  return result;
+}
+
 // DskStrA.HC and DskDirB.HC pass path components to CatPrint without
 // arguments. The output can only shrink. Report missing arguments to the
 // caller so it can release the path buffers before raising StrPrint.
@@ -964,51 +987,72 @@ extern "C" char *MStrPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
   return MStrPrintBuf(StrPrintJoin(nullptr,fmt,argc,argv));
 }
 
-extern "C" void PrintBuf(char *buf)
+extern "C" void PrintHC();
+
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
+  auto *buf=StrPrintJoin(nullptr,fmt,argc,argv);
   PutS(buf);
   Free(buf);
 }
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
+// The label belongs to the format string in StrPrint.HC. A key device
+// can inspect the five arguments of the inner Print while handling it.
+template<size_t N>
+static consteval auto DiagnosticFormat(const char (&label)[N])
 {
-  PrintBuf(StrPrintJoin(nullptr,fmt,argc,argv));
+  constexpr char prefix[]="%,p %,p %,p %,p ";
+  struct Format { char text[sizeof(prefix)+N+1]; } fmt{};
+  size_t i=0;
+  for (size_t j=0;j<sizeof(prefix)-1;j++)
+    fmt.text[i++]=prefix[j];
+  for (size_t j=0;j<N-1;j++)
+    fmt.text[i++]=label[j];
+  fmt.text[i++]='%';
+  fmt.text[i]='s';
+  return fmt;
 }
 
-static void PrintDiagnostic(const char *label,const uintptr_t *frame,char *buf)
+static void PrintDiagnostic(const char *fmt,CExeFrame frame,char *buf)
 {
-  GetOutOfDollarCpp();
+  // The HolyC adapter already called GetOutOfDollar on its own stack.
+  if (!frame.execute)
+    GetOutOfDollarCpp();
   const auto &task = *CurrentTask();
   if (!(task.display_flags & DISPLAYF_SILENT)) {
     // Caller(1) in StrPrint.HC starts at the adapter's return address.
-    uint64_t args[6];
+    uint64_t args[5];
     for (int i=0;i<4;i++)
-      args[i]=reinterpret_cast<uintptr_t>(Caller(frame,i,task));
-    args[4]=reinterpret_cast<uintptr_t>(label);
-    args[5]=reinterpret_cast<uintptr_t>(buf);
-    PrintCpp("%,p %,p %,p %,p %s%s",6,args);
+      args[i]=reinterpret_cast<uintptr_t>(Caller(frame.rbp,i,task));
+    args[4]=reinterpret_cast<uintptr_t>(buf);
+    if (frame.execute)
+      frame.Invoke(fmt,PrintHC,5,args[0],args[1],args[2],args[3],buf);
+    else
+      PrintCpp(fmt,5,args);
   }
   Free(buf);
 }
 
-extern "C" void PrintErrBuf(char *buf,const uintptr_t *frame)
+extern "C" void PrintErrBuf(char *buf,CExeFrame frame)
 {
-  PrintDiagnostic(ST_ERR_ST,frame,buf);
+  static constexpr auto fmt=DiagnosticFormat(ST_ERR_ST);
+  PrintDiagnostic(fmt.text,frame,buf);
 }
 
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame)
 {
-  PrintErrBuf(StrPrintJoin(nullptr,fmt,argc,argv),frame);
+  PrintErrBuf(StrPrintJoin(nullptr,fmt,argc,argv),{frame,nullptr});
 }
 
-extern "C" void PrintWarnBuf(char *buf,const uintptr_t *frame)
+extern "C" void PrintWarnBuf(char *buf,CExeFrame frame)
 {
-  PrintDiagnostic(ST_WARN_ST,frame,buf);
+  static constexpr auto fmt=DiagnosticFormat(ST_WARN_ST);
+  PrintDiagnostic(fmt.text,frame,buf);
 }
 
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame)
 {
-  PrintWarnBuf(StrPrintJoin(nullptr,fmt,argc,argv),frame);
+  PrintWarnBuf(StrPrintJoin(nullptr,fmt,argc,argv),{frame,nullptr});
 }

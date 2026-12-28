@@ -7579,10 +7579,19 @@ follows that order.
 `StrPrintJoin` raises at the read of a missing argument, before formatting
 a replacement value or appending the completion NUL. Earlier bytes remain
 intact. With a null destination, `Kernel/StrPrint.HC` allocates `STR_LEN`
-bytes before reading the format. `CPrintOut` does the same. The first
+bytes before reading the format. `StrPrintJoinHC` makes this allocation
+through `_MALLOC` and passes it to `CPrintOut`. Direct C++ callers
+allocate the same buffer in `CPrintOut`. The first
 missing argument leaves that allocation in place. Bulk copies and padding
 stop at each `MSize` boundary so the next allocation matches `SPutChar`,
 even when only the terminator needs more room.
+
+For a single `%s`, `StrPrintJoinGuest` copies a short string through
+its terminator in one pass. A null pointer yields the empty string.
+At 144 bytes the ordinary formatter handles growth. `Print` keeps
+the buffer on the stack across `PutS` and releases it through `_FREE`.
+This lets the allocation and free callbacks in `Adam/Opt/Utils/HeapLog.HC`
+find the same call sites as in `Kernel/StrPrint.HC`.
 
 The guest entries in `Kernel/KUtils.asm`, `Compiler/CMain.asm` and
 `Compiler/CMisc.asm` call `StrPrintJoin` with the original argument
@@ -7593,13 +7602,12 @@ HolyC adapter. The next address identifies the public print function
 and the one after that identifies its caller. A direct call to
 `StrPrintJoin` has no intervening print function.
 
-In `Compiler/CMisc.HC`, `StreamPrint` frees the string returned by
-`StrPrintJoin`. The HolyC adapter passes that allocation to
-`StreamPrintBuf`. The C++ calls from `StreamDir` and
-`Adam/DolDoc/DocFile.HC::StreamDoc` pass a format and arguments to
-`StreamPrintCpp` instead. Both use the declaration in
-`Compiler/CompilerB.UHPP` so a literal such as `"%s"` never goes
-to `Free`.
+Following `Compiler/CMisc.HC`, `StreamPrint` frees the buffer returned
+by `StrPrintJoin`. Both `StreamDir` and `Adam/DolDoc/DocFile.HC::StreamDoc`
+call the HolyC entry with the format and arguments. Outside an `#exe`
+block, `StreamPrint` calls `PrintErr` while its arguments are still on
+the stack. A key device can inspect the original format string, count
+and values, including the zero counts for tabs and newlines.
 
 Existing list index arrays
 still point to the original list strings, and `HashDel` still leaves
@@ -11446,6 +11454,14 @@ priority above the one just visited. The input-filter and raw hooks
 register at kernel startup. DolDoc joins the chain from
 `Adam/DolDoc/MakeDoc.UCPP`.
 
+For calls from HolyC, `PutKey` and `PutS` enter a hook with the
+device routine as its immediate caller. `PutChars` shifts a private
+copy of the packed characters and leaves the entire word on the
+stack. `PrintErr` and `PrintWarn` call `GetOutOfDollar` first and
+then pass four return addresses and the message to `Print`. The
+color and blink commands belong to the format string. This matches
+the slots a hook can read in Terry A. Davis's `Kernel/StrPrint.HC`.
+
 `KeyDevInit` clears the list head and interrupt mask before registering
 the input filter at priority 0x40000000 and raw output at 0x60000000.
 The Ctrl-Alt table stores the same HolyC addresses that the kernel exports.
@@ -13807,13 +13823,16 @@ describes when the two `DocWrite` calling conventions and eight other
 entries become available. Generic `LoadPass2` runs entries with pending
 imports and on repeated calls.
 
-`Adam/DolDoc/DocPutS.UCPP::DocPutLineCpp` sends each tag as a series
+`Adam/DolDoc/DocPutS.UCPP::DocPutLine` sends each tag as a series
 of strings separated by doubled dollar signs. Adjacent dollar signs and
 a final dollar sign produce empty strings. Tabs and the final newline
 use `PutChars`. [DocLineOutput.HC](../Linux/Fixtures/DocLineOutput.HC)
 checks the callback order, caller's lock, restored tag and next entry.
-The HolyC adapter in `DocPutS.asm` stays in `Compiler.BIN` and uses
-the same imported body as the diagnostic code in `Compiler/CExcept.UCPP`.
+The adapter in `DocPutS.asm` stays in `Compiler.BIN` and passes the
+live frame to the shared body. Compiler diagnostics can call that
+body through the two-argument `DocPutLineCpp` entry. `DocDump` uses
+`Print` for the line and `PutChars` for its terminator. A device that
+registers both hooks sees the newline as a key.
 
 `Linux/BootModuleProbe.cpp::BootCompileModule` builds the HolyC `Cmp`
 command from the source and output paths. The scheduler and job probes
@@ -13836,7 +13855,7 @@ Kernel line input now uses the `fp_getstr2` slot from
 `SysGetStr2`. `Adam/DolDoc/MakeDoc.UCPP` binds `DocGetStr2` from the loaded
 compiler module and installs it and `DocPut` after the DolDoc keyboard
 device. The split keeps the kernel below the relocated DVD loader.
-`Kernel/StrB.UCPP::GetOutOfDollarCpp` calls `fp_doc_put` for document
+`Kernel/StrB.UCPP::GetOutOfDollar` calls `fp_doc_put` for document
 output. The debugger temporarily installs `SysGetStr2` and restores
 the prior callback on exit, as in `Kernel/KDbg.HC`.
 `Dbg2` also releases single-user mode while it yields for the first

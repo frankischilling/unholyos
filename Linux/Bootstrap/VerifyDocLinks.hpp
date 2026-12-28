@@ -375,6 +375,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("FileWriteAtCpp"),"FileWriteAtCpp(");
   check(destination("DocPrint"),"CDocEntryBase *DocPrint(");
   check(destination("DocPutKey"),"void DocPutKey(");
+  check(destination("DocPutLine"),"CDocEntryBase *DocPutLine(");
+  check(destination("PutKey"),"uint64_t PutKey(");
+  check(destination("PutS"),"void PutS(");
+  check(destination("GetOutOfDollar"),"void GetOutOfDollar(");
+  check(destination("StreamPrint"),"void StreamPrint(");
   check(destination("DocSourceHighlight"),"DocSourceHighlight(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_COMMAND DocReadHC,DocReadFrameCpp,");
