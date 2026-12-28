@@ -438,16 +438,14 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
 missing:
       Free(frame.mv);
-      PrintCpp("Pass:%d Missing IC hndlr\n",1,reinterpret_cast<const uint64_t *>(&cc.pass));
-      ICPutCpp(cc,*i);
-      LexExceptCpp(cc,"Compiler Optimization Error at ");
+      OptMissingIC(cc,*i,caller);
     }
   }
   if (cc.htc.fun) {
     OptAllocateRegs(cc,regs,frame.mv,frame.count,used,caller);
     Free(frame.mv);
   }
-  OptStackCheck(cc);
+  OptStackCheck(cc,caller);
 }
 
 bool OptArgFrame(const CHashFun &fun)

@@ -8,12 +8,12 @@ void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth)
   ICPutCpp(cc,i);
 }
 
-void OptStackCheck(CCmpCtrl &cc)
+void OptStackCheck(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   if (cc.ps->ptr>2) {
     const uint64_t args[]{uint64_t(cc.pass),uint64_t(cc.ps->ptr)};
     PrintCpp("Pass:%d Stk:%08X\n",2,args);
-    LexExceptCpp(cc,"Compiler Optimization Error at ");
+    caller.Except(cc,"Compiler Optimization Error at ");
   }
 }
 
@@ -49,6 +49,11 @@ void OptFoldArg(CIntermediateCodeABI *src,CIntermediateCodeABI &i,CICArg &arg,bo
 
 extern "C" void OptPass5Cpp(CCmpCtrl &cc)
 {
+  OptPass5Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void OptPass5Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+{
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
   for (auto *i=cc.coc.coc_head.next;i->base.ic_code;i=i->base.next) {
@@ -69,7 +74,7 @@ extern "C" void OptPass5Cpp(CCmpCtrl &cc)
     if (ICMode(i->res,MDF_STK) && !(i->ic_flags&ICF_RES_NOT_USED))
       PrsPushCpp(ps,reinterpret_cast<int64_t>(i));
   }
-  OptStackCheck(cc);
+  OptStackCheck(cc,caller);
 }
 
 static bool OptRhsOpcode(CICode op)

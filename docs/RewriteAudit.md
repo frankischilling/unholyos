@@ -891,7 +891,7 @@ after each failed reload and restores the original dictionary.
   the function report test.
 
 - HolyC callers can build the parser stacks and circular code queues
-  described in Terry A. Davis's `Kernel/KernelA.HH`. The 17 entry points in
+  described in Terry A. Davis's `Kernel/KernelA.HH`. The 19 entry points in
   [PrsLib.asm](../Compiler/PrsLib.asm) call the implementations in
   [PrsLib.UCPP](../Compiler/PrsLib.UCPP). As in `Compiler/PrsLib.HC`,
   `COCPush` copies the queue heads while the links still point into the
@@ -900,8 +900,9 @@ after each failed reload and restores the original dictionary.
   of each constant, including the sign of zero and NaN payloads.
   [PrsLibProbe.HC](../Linux/Fixtures/PrsLibProbe.HC) exercises those
   operations, label diagnostics and cleanup in `test-function-records-source`.
-  The native expression parser still uses its recursive state and indexed
-  optimizer. HolyC callers can pass a linked queue to `COCCompile`.
+  The prompt uses `LexStmtRetained` in [CMain.UCPP](../Compiler/CMain.UCPP).
+  `PrsStmtRetained` fills the linked queue and `COCCompileLinked` consumes
+  it. HolyC callers can supply their own queues through `COCCompile`.
 - `Compiler/CMain.UCPP` and `Compiler/AsmLib.UCPP` use the linked 64 KiB
   output blocks from `Kernel/KernelA.HH`. HolyC can inspect `CCmpCtrl.aot`
   and `CCmpCtrl.aotc`, write values through the four `AOTStoreCode`
@@ -1002,6 +1003,13 @@ after each failed reload and restores the original dictionary.
   and `OptPatchProbe.HC` supply operands directly to the late passes.
   They cover selected jump encodings, conversions, inline assembly,
   debug maps and AOT records. These tests start after parsing.
+- [OptimizerCallerProbe.HC](../Linux/Fixtures/OptimizerCallerProbe.HC)
+  checks the printed warnings and the names saved in `Fs->except_callers`.
+  Calls from HolyC use the pass entry frame. During compilation the parser
+  supplies the corresponding HolyC caller for each pass. Extra values
+  in [pass 5](https://tinkeros.github.io/WbTempleOS/Compiler/OptPass5.html)
+  now report `OptPass5` where the guest used to print a dot and save
+  the name of the shared stack check.
 - HolyC callers of `LexExpression2Bin` and the expression evaluators
   use the linked parser in `Compiler/PrsExp.UCPP`. The parser probes
   cover precedence, calls, declarations, globals and static initializers.
@@ -1020,8 +1028,8 @@ after each failed reload and restores the original dictionary.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,
-  branch rewrites and bit-test calls. The native passes still use
-  indexed nodes. These tests exercise individual optimizer calls.
+  branch rewrites and bit-test calls. These tests exercise individual
+  optimizer calls. `test-backend` also compiles and runs whole functions.
 - `Compiler/BackFA.UCPP` accepts linked records for x87 conversions,
   arithmetic, comparisons, power calls and template selection. The
   five tables from `Compiler/Templates.HC` are available to HolyC.
@@ -1050,9 +1058,9 @@ after each failed reload and restores the original dictionary.
 - The 21 `Compiler/BackLib.HC` entries now accept the guest's linked
   instruction records. [BackLibProbe.HC](../Linux/Fixtures/BackLibProbe.HC)
   checks addressing and stack adjustments. [BackMovProbe.HC](../Linux/Fixtures/BackMovProbe.HC)
-  checks instruction bytes and executes a generated function. The native
-  emitter still uses indexed nodes. Its register choices and layout
-  need separate comparison.
+  checks instruction bytes and executes a generated function. The linked
+  passes select registers and operand locations for the prompt. The
+  separate indexed emitter has its own tests.
 - `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and `OptLabelFwd` operate on the
   guest's assembly blocks, labels and import queues.
   [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address
@@ -1110,16 +1118,12 @@ after each failed reload and restores the original dictionary.
   kernel recognizes their register masks and entry points in the kernel
   or compiler image. Instruction selection and formatting still need
   comparisons across the full range of operand and address sizes.
-- The split backend now has
-  corresponding integer and floating instruction-selection files, a
-  shared emitter, register-ABI symbol resolution and NASM templates.
-  Continue translating the
-  intermediate-code, optimization and code-generation pipeline as
-  connected work, preserving the reference's representation and ABI.
-  `OptPass012.UCPP` implements typed simplification and immediate lowering
-  in the current indexed expression IR. Adding zero, subtracting zero
-  and multiplying by one preserve the operand type and side effects, as in
-  `Compiler/OptPass012.HC`. `OptPass3.UCPP` assigns eligible
+- The linked backend emits integer and floating-point operations in the
+  `Back` files. It uses the register masks initialized in
+  [CInit.UCPP](../Compiler/CInit.UCPP) and the tables translated from
+  `Compiler/Templates.HC`. `OptPass012.UCPP` folds constants and
+  combines adjacent operations on the linked instruction list.
+  `OptPass3.UCPP` assigns eligible
   frame members to RSI, RDI, R10, R11, R14 and R15. R12 and R13 can
   hold nonpointer members under register pressure. Explicit `reg`
   requests also allow floating-point locals. The backend emits their
@@ -1127,10 +1131,8 @@ after each failed reload and restores the original dictionary.
   `OptPass5.UCPP` selects simple right operands, and `BackLib.UCPP` encodes
   their memory and arithmetic instructions. `OptPass6.UCPP` selects a single
   R9 temporary for compatible expression trees. `OptPass789A.UCPP` relaxes
-  ordinary local branches during repeated layout. Full operand-location
-  analysis, register selection, stack layout, remaining backend optimizations
-  and reference code-generation parity remain outstanding. A direct
-  call reads the callee's clobber mask. An indirect call saves a live
+  ordinary local branches during repeated layout. The instruction and
+  register comparisons cover the tested combinations. A direct
   R9 temporary. The kernel and Adam frames save R9 before entering C++
   so a direct call can keep its temporary there. The compiler module
   advertises R9 as scratch. HolyC uses eight-byte argument slots.

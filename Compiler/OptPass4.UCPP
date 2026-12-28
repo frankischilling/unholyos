@@ -207,6 +207,11 @@ static void OptBitAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &b)
 
 extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type)
 {
+  OptPass4Linked(cc,regs,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller)
+{
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
   if (type)
@@ -357,16 +362,14 @@ extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type)
     case IC_SIZEOF: case IC_BR_AND_AND_ZERO: case IC_BR_AND_AND_NOT_ZERO:
     case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
 missing:
-      PrintCpp("Pass:%d Missing IC hndlr\n",1,reinterpret_cast<const uint64_t *>(&cc.pass));
-      ICPutCpp(cc,*i);
-      LexExceptCpp(cc,"Compiler Optimization Error at ");
+      OptMissingIC(cc,*i,caller);
     }
     while (OptIC4Cpp(*i))
       ;
     if (intermediate_code_table[i->base.ic_code].res_cnt)
       PrsPushCpp(ps,reinterpret_cast<int64_t>(i));
   }
-  OptStackCheck(cc);
+  OptStackCheck(cc,caller);
 }
 
 bool OptStableStoreValue(const CIntermediateCode *code,uint32_t index,unsigned &budget)

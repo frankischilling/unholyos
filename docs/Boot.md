@@ -8490,9 +8490,10 @@ Both guests report `Parser callers 7FFF DONE`. The probe also checks
 `Fs->except_callers` for an out-of-range branch in `AsmResolve` and
 an unbound function in `UndefinedExtern`.
 
-Run `make test-task-output` for two more comparisons with Terry A. Davis's
-[expression parser](https://tinkeros.github.io/WbTempleOS/Compiler/PrsExp.html)
-and [point readers](https://tinkeros.github.io/WbTempleOS/Compiler/CMisc.html).
+Run `make test-task-output` to compare the compiler diagnostics with
+Terry A. Davis's [expression parser](https://tinkeros.github.io/WbTempleOS/Compiler/PrsExp.html),
+[point readers](https://tinkeros.github.io/WbTempleOS/Compiler/CMisc.html)
+and [optimizer](https://tinkeros.github.io/WbTempleOS/Compiler/PrsLib.html).
 
 * [ExpressionCallerProbe.HC](../Linux/Fixtures/ExpressionCallerProbe.HC)
   checks all 32 cases in `Expression callers FFFFFFFF DONE`. It compares the
@@ -8503,6 +8504,20 @@ and [point readers](https://tinkeros.github.io/WbTempleOS/Compiler/CMisc.html).
   reports `Point callers 1FFFF DONE`. It tests 17 direct and nested failures
   in point readers, sprite elements, complete sprite documents and
   `StreamExePrint`. A failed element parse logs one compiler exception.
+* [OptimizerCallerProbe.HC](../Linux/Fixtures/OptimizerCallerProbe.HC)
+  reports `Optimizer callers 1FFFFF FFFFFFFFFFFFFF DONE`. Fourteen cases check the
+  error text, stack depth, four printed names and saved callers. They
+  leave operands or calls on the stack or send an instruction to the
+  wrong pass. Pass 3 pushes the result before it rejects `IC_SIZEOF`.
+  The other seven cases check `U0` warnings on direct calls and when
+  compiling a function. The latter prints `&LexWarn &OptPass012
+  &COCCompile PrsFun` before each optimizer warning.
+  The second mask checks 56 relative branch sites through
+  `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and their callers in `OptPass789A`.
+  A displacement just outside a signed 8-, 16- or 32-bit range raises
+  `Compiler` without changing the operand. The AOT path has already
+  detached the site at that point. JIT leaves it linked. Both paths
+  accept the limits, including both 64-bit extremes.
 
 In `make test-sprite-code` the editor displays
 `&LexExcept &Code2Sprite &SpriteEdText &SpriteTextEditProbe ERROR: Expecting`.

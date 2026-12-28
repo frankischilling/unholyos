@@ -1,5 +1,14 @@
 #include "CompilerB.UHPP"
 
+[[noreturn]] void OptMissingIC(CCmpCtrl &cc,const CIntermediateCodeABI &i,
+                               const CCmpCaller &caller)
+{
+  const uint64_t pass=cc.pass;
+  PrintCpp("Pass:%d Missing IC hndlr\n",1,&pass);
+  ICPutCpp(cc,i);
+  caller.Except(cc,"Compiler Optimization Error at ");
+}
+
 extern "C" CCodeMisc *OptLabelFwdCpp(CCodeMisc *lb)
 {
   while (lb->fwd)

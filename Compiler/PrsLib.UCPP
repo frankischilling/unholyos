@@ -345,7 +345,8 @@ extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
   cc.pass=pass;
 }
 
-extern "C" void OptPass3HC(),COCCompileHC();
+extern "C" void OptPass012HC(),OptPass3HC(),OptPass4HC(),OptPass5HC(),OptPass6HC();
+extern "C" void OptPass789AHC(),COCCompileHC();
 
 extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type)
 {
@@ -360,18 +361,19 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
   if (dbg)
     *dbg=nullptr;
   cc.pass=0;
+  const CCmpCaller first{OptPass012HC,&caller},last_pass{OptPass789AHC,&caller};
   COCHeaderPutCpp(cc,1,true);
-  OptPass012Cpp(cc);
+  OptPass012Linked(cc,first);
   COCHeaderPutCpp(cc,2,true);
-  OptPass012Cpp(cc);
+  OptPass012Linked(cc,first);
   COCHeaderPutCpp(cc,3,true);
   OptPass3Linked(cc,regs,{OptPass3HC,&caller});
   COCHeaderPutCpp(cc,4,true);
-  OptPass4Cpp(cc,regs,type);
+  OptPass4Linked(cc,regs,type,{OptPass4HC,&caller});
   COCHeaderPutCpp(cc,5,true);
-  OptPass5Cpp(cc);
+  OptPass5Linked(cc,{OptPass5HC,&caller});
   COCHeaderPutCpp(cc,6,true);
-  OptPass6Cpp(cc);
+  OptPass6Linked(cc,{OptPass6HC,&caller});
   COCHeaderPutCpp(cc,7,true);
 
   auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
@@ -383,18 +385,18 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
     }
 
   COCHeaderPutCpp(cc,7,false);
-  OptPass789ACpp(cc,regs,nullptr,nullptr);
+  OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
   COCHeaderPutCpp(cc,8,false);
-  OptPass789ACpp(cc,regs,nullptr,nullptr);
+  OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
   COCHeaderPutCpp(cc,9,false);
-  int64_t last,code_size=OptPass789ACpp(cc,regs,nullptr,nullptr);
+  int64_t last,code_size=OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
   do {
     last=code_size;
     COCHeaderPutCpp(cc,9,false);
-    code_size=OptPass789ACpp(cc,regs,nullptr,nullptr);
+    code_size=OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
     if (code_size>last) {
       PrintCpp("Pass:9 Code Size\n",0,nullptr);
-      LexExceptCpp(cc,"Compiler Optimization Error at ");
+      caller.Except(cc,"Compiler Optimization Error at ");
     }
   } while (code_size<last);
 
@@ -404,7 +406,7 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
   if (!aot && cc.htc.fun)
     task->last_fun=cc.htc.fun;
   COCHeaderPutCpp(cc,10,false);
-  code_size=OptPass789ACpp(cc,regs,res,dbg);
+  code_size=OptPass789ALinked(cc,regs,res,dbg,last_pass);
   const CCmpCaller del{COCDelHC,&caller};
   auto *undef=COCDel(cc,cc.coc,&del);
   COCInitCpp(cc);

@@ -12586,14 +12586,26 @@ task. It limits the block pool to fail each allocation in turn, then
 checks the exception, task fields, heap usage and lock bits. It also
 checks the home drive and stack on successful calls.
 
-`Compiler/PrsLib.UCPP` records the lexer line on intermediate code, as
-`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackCNative.UCPP` and
-`Compiler/CompilerB.UHPP` record the first emitted address for each line
-in the final pass, following `Compiler/OptPass789A.HC`. The native
-emitter walks expression trees, so each child uses its own line while
-it emits instructions. Folded operands may leave empty line slots.
-The same map is used for JIT functions and written to disk for AOT
-modules.
+`ICAdd` in [PrsLib.UCPP](../Compiler/PrsLib.UCPP) records the lexer
+line on each instruction. `COCCompileLinked` runs the passes in
+[Terry A. Davis's order](https://tinkeros.github.io/WbTempleOS/Compiler/PrsLib.html).
+The final pass in [OptPass789A.UCPP](../Compiler/OptPass789A.UCPP)
+records the first address emitted for each source line. Folded
+operands can leave empty slots. JIT functions keep the map in memory
+and AOT modules save it on disk. The separate indexed emitter records
+child expressions in `BackCNative.UCPP` and `CompilerB.UHPP`.
+
+Direct `OptPass` calls keep the HolyC entry frame. When a parser
+calls a pass through C++, `CCmpCaller` supplies the corresponding
+HolyC names. The shared checks for leftover operands and missing
+instruction handlers report the pass that found the error.
+[OptimizerCallerProbe.HC](../Linux/Fixtures/OptimizerCallerProbe.HC)
+checks both the printed chain and the saved exception addresses.
+The JIT and AOT paths through `IC_ASM` copy the block and update its
+addresses before they patch the operands. Out-of-range displacements
+report `CmpFixUpJITAsm` or `CmpFixUpAOTAsm` followed by `OptPass789A`,
+as in [CMain.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/CMain.HC#L174)
+and [OptPass789A.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/OptPass789A.HC#L307).
 
 ### HolyC definitions and native addresses
 
