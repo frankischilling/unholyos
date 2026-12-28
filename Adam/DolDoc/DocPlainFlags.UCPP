@@ -41,7 +41,8 @@ static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
   // LexExpression leaves F64 bits intact. LexExpressionI64 truncates them.
   // Keep the allocation visible to the catch frame during a HolyC call.
   int64_t type=RT_I64;
-  p.machine=LexExpression2BinCpp(cc,integer?&type:nullptr);
+  const CCmpCaller expr{integer?LexExpressionI64HC:LexExpressionHC,&p.caller};
+  p.machine=LexExpression2BinLinked(cc,integer?&type:nullptr,{LexExpression2BinHC,&expr});
   if (!p.machine)
     return 0;
   auto value=CallHolyC0(p.machine);

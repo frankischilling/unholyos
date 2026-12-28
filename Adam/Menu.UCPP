@@ -1,5 +1,5 @@
 #include "Menu.UHPP"
-#include "../Compiler/CompilerA.UHPP"
+#include "../Compiler/CompilerB.UHPP"
 #include "Gr/GrExt.UHPP"
 
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
@@ -71,7 +71,10 @@ extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *haystack_menu,
 
 extern "C" void MenuDelCpp(CMenu *m);
 
-static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw)
+extern "C" void MenuNewHC(),MenuNewSubHC(),MenuFileHC();
+
+static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw,
+                      const CCmpCaller &caller)
 {
   auto *fs=CurrentTask();
   if (!task)
@@ -87,7 +90,7 @@ static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw)
     m->flags=flags;
     m->attr=BLUE<<4 | YELLOW;
     // Menu.HC leaves Fs->last_cc pointing at the caller during evaluation.
-    threw=!MenuParseCpp(*cc,task,&m->sub,false);
+    threw=!MenuParseCpp(*cc,task,&m->sub,{caller,MenuNewSubHC,false});
   }
   CmpCtrlDelCpp(cc);
   if (threw) {
@@ -102,16 +105,36 @@ extern "C" void MenuDelSub(CMenuEntry *entry);
 extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task)
 {
   CMenuEntry *entry=nullptr;
-  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,true))
+  const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
+  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,{caller,MenuNewSubHC,true}))
     return entry;
   MenuDelSub(entry);
   RethrowHolyC();
 }
 
-extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task)
+static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,const CCmpCaller &caller)
 {
   bool threw=false;
-  auto *m=MenuNew(st,flags,task,threw);
+  auto *m=MenuNew(st,flags,task,threw,caller);
+  if (threw)
+    RethrowHolyC();
+  return m;
+}
+
+extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task)
+{
+  return MenuNew(st,flags,task,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+static CMenu *MenuFile(const char *filename,int64_t flags,CTask *task,const CCmpCaller &caller)
+{
+  uint64_t arg=reinterpret_cast<uintptr_t>(filename);
+  auto *st=MStrPrintCpp("#include \"%s\"",1,&arg);
+  if (!st)
+    return nullptr;
+  bool threw=false;
+  auto *m=MenuNew(st,flags,task,threw,{MenuNewHC,&caller});
+  Free(st);
   if (threw)
     RethrowHolyC();
   return m;
@@ -119,16 +142,7 @@ extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task)
 
 extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task)
 {
-  uint64_t arg=reinterpret_cast<uintptr_t>(filename);
-  auto *st=MStrPrintCpp("#include \"%s\"",1,&arg);
-  if (!st)
-    return nullptr;
-  bool threw=false;
-  auto *m=MenuNew(st,flags,task,threw);
-  Free(st);
-  if (threw)
-    RethrowHolyC();
-  return m;
+  return MenuFile(filename,flags,task,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void MenuDelSub(CMenuEntry *entry)
@@ -202,7 +216,8 @@ int64_t MenuKeyMove(int64_t x,uint8_t key)
 
 extern "C" CMenu *MenuPushCpp(const char *st)
 {
-  auto *m = MenuNewCpp(st, 0, nullptr);
+  const auto push=CCmpCaller::Adapter(__builtin_frame_address(0));
+  auto *m=MenuNew(st,0,nullptr,{MenuNewHC,&push});
   if (m) {
     auto *task = CurrentTask();
     m->next = task->cur_menu;
@@ -213,7 +228,8 @@ extern "C" CMenu *MenuPushCpp(const char *st)
 
 extern "C" CMenu *MenuFilePushCpp(const char *filename)
 {
-  auto *m = MenuFileCpp(filename, 0, nullptr);
+  const auto push=CCmpCaller::Adapter(__builtin_frame_address(0));
+  auto *m=MenuFile(filename,0,nullptr,{MenuFileHC,&push});
   if (m) {
     auto *task = CurrentTask();
     m->next = task->cur_menu;

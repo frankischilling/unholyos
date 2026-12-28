@@ -56,6 +56,8 @@ bool DocPutPlainText(CDoc &doc,const char *src,size_t size)
   return true;
 }
 
+extern "C" void PrsDollarCmdHC(),DocPutSHC();
+
 CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
                        const CDocReadContext *context)
 {
@@ -118,7 +120,8 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
         body = clean;
         closing = write;
       }
-      auto *entry = PrsDollarCmd(doc, body, closing, context);
+      static constexpr CDiagnosticCaller put{DocPutSHC},parse{PrsDollarCmdHC,&put};
+      auto *entry=PrsDollarCmd(doc,body,closing,context,parse);
       Free(clean);
       if (!entry)
         break;

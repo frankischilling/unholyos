@@ -2,6 +2,16 @@
 
 constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
 constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler","UndefExt","UndefExt"};
+constexpr std::string_view point_exceptions[]{
+    "Compiler","Compiler","Compiler","Compiler","Compiler","Compiler",
+    "Compiler","Compiler","Compiler","Compiler","Compiler","Compiler",
+    "Compiler","Compiler","Compiler","Compiler","Compiler"};
+constexpr auto expression_exceptions=[] {
+  // The inner parse and PrsExpression both throw. ALIGN adds one more.
+  std::array<std::string_view,32*2+1> exceptions;
+  exceptions.fill("Compiler");
+  return exceptions;
+}();
 constexpr std::string_view job_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
@@ -24,6 +34,10 @@ constexpr CTextProbe task_output_probes[]{
      "Character echo 3F 2 2 DONE\n", {}, true},
     {"diag-output", "/DiagOutputProbe.HC", "", "Diagnostic output ", "DONE",
      "Diagnostic output 1FFFF DONE\n",diag_output_exceptions,true},
+    {"point-callers","/SpriteSyntaxProbe.HC","","Point callers ","DONE",
+     "Point callers 1FFFF DONE\n",point_exceptions,true},
+    {"expression-callers","/ExpressionCallerProbe.HC","","Expression callers ","DONE",
+     "Expression callers FFFFFFFF DONE\n",expression_exceptions,true},
     {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
      "Hook list 7FF DONE\n", {}, true},
     {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",

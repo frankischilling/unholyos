@@ -3354,8 +3354,14 @@ dimensions, binary numbers, shifts and scrolling use `LexExpressionI64`.
 `Compiler/PrsExp.asm` exposes `LexExpression2Bin` and
 `IsLexExpression2Bin` through the HolyC calling convention. As in
 `Compiler/PrsExp.HC`, callers execute and free the returned code.
-The adapter stores the optional raw type in a full 64-bit `I64`,
-while the C++ backend uses an 8-bit enumeration.
+The adapter stores the optional raw type in a full 64-bit `I64`.
+The C++ backend uses an 8-bit enumeration. Calls within the translated
+parser carry a `CCmpCaller` chain into `PrsExpression` and `COCCompile`.
+Direct HolyC calls use the adapter's frame. An undeclared variable in
+`LexD2I32` now identifies `LexExcept`, `PrsExpression`, `LexExpression2Bin`,
+`LexExpressionI64`, `LexD2I32` and the HolyC caller, in that order.
+An internal C++ call can identify a routine by its entry address without
+reproducing the machine offset of the HolyC call.
 The distribution includes Terry A. Davis's unmodified
 [`Demo/CompileDemo.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/CompileDemo.HC)
 and [`Demo/RadixSort.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/RadixSort.HC).
@@ -4070,8 +4076,11 @@ The kernel owns the menu records. `CMenu` and
 points to the top of the menu stack. A throw while evaluating a menu
 argument keeps its original tag, including zero. The private compiler
 entry `MenuParseCpp` takes the compiler control, target task, first entry
-slot and single-entry flag. Its return value reports success. The kernel
-and compiler module must be rebuilt together for this signature.
+slot and a reference to `CMenuParse`. That record carries the caller, the
+`MenuNewSub` entry address and the single-entry flag. Nested menus append
+one `MenuNewSub` for each level. The kernel binds the new signature as
+`__unholyos_sysv.MenuParseCtx` at offset 264. Its return value reports
+success.
 `Adam/MenuParse.asm` places the four arguments on the HolyC side of
 one exception handler for the parse. On failure, the compiler unwinds
 unfinished stream and code queues. The kernel frees the partial menu
@@ -5054,8 +5063,11 @@ adapters in `Kernel/KUtils.asm`. The readers use the compiler module and
 `Code2SpriteElem` uses the caller's lexer, leaves it on the semicolon
 and returns a record with two zeroed queue links. A standalone bitmap
 record keeps the number of pixels in the input, even when the dimensions
-specify a different count. The reader propagates a lexer exception after
-freeing its temporary buffers.
+specify a different count. The reader frees its temporary buffers and
+rethrows the lexer exception with its original callers. In a complete
+document `Code2Sprite` handles that exception and returns a null pointer.
+[SpriteEdText](https://tinkeros.github.io/WbTempleOS/Adam/Gr/SpriteEd.html)
+puts the message in a word-wrapped document and reopens the draft.
 
 The compiler module supplies the lexer and expression entry
 points in `Compiler/Lex.HC`, `LexLib.HC`, `PrsExp.HC`, `CMisc.HC`, and
@@ -6668,7 +6680,12 @@ editor commands. The source links point to the original HolyC files.
 
 `PrsDollarCmd` allocates the entry on the document heap. It calls
 `PrsDollarCmdLinked` in `DocPlainFlags.UCPP` through the compiler import
-at byte offset 64. Direct HolyC calls supply a terminated string.
+at byte offset 64. `CPlainParse` keeps the caller available while a
+DolDoc argument runs through `LexExpression` or `LexExpressionI64`.
+The kernel looks up `__unholyos_sysv.PrsDollarCmdCaller` for this layout.
+Rebuild the kernel and compiler together. The module tests put the
+previous private names back one at a time and check that binding fails
+before either parser runs. Direct HolyC calls supply a terminated string.
 `DocPutS` passes a slice that ends at the closing dollar sign. The parser
 copies short slices to the stack and longer ones to the task heap.
 An attempt to parse before compiler binding or `DocInit` returns a

@@ -8,6 +8,7 @@
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask, CTask *task);
 extern "C" void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
 
+extern "C" void SpriteEdTextHC();
 extern "C" void SpriteDCRst(CDC *dc);
 extern "C" decltype(DCSymmetry3SetCpp) SpriteDCSymmetry3Set;
 
@@ -714,7 +715,7 @@ static bool SpriteEdTextPopUp(CDoc *doc)
   return PopUpPrintCpp("DocEd(0x%X,0x%X);", 2, args);
 }
 
-extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
+static bool SpriteEdText(CSprite **_head,int64_t *_cur_elem_num,const CDiagnosticCaller &caller)
 {
   if (!_head || !*_head || !_cur_elem_num)
     return false;
@@ -744,7 +745,7 @@ extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
     task->put_doc = errors;
     DocPrintCpp(errors, "$WW,1$", 0, nullptr);
     int64_t size;
-    elems = Code2Sprite(doc, &size);
+    elems=Code2Sprite(doc,&size,caller);
     auto *head = Sprite2SpriteQue(elems, size);
     Free(elems);
     if (!head)
@@ -763,6 +764,11 @@ extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
   }
   DocDelCpp(doc);
   return accepted;
+}
+
+extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num)
+{
+  return SpriteEdText(_head,_cur_elem_num,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t SpriteQueSelCnt(CSprite *head, uint8_t val = true)
@@ -1279,8 +1285,8 @@ static void SpriteEdInsertClip(CDoc *doc, CDocEntry *doc_ce, CSprite *head,
   SpriteEdUpdateCpp(doc, doc_ce, head);
 }
 
-extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t y,
-                               CSprite **_head, int64_t *_cur_elem_num)
+int64_t SpriteEd(CDoc *doc,CDocEntry *doc_ce,int64_t x,int64_t y,
+                 CSprite **_head,int64_t *_cur_elem_num,const CDiagnosticCaller &caller)
 {
   auto *task = CurrentTask();
   const auto old_de_flags = doc_ce->base.de_flags;
@@ -1372,11 +1378,18 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t 
         SpriteEdInsertClip(doc, doc_ce, *_head, _cur_elem_num);
         break;
       case SPED_TEXT_ED:
-        if (SpriteEdTextCpp(_head, _cur_elem_num))
+        if (SpriteEdText(_head,_cur_elem_num,{SpriteEdTextHC,&caller}))
           SpriteEdUpdateCpp(doc, doc_ce, *_head);
         break;
     }
   }
   doc_ce->base.de_flags = old_de_flags;
   return res;
+}
+
+extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t y,
+                               CSprite **_head, int64_t *_cur_elem_num)
+{
+  return SpriteEd(doc,doc_ce,x,y,_head,_cur_elem_num,
+                  CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }

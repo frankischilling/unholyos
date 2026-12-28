@@ -37,6 +37,7 @@ struct CDocReadContext
 
 int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context);
 
+struct CDiagnosticCaller;
 struct CPlainParse
 {
   CDocEntry &entry;
@@ -44,8 +45,10 @@ struct CPlainParse
   CDoc &doc;
   const CDocReadContext *context;
   decltype(&DocBinPtrRst) reset_bin;
+  const CDiagnosticCaller &caller;
   uint8_t *machine=nullptr;
 };
+static_assert(sizeof(CPlainParse)==56);
 
 class CDocLock
 {
@@ -348,7 +351,7 @@ inline void DocApplyFlag(uint64_t &flags, uint32_t &type, unsigned index, bool t
 }
 
 CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
-                        const CDocReadContext *context);
+                        const CDocReadContext *context,const CDiagnosticCaller &caller);
 CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag);
 extern "C" int64_t DocBinPtrRstCpp(CDoc *doc,CDocEntry *doc_e);
 void DocBinsValidate(CDoc &doc);

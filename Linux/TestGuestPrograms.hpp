@@ -294,7 +294,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
     type("Bogus{};");
     wait_text("Bogus{};");
     key("esc");
-    wait_text("sprite element type name at");
+    const auto error=visible(wait_text("sprite element type name at \"Bogus\""));
+    const auto callers=error.find("&LexExcept &Code2Sprite &SpriteEdText &SpriteTextEditProbe ERROR: Expecting");
+    Check(callers!=error.npos && error.find("sprite element type name at",callers)==callers+81,
+          ("Wrong sprite edit callers or word wrap\n"+error).c_str());
     key("esc");
     wait([&](const Cells &cells) {
       const auto text = visible(cells);
