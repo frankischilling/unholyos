@@ -166,6 +166,8 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       Check(t.in_memory(t.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid text buffer");
       t.wait_text("T:/Home>");
+      if (DistroOnce(iso))
+        AnswerDistroOnce(t,false,false);
     }
     vm.ResetDeadline(150s);
     const bool grab_scroll = !grab_unwind && mode.starts_with("--window-grab");
