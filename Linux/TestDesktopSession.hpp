@@ -734,7 +734,9 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"("DF %X\n",ExeFile("Bad.HC");)");
     wait_text("DF 0");
     cmd(R"(ExeFile2("Bad.HC");)");
-    wait_compiler_exception("A:/>");
+    // The links can scroll the prompt off the left edge. Check the
+    // exception and the next prompt in the saved document.
+    wait_text(":Compiler:&LexExcept+");
     cmd(R"(U8 *bo="4+; // bad AOT expression\n";)");
     cmd(R"(FileWrite("BadAot.PRJ",bo,StrLen(bo));)");
     // Long diagnostics can scroll the left edge of the terminal out of view.
@@ -743,6 +745,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"("        DR %X %X\n",FileFind("Bad.BIN")==0,6*7;)");
     wait_text("DR 1 2A");
     const auto doc = save_diagnostic("compiler-file.bin");
+    CheckCompilerCallers(doc,{"&LexExcept","PrsExpression","PrsStmt","PrsStmt","PrsFun",
+                              "PrsGlblVarLst"},"A:/>$PT$U8 *bo=");
     size_t next = 0;
     auto report = [&](std::string_view diagnostic, std::string_view link,
                       std::string_view line) {

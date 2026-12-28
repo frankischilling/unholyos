@@ -62,8 +62,8 @@ constexpr int PRS0_EXTERN=4,PRS0_TYPECAST=6,PRS1B_LOCAL_VAR=1,PRS1B_FUN_ARG=2,PR
 constexpr uint16_t FSG_FUN_FLAGS1=FF_INTERRUPT|FF_HASERRCODE|FF_ARGPOP|FF_NOARGPOP;
 
 extern "C" int64_t LexCpp(CCmpCtrl &cc);
-int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller);
-void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller);
+int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame={});
+void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame={});
 extern "C" void LexPushCpp(CCmpCtrl &cc);
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
@@ -157,7 +157,7 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
                        uint8_t mapfile_drv_let,const CCmpCaller &caller,
                        CJoinOwner owner=CJoinOwner::Caller);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
-                              int64_t flags=CMPF_PRS_SEMICOLON);
+                              int64_t flags=CMPF_PRS_SEMICOLON,CExeFrame frame={});
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
                         const CExeContext *context,const CCmpCaller *outer=nullptr);
 void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);

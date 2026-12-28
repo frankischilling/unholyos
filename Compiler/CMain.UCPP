@@ -2,10 +2,11 @@
 #include "../Kernel/KLoadRecords.UHPP"
 #include "CompilerB.UHPP"
 
-extern "C" void LexStmt2BinHC(),COCCompileHC(),ExeCmdLineHC();
+extern "C" void LexStmt2BinHC(),PrsStmtHC(),COCCompileHC(),ExeCmdLineHC();
 
 static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
-                              const CExeContext *context,const CCmpCaller &caller)
+                              const CExeContext *context,const CCmpCaller &caller,
+                              CExeFrame frame={})
 {
   if (type)
     *type=RT_I64;
@@ -16,7 +17,9 @@ static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
   COCInitCpp(cc);
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
-  if (!PrsStmtRetained(cc,0,nullptr,flags,context,&caller)) {
+  const auto assembly=frame.execute ? frame.Call(cc,PrsStmtHC,0,0,flags) :
+      PrsStmtRetained(cc,0,nullptr,flags,context,&caller);
+  if (!assembly) {
     if (head.next!=end) {
       head.last->ic_flags&=~ICF_RES_NOT_USED;
       ICAddCpp(cc,IC_RETURN_VAL2,0,nullptr);
@@ -49,9 +52,9 @@ static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
   return LexStmtLinked(cc,type,flags,context,{LexStmt2BinHC,&cmd});
 }
 
-extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags)
+extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags,CExeFrame frame)
 {
-  return LexStmtLinked(cc,type,flags,nullptr,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexStmtLinked(cc,type,flags,nullptr,CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
@@ -1116,9 +1119,11 @@ struct CExeBody
 
 extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeBody &body)
 {
+  if (body.frame.execute) {
+    body.frame.Call(cc,LexHC);
+    return body.frame.Call(cc,ExeCmdLineHC);
+  }
   LexLinked(cc,{LexHC,&body.caller});
-  if (body.frame.execute)
-    return body.frame.execute(&cc,body.frame.rbp);
   auto *context=body.context;
   if (context && (context->retained_code || context->glbl_alias))
     return ExeCmdLineRetainedCpp(&cc,context,LexStmtRetained);

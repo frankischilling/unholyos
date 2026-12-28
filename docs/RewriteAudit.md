@@ -76,6 +76,9 @@ calls in `Compiler/CMain.asm`. The C++ helpers that build the include
 string and check the stream context have their own `Cpp` links.
 [CommandFrames.HC](../Linux/Fixtures/CommandFrames.HC) checks the saved
 arguments, callers and return values of those commands.
+[StreamCallers.HC](../Linux/Fixtures/StreamCallers.HC) follows the
+active statements, functions and control structures when a `#exe`
+block runs during parsing.
 
 For 83 Adam functions, the original HolyC and the translated C++ use
 the same name. The assembly entry calls the C++ function directly.

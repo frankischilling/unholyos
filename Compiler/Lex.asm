@@ -66,7 +66,7 @@ LexAttachDocHC:
 	RET	48
 
 HOLYC_CPP LexInStrHC,LexInStrCpp,4
-HOLYC_CPP LexHC,LexEntryCpp,1
+HOLYC_COMMAND LexHC,LexEntryCpp,1
 HOLYC_CPP PrsKeyWordHC,PrsKeyWordCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

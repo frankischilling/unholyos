@@ -1270,7 +1270,8 @@ static bool LexCondition(CCmpState &state,uint64_t &value,const CCmpCaller *call
   return true;
 }
 
-static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr)
+static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
+                            CExeFrame frame={})
 {
   auto &cc=state.cc;
   int64_t token;
@@ -1364,9 +1365,15 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr)
     }
     case KW_EXE:
       if (state.linked_parser) {
-        if (Lex(state)<=TK_EOF)
-          return cc.token;
-        PrsStreamBlk(cc,{PrsStreamBlkHC,caller});
+        if (frame.execute) {
+          if (!frame.Call(cc,LexHC))
+            return cc.token;
+          frame.Call(cc,PrsStreamBlkHC);
+        } else {
+          if (Lex(state)<=TK_EOF)
+            return cc.token;
+          PrsStreamBlk(cc,{PrsStreamBlkHC,caller});
+        }
         return LexEnd(cc,cc.token);
       }
       if (Lex(state) != '{' || !PrsStreamBlk(state))
@@ -1390,7 +1397,7 @@ int64_t Lex(CCmpState &state)
   return token==LEX_DIRECTIVE ? LexDirective(state) : token;
 }
 
-int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame)
 {
   auto error_cnt=cc.error_cnt;
   cc.last_line_num=cc.lex_include_stk->line_num;
@@ -1398,7 +1405,7 @@ int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller)
   if (token==LEX_DIRECTIVE) {
     CCmpState state{cc};
     state.linked_parser=true;
-    token=LexDirective(state,&caller);
+    token=LexDirective(state,&caller,frame);
     if (state.jit_threw)
       RethrowHolyC();
   }
@@ -1413,7 +1420,7 @@ extern "C" int64_t LexCpp(CCmpCtrl &cc)
   return LexLinked(cc,lex);
 }
 
-extern "C" int64_t LexEntryCpp(CCmpCtrl &cc)
+extern "C" int64_t LexEntryCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return LexLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return LexLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
 }

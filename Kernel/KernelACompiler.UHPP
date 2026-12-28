@@ -115,11 +115,21 @@ struct CExeContext
 };
 static_assert(sizeof(CExeContext)==24 && offsetof(CExeContext,saved_title)==16);
 
-// The HolyC caller owns both the frame and the call to ExeCmdLine.
+// Each command or parser entry keeps its own HolyC call site.
 struct CExeFrame
 {
   const uintptr_t *rbp;
-  uint64_t (*execute)(CCmpCtrl *,const uintptr_t *);
+  uint64_t (*execute)(CCmpCtrl *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
+
+  template<class... T>
+  uint64_t Call(CCmpCtrl &cc,void (*entry)(),T... values) const
+  {
+    if constexpr (sizeof...(T)) {
+      const uint64_t args[]{uint64_t(values)...};
+      return execute(&cc,rbp,entry,sizeof...(T),args);
+    } else
+      return execute(&cc,rbp,entry,0,nullptr);
+  }
 };
 static_assert(sizeof(CExeFrame)==16 && offsetof(CExeFrame,execute)==8);
 

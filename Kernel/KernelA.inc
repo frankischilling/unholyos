@@ -515,14 +515,18 @@ EXTERN %2
 	RET
 %endmacro
 
-; CExeFrame lets Lex run under the caller's exception handler. Once it
-; has a token, resume on the original HolyC frame for ExeCmdLine(cc).
-%macro HOLYC_COMMAND 3
+; A command can return to HolyC while the parser is still running.
+; The guest takes cc first and pops its own arguments. As in HOLYC_CPP,
+; %4 selects a byte result.
+%macro HOLYC_COMMAND 3-4 0
 %1:
 	HC_FRAME_SETUP %3
 %if %3=0
 	MOV	RDI,RBP
 	LEA	RSI,[REL .execute]
+%elif %3=1
+	MOV	RSI,RBP
+	LEA	RDX,[REL .execute]
 %elif %3=2
 	MOV	RDX,RBP
 	LEA	RCX,[REL .execute]
@@ -532,10 +536,18 @@ EXTERN %2
 %elif %3=4
 	MOV	R8,RBP
 	LEA	R9,[REL .execute]
+%elif %3=5
+	; The two words of CExeFrame no longer fit together in registers.
+	LEA	RAX,[REL .execute]
+	PUSH	RAX
+	PUSH	RBP
 %else
 	%error Unsupported command signature
 %endif
 	CALL	%2
+%if %4
+	MOVZX	EAX,AL
+%endif
 %ifdef HC_SHARED_RETURNS
 	JMP	HC_RETURN_%3
 %else
@@ -545,8 +557,15 @@ EXTERN %2
 .execute:
 	PUSH	RBP
 	MOV	RBP,RSI
+	TEST	RCX,RCX
+	JZ	.single
+.push:
+	PUSH	QWORD [R8+RCX*8-8]
+	DEC	RCX
+	JNZ	.push
+.single:
 	PUSH	RDI
-	CALL	ExeCmdLineHC
+	CALL	RDX
 	POP	RBP
 	RET
 %endmacro
