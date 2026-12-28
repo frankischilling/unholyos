@@ -641,10 +641,11 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     pending_result=row.starts_with("extern") && std::regex_match(row,result);
     if (name.empty())
       continue;
-    // The compiler passes the HolyC caller chain to the translated body.
+    // A translated body may take the active HolyC frame as an extra argument.
     // Leave the C++ and assembly entry points under their exact names.
-    if (!rank && (row.find("const CCmpCaller &")!=row.npos ||
-                  row.find("const CStmtCaller &")!=row.npos))
+    if ((!rank && (row.find("const CCmpCaller &")!=row.npos ||
+                   row.find("const CStmtCaller &")!=row.npos)) ||
+        (!name.ends_with("Cpp") && row.find("CExeFrame frame")!=row.npos))
       rank=2;
     if (line==start)
       parameters=0;

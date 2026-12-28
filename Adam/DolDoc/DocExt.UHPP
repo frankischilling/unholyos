@@ -14,9 +14,9 @@ extern "C" void DocBinsValidateCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc,const uint8_t *src,int64_t size);
 extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc,CDocEntryBase *entry);
 extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
-                                   const uint64_t *argv);
+                                   const uint64_t *argv,CExeFrame frame={});
 extern "C" void DocPrintPartialCpp(CDoc *doc,const char *fmt,int64_t argc,
-                                    const uint64_t *argv);
+                                    const uint64_t *argv,CExeFrame frame={});
 CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
                        const CDocReadContext *context=nullptr);
 extern "C" uint8_t *DocSaveCpp(CDoc *doc,size_t *size);

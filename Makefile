@@ -66,7 +66,7 @@ COMPILER_ASM_SRC += Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
 COMPILER_ASM_SRC += Adam/DevInfo.asm Adam/Snd/SndMath.asm Adam/Snd/SndFile.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
-	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
+	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocSource.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
 	Adam/Gr/SpriteMain.UCPP Adam/Gr/SpriteBitMap.UCPP Adam/Gr/SpriteMesh.UCPP Adam/Gr/SpriteSideBar.UCPP $(COMPILER_BLKDEV_SRC) Adam/DolDoc/DocGetStr.UCPP Adam/DolDoc/DocPopUpGet.UCPP Adam/DolDoc/DocWidgetWiz.UCPP Adam/MakeAdam.UCPP Adam/Gr/MakeGr.UCPP
 COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocHex.UCPP Adam/DolDoc/DocPutSExtras.UCPP Adam/DolDoc/DocFileStream.UCPP Adam/DolDoc/DocFileLines.UCPP Adam/DolDoc/DocDblBufOps.UCPP Adam/Gr/GrInitA.UCPP Kernel/BlkDev/DskCDDVDImage.UCPP MakeHome.UCPP HomeLocalize.UCPP HomeSys.UCPP
 COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.UCPP Adam/Ctrls/MakeCtrls.UCPP Adam/God/MakeGod.UCPP
@@ -284,7 +284,7 @@ ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
 ENDIAN_PROBE := Linux/Fixtures/EndianProbe.HC
 ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
 DOC_TREE_PROBE := $(addprefix Linux/Fixtures/,DocTreeProbe.HC DocTreeStateProbe.HC DocTreeLockProbe.HC DocTreeErrors.HC TaskTypes.HC DocExecContext.HC StreamFrames.HC PrintFrames.HC)
-DOC_TREE_PROBE += $(addprefix Linux/Fixtures/,CommandFrames.HC StreamCallers.HC InitCallers.HC EmbeddedCallers.HC AsmFrames.HC)
+DOC_TREE_PROBE += $(addprefix Linux/Fixtures/,CommandFrames.HC StreamCallers.HC InitCallers.HC EmbeddedCallers.HC AsmFrames.HC DocOutputFrames.HC)
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
 GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC Linux/Fixtures/TimerCallbacks.HC

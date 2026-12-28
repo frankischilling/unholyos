@@ -131,22 +131,22 @@ inline void CCharacterGraphicsTest::RunFileManager()
     // The popup can move after the first text frame. The terminal also
     // shows the name FMR_HELP behind the HELP button.
     const auto label=std::string(name)+" ";
-    for (unsigned i=0;i<5;i++) {
-      const auto cells=wait([&](const Cells &screen) {
-        const auto text=visible(screen);
-        return text.find("MOUNT ISO.C FILE")!=text.npos &&
-               text.find(label)!=text.npos && input_ready(tasks,true,TASKF_IDLE);
-      }, "The File Manager menu did not take focus");
-      const auto at=visible(cells).find(label);
+    auto target=std::string::npos;
+    wait([&](const Cells &screen) {
+      const auto text=visible(screen);
+      const auto at=text.find(label);
+      if (at==text.npos || text.find("MOUNT ISO.C FILE")==text.npos ||
+          !input_ready(tasks,true,TASKF_IDLE))
+        return false;
+      if (at==target)
+        return true;
       const auto center=at+name.size()/2;
       move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
-      if (visible(capture()).compare(at,label.size(),label)==0) {
-        pointer_button(true,mouse);
-        pointer_button(false,mouse);
-        return;
-      }
-    }
-    throw std::runtime_error("Moving File Manager button "+std::string(name));
+      target=at;
+      return false;
+    }, "The File Manager menu did not settle under the pointer");
+    pointer_button(true,mouse);
+    pointer_button(false,mouse);
   };
   enter_setup("I64 fm_keys=0;");
   enter_setup("Bool FMWatch(I64 ch,I64 sc) {");

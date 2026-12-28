@@ -434,7 +434,14 @@ inline void CCharacterGraphicsTest::RunGames()
   auto old_draw = ReadPhysical<1>(vm, draw_slot)[0];
   auto old_anim = ReadPhysical<1>(vm, anim_slot)[0];
   auto old_flags = ReadPhysical<1>(vm, flags_slot)[0] & 0x3800;
-  auto old_window = ReadPhysical<4>(vm, window_slot);
+  // DrawCtrls temporarily expands the maximized window by a cell on
+  // every side. Read the normal bounds between border callbacks.
+  const auto display=window_slot-offsetof(CTask,win_left)+offsetof(CTask,display_flags);
+  const uint64_t border=!(ReadPhysical<1>(vm,display)[0]&DISPLAYF_NO_BORDER);
+  const std::array<uint64_t,4> old_window{border,79-border,1+border,59-border};
+  wait([&](const Cells &) {
+    return ReadPhysical<4>(vm,window_slot)==old_window;
+  },"The maximized command window did not settle");
   auto old_scroll = ReadPhysical<3>(vm, scroll_slot);
   auto restored = [&] {
     return ReadPhysical<1>(vm, font_slot)[0] == old_font &&

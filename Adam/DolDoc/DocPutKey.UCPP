@@ -4,7 +4,7 @@
 #include "../God/GodDoodle.UHPP"
 #include "../God/GodSong.UHPP"
 
-extern "C" void DocPutKeyHC();
+extern "C" void DocPutKeyHC(),EdCharInsHC();
 
 extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
 
@@ -85,18 +85,21 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
   return true;
 }
 
-static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error);
+static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeFrame frame);
 
-extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
+extern "C" void DocPutKey(CDoc *doc,int64_t ch,int64_t sc,CExeFrame frame)
 {
   if (!doc)
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
-  if (doc->user_put_key &&
-      CallHolyC4(doc->user_put_key, reinterpret_cast<uintptr_t>(doc),
-                 reinterpret_cast<uintptr_t>(doc->user_put_data), ch, sc))
-    return;
+  if (doc->user_put_key) {
+    const auto handled=frame.execute ?
+        frame.Invoke(doc,reinterpret_cast<void (*)()>(doc->user_put_key),doc->user_put_data,ch,sc) :
+        CallHolyC4(doc->user_put_key,uintptr_t(doc),uintptr_t(doc->user_put_data),ch,sc);
+    if (handled)
+      return;
+  }
   constexpr auto paste_mask=SCF_CTRL|SCF_SHIFT|SCF_ALT|SCF_KEY_DESC|SCF_KEY_UP;
   if (ch==CH_CTRLV && (sc&paste_mask)==(SCF_CTRL|SCF_SHIFT)) {
     HostPasteText(*doc);
@@ -108,7 +111,7 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
     DocCaptureUndo(*doc);
-    DocKeyDispatch(doc,ch,sc,error);
+    DocKeyDispatch(doc,ch,sc,error,frame);
   }
   if (error)
     RaiseHolyC(error);
@@ -116,8 +119,19 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     _YIELD();
 }
 
-static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
+extern "C" void DocPutKeyCpp(CDoc *doc,int64_t ch,int64_t sc)
 {
+  DocPutKey(doc,ch,sc,{});
+}
+
+static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeFrame frame)
+{
+  const auto insert=[&] {
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<const void *>(ch),EdCharInsHC,sc,doc);
+    else
+      EdCharIns(ch,sc,*doc);
+  };
   if (sc&SCF_KEY_DESC) {
     DocKeyCommandCpp(ch,sc,doc->flags);
     return;
@@ -127,7 +141,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
     if ((doc->flags&DOCF_FORM) && !(ch=='$' && !(doc->flags&DOCG_PLAIN)) &&
         !(ch=='\n' && !sc) && DocFormKey(*doc,ch,sc))
       return;
-    EdCharIns(ch,sc,*doc);
+    insert();
     return;
   }
   if (ch==CH_CTRLF && (sc&(SCF_ALT|SCF_SHIFT))==SCF_SHIFT) {
@@ -441,12 +455,12 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
     return;
   }
   if (ch=='\n')
-    EdCharIns(ch,sc,*doc);
+    insert();
 }
 
-extern "C" bool KDDocPutKeyCpp(int64_t ch, int64_t sc)
+extern "C" bool KDDocPutKeyCpp(int64_t ch,int64_t sc,CExeFrame frame)
 {
-  if (auto *doc = DocPut())
-    DocPutKeyCpp(doc, ch, sc);
+  if (auto *doc=DocPut())
+    frame.Invoke(doc,DocPutKeyHC,ch,sc);
   return false;
 }

@@ -97,7 +97,7 @@ UnholyOS extends `Adam/DolDoc/DocRecalc.HC::DocRecalc` for C++, UnholyC++
 and NASM. Files ending in `.UCPP` or `.UHPP` use C++ highlighting plus
 guest types such as `U64`, `I64` and `F64` and constants such as `TRUE`.
 Extension matching ignores case.
-`DocSource.UHPP` selects the mode by the last extension. `DocHighlight.UCPP`
+`DocSource.UHPP` selects the mode by the last extension. `DocSource.UCPP`
 uses the existing cell palette and carries comment and quote state between
 entries. In these source modes the comment depth byte holds the opening quote
 while a string is active. HolyC keeps the original `DocHighlight` interface
@@ -4265,6 +4265,20 @@ while holding its lock and restores the caller's cursor flag.
 `make test-doc-print` checks these paths in the shell.
 `make test-doc-callbacks` also checks the AOT imports.
 
+`DocPutS.HC` temporarily replaces the closing dollar with a zero byte.
+A HolyC expression can see the shorter string in its caller's frame.
+`DocPutS.UCPP` restores the dollar after parsing and passes a separate
+copy without cursor bytes to `PrsDollarCmd`. The native file reader
+carries the text length and parent document through private entries
+that share the public return sites. This keeps a binary attachment out
+of the command text and preserves the path for nested files.
+
+`DocPrintAtomic` and `EdCharIns` call the variadic `DocPrint` with
+`"%s"` and one argument. Their caller reclaims the arguments.
+`DocPutKey` and `DocPrintPartial` save the native callee-saved registers
+before entering a user hook, which pops its own arguments. The key
+device hooks in `MakeDoc.HC` enter through the same public functions.
+
 `Adam/DolDoc/DocPutKey.UCPP` follows the lock and scheduling order in
 `Adam/DolDoc/DocPutKey.HC::DocPutKey`. The user hook runs before the
 document lock. A nonzero return consumes the key. The stock guest also
@@ -6834,9 +6848,9 @@ available while a DolDoc argument runs through `LexExpression` or
 `__unholyos_sysv.PrsDollarCmdFramed` for this layout.
 Rebuild the kernel and compiler together. The module tests put the
 previous private names back one at a time and check that binding fails
-before either parser runs. Direct HolyC calls supply a terminated string.
-`DocPutS` passes a slice that ends at the closing dollar sign. The parser
-copies short slices to the stack and longer ones to the task heap.
+before either parser runs. HolyC calls supply a terminated string.
+Native callers can pass a slice that ends at the closing dollar sign.
+The parser copies short slices to the stack and longer ones to the task heap.
 A single cursor between the two signs produces a cursor and a literal
 dollar sign. Two or more cursors with no command text leave an empty
 string for the parser, which emits a `DOCT_ERROR` entry.
@@ -11742,11 +11756,14 @@ The test changes the keyword entry, checks the result of highlighting
 `if`, and restores the original color.
 
 The C++ and NASM editor modes extend `Adam/DolDoc/DocHighlight.HC` for
-the rewrite's own source files. The compiler checks every spelling and
-color. `DocInit` builds both indexes in zero-filled memory once, keeping
-the hash slots out of the DVD image. Each slot stores five color bits and
-an 11-bit offset into a pool of counted words. The lookup compares the
-full spelling on collisions.
+the rewrite's own source files. `DocSource.UCPP` builds both indexes at
+compile time and checks every spelling and color. Each slot stores five
+color bits and an 11-bit offset into a pool of counted words. The lookup
+compares the full spelling on collisions. The indexes and their lookup
+code load with `Compiler.BIN`, leaving room for the DVD loader at
+`0x96600`. `DocImportsBind` resolves the highlighter before `DocInit`.
+HolyC highlighting stays in the kernel. Build the kernel and compiler
+together.
 
 `Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
 editor menu. `Kernel/Job.UCPP` records key-down messages while recording is

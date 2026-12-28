@@ -100,6 +100,7 @@ extern "C" const CCompilerImports *compiler_imports;
 bool CompilerImportsPublish(const CCompilerImports &imports);
 
 // Imports supplied by Adam's DolDoc implementation.
+enum class DocSource;
 struct CDocImports
 {
   uintptr_t DocUnlock, DocBottom, DocGetStr2, PopUpPickLst;
@@ -107,7 +108,8 @@ struct CDocImports
   char *(*DocLinkPaths)(const char *name,char **edit_name,uint64_t &error);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
   bool (*DocLinkHelp)(CDoc *doc,const char *name);
-  uintptr_t Lex,PrsDocFlags;
+  uintptr_t Lex,PrsDocFlags,DocPrintPartial;
+  uint32_t *(*DocSourceHighlight)(DocSource,CDocSettings &,const char *,size_t,uint32_t);
 };
 
 extern CDocImports doc_imports;

@@ -1,4 +1,5 @@
 #include "DocSource.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "DocRecalcLib.UHPP"
 #include "../ASnd.UHPP"
 #include "../Gr/Gr.UHPP"
@@ -847,8 +848,10 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
         (entry->de_flags & DOCEF_HIGHLIGHT)) {
-      hl = source==DocSource::Default ? DocHighlight(*entry, entry->tag, len, attr)
-          : DocSourceHighlight(source,entry->settings,entry->tag,len,attr);
+      if (source==DocSource::Default || !doc_imports.DocSourceHighlight)
+        hl=DocHighlight(*entry,entry->tag,len,attr);
+      else
+        hl=doc_imports.DocSourceHighlight(source,entry->settings,entry->tag,len,attr);
       settings.state = entry->settings.state;
       settings.comment_depth = entry->settings.comment_depth;
       settings.paren_depth = entry->settings.paren_depth;

@@ -1049,10 +1049,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(");)");
-  test.wait_text("void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)");
+  test.wait_text("void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.asm,EdCharInsHC:2");)");
-  test.wait_text("HOLYC_CPP EdCharInsHC,EdCharIns,3");
+  test.wait_text("HOLYC_COMMAND EdCharInsHC,EdCharIns,3,0,HC_CALL_PRINT");
   test.key("shift-esc");
   verify_source("FF:::/Adam/DolDoc/DocEd.asm,EdMoreCBHC","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.HC.Z");

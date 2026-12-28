@@ -2,6 +2,10 @@
 
 #include "DolDoc.UHPP"
 
+static constexpr uint32_t DOC_COLOR_ALT_TEXT = LTGRAY,
+                          DOC_COLOR_COMMENT = GREEN, DOC_COLOR_STR = BROWN,
+                          DOC_COLOR_CHAR_CONST = BROWN;
+
 enum class DocSource { Default, Cpp, UnholyCPP, Nasm, Include };
 
 inline DocSource DocSourceMode(const char *name)
@@ -31,6 +35,5 @@ inline DocSource DocSourceMode(const char *name)
   return DocSource::Default;
 }
 
-void DocSourceInit();
-uint32_t *DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
-                             size_t len,uint32_t attr);
+extern "C" uint32_t *DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
+                                        size_t len,uint32_t attr);

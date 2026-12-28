@@ -521,7 +521,9 @@ static void EdCharInsDone(CDoc &doc)
     DocDataScan(doc,*reinterpret_cast<CDocEntry *>(entry));
 }
 
-extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)
+extern "C" void DocPrintHC();
+
+extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame)
 {
   CDocLock lock(doc);
   const bool in_dollar=doc.flags&DOCF_IN_DOLLAR;
@@ -540,7 +542,10 @@ extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)
           goto ic_cont;
         }
         doc.dollar_buf[doc.dollar_buf_ptr]=0;
-        DocPutS(doc,doc.dollar_buf,doc.dollar_buf_ptr);
+        if (frame.execute)
+          frame.Invoke(&doc,DocPrintHC,"%s",1,doc.dollar_buf);
+        else
+          DocPutS(doc,doc.dollar_buf,doc.dollar_buf_ptr);
         doc.dollar_buf_ptr=0;
       }
     }

@@ -373,8 +373,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   }
   check(destination("FileReadAtCpp"),"FileReadAtCpp(");
   check(destination("FileWriteAtCpp"),"FileWriteAtCpp(");
+  check(destination("DocPrint"),"CDocEntryBase *DocPrint(");
+  check(destination("DocPutKey"),"void DocPutKey(");
+  check(destination("DocSourceHighlight"),"DocSourceHighlight(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
-  check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");
+  check(destination("DocReadHC"),"HOLYC_COMMAND DocReadHC,DocReadFrameCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
           "Lost Doc2PlainText allocation and sizing logic");
   for (const auto &name:assembly_links.bodies) {
@@ -1206,6 +1209,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DocGetStr2\tAdam/DolDoc/DocGetStr.UCPP",
                            "DocInit\tAdam/DolDoc/DocInit.UCPP",
                            "DocPutS\tAdam/DolDoc/DocPutS.UCPP",
+                           "DocPutKey\tAdam/DolDoc/DocPutKey.UCPP",
                            "KDDocPutS\tAdam/DolDoc/DocPutS.UCPP",
                            "KDDocPutKey\tAdam/DolDoc/DocPutKey.UCPP",
                            "EdCharDel\tAdam/DolDoc/DocChar.UCPP",
