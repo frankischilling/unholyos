@@ -98,5 +98,6 @@ StringCompareProbe
 PrintBufProbe
 SortEntryProbe
 SegEntryProbe
+SegFields
 SegPrintProbe
 GrCompositeProbe

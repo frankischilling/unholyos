@@ -438,6 +438,12 @@ warmup run. The comparator reads nine `Lock clocks` samples per batch.
 The guest checks return values and final ownership. These intervals
 exclude transfers, changes of owner and the yields on release.
 
+[SegFields.HC](../Linux/Fixtures/SegFields.HC) puts 19 unrelated headers
+ahead of an export. A function occupies the last bucket. The first link
+points at the requested address. The probe changes names, flags and
+addresses between calls, including an unsigned bound that admits an
+offset of `U64_MAX`. Both systems should print `Segment fields 3FF DONE`.
+
 [SegTime.HC](../Linux/Fixtures/SegTime.HC) alternates the entry address
 and the next byte of `Size` and `FF`. For each name it measures 64
 `FunSegFind` calls and 64 `MStrPrint("%,p",addr)` calls in separate

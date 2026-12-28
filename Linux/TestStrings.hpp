@@ -153,7 +153,9 @@ constexpr CTextProbe string_probes[]{
     {"sort-entries", "/SortEntryProbe.HC", "/SortEntryProbe.BIN.Z",
      "Sort entries ", "DONE", "Sort entries F DONE\n", {}, true},
     {"segment-calls", "/SegEntryProbe.HC", "/SegEntryProbe.BIN.Z",
-     "Segment calls ", "DONE", "Segment calls 3FF DONE\n", {}, true}};
+     "Segment calls ", "DONE", "Segment calls 3FF DONE\n", {}, true},
+    {"segment-fields", "/SegFields.HC", "/SegFields.BIN.Z",
+     "Segment fields ", "DONE", "Segment fields 3FF DONE\n", {}, true}};
 
 static std::string TextProbeOutput(std::string_view serial,
                                    const CTextProbe &probe, const char *path)

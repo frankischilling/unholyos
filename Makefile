@@ -24,8 +24,9 @@ endif
 GUEST_DEBUG := -gdwarf-4 -g1
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
-# Keep repeated instruction sequences out of the low-memory kernel image.
-KERNEL_CXXFLAGS += -mllvm -enable-machine-outliner=always
+# Save low memory except in FunSeg, where Clang extracts a three-instruction
+# lookup into a call for every record in the hash table.
+KERNEL_CXXFLAGS += $(if $(filter-out Kernel/FunSeg.UCPP,$<),-mllvm -enable-machine-outliner=always)
 endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \
@@ -461,7 +462,7 @@ STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
 	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC
 STRINGS_PROBES += $(addprefix Linux/Fixtures/,PrintBufProbe.HC SortEntryProbe.HC SegEntryProbe.HC)
-STRINGS_PROBES += Linux/Fixtures/SegPrintProbe.HC
+STRINGS_PROBES += Linux/Fixtures/SegPrintProbe.HC Linux/Fixtures/SegFields.HC
 STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD
