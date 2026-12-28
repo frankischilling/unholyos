@@ -53,6 +53,7 @@ CollectionExhaustProbe
 HashHeapProbe
 SourceHeapProbe
 UAsmFieldsProbe
+UAsmAddressProbe
 PrintHeapProbe
 MemoryReportProbe
 ODEImportProbe

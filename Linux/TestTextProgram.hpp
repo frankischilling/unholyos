@@ -59,6 +59,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &uasm_rows_probe;
   if (mode == "--uasm-fields")
     return &uasm_fields_probe;
+  if (mode == "--uasm-address")
+    return &uasm_address_probe;
   if (mode == "--uasm-cache")
     return &uasm_cache_probe;
   if (mode == "--uasm-source")

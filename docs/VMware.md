@@ -446,6 +446,14 @@ the name and frees each string. Each batch runs once to warm up and
 nine more times for the median. These times include the guest's live
 symbol tables. Pointer formatting also reads the guest clock.
 
+The next two checks use editable function records. `Ui source` checks
+the line chosen for a DolDoc link and the two address columns in a
+listing. `Ui address` checks two symbols at the same address, a format
+error on the second line and 18,432 calls to `Ui`. The three checksums
+cover the decoded lengths and text in 16-, 32- and 64-bit mode. The
+probe subtracts the next instruction address from a RIP-relative target
+so the two guests can allocate their code at different addresses.
+
 The [compiler tests](Boot.md#holyc-operands-and-number-scanning) run
 nine passes. Each `Compiler clocks` sample adds the ticks spent in
 96 calls to `ExePrint`. Code inspection and execution happen outside
