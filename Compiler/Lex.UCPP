@@ -1366,7 +1366,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr)
       if (state.linked_parser) {
         if (Lex(state)<=TK_EOF)
           return cc.token;
-        PrsStreamBlkLinked(cc,{PrsStreamBlkHC,caller});
+        PrsStreamBlk(cc,{PrsStreamBlkHC,caller});
         return LexEnd(cc,cc.token);
       }
       if (Lex(state) != '{' || !PrsStreamBlk(state))

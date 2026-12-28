@@ -799,7 +799,7 @@ extern "C" void PrsNoWarnCpp(CCmpCtrl &cc)
   PrsNoWarnLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-void PrsStreamBlkLinked(CCmpCtrl &cc,const CCmpCaller &caller)
+void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
@@ -836,7 +836,7 @@ void PrsStreamBlkLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 
 extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
 {
-  PrsStreamBlkLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  PrsStreamBlk(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static CHashFun *PrsExceptionFun(CCmpCtrl &cc,const char *name,const CCmpCaller &caller)

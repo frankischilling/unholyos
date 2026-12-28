@@ -375,7 +375,7 @@ EXTERN CompressBufFromHolyC,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
-EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
+EXTERN StrPrintJoin,MStrPrintBuf,PrintBuf,PrintErrBuf,PrintWarnBuf
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
@@ -1002,12 +1002,12 @@ HOLYC_CPP GetOutOfDollarHC,GetOutOfDollarCpp,0
 HOLYC_CPP AreYouSureHC,AreYouSureCpp,0
 HOLYC_CPP StrPrintJoinHC,StrPrintJoin,4
 %undef HC_SHARED_RETURNS
-HOLYC_PRINT StrPrintHC,StrPrintJoin,2
-HOLYC_PRINT CatPrintHC,CatPrintCpp,2
-HOLYC_PRINT MStrPrintHC,MStrPrintCpp,1
-HOLYC_PRINT PrintHC,PrintCpp,1
-HOLYC_PRINT PrintErrHC,PrintErrCpp,1,1
-HOLYC_PRINT PrintWarnHC,PrintWarnCpp,1,1
+HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
+HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
+HOLYC_PRINT MStrPrintHC,MStrPrintBuf,1,HC_JOIN
+HOLYC_PRINT PrintHC,PrintBuf,1,HC_JOIN
+HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN
+HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN
 %define HC_SHARED_RETURNS
 HOLYC_CPP PutHexHC,PutHexCpp,2
 HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3

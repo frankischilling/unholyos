@@ -151,8 +151,12 @@ terminal button and checks its bounds from (599, 455) to (639, 479).
 `Adam/WallPaper.HC` uses the same 55-byte embedded sprite in
 `DrawTermBttn` and `TermBttnNew`. The hard-drive test also checks that
 startup created `/Tmp`. A separate test DVD loads `InvalidStartupGlobal.HC`
-in place of `StartOS.HC`. The compiler must reject its one-byte declaration
-of `gr`.
+in place of `StartOS.HC`. The compiler rejects its one-byte declaration
+of `gr` before the first kernel header. At this point `G;` prints the
+export address. The test declares the two arguments with the built-in
+integer types and calls `G(0x7FFFFFFFFFFFFFFF,0);`. It checks that the
+debugger exits before the symbolic compiler error and that Adam then
+starts its server without running Home.
 
 ### Supplemental debug startup
 
@@ -1117,7 +1121,13 @@ The complete, unmodified `Demo/Print.HC` by Terry A. Davis produced the same 230
 
 `ExeFile` and `ExePutS` in `Compiler/CMain.HC` drive source execution through the normal lexer and command loop. `ExeFile` supplies the default `.HC.Z` extension and uses the include path, which can read `.HC` when the compressed file is absent. The first source command installs compiler keywords and types in a table linked from Adam's symbol table, following `AsmHashLoad` in `Compiler/AsmInit.HC`. The task owns the declarations published by source commands. `CCF_JUST_LOAD` compiles the file and skips execution of its emitted top-level statements.
 
-`PrsStreamBlk` in `Compiler/PrsStmt.HC` runs each `#exe` block in the task's symbol context. `StreamPrint` in `Compiler/CMisc.HC` appends generated text, which the lexer reads before resuming the enclosing source. `StreamExePrint` in `Compiler/CMain.HC` evaluates generated code in the saved context and returns its answer. With matching QEMU PC, `qemu64`, and 512 MiB settings, both guests ran `StreamProbe.HC` through `ExeFile` and returned 164. The output matched for load-only execution, nested file execution, a generated function and define, and a local declaration generated inside a function. The boot suite checks recovery after a syntax error and a formatting exception, including an exception propagated through a nested `ExePutS` call. Both heaps and the compiler and exception queues return to their starting state in those recovery checks.
+`PrsStreamBlk` in `Compiler/PrsStmt.HC` runs each `#exe` block in the task's symbol context. `StreamPrint` in `Compiler/CMisc.HC` appends generated text, which the lexer reads before resuming the enclosing source. `StreamExePrint` in `Compiler/CMain.HC` evaluates generated code in the saved context and returns its answer. With matching QEMU PC, `qemu64`, and 512 MiB settings, both guests ran `StreamProbe.HC` through `ExeFile` and returned 164. The output matched for load-only execution, nested file execution, a generated function and define, and a local declaration generated inside a function.
+
+The indexed boot checks nest two `#exe` blocks around a failing
+`StreamPrint`. They verify both queues, the next command's result and
+the retained formatting buffer. In the public HolyC entry a propagated
+exception keeps the compiler on the queue. A separate child task tests
+that behavior without leaving an interrupted compiler in Adam.
 
 `PrsClassNew` in `Compiler/PrsLib.HC` stores each pointer level next to its base type. `PrsArrayDims` in `Compiler/PrsVar.HC` records the trailing element counts used by multidimensional indexing. The compiler uses these layouts for 8-, 16-, 32-, and 64-bit integers, `F64`, typed pointers, and fixed-size local and global arrays. It follows `PrsUnaryModifier` and `PrsAddOp` in `Compiler/PrsExp.HC` for postfix casts, member access, and scaled pointer arithmetic. Integer unions from `Kernel/KernelA.HH` expose the little-endian subfields of wider integers. The emitter uses the pointed-to type for load and store widths, following `ICDeref` in `Compiler/BackLib.HC` and `ICAssign` in `Compiler/BackC.HC`.
 
@@ -7636,10 +7646,60 @@ Doc tree 3FF
 ```
 
 The AOT runner reports `Tree AOT done` after a successful guest compile
-and load. The pinned reference produced the same disk results and `3FF`
-mask in its terminal. The first reference capture failed before executing
-the fixture; a fresh VM completed it successfully. Full regression is
-required before this batch is merged.
+and load. The pinned reference produced the same disk results and
+`3FF` mask in its terminal.
+
+Two more source programs run in `test-doc-tree` and the VMware document
+suite. [TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) checks the symbols
+of a parent, child and grandchild. The child declares a class that adds
+a two-byte field to an eight-byte class. Four more tasks evaluate a menu
+argument, a document, an input string and a text command with only the
+assembler's names behind their own tables.
+
+[DocExecContext.HC](../Linux/Fixtures/DocExecContext.HC) checks a direct
+call and a tree copy, both before and after the lexer reaches the end.
+Each child raises `Break`, `Compiler`, `DocThrow` or zero. The checks cover
+the compiler queue, current title, document ownership and lock. A normal
+two-statement document returns 42 and leaves no allocation behind.
+An empty document stays with the caller. On an interrupted command,
+increasing the saved title from 7 to 143 characters costs 136 more bytes
+in the task heap.
+
+[StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) runs 42 cases
+across `ExePutS` and `ExePutS2`. Each child checks the stream depth,
+saved hash contexts, task title and heap use. In a nested block the
+outer `#exe` consumes the generated expression and returns zero. A
+single block passes the same expression to the caller and returns 7.
+
+The VMware probe runs during Adam startup. Six calls to `StreamPrint`
+lack an argument. Each child needs Adam to accept a job before its
+handler can run. The probe serves those requests while it waits for
+the child. In the terminal, Adam is already serving jobs.
+
+The VMware check reads all six fields of each log entry. It expects
+`StrPrintJoin`, `StreamPrint`, `StreamContextCall`, the address of the
+generated statement, `ExeCmdLine` and `PrsStreamBlk`, in that order.
+The address and offsets depend on the build.
+
+[PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC) checks eight
+missing arguments through eleven kernel and compiler entry points.
+It counts the `StrPrint` exceptions, first frames in `StrPrintJoin`
+and call chains that lead back to the test function.
+
+The VMware and terminal checks expect these lines.
+
+```text
+Task types 1FF FF 10 18 1F DONE
+Doc execution 7FFFF DONE
+Stream context 3FFFFFFFFFF DONE
+Print frames 88 88 88 DONE
+```
+
+The VMware run also checks `Startup stream jobs 6 DONE` and
+`StreamDoc 42 1 DONE`. [StreamDocProbe.HC](../Linux/Fixtures/StreamDocProbe.HC)
+injects a function with tabs, newlines and a color change through
+`StreamDoc`. The function returns 42. The caller can still release the
+document lock it took before the call.
 
 ```sh
 make test-doc-tree

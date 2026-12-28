@@ -203,6 +203,10 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
 
   std::array<uint64_t,3> progress{};
   std::vector<uint64_t> initial;
+  if (chapter==9) {
+    cmd(R"("TPED %X %X %X\n",Fs->task_title,&Fs->title_src,&Fs->put_doc;)");
+    progress=addresses("TPED ",{48,1,8});
+  }
   if (chapter==12) {
     cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
     progress=addresses("TSPROG ",{8,48,1});
@@ -335,8 +339,18 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     Check(count-last==(reference?1U:3U),"Unexpected file mask count difference");
     key("spc");
   } else if (chapter==9) {
-    wait_text("to find.");
-    wait_text("Bible.TXT");
+    // The book and TourPut are drawn by different tasks. Wait for both
+    // to finish opening before checking DocEd's title and sending Ctrl-F.
+    wait([&](const Cells &cells) {
+      const auto view=visible(cells);
+      return view.find("to find.")!=view.npos &&
+             view.find("The Project Gutenberg Etext of The King James Bible")!=view.npos;
+    },"Tour9 did not display its Find prompt over the Bible",900);
+    const auto title=std::bit_cast<std::array<char,48>>(ReadPhysical<6>(vm,progress[0]));
+    Check(std::string_view(title.data(),title.size()).find("Bible.TXT")!=std::string_view::npos &&
+          ReadPhysical<1>(vm,progress[1],'b')[0]==TTS_ED_FILENAME &&
+          in_memory(ReadPhysical<1>(vm,progress[2])[0],sizeof(CDoc)),
+          "DocEd did not open Bible.TXT in the tour terminal");
     key("ctrl-f");
     wait_text("Cursor down 8 times",500);
     wait_text("Find        :new song");

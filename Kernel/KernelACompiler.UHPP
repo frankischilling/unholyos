@@ -111,7 +111,9 @@ struct CExeContext
 {
   CExeCode **retained_code;
   const CExeGlblAlias *glbl_alias;
+  uint8_t **saved_title=nullptr;
 };
+static_assert(sizeof(CExeContext)==24 && offsetof(CExeContext,saved_title)==16);
 
 struct CIntermediateCode;
 struct CIntermediateCodeABI;

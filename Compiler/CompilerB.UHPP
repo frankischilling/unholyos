@@ -63,11 +63,13 @@ constexpr uint16_t FSG_FUN_FLAGS1=FF_INTERRUPT|FF_HASERRCODE|FF_ARGPOP|FF_NOARGP
 
 extern "C" int64_t LexCpp(CCmpCtrl &cc);
 int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller);
-void PrsStreamBlkLinked(CCmpCtrl &cc,const CCmpCaller &caller);
+void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" void LexPushCpp(CCmpCtrl &cc);
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
 extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len=nullptr,uint8_t lex_next=true);
+extern "C" void StreamPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                               const uintptr_t *frame);
 CD2I32 *LexD2I32Linked(CCmpCtrl &cc,CD2I32 *point,const CCmpCaller &caller);
 CD3I32 *LexD3I32Linked(CCmpCtrl &cc,CD3I32 *point,const CCmpCaller &caller);
 extern "C" void LexExpression2BinHC(),IsLexExpression2BinHC(),LexExpressionHC();

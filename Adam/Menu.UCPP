@@ -80,8 +80,6 @@ static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,
   auto *fs=CurrentTask();
   if (!task)
     task=fs;
-  if (!CmpAsmHashLoad(fs->hash_table))
-    return nullptr;
   auto *cc=CmpCtrlNew(st,CCF_DONT_FREE_BUF);
   if (!cc)
     return nullptr;

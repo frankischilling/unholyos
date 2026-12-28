@@ -604,7 +604,7 @@ static void AdamPutS(const char *text)
   }
   if (IsSingleUserCpp())
     return;
-  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
+  if (!(SYS_RUN_LEVEL & RLF_COMPILER)) {
     SerialPutS(text);
     return;
   }

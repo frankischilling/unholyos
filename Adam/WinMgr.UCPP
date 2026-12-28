@@ -829,12 +829,19 @@ bool WinMgrInit()
   sys_winmgr_task =
       SpawnCpp(reinterpret_cast<uintptr_t>(WinMgrTaskEntry), nullptr,
                "Window Mgr", -1, adam_task, 0, JOBF_ADD_TO_QUE);
+  // StartOS.HC continues into SrvTaskCont after Spawn. Our startup
+  // checks GrSetUpTables first. A failing child may call AdamLog and
+  // wait for its job, so service the queue during this wait too.
   while (!(__atomic_load_n(&SYS_RUN_LEVEL, __ATOMIC_ACQUIRE) & RLF_WINMGR)) {
     if (!TaskValidateCpp(sys_winmgr_task)) {
       sys_winmgr_task = nullptr;
       return false;
     }
+    FlushMsgsCpp(adam_task);
+    __atomic_fetch_or(&adam_task->task_flags,TASKF_IDLE,__ATOMIC_RELEASE);
     _YIELD();
+    __atomic_fetch_and(&adam_task->task_flags,~TASKF_IDLE,__ATOMIC_RELAXED);
+    JobsHndlrCpp(GetRFlags(),adam_task);
   }
   return true;
 }

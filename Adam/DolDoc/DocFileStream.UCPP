@@ -1,9 +1,8 @@
 #include "DolDoc.UHPP"
+#include "../../Compiler/CompilerB.UHPP"
 
 extern "C" bool StreamDocLock(CDoc *doc);
 extern "C" void StreamDocUnlock(CDoc *doc);
-extern "C" void StreamPrintCpp(const char *fmt, int64_t argc,
-                              const uint64_t *argv, const uintptr_t *frame);
 
 extern "C" void StreamDocCpp(CDoc *doc)
 {

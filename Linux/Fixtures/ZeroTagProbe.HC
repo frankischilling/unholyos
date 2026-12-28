@@ -39,7 +39,6 @@ U0 ZeroTagProbe()
     if (!Fs->except_ch) bits|=8;
     Fs->catch_except=TRUE;
   }
-  DocDel(doc);
   doc=DocNew;
   DocTreeWrite(doc,"Test",TRUE,"ZeroTagRaise;\n");
   try
@@ -67,7 +66,6 @@ U0 ZeroTagProbe()
     if (ExePrint("40+2;")==42) bits|=512;
   } catch
     Fs->catch_except=TRUE;
-  DocDel(doc);
   try
     MenuDel(MenuNew("Root { Item(,ZeroTagRaise()); }"));
   catch {

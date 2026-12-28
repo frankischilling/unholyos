@@ -28,7 +28,6 @@ public U0 DocTreeProbe()
     copy=DocCopy(doc,tree,end);
     if (copy && ExeDoc(copy)==23 &&
         DocTreeExe(doc,"Root/Second")==19) res|=16;
-    DocDel(copy);
     DocCut(doc,start->next,end->last);
     if (DocTreeFind(doc,"Root/First",&tree,&start,&end) &&
         start->next==end && DocTreeExe(doc,"Root/Second")==19) res|=32;
@@ -38,7 +37,8 @@ public U0 DocTreeProbe()
     DocUnlock(doc);
   }
   copy=DocNew;
-  DocPrint(copy,"throw('Break');");
+  // Throw before LexFilePop consumes the document we lock again.
+  DocPrint(copy,"throw('Break');;1;");
   if (!ExeDoc(copy) && DocLock(copy)) {
     DocUnlock(copy);
     DocDel(copy);
@@ -46,7 +46,6 @@ public U0 DocTreeProbe()
     DocPrint(copy,"41+1;");
     if (ExeDoc(copy)==42) res|=256;
   }
-  DocDel(copy);
   copy=DocNew("::/TreeReadOnly.HC");
   if (!DocTreeWrite(copy,"Volatile/Value",TRUE,"17;\n") &&
       DocTreeExe(copy,"Volatile/Value")==17 &&

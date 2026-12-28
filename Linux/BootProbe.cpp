@@ -650,7 +650,7 @@ static void BootFunctionReport(const CDrv &dv)
                   inputs.series,
                   0, nullptr, table);
     Lex(state);
-    command = ExeCmdLineRun(cc,result,nullptr,false) && result == 42 &&
+    command = ExeCmdLineRun(cc,result,nullptr,CExeInput::Tokens) && result == 42 &&
               adam_task->answer == 42 && adam_task->answer_type == RT_I64;
     LexSourceDel(cc);
     auto *target = reinterpret_cast<CHashFun *>(
@@ -935,6 +935,8 @@ static void BootStreamReport(const CDrv &dv)
   };
   auto thrown = BootIndexed(inputs.stream_throw);
   heaps_ok&=retained_buffer();
+  // The indexed compiler owns both stream frames. StreamFrames.HC
+  // checks the public ExePutS path, where the caller keeps those frames.
   auto nested = BootIndexed(inputs.stream_nested);
   heaps_ok&=retained_buffer();
   auto recovery = BootIndexed(inputs.stream_recovery);

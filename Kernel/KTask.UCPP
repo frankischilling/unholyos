@@ -40,9 +40,19 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file);
 class CExeCmdLineTitle
 {
 public:
-  explicit CExeCmdLineTitle(CTask &task) : task(task), title_src(task.title_src)
+  explicit CExeCmdLineTitle(CTask &task,const CExeContext *context=nullptr)
+    : task(task),title_src(task.title_src)
   {
-    MemCpy(title,task.task_title,sizeof(title));
+    // ExeCmdLine saves a string on this task's heap, even for a locked
+    // title. Bound the copy when HolyC fills the whole field.
+    size_t size=0;
+    while (size<sizeof(task.task_title) && task.task_title[size++]) {}
+    title=MAlloc(size,task.data_heap);
+    if (!title)
+      RaiseHolyC(0x6D654D74754FULL);
+    MemCpy(title,task.task_title,size);
+    if (context && context->saved_title)
+      *context->saved_title=title;
     if (title_src!=TTS_LOCKED_CONST)
       task.title_src=TTS_CUR_LEX;
   }
@@ -50,6 +60,7 @@ public:
   ~CExeCmdLineTitle()
   {
     TaskTitleRestore(task,title_src,title);
+    Free(title);
   }
 
   void Update(const CLexFile *file)
@@ -60,7 +71,7 @@ public:
 
 private:
   CTask &task;
-  uint8_t title_src,title[sizeof(CTask::task_title)];
+  uint8_t title_src,*title;
 };
 
 [[gnu::noinline]] static void ExeCmdLineAnswer(CTask &task,CCmpCtrl &cc,
@@ -143,11 +154,6 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
 
 extern "C" uint8_t *ExeCmdLineLex(uintptr_t lex_stmt,CCmpCtrl *cc,int64_t *type,int64_t flags);
 
-extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
-{
-  return ExeCmdLineRetainedCpp(cc,nullptr,nullptr);
-}
-
 extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *context,
                                          CLexStmtRetained compile)
 {
@@ -164,7 +170,7 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
     if (!lex_stmt)
       RaiseHolyC(COMPILER_ERROR);
   }
-  CExeCmdLineTitle title(task);
+  CExeCmdLineTitle title(task,context);
   uint64_t result = 0;
   while (cc->token != TK_EOF &&
          (cc->token != '}' || !(cc->flags & CCF_EXE_BLK))) {
@@ -182,14 +188,7 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
     }
     if (!(cc->flags & CCF_JUST_LOAD)) {
       const auto start=tSCpp();
-      // An exception in #exe jumps past the ordinary statement cleanup.
-      if ((cc->flags&CCF_EXE_BLK) && !(cc->flags&CCF_HAS_MISC_DATA)) {
-        if (!CallHolyC0Checked(machine,&result)) {
-          Free(machine);
-          RethrowHolyC();
-        }
-      } else
-        result=CallHolyC0(machine);
+      result=CallHolyC0(machine);
       ExeCmdLineAnswer(task,*cc,result,type,start);
     }
     if (!(cc->flags & CCF_HAS_MISC_DATA))
@@ -203,7 +202,7 @@ CExeResult ExeCmdLineChecked(CCmpCtrl &cc)
   auto &task=*CurrentTask();
   QueIns(cc,*task.last_cc);
   CExeResult result{};
-  result.okay=ExeCmdLineRun(cc,result.value,&result.exception,true);
+  result.okay=ExeCmdLineRun(cc,result.value,&result.exception,CExeInput::Text);
   result.threw=!result.okay;
   result.parse_error=cc.error_cnt!=0;
   QueRem(cc);
@@ -214,8 +213,6 @@ CExeResult ExeCmdLineChecked(CCmpCtrl &cc)
 CExeResult ExePrintText(const char *src)
 {
   auto &task=*CurrentTask();
-  if (!CmpAsmHashLoad(task.hash_table))
-    return {};
   auto *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
   if (!cc)
     return {};
@@ -229,8 +226,6 @@ CExeResult ExePrintText(const char *src)
 void UserTaskCont()
 {
   auto *task = CurrentTask();
-  if (!CmpAsmHashLoad(task->hash_table))
-    return;
   for (;;) {
     auto *cc=CmpCtrlNew(nullptr,CCF_CMD_LINE|CCF_PMT|CCF_QUESTION_HELP,nullptr);
     if (!cc)

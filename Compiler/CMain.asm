@@ -6,6 +6,7 @@ GLOBAL CmpHC,ExePutSHC,ExeFileHC,StreamExePrintHC
 GLOBAL ExePutSBodyHC
 EXTERN ExePutSBodyCpp
 EXTERN CmpCpp,ExePutSCpp,ExeFileCpp,StreamExePrintCpp
+EXTERN StrPrintJoinHC
 GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
 GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
@@ -24,14 +25,14 @@ HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,3
 HOLYC_CPP CmpHC,CmpCpp,4
 HOLYC_CPP ExePutSHC,ExePutSCpp,4
 HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
-HOLYC_PRINT ExePrintHC,ExePrintCpp,1
+HOLYC_PRINT ExePrintHC,ExePrintCpp,1,HC_JOIN
 HOLYC_CPP ExeFileHC,ExeFileCpp,2
 HOLYC_PRINT RunFileHC,RunFileCpp,2
 HOLYC_CPP ExePutS2HC,ExePutS2Cpp,3
-HOLYC_PRINT ExePrint2HC,ExePrint2Cpp,1
+HOLYC_PRINT ExePrint2HC,ExePrint2Cpp,1,HC_JOIN
 HOLYC_CPP ExeFile2HC,ExeFile2Cpp,2
 HOLYC_PRINT RunFile2HC,RunFile2Cpp,2
-HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,1
+HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,HC_JOIN
 HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2
 HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
 HOLYC_CPP CInitBootHC,CInitBootCpp,0

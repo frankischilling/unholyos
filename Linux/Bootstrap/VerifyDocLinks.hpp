@@ -869,8 +869,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,116",
                            "PanicCpp\tKernel/KDbg.asm,119",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "TMP_BUF_LEN\tKernel/StrPrint.UCPP,291",
-                           "SLOP\tKernel/StrPrint.UCPP,291",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
                            "HDR_NUM\tAdam/AHash.UCPP,323",
@@ -965,6 +963,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   sprite_list("ST_SPRITE_BITMAP_MENU","SpriteBitMap");
   sprite_list("ST_SPRITE_ELEM_TYPES","GrInitA");
   sprite_list("ST_SPRITE_ELEM_CODES","GrInitA");
+  const auto print=destination("TMP_BUF_LEN");
+  Require(print.starts_with("Kernel/StrPrint.UCPP,") && print==destination("SLOP"),
+          "Wrong print buffer constant destinations");
+  check(print,"constexpr size_t TMP_BUF_LEN=256,SLOP=8,TMP_NUM_LEN=TMP_BUF_LEN-SLOP;");
   const auto jobs=destination("JOB_DONE");
   Require(jobs.starts_with("Kernel/Job.UCPP,") &&
           jobs==destination("JOB_CONT") && jobs==destination("JOB_EXIT"),

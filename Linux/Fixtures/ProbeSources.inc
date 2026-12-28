@@ -19,7 +19,7 @@ PROBE_SOURCE(bad_labels,"I64 Invalid(I64 n){if(n) goto missing1;unused1: n++;unu
 PROBE_SOURCE(bad_try,"try { 1; }")
 PROBE_SOURCE(stream_invalid,"#exe { 1 + ; };")
 PROBE_SOURCE(stream_throw,"#exe { StreamPrint(stream_bad_fmt); };")
-PROBE_SOURCE(stream_nested,"ExePutS(stream_bad_source);")
+PROBE_SOURCE(stream_nested,"#exe { #exe { StreamPrint(stream_bad_fmt); }; };")
 PROBE_SOURCE(stream_recovery,"StreamOuter(3)+stream_result;")
 PROBE_SOURCE(fill,"U16 probe_filled[2]; probe_filled[0]+probe_filled[1];")
 PROBE_SOURCE(pointer_narrow,"PtrNarrow(255);")

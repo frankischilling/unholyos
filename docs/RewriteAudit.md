@@ -1103,6 +1103,17 @@ after each failed reload and restores the original dictionary.
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) checks 42
+  executions of `#exe` in fresh tasks. An uncaught tag leaves the
+  interrupted compiler on the queue, even during the first `Lex` call.
+  `ExePutS` unlinks it on `Break` and `Compiler`. `ExePutS2` leaves it
+  queued for both tags. The checks include the bytes still allocated
+  after the exception handlers return.
+  The VMware run also checks every caller printed by `AdamLog` when
+  `StreamPrint` throws. [PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC)
+  checks all 88 combinations of eleven print entries and eight formats
+  with missing arguments. Each returned address must lie past the
+  start of the expected function.
 - [StreamContextProbe.HC](../Linux/Fixtures/StreamContextProbe.HC) checks
   `StreamDir` in Terry A. Davis's `Compiler/CMisc.HC`. Inside a macro,
   `__DIR__` and `__FILE__` use the same active lexer file. The compiler
@@ -1291,6 +1302,11 @@ after each failed reload and restores the original dictionary.
   `make test-doc-tree` runs the source and compiled module.
   `TestBoot --doc-tree-reference` runs the source on TempleOS. The
   expected result is `Tree file errors FFFFFFFF DONE`.
+  [DocExecContext.HC](../Linux/Fixtures/DocExecContext.HC) checks which
+  compiler and document survive each exception before and after the last
+  statement. [TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) checks the
+  class records inherited by children and command evaluation without
+  kernel declarations. Both run on the VMware document image too.
   `Linux/TestFileManager.hpp` checks copying a selected file into
   another directory with Shift+Insert.
   `Linux/TestGuestPrograms.hpp` checks the sprite editor's Insert Clip
