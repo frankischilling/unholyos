@@ -73,9 +73,10 @@ extern "C" void MenuDelCpp(CMenu *m);
 
 extern "C" void MenuNewHC(),MenuNewSubHC(),MenuFileHC();
 
-static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw,
-                      const CCmpCaller &caller)
+static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,
+                      const CCmpCaller &caller,bool *caught=nullptr)
 {
+  bool threw=false;
   auto *fs=CurrentTask();
   if (!task)
     task=fs;
@@ -95,6 +96,9 @@ static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw,
   CmpCtrlDelCpp(cc);
   if (threw) {
     MenuDelCpp(m);
+    if (!caught)
+      RethrowHolyC();
+    *caught=true; // MenuFile frees the include string before it rethrows.
     return nullptr;
   }
   return m;
@@ -112,15 +116,6 @@ extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task)
   RethrowHolyC();
 }
 
-static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,const CCmpCaller &caller)
-{
-  bool threw=false;
-  auto *m=MenuNew(st,flags,task,threw,caller);
-  if (threw)
-    RethrowHolyC();
-  return m;
-}
-
 extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task)
 {
   return MenuNew(st,flags,task,CCmpCaller::Adapter(__builtin_frame_address(0)));
@@ -133,7 +128,7 @@ static CMenu *MenuFile(const char *filename,int64_t flags,CTask *task,const CCmp
   if (!st)
     return nullptr;
   bool threw=false;
-  auto *m=MenuNew(st,flags,task,threw,{MenuNewHC,&caller});
+  auto *m=MenuNew(st,flags,task,{MenuNewHC,&caller},&threw);
   Free(st);
   if (threw)
     RethrowHolyC();
