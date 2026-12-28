@@ -5414,12 +5414,13 @@ and directory change in `Fmt` and retains the native safeguards for
 read-only media and partitions backing mounted images.
 
 Terry A. Davis's `Kernel/BlkDev/DskFmt.HC` chooses RedSea when `Fmt`
-receives a RAM drive, including a request for FAT32. The direct
-`FileSysFAT.HC::FAT32Fmt` entry can write a FAT32 volume there.
-`DrvTypeSet` visits partition tables only on ATA. [Fat32RAM.HC](../Linux/Fixtures/Fat32RAM.HC)
-checks the two calls separately on disposable RAM disks at offsets zero
-and three. It checks the prefix, the end of the quick-format region,
-both FAT copies, FSInfo, a chain that crosses a FAT sector and a remount.
+receives a FAT32 request for a RAM disk or a file-backed image.
+`FileSysFAT.HC::FAT32Fmt` can write a FAT32 volume to either device
+directly. `DrvTypeSet` visits partition tables only on ATA.
+[Fat32RAM.HC](../Linux/Fixtures/Fat32RAM.HC) checks the two calls
+separately on disposable RAM disks at offsets zero and three. It checks
+the prefix, the end of the quick-format region, both FAT copies, FSInfo,
+a chain that crosses a FAT sector and a remount.
 
 On write protection, `RedSeaAllocClus` and `FAT32AllocClus` leave the
 attempted changes in the selected sector. RedSea still has the run in
@@ -5714,10 +5715,10 @@ end marker in place.
 whole clusters against records from `FAT32DirFill` and checks that the
 two case variants remain individually accessible.
 
-Nonempty directory deletion is refused to avoid orphaning children.
-Allocation and replacement attempt cleanup after write failures. Full
-filesystem exception parity and Unicode support remain open. FAT32
-mutations require an explicitly writable ATA device.
+`FAT32FilesDel` releases the chain of each matching entry. With
+`del_dir` set it can remove a directory. `DelTree` visits its children
+first. Recovery from failed writes is best effort. FAT32 writes support
+RAM disks, writable images and writable ATA partitions.
 
 An explicit `BlkDevAdd` call with `whole_drv` creates the initial raw
 drive record that `DskPrt.HC` expects. It probes ATA sector zero and
@@ -6005,35 +6006,43 @@ ends the search so a cyclic image cannot hang the guest. For an invalid
 type the C++ routine returns a private negative status. The assembly
 entry raises `Drv` with the original HolyC frame still on the stack.
 
-The HolyC `BlkWriteZero` entry follows `Kernel/BlkDev/DskBlk.HC`. It
-uses a 2,048-block zero buffer, writes through `BlkWrite`, and yields
-after each chunk. Larger writes to devices other than RAM disks show
-the `Zeroing` progress message. On a drive or write-protection error,
-the native entry frees the buffer and clears its progress before
-raising the exception. Write protection takes precedence over an invalid
-block range, as in `BlkWrite`. `DiskCacheProbe.HC` checks zero and negative
-counts, a write that spans two chunks, write protection, and the blocks
-on either side.
+The HolyC `BlkWriteZero` entry and both formatters follow
+`Kernel/BlkDev/DskBlk.HC`. They write up to 2,048 sectors per call to
+`BlkWrite` and yield after every batch, including the last. Larger
+requests on devices other than RAM disks set the first progress bar to
+`Zeroing`. A block exception leaves the last completed count visible.
+The native entry still frees its temporary buffer. Write protection
+takes precedence over an invalid block range. `DiskCacheProbe.HC` checks
+zero and negative counts, two batches, protection and the adjacent blocks.
 
-`FileSysRedSea.UCPP::RedSeaFormatDrive` follows `RedSeaFmt` for ATA
-partitions and shares the formatter used by RAM and file-backed volumes.
-The partition entry uses FAT32 type `0x0B`, matching `RedSeaFmt`'s call
-to `DrvTypeSet`. The volume record carries RedSea signature `0x88`.
-When formatting a mounted FAT32 volume, both formatters use the partition
-entry's sector count, matching the size retained by `FAT32Init` in TempleOS.
-Quick format replaces the boot record, bitmap, and root directory. Full
-format clears the entire volume before writing those records. The native
-formatter validates the partition chain before writing and updates its
-partition entry after writing the volume. During an ATA format, the
-in-memory filesystem type stays unknown until the new volume initializes.
-An I/O error can leave partial on-disk changes.
+`Fmt` selects the drive with output suppressed before the first write.
+The formatter holds the drive lock and sets the filesystem type before
+zeroing. After the formatter returns, `Fmt` invalidates the drive cache
+and selects the drive again. Both ATA formatters validate the partition
+chain and mark the matching entry active with FAT32 type `0x0B` before
+writing the volume. This includes `FileSysRedSea.HC::RedSeaFmt`. Its boot
+record carries RedSea signature `0x88`. On a mounted FAT32 partition, both
+formatters use the partition entry's sector count. An I/O failure can
+leave the disk partly formatted.
+
+`RedSeaFmt` writes a provisional boot record with root zero, initializes
+the volume, reserves the first bit and allocates the root extent. It then
+rewrites the boot record and writes the root in a single transfer.
+`FAT32Fmt` writes the initial FSInfo and boot sectors, initializes the
+volume, then allocates clusters 1 and 2. Each allocation flushes both FAT
+copies and the allocation hint. Both formatters reload the final volume.
+The initial RAM and image mount builds the drive before publishing it.
+Its reads and writes use the permanent slot for cache entries.
 
 `make test-redsea-format` checks a quick format of a primary FAT32
 volume smaller than its partition and a full format of a logical
 partition. It checks the raw records and bytes outside each volume,
-reboots both disks, and
-converts the primary RedSea volume back to FAT32. The full-format
-progress display and remaining error behavior still need coverage.
+reboots both disks and converts the primary RedSea volume back to FAT32.
+[FormatProgress.HC](../Linux/Fixtures/FormatProgress.HC) checks the same
+entry points on a RAM disk and a 4,097-sector image. A second task reads
+the progress counters, filesystem type, ownership and file position at
+the yields. The test also interrupts a write after 2,048 sectors,
+compares the bytes of a protected image and checks both locks on return.
 
 ## File streams
 
@@ -8310,9 +8319,9 @@ preserve the chain. Allocation uses the per-drive FAT sector cache
 and RedSea free-extent queue described below.
 Low-level freeing still relies on caller ownership outside the checked
 root, parent and directory entries. Rollback is best effort on hardware
-write failures, and full reference locking, break handling and exception
-semantics remain pending. RedSea mutation supports RAM drives and writable
-file-backed images; FAT32 mutation supports explicitly writable ATA devices.
+write failures. RedSea and FAT32 support writes to RAM drives, writable
+file-backed images and writable ATA partitions. The backing device and
+each intermediate file must pass the same extent and ownership checks.
 
 ## Block cache and drive ownership
 
@@ -8775,15 +8784,16 @@ remove its new extent or restore the saved file; restoration requires enough
 memory and working storage. Persistent hardware I/O errors have no guaranteed
 transactional rollback.
 
-`Adam/Opt/Boot/DskISORedSea.UCPP` now follows the mounted writable-image
-workflow: calculate the tree's extent, mount the image, call `CopyTree`,
-refresh its descriptors, patch stage-one boot data in place, and detach it.
-The native `RedSeaISO9660` ABI also updates descriptors on supported
-writable media. The builder retains padding for the shifted stage-two
-read. Root relocation outside the builder and explicit formatting does not
-yet update the ISO descriptor. General nonlocal exception recovery during
-copying, direct RAM mutation, arbitrary open streams, SMP, and failure to
-release or externally forced replacement of optical media remain limitations.
+`Adam/Opt/Boot/DskISORedSea.UCPP` calculates the tree's extent, mounts
+the image, calls `CopyTree`, refreshes the descriptors, patches stage-one
+boot data in place and detaches the image. The builder retains padding
+for the shifted stage-two read. Terry A. Davis's `RedSeaISO9660` opens
+a separate output file. The native writer preserves the mounted stream's
+block position under the device lock. Creating a writable image writes
+its descriptors. Reformatting the mounted volume leaves the prefix alone.
+Call `RedSeaISO9660` to refresh the descriptors after moving the root.
+Interrupted copies and forced replacement of optical media can still
+leave partial images.
 
 ## Initial optimizer passes
 

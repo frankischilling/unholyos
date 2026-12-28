@@ -184,7 +184,13 @@ bool RedSeaISO9660Write(CDrv &dv)
   if (!prefix) return false;
   RedSeaISO9660(prefix,(uint64_t(dv.bd->max_blk)+1)*BLK_SIZE/DVD_BLK_SIZE,
                 dv.root_clus);
+  // RedSeaISO9660 opens a second CFile for the prefix. Keep the mounted
+  // stream's position while writing through its checked extent.
+  CDiskLock lock(*dv.bd);
+  auto *file=dv.bd->type==BDT_ISO_FILE_WRITE?dv.bd->file_dsk:nullptr;
+  const auto pos=file?file->fblk_num:0;
   bool res=BlkDevWriteBytes(*dv.bd,prefix,0,ISO_DRV_OFFSET*BLK_SIZE);
+  if (file) file->fblk_num=pos;
   Free(prefix);
   return res;
 }

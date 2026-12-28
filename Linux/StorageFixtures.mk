@@ -35,7 +35,7 @@ STORAGE_LIFECYCLE_TEST_ISO := $(BUILD)/storage-lifecycle-test.iso
 
 FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
 	FileBackedRedSeaProbe.HC FileBackedRedSeaWriteProbe.HC ImageMountErrors.HC \
-	FileBackedRedSeaNativeProbe.HC)
+	FormatProgress.HC FileBackedRedSeaNativeProbe.HC)
 FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
 
 NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
