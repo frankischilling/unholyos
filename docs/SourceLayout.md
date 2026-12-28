@@ -2201,14 +2201,25 @@ loop passes its HolyC frame to both assembly calls. The latter uses
 `CCmpCtrl` directly from the stack. `Kernel/FunSeg.UCPP` identifies both
 return addresses and the C++ body as `ExeCmdLine`.
 
-`HOLYC_COMMAND` gives the lexer a `CExeFrame` with the saved frame pointer
-and a call site inside the invoking routine. Once the first token is
-ready, that routine calls `ExeCmdLine` with one HolyC argument. The
-formatting and file entries in `Compiler/CMain.asm` keep their own
+`HOLYC_COMMAND` gives each command and parser a `CExeFrame` with the
+saved frame pointer and a call site inside the invoking routine. The
+callee takes the compiler control first and pops its own arguments.
+The formatting and file entries in `Compiler/CMain.asm` keep their own
 arguments live across nested calls, including the variable arguments for
 `RunFile`. [CommandFrames.HC](../Linux/Fixtures/CommandFrames.HC)
 compares raw stack slots, `Caller` and the eight exception addresses for
 text, files, formatted input, documents and `StreamExePrint`.
+
+In [Compiler/Lex.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/Lex.HC#L1031-L1035),
+`#exe` calls `PrsStreamBlk` while the lexer is still reading a token.
+After a semicolon, that lexer belongs to `PrsStmt`. Inside a loop the
+stack also holds the break label, the enclosing statement and the loop
+parser. [StreamCallers.HC](../Linux/Fixtures/StreamCallers.HC) reads the
+saved frames in 22 cases. It checks compiler pointers, statement flags,
+try depth and break labels, then throws and compares the eight exception
+locations with the live callers. A direct call to `Lex` can use a
+compiler outside the task queue.
+
 `AssemblerCallerProbe.HC` checks the fourth caller in an unused external
 warning while the guest processes a command.
 

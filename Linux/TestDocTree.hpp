@@ -18,6 +18,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Doc execution 7FFFF DONE\n",{},true},
     {"command-frames","/CommandFrames.HC","","Command frames "," DONE",
      "Command frames 1FFF DONE\n",{},true},
+    {"stream-callers","/StreamCallers.HC","","Stream callers "," DONE",
+     "Stream callers 7FFFFF DONE\n",{},true},
     {"stream-context","/StreamFrames.HC","","Stream context "," DONE",
      "Stream context 3FFFFFFFFFF DONE\n",{},true},
     {"print-frames","/PrintFrames.HC","","Print frames "," DONE",

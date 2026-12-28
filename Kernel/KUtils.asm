@@ -1127,7 +1127,6 @@ HOLYC_CPP DocTreeFFindHC,DocTreeFFindCpp,2
 HOLYC_CPP DocTreeMakeHC,DocTreeMakeCpp,2
 HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
 HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
-EXTERN ExeCmdLineHC
 HOLYC_COMMAND ExeDocHC,ExeDocCpp,2
 HOLYC_CPP DocTreeExeHC,DocTreeExeCpp,2
 HOLYC_CPP DocTreeFExeHC,DocTreeFExeCpp,2

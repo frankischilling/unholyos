@@ -14,11 +14,11 @@ EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
 GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
-EXTERN ExeCmdLineHC,ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
+EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp
 
-HOLYC_CPP LexStmt2BinHC,LexStmt2BinCpp,3
+HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3
 HOLYC_CPP CmpJoinHC,CmpJoinCpp,4
 HOLYC_CPP CmpBufHC,CmpBufCpp,5
 HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,3

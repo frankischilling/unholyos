@@ -1065,6 +1065,24 @@ struct CCharacterGraphicsTest
     }, "The terminal did not return after its Compiler exception");
   }
 
+  // Kernel/KExcept.HC saves eight addresses and prints six %P links.
+  static void CheckCompilerCallers(std::string_view doc,const std::array<const char *,6> &names,
+                                   std::string_view next_command) {
+    auto pos=doc.find("Except:Compiler:");
+    Check(pos!=doc.npos,"Missing compiler exception");
+    const auto end=doc.find('\n',pos);
+    Check(end!=doc.npos,"Unterminated compiler exception");
+    for (const auto *name:names) {
+      pos=doc.find("$LK,\"",pos);
+      if (pos>=end || !doc.substr(pos+5).starts_with(std::string(name)+"+0x"))
+        throw std::runtime_error("Wrong caller link in the compiler exception for "+std::string(name));
+      pos=doc.find("\",A=\"AD:0x",pos);
+      Check(pos<end,"Missing address in the compiler exception");
+    }
+    Check(doc.find("$LK,\"",pos)>=end,"Extra caller link in the compiler exception");
+    Check(doc.find(next_command,end)!=doc.npos,"Missing prompt after the compiler exception");
+  }
+
   void CheckPromptCompiler() {
     cmd("CCmpCtrl *before_prompt=Fs->last_cc;");
     cmd("NoSuchParserName; // undefined statement");
@@ -1074,16 +1092,8 @@ struct CCharacterGraphicsTest
     const auto doc=save_diagnostic("compiler-prompt.bin");
     Check(doc.find(R"(Undefined identifier at ";")")!=doc.npos,
           "Missing undefined identifier diagnostic or lookahead token");
-    auto pos=doc.find("Except:Compiler:");
-    Check(pos!=doc.npos,"Missing compiler exception");
-    const auto end=doc.find('\n',pos);
-    for (auto name:{"&LexExcept","PrsStmt","&LexStmt2Bin","&ExeCmdLine",
-                    "&UserTaskCont","&UserCmdLine"}) {
-      pos=doc.find(std::string("$LK,\"")+name+"+0x",pos);
-      pos=doc.find("\",A=\"AD:0x",pos);
-      if (pos>=end)
-        throw std::runtime_error("Wrong caller link in the prompt exception for "+std::string(name));
-    }
+    CheckCompilerCallers(doc,{"&LexExcept","PrsStmt","&LexStmt2Bin","&ExeCmdLine",
+                              "&UserTaskCont","&UserCmdLine"},"A:/>$PT$\"Queue %d");
   }
 
   std::string save_diagnostic(const char *filename, bool clear = false,
