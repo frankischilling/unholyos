@@ -119,7 +119,7 @@ static_assert(sizeof(CExeContext)==24 && offsetof(CExeContext,saved_title)==16);
 struct CExeFrame
 {
   const uintptr_t *rbp;
-  uint64_t (*execute)(CCmpCtrl *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
+  uint64_t (*execute)(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
 
   template<class... T>
   uint64_t Call(CCmpCtrl &cc,void (*entry)(),T... values) const

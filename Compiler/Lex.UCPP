@@ -1262,11 +1262,13 @@ static bool LexHelpFile(CCmpCtrl &cc)
 
 extern "C" void PrsStreamBlkHC();
 
-static bool LexCondition(CCmpState &state,uint64_t &value,const CCmpCaller *caller)
+static bool LexCondition(CCmpState &state,uint64_t &value,const CCmpCaller *caller,
+                         CExeFrame frame)
 {
   if (!state.linked_parser)
     return LexExpression(state,value);
-  value=LexExpressionLinked(state.cc,{LexExpressionHC,caller});
+  value=frame.execute ? frame.Call(state.cc,LexExpressionHC) :
+                       LexExpressionLinked(state.cc,{LexExpressionHC,caller});
   return true;
 }
 
@@ -1328,7 +1330,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
       cc.flags |= CCF_IN_IF;
       token = Lex(state);
       uint64_t condition = 0;
-      bool parsed = token > TK_EOF && LexCondition(state,condition,caller);
+      bool parsed = token > TK_EOF && LexCondition(state,condition,caller,frame);
       cc.flags &= ~CCF_IN_IF;
       if (!parsed)
         return cc.token = token == TK_EOF ? TK_EOF : TK_ERROR;
@@ -1353,7 +1355,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
       if (Lex(state) <= TK_EOF)
         return cc.token;
       uint64_t condition;
-      if (!LexCondition(state,condition,caller))
+      if (!LexCondition(state,condition,caller,frame))
         return cc.token = TK_ERROR;
       if (!condition) {
         if (caller)

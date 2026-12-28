@@ -4,11 +4,11 @@ SECTION .text
 
 GLOBAL PrsClassHC
 EXTERN PrsClassCpp
-HOLYC_CPP PrsClassHC,PrsClassCpp,4
+HOLYC_COMMAND PrsClassHC,PrsClassCpp,4
 
 GLOBAL PrsFunJoinHC
 EXTERN PrsFunJoinCpp
-HOLYC_CPP PrsFunJoinHC,PrsFunJoinCpp,4
+HOLYC_COMMAND PrsFunJoinHC,PrsFunJoinCpp,4
 
 GLOBAL PrsFunHC
 EXTERN PrsFunCpp

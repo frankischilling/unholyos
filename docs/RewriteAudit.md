@@ -79,6 +79,10 @@ arguments, callers and return values of those commands.
 [StreamCallers.HC](../Linux/Fixtures/StreamCallers.HC) follows the
 active statements, functions and control structures when a `#exe`
 block runs during parsing.
+[InitCallers.HC](../Linux/Fixtures/InitCallers.HC) checks 38 paths
+through declarations and expressions. It compares stack arguments,
+return addresses and saved exception locations while the compiler
+evaluates a value or reads a token from a stream block.
 
 For 83 Adam functions, the original HolyC and the translated C++ use
 the same name. The assembly entry calls the C++ function directly.

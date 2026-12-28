@@ -643,7 +643,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       continue;
     // The compiler passes the HolyC caller chain to the translated body.
     // Leave the C++ and assembly entry points under their exact names.
-    if (!rank && row.find("const CCmpCaller &")!=row.npos)
+    if (!rank && (row.find("const CCmpCaller &")!=row.npos ||
+                  row.find("const CStmtCaller &")!=row.npos))
       rank=2;
     if (line==start)
       parameters=0;
