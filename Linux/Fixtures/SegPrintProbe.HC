@@ -84,6 +84,15 @@ U0 SegPrintProbe()
   if (!StrCmp(buf,"&SegBody")) bits|=4096;
   StrPrint(buf,"%-12t,p",pc);
   if (!StrCmp(buf,"&SegBody    ")) bits|=8192;
+  // A short name skips padding inside StrPrintFunSeg. OutStr applies it once.
+  (*format)(buf,pc+2,12,PRTF_COMMA);
+  if (!StrCmp(buf,"&SegBody")) bits|=16384;
+  (*format)(buf,pc+2,12,PRTF_COMMA|PRTF_TRUNCATE);
+  if (!StrCmp(buf,"    &SegBody")) bits|=32768;
+  (*format)(buf,pc+2,5,PRTF_COMMA|PRTF_TRUNCATE|PRTF_LEFT_JUSTIFY);
+  if (!StrCmp(buf,"&SegB")) bits|=65536;
+  (*format)(buf,idle,0,PRTF_COMMA);
+  if (!StrCmp(buf,"SYS_IDLE_PT")) bits|=131072;
   Fs->hash_table=old;
   Raw(raw);
   SingleUser(single);

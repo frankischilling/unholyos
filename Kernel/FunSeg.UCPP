@@ -46,22 +46,25 @@ struct CFunSegMatch
   uint8_t has_lower=0;
   const CNativeBodyMatch *body=nullptr;
 
-  [[gnu::always_inline]] void Check(const CHash *entry,uintptr_t base)
+  [[gnu::always_inline]] bool Check(const CHash *entry,uintptr_t base)
   {
     // HashFunSegFind takes a U64 bound, which may include wrapped offsets.
     if (addr-base<=offset) [[unlikely]]
-      Select(entry,base);
+      return Select(entry,base);
+    return false;
   }
 
-  void Select(const CHash *entry,uintptr_t base)
+  bool Select(const CHash *entry,uintptr_t base)
   {
     const uint64_t delta=addr-base;
     if (delta==offset && has_lower &&
         ((entry->type&HTT_EXPORT_SYS_SYM) || !symbol || !(symbol->type&HTT_EXPORT_SYS_SYM)))
-      return;
+      return false;
     has_lower=HasLowerCpp(entry->str);
     offset=delta;
     symbol=entry;
+    // Only a function with lowercase letters wins every tie at offset zero.
+    return !delta && has_lower && !(entry->type&HTT_EXPORT_SYS_SYM);
   }
 };
 
@@ -73,7 +76,7 @@ struct CFunSegMatch
 }
 
 template<bool native,size_t N>
-static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
+static bool HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
 {
   // Keep the bucket and chain order even for equal addresses.
   for (int64_t i=0;i<=table.mask;i++) {
@@ -94,7 +97,8 @@ static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
           if (FunSourceRange(fun,first,end)) {
             for (size_t j=0;j<N;j++) {
               auto &m=matches[j];
-              m.Check(entry,first<=m.addr && m.addr<end?first:base);
+              if (m.Check(entry,first<=m.addr && m.addr<end?first:base) && N==1)
+                return true;
             }
             continue;
           }
@@ -105,9 +109,11 @@ static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
         continue;
       if (base)
         for (size_t j=0;j<N;j++)
-          matches[j].Check(entry,base);
+          if (matches[j].Check(entry,base) && N==1)
+            return true;
     }
   }
+  return false;
 }
 
 static void HashFunSegFind(const CHashTable &h,uintptr_t addr,uint8_t &has_lower,
@@ -137,10 +143,9 @@ static void FunSegScan(CFunSegMatch (&matches)[N])
       bodies=true;
   auto find_in_task = [&](const CTask &task) {
     for (auto *table=task.hash_table;table;table=table->next)
-      if (bodies)
-        HashFunSegScan<true>(*table,matches);
-      else
-        HashFunSegScan<false>(*table,matches);
+      if (bodies?HashFunSegScan<true>(*table,matches):HashFunSegScan<false>(*table,matches))
+        return true;
+    return false;
   };
   if (IsDbgModeCpp()) {
     if (cpu_structs)
@@ -148,7 +153,8 @@ static void FunSegScan(CFunSegMatch (&matches)[N])
         auto *first = cpu_structs[i].seth_task;
         for (auto *task = first;
              ChkPtrRange(task, sizeof(*task)) && TaskValidateCpp(task);) {
-          find_in_task(*task);
+          if (find_in_task(*task))
+            return;
           task = task->next_task;
           if (task == first)
             break;
@@ -245,12 +251,14 @@ static const char *FunSegCacheFind(uintptr_t addr,uint64_t &offset)
     offset=0;
     return "SYS_IDLE_PT";
   }
-  if (!dbg.fun_seg_cache)
+  const auto *cache=dbg.fun_seg_cache;
+  if (!cache)
     return nullptr;
   // FunSeg.HC tests for a timestamp more than eight seconds ahead.
+  // The HolyC comparison also accepts unordered x87 operands.
   const auto timeout=F64AddBits(tSCpp(),__builtin_bit_cast(uint64_t,8.0));
   for (unsigned i=0;i<FUN_SEG_CACHE_SIZE;i++) {
-    const auto &entry=dbg.fun_seg_cache[i];
+    const auto &entry=cache[i];
     if (entry.base<=addr && addr<entry.limit &&
         F64CompareBits(entry.time_stamp,timeout)>0) {
       offset=addr-entry.base;
@@ -309,8 +317,13 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
   }
   if (!str) {
     const uint64_t args[]{uint64_t(field_len),addr};
-    if (short_name)
-      return StrPrintBuf(buf,size,".",0,nullptr);
+    if (short_name) {
+      if (!buf || size<2)
+        return StrPrintBuf(buf,size,".",0,nullptr);
+      buf[0]='.';
+      buf[1]=0;
+      return buf;
+    }
     return StrPrintBuf(buf,size,field_len?"%*tX":"%X",1+bool(field_len),args+!field_len);
   }
 
@@ -327,6 +340,11 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
   if ((flags&PRTF_LEFT_JUSTIFY) && field_len>0 &&
       StrLen(str)<uint64_t(field_len))
     field_len=0;
+  if (short_name && !field_len && buf && (size==SIZE_MAX || StrLen(str)<size)) {
+    StrCpyCpp(buf,str);
+    Free(fun_name);
+    return buf;
+  }
   const uint64_t args[]{uint64_t(field_len),reinterpret_cast<uintptr_t>(str),
                         offset>0xFFFF?0xFFFF:offset};
   const char *fmt=short_name?(field_len?"%*ts":"%s")
@@ -352,49 +370,52 @@ extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int
   StrPrintFunSegBuf(buf,SIZE_MAX,addr,field_len,flags);
 }
 
+extern "C" int64_t SrcLineEstimate(int64_t delta,int64_t lines,int64_t span);
+
+static bool BeforeLineLimit(uintptr_t addr,uintptr_t base,int64_t count)
+{
+  // HolyC wraps the sum in a register, then compares signed addresses.
+  return int64_t(addr)<int64_t(base+uint64_t(count));
+}
+
 static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,
                            int64_t count)
 {
   if (dbg_info.max_line < dbg_info.min_line)
     return -1;
-  uint64_t entries = uint64_t(dbg_info.max_line) - dbg_info.min_line + 1;
+  int64_t entries=int64_t(dbg_info.max_line)-dbg_info.min_line+1;
   const auto *body = reinterpret_cast<const uint32_t *>(&dbg_info) + 2;
-  uint64_t first = 0, last = entries - 1;
+  int64_t first=0,last=entries-1;
   while (first < entries && !body[first])
     first++;
   if (first == entries)
     return -1;
   while (last > first && !body[last])
     last--;
-  uint64_t line = first;
-  if (addr >= body[last]) {
-    line = last;
-  } else if (addr >= body[first] && body[last] >= body[first]) {
-    line = (addr - body[first]) * (last - first + 1) /
-           (uint64_t(body[last]) - body[first] + 1);
-    if (line < first)
-      line = first;
-    if (line > last)
-      line = last;
-  }
+  // The first and last source lines need not be in address order.
+  int64_t line=SrcLineEstimate(addr-body[first],last-first+1,
+                               int64_t(body[last])-body[first]+1);
+  if (line<first)
+    line=first;
+  if (line>last)
+    line=last;
   while (line > first && (!body[line] || body[line] >= addr))
     line--;
   while (line < last && (!body[line] || body[line] < addr))
     line++;
   // FunSeg.HC applies cnt to the selected line, which can be ahead of addr.
-  return addr < uint64_t(body[line]) + uint64_t(count)
-             ? dbg_info.min_line + line
-             : -1;
+  return BeforeLineLimit(addr,body[line],count)?dbg_info.min_line+line:-1;
 }
 
 static bool HasMappedSource(const CDbgInfo &info, uintptr_t addr, int64_t count)
 {
-  if (info.max_line < info.min_line || count <= 0)
+  if (info.max_line<info.min_line)
     return false;
   uint64_t lines = uint64_t(info.max_line) - info.min_line + 1;
   const auto *body = reinterpret_cast<const uint32_t *>(&info) + 2;
   for (uint64_t i = 0; i < lines; i++) {
-    if (!body[i] || addr < body[i] || addr - body[i] >= uint64_t(count))
+    // SrcFileName uses a chained comparison with an unsigned upper bound.
+    if (!body[i] || addr<body[i] || addr>=body[i]+uint64_t(count))
       continue;
     uint64_t next = i + 1;
     while (next <= lines && !body[next])
@@ -420,14 +441,13 @@ static const CNativeSourceRows *ExportSourceRows(const CHashSrcSym &sym,
 
 static const CNativeSourceRow *ExportSourceRow(const CNativeSourceRows &map,
                                               const CHashSrcSym &sym,
-                                              uintptr_t addr,int64_t count)
+                                              uintptr_t addr)
 {
   const auto &info=*static_cast<const CDbgInfo *>(sym.dbg_info);
   const auto *body=reinterpret_cast<const uint32_t *>(&info)+2;
   // MapFileLoad leaves the first offset at zero for a module's entry point.
   const auto start=HashValCpp(&sym.hash);
-  if (count<=0 || addr<start ||
-      addr>=body[uint64_t(info.max_line)-info.min_line+1])
+  if (addr<start || addr>=body[uint64_t(info.max_line)-info.min_line+1])
     return nullptr;
   return NativeSourceRowAt(map,addr-start);
 }
@@ -540,6 +560,19 @@ static char *SourceString(const char *src,CTask *mem_task=nullptr)
   return copy;
 }
 
+// Native source rows map every instruction in the range. Apply the two
+// count tests at the instruction address, even if only the file qualifies.
+static void NativeLocation(const CNativeSourceRows &map,const CNativeSourceRow *row,
+                           uintptr_t addr,int64_t count,int64_t *line,char **file,CTask *mem_task)
+{
+  if (!row)
+    return;
+  if (line && BeforeLineLimit(addr,addr,count))
+    *line=row->line;
+  if (file && addr<addr+uint64_t(count))
+    *file=ExportSourceFile(map,*row,mem_task);
+}
+
 // Resolve both halves of an editor link during one walk of the task tables.
 // A line query can succeed beyond the byte range accepted for a filename.
 static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
@@ -547,13 +580,8 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
 {
   CNativeBodyMatch body;
   if (const auto *native=NativeMatch(addr,body,match)) {
-    if (count>0)
-      if (const auto *row=NativeSourceRowAt(*native->rows,native->offset)) {
-        if (line)
-          *line=row->line;
-        if (file)
-          *file=ExportSourceFile(*native->rows,*row,mem_task);
-      }
+    NativeLocation(*native->rows,NativeSourceRowAt(*native->rows,native->offset),
+                   addr,count,line,file,mem_task);
     return;
   }
   uint64_t offset;
@@ -562,12 +590,7 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
     return;
   if (auto *map=static_cast<const CDbgInfo *>(sym->dbg_info)) {
     if (auto *rows=ExportSourceRows(*sym,*map)) {
-      if (const auto *row=ExportSourceRow(*rows,*sym,addr,count)) {
-        if (line)
-          *line=row->line;
-        if (file)
-          *file=ExportSourceFile(*rows,*row,mem_task);
-      }
+      NativeLocation(*rows,ExportSourceRow(*rows,*sym,addr),addr,count,line,file,mem_task);
       return;
     }
     addr=SourceMapAddress(*sym,addr);

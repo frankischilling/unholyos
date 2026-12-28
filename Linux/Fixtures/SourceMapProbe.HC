@@ -43,6 +43,43 @@ Bool MapProbeLink(U8 *expr,U8 *path,I64 line)
   return okay;
 }
 
+Bool MapProbeReverse(CHashFun *fun)
+{
+  U8 *pc=map_probe_addr,*file,*link;
+  U32 data[11];
+  CDbgInfo *save=fun->dbg_info;
+  I64 i,checks=0;
+
+  data[0]=10;
+  data[1]=17;
+  for (i=0;i<7;i++) data[i+2]=pc+6-i;
+  data[9]=pc;
+  data[10]=pc+32;
+  fun->dbg_info=data;
+  try {
+    // The line may lie ahead of the address even when no filename qualifies.
+    if (SrcLineNum(pc+5)==10 && SrcLineNum(pc+6)==10 &&
+        SrcLineNum(pc+7)==-1) checks|=1;
+    file=SrcFileName(pc+5);
+    if (!file) checks|=2;
+    Free(file);
+    link=SrcEdLink(pc+5,32);
+    if (link && !StrCmp(link,"FL:B:/MapProbeCode.HC,10")) checks|=4;
+    Free(link);
+    if (MapProbeLink("AD:map_probe_addr+5,32","B:/MapProbeCode.HC",10) &&
+        MapProbeLink("AD:map_probe_addr+1,32","B:/MapProbeCode.HC",17))
+      checks|=8;
+    // Last minus first plus one can also be zero.
+    data[9]=pc+5;
+    if (SrcLineNum(pc+5,32)==10 && SrcLineNum(pc+6,32)==10 &&
+        SrcLineNum(pc+7,32)==17) checks|=16;
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  fun->dbg_info=save;
+  return checks==31;
+}
+
 I64 MapProbeSynthetic()
 {
   I64 checks=0;
@@ -80,6 +117,8 @@ I64 MapProbeSynthetic()
       MapProbeLink("AD:map_probe_addr","B:/MapProbeCode.HC",40) &&
       EdLinkCvt("AD:0")==-1)
     checks|=0x10;
+  if (MapProbeReverse(fun))
+    checks|=0x800;
   if (MapProbeRawFile("FL:::/Doc/Start.DD,7",2)) {
     MapFileLoad("B:/MapProbeRaw");
     if (map && map==fun->dbg_info && map->body[0]==map_probe_addr &&

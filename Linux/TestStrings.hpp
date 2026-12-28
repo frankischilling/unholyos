@@ -127,7 +127,7 @@ constexpr std::string_view string_compare_output =
 constexpr std::string_view segment_print_exceptions[]{"OutMem","OutMem"};
 constexpr CTextProbe segment_print_probe{
     "segment-print","/SegPrintProbe.HC","/SegPrintProbe.BIN.Z",
-    "Segment print ","DONE","Segment print 3FFF DONE\n",segment_print_exceptions,true};
+    "Segment print ","DONE","Segment print 3FFFF DONE\n",segment_print_exceptions,true};
 
 constexpr CTextProbe string_probes[]{
     segment_print_probe,
@@ -153,7 +153,7 @@ constexpr CTextProbe string_probes[]{
     {"sort-entries", "/SortEntryProbe.HC", "/SortEntryProbe.BIN.Z",
      "Sort entries ", "DONE", "Sort entries F DONE\n", {}, true},
     {"segment-calls", "/SegEntryProbe.HC", "/SegEntryProbe.BIN.Z",
-     "Segment calls ", "DONE", "Segment calls FF DONE\n", {}, true}};
+     "Segment calls ", "DONE", "Segment calls 3FF DONE\n", {}, true}};
 
 static std::string TextProbeOutput(std::string_view serial,
                                    const CTextProbe &probe, const char *path)
