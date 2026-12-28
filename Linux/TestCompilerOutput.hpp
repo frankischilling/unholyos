@@ -1082,7 +1082,7 @@ constexpr CTextProbe backend_probes[]{
      "JIT code 9011 9445DB69E7815839 C0F3BBB07739FE41 DONE\n"
      "JIT values 90903FD1C5E55503 1 DONE\n",{},true},
     {"lex-numbers","/LexNumbers.HC","","Lex numbers ","DONE",
-     "Lex numbers 2361128BD1424001 1 3F FF DONE\n",{},true},
+     "Lex numbers 2361128BD1424001 1 3F FF FFF DONE\n",{},true},
     {"operand-pairs","/OperandPairProbe.HC","","Pairs ","DONE",
      "Pairs 7F nested 3 7 DONE\n",{},true},
     {"folded-pairs","/FoldedPairProbe.HC","","Folded pairs ","DONE",

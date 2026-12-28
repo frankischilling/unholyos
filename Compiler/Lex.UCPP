@@ -470,7 +470,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
   return cc.last_U16;
 }
 
-int64_t LexGetChar(CCmpCtrl &cc)
+[[gnu::always_inline]] static inline int64_t LexNextChar(CCmpCtrl &cc)
 {
   if (cc.flags&CCF_USE_LAST_U16) {
     cc.flags&=~CCF_USE_LAST_U16;
@@ -484,6 +484,11 @@ int64_t LexGetChar(CCmpCtrl &cc)
     }
   }
   return LexGetCharSlow(cc);
+}
+
+int64_t LexGetChar(CCmpCtrl &cc)
+{
+  return LexNextChar(cc);
 }
 
 static char *LexFirstRem(CCmpCtrl &cc, const uint8_t *marker, int64_t *len)
@@ -527,74 +532,104 @@ static int64_t LexUpper(int64_t ch)
   return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
 }
 
-static bool LexHexDigit(CCmpCtrl &cc,uint64_t &value)
+template<unsigned base>
+[[gnu::always_inline]] static inline bool LexDigit(int64_t ch,uint64_t &value)
 {
-  const auto ch=LexUpper(LexGetChar(cc));
-  if (!LexBit(char_bmp_hex_numeric,ch))
-    return false;
-  value=(value<<4)+(ch<='9'?ch-'0':ch-'A'+10);
+  if constexpr (base==16) {
+    ch=LexUpper(ch);
+    if (!LexBit(char_bmp_hex_numeric,ch))
+      return false;
+    value=(value<<4)+(ch<='9'?ch-'0':ch-'A'+10);
+  } else {
+    if constexpr (base==2) {
+      if (ch!='0' && ch!='1')
+        return false;
+    } else if (!LexBit(char_bmp_dec_numeric,ch))
+      return false;
+    value=value*base+(ch-'0');
+  }
   return true;
 }
 
-static int64_t LexInteger(CCmpCtrl &cc, uint64_t value)
+template<unsigned base>
+static int64_t LexDigits(CCmpCtrl &cc,uint64_t &value,int64_t ch,uint64_t *places=nullptr)
 {
-  cc.cur_i64 = static_cast<int64_t>(value);
-  cc.flags |= CCF_USE_LAST_U16;
-  return LexEnd(cc, TK_I64);
+  while (LexDigit<base>(ch,value)) {
+    if (places)
+      ++*places;
+    // Echo and document callbacks can change the lookahead. Keep
+    // rejected letters in their original case for the next token.
+    const auto *p=cc.cur_buf_ptr;
+    if (p && !(cc.opts&OPTF_ECHO) && !(cc.flags&CCF_USE_LAST_U16)) {
+      const auto *start=p;
+      while ((ch=static_cast<uint8_t>(*p))>=' ' && LexDigit<base>(ch,value))
+        ++p;
+      if (places)
+        *places+=p-start;
+      if (ch>=' ') {
+        cc.cur_buf_ptr=p+1;
+        return cc.last_U16=ch;
+      }
+      if (p!=start) {
+        cc.cur_buf_ptr=p;
+        cc.last_U16=static_cast<uint8_t>(p[-1]);
+      }
+    }
+    ch=LexGetChar(cc);
+  }
+  return ch;
 }
 
-static int64_t LexFloat(CCmpCtrl &cc, uint64_t value, int64_t ch)
+static int64_t LexInteger(CCmpCtrl &cc,uint64_t value)
 {
-  uint64_t places = 0, exponent = 0;
-  for (;LexBit(char_bmp_dec_numeric,ch);ch=LexGetChar(cc)) {
-    value = value * 10 + (ch - '0');
-    ++places;
-  }
-  if (ch == 'e' || ch == 'E') {
-    ch = LexGetChar(cc);
-    bool negative = ch == '-';
-    if (negative)
-      ch = LexGetChar(cc);
-    for (;LexBit(char_bmp_dec_numeric,ch);ch=LexGetChar(cc))
-      exponent = exponent * 10 + (ch - '0');
-    if (negative)
-      exponent = 0 - exponent;
-  }
-  cc.cur_f64 =
-      I64MulF64Bits(static_cast<int64_t>(value),
-                    Pow10I64Cpp(static_cast<int64_t>(exponent - places)));
-  cc.flags |= CCF_USE_LAST_U16;
-  return LexEnd(cc, TK_F64);
+  cc.cur_i64=static_cast<int64_t>(value);
+  cc.flags|=CCF_USE_LAST_U16;
+  return LexEnd(cc,TK_I64);
 }
 
-static int64_t LexNumber(CCmpCtrl &cc, int64_t ch)
+static int64_t LexFloat(CCmpCtrl &cc,uint64_t value,int64_t ch)
 {
-  uint64_t value = ch - '0';
-  ch=LexUpper(LexGetChar(cc));
+  uint64_t places=0,exponent=0;
+  ch=LexDigits<10>(cc,value,ch,&places);
+  if (ch=='e' || ch=='E') {
+    ch=LexGetChar(cc);
+    bool negative=ch=='-';
+    if (negative)
+      ch=LexGetChar(cc);
+    LexDigits<10>(cc,exponent,ch);
+    if (negative)
+      exponent=0-exponent;
+  }
+  cc.cur_f64=I64MulF64Bits(static_cast<int64_t>(value),
+      Pow10I64Cpp(static_cast<int64_t>(exponent-places)));
+  cc.flags|=CCF_USE_LAST_U16;
+  return LexEnd(cc,TK_F64);
+}
+
+static int64_t LexNumber(CCmpCtrl &cc,int64_t ch)
+{
+  uint64_t value=ch-'0';
+  ch=LexUpper(LexNextChar(cc));
   if (ch=='X') {
-    while (LexHexDigit(cc,value)) {}
-    return LexInteger(cc, value);
+    LexDigits<16>(cc,value,LexGetChar(cc));
+    return LexInteger(cc,value);
   }
   if (ch=='B') {
-    while ((ch = LexGetChar(cc)) == '0' || ch == '1')
-      value = (value << 1) + (ch - '0');
-    return LexInteger(cc, value);
+    LexDigits<2>(cc,value,LexGetChar(cc));
+    return LexInteger(cc,value);
   }
-  while (LexBit(char_bmp_dec_numeric,ch)) {
-    value = value * 10 + (ch - '0');
-    ch = LexGetChar(cc);
-  }
-  if (ch == '.') {
-    ch = LexGetChar(cc);
-    if (ch == '.') {
-      cc.flags |= CCF_LAST_WAS_DOT;
-      return LexInteger(cc, value);
+  ch=LexDigits<10>(cc,value,ch);
+  if (ch=='.') {
+    ch=LexGetChar(cc);
+    if (ch=='.') {
+      cc.flags|=CCF_LAST_WAS_DOT;
+      return LexInteger(cc,value);
     }
-    return LexFloat(cc, value, ch);
+    return LexFloat(cc,value,ch);
   }
-  if (ch == 'e' || ch == 'E')
-    return LexFloat(cc, value, ch);
-  return LexInteger(cc, value);
+  if (ch=='e' || ch=='E')
+    return LexFloat(cc,value,ch);
+  return LexInteger(cc,value);
 }
 
 static uint8_t LexEscape(CCmpCtrl &cc)
@@ -619,7 +654,7 @@ static uint8_t LexEscape(CCmpCtrl &cc)
   case 'x':
   case 'X': {
     uint64_t value=0;
-    if (!LexHexDigit(cc,value) || !LexHexDigit(cc,value))
+    if (!LexDigit<16>(LexGetChar(cc),value) || !LexDigit<16>(LexGetChar(cc),value))
       cc.flags|=CCF_USE_LAST_U16;
     return value;
   }
@@ -895,7 +930,11 @@ static bool LexBlockComment(CCmpCtrl &cc)
 
 static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr)
 {
-  while (int64_t ch = LexGetChar(cc)) {
+  while (int64_t ch=LexNextChar(cc)) {
+    if (ch==' ' || ch=='\t')
+      continue;
+    if ('0'<=ch && ch<='9')
+      return LexNumber(cc,ch);
     if (LexScriptChar(ch) || ('A'<=ch && ch<='Z') || ('a'<=ch && ch<='z') ||
         ch=='_' || (ch>=128 && ch<=255) ||
         (ch=='@' && !(cc.flags&CCF_KEEP_AT_SIGN))) {
@@ -904,8 +943,6 @@ static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr)
         return token;
       continue;
     }
-    if ('0'<=ch && ch<='9')
-      return LexNumber(cc, ch);
     switch (ch) {
     case '\n':
       if (cc.flags & CCF_KEEP_NEW_LINES)

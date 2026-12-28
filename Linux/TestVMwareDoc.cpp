@@ -349,7 +349,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Global storage ","FFFF DONE"},
       {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
       {"JIT values ","90903FD1C5E55503 1 DONE"},
-      {"Lex numbers ","2361128BD1424001 1 3F FF DONE"},
+      {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},
       {"Line output ","3F 4608 4608 589824 DONE"},
