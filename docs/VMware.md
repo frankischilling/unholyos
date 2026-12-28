@@ -357,6 +357,15 @@ after write protection blocks formatting, allocation or file creation.
 The comparator expects `FAT32 RAM FFFF FFFF DONE` and
 `RAM write retries FFF FFF FFF DONE`.
 
+After the reference guest loads `MakeBoot`, `FormatProgress.HC` creates
+a 4,097-sector image on a new RAM drive. A second task checks the three
+zeroing batches at file positions 2,136, 4,184 and 4,185. It also checks
+quick formats, the direct FAT32 entry, the RedSea fallback in `Fmt` and
+the mounted position across `RedSeaISO9660`. The failure cases check
+the last successful sector count, both locks, the selected drive and every
+byte of the protected volume. The expected line is
+`Format progress FFFFFF DONE`. No physical disk is used.
+
 [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC) writes to the
 bitmap on a fresh RedSea RAM disk and the FAT and FSInfo on a second
 RAM disk. It compares the media, block cache and working sectors before

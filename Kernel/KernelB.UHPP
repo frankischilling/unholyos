@@ -683,7 +683,7 @@ uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel);
 bool DrvFATBlkCached(const CDrv &dv,int64_t index);
 extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
 bool DrvFATCacheLoad(CDrv &dv,const uint32_t (&sector)[BLK_SIZE/4]);
-bool DrvFATCacheInit(CDrv &dv,bool guest=false);
+bool DrvFATCacheInit(CDrv &dv,CDrv *cache_slot=nullptr);
 void DrvFATCacheDrop(CDrv &dv);
 void DrvFATCacheReset(CDrv &dv);
 void DrvFATCacheResetDevice(CBlkDev *bd);
@@ -709,12 +709,13 @@ bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       bool raw_ata=false);
 void NowDateTimeStruct(CDateStruct &ds);
 bool ISOInit(CDrv &dv);
-bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr);
-bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);
+bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr,
+                bool formatting=false);
+bool RedSeaFormatRAM(CDrv &dv,size_t root_blocks,CDrv *cache_slot=nullptr);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);
 bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let);
-CDrv *DrvFmtLock(uint8_t drv_let,int64_t type);
+CDrv *DrvFmtLock(uint8_t drv_let,int64_t type,bool quick);
 extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
 extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv);
@@ -741,7 +742,7 @@ bool RedSeaFileLookup(const CDrv &dv, const char *path, bool alternate,
 bool RedSeaDirClus(const CDrv &dv, const char *path, size_t count,
                    uint64_t &dir);
 bool RedSeaIsDir(const CDrv &dv, const char *path);
-bool FAT32Init(CDrv &dv,bool guest=false);
+bool FAT32Init(CDrv &dv,bool guest=false,bool formatting=false);
 bool FAT32Fmt(CDrv &dv, bool quick);
 bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size=nullptr);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
@@ -789,7 +790,8 @@ bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask
                    uint64_t flags,CDirEntry *&res,uint64_t *error);
 inline bool FAT32WriteDevice(const CBlkDev &bd)
 {
-  return bd.type==BDT_ATA || (bd.type==BDT_RAM && bd.RAM_dsk);
+  return bd.type==BDT_ATA || (bd.type==BDT_RAM && bd.RAM_dsk) ||
+         (bd.type==BDT_ISO_FILE_WRITE && BlkDevImageCanWrite(&bd));
 }
 inline bool WritableFS(const CDrv &dv)
 {
@@ -800,9 +802,8 @@ inline bool WritableFS(const CDrv &dv)
            (dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32) &&
            !FileWriteProtected(dv) && !BlkDevImageBacking(dv.bd);
   return dv.bd && BlkDevImageCanWrite(dv.bd) && !BlkDevImageBacking(dv.bd) &&
-         ((dv.fs_type==FSt_REDSEA &&
-           (dv.bd->type==BDT_ISO_FILE_WRITE || dv.bd->type==BDT_ATA)) ||
-          (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
+         (dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32) &&
+         (dv.bd->type==BDT_ISO_FILE_WRITE || dv.bd->type==BDT_ATA);
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
 void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name=nullptr);
@@ -855,6 +856,14 @@ bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes);
 uint64_t FCloseOwned(CFile *f);
 bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
                       int64_t cnt,uint64_t &error);
+bool BlkWriteZeroStart(CDrv *dv,int64_t cnt);
+uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt);
+bool BlkReadMount(CDrv &dv,CDrv *cache_slot,uint8_t *buf,int64_t blk);
+inline bool BlkWriteFormatted(CDrv &dv,const void *data,int64_t blk,int64_t cnt=1)
+{
+  uint64_t error;
+  return BlkGuestTransfer(&dv,nullptr,static_cast<const uint8_t *>(data),blk,cnt,error);
+}
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale);
 bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next);
 bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected);

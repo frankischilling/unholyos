@@ -573,10 +573,11 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
             device.lock_fwding=nullptr;
           } else
             BlkDevLockFwdingSetCpp(&device);
-          auto *cache_slot=!write && (device.flags&BDF_READ_CACHE)?&target:nullptr;
+          auto *cache_slot=device.flags&BDF_READ_CACHE?&target:nullptr;
           if (truncated || (BlkDevImageChain(device,write) &&
-              (write?(RedSeaFormatRAM(drive,root_blocks) && RedSeaISO9660Write(drive)):
-                     RedSeaInit(drive,&not_redsea,cache_slot)) && DrvFATCacheInit(drive))) {
+              (write?RedSeaFormatRAM(drive,root_blocks,cache_slot):
+                     RedSeaInit(drive,&not_redsea,cache_slot)) &&
+              DrvFATCacheInit(drive,cache_slot) && (!write || RedSeaISO9660Write(drive)))) {
             CMemLock lock(disk_lock_flags);
             if (DrvDeleteReady(&target)) {
               DrvDelete(target,!truncated && (write || cache_slot));
@@ -594,7 +595,10 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
               res=1;
             }
           }
-          if (!res) DrvFATCacheDrop(drive);
+          if (!res) {
+            if (write && cache_slot) DskCacheInvalidate2Cpp(cache_slot);
+            DrvFATCacheDrop(drive);
+          }
         }
         if (!res) {
           if (write && f && !FDiscardImageWrite(f,undo))

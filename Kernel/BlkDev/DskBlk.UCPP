@@ -350,6 +350,23 @@ bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
   return okay;
 }
 
+// BlkDevAdd builds an image drive on its stack. Cache boot and bitmap
+// sectors under the permanent slot, never the address of that copy.
+bool BlkReadMount(CDrv &dv,CDrv *cache_slot,uint8_t *buf,int64_t blk)
+{
+  if (cache_slot==&dv) {
+    uint64_t error;
+    return BlkGuestTransfer(&dv,buf,nullptr,blk,1,error);
+  }
+  int64_t cnt=1;
+  if (cache_slot) RCacheCpp(cache_slot,&buf,&blk,&cnt);
+  if (!cnt) return true;
+  if (!BlkDevReadBytes(*dv.bd,buf,uint64_t(blk)*BLK_SIZE,BLK_SIZE))
+    return false;
+  if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,1);
+  return true;
+}
+
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale)
 {
   uint64_t error;
@@ -376,23 +393,28 @@ extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int
   return error?error:uint64_t(okay);
 }
 
-extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)
+bool BlkWriteZeroStart(CDrv *dv,int64_t cnt)
+{
+  if (cnt<=ZERO_BUF_SIZE || dv->bd->type==BDT_RAM) return false;
+  auto &progress=sys_progresses[0];
+  progress.val=0;
+  progress.max=cnt;
+  StrCpyCpp(progress.desc,"Zeroing");
+  return true;
+}
+
+uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt)
 {
   if (cnt>0) {
-    DrvChkCpp(dv,true);
+    if (!DrvChkCpp(dv,false)) return 0x767244; // Drv
     if (!BlkDevChkCpp(dv->bd,false))
-      RaiseHolyC(0x7665446B6C42); // BlkDev
+      return 0x7665446B6C42; // BlkDev
   }
   auto *z=CAlloc(ZERO_BUF_SIZE*BLK_SIZE,CurrentTask()->data_heap);
   if (!z)
-    RaiseHolyC(0x6D654D74754F); // OutMem
+    return 0x6D654D74754F; // OutMem
   auto &progress=sys_progresses[0];
-  bool show_progress=cnt>ZERO_BUF_SIZE && dv->bd->type!=BDT_RAM;
-  if (show_progress) {
-    progress.val=0;
-    progress.max=cnt;
-    StrCpyCpp(progress.desc,"Zeroing");
-  }
+  const bool show_progress=BlkWriteZeroStart(dv,cnt);
   uint64_t exception=0;
   while (cnt>0) {
     int64_t n=cnt<ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
@@ -406,12 +428,17 @@ extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)
     _YIELD();
   }
   Free(z);
-  if (show_progress) {
+  // A throw from BlkWrite leaves the last completed count on screen.
+  if (show_progress && !exception) {
     *progress.desc=0;
     progress.val=progress.max=0;
   }
-  if (exception)
-    RaiseHolyC(exception);
+  return exception;
+}
+
+extern "C" void BlkWriteZeroCpp(CDrv *dv,int64_t blk,int64_t cnt)
+{
+  if (auto error=BlkWriteZeroChecked(dv,blk,cnt)) RaiseHolyC(error);
 }
 
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes)

@@ -150,7 +150,7 @@ static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
   return false;
 }
 
-static bool FAT32ChainTail(const CDrv &dv,uint64_t c,uint32_t &tail,
+static inline bool FAT32ChainTail(const CDrv &dv,uint64_t c,uint32_t &tail,
                             uint64_t &count)
 {
   tail=0;
