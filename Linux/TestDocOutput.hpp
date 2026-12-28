@@ -2,6 +2,8 @@ constexpr CTextProbe doc_live_links_probe{
     "doc-live-links", "/DocLiveLinksProbe.HC", "", "Live links ", "DONE",
     "Live links FF DONE\n", {}, true};
 constexpr CTextProbe doc_callbacks_probes[]{
+    {"link-exit", "/DocLinkExit.HC", "", "Link exit ", "DONE",
+     "Link exit 3F 3F 3F DONE\n", {}, true},
     {"doc-empty-macro", "/DocEmptyMacroProbe.HC", "", "Empty document macros ", "DONE",
      "Empty document macros 1FF DONE\n", {}, true},
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",
@@ -14,6 +16,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Edit paths 7 DONE\n", {}, true, nullptr, true},
     {"doc-link-types", "/DocLinkTypesProbe.HC", "", "Doc link types ", "DONE",
      "Doc link types 3F DONE\n", {}, true},
+    {"link-targets", "/LinkTargets.HC", "", "Link targets ", "DONE",
+     "Link targets FFFF DONE\n", {}, true},
     doc_live_links_probe,
     {"doc-wrap-runs", "/DocWrapRunsProbe.HC", "", "Doc wrap runs ", "DONE",
      "Doc wrap runs F DONE\n", {}, true},

@@ -201,6 +201,7 @@ DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC Do
 DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/ICClassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/DocBinOrderProbe.HC Linux/Fixtures/DocFormBindProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,DocKeySwapProbe.HC DocCharProbe.HC DocLinkTypesProbe.HC DocLiveLinksProbe.HC DocAnswerProbe.HC)
+DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC)
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC SpriteSyntaxProbe.HC ExpressionCallerProbe.HC OptimizerCallerProbe.HC \

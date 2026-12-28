@@ -8021,6 +8021,27 @@ missing-topic message. It also checks `Who` ordering and
 `PopUpHelpIndex` report. The pinned guest showed a blank window in
 the popup comparison, so the popup result covers UnholyOS.
 
+[LinkTargets.HC](../Linux/Fixtures/LinkTargets.HC) checks all 16 editor
+link types with uppercase and lowercase prefixes. It also opens links
+to RAM files and an in-memory document. An anchor is case-sensitive.
+A search for the second occurrence of a word ignores case. A file can
+pass `DocLinkChk` even when `Ed` cannot reach the requested line.
+
+[EdPages.HC](../Linux/Fixtures/EdPages.HC) uses the two definitions
+written by `ACReloadProbe.HC`. It checks the size of each retained page
+and the dictionary use count with and without `EDF_WAS_WRITE`.
+[DocLinkExit.HC](../Linux/Fixtures/DocLinkExit.HC) checks Esc, Shift-Esc
+and a final action that throws. Run `make test-doc-callbacks
+test-dictionary-marker test-storage-services`. The original DVD and both
+native builds returned the following results.
+
+```text
+Link targets FFFF DONE
+Ed pages 3F DONE
+Link exit 3F 3F 3F DONE
+Link check 7F 3 0 0
+```
+
 ```sh
 make -j6 test-help-idx
 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-help-idx

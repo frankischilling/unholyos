@@ -220,28 +220,27 @@ extern "C" uint8_t *ACDDefsGetCpp(const char *word)
   return defs;
 }
 
-uint64_t ACDDefsPutChecked(CDoc *doc,const char *word,int64_t num)
+extern "C" void ACDDefsPutCpp(CDoc *doc,const char *word,int64_t num)
 {
   if (!word)
-    return 0;
+    return;
   if (uint8_t(*word) == ACD_WORD_CHAR)
     word++;
   const uint64_t title[]{reinterpret_cast<uintptr_t>(word)};
   DocPrintCpp(doc, "$WW,1$$RED$%s:$FG$\n\n", 1, title);
   int64_t i=0;
-  uint64_t error;
   if (num>=0) {
     // Each call updates the dictionary entry's use count, including the miss.
-    while (auto *def=ACDRecord(word,++i,false,error)) {
+    while (auto *def=ACDDefGetCpp(word,++i)) {
       if (i==num) {
         const uint64_t args[]{uint64_t(i),reinterpret_cast<uintptr_t>(def)};
         DocPrintCpp(doc,"$GREEN$(%d)$FG$ %s\n",2,args);
       }
       Free(def);
     }
-    return error;
+    return;
   }
-  auto *defs=ACDRecord(word,0,true,error);
+  auto *defs=ACDDefsGetCpp(word);
   if (defs)
     for (auto *field = defs; *field;
          field += StrLen(reinterpret_cast<char *>(field + 1)) + 2) {
@@ -264,13 +263,6 @@ uint64_t ACDDefsPutChecked(CDoc *doc,const char *word,int64_t num)
       }
     }
   Free(defs);
-  return error;
-}
-
-extern "C" void ACDDefsPutCpp(CDoc *doc,const char *word,int64_t num)
-{
-  if (auto error=ACDDefsPutChecked(doc,word,num))
-    RaiseHolyC(error);
 }
 
 extern "C" void ACDFillin(int64_t n)

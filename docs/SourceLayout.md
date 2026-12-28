@@ -6478,9 +6478,12 @@ stops the scan and returns the number of problems found so far.
 `Adam/DolDoc/DocLink.UCPP`
 resolves links from the document's directory. As in `DocLinkChk`,
 file-line links check whether the file exists, and Bible links check
-the book name. Help index and dictionary links are accepted without
-checking the term. The other link types use the editor with `EDF_BAIL`.
-In raw mode, `EdLite` opens the editor even when that flag is set.
+the book name. The other types use `Ed` with `EDF_BAIL`. For `HI:` and
+`DN:`, `Adam/DolDoc/DocEd.HC` builds a page before testing that flag.
+A missing term still produces a page. The flag skips `DocEd` and
+`DocDel`, leaving the page on the calling task's heap. `EDF_WAS_WRITE`
+changes the result to false without skipping the lookup. In raw mode,
+`EdLite` opens the file editor even when `EDF_BAIL` is set.
 The native adapters restore the directory, output document, locks and
 progress bar before propagating an exception from an address link.
 
@@ -6490,7 +6493,10 @@ mask and counts under QEMU 8.2.2 with one `qemu64` CPU and 512 MiB of
 RAM. The fixture checks parent-directory and `.Z` lookup, find and line
 links, Bible book names, malformed entries, diagnostics, recursion,
 cancellation and read-only scanning. The native boot run also checks
-state restoration after a HolyC exception.
+state restoration after a HolyC exception. The storage test runs before
+`HomeSys.HC`. [LinkUserStart.HC](../Linux/Fixtures/LinkUserStart.HC)
+provides the terminal setup that `Kernel/KTask.HC::UserCmdLine` expects
+when `Who` opens a user task for a help index.
 
 `Kernel/Compress.UCPP` exposes `CompressBuf` and `ExpandBuf` with the
 17-byte `CArcCompress` record from `Kernel/KernelA.HH`. The record's
@@ -11537,6 +11543,9 @@ the final read to the file extent.
 For a numbered definition, `ACDDefsPut` calls `ACDDefGet` for each
 number through the first miss. Only the requested definition appears in
 the document. Each lookup increments the dictionary entry's use count.
+The editor uses those same readers. [EdPages.HC](../Linux/Fixtures/EdPages.HC)
+compares a direct lookup with the document retained by `Ed` in a child
+task. Each child selects the RAM drive because `Spawn` starts it in Home.
 The HolyC entry points live beside the C++ implementations in
 `ACInit.asm`, `ACFill.asm`, `ACTask.asm` and `ACDictGen.asm`.
 The first three files use `AC_KERNEL` to separate the kernel entry
@@ -12103,6 +12112,16 @@ document while tag callbacks can still see the caller's documents.
 Unless the caller supplies `DOF_DONT_HOME`, `DocTop` from
 `Adam/DolDoc/DocRecalcLib.HC` recalculates the document again as it
 moves to the top. The editor then installs the new documents on the task.
+
+When `DocFileEd` opens a document already in memory, it stores the
+directory context in `doc->filename.dirc`. On a normal exit it restores
+the directory and releases the context. The field still holds the old
+address. As in `Adam/DolDoc/DocLink.HC`, the next edit replaces it before
+use. If the final action throws, `DocEntryRun` moves to the bottom of
+the document. `DocFileEd` restores the silent flag and passes the
+exception on. The caller can still see the action's directory and lock.
+[DocLinkExit.HC](../Linux/Fixtures/DocLinkExit.HC) checks both exit keys
+and a link callback that throws.
 
 The formatting shortcuts in `Adam/DolDoc/DocPutKey.HC` go through
 `DocPutKey.UCPP` and the existing DolDoc parser. Ctrl+I inserts
