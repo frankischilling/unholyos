@@ -85,6 +85,23 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
         std::regex_search(date,day) && std::regex_search(date,month),
         ("DateTime output differs\n"+date).c_str());
 
+  run("Directives");
+  done();
+  const auto directives=test.save_diagnostic("directives.dd");
+  const std::regex fields(R"inst(Date\t:[0-9]{2}/[0-9]{2}/[0-9]{2}\nTime\t:[0-9]{2}:[0-9]{2}:[0-9]{2}\n)inst");
+  const std::string file=test.reference?"Directives.HC.Z":"Directives.HC";
+  Check(std::regex_search(directives,fields) &&
+        directives.find("File\t:T:/Demo/"+file+"\nDir\t:T:/Demo\nLine\t:7\nCmdLine\t:0\n")!=
+            std::string::npos,("Directives location differs\n"+directives).c_str());
+  const std::regex inst(
+      R"inst(Inst1\t:\$LK,"&Directives\+0x0087",A="AD:0x([0-9A-F]+)"\$:([0-9A-F]{8})\n)inst"
+      R"inst(Inst2\t:\$LK,"&Directives\+0x00AD",A="AD:0x([0-9A-F]+)"\$:([0-9A-F]{8})\n)inst");
+  std::smatch links;
+  auto address=[&](int i) { return std::stoull(links[i].str(),nullptr,16); };
+  Check(std::regex_search(directives,links,inst) &&
+        address(1)==address(2)+11 && address(3)==address(4)+11 && address(3)==address(1)+38,
+        ("Directives instruction links differ\n"+directives).c_str());
+
   run("NullCase");
   const auto cases=done();
   size_t at=0;

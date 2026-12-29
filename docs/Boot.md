@@ -2648,9 +2648,18 @@ All three check Adam's working directory after startup returns.
 Home on a distribution test DVD. It cold-boots the original `MakeHome.HC`
 override, declines installation, and checks that it starts two user tasks,
 loads `TOSBootHDIns` and `TOSRegen`, and evaluates `6*7` to `42`. The
-reference mode uses a stock TempleOS DVD rebuilt with the same account
-files in Home. The test checks startup through the prompt. It leaves the
-deferred boot and regeneration commands uninvoked.
+reference mode checks that startup on a TempleOS DVD rebuilt with the
+same account files in Home.
+
+The native test then loads the five optional sources from
+[`Demo/AcctExample/TOS`](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/AcctExample/TOS).
+They expect site settings that `MakeTOS.HC` leaves to the user.
+[AccountTools.HC](../Linux/Fixtures/AccountTools.HC) supplies local paths
+on a RAM disk and an example address. It checks date conversions, blog
+filenames, BMP pixels, index sorting and HTML links. It reads no network
+data and leaves boot and regeneration commands uninvoked. Use the
+[paired VMware test](VMware.md#check-the-first-x-caliber-tip-and-supplemental-drafts)
+to run the same checks on the stock DVD.
 
 `make test-home-default-tools` boots the distribution kernel and uses a RAM
 disk to check `F`, `R`, `FD` and `RD`, including the default replacement flags

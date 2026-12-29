@@ -17,4 +17,11 @@ static void VerifyAccountHome(CCharacterGraphicsTest &test)
   std::ofstream(test.dir/"account-home.txt")<<screen;
   test.snapshot("account-home");
   std::cout<<"The account MakeHome started two user tasks and loaded its TOS commands (42)\n";
+  if (!test.reference) {
+    test.cmd(R"(ExeFile2("::/AccountTools.HC");)");
+    const auto tools=test.visible(test.wait_text("Account tools 7FF DONE"));
+    std::ofstream(test.dir/"account-tools.txt")<<tools;
+    test.snapshot("account-tools");
+    std::cout<<"The account tools converted dates and DolDoc links, wrote a bitmap and sorted the local index\n";
+  }
 }

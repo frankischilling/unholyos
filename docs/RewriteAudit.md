@@ -194,6 +194,14 @@ media. Runtime tests cover individual programs. For example,
 checks seven expression results and reads all ten iterations of the
 loop that `ExePrint` compiled.
 
+The same check runs `Demo/Directives.HC` and reads both links in the
+saved DolDoc output. The displayed addresses point 11 bytes ahead of
+the numeric values on their lines. The two targets lie at offsets
+`0x87` and `0xAD` in `Directives`. The [account test](Boot.md)
+loads `TOSNIST`, `TOSToHtml`, `TOSBlog`, `TOSHolySpirit` and `TOSIns`
+from the original account example. Its [VMware comparison](VMware.md#check-the-first-x-caliber-tip-and-supplemental-drafts)
+checks eleven results on the two live DVDs.
+
 ## DolDoc
 
 ### Runtime files
