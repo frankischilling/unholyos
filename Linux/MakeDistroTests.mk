@@ -275,6 +275,16 @@ test-sprite-bounds: $(BUILD)/Linux/TestSpriteBounds
 
 test-sprite-records: test-sprite-bounds
 
+$(BUILD)/Linux/TestDocSourceState: Linux/Fixtures/DocSourceState.cpp $(BUILD)/Adam/DolDoc/DocSource.o Adam/DolDoc/DocSource.UHPP Adam/DolDoc/DolDoc.UHPP $(KERNEL_A_HEADERS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $(filter %.cpp %.o,$^)
+
+.PHONY: test-doc-source-state
+test-doc-source-state: $(BUILD)/Linux/TestDocSourceState
+	$<
+
+test-doldoc-sources: test-doc-source-state
+
 .PHONY: test-thin-line3
 test-thin-line3: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/thin-line3

@@ -53,6 +53,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "DONE", "Doc ordinary layout 3F DONE\n", {}, true},
     {"doc-page-rollover", "/DocPageRolloverProbe.HC", "", "Doc page rollover ",
      "DONE", "Doc page rollover F DONE\n", {}, true},
+    {"doc-source-state", "/DocSourceState.HC", "", "Source rows ",
+     "DONE", "Source rows FFFF DONE\n", {}, true, nullptr, true},
     {"doc-offscreen-refresh", "/DocOffscreenRefreshProbe.HC", "", "Doc offscreen refresh ",
      "DONE", "Doc offscreen refresh F DONE\n", {}, true},
     {"doc-full-screen", "/DocFullScreenRefreshProbe.HC", "", "Doc full screen ",
