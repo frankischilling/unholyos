@@ -185,7 +185,8 @@ U0 BibleTarget(U8 *link,I64 book,U8 *verse,I64 row,I64 col)
   std::cout<<"DocFind matched "<<links.bible.size()<<" Bible lines and columns\n";
 }
 
-static void VerifyManualLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+static void VerifyManualLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links,
+                              unsigned part=0)
 {
   Check(links.manuals.size()>=690 && links.manuals.contains("MN:BootMHDZero") &&
         links.files.contains({"FI:::/Doc/SpriteSideBar.DD.Z",""}) &&
@@ -209,16 +210,22 @@ U0 ManualAt(U8 *link)
   Free(file);
 }
 )";
-  for (const auto &manual:links.manuals)
-    out<<"ManualAt("<<std::quoted(manual)<<");\n";
+  // Alternate names from the sorted set to spread large sources across both boots.
+  size_t i=0;
+  for (const auto &manual:links.manuals) {
+    if (!part || i%2+1==part)
+      out<<"ManualAt("<<std::quoted(manual)<<");\n";
+    i++;
+  }
+  const auto count=part?(links.manuals.size()+2-part)/2:links.manuals.size();
   out<<R"("Media manuals %d DONE\n",media_manuals;
 )";
   out.close();
   Check(bool(out),"Could not write the manual link probe");
   test.vm.ResetDeadline(180s);
   test.upload(file,true,true,true);
-  test.wait_text("Media manuals "+std::to_string(links.manuals.size())+" DONE",6000);
-  std::cout<<"Ed opened "<<links.manuals.size()<<" DVD manual destinations\n";
+  test.wait_text("Media manuals "+std::to_string(count)+" DONE",6000);
+  std::cout<<"Ed opened "<<count<<" DVD manual destinations\n";
 }
 
 static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
@@ -373,6 +380,8 @@ static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &me
     VerifySearchTargets(test,files,links);
   if (full || mode=="--doldoc-manuals")
     VerifyManualLinks(test,links);
+  else if (mode=="--doldoc-manuals-1" || mode=="--doldoc-manuals-2")
+    VerifyManualLinks(test,links,mode.back()-'0');
   if (full || mode=="--doldoc-files")
     VerifyFileLinks(test,links);
   if (full || mode=="--doldoc-search") {

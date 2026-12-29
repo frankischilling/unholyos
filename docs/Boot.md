@@ -298,26 +298,24 @@ make -rR -j4 --output-sync=target test-sprite-code test-sprite-drawing \
   test-sprite-bitmap test-doc-graphics
 ```
 
-`Linux/TestPlan.cpp`
-reads the prerequisites of `make test` from GNU Make's database and assigns
-each target to one shard. The weights use rounded mean timings from the
-December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
-They include all TestBoot invocations for each target. Local GCC timings
-from December 15 replace those estimates for the assembler label tests,
-AOT imports, module order and the four terminal tests below. The float
-branch test took 22.69 and 26.14 seconds with Clang after adding the
-indirect update cases to the same guest session. Runs 49506604638,
-49506604877, 49511311309 and 49511311296 supplied timings for
-`test-dvd-supplementary` and `test-doc-highlight`.
-Runs 49513758686 and 49513758825 supplied the Bling
-and CPURep timings. Bling and CPURep occupy their runner alone, so the
-planner counts four times their measured duration before rounding.
-The sprite and terminal file menu weights use local mouse test timings.
-The file menu took 57.28 seconds, down from 61.74 seconds.
-Runs 50322940370 and 50322940458 on December 18 updated the estimates for
-FixedPoint, Bling, CPURep and several desktop, tour and multicore tests.
-Unmeasured targets
-default to 20 seconds. The serial 512 MiB startup and guest-built DVD
+`Linux/TestPlan.cpp` assigns every prerequisite of `make test` to one
+shard. The scheduler starts the longest tests first. Estimates include
+all TestBoot commands in a recipe. Bling and CPURep run alone, so their
+weights cover all four Make slots. New targets default to 20 seconds.
+
+The December 29 update uses four GCC and Clang runs of the same source
+tree (52570656225, 52570656172, 52571745834 and 52571745696). It rounds
+the median to five seconds and updates estimates that moved by at least
+ten seconds. For example, the installer ran for 101 to 214 seconds.
+Its weight rose from 80 to 155. The two storage tests each get ten
+seconds after the addition of the path and heap checks.
+
+`test-doldoc-manuals-1` and `test-doldoc-manuals-2` take alternate names
+from the same sorted set of DVD links. Each test calls `EdLinkCvt`,
+`FileFind` and `Ed` in its own guest. Run `make test-doldoc-manuals` to
+open the whole set in one session.
+
+The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
