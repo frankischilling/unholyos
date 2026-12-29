@@ -103,6 +103,19 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
              <<" banner="<<has_text(raw,"MP Crash CPU01 Task:")
              <<" debugger="<<has_text(raw,"TempleOS Debugger")
              <<" reason="<<has_text(raw,message)<<'\n';
+    std::cerr<<"Raw cursor "<<ReadPhysical<1>(vm,saved[0])[0]<<'\n';
+    for (size_t y=0;y<rows;y++) {
+      std::string line(cols,'?');
+      for (size_t x=0;x<cols;x++)
+        for (char ch=' ';ch<127;ch++)
+          if (match_text(raw,std::string_view(&ch,1),x,y)) {
+            line[x]=ch;
+            break;
+          }
+      line.resize(line.find_last_not_of(' ')+1);
+      if (!line.empty())
+        std::cerr<<y<<" | "<<line<<'\n';
+    }
     throw std::runtime_error("Missing secondary processor fault in CPU 0 debugger");
   }
   auto wait_raw = [&](std::string_view text, int64_t fault, bool wallpaper = false) {

@@ -52,6 +52,8 @@ U0 MultiProcIPIProbe()
   I64 ticks[MP_PROCESSORS_NUM];
   U8 *fixed,*nmi;
   Bool okay;
+  U0 (*send)(U8,I64);
+  send=&MPInt;
 
   MemSet(mp_ipi_hits,0,sizeof(mp_ipi_hits));
   MemSet(mp_ipi_ticks,0,sizeof(mp_ipi_ticks));
@@ -100,6 +102,14 @@ U0 MultiProcIPIProbe()
   Sleep(40);
   if (okay && mp_cnt==1 && !MemCmp(ticks,mp_ipi_ticks,sizeof(ticks)))
     bits|=16;
+  // The public entry still checks the active count after MPHalt.
+  try {
+    (*send)(I_WAKE,1);
+    if (!Bt(&sys_run_level,RLf_MP)) bits|=32;
+  } catch {
+    if (Fs->except_ch=='MultCore' && Bt(&sys_run_level,RLf_MP)) bits|=32;
+    Fs->catch_except=TRUE;
+  }
   "MP IPI checks %X\n",bits;
 }
 

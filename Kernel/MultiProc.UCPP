@@ -54,6 +54,14 @@ static void MPIntSend(uint8_t num,int64_t cpu_num)
   LAPIC(LAPIC_ICR_LOW) = 0x4000 | num;
 }
 
+void MPIntToCPU(uint8_t num,int64_t cpu_num)
+{
+  auto rflags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  MPIntSend(num,cpu_num);
+  SetRFlags(rflags);
+}
+
 extern "C" void MPInt(uint8_t num, int64_t cpu_num)
 {
   if (cpu_num < 0 || cpu_num >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE)) {
@@ -61,10 +69,7 @@ extern "C" void MPInt(uint8_t num, int64_t cpu_num)
       RaiseHolyC(0x65726F43746C754DULL); // MultCore
     return;
   }
-  auto rflags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  MPIntSend(num,cpu_num);
-  SetRFlags(rflags);
+  MPIntToCPU(num,cpu_num);
 }
 
 extern "C" void MPIntAll(uint8_t num)

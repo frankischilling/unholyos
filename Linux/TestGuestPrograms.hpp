@@ -1009,9 +1009,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
     else
       cmd(R"hc(ExeFile2("::/MultiProcIPIProbe.HC");0;)hc");
     auto ipi = visible(wait_text("MP IPI checks "));
-    Check(ipi.find("MP IPI checks 1F") != std::string::npos,
+    Check(ipi.find("MP IPI checks 3F") != std::string::npos,
           ("Multicore interrupt probe failed\n" + ipi).c_str());
-    std::cout << "MP IPI checks 1F\n";
+    std::cout << "MP IPI checks 3F\n";
     if (reference)
       upload(fs::absolute("Linux/Fixtures/MultiProcRestartProbe.HC"), true);
     else

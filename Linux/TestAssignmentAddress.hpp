@@ -43,7 +43,11 @@ static void VerifyAssignmentAddress(CCharacterGraphicsTest &test)
   std::cout<<"Row offsets matched in source and module code\n";
   test.enter_setup("I64 bad_target=0;");
   test.enter_setup("(0+bad_target)=7;");
-  test.wait_text("Invalid lval");
+  test.wait([&](const auto &cells) {
+    const auto text=test.visible(cells);
+    return text.find("Invalid lval")!=text.npos &&
+           test.cursor_after_prompt(cells,text,"Except:Compiler:","B:/>");
+  },"The prompt did not return after the invalid assignment");
   test.enter_setup(R"("Unchanged %d\n",bad_target;)");
   test.wait_text("Unchanged 0");
   std::cout << "HolyC computed assignment addresses matched in source and "

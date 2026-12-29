@@ -2045,14 +2045,22 @@ it leaves the old task allocations in place. It clears the secondary
 slots before sending INIT. As in `Kernel/MultiProc.HC`, Core 0 waits
 for every initialized Seth task to set `TASKf_AWAITING_MSG` before
 publishing `mp_cnt`. The startup path covers the
-reference's xAPIC mapping. Cross-core debugger entry and x2APIC
-machines remain unverified.
+reference's xAPIC mapping. The [multicore checks](Boot.md) reach
+CPU 0's debugger after a divide error or panic on CPU 1. They do
+not exercise x2APIC machines or recovery from a halted processor.
 
 `Kernel/KMisc.UCPP` follows `Kernel/KMisc.HC::SysTimerRead` and
 `IntCore0TimerHndlr`. On multiple CPUs, both use `SEMA_SYS_TIMER`
 to serialize the PIT latch, byte reads, and global timer update.
 The interrupt handler releases the semaphore before forwarding the
-tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
+tick. As in `Kernel/KMisc.HC`, the loop reads `mp_cnt` again for
+each CPU. A panic on a secondary CPU can reduce the count to one
+while CPU 0 is still sending interrupts. The loop uses the same
+count check for the send so that a second check cannot throw
+`MultCore` on the interrupted task. Explicit `MPInt` calls keep
+the range check in `Kernel/MultiProc.HC`.
+
+The HolyC `SysTimerRead` entry restores the caller's interrupt
 flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
 from another CPU to exercise both paths.
 
@@ -7398,10 +7406,11 @@ Unmasked floating-point exceptions remain outside this comparison.
 and calls the existing HolyC throw entry with `'DivZero'` on core 0.
 This follows `IntDivZero` in `Kernel/KInts.HC`. The throw retains the
 faulting instruction in the caller chain and unwinds to the first
-HolyC handler that accepts the exception. The secondary-core path
-still uses the boot fault report. The reference forwards AP crash
-records to core 0, which requires the remaining multiprocessor
-startup and interrupt work.
+HolyC handler that accepts the exception. On a secondary core,
+`IntDivZeroAP` passes the saved instruction pointer and `Div Zero`
+to `MPCrash`. The processor sends `I_MP_CRASH` to core 0 and halts.
+`IntMPCrashCpp` prints the saved CPU, task and address before
+calling `Panic`.
 
 ## Interactive debugger
 
