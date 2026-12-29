@@ -624,6 +624,7 @@ void DskCacheInvalidateDevice(CBlkDev *bd);
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                           size_t bytes,bool okay);
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes);
+bool BlkRAMReadRun(CDrv &dv,const uint8_t *dst,int64_t blk,int64_t count);
 
 // Native scopes preserve outer ownership and release without rescheduling.
 // Individual I/O scopes can still mask interrupts inside ownership-only scopes.
@@ -738,7 +739,7 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
 extern "C" uint8_t *FileReadStored(const char *filename,size_t &size,uint64_t &attr);
 extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
-                       size_t *size,uint64_t *attr,int64_t fs_type);
+                       size_t *size,uint64_t *attr,int64_t fs_type,CExeFrame frame={});
 bool FileWriteProtected(const CDrv &dv);
 bool FileWriteBlocks(CDrv &dv,uint64_t c,const uint8_t *data,size_t size);
 bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t bytes);

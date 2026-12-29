@@ -113,8 +113,25 @@ static CClusResult ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
       break;
     case FSt_FAT32:
       while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
+        const int64_t blk=ClusDataBlk(*dv,c);
         int64_t i=blks<dv->spc?blks:dv->spc;
-        if (!transfer(ClusDataBlk(*dv,c),i)) return {c,DRV_EXCEPT};
+        // Look ahead only within the FAT sector already selected under
+        // DrvLock. ClusNumNext still sees the last cluster of each run.
+        constexpr int64_t links=BLK_SIZE/sizeof(uint32_t);
+        if (dst && i<blks && i<=128 && dv->bd->type==BDT_RAM &&
+            DrvFATBlkCached(*dv,c/links)) {
+          int64_t last=c,n=i;
+          while (n<blks && n+dv->spc<=128 && (last+1)/links==c/links &&
+                 last+1<FAT32_EOC && dv->cur_fat_blk[last%links]==last+1) {
+            last++;
+            n+=blks-n<dv->spc?blks-n:dv->spc;
+          }
+          if (n>i && BlkRAMReadRun(*dv,dst,blk,n)) {
+            c=last;
+            i=n;
+          }
+        }
+        if (!transfer(blk,i)) return {c,DRV_EXCEPT};
         c=frame.Invoke(dv,ClusNumNextHC,c,1);
         if (dst) dst+=i*BLK_SIZE;
         else src+=i*BLK_SIZE;

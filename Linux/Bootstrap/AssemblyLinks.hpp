@@ -136,6 +136,10 @@ struct CAssemblyLinks
       RedSeaMedia::Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
       check(target,name+"(");
     }
+    for (const std::string name:{"RedSeaFileFind","FAT32FileFind","RedSeaFileRead","FAT32FileRead"}) {
+      check(destination(name+"Cpp"),name+"Cpp(");
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
+    }
     for (const std::string name:{"DrvNextFreeLet","DrvMakeFreeSlot","BlkDevNextFreeSlot",
                                  "Drv2Let","Let2Let","RedSeaValidate","BlkWriteZero",
                                  "BlkDevAdd","BlkDevDel","ATAMount","RedSeaISO"}) {

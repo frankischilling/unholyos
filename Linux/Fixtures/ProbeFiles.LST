@@ -99,6 +99,7 @@ DiskUnlockProbe
 DiskCacheKeys
 DVDWindow
 DVDWindowErrors
+WholeReads
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe

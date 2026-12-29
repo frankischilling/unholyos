@@ -5646,8 +5646,9 @@ in `KernelA.UHPP` retain the reference's 512-byte boot and FSInfo sectors
 and 32-byte directory records. Mounting checks the partition extent,
 sector and cluster sizes, FAT capacity, root cluster, and FSInfo
 signatures before exposing the volume. Cluster numbers map to the data
-area starting at cluster 2. Reads reject invalid, cyclic, and short
-allocation chains. DOS modification timestamps convert to `CDate`.
+area starting at cluster 2. Internal byte-range reads reject invalid,
+cyclic and short allocation chains. The HolyC whole-file entry follows
+the block count instead. DOS modification timestamps convert to `CDate`.
 
 `Kernel/KernelA.HH` places the `CFAT32FileInfoSect *fis` field at byte
 112 of `CDrv`. The native compiler exposes that pointer and the packed
@@ -5844,19 +5845,31 @@ selected FAT sector. `Kernel/BlkDev/FileSysFAT.HC::FAT32FileFind` calls
 the full 32-bit links. See [FAT32 reads](FAT32StreamRuns.md) for
 the comparison with the original DVD.
 
-The HolyC `FileRead` wrapper follows the whole-block reads in
-`FileSysRedSea.HC` and `FileSysFAT.HC`: the final partial sector is read
-into the returned allocation, then the logical end is set to zero.
-The reported file size is unchanged. A cold resident read retains these
-sector bytes in Adam's cache; a cache hit copies only the logical bytes.
+The HolyC `FileRead` entry calls `RedSeaFileRead` or `FAT32FileRead`
+through its own stack frame. Both readers call `Name2DirClus`, look up
+the leaf and read complete sectors through `BlkRead` or `ClusBlkRead`.
+They set the byte at the logical end to zero. The reported file size
+is unchanged. A cold resident read retains these sector bytes in Adam's
+cache. A cache hit copies only the logical bytes.
 Internal byte-range reads and ISO9660 reads retain their existing bounds.
 Like Terry A. Davis's `Kernel/BlkDev/DskFile.HC::FileRead`, the HolyC
 entry tries the requested name and its alternate locally, then
-search all parents for each name in turn. Each pass opens its own
+searches all parents for each name in turn. Each pass opens its own
 directory context. If a directory is missing, `Cd` reports the failed
 component on each attempt. A successful directory change reaches the
 raw reader, which unlocks the controller and drive even when the caller
 already owned them. A resident hit bypasses the directory changes.
+The raw readers clear their size and attributes after `DrvChk`.
+`FileRead` leaves the caller's outputs untouched if the lookup, data
+transfer or directory restoration throws. Both `FileRead` and
+`FileWrite` restore through `DirContextDel`.
+
+[WholeReads.HC](../Linux/Fixtures/WholeReads.HC) exercises 46 calls per
+filesystem and checks the saved frames before leaving each catch block.
+It also changes six FAT links in memory and checks six RAM transfers,
+including a destination that overlaps the selected FAT sector. Run
+`make test-storage-lifecycle` or the paired VMware document test.
+
 Before the Adam server starts, internal `FileReadCpp` calls use
 `FileReadBoot`. The compiler loads its opcode dictionary before it can
 safely yield on a drive unlock. This early path walks the absolute

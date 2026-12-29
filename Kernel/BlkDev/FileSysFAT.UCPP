@@ -1090,9 +1090,9 @@ extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus,CExeFrame frame
 }
 
 extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
-                                    size_t *size,uint64_t *attr)
+                                    size_t *size,uint64_t *attr,CExeFrame frame)
 {
-  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_FAT32);
+  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_FAT32,frame);
 }
 
 bool FAT32NameValid(const char *name)

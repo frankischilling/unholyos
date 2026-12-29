@@ -258,13 +258,23 @@ would replace the selected FAT copy. In `Kernel/BlkDev/DskClus.HC`,
 `ClusBlkRead` reads the data before calling `ClusNumNext`. A FAT sector
 loaded by that call enters the cache after the data blocks.
 
-The native code groups adjacent clusters into transfers of up to 128
-sectors when their links are already in memory. It reads the data
-before switching FAT sectors. The walk checks the links it follows
-for invalid addresses, free clusters and cycles. Once the requested
-bytes are complete, only the final lookup has to succeed. Its value
-does not affect the result. Writes, mounted image checks and internal
-byte-range reads retain full-chain validation.
+The HolyC `ClusBlkRead` entry follows the full 32-bit links until it
+has read the requested blocks. A self-link can supply the same cluster
+twice. A link to 1 selects the sector at `data_area+spc`. A zero or
+end marker with blocks still outstanding raises `Drv` in `ClusBlkRead`.
+An out-of-range transfer raises it in `BlkRead`. The internal C++ byte
+reader still checks the complete chain before transferring any data.
+`make test-fat32-reads` runs that reader against the generated image
+with and without the drive lock.
+
+On an initialized RAM disk with the block cache off, the guest combines
+consecutive clusters whose links are in the selected FAT sector. Each
+read covers at most 128 sectors and ends before the next FAT lookup
+would switch sectors. `BlkRAMReadRun` keeps individual transfers for
+overlapping buffers and ranges that could fail partway through. This
+preserves the bytes read before an exception and lets a read into the
+FAT buffer itself change the next link. The final cluster still goes
+through `ClusNumNext`.
 
 `Fat32WholeProbe.HC` changes only the clean in-memory copy of the FAT.
 The 2,501-byte test file normally occupies clusters 5, 12 and 7. After

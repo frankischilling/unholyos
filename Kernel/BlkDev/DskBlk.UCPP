@@ -247,6 +247,26 @@ static bool BlkDataRange(const CDrv *dv,int64_t blk,int64_t count)
          blk-dv->drv_offset<=dv->size-count;
 }
 
+// A single RAM transfer is equivalent only while the drive is locked,
+// the range is valid and copying it cannot change a later lookup.
+bool BlkRAMReadRun(CDrv &dv,const uint8_t *dst,int64_t blk,int64_t count)
+{
+  auto *bd=dv.bd;
+  if (bd->type!=BDT_RAM ||
+      (bd->flags&(BDF_INITIALIZED|BDF_READ_CACHE))!=BDF_INITIALIZED ||
+      !DiskLockOwned(&dv,CurrentTask()) || !DiskLockOwned(bd,CurrentTask()) ||
+      !Let2DrvCpp(bd->first_drv_let,false) || !BlkDataRange(&dv,blk,count))
+    return false;
+  const auto bytes=size_t(count)*BLK_SIZE;
+  auto *src=BlkRAMRange(*bd,uint64_t(blk)*BLK_SIZE,bytes);
+  auto separate=[&](const void *p,size_t n) {
+    const auto a=uintptr_t(dst),b=uintptr_t(p);
+    return a<b ? b-a>=bytes : a-b>=n;
+  };
+  return src && separate(src,bytes) && separate(dv.cur_fat_blk,BLK_SIZE) &&
+         separate(&dv,sizeof(dv)) && separate(bd,sizeof(*bd)) && separate(&blkdev,sizeof(blkdev));
+}
+
 static bool BlkRange(const CDrv *dv,int64_t blk,int64_t count)
 {
   return dv && BlkDataRange(dv,blk,count) && BlkDevLockTarget(dv->bd);

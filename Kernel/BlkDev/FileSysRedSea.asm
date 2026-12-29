@@ -15,7 +15,7 @@ BITS 64
 HOLYC_COMMAND RedSeaInitHC,RedSeaInitCpp,1
 HOLYC_COMMAND RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_COMMAND RedSeaFileFindHC,RedSeaFileFindCpp,5,0,HC_CALL_PRINT
-HOLYC_CPP RedSeaFileReadHC,RedSeaFileReadCpp,5
+HOLYC_COMMAND RedSeaFileReadHC,RedSeaFileReadCpp,5,0,HC_CALL_PRINT
 HOLYC_COMMAND RedSeaCdHC,RedSeaCdCpp,2,1,HC_CALL_PRINT
 HOLYC_COMMAND RedSeaFilesDelHC,RedSeaFilesDelCpp,6
 HOLYC_COMMAND RedSeaFileWriteHC,RedSeaFileWriteCpp,7

@@ -1669,7 +1669,15 @@ constexpr std::string_view drive_path_exceptions[]{
 constexpr CTextProbe drive_path_exception_probe{
     "drive-path-exception", "/DrivePathExceptionProbe.HC", "", "Drive path exceptions ",
     "Drive path exceptions ", "Drive path exceptions 3FFF\n", drive_path_exceptions, true};
+constexpr auto read_exceptions=[] {
+  std::array<std::string_view,58> errors;
+  errors.fill("Drv");
+  return errors;
+}();
 constexpr CTextProbe storage_lifecycle_probes[]{
+    {"whole-reads", "/WholeReads.HC", "", "Whole reads ", "DONE",
+     "Whole reads 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF\n"
+     "Read frames 3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE\n", read_exceptions, true},
     {"storage-lifecycle", "/StorageLifecycleProbe.HC", "", "Storage lifecycle ",
      "Storage lifecycle ", "Storage lifecycle 1FFF\n", {}, true},
     {"directory-lock", "/DirectoryLockProbe.HC", "", "Directory lock ",
