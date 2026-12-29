@@ -1,96 +1,73 @@
 #include "KernelB.UHPP"
 
-extern "C" char *Tabs2SpacesCpp(const char *src)
+extern "C" void _MALLOC(),_FREE(),StrNewHC(),StrUtilHC(),Tabs2SpacesHC(),ScaleIndentHC();
+extern "C" void MStrUtilHC();
+
+extern "C" char *Tabs2SpacesCpp(const char *src,CExeFrame frame)
 {
-  int64_t ch, i, j, l = (StrLen(src) << 1) + 2, col = 0;
-  char *dst = reinterpret_cast<char *>(MAlloc(l, CurrentTask()->data_heap)),
-       *tmp;
-  if (!dst)
-    RaiseHolyC(0x6D654D74754FULL);
-  while ((ch = uint8_t(*src++))) {
-    if (ch == '\t') {
-      j = (col + 8) & ~7;
-      for (i = col; i < j; i++) {
-        dst[i] = ' ';
-        if (i >= l - 2) {
-          tmp = reinterpret_cast<char *>(
-              MAlloc(l << 1, CurrentTask()->data_heap));
-          if (!tmp)
-            RaiseHolyC(0x6D654D74754FULL);
-          MemCpy(tmp, dst, i + 1);
-          Free(dst);
-          l <<= 1;
-          dst = tmp;
-        }
+  size_t len=(StrLen(src)<<1)+2,col=0;
+  auto *dst=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(len),_MALLOC,0));
+  while (auto ch=uint8_t(*src++)) {
+    size_t end=ch=='\t'?(col+8)&~size_t{7}:col+1;
+    if (ch=='\t') ch=' ';
+    do {
+      dst[col++]=ch;
+      if (col>=len-1) {
+        len<<=1;
+        auto *tmp=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(len),_MALLOC,0));
+        MemCpy(tmp,dst,col);
+        frame.Invoke(dst,_FREE);
+        dst=tmp;
       }
-      col = j;
-    } else {
-      dst[col] = ch;
-      if (col >= l - 2) {
-        tmp =
-            reinterpret_cast<char *>(MAlloc(l << 1, CurrentTask()->data_heap));
-        if (!tmp)
-          RaiseHolyC(0x6D654D74754FULL);
-        MemCpy(tmp, dst, col + 1);
-        Free(dst);
-        l <<= 1;
-        dst = tmp;
-      }
-      col++;
-    }
+    } while (col<end);
   }
-  dst[col] = 0;
+  dst[col]=0;
   return dst;
 }
 
-extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor)
+extern "C" char *ScaleIndentCpp(const char *src,uint64_t factor,CExeFrame frame)
 {
-  int64_t ch, i, col = 0;
-  while ((ch = uint8_t(*src++))) {
-    if (ch == '\t')
-      col = (col + 8) & -8;
-    else if (ch == ' ')
+  int64_t col=0;
+  while (*src) {
+    if (*src=='\t')
+      col=(col+8)&-8;
+    else if (*src==' ')
       col++;
     else
       break;
+    src++;
   }
-  src--;
-  col = F64ToI64(F64MulBits(indent_scale_factor, F64FromI64(col)), 0);
-  const auto tabs = col > 0 ? col / 8 : 0;
-  const auto spaces = col & 7;
-  auto *dst = reinterpret_cast<char *>(
-      MAlloc(StrLen(src) + tabs + spaces + 1, CurrentTask()->data_heap));
-  if (!dst)
-    RaiseHolyC(0x6D654D74754FULL);
-  char *dst2 = dst;
-  for (i = tabs; i > 0; i--)
-    *dst2++ = '\t';
-  for (i = spaces; i > 0; i--)
-    *dst2++ = ' ';
-  StrCpyCpp(dst2, src);
+  col=F64ToI64(F64MulBits(factor,F64FromI64(col)),0);
+  const auto tabs=col>0?col/8:0,spaces=col&7;
+  auto len=StrLen(src)+tabs+spaces+1;
+  auto *dst=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(len),_MALLOC,0));
+  auto *p=dst;
+  for (int64_t i=tabs;i>0;i--)
+    *p++='\t';
+  for (int64_t i=spaces;i>0;i--)
+    *p++=' ';
+  StrCpyCpp(p,src);
   return dst;
 }
 
-extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
-                             uint64_t indent_scale_factor)
+extern "C" char *MStrUtilGuestCpp(const char *src,int64_t flags,uint64_t factor,CExeFrame frame)
 {
-  char *dst = StrNew(src, CurrentTask()->data_heap), *dst2, *tmp;
-  if (!dst)
-    RaiseHolyC(0x6D654D74754FULL);
-  StrUtilCpp(dst, flags);
-  if (flags & SUF_T2S) {
-    tmp = Tabs2SpacesCpp(dst);
-    Free(dst);
-    dst = tmp;
+  auto *dst=reinterpret_cast<char *>(frame.Invoke(src,StrNewHC,0));
+  frame.Invoke(dst,StrUtilHC,flags);
+  if (flags&SUF_T2S) {
+    auto *tmp=reinterpret_cast<char *>(frame.Invoke(dst,Tabs2SpacesHC));
+    frame.Invoke(dst,_FREE);
+    dst=tmp;
   }
-  if (flags & SUF_SCALE_INDENT)
-    dst2 = ScaleIndentCpp(dst, indent_scale_factor);
-  else
-    dst2 = StrNew(dst, CurrentTask()->data_heap);
-  if (!dst2)
-    RaiseHolyC(0x6D654D74754FULL);
-  Free(dst);
-  return dst2;
+  auto *res=reinterpret_cast<char *>(flags&SUF_SCALE_INDENT?
+      frame.Invoke(dst,ScaleIndentHC,factor):frame.Invoke(dst,StrNewHC,0));
+  frame.Invoke(dst,_FREE);
+  return res;
+}
+
+extern "C" char *MStrUtilCpp(const char *src,int64_t flags,uint64_t factor)
+{
+  return reinterpret_cast<char *>(CallHolyC3(uintptr_t(MStrUtilHC),uintptr_t(src),flags,factor));
 }
 
 extern "C" void PutCharsHC();

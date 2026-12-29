@@ -709,6 +709,16 @@ EXTERN %2
 	CALL	%2
 	POP	RAX
 	PRINT_HEAP _FREE
+%elifidni %1,MStrPrintHC
+	PUSH	RAX
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	%2
+	POP	RCX
+	PUSH	RAX
+	MOV	RAX,RCX
+	PRINT_HEAP _FREE
+	POP	RAX
 %else
 %ifidni %1,PrintErrHC
 %define %%close_dollar

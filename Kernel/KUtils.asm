@@ -226,7 +226,7 @@ EXTERN DCSymmetrySetCpp
 EXTERN MemPageTable,HeapCtrlInitCpp,HeapCtrlDel
 EXTERN StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
-EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
+EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilGuestCpp
 EXTERN ext
 EXTERN HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
@@ -244,7 +244,7 @@ EXTERN FifoI64NewCpp,FifoI64DelCpp,FifoI64InsCpp,FifoI64RemCpp
 EXTERN FifoI64PeekCpp,FifoI64FlushCpp,FifoI64CntCpp
 EXTERN QSortCpp,QSortI64Cpp,LstMatchCpp
 EXTERN FileReadGuestCpp,FileNameAbsGuestCpp,DirNameAbsGuestCpp
-EXTERN DirCurGuestCpp,DirFileGuestCpp,ExtChgCpp,ExtDftCpp
+EXTERN DirCurGuestCpp,DirFileGuestCpp,ExtChgGuestCpp,ExtDftGuestCpp
 EXTERN FileExtDotCpp
 EXTERN FileExtRemCpp
 EXTERN IsDotZCpp
@@ -326,7 +326,7 @@ GLOBAL ISightPreviewHC
 EXTERN CompressBufFromHolyC,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollar,AreYouSureCpp
-EXTERN StrPrintJoinGuest,MStrPrintBuf,PutSHC,PrintErrBuf,PrintWarnBuf
+EXTERN StrPrintJoinGuest,StrNewHC,PutSHC,PrintErrBuf,PrintWarnBuf
 EXTERN DefineHC,DefineSubHC
 EXTERN _MALLOC,_FREE
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
@@ -477,9 +477,9 @@ HOLYC_CPP StrLastRemHC,StrLastRemCpp,3
 HOLYC_CPP StrFindHC,StrFindCpp,3
 %define HC_SHARED_RETURNS
 HOLYC_CPP WildMatchHC,WildMatchCpp,2
-HOLYC_CPP Tabs2SpacesHC,Tabs2SpacesCpp,1
-HOLYC_CPP ScaleIndentHC,ScaleIndentCpp,2
-HOLYC_CPP MStrUtilHC,MStrUtilCpp,3
+HOLYC_COMMAND Tabs2SpacesHC,Tabs2SpacesCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND ScaleIndentHC,ScaleIndentCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND MStrUtilHC,MStrUtilGuestCpp,3,0,HC_CALL_USER
 HOLYC_CPP HashValHC,HashValCpp,1
 HOLYC_CPP HashDelHC,HashDelCpp,1
 HOLYC_CPP HashTableDelHC,HashTableDelCpp,1
@@ -526,20 +526,20 @@ HOLYC_CPP FifoI64CntHC,FifoI64CntCpp,1
 HOLYC_CPP QSortHC,QSortCpp,4
 HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
-HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3,0,HC_CALL_PRINT
-HOLYC_CPP FileNameAbsHC,FileNameAbsGuestCpp,2
-HOLYC_CPP DirNameAbsHC,DirNameAbsGuestCpp,1
+HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND FileNameAbsHC,FileNameAbsGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DirNameAbsHC,DirNameAbsGuestCpp,1,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DirCurHC,DirCurGuestCpp,2,0,HC_CALL_USER
-HOLYC_CPP DirFileHC,DirFileGuestCpp,3
-HOLYC_CPP ExtChgHC,ExtChgCpp,2
-HOLYC_CPP ExtDftHC,ExtDftCpp,2
+HOLYC_COMMAND DirFileHC,DirFileGuestCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND ExtChgHC,ExtChgGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND ExtDftHC,ExtDftGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP FileExtDotHC,FileExtDotCpp,1
 HOLYC_CPP FileExtRemHC,FileExtRemCpp,2
 HOLYC_CPP IsDotZHC,IsDotZCpp,1
 HOLYC_CPP IsDotCHC,IsDotCCpp,1
 HOLYC_CPP FileNameChkHC,FileNameChkCpp,1
-HOLYC_CPP ToggleZorNotZHC,ToggleZorNotZCpp,1
-HOLYC_CPP FileNameTmpTxtHC,FileNameTmpTxtCpp,0
+HOLYC_COMMAND ToggleZorNotZHC,ToggleZorNotZCpp,1,0,HC_CALL_PRINT
+HOLYC_COMMAND FileNameTmpTxtHC,FileNameTmpTxtCpp,0,0,HC_CALL_PRINT
 HOLYC_CPP CFileNameToHC,CFileNameToCpp,2
 HOLYC_COMMAND Name2DirClusHC,Name2DirClusGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_COMMAND Name2ParentDirClusHC,Name2ParentDirClusGuestCpp,2,0,HC_CALL_PRINT
@@ -736,7 +736,7 @@ HOLYC_COMMAND IsDirHC,IsDirGuestCpp,1
 HOLYC_COMMAND DirHC,DirGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND PutDirLinkHC,PutDirLinkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
-HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT
+HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_COMMAND DirEntryDelHC,DirEntryDelCpp,1,0,HC_CALL_USER
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
@@ -811,10 +811,10 @@ HOLYC_CPP EdCursorRightHC,EdCursorRightCpp,2
 HOLYC_CPP ViewHC,ViewCpp,0
 HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
-HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5
+HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5,0,HC_CALL_USER
 HOLYC_CPP FSizeHC,FSizeCpp,1
-HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3
-HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1
+HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1,0,HC_CALL_USER
 
 ; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
 ; touches the cluster buffer nor changes file_clus_num.
@@ -948,7 +948,7 @@ FBlkEmpty:
 	RET	32
 
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
-HOLYC_COMMAND CopySingleHC,CopySingleCpp,2
+HOLYC_COMMAND CopySingleHC,CopySingleCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DelHC,DelGuestCpp,4
 HOLYC_CPP CompressBufHC,CompressBufFromHolyC,3
 HOLYC_COMMAND ExpandBufHC,ExpandBufCpp,2
@@ -1152,7 +1152,7 @@ GLOBAL StrPrintJoinHC.definition
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
-HOLYC_PRINT MStrPrintHC,MStrPrintBuf,1,HC_JOIN
+HOLYC_PRINT MStrPrintHC,StrNewHC,1,HC_JOIN
 HOLYC_PRINT PrintHC,PutSHC,1,HC_JOIN
 HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN,HC_CALL_PRINT
 HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN,HC_CALL_PRINT

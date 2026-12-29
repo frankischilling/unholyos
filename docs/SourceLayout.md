@@ -5631,6 +5631,21 @@ of `DirCur` in `DskStrA.HC` and the order in which `HomeSet` in
 `DskDirB.HC` frees the old path, copies its replacement into Adam's heap
 and releases the temporary name.
 
+`DirNameAbs` and `FileNameAbs` in `DskStrA.HC` trim the input with
+`MStrUtil`, copy it and format each component with `CatPrint`. A percent
+sign in a directory name can therefore raise `StrPrint` before a file
+operation opens the drive. `PathLookup.HC` checks the exception code,
+caller names and saved frame pointers in fifteen cases. It also checks
+which file wins when a local `.Z` copy and an uncompressed parent copy
+both exist on RedSea and FAT32.
+
+`DirFile` copies the first candidate for its default result. The original
+leaves unsuccessful candidates allocated, even when a parent matches.
+The public call preserves that heap usage. The editor's private
+`DirFileChecked` helper frees those candidates. `PathFrames.HC` checks the buffer sizes,
+callers and release order for path, extension and string operations,
+including the second copy that `MStrPrint` makes in `Kernel/StrPrint.HC`.
+
 `Kernel/BlkDev/DskDirB.UCPP` follows `Dir`, `Cd`, and `IsDir` in
 `DskDirB.HC`. `KDate.UCPP` supplies the `Date2Struct` conversion used
 by the short listing. `Cd` visits each path component and retains the

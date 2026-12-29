@@ -4,6 +4,7 @@ extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC(),FileFindHC(),DelHC(),DirN
 extern "C" void BlkReadHC(),BlkWriteHC(),Clus2BlkHC(),ClusNumNextHC(),ClusAllocHC();
 extern "C" void ClusBlkReadHC(),ClusBlkWriteHC(),ClusWriteHC(),FSetClusHC();
 extern "C" void ThrowHC(),Let2DrvHC();
+extern "C" void FileNameAbsHC(),CAllocHC(),_FREE(),DirContextDelHC();
 
 extern "C" int64_t FSizeCpp(CFile *f)
 {
@@ -24,6 +25,16 @@ void FDel(CFile *f)
   Free(f->clus_buf);
   Free(f->de.full_name);
   Free(f);
+}
+
+static void FDelGuest(CFile *f,CExeFrame frame)
+{
+  // CopySingle can still own the handle if a later Free hook throws.
+  frame.Invoke(f->clus_buf,_FREE);
+  f->clus_buf=nullptr;
+  frame.Invoke(f->de.full_name,_FREE);
+  f->de.full_name=nullptr;
+  frame.Invoke(f,_FREE);
 }
 
 // Mounted image handles are owned by the device, not by the mounting task.
@@ -593,7 +604,10 @@ static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,uint64_t &error,
       }
     }
   }
-  DirContextDelChecked(dirc,!error,&caller);
+  if (call && !error)
+    call->frame.Invoke(dirc,DirContextDelHC,true);
+  else
+    DirContextDelChecked(dirc,!error,&caller);
   if (call) call->dirc=nullptr;
   return okay && !error;
 }
@@ -610,13 +624,20 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   if (!filename || !flags)
     return nullptr;
   auto &task = *CurrentTask();
-  auto *f = reinterpret_cast<CFile *>(CAlloc(sizeof(CFile), task.data_heap));
+  auto alloc=[&](size_t size) {
+    if (call)
+      return reinterpret_cast<uint8_t *>(call->frame.Invoke(
+          reinterpret_cast<void *>(size),CAllocHC,0));
+    return CAlloc(size,task.data_heap);
+  };
+  auto *f=reinterpret_cast<CFile *>(alloc(sizeof(CFile)));
   if (!f)
     return nullptr;
   f->clus = f->file_clus_num = INVALID_CLUS;
   f->max_blk = cnt > 0 ? cnt - 1 : INT64_MAX;
   if (call) call->opening=f;
-  auto *full_name=FileNameAbsChecked(filename,task,0,error);
+  auto *full_name=call?reinterpret_cast<char *>(call->frame.Invoke(filename,FileNameAbsHC,0)):
+                       FileNameAbsChecked(filename,task,0,error);
   if (call) call->name=full_name;
   if (full_name && *full_name && full_name[1]==':')
     f->dv=call ? reinterpret_cast<CDrv *>(call->frame.Invoke(
@@ -638,7 +659,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
     FDel(f);
     return nullptr;
   }
-  f->clus_buf = CAlloc(f->dv->spc*BLK_SIZE, task.data_heap);
+  f->clus_buf=alloc(f->dv->spc*BLK_SIZE);
   if (!f->clus_buf) {
     Free(full_name);
     FDel(f);
@@ -677,7 +698,11 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   if (write)
     f->flags |= FF_WRITE | FF_NEEDS_WRITE;
   if (found) {
-    Free(full_name);
+    if (call) {
+      call->name=nullptr;
+      call->frame.Invoke(full_name,_FREE);
+    } else
+      Free(full_name);
     // Check the extent once before allowing direct block transfers.
     if (f->de.size < 0 || (f->dv->fs_type==FSt_FAT32 &&
         (write || (f->flags&FF_CONTIGUOUS)) &&
@@ -707,7 +732,8 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
       return f;
     }
   }
-  FDel(f);
+  if (call && !error) FDelGuest(f,call->frame);
+  else FDel(f);
   return nullptr;
 }
 
@@ -857,7 +883,11 @@ static uint64_t FClose2(CFile *f,CExeFrame frame,const CDiagnosticCaller &caller
         error=DirNew(dirc->dv,CurrentTask()->cur_dir,&f->de,
                      (f->flags&FF_NEW_FILE)!=0,{DirNewHC,&caller});
       // The exception skips the restore in FClose. Keep the selected directory.
-      DirContextDelChecked(dirc,!error,&caller);
+      if (call) {
+        frame.Invoke(dirc,DirContextDelHC,true);
+        call->dirc=nullptr;
+      } else
+        DirContextDelChecked(dirc,!error,&caller);
       if (error) {
         if (owned) FDel(f);
         return error;
@@ -867,7 +897,8 @@ static uint64_t FClose2(CFile *f,CExeFrame frame,const CDiagnosticCaller &caller
           FAT32StreamCommit(*f,f->de.full_name+2):
           RedSeaStreamCommit(*f->dv,f->de.full_name+2,f->de,f->flags&FF_NEW_FILE);
   }
-  if (okay || !frame.execute) FDel(f);
+  if (okay && frame.execute) FDelGuest(f,frame);
+  else if (!frame.execute) FDel(f);
   return okay?0:0x656C6946; // File
 }
 

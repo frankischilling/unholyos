@@ -378,7 +378,7 @@ extern "C" uint64_t FileFindCpp(const char *name,CDirEntry *entry,uint64_t flags
 }
 
 extern "C" void Let2DrvHC(),ISO1FileFindHC();
-extern "C" void Drv2LetHC(),MStrPrintHC();
+extern "C" void Drv2LetHC(),MStrPrintHC(),ToggleZorNotZHC(),_FREE();
 
 struct CFileSearch
 {
@@ -441,7 +441,7 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
   if (!name || (*name && name[1]==':' &&
       !frame.Invoke(reinterpret_cast<void *>(uintptr_t(*name)),Let2DrvHC,0)))
     return false;
-  CFileSearch search{frame,name,ToggleZorNotZCpp(name)};
+  CFileSearch search{frame,name,reinterpret_cast<char *>(frame.Invoke(name,ToggleZorNotZHC))};
   CDirEntry de;
   auto found=FileGuardCall(&search,CFileSearch::Release,[&]() {
     // Try both spellings in the requested directory before looking up.
@@ -459,6 +459,6 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
     } else
       *entry={};
   }
-  Free(search.alt);
+  frame.Invoke(search.alt,_FREE);
   return found;
 }

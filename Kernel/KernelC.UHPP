@@ -62,7 +62,7 @@ extern "C" char *MStrPrintCpp(const char *fmt, int64_t argc,
                               const uint64_t *argv);
 extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
                              uint64_t indent_scale_factor);
-extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor);
+extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor,CExeFrame frame);
 extern "C" int64_t Spaces2TabsCpp(char *dst, const char *src);
 extern "C" int64_t StrCmpCpp(const uint8_t *a, const uint8_t *b);
 extern "C" void StrCpyCpp(char *dst, const char *src);
@@ -82,7 +82,7 @@ extern "C" void StrPrintHC();
 extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
                               const uint64_t *argv);
 extern "C" char *StrUtilCpp(char *src, int64_t flags);
-extern "C" char *Tabs2SpacesCpp(const char *src);
+extern "C" char *Tabs2SpacesCpp(const char *src,CExeFrame frame);
 bool WildMatch(const char *test_str,const char *wild_str,const char *end);
 extern "C" uint64_t WildMatchCpp(const char *test_str,const char *wild_str);
 
@@ -369,7 +369,7 @@ extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task,CExeFrame frame
 extern "C" char *DirFileCpp(const char *dirname,const char *name,
                             const char *extension);
 extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
-                                 const char *extension);
+                                 const char *extension,CExeFrame frame={});
 char *DirNameAbs(const char *name, const CTask &task);
 extern "C" char *DirNameAbsCpp(const char *name);
 extern "C" CBlkDev *DrvIsWritableCpp(uint8_t drv_let,uint8_t except);
@@ -380,7 +380,7 @@ extern "C" char *FileExtDotCpp(char *src);
 extern "C" char *FileExtRemCpp(char *src,char *dst);
 char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
 extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags);
-extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags);
+extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags,CExeFrame frame={});
 bool FileNameChk(const char *name);
 extern "C" uint64_t FileNameChkCpp(const char *filename);
 bool FilesFindMatch(const char *name, const char *mask, uint64_t flags = 0);
@@ -395,10 +395,10 @@ extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
 char *ToFileLine(const char *fl_file_line, int64_t &line);
 extern "C" void ToFileLineCpp(const char *fl_file_line, char **filename,
                               int64_t *line);
-extern "C" char *ToggleZorNotZCpp(const char *name);
+extern "C" char *ToggleZorNotZCpp(const char *name,CExeFrame frame);
 char *ToggleZorNotZ(const char *name, CHeapCtrl *hc);
 
-extern "C" char *FileNameTmpTxtCpp();
+extern "C" char *FileNameTmpTxtCpp(CExeFrame frame);
 
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
 extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
