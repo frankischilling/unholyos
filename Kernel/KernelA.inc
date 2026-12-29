@@ -553,6 +553,9 @@ EXTERN %2
 ; adapter preserves RBX and leaves all its arguments on our stack.
 %define HC_CALL_USER  2
 %define HC_CALL_PRINT 3
+; Directory and path commands mix variadic output with direct heap
+; calls. A user heap hook can change RBX and the other saved registers.
+%define HC_CALL_PRINT_HEAP 5
 %macro HC_COMMAND_EXECUTE 0-1 0
 .execute:
 %if %1=1
@@ -563,12 +566,15 @@ EXTERN %2
 %endif
 	PUSH	RBP
 	MOV	RBP,RSI
-%if %1=HC_CALL_USER
+%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP
 	PUSH	RBX
 	PUSH	R12
 	PUSH	R13
 	PUSH	R14
 	PUSH	R15
+%endif
+%if %1=HC_CALL_PRINT_HEAP
+	MOV	RBX,RSP
 %elif %1=HC_CALL_PRINT
 	PUSH	RBX
 	MOV	RBX,RSP
@@ -583,8 +589,23 @@ EXTERN %2
 .single:
 	PUSH	RDI
 .invoke:
+%if %1=HC_CALL_PRINT_HEAP
+	LEA	RAX,[REL _FREE]
+	CMP	RDX,RAX
+	JE	.heap
+	LEA	RAX,[REL _MALLOC]
+	CMP	RDX,RAX
+	JE	.heap
 	CALL	RDX
-%if %1=HC_CALL_USER
+	MOV	RSP,RBX
+	JMP	.done
+.heap:
+%endif
+	CALL	RDX
+%if %1=HC_CALL_PRINT_HEAP
+.done:
+%endif
+%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP
 	CLD
 	POP	R15
 	POP	R14

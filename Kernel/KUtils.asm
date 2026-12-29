@@ -285,7 +285,7 @@ EXTERN DVDEjectCpp
 EXTERN DrvIsWritableCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindGuestCpp,FilesFindMatchCpp
+EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkGuestCpp,FilesFindAdapterCpp,FileFindGuestCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN Clus2BlkCpp
 EXTERN ClusReadCpp
@@ -303,7 +303,7 @@ EXTERN DirNewCpp
 EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
-EXTERN DocEdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
+EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
 EXTERN PopUpColorCpp,PopUpColorLightingCpp,PopUpTransformCpp
 EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
@@ -374,7 +374,7 @@ EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
-EXTERN RawPutChar,VGAFlush,PutFileLinkCpp
+EXTERN RawPutChar,VGAFlush,PutFileLinkGuestCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
 EXTERN WinDerivedValsUpdate
 EXTERN WinInside
@@ -529,7 +529,7 @@ HOLYC_CPP LstMatchHC,LstMatchCpp,3
 HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3,0,HC_CALL_PRINT
 HOLYC_CPP FileNameAbsHC,FileNameAbsGuestCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsGuestCpp,1
-HOLYC_CPP DirCurHC,DirCurGuestCpp,2
+HOLYC_COMMAND DirCurHC,DirCurGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP DirFileHC,DirFileGuestCpp,3
 HOLYC_CPP ExtChgHC,ExtChgCpp,2
 HOLYC_CPP ExtDftHC,ExtDftCpp,2
@@ -733,12 +733,12 @@ DRV_LOOKUP Let2BlkDevHC,Let2BlkDevCpp
 	JMP	HC_RETURN_2
 HOLYC_COMMAND CdHC,CdGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_COMMAND IsDirHC,IsDirGuestCpp,1
-HOLYC_CPP DirHC,DirGuestCpp,2
-HOLYC_CPP PutDirLinkHC,PutDirLinkCpp,2
+HOLYC_COMMAND DirHC,DirGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND PutDirLinkHC,PutDirLinkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
 HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
-HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
+HOLYC_COMMAND DirEntryDelHC,DirEntryDelCpp,1,0,HC_CALL_USER
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
 ; frames when a disabled filesystem or a bad drive stops FBlkRead.
 %define CDrv_FS_TYPE	14
@@ -782,9 +782,9 @@ HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
 HOLYC_COMMAND FAT32DirNewHC,FAT32DirNewCpp,4
 HOLYC_COMMAND RedSeaDirNewHC,RedSeaDirNewCpp,4
 HOLYC_COMMAND DirNewHC,DirNewCpp,4
-HOLYC_CPP DirEntryDel2HC,DirEntryDel2Cpp,1
-HOLYC_CPP DirTreeDelHC,DirTreeDelCpp,1
-HOLYC_CPP DirTreeDel2HC,DirTreeDel2Cpp,1
+HOLYC_COMMAND DirEntryDel2HC,DirEntryDel2Cpp,1,0,HC_CALL_USER
+HOLYC_COMMAND DirTreeDelHC,DirTreeDelCpp,1
+HOLYC_COMMAND DirTreeDel2HC,DirTreeDel2Cpp,1
 HOLYC_COMMAND DirContextNewHC,DirContextNewGuestCpp,4
 HOLYC_COMMAND DirContextDelHC,DirContextDelGuestCpp,2
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
@@ -809,7 +809,7 @@ HOLYC_CPP EdCurU8HC,EdCurU8Cpp,1
 HOLYC_CPP EdCursorLeftHC,EdCursorLeftCpp,2
 HOLYC_CPP EdCursorRightHC,EdCursorRightCpp,2
 HOLYC_CPP ViewHC,ViewCpp,0
-HOLYC_CPP HomeSetHC,HomeSetCpp,1
+HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
@@ -1329,7 +1329,7 @@ HOLYC_CPP SoundEffectEndTaskCBHC,SoundEffectEndTaskCBCpp,0
 HOLYC_CPP SoundEffectTaskHC,SoundEffectTaskCpp,1
 HOLYC_CPP NoiseHC,NoiseCpp,3
 HOLYC_CPP SweepHC,SweepCpp,3
-HOLYC_CPP PutFileLinkHC,PutFileLinkCpp,4
+HOLYC_COMMAND PutFileLinkHC,PutFileLinkGuestCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP OneTimePopUpHC,OneTimePopUpCpp,3
 HOLYC_CPP RegOneTimePopUpHC,RegOneTimePopUpCpp,2
 HOLYC_CPP InsRegHC,InsRegCpp,2

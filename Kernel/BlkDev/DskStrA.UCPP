@@ -568,13 +568,20 @@ extern "C" char *DirCurCpp(const CTask *task,void *mem_task)
   return DirCurChecked(task,mem_task,nullptr);
 }
 
-extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task)
+extern "C" void DirCurHC(),Drv2LetHC(),_MALLOC();
+
+extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task,CExeFrame frame)
 {
-  uint64_t error=0;
-  auto *res=DirCurChecked(task,mem_task,&error);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  if (!frame.execute)
+    return reinterpret_cast<char *>(CallHolyC2(uintptr_t(DirCurHC),uintptr_t(task),uintptr_t(mem_task)));
+  if (!task) task=CurrentTask();
+  if (!task->cur_dir) return nullptr;
+  auto size=StrLen(task->cur_dir)+3;
+  auto *st=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,mem_task));
+  *st=frame.Invoke(task->cur_dv,Drv2LetHC);
+  st[1]=':';
+  StrCpyCpp(st+2,task->cur_dir);
+  return st;
 }
 
 char *DirFileChecked(const char *dirname,const char *name,

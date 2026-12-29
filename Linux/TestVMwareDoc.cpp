@@ -68,6 +68,8 @@ Free(vm_adam_line);
   start+="\n"+Source("DriveDelete.HC");
   start+="\n"+Source("DriveCommands.HC");
   start+="\n"+Source("DirectoryLookup.HC");
+  start+="\n"+Source("DirectoryListing.HC");
+  start+="\n"+Source("DirectoryCleanup.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("WholeReads.HC");
@@ -423,6 +425,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Drive commands ","3FFFFFFFFFFF FF FFFFFFFF F DONE"},
       {"Directory lookup ","FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF"},
       {"Lookup calls ","FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE"},
+      {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
+      {"Directory cleanup ","7F 7F DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Whole reads ","3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF"},

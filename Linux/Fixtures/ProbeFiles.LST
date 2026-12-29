@@ -1,6 +1,8 @@
 DriveServicesProbe
 PathNamesProbe
 DirectoryServicesProbe
+DirectoryListing
+DirectoryCleanup
 DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
