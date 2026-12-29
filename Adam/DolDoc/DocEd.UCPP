@@ -1,8 +1,8 @@
 #include "DolDoc.UHPP"
-#include "../AHash.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
 
-extern "C" void ViewHC(),DocHelpIdxHC();
+extern "C" void ViewHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
 extern "C" uint64_t ViewCpp()
@@ -203,7 +203,7 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
       ACDDefsPutCpp(doc,filename,num);
     } else {
       doc->desc=0x78646E49706C6548; // HelpIndx
-      CallHolyC2(reinterpret_cast<uintptr_t>(DocHelpIdxHC),reinterpret_cast<uintptr_t>(doc),
+      CallHolyC2(doc_imports.DocHelpIdx,reinterpret_cast<uintptr_t>(doc),
                  reinterpret_cast<uintptr_t>(filename));
     }
     // DocEd.HC leaves the generated page on the caller's heap under EDF_BAIL.

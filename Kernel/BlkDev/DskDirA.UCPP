@@ -1,15 +1,33 @@
 #include "../KernelB.UHPP"
 
-extern "C" void DirNewHC();
+extern "C" void DirNewHC(),FAT32DirNewHC(),RedSeaDirNewHC(),DrvChkHC();
+extern "C" void ThrowHC();
 
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
-                               uint8_t free_old_chain)
+                               uint8_t free_old_chain,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  if (auto error=DirNew(dv,cur_dir,entry,free_old_chain,caller))
-    RaiseHolyC(error);
-  // Both reference directory writers return FALSE after publishing the entry.
+  if (!DrvChkCpp(dv,false))
+    frame.Invoke(dv,DrvChkHC,1);
+  if (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)
+    return frame.Invoke(dv,dv->fs_type==FSt_REDSEA?RedSeaDirNewHC:FAT32DirNewHC,
+                        cur_dir,entry,free_old_chain);
+  CDiagnosticCaller::Adapter(__builtin_frame_address(0)).Error(
+      "File System Not Supported\n",0,nullptr);
   return false;
+}
+
+bool CDirWrite::Read(CDrv &dv,uint64_t pos)
+{
+  if (!DrvReadBytes(dv,sector,pos-pos%BLK_SIZE,BLK_SIZE)) return false;
+  blk=pos/BLK_SIZE;
+  return true;
+}
+
+void CDirWrite::Submit(CDrv &dv,CExeFrame frame)
+{
+  if (blk>=0 && FileWriteProtected(dv))
+    BlkWriteProtected(dv,frame,sector,blk);
+  frame.Invoke(reinterpret_cast<void *>(0x7665446B6C42),ThrowHC,0); // BlkDev
 }
 
 // Native callers release their locks and directory contexts before throwing.

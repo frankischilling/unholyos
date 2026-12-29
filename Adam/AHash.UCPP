@@ -1,12 +1,9 @@
 #include "AHash.UHPP"
 #include "ABlkDev/ADskB.UHPP"
 #include "DolDoc/DolDoc.UHPP"
-#include "../Kernel/KExts.UHPP"
 #include "../Kernel/KernelB.UHPP"
 
-extern "C" int64_t HashTypeNumCpp(const CHash *entry);
-extern "C" uint64_t HashValCpp(const CHash *entry);
-extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+extern "C" bool DocLinkHelpModule(CDoc *doc,const char *name);
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -178,7 +175,7 @@ static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
   } else
     DocPrintCpp(doc, "%-20s", 1, &name);
 
-  char buf[512]{};
+  char buf[512];
   if (!task) {
     if (ptr.type & HTT_DEFINE_STR) {
       auto *value = reinterpret_cast<const CHashDefineStr *>(&ptr);
@@ -198,7 +195,8 @@ static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
     const uint64_t args[]{ptr.use_cnt, uint64_t(size)};
     CatPrintCpp(buf, size == -1 ? " %04X            " : " %04X %010X ",
                 size == -1 ? 1 : 2, args);
-  }
+  } else
+    *buf=0;
 
   uint32_t type = publics ? ptr.type & ~HTF_PUBLIC : ptr.type;
   if (!(type & HTG_TYPE_MASK))
@@ -309,7 +307,7 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
   }
   if (doc) {
     if (doc->head.next==&doc->head &&
-        (!idx || !doc_imports.DocLinkHelp || !doc_imports.DocLinkHelp(doc,idx)))
+        (!idx || !DocLinkHelpModule(doc,idx)))
       DocPrintCpp(doc, "No Match", 0, nullptr);
     else
       DocRecalc(*doc);
@@ -393,7 +391,7 @@ static void MapFileLoad(const char *filename,CHashTable *table,const void *frame
   }
   if (!doc)
     return;
-  const bool native=base && (base==uintptr_t(SYS_KERNEL) || base==compiler_code_base);
+  const bool native=NativeMapBase(base);
   for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next) {
     if (entry->Type() != DOCT_LINK)
       continue;

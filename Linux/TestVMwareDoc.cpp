@@ -60,6 +60,7 @@ Free(vm_adam_line);
   start+="\n"+Source("StreamOpenErrors.HC");
   start+="\n"+Source("StreamBuffer.HC");
   start+="\n"+Source("StreamCalls.HC");
+  start+="\n"+Source("OpenCalls.HC");
   start+="\n"+Source("FatDriveCalls.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("RawSectorState.HC");
@@ -394,6 +395,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
       {"Stream calls ","FFFFF FFFFF FFFFF FFFFF 3FFF DONE"},
+      {"Open calls ","FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE"},
       {"FAT calls ","FFFC33CF FFFC33CF FFFFFFFF FFFFFFFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},

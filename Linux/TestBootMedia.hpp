@@ -212,6 +212,9 @@ constexpr std::string_view compiler_public_names[]{
     "DirTreeSerializeSize", "DirTreeSerializeFill", "DirTreeSerialize",
     "DirTreeUnserialize2", "DirTreeUnserialize", "FOFlatten", "Size1",
     "Size", "FileCnt", "FF", "Zip", "Unzip",
+    "HashEntriesCompare", "HashEntriesCompare2", "HelpIndexCnt", "HelpIndexStr",
+    "HelpComment", "HashEntriesCompare3", "Who", "HashDepthRep",
+    "DocHelpIdx", "PopUpHelpIndex", "MapFileLoad",
     "ChkDskConfirm", "RedSeaChkDskLst", "RedSeaChkDsk", "FAT32ChkDskLst",
     "FAT32ChkDsk", "DskChk", "RedSeaDrvView", "FAT32DrvView",
     "DrvView", "DskView", "RedSeaUnusedDrvSpace", "FAT32UnusedDrvSpace",
@@ -779,7 +782,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "BootDVDTemplate",
       "CdCpp", "ClipDelCpp",
       "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
-      "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
+      "KeyDevAddCpp", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
@@ -847,7 +850,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
-  Check(native_imports == 156 + std::size(home_imports) + std::size(doc_output_imports) +
+  constexpr std::string_view report_imports[]{
+      "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
+      "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
+  Check(native_imports == 156 + std::size(report_imports) + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
@@ -860,6 +866,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
+            std::ranges::all_of(report_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            !import_names.contains("__unholyos_sysv.MapFileLoad") &&
             data_imports == 61 + std::size(device_data) &&
             !import_names.contains("blkdev_text_attr") &&
             !import_names.contains("drv_text_attr") &&
@@ -1032,7 +1042,6 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocSourceHighlight",
                                          "__unholyos_sysv.DocLinkPathsChecked",
                                          "__unholyos_sysv.DocLinkSymbol",
-                                         "__unholyos_sysv.DocLinkHelp",
                                          "DocPrintPartial", "DocPrintAtomic",
                                          "DVDImageRead", "DVDImageWriteTask", "DVDImageWrite",
                                          "DirFileDoc", "FMCollectUncollapsedLst", "FMMarkUncollapsed",

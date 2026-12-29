@@ -89,12 +89,15 @@ struct CFAT32StreamLinks
 };
 
 static bool FAT32StreamNext(const CDrv &dv, CFAT32StreamLinks &links,
-                            uint32_t c, uint64_t limit, uint32_t &next,bool release=false)
+                            uint32_t c, uint64_t limit, uint32_t &next,
+                            bool release=false,bool inspect=false)
 {
   constexpr uint32_t count = BLK_SIZE / sizeof(uint32_t);
   const auto sector = c / count;
   if (links.sector != sector) {
-    if (!DrvFATRead(dv, sector, links.table, 0, sizeof(links.table)))
+    if (inspect) {
+      if (!DrvFATInspect(dv,sector,links.table)) return false;
+    } else if (!DrvFATRead(dv,sector,links.table,0,sizeof(links.table)))
       return false;
     links.sector = sector;
   }
@@ -109,7 +112,8 @@ static bool FAT32StreamNext(const CDrv &dv, CFAT32StreamLinks &links,
 template<bool stream=false>
 static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
                              uint32_t *tail=nullptr,uint64_t parent=0,
-                             bool contiguous=false,bool *linear=nullptr,bool release=false)
+                             bool contiguous=false,bool *linear=nullptr,bool release=false,
+                             bool inspect=stream)
 {
   count=0;
   const auto limit=FAT32ClusLimit(dv);
@@ -126,7 +130,8 @@ static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
     if constexpr (stream)
       if (c==parent || c==uint64_t(dv.root_clus))
         return false;
-    if (locked ? !FAT32StreamNext(dv,links,c,limit,next,release) : !FAT32Next(dv,c,next))
+    if (locked ? !FAT32StreamNext(dv,links,c,limit,next,release,inspect) :
+                 !FAT32Next(dv,c,next))
       return false;
     if (next>=FAT32_EOC) {
       if (tail)
@@ -151,13 +156,13 @@ static bool FAT32ChainLength(const CDrv &dv,uint64_t c,uint64_t &count,
 }
 
 static inline bool FAT32ChainTail(const CDrv &dv,uint64_t c,uint32_t &tail,
-                            uint64_t &count)
+                                  uint64_t &count,bool inspect=false)
 {
   tail=0;
   count=0;
   if (!c || (c>=FAT32_EOC && c<=0x0FFFFFFF))
     return true;
-  return FAT32ChainLength(dv,c,count,&tail);
+  return FAT32ChainLength(dv,c,count,&tail,0,false,nullptr,false,inspect);
 }
 
 // A contiguous run needs only its start, including during rollback.
@@ -166,4 +171,75 @@ struct CFAT32Chain
   uint32_t start;
   uint32_t *list;
   uint32_t operator[](uint64_t i) const { return list ? list[i] : start+i; }
+};
+
+constexpr unsigned FAT32_LONG_SLOTS=(255+12)/13;
+
+struct CFATLongName
+{
+  char name[CDIR_FILENAME_LEN]{};
+};
+
+struct CFATDirPos
+{
+  uint64_t short_pos=0,long_pos[FAT32_LONG_SLOTS]{};
+  uint64_t gap[3]{},end_pos=0;
+  uint8_t long_count=0,preceding=0;
+};
+
+// Only a writer keeps the sector containing the end marker. Its drive
+// lock covers the lookup and publication of the new directory entry.
+struct CFATDirSpace
+{
+  CFATDirPos pos;
+  uint32_t end_clus=0;
+  uint8_t sector[BLK_SIZE];
+};
+
+// FAT32FileFind and FAT32FileRead use ClusRead and ClusBlkRead. A load
+// selects the sector of the current cluster and returns its full U32 link.
+// Stop at the last requested cluster, even when it has another link.
+struct CFAT32ReadLinks
+{
+  uint64_t limit;
+  uint32_t checkpoint, span = 1, steps = 0;
+
+  bool Next(CDrv &dv, uint32_t c, uint32_t &next)
+  {
+    int64_t link = c;
+    if (c < 2 || c >= limit || FAT32ClusNumNext(dv, link, 1))
+      return false;
+    if (link == int64_t(INVALID_CLUS)) {
+      next = FAT32_EOC;
+      return dv.cur_fat_blk[c % (BLK_SIZE / sizeof(uint32_t))] != 0;
+    }
+    return Follow(c,link,next);
+  }
+
+  bool Follow(uint32_t c,uint32_t link,uint32_t &next)
+  {
+    if (link < 2 || link >= limit || link == c || link == checkpoint)
+      return false;
+    next = link;
+    if (++steps == span) {
+      checkpoint = next;
+      span *= 2;
+      steps = 0;
+    }
+    return true;
+  }
+};
+
+// Keep one sector walker for all directory operations. The caller owns
+// the callback and its captures until the walk returns.
+struct CFATDirVisit
+{
+  const void *context;
+  int (*call)(const void *,const CRedSeaDirEntry &,const CFATDirPos &);
+
+  template<class Visit>
+  CFATDirVisit(const Visit &visit) : context(&visit),
+      call([](const void *p,const CRedSeaDirEntry &de,const CFATDirPos &pos) {
+        return (*static_cast<const Visit *>(p))(de,pos);
+      }) {}
 };

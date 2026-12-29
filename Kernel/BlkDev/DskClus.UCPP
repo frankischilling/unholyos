@@ -2,6 +2,8 @@
 
 extern "C" void BlkReadHC(),BlkWriteHC(),ClusBlkReadHC(),ClusBlkWriteHC();
 extern "C" void ClusNumNextHC(),DrvFATBlkSetHC();
+extern "C" void DrvChkHC(),ThrowHC(),RedSeaAllocClusHC();
+extern "C" void FAT32AllocClusHC(),FAT32AllocContiguousClusHC();
 
 namespace {
 constexpr uint64_t DRV_EXCEPT = 0x767244;
@@ -155,21 +157,31 @@ extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cn
   return CallHolyC4(uintptr_t(ClusBlkWriteHC),uintptr_t(dv),uintptr_t(buf),c,blks);
 }
 
-extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,
-                                uint8_t contiguous)
+void ClusAllocError(CDrv &dv,uint64_t error,int64_t copy,CExeFrame frame)
 {
-  DrvChkCpp(dv,true);
+  // On a protected drive the allocator has edited the selected sector.
+  // DrvFATBlkClean must still reach BlkWrite with those bytes.
+  if (error==0x7665446B6C42 && (dv.fat_blk_dirty&1) && FileWriteProtected(dv))
+    BlkWriteProtected(dv,frame,nullptr,copy);
+  frame.Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
+}
+
+extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,
+                                uint8_t contiguous,CExeFrame frame)
+{
+  if (!DrvChkCpp(dv,false))
+    frame.Invoke(dv,DrvChkHC,1);
   if (cnt<=0) return c;
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      return RedSeaAllocClusCpp(dv,cnt);
+      return frame.Invoke(dv,RedSeaAllocClusHC,cnt);
     case FSt_FAT32:
-      if (contiguous) {
-        if (c) RaiseHolyC(FILE_EXCEPT);
-        return FAT32AllocContiguousClusCpp(dv,cnt);
-      }
-      return FAT32AllocClusCpp(dv,c,cnt);
+      if (!contiguous)
+        return frame.Invoke(dv,FAT32AllocClusHC,c,cnt);
+      if (c)
+        return frame.Invoke(reinterpret_cast<void *>(FILE_EXCEPT),ThrowHC,0);
+      return frame.Invoke(dv,FAT32AllocContiguousClusHC,cnt);
     default:
-      RaiseHolyC(DRV_EXCEPT);
+      return frame.Invoke(reinterpret_cast<void *>(DRV_EXCEPT),ThrowHC,0);
   }
 }

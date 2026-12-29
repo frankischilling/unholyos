@@ -344,7 +344,10 @@ static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,CExeFrame frame=
       if (result==2) stale=true;
       return result && dv.bd==bd?0:drv;
     }
-    if (guest) return BlkFATWrite(dv,blk,stale);
+    if (guest) {
+      if (FileWriteProtected(dv)) return 0x7665446B6C42;
+      return BlkFATWrite(dv,blk,stale);
+    }
     auto *buf=reinterpret_cast<const uint8_t *>(dv.cur_fat_blk);
     return BlkDevWriteBytes(*dv.bd,buf,blk*BLK_SIZE,BLK_SIZE,&dv)?0:drv;
   };
@@ -407,6 +410,22 @@ static bool DrvFATLoad(CDrv &dv,int64_t index,uint8_t copy)
   dv.cur_fat_blk_num=index;
   if (auto *sel=DrvFATCopy(dv)) *sel=copy;
   return true;
+}
+
+// The caller owns the drive. Inspecting another chain for a cross-link
+// must leave the directory reader's selected FAT sector alone.
+bool DrvFATInspect(const CDrv &dv,uint64_t index,uint32_t *buf)
+{
+  uint64_t blk;
+  if (!DrvFATSector(dv,index,0,blk)) return false;
+  if (dv.cur_fat_blk && dv.cur_fat_blk_num==int64_t(index)) {
+    auto *copy=DrvFATCopy(dv);
+    if ((dv.fat_blk_dirty&1) || (copy && !*copy)) {
+      MemCpy(buf,dv.cur_fat_blk,BLK_SIZE);
+      return true;
+    }
+  }
+  return BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(buf),blk*BLK_SIZE,BLK_SIZE);
 }
 
 bool DrvFATRead(const CDrv &drive,uint64_t index,void *buf,size_t offset,size_t bytes)
