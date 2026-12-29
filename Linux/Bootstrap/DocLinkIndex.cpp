@@ -947,10 +947,19 @@ try {
   // open the ABI entry points, and an unrelated helper cannot win.
   for (const auto &[adapter,name]:forwarders) {
     const auto target=symbols.find(name),body=names.find(name);
-    if (target!=symbols.end() && !target->second.ambiguous &&
-        target->second.file==adapter.first && target->second.line==adapter.second &&
-        body!=names.end() && !body->second.ambiguous && body->second.file==adapter.first)
+    if (target==symbols.end() || target->second.ambiguous ||
+        target->second.file!=adapter.first || target->second.line!=adapter.second)
+      continue;
+    if (body!=names.end() && !body->second.ambiguous && body->second.file==adapter.first)
       target->second=body->second;
+    else {
+      // PutS and DocDump overload the native name. A forwarding guest
+      // adapter supplies the frame to the overload that accepts it.
+      auto it=definitions.find({OriginalSource(adapter.first),name});
+      if (it!=definitions.end() && it->second.rank==2 && !it->second.ambiguous &&
+          it->second.file==adapter.first)
+        target->second=it->second;
+    }
   }
   const auto bindings=DocBindings();
   // Some native commands have no HolyC declaration on the DVD. Follow

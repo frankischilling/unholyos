@@ -42,7 +42,7 @@ uintptr_t gr_hline_source, gr_vline_source;
 uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
 void GrHLineGuestHC(), GrVLineGuestHC();
 void GrPlotGuestHC(), GrPeekGuestHC(), GrPlot3BGuestHC(), GrPlot3GuestHC();
-void Code2SpriteElemHC(), Code2SpriteHC();
+void SpriteElem2CodeHC(),Sprite2CodeHC(),Code2SpriteElemHC(),Code2SpriteHC();
 void MeshVertexNewGuestHC();
 void MeshTriNewGuestHC();
 void MeshVertexFindScrPtGuestHC();
@@ -534,14 +534,15 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !bitmap_menu->sub_idx || !bitmap_menu->sub_idx[0])
     return sprite_bitmap;
   constexpr const char *sprite_code = "/Adam/Gr/SpriteCode.HC";
-  static constexpr CAdamKernelSource write[]{
-      {"SpriteElem2Code", 2}, {"Sprite2Code", 2}};
+  static constexpr CAdamAdapter write[]{
+      {"SpriteElem2Code",2,SpriteElem2CodeHC},
+      {"Sprite2Code",2,Sprite2CodeHC}};
   static constexpr CAdamAdapter read[]{
       {"Code2SpriteElem", 2, Code2SpriteElemHC},
       {"Code2Sprite", 2, Code2SpriteHC}};
   CAdamSourceVersion spr_code{spr_code_source,spr_code_size};
   if (!AdamSourceLoad(sprite_code,retained_code,0,&spr_code) ||
-      !AdamStageKernelSources(table,startup.sprite_write,write,spr_code.matched) ||
+      !AdamStageSources(table,startup.sprite_write,write,spr_code.matched) ||
       !AdamStageSources(table,startup.sprite_read,read,spr_code.matched))
     return sprite_code;
   constexpr const char *sprite_sidebar = "/Adam/Gr/SpriteSideBar.HC";

@@ -6,7 +6,7 @@
 
 #include <bit>
 
-extern "C" void Code2SpriteHC(),Code2SpriteElemHC();
+extern "C" void Code2SpriteElemHC();
 extern "C" void Code2SpritePartHC(),LexD2I32HC(),LexD3I32HC();
 
 struct CCode2Sprite
@@ -517,9 +517,11 @@ static uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CStmtCaller &caller)
   return result;
 }
 
-uint8_t *Code2Sprite(CDoc *&doc,int64_t *size,const CDiagnosticCaller &editor)
+extern "C" uint8_t *Code2SpriteEditCpp(CDoc *doc,int64_t *size,CDoc **draft,CExeFrame frame)
 {
-  return Code2Sprite(doc,size,CStmtCaller{Code2SpriteHC,&editor});
+  auto *elems=Code2Sprite(doc,size,{__builtin_frame_address(0),frame});
+  *draft=doc;
+  return elems;
 }
 
 extern "C" uint8_t *Code2SpriteCpp(CDoc *doc,int64_t *size,CExeFrame frame)

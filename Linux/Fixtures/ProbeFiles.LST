@@ -12,6 +12,7 @@ Fat32RAM
 StreamOpenErrors
 StreamOpenNative
 StreamBuffer
+StreamCalls
 WholeFileFull
 RawSectorState
 FatPrivate

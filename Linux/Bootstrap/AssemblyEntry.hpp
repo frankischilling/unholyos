@@ -33,7 +33,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       "GR_POINT","GR_DEPTH_GUEST","AMATH_INVERSE","HYPERBOLIC",
       "CALL_HOLYC_CALLBACK","CALL_HOLYC_CHECKED","F64_BINOP","F64_UNOP",
       "F64_ROUND","F64_EXP","F64_LOG","ODE_SCALE","ODE_KARP","MEMSET",
-      "REP_IO","XCHG_HC","PUT_HEX","HEAP_QUERY","BLK_TRANSFER","DRV_LOOKUP","DISK_RELEASE"};
+      "REP_IO","XCHG_HC","PUT_HEX","HEAP_QUERY","CLUS_REQUEST","BLK_TRANSFER","DRV_LOOKUP","DISK_RELEASE"};
   if (!global && std::find(std::begin(macros),std::end(macros),token)==std::end(macros))
     return {};
   const auto first=row.find_first_not_of(" \t",space);
@@ -62,9 +62,9 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
         const auto suffix=callee.substr(stem.size());
         if (adapter && suffix=="Cpp")
           return {name,global,{},false,callee};
-        if ((token=="BLK_TRANSFER" && suffix=="GuestCpp") ||
+        if (((token=="BLK_TRANSFER" || adapter) && suffix=="GuestCpp") ||
             (token=="DRV_LOOKUP" && suffix=="Cpp") ||
-            (token=="HOLYC_CPP" && (suffix.empty() || suffix=="GuestCpp" || suffix=="AdapterCpp")) ||
+            (token=="HOLYC_CPP" && (suffix.empty() || suffix=="AdapterCpp")) ||
             (token=="HEAP_ALLOC_HOLYC" &&
              (suffix=="Cpp" || suffix=="OrThrowCpp" ||
               suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")))

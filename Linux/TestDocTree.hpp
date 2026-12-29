@@ -28,6 +28,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Assembler frames 7FFFFFFF DONE\n",{},true},
     {"doc-output-frames","/DocOutputFrames.HC","","Doc output frames "," DONE",
      "Doc output frames 1FFFFF DONE\n",{},true},
+    {"sprite-write-frames","/SpriteWriteFrames.HC","","Sprite writer "," DONE",
+     "Sprite writer 1FF DONE\n",{},true},
     {"key-output-frames","/KeyOutputFrames.HC","","Key device frames "," DONE",
      "Key device frames FFFFFFFFFFF DONE\n",{},true},
     {"stream-context","/StreamFrames.HC","","Stream context "," DONE",

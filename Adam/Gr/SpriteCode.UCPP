@@ -1,7 +1,28 @@
-#include "Gr.UHPP"
+#include "SpriteEd.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 #include <bit>
-#include <initializer_list>
+
+extern "C" void SpriteElem2CodeHC(),DocPrintHC(),Color2StrHC();
+
+// DocPrint takes argc followed by the arguments on the caller's stack.
+struct CSpritePrint
+{
+  CDoc *doc;
+  CExeFrame frame;
+
+  void operator()(const char *fmt) const
+  {
+    frame.Invoke(doc,DocPrintHC,fmt,0);
+  }
+
+  template<size_t Count>
+  void operator()(const char *fmt,const uint64_t (&args)[Count]) const
+  {
+    uint64_t words[Count+2]{uintptr_t(fmt),Count};
+    for (size_t i=0;i<Count;i++) words[i+2]=args[i];
+    frame.execute(doc,frame.rbp,DocPrintHC,Count+2,words);
+  }
+};
 
 static uint64_t SpriteCodeI32(const uint8_t *src)
 {
@@ -24,7 +45,7 @@ static uint64_t SpriteCodeDegrees(const uint8_t *src)
   return F64MulBits(angle, F64DivBits(F64FromI64(180), pi));
 }
 
-static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
+static void SpriteElem2Code(CDoc *doc,const uint8_t *elem,CExeFrame frame)
 {
   char buf[144];
   if (!doc)
@@ -32,12 +53,7 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
   auto type = *elem & SPG_TYPE_MASK;
-  auto print = [&](const char *fmt, std::initializer_list<uint64_t> args = {}) {
-    if (args.size())
-      DocPrintCpp(doc, fmt, args.size(), args.begin());
-    else
-      DocPutS(*doc, fmt, StrLen(fmt));
-  };
+  const CSpritePrint print{doc,frame};
   auto n = [elem](size_t offset) { return SpriteCodeI32(elem + offset); };
   constexpr auto x1 = offsetof(CSpritePt, x1), y1 = offsetof(CSpritePt, y1);
   constexpr auto x2 = offsetof(CSpritePtPt, x2), y2 = offsetof(CSpritePtPt, y2);
@@ -49,7 +65,7 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
     uint32_t color = elem[1];
     if (type == SPT_DITHER_COLOR)
       color |= ROPF_DITHER | (uint32_t(elem[2]) << 16);
-    print("{%s}", {reinterpret_cast<uintptr_t>(Color2StrCpp(buf, color))});
+    print("{%s}", {frame.Invoke(buf,Color2StrHC,color)});
     break;
   }
   case SPT_TRANSFORM_ON:
@@ -116,8 +132,10 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
         print("(%d,%d,%d)", {x, y, SpriteCodeI32(p + 8)});
       else
         print("(%d,%d)", {x, y});
-      if (i + 1 < num)
-        print((i & 3) == 3 ? ",\n" : ",");
+      if (i+1<num) {
+        print(",");
+        if ((i&3)==3) print("\n");
+      }
     }
     if (!spline)
       print("}");
@@ -139,8 +157,7 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
       uint64_t value = *byte >> shift;
       if (shift > 5)
         value |= uint64_t(byte[1]) << (8 - shift);
-      char digit = '0' + (value & 7);
-      DocPutS(*doc, &digit, 1);
+      print("%d",{value&7});
       if (++col >= 64 && i + 1 < num) {
         print("\n");
         col = 0;
@@ -158,11 +175,12 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
     int64_t col = 0;
     for (int64_t j = 0; j < height; j++)
       for (int64_t i = 0; i < width_internal; i++, p++) {
-        // Each byte is a separate DolDoc insertion in SpriteElem2Code.
-        char ch = i >= width ? '_'
-                  : *p < 16  ? "0123456789ABCDEF"[*p]
-                             : CH_SHIFT_SPACE;
-        DocPutS(*doc, &ch, 1);
+        if (i>=width)
+          print("_");
+        else if (*p<16)
+          print("%X",{*p});
+        else
+          print("%c",{CH_SHIFT_SPACE});
         if (++col >= k && (i + 1 < width_internal || j + 1 < height)) {
           print("\n");
           col = 0;
@@ -199,7 +217,7 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
     print(":");
     for (int64_t i = 0; i < tri_cnt; i++, p += sizeof(CMeshTri)) {
       print("(%s,%d,%d,%d)",
-            {reinterpret_cast<uintptr_t>(Color2StrCpp(buf, SpriteCodeI32(p))),
+            {frame.Invoke(buf,Color2StrHC,SpriteCodeI32(p)),
              SpriteCodeI32(p + 4), SpriteCodeI32(p + 8), SpriteCodeI32(p + 12)});
       if (i + 1 < tri_cnt)
         print(",");
@@ -215,17 +233,18 @@ static void SpriteElem2Code(CDoc *doc, const uint8_t *elem)
   print(";\n");
 }
 
-extern "C" void SpriteElem2CodeCpp(CDoc *doc, const CSprite *tmpg)
+extern "C" void SpriteElem2CodeCpp(CDoc *doc,const CSprite *tmpg,CExeFrame frame)
 {
   if (tmpg)
-    SpriteElem2Code(doc, &tmpg->type);
+    SpriteElem2Code(doc,&tmpg->type,frame);
 }
 
-extern "C" void Sprite2CodeCpp(CDoc *doc, const uint8_t *elems)
+extern "C" void Sprite2CodeCpp(CDoc *doc,const uint8_t *elems,CExeFrame frame)
 {
   while (elems && (*elems & SPG_TYPE_MASK)) {
-    SpriteElem2Code(doc, elems);
-    const auto bytes = SpriteRecordStep(elems);
+    // SpriteCode.HC points at the queue record preceding the packed bytes.
+    frame.Invoke(doc,SpriteElem2CodeHC,uintptr_t(elems)-offsetof(CSprite,type));
+    const auto bytes=SpriteEditorImports()->SpriteRecordStep(elems);
     if (bytes <= 0)
       break;
     elems += bytes;

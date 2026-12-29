@@ -2,6 +2,11 @@
 
 BITS 64
 SECTION .text
+GLOBAL SpriteElem2CodeHC,Sprite2CodeHC
+EXTERN SpriteElem2CodeCpp,Sprite2CodeCpp
+HOLYC_COMMAND SpriteElem2CodeHC,SpriteElem2CodeCpp,2,0,HC_CALL_PRINT
+HOLYC_COMMAND Sprite2CodeHC,Sprite2CodeCpp,2
+
 GLOBAL Code2SpriteElemHC,Code2SpriteHC,Code2SpriteBodyHC
 EXTERN Code2SpriteElemCpp,Code2SpriteCpp,Code2SpriteBodyCpp
 
@@ -18,4 +23,8 @@ Code2SpritePartHC:
 	RET	16
 
 HOLYC_COMMAND Code2SpriteHC,Code2SpriteCpp,2
+; The editor also needs to know whether LexFilePop consumed the draft.
+GLOBAL Code2SpriteEditHC
+EXTERN Code2SpriteEditCpp
+HOLYC_COMMAND Code2SpriteEditHC,Code2SpriteEditCpp,3,0,0,Code2SpriteHC
 HOLYC_CPP Code2SpriteBodyHC,Code2SpriteBodyCpp,1

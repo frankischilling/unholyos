@@ -756,6 +756,10 @@ Linux/make_tosz
   the bytes visible before and after a flush, both cursors and the first
   allocation on an empty stream. It also retries a failed switch and
   a failed close after restoring write access.
+  [StreamCalls.HC](../Linux/Fixtures/StreamCalls.HC) checks the live
+  calls through `FSetClus`, `FClose` and the cluster and block routines.
+  Both filesystems exercise a shortened drive, disabled filesystem,
+  write protection and a lock the caller already owns.
   [StreamOpenErrors.HC](../Linux/Fixtures/StreamOpenErrors.HC) checks
   missing directories, preallocation, update limits, replacement on a
   full disk and failed copies and moves on RedSea and FAT32. It also

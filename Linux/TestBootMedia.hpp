@@ -299,7 +299,8 @@ constexpr std::string_view compiler_public_names[]{
     "EdRILex", "EdRIExp", "EdRIStmt", "EdRICode", "EdRemFunLeadingSpace",
     "EdRAGetU8", "EdRACollect", "EdCodeTools2", "EdPopUpChSC", "EdChSC",
     "EdCodeTools", "CtrlSliderGet",
-    "TemplateCtrlSlider", "Code2SpriteElem", "Code2Sprite", "Sprite2SpriteQue", "SpriteQue2Sprite",
+    "TemplateCtrlSlider", "SpriteElem2Code", "Sprite2Code", "Code2SpriteElem", "Code2Sprite",
+    "Sprite2SpriteQue", "SpriteQue2Sprite",
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
@@ -842,7 +843,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
-  Check(native_imports == 157 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 156 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
@@ -970,7 +971,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.StrIMatchCpp") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
-            import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
+            !import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
             import_names.contains("__unholyos_sysv.SpriteElemSize") &&
             import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
             import_names.contains("sys_clip_doc") &&

@@ -884,7 +884,7 @@ static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, lock_fwding) == 0 &&
               offsetof(CBlkDev, owning_task) == 100);
 static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, locked_flags) == 0 &&
               offsetof(CDrv, dv_signature) == 8 && offsetof(CDrv, fs_type) == 14 &&
-              offsetof(CDrv, root_clus) == 64 &&
+              offsetof(CDrv, root_clus) == 64 && offsetof(CDrv, spc) == 80 &&
               offsetof(CDrv, fat1) == 48 && offsetof(CDrv, fat2) == 56 &&
               offsetof(CDrv, owning_task) == 96 &&
               offsetof(CDrv, bd) == 104 && offsetof(CDrv, fis) == 112 &&

@@ -101,11 +101,8 @@ GLOBAL BlkDevChkHC
 GLOBAL Let2BlkDevHC
 GLOBAL CdHC,IsDirHC,DirHC,PutDirLinkHC,FilesFindHC,FileFindHC,FilesFindMatchHC
 GLOBAL DirEntryDelHC,DirEntryDel2HC,DirTreeDelHC,DirTreeDel2HC
-GLOBAL ClusNumNextHC
 GLOBAL Clus2BlkHC
-GLOBAL ClusBlkReadHC
 GLOBAL ClusReadHC
-GLOBAL ClusBlkWriteHC
 GLOBAL ClusWriteHC
 GLOBAL ClusAllocHC
 GLOBAL FAT32AllocClusHC
@@ -206,7 +203,7 @@ GLOBAL DCThickScaleHC
 GLOBAL D3I32DistHC
 GLOBAL D3I32DistSqrHC
 GLOBAL D3I32NormSqrHC
-GLOBAL SpriteElem2CodeHC,Sprite2CodeHC,DCExtHC,DocGRHC
+GLOBAL DCExtHC,DocGRHC
 GLOBAL PressAKeyHC
 GLOBAL Mat4x4MulXYZHC,DCTransformHC,Mat4x4IdentEquHC,Mat4x4IdentNewHC
 GLOBAL Mat4x4NormSqr65536HC,DCMat4x4SetHC,DCLightingHC,DCFillHC
@@ -235,7 +232,7 @@ EXTERN DCThickScaleCpp
 EXTERN D3I32DistCpp
 EXTERN D3I32DistSqrCpp
 EXTERN D3I32NormSqrCpp
-EXTERN SpriteElem2CodeCpp,Sprite2CodeCpp,DCExtCpp,DocGRCpp
+EXTERN DCExtCpp,DocGRCpp
 EXTERN PressAKeyCpp
 EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp,Mat4x4IdentNewCpp
 EXTERN Mat4x4NormSqr65536Cpp,DCMat4x4SetCpp,DCLightingCpp,DCFillCpp
@@ -325,11 +322,8 @@ EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
 EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
-EXTERN ClusNumNextCpp
 EXTERN Clus2BlkCpp
-EXTERN ClusBlkReadCpp
 EXTERN ClusReadCpp
-EXTERN ClusBlkWriteCpp
 EXTERN ClusWriteCpp
 EXTERN ClusAllocCpp
 EXTERN FAT32AllocClusCpp
@@ -454,8 +448,6 @@ HOLYC_CPP IsPixCovered0HC,IsPixCovered0Cpp,3
 %define HC_SHARED_RETURNS
 HOLYC_CPP DCExtHC,DCExtCpp,6
 HOLYC_CPP DocGRHC,DocGRCpp,2
-HOLYC_CPP SpriteElem2CodeHC,SpriteElem2CodeCpp,2
-HOLYC_CPP Sprite2CodeHC,Sprite2CodeCpp,2
 HOLYC_CPP D3I32DistHC,D3I32DistCpp,2
 HOLYC_CPP D3I32DistSqrHC,D3I32DistSqrCpp,2
 HOLYC_CPP D3I32NormSqrHC,D3I32NormSqrCpp,1
@@ -819,10 +811,10 @@ HOLYC_CPP FilesFindHC,FilesFindAdapterCpp,2
 HOLYC_CPP FileFindHC,FileFindCpp,3
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
-HOLYC_CPP ClusNumNextHC,ClusNumNextCpp,3
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
 ; frames when a disabled filesystem or a bad drive stops FBlkRead.
 %define CDrv_FS_TYPE	14
+%define CDrv_SPC	80
 %macro CLUS2BLK_CHECK 0
 	MOV	RCX,[RSP+8]
 	DISK_DRIVE_CHECK RCX,%%drive
@@ -848,10 +840,8 @@ HOLYC_CPP ClusNumNextHC,ClusNumNextCpp,3
 %%native:
 %endmacro
 HOLYC_CPP Clus2BlkHC,Clus2BlkCpp,2,0,CLUS2BLK_CHECK
-HOLYC_CPP ClusBlkReadHC,ClusBlkReadCpp,4
-HOLYC_CPP ClusReadHC,ClusReadCpp,4
-HOLYC_CPP ClusBlkWriteHC,ClusBlkWriteCpp,4
-HOLYC_CPP ClusWriteHC,ClusWriteCpp,4
+HOLYC_COMMAND ClusReadHC,ClusReadCpp,4
+HOLYC_COMMAND ClusWriteHC,ClusWriteCpp,4
 HOLYC_CPP ClusAllocHC,ClusAllocCpp,4
 HOLYC_CPP FAT32AllocClusHC,FAT32AllocClusCpp,3
 HOLYC_CPP FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2
@@ -906,7 +896,7 @@ HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_CPP FOpenHC,FOpenGuestCpp,3
-HOLYC_CPP FCloseHC,FCloseGuestCpp,1
+HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1
 
 ; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
 ; touches the cluster buffer nor changes file_clus_num.
@@ -914,7 +904,9 @@ HOLYC_CPP FCloseHC,FCloseGuestCpp,1
 %define CFile_DV        120
 %define CFile_FBLK_NUM  128
 %define CFile_CLUS      136
+%define CFile_FILE_CLUS_NUM 144
 %define CFile_MAX_BLK   152
+%define CFile_CLUS_BUF  160
 %macro FSET_CLUS_HIT 0
 	MOV	RCX,[RSP+8]
 	TEST	RCX,RCX
@@ -926,17 +918,59 @@ HOLYC_CPP FCloseHC,FCloseGuestCpp,1
 %%change:
 %endmacro
 
-; Empty requests only inspect the handle. Keep the four HolyC stack
-; slots until RET and use the normal SysV frame for actual transfers.
+; DskCFile.HC copies a buffered sector without looking up another link.
+; With spc=1 the sector number is also the file cluster index. Leave
+; larger files, FFB_NEXT_BLK and all drive I/O to the full entry.
 %macro FBLK_READ_COUNT 0
-	CMP	QWORD [RSP+32],0
-	JLE	FBlkEmptyRead
+	CMP	QWORD [RSP+32],1
+	JL	FBlkEmptyRead
+	JNE	%%normal
+	MOV	RAX,[RSP+8]
+	TEST	RAX,RAX
+	JZ	%%normal
+	TEST	BYTE [RAX],16|64	; FF_CONTIGUOUS | FF_IMAGE_PREFIX
+	JNZ	%%normal
+	MOV	RDX,[RSP+24]
+	CMP	RDX,0x7FFFFF
+	JA	%%normal
+	CMP	RDX,[RAX+CFile_FILE_CLUS_NUM]
+	JNE	%%normal
+	CMP	RDX,[RAX+CFile_MAX_BLK]
+	JG	%%normal
+	MOV	RCX,[RAX+CFile_DV]
+	TEST	RCX,RCX
+	JZ	%%normal
+	CMP	QWORD [RCX+CDrv_SPC],1
+	JNE	%%normal
+	MOVZX	ECX,WORD [RCX+CDrv_FS_TYPE]
+	AND	ECX,0x7FFF
+	DEC	ECX
+	CMP	ECX,1		; RedSea or FAT32, including a disabled drive
+	JA	%%normal
+	CMP	QWORD [RAX+CFile_CLUS_BUF],0
+	JE	%%normal
+	CMP	QWORD [RSP+16],0
+	JE	%%normal
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RSI,[RAX+CFile_CLUS_BUF]
+	MOV	RDI,[RSP+32]
+	MOV	ECX,BLK_SIZE
+	CLD
+	REP MOVSB
+	POP	RDI
+	POP	RSI
+	INC	RDX
+	MOV	[RAX+CFile_FBLK_NUM],RDX
+	MOV	EAX,1
+	RET	32
+%%normal:
 %endmacro
 %macro FBLK_WRITE_COUNT 0
 	CMP	QWORD [RSP+32],0
 	JLE	FBlkEmptyWrite
 %endmacro
-HOLYC_CPP FSetClusHC,FSetClusCpp,4,0,FSET_CLUS_HIT
+HOLYC_COMMAND FSetClusHC,FSetClusCpp,4,0,HC_CALL_CHECK,FSET_CLUS_HIT
 ; DskCFile.HC calls the parent with Clus2Blk(dv,c)+blk. The image
 ; extent checked before the call must still match the resulting sector.
 %macro FBLK_PARENT 1
@@ -963,9 +997,9 @@ HOLYC_CPP FSetClusHC,FSetClusCpp,4,0,FSET_CLUS_HIT
 	LEAVE
 	RET	32
 %endmacro
-HOLYC_CPP FBlkReadHC,FBlkReadGuestCpp,4,0,FBLK_READ_COUNT
+HOLYC_COMMAND FBlkReadHC,FBlkReadGuestCpp,4,0,HC_CALL_CHECK,FBLK_READ_COUNT
 	FBLK_PARENT BlkReadHC
-HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4,0,FBLK_WRITE_COUNT
+HOLYC_COMMAND FBlkWriteHC,FBlkWriteGuestCpp,4,0,HC_CALL_CHECK,FBLK_WRITE_COUNT
 	FBLK_PARENT BlkWriteHC
 FBlkEmptyRead:
 	MOV	RCX,[RSP+8]

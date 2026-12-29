@@ -5165,9 +5165,19 @@ separate DolDoc insertion, including padding and transparent pixels.
 the reference list. The parser uses the HolyC expression compiler for
 coordinates and reads bitmap and polypoint payloads through the DolDoc lexer.
 After `SpriteBitMap.HC`, Adam compiles Terry A. Davis's original
-`SpriteCode.HC` and binds all four functions. The writers use kernel
-adapters in `Kernel/KUtils.asm`. The readers use the compiler module and
-`SpriteCode.asm`. Only `Sprite2Code` and `Code2Sprite` are public.
+`SpriteCode.HC` and binds all four functions. Both directions use
+`SpriteCode.asm` in the loaded compiler module. Keeping the writer beside
+the parser leaves room below the DVD loader at `0x96600`. Only
+`Sprite2Code` and `Code2Sprite` are public.
+
+`Sprite2Code` passes the address of the queue record, 16 bytes before
+the packed type. Each `DocPrint` has the original format, argument count
+and argument words. For example, the bitmap loop prints a hex digit,
+a transparent pixel or padding with a separate call for each byte.
+[SpriteWriteFrames.HC](../Linux/Fixtures/SpriteWriteFrames.HC) evaluates
+a DolDoc expression in the element name. It checks the document and
+record pointers, the `%Z` arguments and the saved return addresses.
+
 `Code2SpriteElem` uses the caller's lexer, leaves it on the semicolon
 and returns a record with two zeroed queue links. A standalone bitmap
 record keeps the number of pixels in the input, even when the dimensions
@@ -5181,6 +5191,10 @@ control and element type on the stack. A coordinate can call HolyC and
 inspect `LexD2I32` or `LexD3I32` above `Code2SpriteElem`.
 [SpriteEdText](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Gr/SpriteEd.HC)
 puts the message in a word-wrapped document and reopens the draft.
+Ctrl+R keeps the editor calls on the HolyC stack through `EdSpriteIns`
+or `EdSpriteEd`, `SpriteMainEd`, `SpriteEd` and `SpriteEdText`.
+The editor's private entry into `Code2Sprite` shares its return sites
+and reports whether the lexer still owns the draft.
 
 The compiler module supplies the lexer and expression entry
 points in `Compiler/Lex.HC`, `LexLib.HC`, `PrsExp.HC`, `CMisc.HC`, and
@@ -6156,8 +6170,7 @@ DVD reads, RedSea RAM streams and FAT32 streams on ATA and RAM share this
 interface. Ordinary RedSea writes require a preallocated extent. FAT32
 noncontiguous streams can allocate and extend their cluster chains on
 demand. Preallocated and contiguous streams also support bounded writes.
-`FSetClus` tracks the
-current cluster and flushes a dirty buffer before changing clusters or
+`FSetClus` tracks the current cluster and flushes a dirty buffer before changing clusters or
 closing. Reads from the current dirty cluster use the buffered data.
 Close commits size and timestamp changes to the directory entry. An
 explicit contiguous FAT32 stream requires the `.C` extension and checks
@@ -6181,7 +6194,7 @@ dirty cluster in the handle for a retry. A forward write seek follows
 each link separately, preserving the yields in `DrvUnlock`.
 
 Buffered FAT32 reads and writes follow the selected FAT copy in
-`DskClus.UCPP::FAT32ClusNumNext`. The HolyC `FBlkWrite` entry follows
+`DskClus.UCPP::ClusNextFAT`. The HolyC `FBlkWrite` entry follows
 `DskCFile.HC` by starting at the buffered cluster for forward seeks.
 It allocates a missing first cluster into that buffer, extends a seek at
 the end of the chain and requests each further cluster after filling the
@@ -6203,11 +6216,14 @@ cluster and keeps unread bytes in the caller's buffer intact.
 The [stream fault probe](FAT32StreamRuns.md#ata-errors-inside-a-stream)
 also checks the final dirty cluster after an idle write error.
 
-The HolyC `FBlkRead` adapter raises
-after releasing the locks it acquired. The native C++ path returns a
-failure to the copy or image caller. Concurrent open-stream coherence,
-general truncation, transactional recovery, and full error-path parity
-remain pending.
+For a contiguous file, `Clus2Blk` runs before the locked block request.
+If the drive shrinks while the file stays open, the block call raises
+`Drv` without advancing `fblk_num`. A disabled drive still permits
+a hit in the current buffer. A miss can raise in the cluster walk,
+the old buffer's flush or the new buffer's read. The saved callers
+identify which step failed. Native copy and image callers receive
+a failure result. Concurrent open streams, truncation and recovery
+after interrupted writes still need separate comparisons.
 
 The HolyC `FOpen` entry raises `Drv` for an invalid drive and `File` when
 a FAT32 contiguous stream is requested without the contiguous filename
@@ -8384,7 +8400,10 @@ and the final cluster stays in the `CFile` buffer, as in
 
 `ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
 across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
-They release ownership they acquired before raising a HolyC exception.
+The try frames in `Kernel/BlkDev/DskClus.asm` release only locks
+acquired during that request. [StreamCalls.HC](../Linux/Fixtures/StreamCalls.HC)
+checks 20 failures on each of RedSea and FAT32. It compares the saved
+callers, exception tags, task switches, lock owners and file state.
 The RedSea guest probes check failed reads and writes with newly acquired
 or caller-owned locks. `ClusBlkWrite` and `ClusWrite` propagate the
 `BlkDev` write-protection exception from `DskBlk.HC`, including its

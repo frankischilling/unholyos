@@ -33,11 +33,9 @@ CSprite *SpritePolyPtEncode(CSpritePolyPt &path, int32_t x, int32_t y,
                             uint8_t flags = 0);
 CSprite *Sprite2SpriteQue(const uint8_t *elems, size_t available);
 extern "C" void SpriteEdUpdateCpp(CDoc *doc, CDocEntry *doc_ce, CSprite *head);
-extern "C" bool SpriteEdTextCpp(CSprite **_head, int64_t *_cur_elem_num);
-extern "C" int64_t SpriteEdCpp(CDoc *doc, CDocEntry *doc_ce, int64_t x, int64_t y,
-                               CSprite **_head, int64_t *_cur_elem_num);
-int64_t SpriteEd(CDoc *doc,CDocEntry *doc_ce,int64_t x,int64_t y,
-                 CSprite **_head,int64_t *_cur_elem_num,const CDiagnosticCaller &caller);
+extern "C" bool SpriteEdTextCpp(CSprite **_head,int64_t *_cur_elem_num,CExeFrame frame);
+extern "C" int64_t SpriteEdCpp(CDoc *doc,CDocEntry *doc_ce,int64_t x,int64_t y,
+                               CSprite **_head,int64_t *_cur_elem_num,CExeFrame frame);
 
 CTask *SpriteSideBarStart(CSprite **_head, int64_t *_cur_elem_num);
 void SpriteSideBarStop(CTask *task, CSprite **_head, int64_t *_cur_elem_num);
