@@ -753,7 +753,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
-      "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
+      "Msg", "DskChg", "BlkDevAdd", "Let2BlkDev", "Fmt", "RedSeaISO",
       "Let2BlkDevType", "Drv", "PutExcept",
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "Clus2Blk", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
@@ -850,10 +850,17 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
+  constexpr std::string_view mount_imports[]{
+      "ATARepCpp", "ATARepFindCpp", "ATARepartition", "AreYouSureCpp",
+      "BlkDevAddImage", "BlkDevDelCpp", "BlkDevNextFreeSlot", "DocResult",
+      "DrvNextFreeLet", "DrvRepCpp", "ExeDoc", "FmtCpp",
+      "GetSCpp", "Let2BlkDevTypeCpp", "Let2LetCpp",
+      "Str2I64Cpp", "mount_flags"};
   constexpr std::string_view report_imports[]{
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
-  Check(native_imports == 156 + std::size(report_imports) + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 156 + std::size(mount_imports) + std::size(report_imports) +
+            std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
@@ -864,6 +871,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("_CALL") && import_names.contains("_MEMCMP") &&
             !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            std::ranges::all_of(mount_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(report_imports, [&](auto name) {
@@ -1044,6 +1054,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocLinkSymbol",
                                          "DocPrintPartial", "DocPrintAtomic",
                                          "DVDImageRead", "DVDImageWriteTask", "DVDImageWrite",
+                                         "Mount2", "Mount", "Unmount", "MountFile", "DskPrt",
                                          "DirFileDoc", "FMCollectUncollapsedLst", "FMMarkUncollapsed",
                                          "FMDelUncollapsedLst", "FMRebuildDocDrv", "FMRebuildDoc",
                                          "FMRename", "FMMkDir", "FMDelete",

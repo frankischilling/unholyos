@@ -1,6 +1,37 @@
 #include "../Compress.UHPP"
 #include "../KernelB.UHPP"
 
+extern "C" void DirContextNewHC(),CdHC(),ExpandBufHC(),ThrowHC();
+extern "C" void RedSeaFilesDelHC(),FAT32FilesDelHC(),ClusAllocHC();
+extern "C" void RedSeaDirNewHC(),FAT32DirNewHC(),DrvChkHC();
+extern "C" void ClusBlkWriteHC(),BlkWriteHC();
+
+struct CFileIO
+{
+  CExeFrame frame;
+  CDiagnosticCaller caller;
+  const char *filename;
+  char *path=nullptr,*alt=nullptr;
+  CDirContext *dirc=nullptr;
+  void *temp=nullptr;
+  uint64_t error=0;
+
+  CDirContext *Directory(const char *name,bool create)
+  {
+    dirc=reinterpret_cast<CDirContext *>(frame.Invoke(name,DirContextNewHC,0,create,0));
+    return dirc;
+  }
+};
+
+static void FileRelease(void *owner)
+{
+  auto &call=*static_cast<CFileIO *>(owner);
+  DirContextDelChecked(call.dirc,false);
+  Free(call.temp);
+  Free(call.alt);
+  Free(call.path);
+}
+
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags)
 {
@@ -234,38 +265,60 @@ bool FileWriteBlocks(CDrv &dv,uint64_t c,const uint8_t *data,size_t size)
 
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
-                        uint64_t attr,int64_t fs_type)
+                        uint64_t attr,int64_t fs_type,CExeFrame frame)
 {
-  DrvChkCpp(dv,true);
+  if (!DrvChkCpp(dv,false)) frame.Invoke(dv,DrvChkHC,1);
   if (!RawFileDrive(dv,fs_type) || !cur_dir)
     return 0;
   if (!FileNameChk(name)) {
     FileNameError(name);
     return 0;
   }
-  if (FileWriteProtected(*dv))
-    RaiseHolyC(FileWriteDenied(*dv,cur_dir,name,size>0?size:0,attr));
-  if (!WritableFS(*dv) || (size>0 && !buf))
+  const bool fat=fs_type==FSt_FAT32;
+  if (size<0) size=0;
+  if ((attr&RS_ATTR_DIR) || (size && !buf) || dv->spc<=0 ||
+      (fat && (!FAT32NameValid(name) || uint64_t(size)>UINT32_MAX)) ||
+      (name[0]=='.' && (!name[1] || (name[1]=='.' && !name[2]))))
     return 0;
-  uint64_t error=0,c;
-  auto *dir=*cur_dir=='/'?nullptr:DirEntryFullName("/",cur_dir);
-  if (*cur_dir!='/' && !dir)
-    return 0;
-  auto *path=DirEntryFullName(dir?dir:cur_dir,name);
-  Free(dir);
-  if (!path) return 0;
-  {
-    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-    if (!Name2DirClusCpp(dv,cur_dir))
-      c=0;
-    else if (fs_type==FSt_FAT32)
-      c=FAT32FileWrite(*dv,path,buf,size>0?size:0,date,attr,&error);
-    else
-      c=RedSeaFileWrite(*dv,path,buf,size>0?size:0,date,attr,&error);
+  if (!FileWriteProtected(*dv)) {
+    if (!WritableFS(*dv)) return 0;
+    CDiskLock lock(*dv);
+    if ((dv->fat_blk_dirty&1) && !DrvFATRetry(*dv)) return 0;
   }
-  Free(path);
-  if (error) RaiseHolyC(error);
-  return c;
+  auto parent=Name2DirClusCpp(dv,cur_dir);
+  if (!parent) return 0;
+  CDirEntry de{};
+  StrCpyCpp(de.name,name);
+  // Like FileSysRedSea.HC and FileSysFAT.HC, remove the old name
+  // before allocating. A full disk can leave the file absent.
+  frame.Invoke(dv,fat?FAT32FilesDelHC:RedSeaFilesDelHC,cur_dir,de.name,0,0,0);
+  if (!RawFileDrive(dv,fs_type) || dv->spc<=0) return 0;
+  CRedSeaDirEntry old;
+  if (FsFileFind(*dv,parent,de.name,old,0)) return 0;
+  const auto blocks=(uint64_t(size)+BLK_SIZE-1)/BLK_SIZE;
+  const auto count=fat?(blocks+dv->spc-1)/dv->spc:blocks;
+  de.size=size;
+  de.attr=fat?attr:attr|RS_ATTR_CONTIGUOUS;
+  de.datetime=DateFromBits(date);
+  de.clus=fat?0x0FFFFFFF:INVALID_CLUS;
+  if (blocks) {
+    de.clus=frame.Invoke(dv,ClusAllocHC,0,count,bool(de.attr&RS_ATTR_CONTIGUOUS));
+    bool okay;
+    if (!(size%BLK_SIZE) || MAllocCovers(buf,blocks*BLK_SIZE))
+      okay=frame.Invoke(dv,fat?ClusBlkWriteHC:BlkWriteHC,buf,de.clus,blocks);
+    else {
+      // A short final block may end at the caller's allocation boundary.
+      CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+      okay=FileWriteBlocks(*dv,de.clus,buf,size);
+    }
+    if (!okay) {
+      if (fat) FAT32FreeClusCpp(dv,de.clus);
+      else RedSeaFreeClusCpp(dv,de.clus,blocks);
+      return 0;
+    }
+  }
+  frame.Invoke(dv,fat?FAT32DirNewHC:RedSeaDirNewHC,cur_dir,&de,1);
+  return de.clus;
 }
 
 
@@ -275,7 +328,7 @@ extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &exp
 }
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
-                           CHeapCtrl *hc,bool *bad_archive=nullptr)
+                           CHeapCtrl *hc,bool *bad_archive=nullptr,CFileIO *call=nullptr)
 {
   if (!(attr & RS_ATTR_COMPRESSED))
     return data;
@@ -286,6 +339,16 @@ static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
     MemCpy(&arc,data,sizeof(arc));
     *bad_archive=arc.compression_type<CT_NONE ||
         arc.compression_type>CT_8_BIT || arc.expanded_size>MEM_MAPPED_SPACE;
+    // An invalid type or expansion limit throws before ExpandBuf reads
+    // the payload. Never let a valid header extend past the file.
+    if (call && (*bad_archive || arc.compressed_size<=size)) {
+      call->temp=data;
+      auto *res=reinterpret_cast<uint8_t *>(call->frame.Invoke(data,ExpandBufHC,0));
+      call->temp=nullptr;
+      Free(data);
+      size=res?arc.expanded_size:0;
+      return res;
+    }
   }
   size_t expanded = 0;
   auto *res = FileExpandStored(data,size,expanded,hc);
@@ -441,7 +504,7 @@ static uint8_t *FileReadBoot(const char *filename,const char *path,
 
 static uint8_t *FileReadDisk(const char *filename,const char *path,
                               const char *alt,size_t &size,uint64_t &attr,
-                              uint64_t &error,const CDiagnosticCaller *caller)
+                              uint64_t &error,const CDiagnosticCaller *caller,CFileIO *call)
 {
   auto &task=*CurrentTask();
   const char *names[]={path,alt};
@@ -451,7 +514,8 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
     for (auto *name:names) {
       if (!name) continue;
       bool bad_drive=false;
-      auto *dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error,caller);
+      auto *dirc=call ? call->Directory(name,false) :
+                       DirContextNewChecked(name,false,false,false,&bad_drive,&error,caller);
       if (bad_drive) error=0x767244; // Drv
       if (error) return nullptr;
       if (!dirc) continue;
@@ -460,7 +524,8 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
       bool found=false;
       do {
         if (parents && (!task.cur_dir || !*task.cur_dir || !task.cur_dir[1] ||
-                        !CdChecked("..",false,&bad_drive,&error)))
+                        !(call ? call->frame.Invoke("..",CdHC,0) :
+                          CdChecked("..",false,&bad_drive,&error))))
           break;
         if (!ReadableFS(*dv)) {
           FileReadError(nullptr,caller);
@@ -476,6 +541,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
         DrvUnlockCpp(dv,false);
       } while (parents && !found);
       DirContextDelChecked(dirc,true,caller);
+      if (call) call->dirc=nullptr;
       if (bad_drive) error=0x767244;
       // A malformed chain must not fall through to an alias or parent.
       if (found || error) return data;
@@ -487,7 +553,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
                           uint64_t *out_attr,bool *bad_archive,uint64_t *error,
                           const CDiagnosticCaller *caller,bool stored=false,
-                          bool guest=false)
+                          bool guest=false,CFileIO *call=nullptr)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -498,6 +564,10 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     return nullptr;
   }
   auto *alt = path ? ToggleZorNotZ(path, hc) : nullptr;
+  if (call) {
+    call->path=path;
+    call->alt=alt;
+  }
   uint8_t *data = nullptr;
   size_t size = 0;
   uint64_t attr = 0;
@@ -506,10 +576,10 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     if (!guest && !(SYS_RUN_LEVEL&RLF_ADAM_SERVER))
       data=FileReadBoot(filename,path,alt,size,attr,error,caller);
     else
-      data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,caller);
+      data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,caller,call);
   }
   if (data && !stored)
-    data = FileExpand(data, size, attr, hc,bad_archive);
+    data = FileExpand(data, size, attr, hc,bad_archive,call);
   Free(alt);
   Free(path);
   if ((bad_archive && *bad_archive) || (error && *error))
@@ -567,18 +637,30 @@ extern "C" uint8_t *FileReadAtCpp(const char *filename,size_t *out_size,
 }
 
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
-                                     uint64_t *out_attr)
+                                     uint64_t *out_attr,CExeFrame frame)
 {
-  bool bad_archive=false;
-  uint64_t error=0;
-  // The return PC here is inside FileReadHC. Its parent is the HolyC caller.
   auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,&caller,false,true);
-  if (error)
-    RaiseHolyC(error);
-  if (bad_archive)
-    RaiseHolyC(0x73736572706D6F43); // Compress
-  return data;
+  struct CRead : CFileIO
+  {
+    size_t *size;
+    uint64_t *attr;
+  } read{{frame,caller,filename},out_size,out_attr};
+  auto run=[](void *context) {
+    auto &c=*static_cast<CRead *>(context);
+    bool bad_archive=false;
+    auto *data=FileRead2(c.filename,c.size,c.attr,&bad_archive,&c.error,&c.caller,
+                         false,true,c.frame.execute?&c:nullptr);
+    if (bad_archive) c.error=0x73736572706D6F43; // Compress
+    return uintptr_t(data);
+  };
+  auto data=frame.execute ? FileGuard(static_cast<CFileIO *>(&read),FileRelease,&read,run) :
+                            run(&read);
+  if (read.error) {
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<void *>(read.error),ThrowHC,0);
+    RaiseHolyC(read.error);
+  }
+  return reinterpret_cast<uint8_t *>(data);
 }
 
 static void FileWriteCache(const char *name,const uint8_t *data,size_t size,
@@ -598,7 +680,7 @@ extern "C" void FileWriteHC(),RedSeaFileWriteHC(),FAT32FileWriteHC();
 static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
                               const uint8_t *data,size_t size,uint64_t date,
                               uint64_t attr,uint64_t &error,bool guest,
-                              const CDiagnosticCaller *caller)
+                              const CDiagnosticCaller *caller,CFileIO *call)
 {
   auto *dv=dirc->dv;
   auto *dir=CurrentTask()->cur_dir;
@@ -609,7 +691,12 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
     PrintErrCpp("File System Not Supported\n",0,nullptr,caller?caller->Frames(frames):nullptr);
   } else if (!FileNameChk(dirc->mask))
     FileNameError(dirc->mask,{dv->fs_type==FSt_FAT32?FAT32FileWriteHC:RedSeaFileWriteHC,caller});
-  else {
+  else if (call) {
+    auto c=call->frame.Invoke(dv,dv->fs_type==FSt_FAT32?FAT32FileWriteHC:RedSeaFileWriteHC,
+                              dir,dirc->mask,data,size,date,attr);
+    if (c) FileWriteCache(absname,data,size,attr);
+    return c;
+  } else {
     if (FileWriteProtected(*dv)) {
       error=FileWriteDenied(*dv,dir,dirc->mask,size,attr);
       return 0;
@@ -631,14 +718,17 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
 
 static uint64_t FileWrite2(const char *filename,const uint8_t *data,
                            uint64_t count,uint64_t date,uint64_t attr,
-                           uint64_t &error,bool guest,const CDiagnosticCaller *caller)
+                           uint64_t &error,bool guest,const CDiagnosticCaller *caller,
+                           CFileIO *call=nullptr)
 {
   error=0;
   auto *absname=FileNameAbsChecked(filename,*CurrentTask(),0,error);
   if (!absname) return 0;
   uint64_t cluster=0;
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(filename,false,true,false,&bad_drive,&error,caller);
+  if (call) call->path=absname;
+  auto *dirc=call ? call->Directory(filename,true) :
+                   DirContextNewChecked(filename,false,true,false,&bad_drive,&error,caller);
   if (bad_drive)
     error=0x767244; // Drv
   else if (dirc) {
@@ -653,8 +743,10 @@ static uint64_t FileWrite2(const char *filename,const uint8_t *data,
       } else
         error=0x6D654D74754FULL; // OutMem
     }
+    if (call) call->temp=arc;
     if (!error)
-      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest,caller);
+      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest,caller,call);
+    if (call) call->temp=nullptr;
     Free(arc);
   }
   DirContextDelChecked(dirc,!error,caller);
@@ -686,12 +778,19 @@ extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
 }
 
 extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,
-                                      uint64_t count,uint64_t date,uint64_t attr)
+                                      uint64_t count,uint64_t date,uint64_t attr,CExeFrame frame)
 {
-  uint64_t error;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto res=FileWrite2(filename,data,count,date,attr,error,true,&caller);
-  if (error)
-    RaiseHolyC(error);
+  struct CWrite : CFileIO
+  {
+    const uint8_t *data;
+    uint64_t count,date,attr;
+  } write{{frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),filename},
+          data,count,date,attr};
+  auto res=FileGuard(static_cast<CFileIO *>(&write),FileRelease,&write,[](void *context) {
+    auto &c=*static_cast<CWrite *>(context);
+    return FileWrite2(c.filename,c.data,c.count,c.date,c.attr,c.error,true,&c.caller,&c);
+  });
+  if (write.error)
+    frame.Invoke(reinterpret_cast<void *>(write.error),ThrowHC,0);
   return res;
 }

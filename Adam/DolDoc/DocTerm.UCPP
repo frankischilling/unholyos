@@ -1,4 +1,5 @@
 #include "DolDoc.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../Menu.UHPP"
 #include "../Ctrls/CtrlsA.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
@@ -243,7 +244,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
       }
       PrintCpp("MountFile(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
       WinZBufUpdateCpp();
-      MountFileCpp(st);
+      CallHolyC1(doc_imports.MountFile,arg);
       res = true;
       break;
     case RIGHT_PLAIN:

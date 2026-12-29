@@ -17,7 +17,7 @@ HOLYC_CPP RedSeaFileFindHC,RedSeaFileFindCpp,5
 HOLYC_CPP RedSeaFileReadHC,RedSeaFileReadCpp,5
 HOLYC_CPP RedSeaCdHC,RedSeaCdCpp,2,1
 HOLYC_COMMAND RedSeaFilesDelHC,RedSeaFilesDelCpp,6
-HOLYC_CPP RedSeaFileWriteHC,RedSeaFileWriteCpp,7
+HOLYC_COMMAND RedSeaFileWriteHC,RedSeaFileWriteCpp,7
 HOLYC_CPP RedSeaFilesFindHC,RedSeaFilesFindCpp,3
 HOLYC_CPP RedSeaMkDirHC,RedSeaMkDirCpp,4,1
 

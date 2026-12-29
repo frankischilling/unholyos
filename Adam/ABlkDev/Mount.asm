@@ -1,5 +1,4 @@
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 
 GLOBAL Mount2HC,MountHC,UnmountHC,MountFileHC
 EXTERN Mount2Cpp,MountCpp,UnmountCpp,MountFileCpp

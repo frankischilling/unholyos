@@ -16,6 +16,7 @@ StreamCalls
 OpenCalls
 FatDriveCalls
 WholeFileFull
+WholeCalls
 RawSectorState
 FatPrivate
 RAMWriteRetry

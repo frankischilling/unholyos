@@ -6,6 +6,6 @@ EXTERN CopySingleZCpp
 
 SECTION .text
 BITS 64
-HOLYC_CPP CopySingleZHC,CopySingleZCpp,2,1
+HOLYC_COMMAND CopySingleZHC,CopySingleZCpp,2,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

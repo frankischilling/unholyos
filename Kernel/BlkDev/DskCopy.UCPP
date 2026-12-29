@@ -2,6 +2,27 @@
 
 extern "C" void DelHC(),FileFindHC(),CopySingleZHC(),FOpenHC();
 extern "C" void DirContextNewHC(),RedSeaFilesDelHC(),FAT32FilesDelHC();
+extern "C" void FBlkReadHC(),FBlkWriteHC(),FCloseHC(),FileReadHC(),FileWriteHC(),ThrowHC();
+
+struct CFileCopy
+{
+  const char *src,*dst;
+  CExeFrame frame;
+  CDiagnosticCaller caller;
+  CFile *in=nullptr,*out=nullptr;
+  uint8_t *buf=nullptr;
+  uint64_t error=0;
+};
+
+static void CopyRelease(void *context)
+{
+  auto &copy=*static_cast<CFileCopy *>(context);
+  // The failed operation left the directory and any partial file on
+  // disk. Only the private handles and staging buffer belong to us.
+  FDel(copy.out);
+  FDel(copy.in);
+  Free(copy.buf);
+}
 
 static void CopyPrint(const char *f1,const char *f2)
 {
@@ -11,22 +32,26 @@ static void CopyPrint(const char *f1,const char *f2)
 }
 
 static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error,
-                        const CDiagnosticCaller &caller)
+                        const CDiagnosticCaller &caller,CFileCopy *copy=nullptr)
 {
   size_t size;
   uint64_t attr=0,date;
   CDirEntry de;
   const CDiagnosticCaller find{FileFindHC,&caller};
-  if (FileFindChecked(f1,&de,FUF_JUST_FILES,error,&find)) {
+  if (copy ? copy->frame.Invoke(f1,FileFindHC,&de,FUF_JUST_FILES) :
+             FileFindChecked(f1,&de,FUF_JUST_FILES,error,&find)) {
     Free(de.full_name);
-    auto *file_buf=FileReadCheckedCpp(f1,&size,&attr,error);
+    auto *file_buf=copy ? reinterpret_cast<uint8_t *>(copy->frame.Invoke(f1,FileReadHC,&size,&attr)) :
+                          FileReadCheckedCpp(f1,&size,&attr,error);
     if (error)
       return false;
     attr=FileAttrCpp(f2,attr);
     if (file_buf) {
+      if (copy) copy->buf=file_buf;
       CopyPrint(f1,f2);
       MemCpy(&date,&de.datetime,sizeof(date));
-      auto c=FileWriteChecked(f2,file_buf,size,date,attr,error);
+      auto c=copy ? copy->frame.Invoke(f2,FileWriteHC,file_buf,size,date,attr) :
+                    FileWriteChecked(f2,file_buf,size,date,attr,error);
       Free(file_buf);
       return c!=0;
     }
@@ -35,20 +60,19 @@ static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error,
   return false;
 }
 
-extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
+extern "C" bool CopySingleZCpp(const char *f1,const char *f2,CExeFrame frame)
 {
-  uint64_t error=0;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  const bool res=CopySingleZ(f1,f2,error,caller);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  CFileCopy copy{f1,f2,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))};
+  return FileGuard(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
+    auto &c=*static_cast<CFileCopy *>(context);
+    return CopySingleZ(c.src,c.dst,c.error,c.caller,&c);
+  });
 }
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
-bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
-                       const CDiagnosticCaller &caller)
+static bool CopySingle(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
+                       const CDiagnosticCaller &caller,CFileCopy *copy=nullptr)
 {
   error=0;
   if (!f1 || !f2)
@@ -65,27 +89,36 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
     return false;
   auto attr1=FileAttrCpp(f1,0),attr2=FileAttrCpp(f2,0);
   if (attr1!=attr2)
-    return CopySingleZ(f1,f2,error,{CopySingleZHC,&caller});
+    return copy ? copy->frame.Invoke(f1,CopySingleZHC,f2) :
+                  CopySingleZ(f1,f2,error,{CopySingleZHC,&caller});
   auto *buf=MAlloc(COPY_BUF_BLKS*BLK_SIZE,task.data_heap);
   if (!buf)
     return false;
-  const CDiagnosticCaller open{FOpenHC,&caller};
-  auto *in_file=FOpenWithCaller(f1,attr1 & RS_ATTR_CONTIGUOUS ? "rc" : "r",0,
-                               false,error,false,open);
+  if (copy) copy->buf=buf;
+  auto open=[&](const char *name,const char *flags,int64_t count,bool write) {
+    if (copy)
+      return reinterpret_cast<CFile *>(copy->frame.Invoke(name,FOpenHC,flags,count));
+    return FOpenWithCaller(name,flags,count,write && dvd_align,error,write,{FOpenHC,&caller});
+  };
+  auto *in_file=open(f1,attr1&RS_ATTR_CONTIGUOUS?"rc":"r",0,false);
+  if (copy) copy->in=in_file;
   bool res=false;
   if (in_file) {
     auto size=FSizeCpp(in_file);
     int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
     // CopySingle opens the destination before printing. Both Del and
     // ClusAlloc can throw here, before the first read from the source.
-    auto *out_file=FOpenWithCaller(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",
-                                  cnt,dvd_align,error,true,open);
+    auto *out_file=open(f2,attr2&RS_ATTR_CONTIGUOUS?"wc":"w",cnt,true);
+    if (copy) copy->out=out_file;
     if (out_file) {
       CopyPrint(f1,f2);
       while (cnt>0) {
         auto n=cnt>COPY_BUF_BLKS ? COPY_BUF_BLKS : cnt;
-        if (!FBlkReadCpp(in_file,buf,FFB_NEXT_BLK,n) ||
-            !FBlkWriteCpp(out_file,buf,FFB_NEXT_BLK,n))
+        if (copy) {
+          copy->frame.Invoke(in_file,FBlkReadHC,buf,FFB_NEXT_BLK,n);
+          copy->frame.Invoke(out_file,FBlkWriteHC,buf,FFB_NEXT_BLK,n);
+        } else if (!FBlkReadCpp(in_file,buf,FFB_NEXT_BLK,n) ||
+                   !FBlkWriteCpp(out_file,buf,FFB_NEXT_BLK,n))
           break;
         cnt-=n;
       }
@@ -96,25 +129,42 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
         out_file->de.size=size;
         out_file->de.attr=FileAttrCpp(f2,in_file->de.attr);
       }
-      error=FCloseOwned(out_file);
+      if (copy) {
+        copy->frame.Invoke(out_file,FCloseHC);
+        copy->out=nullptr;
+      } else
+        error=FCloseOwned(out_file);
     } else if (!error)
       FileNotFoundError(f2,caller);
-    const auto close_error=FCloseOwned(in_file);
-    if (!error)
-      error=close_error;
+    if (copy) {
+      copy->frame.Invoke(in_file,FCloseHC);
+      copy->in=nullptr;
+    } else {
+      const auto close_error=FCloseOwned(in_file);
+      if (!error)
+        error=close_error;
+    }
   } else if (!error)
     FileNotFoundError(f1,caller);
   Free(buf);
   return res && !error;
 }
 
-extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
+bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
+                       const CDiagnosticCaller &caller)
 {
-  uint64_t error=0;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto res=CopySingleChecked(f1,f2,false,error,caller);
-  if (error)
-    RaiseHolyC(error);
+  return CopySingle(f1,f2,dvd_align,error,caller);
+}
+
+extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame)
+{
+  CFileCopy copy{f1,f2,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))};
+  auto res=FileGuard(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
+    auto &c=*static_cast<CFileCopy *>(context);
+    return CopySingle(c.src,c.dst,false,c.error,c.caller,&c);
+  });
+  if (copy.error)
+    frame.Invoke(reinterpret_cast<void *>(copy.error),ThrowHC,0);
   return res;
 }
 

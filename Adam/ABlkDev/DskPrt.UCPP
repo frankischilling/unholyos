@@ -61,7 +61,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
   auto first=Let2LetCpp(bd->first_drv_let);
   if (first<'C' || first>'L')
     return 0;
-  CPlannedDrv head{&head,&head,0,false},plan['L'-'C'+1]{};
+  CPlannedDrv head{&head,&head,0,false},plan['L'-'C'+1];
   bool pri=true;
   int64_t pri_cnt=0,cur_arg=0,drv_let2=first;
   int64_t total=bd->max_blk+1,remaining=FloorDrv(total);
@@ -73,6 +73,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
     uint64_t args[]={uint64_t(drv_let2),uint64_t(remaining-DRV_HEADER),
                      uint64_t(remaining-DRV_HEADER)};
     PrintCpp("$RED$Partition %C$FG$\n",1,args);
+    tmppp->pri=false;
     if (pri) {
       PutS("Primary Partition");
       tmppp->pri=argc>cur_arg || YorNCpp();
@@ -116,7 +117,8 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
   if (!count || !pri_cnt)
     return 0;
 
-  CATAPartitionTable tables['L'-'C'+1]{};
+  CATAPartitionTable tables['L'-'C'+1];
+  MemSet(tables,0,sizeof(tables));
   auto &mbr=tables[0].mbr;
   mbr.signature=0xAA55;
   remaining=FloorDrv(total)-ROUND_DRV_TO;

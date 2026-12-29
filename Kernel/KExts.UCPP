@@ -28,7 +28,8 @@ bool DocImportsBind(CHashTable *table)
       "DocUnlock","DocBottom","DocGetStr2","PopUpPickLst",
       "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPathsChecked",
       "__unholyos_sysv.DocLinkSymbol","DocHelpIdx",
-      "Lex","PrsDocFlags","DocPrintPartial","__unholyos_sysv.DocSourceHighlight"};
+      "Lex","PrsDocFlags","DocPrintPartial","__unholyos_sysv.DocSourceHighlight",
+      "MountFile"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -41,6 +42,7 @@ bool DocImportsBind(CHashTable *table)
                reinterpret_cast<decltype(doc_imports.DocLinkPaths)>(entries[5]),
                reinterpret_cast<decltype(doc_imports.DocLinkSymbol)>(entries[6]),
                entries[7],entries[8],entries[9],entries[10],
-               reinterpret_cast<decltype(doc_imports.DocSourceHighlight)>(entries[11])};
+               reinterpret_cast<decltype(doc_imports.DocSourceHighlight)>(entries[11]),
+               entries[12]};
   return true;
 }

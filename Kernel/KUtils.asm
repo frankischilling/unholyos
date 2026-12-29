@@ -565,7 +565,7 @@ HOLYC_CPP FifoI64CntHC,FifoI64CntCpp,1
 HOLYC_CPP QSortHC,QSortCpp,4
 HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
-HOLYC_CPP FileReadHC,FileReadGuestCpp,3
+HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3
 HOLYC_CPP FileNameAbsHC,FileNameAbsGuestCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsGuestCpp,1
 HOLYC_CPP DirCurHC,DirCurGuestCpp,2
@@ -888,7 +888,7 @@ HOLYC_CPP DocAnchorFindHC,DocAnchorFindCpp,2,1
 HOLYC_CPP ViewHC,ViewCpp,0
 HOLYC_CPP HomeSetHC,HomeSetCpp,1
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
-HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
+HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3
 HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1
@@ -1025,10 +1025,10 @@ FBlkEmpty:
 	RET	32
 
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
-HOLYC_CPP CopySingleHC,CopySingleCpp,2
+HOLYC_COMMAND CopySingleHC,CopySingleCpp,2
 HOLYC_COMMAND DelHC,DelGuestCpp,4
 HOLYC_CPP CompressBufHC,CompressBufFromHolyC,3
-HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
+HOLYC_COMMAND ExpandBufHC,ExpandBufCpp,2
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
 HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
