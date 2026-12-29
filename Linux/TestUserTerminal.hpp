@@ -715,14 +715,15 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       << "PullDownMenu.HC selected commands by mouse and keyboard and exited\n";
 
   vm.ResetDeadline(30s);
-  const auto refresh_flags = guest_state("sys_semas", left) +
-                             SEMA_REFRESH_IN_PROGRESS * sizeof(CSema);
-  auto sample_outside_refresh = [&](const auto &read, const char *name) {
+  // GrUpdateTaskWin marks the task while DrawCtrls changes its geometry.
+  // Other windows and the VGA copy can keep the global refresh flag set.
+  const auto drawing_task=guest_state("sys_task_being_scrn_updated",left);
+  auto sample_window = [&](const auto &read, const char *name) {
     const auto previous = ReadPhysical<1>(vm, refresh_count)[0];
     for (unsigned i = 0; i < 80; ++i) {
       // Vary the pause interval so retries cover different phases of refresh.
       vm.Command(R"({"execute":"stop"})");
-      if (!(ReadPhysical<1>(vm, refresh_flags)[0] & 1)) {
+      if (ReadPhysical<1>(vm,drawing_task)[0]!=left) {
         const auto sample = read();
         vm.Command(R"({"execute":"cont"})");
         return sample;
@@ -732,7 +733,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
     }
     const auto completed = ReadPhysical<1>(vm, refresh_count)[0] - previous;
     throw std::runtime_error(std::string("Could not sample ") + name +
-                             " outside a refresh after " + std::to_string(completed) +
+                             " outside its redraw after " + std::to_string(completed) +
                              " completed window updates");
   };
   // DrawCtrls temporarily expands the window to paint its border controls.
@@ -741,7 +742,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   type_cmd("MsSet(320,240);ms.show=FALSE;");
   type_cmd("Seed(12345);0xCA11;");
   wait_text("ans=0x0000CA11");
-  const auto tree_window = sample_outside_refresh(window_bounds, "the tree's starting window");
+  const auto tree_window = sample_window(window_bounds, "the tree's starting window");
   const auto tree_draw = ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0];
   type_cmd(R"(ExeFile("::/Demo/Graphics/CommonAncestor.HC");)");
   wait_text("PRESS A KEY", false, 1, 60, std::string_view::npos, 500);
@@ -788,7 +789,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_mem(mouse + 8, before_move[1] + 8, "Released mouse did not move vertically");
   Check(wait_tree(48, 32), "The released mouse moved the tree");
   // DrawCtrls temporarily clears the pan while painting the controls.
-  const auto released_pan = sample_outside_refresh(
+  const auto released_pan = sample_window(
       [&] { return ReadPhysical<2>(vm, left + scroll_x); }, "the released pan");
   Check(released_pan == std::array<uint64_t, 2>{48, 32},
         "The pan changed after releasing the left button");
@@ -822,7 +823,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   // A blank frame or a previously printed prompt alone is not completion.
   type_cmd("54321;");
   wait_text("ans=0x0000D431=54321");
-  const auto restored_window = sample_outside_refresh(window_bounds, "the tree's restored window");
+  const auto restored_window = sample_window(window_bounds, "the tree's restored window");
   if (restored_window != tree_window) {
     std::ostringstream message;
     message << "CommonAncestor.HC window bounds (expected, restored)";
@@ -835,7 +836,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   std::cout << "CommonAncestor.HC panned, reset the tree, and returned to the prompt\n";
 
   vm.ResetDeadline(40s);
-  const auto shading_window = sample_outside_refresh(window_bounds, "the sphere's starting window");
+  const auto shading_window = sample_window(window_bounds, "the sphere's starting window");
   type_cmd("DocClear(,1);");
   int64_t view_x = 320, view_y = 240;
   set_pointer(view_x, view_y);
@@ -883,21 +884,39 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   Check(sphere, "Shading.HC did not draw both shaded hemispheres");
   Check(ticks, "Shading.HC did not draw the reference scale ticks");
 
+  // The window manager reads the mouse once per frame. One frame may
+  // already be drawing when QMP queues the input. Keep the scene deadline.
+  auto wait_shading=[&](auto ready,const char *error) {
+    const auto start=ReadPhysical<1>(vm,refresh_count)[0];
+    while (!ready()) {
+      if (ReadPhysical<1>(vm,refresh_count)[0]-start>=4) {
+        Check(ready(),error);
+        return;
+      }
+      std::this_thread::sleep_for(15ms);
+    }
+  };
   move_pointer(view_x, view_y, angles_box[0] + 22, angles_box[2] + 33);
+  wait_shading([&] {
+    return ReadPhysical<2>(vm,mouse)==
+           std::array<uint64_t,2>{uint64_t(view_x),uint64_t(view_y)};
+  }, "Shading.HC did not receive the pointer position");
   MouseButton(vm, "left", true);
-  wait_mem(state, 12, "The X angle did not snap on click");
+  wait_shading([&] { return ReadPhysical<1>(vm,state)[0]==12; },
+               "The X angle did not snap on click");
   MouseMove(vm, 0, 48);
-  wait_mem(state, 36, "The X angle did not track the drag");
+  wait_shading([&] { return ReadPhysical<1>(vm,state)[0]==36; },
+               "The X angle did not track the drag");
   MouseButton(vm, "left", false);
-  wait_button(false);
+  wait_shading([&] { return !ReadPhysical<1>(vm,mouse+mouse_lb,'b')[0]; },
+               "Shading.HC did not receive the button release");
   key("q");
-  for (unsigned i = 0; i < 80 && find_view(); ++i)
-    std::this_thread::sleep_for(20ms);
-  Check(!find_view(), "Shading.HC left its control in the queue");
+  wait_shading([&] { return !find_view(); },
+               "Shading.HC left its control in the queue");
   wait_text("T:/Home>");
   type_cmd("54322;");
   wait_text("ans=0x0000D432=54322");
-  Check(sample_outside_refresh(window_bounds, "the sphere's restored window") == shading_window,
+  Check(sample_window(window_bounds, "the sphere's restored window") == shading_window,
         "Shading.HC did not restore the terminal geometry");
   std::cout << "Shading.HC drew the sphere and accepted a view-angle drag\n";
 
@@ -995,7 +1014,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   };
   auto check_scroll_window = [&](const char *error) {
     // DrawCtrls temporarily expands the task bounds to draw on its border.
-    const auto geometry = sample_outside_refresh(
+    const auto geometry = sample_window(
         [&] { return ReadPhysical<4>(vm, left + win_left); }, "the scrollbar window");
     if (geometry != scroll_window) {
       std::ostringstream detail;

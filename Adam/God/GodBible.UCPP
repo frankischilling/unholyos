@@ -1,5 +1,6 @@
 #include "GodBible.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -27,7 +28,7 @@ static CDoc *BibleReadLine(int64_t line,const void *frame,
 {
   auto *doc=DocReadCall(filename,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR,frame);
   if (doc)
-    DocGoToLineCpp(doc, line);
+    CallHolyC2(doc_imports.DocGoToLine,uintptr_t(doc),line);
   return doc;
 }
 
@@ -192,12 +193,12 @@ extern "C" void BibleVerseCpp(CDoc *doc_out, const char *verse, int64_t lines)
                                   error,CDiagnosticCaller::Adapter(__builtin_frame_address(0)))) {
       const auto start =
           Str2I64Cpp(DefineSubCpp(i, "ST_BIBLE_BOOK_LINES"), 10, nullptr);
-      DocGoToLineCpp(doc_in, start);
+      CallHolyC2(doc_imports.DocGoToLine,uintptr_t(doc_in),start);
       auto &find = *doc_in->find_replace;
       const auto len = StrLen(needle);
       if (len && len < sizeof(find.find_text)) {
         MemCpy(find.find_text, needle, len + 1);
-        EdFindNextCpp(doc_in);
+        CallHolyC1(doc_imports.EdFindNext,uintptr_t(doc_in));
       }
       BiblePutLines(doc_out, doc_in, lines);
       DocDelCpp(doc_in);

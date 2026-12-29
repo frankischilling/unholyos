@@ -1,6 +1,8 @@
 #include "KernelB.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 
+extern "C" void FileReadHC(),FileWriteHC(),EdLiteHC(),EdHC(),EdLiteFileLineHC();
+
 struct CLine
 {
   CLine *next, *last;
@@ -87,8 +89,7 @@ static bool EdLiteJoin(CLine &line, CLine &next)
   return true;
 }
 
-bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
-            uint64_t &error)
+static bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,CExeFrame frame)
 {
   const auto old_raw_flags = text.raw_flags;
   const bool old_raw = RawCpp(true), old_debug = DbgModeCpp(true),
@@ -96,9 +97,7 @@ bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
   if (!filename)
     filename = blkdev.tmp_filename;
   size_t size = 0;
-  auto *buf=FileReadCheckedCpp(filename,&size,nullptr,error);
-  if (error)
-    return false;
+  auto *buf=reinterpret_cast<uint8_t *>(frame.Invoke(filename,FileReadHC,&size,0));
 
   const auto rflags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -279,7 +278,14 @@ bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
       }
       if (bin_data)
         MemCpy(p, bin_data, bin_size);
-      FileWriteChecked(filename,dst,size,0,0,error);
+      struct CSave { CLine &head; uint8_t *bin,*buf; } file{head,bin_data,dst};
+      FileGuardCall(&file,[](void *p) {
+        auto &f=*static_cast<CSave *>(p);
+        while (f.head.next!=&f.head)
+          EdLiteLineDel(*f.head.next);
+        Free(f.bin);
+        Free(f.buf);
+      },[&] { return frame.Invoke(filename,FileWriteHC,dst,size,0,0); });
       Free(dst);
       if (edf_dof_flags & EDF_WAS_WRITE)
         res = true;
@@ -292,8 +298,6 @@ bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
     EdLiteLineDel(*head.next);
   Free(bin_data);
   // EdLite.HC restores the three modes only after FileWrite returns.
-  if (error)
-    return false;
   RawCpp(old_raw);
   DbgModeCpp(old_debug);
   SingleUserCpp(old_single);
@@ -303,13 +307,9 @@ bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
   return res;
 }
 
-extern "C" bool EdLiteCpp(const char *filename,int64_t num,int64_t edf_dof_flags)
+extern "C" bool EdLiteCpp(const char *filename,int64_t num,int64_t edf_dof_flags,CExeFrame frame)
 {
-  uint64_t error;
-  const auto res=EdLite(filename,num,edf_dof_flags,error);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  return EdLite(filename,num,edf_dof_flags,frame);
 }
 
 char *ToFileLine(const char *fl_file_line, int64_t &line)
@@ -336,33 +336,26 @@ extern "C" void ToFileLineCpp(const char *fl_file_line, char **filename,
   *filename = ToFileLine(fl_file_line ? fl_file_line : "", *line);
 }
 
-extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)
+extern "C" bool EdLiteFileLine(const char *fl_file_line,int64_t edf_dof_flags,CExeFrame frame)
 {
   int64_t line;
   auto *filename = ToFileLine(fl_file_line, line);
   if (!filename)
     return false;
-  uint64_t error;
-  const auto res=EdLite(filename,line,edf_dof_flags,error);
+  const auto res=FileGuardCall(filename,Free,[&] {
+    return frame.Invoke(filename,EdLiteHC,line,edf_dof_flags);
+  });
   Free(filename);
-  if (error)
-    RaiseHolyC(error);
   return res;
 }
 
-extern "C" void EdHC(),EdLiteFileLineHC();
-
-bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw)
+bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw,CExeFrame frame)
 {
   if (!link)
     return false;
-  uint64_t res;
   const auto edit=raw ? EdLiteFileLineHC : EdHC;
-  const bool okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(edit),
-      reinterpret_cast<uintptr_t>(link),edf_dof_flags,&res);
+  const auto res=FileGuardCall(link,Free,[&] { return frame.Invoke(link,edit,edf_dof_flags); });
   Free(link);
-  if (!okay)
-    RethrowHolyC();
   return res;
 }
 
@@ -384,12 +377,12 @@ extern "C" void FixSetCpp(const char *filename, int64_t line)
   dbg.fix_file_line = link;
 }
 
-extern "C" bool FixCpp(int64_t edf_dof_flags)
+extern "C" bool FixCpp(int64_t edf_dof_flags,CExeFrame frame)
 {
   auto *st = [&] {
     CYieldLock lock(sys_semas[SEMA_FIX]);
     return dbg.fix_file_line ? StrNew(dbg.fix_file_line, CurrentTask()->data_heap)
                             : nullptr;
   }();
-  return EdFreeLink(st,edf_dof_flags,IsRawCpp());
+  return EdFreeLink(st,edf_dof_flags,IsRawCpp(),frame);
 }

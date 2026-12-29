@@ -489,6 +489,21 @@ static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
   DocEntryDel(doc, entry);
 }
 
+static inline void DocCopySettings(CDocEntryBase &entry,const CDocSettings &settings)
+{
+#if defined(__GNUC__) && !defined(__clang__)
+  // GCC uses REP MOVSD for the aggregate assignment.
+  static_assert(sizeof(settings)==3*sizeof(uint64_t));
+  auto *dst=reinterpret_cast<uint8_t *>(&entry.settings);
+  auto *src=reinterpret_cast<const uint8_t *>(&settings);
+  __builtin_memcpy(dst,src,8);
+  __builtin_memcpy(dst+8,src+8,8);
+  __builtin_memcpy(dst+16,src+16,8);
+#else
+  entry.settings=settings;
+#endif
+}
+
 struct CDocLayoutRun
 {
   CDocEntryBase *entry;
@@ -570,17 +585,7 @@ struct CDocLayoutRun
       color=(color&0xF0)|GREEN;
     else
       color=DocSetColor(settings,color,reinterpret_cast<CDocEntry *>(entry)->attr,type);
-#if defined(__GNUC__) && !defined(__clang__)
-    // GCC uses REP MOVSD for the aggregate assignment.
-    static_assert(sizeof(settings) == 3 * sizeof(uint64_t));
-    auto *dst = reinterpret_cast<uint8_t *>(&entry->settings);
-    auto *src = reinterpret_cast<const uint8_t *>(&settings);
-    __builtin_memcpy(dst,src,8);
-    __builtin_memcpy(dst+8,src+8,8);
-    __builtin_memcpy(dst+16,src+16,8);
-#else
-    entry->settings = settings;
-#endif
+    DocCopySettings(*entry,settings);
     if (full_refresh && x>doc.max_x)
       doc.max_x=x;
     entry=next;
@@ -712,7 +717,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   for (; entry != &head;) {
     if ((recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
         !(doc.flags&DOCG_BL_IV_UL) && (native_source || !(doc.flags&DOCF_HIGHLIGHT)) &&
-        entry->Type()<=DOCT_DFT_BACKGROUND) {
+        !(entry->de_flags&skip_flags) && entry->Type()<=DOCT_DFT_BACKGROUND) {
       CDocLayoutRun run{entry,0,x,y,page_line,cur_u8_attr};
       DocRecalcOrdinary(doc,settings,run,same_win,offscreen?y_plot_top:INT64_MAX,
                         full_refresh?-1:y_plot_bottom,right_margin,cursor_y,source);
@@ -725,22 +730,26 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       if (entry==&head)
         break;
     }
-    if (entry->de_flags & skip_flags) {
+    if (entry->de_flags&skip_flags) {
+      // DocRecalc.HC, rc_skip. A collapsed tree can hide thousands of entries.
       if (!num_entries)
         ++num_entries;
-      if (doc.cur_entry == entry) {
-        doc.cur_entry = entry->next;
-        doc.cur_col = doc.cur_entry->min_col;
-      }
-      if (full_refresh) {
-        entry->x = x;
-        entry->y = y;
-        entry->page_line_num = page_line;
-        MemCpy(&entry->settings, &settings, sizeof(settings));
-        entry->type = (entry->type & ~0xFF00u) | (uint32_t(cur_u8_attr) << 8);
-        entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
-      }
-      entry = entry->next;
+      const auto layout=doc.flags&layout_flags;
+      do {
+        if (doc.cur_entry==entry) {
+          doc.cur_entry=entry->next;
+          doc.cur_col=doc.cur_entry->min_col;
+        }
+        if (full_refresh) {
+          entry->x=x;
+          entry->y=y;
+          entry->page_line_num=page_line;
+          DocCopySettings(*entry,settings);
+          entry->type=(entry->type&~0xFF00u)|(uint32_t(cur_u8_attr)<<8);
+          entry->de_flags=(entry->de_flags&~layout_flags)|layout;
+        }
+        entry=entry->next;
+      } while (entry!=&head && entry->de_flags&skip_flags);
       continue;
     }
     if (entry->Type() == DOCT_CURSOR) {
@@ -1242,7 +1251,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       doc.old_win_top = win_top;
       doc.old_win_bottom = win_bottom;
       doc.old_cur_entry = doc.cur_entry;
-      doc.old_cur_col = doc.cur_col;
+      // DocRecalc.HC assigns old_cur_col to itself. same_win sees the saved value.
     }
   }
   doc.page_line_num=page_line;

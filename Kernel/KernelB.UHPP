@@ -804,6 +804,16 @@ void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk);
 
 extern "C" uintptr_t FileGuard(void *owner,void (*release)(void *),
                                 void *context,uintptr_t (*body)(void *));
+
+// Run the cleanup only if a nested HolyC call throws.
+template<class Body>
+inline uintptr_t FileGuardCall(void *owner,void (*release)(void *),Body body)
+{
+  return FileGuard(owner,release,&body,[](void *context) -> uintptr_t {
+    return (*static_cast<Body *>(context))();
+  });
+}
+
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr,
                       CDirWrite *write=nullptr);

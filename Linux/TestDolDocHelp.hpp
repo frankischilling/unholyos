@@ -222,7 +222,7 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.wait_text("public Bool DocGoToLine(CDoc *doc");
   test.snapshot("doldoc-find-link");
   test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KUtils.asm,DocGoToLineHC:2");)");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2");)");
   test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
   test.snapshot("doldoc-wrapper-link");
   test.key("shift-esc");

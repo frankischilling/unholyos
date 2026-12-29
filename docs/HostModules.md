@@ -427,8 +427,17 @@ after success and on early failures. The tests also check that the
 map writer reports the missing drive through `DocWrite` and that
 `DocPutLine` preserves string and key callbacks.
 
-The rest of Adam still shares the two linked images. The complete
-`StartOS.HC` and `Adam/MakeAdam.HC` startup sequence remains unfinished.
+Adam shares the two linked images. `StartOS.UCPP` calls `MakeAdam` in
+`Compiler.BIN`. The separate `StartOSFile` path runs an installed
+`StartOS.HC` through the guest compiler. `make test-original-startup`
+exercises the original include sequence.
+
+`MakeDoc` calls `DocImportsBind` before `DocInit`. The kernel gets
+`DocGoToLine`, `DocFind`, `DocAnchorFind`, `EdFindNext`, `EdFindPaired`,
+`EdFindReplace` and `EdGoToLine` from the compiler's HolyC exports.
+The keyboard, link and Bible commands use these entries. The search
+code and the other five functions in `Adam/DolDoc/DocFind.HC` share
+the same module.
 
 At the compiler-separation revision
 `2e9052c46dcd99dc2fe4c45527882dc3a631db74` (PR #81), both production

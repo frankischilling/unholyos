@@ -383,6 +383,19 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("DocSourceHighlight"),"DocSourceHighlight(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_COMMAND DocReadHC,DocReadFrameCpp,");
+  check(destination("DocWrite"),"static uint64_t DocWrite(");
+  check(destination("DocWriteCpp"),"uint64_t DocWriteCpp(");
+  check(destination("DocWriteGuestCpp"),"uint64_t DocWriteGuestCpp(");
+  RedSeaMedia::Require(destination("DocWrite")!=destination("DocWriteCpp") &&
+                       destination("DocWrite")!=destination("DocWriteGuestCpp") &&
+                       destination("DocWriteCpp")!=destination("DocWriteGuestCpp"),
+                       "DocWrite and its two adapters need distinct source links");
+  check(destination("DocWriteHC"),"HOLYC_COMMAND DocWriteHC,DocWriteGuestCpp,");
+  check(destination("DocFileEdHC"),"HOLYC_COMMAND DocFileEdHC,DocFileEdCpp,");
+  check(destination("DocLinkChkHC"),"HOLYC_COMMAND DocLinkChkHC,DocLinkChkCpp,");
+  check(destination("EdLinkCvtHC"),"EdLinkCvtHC:");
+  check(destination("Ed"),"bool EdGuestCpp(");
+  check(destination("Plain"),"bool PlainGuestCpp(");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
           "Lost Doc2PlainText allocation and sizing logic");
   assembly_links.CheckCallers(destination,check);
@@ -910,7 +923,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,183",
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,807",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,35",
-                           "BibleInit\tAdam/God/GodBible.UCPP,8",
+                           "BibleInit\tAdam/God/GodBible.UCPP,9",
                            "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
                            "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
                            "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",

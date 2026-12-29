@@ -134,7 +134,7 @@ void EdDollarCBHC(),EdMoreCBHC(),EdDollarTypeCBHC();
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
 void DocUndoDel(CDocUndo *undo);
 void DocUndoCntSet(CDoc &doc);
-bool DocCaptureUndo(CDoc &doc, bool force = false);
+bool DocCaptureUndo(CDoc &doc,bool force=false,CExeFrame frame={});
 bool DocPutPlainText(CDoc &doc,const char *src,size_t size);
 void HostPasteText(CDoc &doc);
 void DocUndoRestore(CDoc &doc);
@@ -313,8 +313,7 @@ char *DocDefineSource(const CHashSrcSym &sym);
 char *DocLinkFileChecked(const char *link_st,CTask *mem_task,uint64_t &error);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
 bool DocNativeSource(const char *filename);
-bool DocFileEd(int64_t type, const char *filename, const char *needle,
-               int64_t *num, int64_t flags,const char *edit_name,bool &threw);
+
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" int64_t PopUpPickDefineSubCpp(const char *name);
 extern "C" bool PopUpOkCpp(const char *header, const char *footer);

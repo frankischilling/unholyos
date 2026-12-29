@@ -25,7 +25,7 @@ struct CAssemblyLinks
         "END_RSI_TASK","RESTORE_RSI_TASK","RESTORE_RSI_TASK2","AP_32BIT_INIT",
         "KCfgMain","KCfgState","COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
         "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
-        "DocLineReadHC","DocLineWriteHC","DocLinkCall","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
+        "DocLineReadHC","DocLineWriteHC","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
         "CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
         "half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
         "BHD_ERROR","BHD_GET_RIP","BHD_LOADING","BHD_PRINT","BMHD_GET_RIP",
@@ -135,7 +135,7 @@ struct CAssemblyLinks
       check(target,name+"(");
     }
     for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
-                                 "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
+                                 "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                  "FileWrite","FileFind","FilesFind","IsDir"}) {
       const auto callee=name+(name=="FilesFind"?"AdapterCpp":"GuestCpp");

@@ -5,7 +5,8 @@ GLOBAL TO_UPPER,_STRICMP,_STRNCMP,_STRNICMP
 GLOBAL StrICmpCpp,StrNCmpCpp
 GLOBAL StrNICmpCpp:function (StrNICmpCpp.end-StrNICmpCpp)
 GLOBAL _STRCPY,_STRCMP,_STRMATCH,_STRIMATCH
-GLOBAL StrCpyCpp,StrCmpCpp,StrMatchCpp,StrIMatchCpp
+GLOBAL StrCpyCpp,StrCmpCpp,StrMatchCpp
+GLOBAL StrIMatchCpp:function (StrIMatchCpp.end-StrIMatchCpp)
 EXTERN PutHexHC,PutCharsHC,PutSHC
 
 %macro PUSH_C_REGS 0
@@ -102,13 +103,53 @@ StrMatchCpp:
 		CALL	_STRMATCH
 		RET
 
+; Match TO_UPPER byte for byte. Only letters can differ by bit 5.
+; Leave the raw HolyC entry and its change to BL below intact.
 StrIMatchCpp:
-		PUSH	RBX
-		PUSH	RSI
-		PUSH	RDI
-		CALL	_STRIMATCH
-		POP	RBX
+		TEST	RSI,RSI
+		JZ	.miss
+		TEST	RDI,RDI
+		JZ	.miss
+		MOV	DL,[RDI]
+		TEST	DL,DL
+		JZ	.found
+		MOV	CL,DL
+		OR	CL,20H
+		SUB	CL,'a'
+		CMP	CL,26
+		SBB	CL,CL
+		AND	CL,20H
+		NOT	CL
+		AND	DL,CL
+		JMP	.scan
+.next:		INC	RSI
+.scan:		MOV	AL,[RSI]
+		TEST	AL,AL
+		JZ	.miss
+		AND	AL,CL
+		CMP	AL,DL
+		JNE	.next
+		MOV	R8D,1
+.compare:	MOV	AL,[RDI+R8]
+		TEST	AL,AL
+		JZ	.found
+		MOV	R9B,[RSI+R8]
+		CMP	R9B,AL
+		JE	.equal
+		XOR	R9B,AL
+		CMP	R9B,20H
+		JNE	.next
+		OR	AL,20H
+		SUB	AL,'a'
+		CMP	AL,26
+		JAE	.next
+.equal:		INC	R8
+		JMP	.compare
+.found:		MOV	RAX,RSI
 		RET
+.miss:		XOR	EAX,EAX
+		RET
+.end:
 
 _STRCPY:
 		PUSH	RBP

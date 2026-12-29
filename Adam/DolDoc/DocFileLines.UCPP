@@ -18,7 +18,7 @@ extern "C" char *DocLineReadCpp(CDoc *doc,int64_t line,CTask *mem_task)
   return res;
 }
 
-extern "C" char *DocLineWriteCpp(CDoc *doc,int64_t line,const char *st)
+extern "C" char *DocLineWriteCpp(CDoc *doc,int64_t line,const char *st,CExeFrame frame)
 {
   if (!doc)
     return nullptr;
@@ -36,12 +36,8 @@ extern "C" char *DocLineWriteCpp(CDoc *doc,int64_t line,const char *st)
       DocPrintCpp(doc,"%s",1,&arg);
     }
     DocLineTop(doc);
-    uint64_t result;
-    if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocWriteHC),
-                           reinterpret_cast<uintptr_t>(doc),false,&result)) {
-      DocDelCpp(doc);
-      RethrowHolyC();
-    }
+    FileGuardCall(doc,[](void *p) { DocDelCpp(static_cast<CDoc *>(p)); },
+                  [&] { return frame.Invoke(doc,DocWriteHC,false); });
   }
   DocDelCpp(doc);
   return nullptr;

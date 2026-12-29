@@ -4835,21 +4835,39 @@ from a file found in a parent directory. In Tour 7, Shift-Esc from
 `Ed("~/HomeWrappers.HC.Z")` returns zero for the inherited copy and one
 for an account copy. The inherited file still opens under the Home name.
 `MakeDocHelp.UCPP::DocLinkPathsModule` returns both paths for this case.
-`EdLinkCvtPaths` passes the Home name through the fourth slot of the
-private `DocFileReadHC` adapter. `DocRead` reads the archived bytes and
-keeps the Home name for the title and saves. The HolyC entry points keep
-their original arguments. Explicit source links still open the archive.
+The private `DocFileEdHomeHC` entry receives the Home name in a sixth
+slot. It passes that name and the archived source to `DocReadHomeHC`.
+`DocRead` reads the archived bytes and keeps the Home name for the title
+and saves. Both adapters share the public routine's return sites. The
+public HolyC entries keep their original arguments. Explicit source
+links still open the archive.
 
 On a read error, `DocFileEd` restores `Silent` and leaves the requested
 line alone. The catch in `Adam/DolDoc/DocLink.HC` leaves
 `Fs->catch_except` clear, so the caller of `DocFileEd`, `Ed` or `Plain`
 receives the exception. A missing file on a valid drive instead returns
-false with line one under `EDF_BAIL`. The native editor releases its
-temporary link strings before it passes the error back to HolyC.
-`Linux/Bootstrap/DocLinkIndex.cpp` follows the adapters that return the
-same result and only raise or rethrow an exception. On the distribution
-DVD, `MN:DocFileEd` and `MN:EdLite` can use the translated bodies when
-there is no live source link. Their `Cpp` names open the adapters.
+false with line one under `EDF_BAIL`. The native editor releases the
+temporary Home path on both exits. On the distribution DVD,
+`MN:DocFileEd`, `MN:EdLite` and `MN:DocWrite` can use the translated
+bodies when there is no live source link. Their `Cpp` names open the
+adapters.
+
+The guest paths in `Adam/DolDoc/DocFile.UCPP` use the original `FileRead`
+and `FileWrite` entries. The line editor, undo capture, `Plain`, `Fix`,
+`Man`, `E` and the debugger's raw editor keep their own HolyC call sites.
+An exception during autosave leaves the undo record and lock in place.
+The early loader still takes errors as return values. `FileGuard` frees
+temporary buffers during unwinding without replacing the original throw.
+
+Terry A. Davis's `Adam/DolDoc/DocLink.HC::DocLinkChk` restores the
+directory only on normal return. A failed search leaves the document's
+directory selected. The bulk scan in `Adam/Opt/Utils/LinkChk.UCPP` also
+owns the temporary report. Unlike `LinkChk.HC::LinkChk`, it restores
+the caller's directory, output document, locks and progress on an error.
+`LinkChkProbe.HC` checks that cleanup. `DocFileCalls.HC` checks the
+direct call, damaged archives, missing drives and write failures on
+34 separate RedSea RAM disks. It compares the error, task and drive
+state, saved callers and the frames at `Fs->except_rbp`.
 
 When a link names a file directly under the boot drive's `Home` directory,
 `DocLinkPathsModule` checks the account copy and the installed default at
@@ -7555,8 +7573,15 @@ and `RET 16` or `RET 24` cleanup. The explicit C++ adapters for routines
 that use `BL` as scratch preserve `RBX` and translate the SysV argument
 registers into that stack layout. `_STRCPY` retains its null destination
 and null source behavior. `_STRIMATCH` retains its null and empty needle
-checks and preserves `RSI` and `RDI` at the raw entry. `KLoadExports.UCPP` exports
-the original raw symbols and public names; `RuntimeHeaders.UCPP` supplies the
+checks, preserves `RSI` and `RDI` and leaves the last folded byte in `BL`
+when it compares a nonempty needle. The private `StrIMatchCpp` entry
+uses SysV scratch registers. It masks bit 5 during the first-byte scan
+only when the needle starts with an ASCII letter. In the suffix, a
+different pair matches only if the bytes differ by that bit and fold to
+a letter. `Linux/TestStrCompare.cpp` compares the returned pointers with
+`_STRIMATCH` for all 65,536 byte pairs in both positions.
+`KLoadExports.UCPP` exports the original raw symbols and public names.
+`RuntimeHeaders.UCPP` supplies the
 signatures from `Kernel/KernelC.HH`, including required count arguments.
 
 `Str2F64` now calls `StrNCmp` for its infinity prefix, and `Str2Date`
@@ -11903,6 +11928,15 @@ apostrophe needs the preceding token to distinguish `1'000` from `u8'x'`.
 The drawing pass reuses a row of `TEXT_COLS` cells plus a terminator and
 allocates a wider buffer for longer entries.
 
+At `rc_skip` in `DocRecalc.HC`, a collapsed subtree or a line filter can
+hide a long run of entries. The layout loop advances the cursor across
+the run. On a full refresh it also copies the position, page line,
+settings, color and layout flags to every hidden entry. The reference
+updates `old_cur_entry` but assigns `old_cur_col` to itself. The next
+`same_win` comparison still uses the saved column.
+`DocSkipRun.HC` checks all 12,288 entries in a mixed run, a cursor
+inside the run, and a hidden final entry.
+
 `make test-doc-source-state` links the guest highlighter and compares
 each entry's saved settings with and without a color buffer.
 `DocSourceState.HC` scrolls past comments and quoted text in compressed
@@ -11944,7 +11978,19 @@ links, as in `Adam/God/GodBible.HC`. Run `make test-doc-find` for the
 editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 `build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
-editor entries in `Kernel/KLoad.UCPP` in their existing order.
+kernel's remaining editor entries. All twelve functions in
+`Adam/DolDoc/DocFind.HC` have their HolyC entries in `DocFind.asm` and
+their C++ bodies in `DocFind.UCPP`. Both files build into `Compiler.BIN`.
+`MN:DocGoToLine` opens the HolyC definition. The adapter link
+`FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2` opens its `HOLYC_CPP`
+line after the global declaration.
+
+`EdReplace` saves the whole `CEdFindText` record and clears the live
+copy before reading the arguments. It copies the search string before
+it measures the replacement. This order matters when either argument
+points into the record. `DocFindStorage.HC` checks the returned count,
+edited text, lock ownership and restored settings for twelve cases,
+including 143-byte and 144-byte strings.
 
 `Kernel/KernelADolDoc.UHPP` holds the document and editor records from
 `Kernel/KernelA.HH`. `Kernel/KernelA.UHPP` includes them in their

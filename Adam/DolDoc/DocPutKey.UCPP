@@ -1,5 +1,6 @@
 #include "DocPutKey.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../God/GodBible.UHPP"
 #include "../God/GodDoodle.UHPP"
 #include "../God/GodSong.UHPP"
@@ -131,6 +132,12 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
       frame.Invoke(reinterpret_cast<const void *>(ch),EdCharInsHC,sc,doc);
     else
       EdCharIns(ch,sc,*doc);
+  };
+  const auto search=[&](uintptr_t entry) {
+    if (frame.execute)
+      frame.Invoke(doc,reinterpret_cast<void (*)()>(entry));
+    else
+      CallHolyC1(entry,uintptr_t(doc));
   };
   if (sc&SCF_KEY_DESC) {
     DocKeyCommandCpp(ch,sc,doc->flags);
@@ -267,11 +274,11 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   }
   if (!shift) {
     if (ch == CH_CTRLF) {
-      EdFindReplace(*doc);
+      search(doc_imports.EdFindReplace);
       return;
     }
     if (ch == CH_CTRLG) {
-      EdGoToLine(*doc);
+      search(doc_imports.EdGoToLine);
       return;
     }
     if (ch == CH_CTRLR && !(doc->flags & (DOCF_FORM | DOCG_PLAIN))) {
@@ -383,13 +390,17 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   }
   if (!ch && key == SC_F3 && !ctrl) {
     doc->find_replace->scan_fwd = !shift;
-    EdFindNextCpp(doc);
+    search(doc_imports.EdFindNext);
     return;
   }
   if (ctrl && (ch == '[' || ch == ']')) {
     const bool fwd = ch == ']';
     const uint8_t open = shift ? '{' : '[', close = shift ? '}' : ']';
-    EdFindPairedCpp(doc, fwd ? open : close, fwd ? close : open, fwd, false);
+    const uint8_t plus=fwd?open:close,minus=fwd?close:open;
+    if (frame.execute)
+      frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.EdFindPaired),plus,minus,fwd,false);
+    else
+      CallHolyC5(doc_imports.EdFindPaired,uintptr_t(doc),plus,minus,fwd,false);
     return;
   }
   if ((doc->flags & DOCF_FORM) &&
