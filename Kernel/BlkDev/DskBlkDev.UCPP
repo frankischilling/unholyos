@@ -48,6 +48,20 @@ CBlkDev *BlkDevLockTarget(CBlkDev *bd)
   return target;
 }
 
+// DrvLock follows lock_fwding before BlkRead examines its cache. Check
+// the device slots here. FBlkRead and FBlkWrite check each backing file
+// only when the request reaches it.
+CBlkDev *BlkDevTransferTarget(CBlkDev *bd)
+{
+  if (!BlkDevChkCpp(bd,false)) return nullptr;
+  for (size_t depth=0;bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE;depth++) {
+    if (depth==BLKDEVS_NUM || !BlkDevRegistered(bd->lock_fwding))
+      return nullptr;
+    bd=bd->lock_fwding;
+  }
+  return BlkDevController(bd);
+}
+
 // A direct optical dependency holds a media-removal pin until the last
 // image on that physical drive is detached. Nested images share this pin.
 static bool media_pinned[BLKDEVS_NUM];

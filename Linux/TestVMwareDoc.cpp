@@ -45,6 +45,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageTransfers.HC");
   start+="\n"+Source("ImageReadEdges.HC");
   start+="\n"+Source("ImageReset.HC");
+  start+="\n"+Source("ImageErrors.HC");
   start+="\n"+Source("ImageTransferTime.HC");
   start+="\n"+Source("DiskLockTime.HC");
   start+="\n"+Source("SegEntryProbe.HC");
@@ -373,7 +374,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
-      {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},{"Image timing ","1 DONE"},
+      {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},
+      {"Image errors ","7FFFFF FFFF DONE"},{"Image timing ","1 DONE"},
       {"Lock timing ","1 DONE"},
       {"Segment calls ","3FF DONE"},{"Segment fields ","3FF DONE"},{"Segment timing ","1 DONE"},
       {"Ui source ","3FF DONE"},

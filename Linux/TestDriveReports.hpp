@@ -78,16 +78,19 @@ static void VerifyDriveReports(CCharacterGraphicsTest &test)
 
   test.cmd("CDrv *rv=Let2Drv('A');I64 rfs=rv->fs_type;");
   VerifyDriveMap(test);
+  // Caller names can push the end of PrintErr past the right edge of
+  // the terminal. Count complete messages in the original document.
+  test.cmd("I64 ReportErrors() {");
+  test.cmd(R"(U8 *s=DocSave(DocPut),*p=s,*msg="File System Not Supported";)");
+  test.cmd("I64 n=0;while (p=StrMatch(msg,p)) {n++;p+=StrLen(msg);}");
+  test.cmd("Free(s);return n;}");
   test.cmd(R"(Cd("T:/Home");DocClear(,1);)");
   auto unsupported=[&](const char *name) {
     test.cmd(std::string("rv->fs_type=FSt_ISO9660;")+name+"('A');rv->fs_type=rfs;");
-    auto message=std::string(name)+" did not print both TempleOS diagnostics";
-    test.wait([&](const auto &cells) {
-      constexpr std::string_view error="File System Not Supported";
-      auto text=test.visible(cells);
-      auto first=text.find(error);
-      return first!=std::string::npos && text.find(error,first+error.size())!=std::string::npos;
-    },message.c_str());
+    test.wait_text("ERROR: File System");
+    const auto prefix=std::string(name)+" reports ";
+    test.enter_setup("\""+prefix+"%d DONE\\n\",ReportErrors;");
+    test.wait_text(prefix+"2 DONE");
   };
   unsupported("DrvUnused");
   test.cmd(R"(U8 *rc=DirCur;"Report directory %s\n",rc;Free(rc);)");

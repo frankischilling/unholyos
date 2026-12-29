@@ -23,6 +23,9 @@ constexpr CTextProbe file_backed_redsea_probes[]{
 
 constexpr std::string_view nested_redsea_exceptions[]{"BlkDev"};
 constexpr std::string_view image_transfer_exceptions[]{"Drv","Drv","Drv","Drv"};
+constexpr std::string_view image_error_exceptions[]{
+    "BlkDev","Drv","Drv","BlkDev","Drv","Drv","BlkDev","Drv","Drv","Drv",
+    "Drv","Drv","Drv","Drv","BlkDev","BlkDev"};
 constexpr CTextProbe nested_redsea_probes[]{
     {"nested-redsea", "/NestedRedSeaProbe.HC", "", "Nested RedSea ",
      "Nested RedSea ", "Nested RedSea 7F\n", {}, true},
@@ -32,6 +35,8 @@ constexpr CTextProbe nested_redsea_probes[]{
      "DONE", "Image read edges FFFFFF DONE\n", {}, true},
     {"image-reset", "/ImageReset.HC", "", "Image reset ",
      "DONE", "Image reset 1FFF DONE\n", {}, true},
+    {"image-errors", "/ImageErrors.HC", "", "Image errors ",
+     "DONE", "Image errors 7FFFFF FFFF DONE\n", image_error_exceptions, true},
     {"redsea-free-list", "/RedSeaFreeListProbe.HC", "", "RedSea free list ",
      "RedSea free list ", "RedSea free list 7F\n", {}, true},
     {"redsea-bitmap", "/RedSeaBitmapProbe.HC", "", "RedSea bitmap ",
