@@ -6,13 +6,15 @@ UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly r
 
 [What changed from TempleOS](UnholyOS-features.md) · [Run UnholyOS](#run-unholyos) · [Development](docs/Development.md)
 
+Press **F1** and choose [UnholyOS requirements](Doc/UnholyPC.DD) for hardware and setup. [Using UnholyOS](Doc/UnholyGuide.DD) covers the HolyC prompt, disks and bundled programs.
+
 ## What UnholyOS adds
 
 ### Boot and hardware
 
 - **ThinkPad W541.** Boot from a 65 GiB FAT32 partition on the SATA SSD. The built-in keyboard, touchpad, TrackPoint, audio output and webcam worked on a W541 with 16 GiB of RAM and all eight hardware threads online. Press **F1** and choose **ThinkPad W541** for the [in-guest guide](Doc/ThinkPad.DD).
 - **UEFI and BIOS.** Boot a live DVD or use a persistent disk. On EFI, switch between a centered desktop and full-panel stretch with **Ctrl+Alt+W**. Use **Ctrl+Alt+Y** to dim the output. The drawing surface stays at 640 × 480. [EFI and iMac guide](docs/iMac.md)
-- **USB and SATA.** Supported Intel controllers can handle wired USB keyboards and mice, including wheel input and reconnects. Read and write supported directly attached MBR FAT32 sticks. EFI builds add AHCI disk access and read-only mounting for eligible GPT FAT32 data partitions. [Storage and device limits](Doc/MacStorage.DD)
+- **USB and SATA.** On iMac8,1 EFI, Intel UHCI handles wired USB keyboards and mice. Directly attached UHCI or EHCI storage can use a primary MBR FAT32 partition with 512-byte sectors. Eligible GPT FAT32 data partitions mount read-only. The W541 BIOS build uses xHCI only for its camera. [Storage and device limits](Doc/MacStorage.DD)
 - **Data discs.** Read supported Joliet discs and create ISO9660/Joliet images inside the guest, with optional El Torito boot data. The stock RedSea ISO workflow is still available. [ISO authoring](docs/ISO9660.md)
 - **Sound and camera.** On supported Intel HDA hardware, `Snd` and `Beep` can play through speakers, and `HDMicRead` captures audio into memory. The built-in iSight on the iMac8,1 has a resizable color preview, 320 × 240 frame access from HolyC, and BMP snapshots through Photo Booth. [Audio](Doc/MacAudio.DD) · [Camera](Doc/WebCam.DD)
 

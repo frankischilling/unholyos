@@ -129,7 +129,7 @@ the two named arguments before the HolyC argument count and values.
 delimiter table per call. `DOCF_PLAIN_TEXT_TABS` takes precedence over
 `DOCF_PLAIN_TEXT`. The rich text table also recognizes the dollar sign.
 With `DOCF_NO_CURSOR`, a run before a delimiter drops only cursor bytes.
-The final run follows Terry A. Davis's [StrUtil](https://tinkeros.github.io/WbTempleOS/Kernel/StrA.html)
+The final run follows Terry A. Davis's [StrUtil](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/StrA.HC#L519)
 with `SUF_REM_CTRL_CHARS`. It keeps control characters marked as white
 space, including tabs in the default table. The scanner stops at a NUL
 or the end of its input and copies the filtered bytes into the document
@@ -691,7 +691,7 @@ stream evaluations and the queue left by an exception.
 When a statement in `#exe` throws, `Kernel/KTask.HC::ExeCmdLine` never
 reaches the instructions that free the code and the saved task title.
 The linked compiler follows that order. In
-[ExePutS](https://tinkeros.github.io/WbTempleOS/Compiler/CMain.html),
+[ExePutS](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/CMain.HC#L571),
 `Break` and `Compiler` remove the compiler from the queue without
 deleting it. A different exception leaves it queued with its stream
 blocks, saved hash tables and code controls. `ExePutS2` propagates
@@ -1320,7 +1320,7 @@ assumes the allocation succeeds. See [Boot.md](Boot.md#compiler-class-records)
 for class lifetimes and the native retry checks.
 
 [TaskTypes.HC](../Linux/Fixtures/TaskTypes.HC) follows
-[Spawn](https://tinkeros.github.io/WbTempleOS/Kernel/KTask.html) through two
+[Spawn](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC#L242) through two
 generations. Each new task starts with its own table followed by its
 parent's. All four table pointers in a new `CCmpCtrl` start at that
 task's table. The parent's `I64` class and the internal `I64i` in
@@ -8949,7 +8949,7 @@ characters read from DolDoc source. `Trace` calls the instruction decoder on
 the emitted JIT and AOT bodies from `PrsLib.UCPP::COCCompile` and on resolved
 standalone JIT assembly from `AsmNative.UCPP`. The trace decoder stays within the
 emitted allocation.
-[TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
+[TempleOS Debugging Overview](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/DbgOverview.DD)
 
 `Compiler/PrsLib.HC::COCHeaderPut` selects the previous pass for a
 listing and the current pass for a header alone. The HolyC entry walks
@@ -10988,7 +10988,7 @@ symbols in that order in each bucket. The original 1,024-bucket table
 stays at the same address for the idle and Seth tasks. Its next pointer
 leads to `cmp.asm_hash`, as in `Compiler/AsmInit.HC::AsmHashLoad`.
 
-[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+[StartOS.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/StartOS.HC)
 calls `HashTablePurge` after the headers. The native build defers that
 call until the last graphics include passes its checks so the original
 loader table survives a failed include. As in `Kernel/KHashB.HC`, each
@@ -11073,7 +11073,7 @@ An edited file runs its own top-level statements and retains its
 `GrInit1` entry. The startup test throws after creating both lists
 and checks that Adam removes the failed namespace.
 
-As in [MakeGr.HC](https://tinkeros.github.io/WbTempleOS/Adam/Gr/MakeGr.html),
+As in [MakeGr.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Gr/MakeGr.HC),
 `Gr/Gr.HH` supplies the sprite and mesh classes before `Gr/GrExt.HC`
 declares its five functions. Adam reads the original definitions and
 the `sprite_elem_base_sizes` array in `SpriteNew.HC`. A compiler table
@@ -11238,10 +11238,10 @@ The native code stops there to avoid using that cursor for another insertion.
 entry ranges with owned payloads and cuts ranges without deleting the
 document sentinel.
 
-[ExeDoc](https://tinkeros.github.io/WbTempleOS/Adam/DolDoc/DocTree.html)
+[ExeDoc](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocTree.HC#L192)
 locks the source and queues the compiler. It attaches the document at
 depth zero above the temporary file at depth minus one. When the lexer
-reads through the end, [LexFilePop](https://tinkeros.github.io/WbTempleOS/Compiler/Lex.html)
+reads through the end, [LexFilePop](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/Lex.HC#L11)
 releases the source. The final statement can already see the temporary
 file. A document with no source entries supplies an empty byte buffer
 instead and stays with its caller.
@@ -12615,7 +12615,7 @@ the original HolyC file. The exact names `FBlkReadCpp`, `FBlkReadGuestCpp`
 and `FBlkReadHC` still have separate destinations.
 
 When Adam loads the HolyC file, the unsuffixed name stays with the
-program. For example, [ODECashKarp](https://tinkeros.github.io/WbTempleOS/Adam/AMathODE.html)
+program. For example, [ODECashKarp](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/AMathODE.HC#L488)
 and its translation have identical names. `MN:ODECashKarp` opens the
 HolyC function. `MN:ODECashKarpHC` opens the assembly call.
 `MN:ODECashKarpCpp` opens the definition in `Adam/AMathODE.UCPP`.
@@ -12972,7 +12972,7 @@ checks the home drive and stack on successful calls.
 
 `ICAdd` in [PrsLib.UCPP](../Compiler/PrsLib.UCPP) records the lexer
 line on each instruction. `COCCompileLinked` runs the passes in
-[Terry A. Davis's order](https://tinkeros.github.io/WbTempleOS/Compiler/PrsLib.html).
+[Terry A. Davis's order](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsLib.HC).
 The final pass in [OptPass789A.UCPP](../Compiler/OptPass789A.UCPP)
 records the first address emitted for each source line. Folded
 operands can leave empty slots. JIT functions keep the map in memory
@@ -13431,7 +13431,7 @@ Both paths update `last_U16`.
 `LexDigits` in [Lex.UCPP](../Compiler/Lex.UCPP) consumes buffered
 digits up to the first control byte or delimiter. Decimal and hex
 literals consult the same writable character maps as Terry A. Davis's
-[lexer](https://tinkeros.github.io/WbTempleOS/Compiler/Lex.html).
+[lexer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/Lex.HC#L11).
 Only the first character after the leading digit and the hexadecimal
 test use uppercase. A rejected letter keeps its original case in
 `last_U16`. Echo, a cursor or a change of input returns control to
@@ -13729,7 +13729,7 @@ The distribution DVD and hard-drive kernels build `KMain.UCPP` and
 link `Linux/BootProbe.cpp` and its companion files. The reports cover
 kernel state before compiler loading, the loaded compiler and its opcode
 resource, and fixture execution after the window manager starts.
-[The TempleOS boot guide](https://tinkeros.github.io/WbTempleOS/LiveHelp/Boot.html)
+[The TempleOS boot guide](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/Boot.DD)
 describes the BIOS size limit and the handoff from the kernel to Adam.
 [Source structure verification](SourceStructureVerification.md) records
 the earlier layout review. [Boot.md](Boot.md) describes the current tests.
@@ -13811,7 +13811,7 @@ page tables separately. This changes the addresses of native BSS symbols,
 the page tables and the initial free heap. The boot image still stores
 only the loadable kernel bytes. The host linker discards unreferenced
 sections and groups BSS inputs by alignment to reduce padding.
-[TempleOS memory map](https://tinkeros.github.io/WbTempleOS/Doc/MemOverview.html)
+[TempleOS memory map](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/MemOverview.DD)
 
 `Kernel/KStart32.HC::SYS_SEMAS` keeps its
 128-byte record stride and both guest symbol names. The native kernel
@@ -13878,7 +13878,7 @@ compiler is ready a child calls `TaskWait`, queues its command with
 before `RLf_ADAM_SERVER`. The child remains blocked until Adam
 accepts the job.
 
-[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+[StartOS.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/StartOS.HC)
 continues after spawning the window manager. `StartOS.UCPP` waits
 for the graphics tables so it can undo a failed initialization.
 During this wait `WinMgrInit` marks Adam idle and handles jobs

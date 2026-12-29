@@ -1,0 +1,30 @@
+$WW,1$$FG,5$$TX+CX,"Using UnholyOS"$$FG$
+
+Press F1 for Help. Shift-Esc closes the current page without saving it. Ctrl-M opens the Personal Menu. See $LK,"Key Allocations",A="FI:::/Doc/KeyAlloc.DD"$ for other shortcuts.
+
+$FG,5$Try HolyC$FG$
+At the terminal, type this line and press Enter. It prints 42.
+
+$FG,2$"%d\n",6*7;$FG$
+
+To open the original printing demo as text, type
+$FG,2$Ed("::/Demo/Print.HC");$FG$
+Close it with Shift-Esc. To compile and run the same file, type
+$FG,2$ExeFile("::/Demo/Print.HC");$FG$
+
+$LK,"HolyC",A="FI:::/Doc/HolyC.DD"$   $LK,"Formatting",A="FI:::/Doc/Print.DD"$   $LK,"Compiler examples",A="FI:::/Home/Snippets/CompilerExamples/README.DD"$
+
+$FG,5$Find your files$FG$
+$FG,2$DrvRep;$FG$ lists mounted drives. The prefix ::/ means the root of the boot drive. ~/ means your Home directory. The live DVD starts at T:/Home. Files on B disappear at the next boot. Save work you want to keep on a writable disk.
+
+$LK,"File Manager",A="FI:::/Doc/FileMgr.DD"$   $LK,"File commands",A="FI:::/Doc/FileUtils.DD"$   $LK,"DolDoc editor",A="FI:::/Doc/DolDocOverview.DD"$
+
+$FG,5$Programs and source$FG$
+Open $LK,"Demo Index",A="FI:::/Doc/DemoIndex.DD"$ for Terry A. Davis's examples. The $LK,"Snippets",A="FI:::/Home/Snippets/README.DD"$ page includes a two-pane file manager, a plotter and commands for the prompt. $LK,"NeoFetch",A="FI:::/Doc/NeoFetch.DD"$ shows a system summary.
+
+The three supplemental discs are under ::/Home/Supplemental. To list the folders, run $FG,2$Dir("::/Home/Supplemental/*");$FG$ The collection includes unfinished source drafts.
+
+$FG,5$System information$FG$
+$FG,2$mp_cnt;$FG$ shows how many processors are online. The $LK,"hardware guide",A="FI:::/Doc/UnholyPC.DD"$ covers the VM, ThinkPad and iMac builds. See $LK,"Boot UnholyOS",A="FI:::/Doc/UnholyBoot.DD"$ for installation choices.
+
+$LK,"Memory",A="FI:::/Doc/MemOverview.DD"$   $LK,"Multiple processors",A="FI:::/Doc/MultiCore.DD"$   $LK,"Task output",A="FI:::/Doc/StdOutTask.DD"$

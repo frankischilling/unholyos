@@ -1,0 +1,21 @@
+$WW,1$$FG,5$$TX+CX,"UnholyOS hardware and setup"$$FG$
+
+Start with $LK,"Boot UnholyOS",A="FI:::/Doc/UnholyBoot.DD"$ or $LK,"Using UnholyOS",A="FI:::/Doc/UnholyGuide.DD"$. The build you boot determines which devices you can use.
+
+$FG,5$VMware Workstation$FG$
+Use an x86-64 guest with BIOS firmware, an IDE DVD drive and a PS/2 keyboard and mouse. The live DVD uses VGA at 640x480 with 16 colors. The supplied VM starts with one CPU and 1 GiB of RAM. The base system also boots with 512 MiB. Use 1 GiB or more for the full OS test suite.
+
+The DVD is read-only. Choose No at the install prompt to try it. Run $FG,2$DrvRep;$FG$ at the terminal to see the drives in this session. B is a RAM disk. Its contents disappear at shutdown.
+
+$FG,5$ThinkPad W541, BIOS$FG$
+The $LK,"W541 build",A="FI:::/Doc/ThinkPad.DD"$ boots from a FAT32 partition on the SATA SSD. The built-in keyboard, touchpad and TrackPoint use the i8042 controller. Speaker output worked through the Realtek ALC3232. The $LK,"camera driver",A="FI:::/Doc/WebCam.DD"$ uses Intel xHCI for the integrated camera only. It gives the W541 no USB storage support. Opening the camera resets that controller and may disconnect other devices.
+
+$FG,5$iMac8,1, EFI$FG$
+Use the $LK,"iMac guide",A="FI:::/Doc/iMac.DD"$ for driver queries. Intel UHCI handles wired USB boot keyboards and mice directly or through one full-speed hub. Connect a USB mass storage device directly to a root port. The driver tries UHCI and the matching ICH8M or ICH9 EHCI controller.
+
+Use one primary MBR FAT32 partition with 512-byte sectors for writes. Eligible GPT FAT32 data partitions mount read-only. FAT16, exFAT and NTFS do not mount. A stick that starts the EFI loader may have no volume the guest can read. See $LK,"USB storage and drive letters",A="FI:::/Doc/MacStorage.DD"$ before writing.
+
+$LK,"Display and input",A="FI:::/Doc/MacInput.DD"$   $LK,"Sound",A="FI:::/Doc/MacAudio.DD"$   $LK,"DVD drives",A="FI:::/Doc/MacDVD.DD"$   $LK,"Camera troubleshooting",A="FI:::/Doc/WebCam.DD"$
+
+$FG,5$Original documentation$FG$
+Terry A. Davis wrote $LK,"Requirements for TempleOS",A="FI:::/Doc/Requirements.DD"$ for the original system. Its hardware limits describe TempleOS.

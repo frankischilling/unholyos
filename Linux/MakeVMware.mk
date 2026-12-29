@@ -74,7 +74,8 @@ $(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareP
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
 
 .PHONY: vmware-symbols test-vmware-symbols test-symbol-comparison
-vmware-symbols: $(VMWARE_SYMBOLS) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/SymbolTables.HC
+vmware-symbols: $(VMWARE_SYMBOLS) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/SymbolTables.HC \
+                Linux/Fixtures/GuideFiles.HC Linux/Fixtures/DocLinkSources/Once.HC
 	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)/symbols"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/symbols/stock.iso" "$(VMWARE_DIR)/TempleOS-Symbols"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/symbols/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Symbols"

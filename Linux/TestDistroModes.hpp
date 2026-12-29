@@ -9,12 +9,14 @@ static bool DolDocHelpMode(std::string_view mode)
 {
   return mode=="--doldoc-help" || mode=="--doldoc-help-reference" ||
          mode=="--doldoc-index" || mode=="--doldoc-editor" || mode=="--doldoc-editor-hd" ||
-         mode=="--doldoc-sources" || mode=="--doldoc-sources-hd";
+         mode=="--doldoc-sources" || mode=="--doldoc-sources-hd" ||
+         mode=="--doldoc-guides" || mode=="--doldoc-guides-hd";
 }
 
 static bool DistroHardDrive(std::string_view mode)
 {
-  return mode=="--distro-hd-startup" || mode=="--doldoc-editor-hd" || mode=="--doldoc-sources-hd" ||
+  return mode=="--doldoc-guides-hd" || mode=="--distro-hd-startup" ||
+         mode=="--doldoc-editor-hd" || mode=="--doldoc-sources-hd" ||
          mode == "--distro-hd-boot" || mode == "--distro-hd-tour" || mode == "--original-startup-hd" ||
          mode == "--multicore-load" || mode=="--ostest-multicore" || mode=="--ostest-disk" ||
          mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";

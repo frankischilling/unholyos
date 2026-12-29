@@ -292,7 +292,6 @@ U0 TableProbe(Bool editor)
               break;
           }
       }
-  TableProbeWrite(StrNew("Table End\n"));
 }
 
 Sleep(1000);

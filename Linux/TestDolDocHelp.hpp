@@ -1769,10 +1769,16 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   std::cout<<"DolDoc opened native code, installed HolyC headers and the source archive\n";
 }
 
+#include "TestUnholyHelp.hpp"
+
 static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive,std::string_view mode)
 {
   test.vm.ResetDeadline(90s);
   test.cmd("WinMax;AutoComplete(0);");
+  if (mode=="--doldoc-guides" || mode=="--doldoc-guides-hd") {
+    VerifyUnholyHelp(test,hard_drive);
+    return;
+  }
   if (mode=="--doldoc-sources" || mode=="--doldoc-sources-hd") {
     test.prompt=hard_drive?"D:/Home>":"T:/Home>";
     test.verify_editor_input=true;

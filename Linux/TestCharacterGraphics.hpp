@@ -1005,30 +1005,31 @@ struct CCharacterGraphicsTest
     click_pixel((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
   }
 
+  void click_link(std::string_view label,const std::array<uint64_t,3> &mouse) {
+    // HelpIndex can move while its popup opens. Check the link again
+    // after moving the pointer, before sending either button event.
+    for (unsigned i=0;i<5;i++) {
+      const auto index=visible(wait_text(label)).find(label);
+      const auto center=index+label.size()/2;
+      move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
+      if (visible(capture()).compare(index,label.size(),label)==0) {
+        pointer_button(true,mouse);
+        pointer_button(false,mouse);
+        return;
+      }
+    }
+    throw std::runtime_error("Moving HelpIndex link "+std::string(label));
+  }
+
   void pane_links() {
     cmd(R"("ACM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     const auto mouse = addresses("ACM ", {16, 1, 1});
-    auto click = [&](std::string_view label) {
-      // HelpIndex can move while its popup opens. Check the link again
-      // after moving the pointer, before sending either button event.
-      for (unsigned i=0;i<5;i++) {
-        const auto index=visible(wait_text(label)).find(label);
-        const auto center=index+label.size()/2;
-        move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
-        if (visible(capture()).compare(index,label.size(),label)==0) {
-          pointer_button(true,mouse);
-          pointer_button(false,mouse);
-          return;
-        }
-      }
-      throw std::runtime_error("Moving HelpIndex link "+std::string(label));
-    };
     wait_text("AutoComplete is in StandBy");
-    click("System Keys Quick Guide");
+    click_link("System Keys Quick Guide",mouse);
     wait_text("Keyboard Ctrls");
     snapshot("pane-help");
     vm.ResetDeadline(120s);
-    click("Key Map");
+    click_link("Key Map",mouse);
     wait(
         [&](const Cells &cells) {
           return visible(cells).find("KeyMap Completed.") != std::string::npos;

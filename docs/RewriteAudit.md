@@ -156,7 +156,7 @@ DVD. The image used for this audit has SHA-256
 [VerifyReferenceFiles.hpp](../Linux/Bootstrap/VerifyReferenceFiles.hpp)
 compares the 686 Git paths and 652 DVD paths with the built RedSea DVD.
 It expands compressed files and checks every byte, including attachments
-after the DolDoc text. Of 687 distinct paths, 617 match the Git copy and
+after the DolDoc text. Of 687 distinct paths, 616 match the Git copy and
 55 match the DVD copy. Two originals come from `Doc/Source` alone.
 The native startup path replaces `StartOS.HC`, and the desktop uses a
 local `PersonalMenu.DD`. The installer, `Once.HC`, all five Home files
@@ -164,7 +164,7 @@ and the Kernel, Compiler and Adam projects are available at their
 original paths. Where both originals match, the count includes the
 file once under Git.
 
-The three edited documents retain the reference bytes around the changes
+The four edited documents retain the reference bytes around the changes
 described below. The build generates the two binaries and two maps. Eight
 files belong to the host distribution, including the top-level
 `ReadMe.TXT` and the seven files in `Linux`.
@@ -410,8 +410,10 @@ column counts and the saved file after a line edit.
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.
-Of these, 109 have identical Git blobs. [Doc/HelpIndex.DD](../Doc/HelpIndex.DD)
-adds a row of links. [Doc/FileUtils.DD](../Doc/FileUtils.DD) explains
+Of these, 108 have identical Git blobs. [Doc/HelpIndex.DD](../Doc/HelpIndex.DD)
+names both systems in its hardware links. [Doc/Requirements.DD](../Doc/Requirements.DD)
+links to the current build above Terry A. Davis's original text.
+[Doc/FileUtils.DD](../Doc/FileUtils.DD) explains
 source line counting. [Doc/ChgLog.DD](../Doc/ChgLog.DD) directs a historical
 link to the archived 5.02 source. [PersonalMenu.DD](../PersonalMenu.DD)
 opens the UnholyOS menu. Terry A. Davis's
@@ -1045,7 +1047,7 @@ after each failed reload and restores the original dictionary.
   checks the printed warnings and the names saved in `Fs->except_callers`.
   Calls from HolyC use the pass entry frame. During compilation the parser
   supplies the corresponding HolyC caller for each pass. Extra values
-  in [pass 5](https://tinkeros.github.io/WbTempleOS/Compiler/OptPass5.html)
+  in [pass 5](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/OptPass5.HC#L1)
   now report `OptPass5` where the guest used to print a dot and save
   the name of the shared stack check.
 - HolyC callers of `LexExpression2Bin` and the expression evaluators

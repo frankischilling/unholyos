@@ -24,9 +24,11 @@ static void VerifyDownloads(const CFiles &dvd)
     Require(data.size()==size && DistributionHash(data)==hash,
             std::string("V5.03 file changed: ")+name);
   }
-  const auto guide=DistributionBytes(dvd,"Doc/UnholyBoot.DD");
-  Require(guide==FileRead("Doc/UnholyBoot.DD"),"Wrong UnholyOS boot guide");
-  std::cout<<"Verified six Downloads files and both boot guides\n";
+  for (const std::string name:{"UnholyBoot","UnholyPC","UnholyGuide"}) {
+    const auto file="Doc/"+name+".DD";
+    Require(DistributionBytes(dvd,file)==FileRead(file),"Wrong UnholyOS guide: "+file);
+  }
+  std::cout<<"Verified six Downloads files, the original boot article and three UnholyOS guides\n";
 }
 
 static bool HasDistributionFile(const CFiles &files,const std::string &name)
@@ -72,7 +74,7 @@ static void VerifyReferenceLayout(const fs::path &root,const std::set<std::strin
            <<elsewhere.size()<<" host, project and generated files\n";
 }
 
-// Three installed documents add links or describe native files. Compare
+// Four installed documents add links or describe native files. Compare
 // everything around those edits, including the binary tail of HelpIndex.DD.
 static void VerifyDocumentEdit(const std::string &name,const Bytes &pinned,const Bytes &installed)
 {
@@ -82,8 +84,22 @@ static void VerifyDocumentEdit(const std::string &name,const Bytes &pinned,const
     const auto pos=text.find(current);
     Require(pos!=text.npos,"Missing historical source link");
     text.replace(pos,current.size(),"FF:::/Demo/AcctExample/TOS/TOSMisc.HC,Profanity");
+  } else if (name=="Doc/Requirements.DD") {
+    constexpr std::string_view note=
+        R"(For this build, see $LK,"UnholyOS requirements",A="FI:::/Doc/UnholyPC.DD"$. Terry A. Davis wrote the following guide for TempleOS.)" "\n\n";
+    const auto pos=text.find(note);
+    Require(pos!=text.npos && pos==text.find("\n\n")+2,"Missing link to UnholyOS requirements");
+    text.erase(pos,note.size());
   } else {
     const bool help=name=="Doc/HelpIndex.DD";
+    if (help) {
+      constexpr std::string_view label=R"($LK,"TempleOS requirements",A="FI:::/Doc/Requirements.DD"$)";
+      const auto pos=text.find(label);
+      Require(pos!=text.npos,"Missing TempleOS requirements link");
+      text.replace(pos,label.size(),R"($LK,"Requirements",A="FI:::/Doc/Requirements.DD"$)");
+      Require(text.find(R"($LK,"UnholyOS requirements",A="FI:::/Doc/UnholyPC.DD"$)")!=text.npos,
+              "Missing UnholyOS requirements link");
+    }
     const auto start=text.find(help ? "$LK,\"About UnholyOS\"" : "$FG,5$Counting source lines$FG$");
     Require(start!=text.npos && (!start || text[start-1]=='\n'),"Missing addition to "+name);
     auto end=start;
@@ -105,7 +121,8 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
     "Linux/TOSZ","Linux/TOSZ.CPP","Linux/gw","Linux/make_tosz"};
   const std::set<std::string> generated{
     "0000Boot/0000Kernel.BIN.C","Compiler/Compiler.BIN","Compiler/Compiler.MAP","Kernel/Kernel.MAP"};
-  const std::set<std::string> edited{"Doc/ChgLog.DD","Doc/FileUtils.DD","Doc/HelpIndex.DD"};
+  const std::set<std::string> edited{
+    "Doc/ChgLog.DD","Doc/FileUtils.DD","Doc/HelpIndex.DD","Doc/Requirements.DD"};
 
   std::set<std::string> paths;
   for (fs::recursive_directory_iterator i(root),end;i!=end;++i) {
@@ -156,7 +173,7 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
   }
   Require(git_files==686 && stock.size()==652 && paths.size()==687 &&
           tools==host.size() && built==generated.size() && changes==edited.size() &&
-          from_git==617 && from_disc==55 && archived==startup.size(),
+          from_git==616 && from_disc==55 && archived==startup.size(),
           "Expected the pinned c26482bb archive and TempleOS V5.03 DVD");
   std::cout<<"Compared "<<git_files<<" pinned paths and "<<stock.size()<<" V5.03 paths\n"
            <<from_git<<" pinned and "<<from_disc<<" DVD files match, including "<<archived

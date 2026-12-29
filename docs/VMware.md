@@ -109,9 +109,11 @@ live session. The [catalog](GameCatalog.md) lists the programs and the
 
 Use the original 5.03 DVD and a new directory. The tool replaces
 `Once.HC.Z` in two private DVD copies with a script that runs
-[SymbolTables.HC](../Linux/Fixtures/SymbolTables.HC). Both guests run
-their usual Home setup first. The catalog and symbol tools check the
-UnholyOS copy of `Once.HC.Z` against the unmodified HolyC source before
+[SymbolTables.HC](../Linux/Fixtures/SymbolTables.HC) and
+[GuideFiles.HC](../Linux/Fixtures/GuideFiles.HC) after the usual Home setup.
+The script ends with the original `Once.HC` so the search link in
+`Customize.DD` can still reach the call to `Type`. The catalog and
+symbol tools check the UnholyOS copy of `Once.HC.Z` against the unmodified HolyC source before
 replacing it. Neither tool changes the input DVD.
 
 ```sh
@@ -125,6 +127,13 @@ own `serial.log` when the walk finishes. Compare them with
 ```sh
 make test-vmware-symbols VMWARE_DIR=VMs/tables
 ```
+
+The second walk parses the DolDoc pages under `Doc` and `Home` and in the
+root directory. It resolves relative paths from the page that contains
+each link. TempleOS has 96 pages with 1,384 file links. UnholyOS has
+189 pages with 1,757 file links. Both sets include five links to
+`~/Registry.HC`. The test checks their destination even before the guest
+saves its first registry.
 
 The probe uses `HashFind` to select the visible definition of each name
 and type. The comparison requires all 12,544 stock records and reports

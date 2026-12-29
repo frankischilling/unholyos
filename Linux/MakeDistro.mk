@@ -162,7 +162,7 @@ REFERENCE_DOCS += Demo/AcctExample/PersonalNotes.DD \
 	Demo/AcctExample/TOS/TOSPolicies.DD Demo/DolDoc/DemoDoc.DD \
 	Demo/Games/Stadium/StadiumBG.DD Demo/InFile/InEd.DD \
 	Demo/Lectures/64BitAsmQuiz.DD Demo/ToHtmlToTXTDemo/DemoInPage.DD
-REFERENCE_DOCS += Doc/UnholyBoot.DD
+REFERENCE_DOCS += Doc/UnholyBoot.DD Doc/UnholyPC.DD Doc/UnholyGuide.DD
 DISTRO_MEDIA += $(REFERENCE_DOCS)
 DISTRO_ARGS += $(foreach doc,$(REFERENCE_DOCS),--compress-at $(doc).Z $(doc))
 ACCOUNT_EXAMPLE := $(filter-out Demo/AcctExample/TOS/TOSTheme.HC,$(wildcard Demo/AcctExample/*.HC Demo/AcctExample/TOS/*.HC))
