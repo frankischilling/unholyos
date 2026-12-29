@@ -36,9 +36,13 @@ I64 LineStates()
   I64 f=Fs->task_flags,seed=Fs->rand_seed,i,j,k,m,n=dc->width_internal*dc->height;
   I64 h,d,s,c,e,a,b,t,start,flags,idx;
   U16 saved[25];
-  I32 *db;
+  I32 *db,*zbuf;
+  // Keep the two writable rasters together on pages used only by this test.
+  U8 *body=dc->body,*pixels=MAllocAligned((n*(1+sizeof(I32))+4095)&~4095,4096);
   DCDepthBufAlloc(dc);
-  db=dc->depth_buf;
+  zbuf=dc->depth_buf;
+  dc->body=pixels;
+  db=dc->depth_buf=pixels+n;
   task->pix_left=3;
   task->pix_top=2;
   task->pix_right=34;
@@ -111,7 +115,9 @@ I64 LineStates()
   }
   Fs->rand_seed=seed;
   LBEqu(&Fs->task_flags,TASKf_NONTIMER_RAND,Bt(&f,TASKf_NONTIMER_RAND));
-  dc->depth_buf=db;
+  dc->body=body;
+  dc->depth_buf=zbuf;
+  Free(pixels);
   dc->flags=0;
   dc->win_task=old;
   DCDel(dc);
