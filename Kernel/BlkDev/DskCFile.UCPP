@@ -79,13 +79,17 @@ bool BlkDevImageBacking(const CBlkDev *bd)
 {
   const auto *images=blkdev.blkdevs;
   if (!bd || !images) return false;
-  // HolyC can edit these records directly between writes.
-#pragma GCC unroll 4
-  for (size_t i=0;i<BLKDEVS_NUM;i++) {
-    const auto &image=images[i];
-    if (MountedImage(image) && ImageUsesDevice(image,*bd))
-      return true;
-  }
+  // The slots after the boot devices are usually empty. Read their
+  // live signatures together. HolyC can edit any slot between writes.
+  static_assert(BLKDEVS_NUM==26);
+  const CBlkDev *end=images+4;
+  uint32_t used=images[4].bd_signature|images[5].bd_signature;
+  for (const auto *p=images+6;p!=images+BLKDEVS_NUM;p+=5)
+    used|=p[0].bd_signature|p[1].bd_signature|p[2].bd_signature|
+          p[3].bd_signature|p[4].bd_signature;
+  if (used) end=images+BLKDEVS_NUM;
+  for (const auto *p=images;p!=end;p++)
+    if (MountedImage(*p) && ImageUsesDevice(*p,*bd)) return true;
   return false;
 }
 
@@ -979,6 +983,21 @@ static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index,CExeFrame frame)
   return c;
 }
 
+static inline bool FBufferedDevice(const CBlkDev *bd,bool fat)
+{
+  return bd && (!fat || (!(bd->flags&BDF_REMOVABLE) && FAT32WriteDevice(*bd)));
+}
+
+static inline bool FWriteHit(CFile *f,uint8_t *hit,const uint8_t *buf,int64_t end,int64_t cnt)
+{
+  MemCpy(hit,buf,cnt*BLK_SIZE);
+  f->flags|=FF_BUF_DIRTY;
+  f->fblk_num=end;
+  const auto size=end*int64_t(BLK_SIZE);
+  if (size>f->de.size) f->de.size=size;
+  return true;
+}
+
 static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
                            CExeFrame frame)
 {
@@ -1001,11 +1020,10 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
     auto *bd=f->dv->bd;
     const bool fat=type==FSt_FAT32;
     int64_t spc=f->dv->spc,c=0;
-    if (!bd || !f->clus_buf || spc<=0 || spc>128)
+    if (!FBufferedDevice(bd,fat) || !f->clus_buf || spc<=0 || spc>128)
       return false;
     if (fat) {
-      if (!FAT32WriteDevice(*bd) || bd->flags&BDF_REMOVABLE ||
-          __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
+      if (__int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
         return false;
     } else if (spc!=1 || uint64_t(blk)+cnt>INT64_MAX/BLK_SIZE)
       return false;
@@ -1022,14 +1040,8 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
         f->file_clus_num=0;
         f->flags|=FF_NEEDS_WRITE|FF_NEW_FILE;
       }
-      if (auto *hit=FBufferedRange(f,blk,cnt,spc)) {
-        MemCpy(hit,buf,cnt*BLK_SIZE);
-        f->flags|=FF_BUF_DIRTY;
-        f->fblk_num=blk+cnt;
-        const auto size=f->fblk_num*int64_t(BLK_SIZE);
-        if (size>f->de.size) f->de.size=size;
-        return true;
-      }
+      if (auto *hit=FBufferedRange(f,blk,cnt,spc))
+        return FWriteHit(f,hit,buf,blk+cnt,cnt);
       int64_t i=blk/spc;
       c=FStartClus(f,i);
       c=FWriteClus(f->dv,c,i,frame);
@@ -1092,5 +1104,17 @@ extern "C" uint64_t FBlkWriteCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t
 extern "C" uint64_t FBlkWriteGuestCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
                                        CExeFrame frame)
 {
+  // As in FBlkRead, a single sector can be the whole resident cluster.
+  // Keep the device checks on a hit, even when the buffer is already dirty.
+  if (cnt==1 && uint64_t(blk)<UINT32_MAX/BLK_SIZE && f && f->file_clus_num==blk &&
+      blk<=f->max_blk && (f->flags&(FF_WRITE|FF_CONTIGUOUS|FF_IMAGE_PREFIX))==FF_WRITE &&
+      f->de.clus && buf && f->clus_buf && f->dv && f->dv->spc==1) {
+    const auto type=f->dv->fs_type&FSG_TYPE_MASK;
+    if (type==FSt_REDSEA || type==FSt_FAT32) {
+      if (!FBufferedDevice(f->dv->bd,type==FSt_FAT32) || DrvHasImageDependents(*f->dv))
+        return false;
+      return FWriteHit(f,f->clus_buf,buf,blk+1,1);
+    }
+  }
   return FBlkWrite2(f,buf,blk,cnt,frame);
 }

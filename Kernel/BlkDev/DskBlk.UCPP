@@ -66,12 +66,13 @@ bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
 
 static bool ImageBackingWriteAllowed(const CBlkDev &bd,const CFile *origin,bool guest=false)
 {
+  if (!origin) return !BlkDevImageBacking(&bd);
   if (blkdev.blkdevs)
     for (size_t i=0;i<BLKDEVS_NUM;i++) {
       const auto &image=blkdev.blkdevs[i];
       if ((image.type==BDT_ISO_FILE_READ || image.type==BDT_ISO_FILE_WRITE) &&
           BlkDevImageDependsOn(image,bd) &&
-          (!origin || image.file_dsk!=origin || image.type!=BDT_ISO_FILE_WRITE ||
+          (image.file_dsk!=origin || image.type!=BDT_ISO_FILE_WRITE ||
            (guest ? image.lock_fwding!=&bd : !BlkDevImageChain(image,true))))
         return false;
     }
@@ -359,7 +360,8 @@ static bool BlkGuestResult(CDrv *dv,const uint8_t *src,int64_t blk,int64_t cnt,
 }
 
 static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
-                         int64_t cnt,uint64_t &error,const uintptr_t *rbp,const CFile *origin)
+                         int64_t cnt,uint64_t &error,const uintptr_t *rbp,const CFile *origin,
+                         bool *idle_error=nullptr)
 {
   error=0;
   if (cnt<=0) return true;
@@ -370,6 +372,7 @@ static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
   // goes first, even if the caller already owned just that lock.
   CBlkFrame frame{rbp,DrvLockBoth(dv,target)};
   auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true,origin,rbp?&frame:nullptr);
+  if (idle_error) *idle_error=result==CBlkResult::ATAIdleError;
   const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
   if (frame.unlock) DrvUnlockCpp(dv,false);
   return okay;
@@ -418,12 +421,21 @@ extern "C" uint64_t BlkReadGuestCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t cn
   return error?error:uint64_t(okay);
 }
 
-extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt,
-                                      const uintptr_t *rbp,const CFile *origin)
+// HolyC takes only the first word. DrvFATBlkClean also needs the
+// controller status after the public BlkWrite call has released its lock.
+struct CBlkWriteResult
+{
+  uint64_t value,idle_error;
+};
+static_assert(sizeof(CBlkWriteResult)==16 && offsetof(CBlkWriteResult,idle_error)==8);
+
+extern "C" CBlkWriteResult BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
+                                             int64_t cnt,const uintptr_t *rbp,const CFile *origin)
 {
   uint64_t error;
-  bool okay=BlkGuestCall(dv,nullptr,buf,blk,cnt,error,rbp,origin);
-  return error?error:uint64_t(okay);
+  bool idle=false;
+  bool okay=BlkGuestCall(dv,nullptr,buf,blk,cnt,error,rbp,origin,&idle);
+  return {error?error:uint64_t(okay),idle};
 }
 
 bool BlkWriteZeroStart(CDrv *dv,int64_t cnt)

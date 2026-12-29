@@ -8621,14 +8621,24 @@ selected until `DrvFATBlkClean` finishes. The new number is visible if
 the subsequent `BlkRead` throws. `DrvFATBlkAlloc` also publishes the new
 buffer and clears the dirty flags before its read.
 
-For a caller's own `CDrv`, [DskDrv.UCPP](../Kernel/BlkDev/DskDrv.UCPP)
-returns the requested sector in RDX when a transfer is due.
-[DskDrv.asm](../Kernel/BlkDev/DskDrv.asm) calls the public block routines
-on the HolyC stack. This keeps `BlkRead` or `BlkWrite` and the nested
-drive and device checks in `Fs->except_callers`. Writes still check that
-the sector lies inside the allocation table. [FatPrivate.HC](../Linux/Fixtures/FatPrivate.HC)
-checks 18 requests and eight results on a 32 KiB memory disk. It runs
-in `make test-storage-services` and the [Workstation comparison](VMware.md#compare-storage-document-configuration-and-graphics-behavior).
+[DskDrv.UCPP](../Kernel/BlkDev/DskDrv.UCPP) and
+[DskDrv.asm](../Kernel/BlkDev/DskDrv.asm) call the public block routines
+on the HolyC stack for both mounted drives and a caller's own `CDrv`.
+Each `BlkWrite` checks the drive size under its own lock. If the mirror
+lies outside a shortened drive, the first copy can reach disk and the
+sector stays dirty. A caller that already owns the drive keeps it.
+The driver also checks that the sector lies inside the allocation table.
+
+`BlkWrite` returns the HolyC result in RAX. RDX tells `DrvFATBlkClean`
+whether the controller reported an error on the final wait for idle.
+The guest sees the original result. A native reader can refresh the
+sector without replaying the write.
+
+[FatDriveCalls.HC](../Linux/Fixtures/FatDriveCalls.HC) checks the exception
+tag, saved callers, sector number, dirty bits, locks and task switches
+after 24 RedSea and 32 FAT32 failures. [FatPrivate.HC](../Linux/Fixtures/FatPrivate.HC)
+checks 18 requests and eight results on a 32 KiB memory disk. Both run in
+`make test-storage-services` and the [Workstation comparison](VMware.md#compare-storage-document-configuration-and-graphics-behavior).
 
 Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT

@@ -777,6 +777,9 @@ Linux/make_tosz
   Direct block writes, pending FAT edits and the read cache each
   retain their own bytes. Reloading a mounted drive uses the cache
   for the boot record, bitmap or FAT and any FSInfo sector.
+  [FatDriveCalls.HC](../Linux/Fixtures/FatDriveCalls.HC) follows 56
+  errors through the mounted FAT and bitmap buffers. It checks which
+  block call failed and which drive and controller locks the caller kept.
   [AtaSectorState.HC](../Linux/Fixtures/AtaSectorState.HC) checks
   16 more cases on IDE. Both guests keep the selected FAT sector,
   dirty edits and cached FSInfo when a direct ATA write reaches disk.

@@ -3,87 +3,55 @@ HC_KERNEL_FRAMES EXTERN
 
 GLOBAL DrvFATBlkAllocHC,DrvFATBlkCleanHC,DrvFATBlkSetHC
 EXTERN DrvFATBlkAllocCpp,DrvFATBlkCleanCpp,DrvFATBlkSetCpp
-EXTERN BlkReadHC,BlkWriteHC,DrvChkHC,RaiseHolyC
+EXTERN BlkWriteHC,RaiseHolyC
 
 SECTION .text
 BITS 64
 
-; A private CDrv uses the public block calls. Keep the HolyC caller on
-; the stack while a transfer yields or throws. Mounted drives finish in C++.
+; A drive error raised here belongs to the caller in DskDrv.HC.
+; A nested block error already has this frame below BlkRead or BlkWrite.
 %macro FAT_RESULT 1
 	TEST	RAX,RAX
 	JZ	HC_RETURN_%1
-	CMP	RAX,1
-	JE	%%transfer
 	MOV	RDI,RAX
 	CALL	RaiseHolyC
 	UD2
-%%transfer:
 %endmacro
-%macro FAT_TRANSFER 2
-	MOV	RCX,[RBP+16]
-	MOV	RAX,[RCX+CDrv_CUR_FAT_BLK_NUM]
-	ADD	RAX,[RCX+%2]
-	PUSH	BYTE 1
-	PUSH	RAX
-	PUSH	QWORD [RCX+CDrv_CUR_FAT_BLK]
-	PUSH	RCX
-	CALL	%1
-%endmacro
+
 DrvFATBlkAllocHC:
 	HC_FRAME_SETUP 1
-	PUSH	BYTE 1
-	PUSH	RDI
-	CALL	DrvChkHC
-	MOV	RDI,RAX
+	MOV	RSI,RBP
+	LEA	RDX,[REL .execute]
 	CALL	DrvFATBlkAllocCpp
 	FAT_RESULT 1
-	FAT_TRANSFER BlkReadHC,CDrv_FAT1
-	JMP	HC_RETURN_1
+	HC_COMMAND_EXECUTE
 
 DrvFATBlkCleanHC:
 	HC_FRAME_SETUP 2
+	MOV	RDX,RBP
+	LEA	RCX,[REL .write]
 	CALL	DrvFATBlkCleanCpp
 	FAT_RESULT 2
-	MOV	RCX,[RBP+16]
-	MOV	RAX,[RCX+CDrv_FAT1]
-	CMP	RAX,[RCX+CDrv_FAT2]
-	JE	.single
-	CMP	QWORD [RBP+24],1
-	JE	.second
-	FAT_TRANSFER BlkWriteHC,CDrv_FAT1
-	CMP	QWORD [RBP+24],0
-	JE	HC_RETURN_2
-.second:
-	FAT_TRANSFER BlkWriteHC,CDrv_FAT2
-	JMP	.clean
-.single:
-	FAT_TRANSFER BlkWriteHC,CDrv_FAT1
-.clean:
-	MOV	RCX,[RBP+16]
-	LOCK BTR QWORD [RCX+CDrv_FAT_BLK_DIRTY],0
-	JMP	HC_RETURN_2
+.write:
+	; BlkWrite returns its HolyC result in RAX. RDX also tells this
+	; caller whether an idle ATA error left the selected copy stale.
+	PUSH	RBP
+	MOV	RBP,RSI
+	PUSH	BYTE 1
+	PUSH	QWORD [R8+8]
+	PUSH	QWORD [R8]
+	PUSH	RDI
+	CALL	BlkWriteHC
+	ADD	RAX,RDX
+	POP	RBP
+	RET
 
 DrvFATBlkSetHC:
 	HC_FRAME_SETUP 3
+	MOV	RCX,RBP
+	LEA	R8,[REL .execute]
 	CALL	DrvFATBlkSetCpp
 	FAT_RESULT 3
-	; The requested sector in RDX becomes visible after Clean, before Read.
-	PUSH	RDX
-	PUSH	QWORD [RBP+32]
-	PUSH	QWORD [RBP+16]
-	CALL	DrvFATBlkCleanHC
-	MOV	RCX,[RBP+16]
-	POP	QWORD [RCX+CDrv_CUR_FAT_BLK_NUM]
-	MOV	RAX,[RBP+32]
-	TEST	RAX,RAX
-	JZ	.first
-	CMP	RAX,3
-	JE	.first
-	FAT_TRANSFER BlkReadHC,CDrv_FAT2
-	JMP	HC_RETURN_3
-.first:
-	FAT_TRANSFER BlkReadHC,CDrv_FAT1
-	JMP	HC_RETURN_3
+	HC_COMMAND_EXECUTE
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
