@@ -51,60 +51,67 @@ ENDSTRUC
 %error Invalid SysTry stack frame
 %endif
 
-SysTryHC:
-	PUSH	RBP
-	MOV	RBP,RSP
-	PUSHFQ
-	SUB	RSP,CExcept_SIZE
-	AND	RSP,-16
-	MOV	RAX,[RBP+CTryStk.arg1]
-	MOV	[RSP+CExcept_HNDLR_CATCH],RAX
-	MOV	RAX,[RBP+CTryStk.arg2]
-	MOV	[RSP+CExcept_HNDLR_UNTRY],RAX
-	LEA	RAX,[RBP+CTryStk_size]
-	MOV	[RSP+CExcept_RSP],RAX
-	MOV	RAX,[RBP+CTryStk.rbp]
-	MOV	[RSP+CExcept_RBP],RAX
-	MOV	RAX,[RBP-8]
-	MOV	[RSP+CExcept_RFLAGS],RAX
-	PUSH	RSP
-	CALL	_SAVE_EXCEPT_REGS
-	MOV	RDI,RSP
-	CALL	SysTryCpp
-	TEST	AL,AL
-	JZ	.oom
-	MOV	RSI,[RSP+CExcept_RSI]
-	MOV	RDI,[RSP+CExcept_RDI]
-	MOV	R10,[RSP+CExcept_R10]
-	MOV	R11,[RSP+CExcept_R11]
-	MOV	RSP,RBP
-	POP	RBP
-	RET	16
-.oom:
-	MOV	RDI,'OutMem'
-	CALL	RaiseHolyC
+EXTERN _MALLOC,_FREE
 
-HOLYC_CPP SysUntryHC,SysUntryCpp,0
+; Allocate through the HolyC entry so a heap hook sees SysTry. Save
+; directly into the new record before making it visible to throw.
+SysTryHC:
+	HC_FRAME_ENTER
+	PUSH	RBX
+	PUSH	BYTE 0
+	PUSH	BYTE CExcept_SIZE
+	CALL	_MALLOC
+	POP	RBX
+	MOV	RCX,[RBP+CTryStk.arg1]
+	MOV	[RAX+CExcept_HNDLR_CATCH],RCX
+	MOV	RCX,[RBP+CTryStk.arg2]
+	MOV	[RAX+CExcept_HNDLR_UNTRY],RCX
+	LEA	RCX,[RBP+CTryStk_size]
+	MOV	[RAX+CExcept_RSP],RCX
+	MOV	RCX,[RBP+CTryStk.rbp]
+	MOV	[RAX+CExcept_RBP],RCX
+	; V5.03 adds the field offset just before GetRFlags. Its
+	; arithmetic flags are visible to both the body and the catch.
+	MOV	RCX,RAX
+	ADD	RCX,CExcept_RFLAGS
+	PUSHFQ
+	POP	QWORD [RCX]
+	PUSH	RAX
+	CALL	_SAVE_EXCEPT_REGS
+	MOV	RDI,RAX
+	AND	RSP,-16
+	CALL	SysTryCpp
+	JMP	HC_RETURN_2
+
+SysUntryHC:
+	HC_FRAME_SETUP 0
+	CALL	SysUntryCpp
+	TEST	RAX,RAX
+	JZ	HC_RETURN_0
+	PUSH	RBX
+	PUSH	RAX
+	CALL	_FREE
+	POP	RBX
+	JMP	HC_RETURN_0
 
 ThrowHC:
-	PUSH	RBP
-	MOV	RBP,RSP
-	PUSH	RSI
-	PUSH	RDI
-	PUSH	R10
-	PUSH	R11
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
+	HC_FRAME_ARGS 2
 	MOV	RDX,RBP
-	AND	RSP,-16
 	CALL	ThrowCpp
-	LEA	RSP,[RBP-32]
-	POP	R11
-	POP	R10
-	POP	RDI
-	POP	RSI
+	JMP	HC_RETURN_2
+
+; A declined catch returns on the throw stack. Free the old handler
+; from the original HolyC frame before trying the next one.
+GLOBAL ThrowFree
+ThrowFree:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	RBX
+	PUSH	RSI
+	CALL	_FREE
+	POP	RBX
 	POP	RBP
-	RET	16
+	RET
 
 RaiseHolyC:
 	PUSH	RBP
@@ -224,7 +231,7 @@ HOLYC_CPP BreakUnlockHC,BreakUnlockCpp,1,1
 	CLD
 	XOR	R12D,R12D
 .cleanup:
-	CALL	SysUntryCpp
+	CALL	SysUntryHC
 	MOV	EAX,R12D
 	ADD	RSP,8
 	POP	R15

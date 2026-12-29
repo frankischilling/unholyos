@@ -1003,7 +1003,7 @@ Let2DrvHC:
 .null:
 	XOR	EAX,EAX
 	JMP	HC_RETURN_2
-EXTERN SysTryHC,SysUntryCpp
+EXTERN SysTryHC,SysUntryHC
 ; DskBlk.HC keeps the public block call on the stack through FBlkRead
 ; or FBlkWrite and releases the drive in its catch on a nested throw.
 %macro BLK_TRANSFER 2
@@ -1077,7 +1077,7 @@ GLOBAL %1 %+ .image
 	ADD	RSP,32
 	XOR	R13D,R13D
 %%cleanup:
-	CALL	SysUntryCpp
+	CALL	SysUntryHC
 	MOV	RAX,R13
 	POP	R13
 	POP	R12

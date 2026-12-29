@@ -773,7 +773,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "Clus2Blk", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "FlushMsgs", "DocGetKey", "DocScanLine",
-      "Busy", "DocBottom", "DocLock", "DocUnlock", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
+      "SysTry", "SysUntry", "Busy", "DocBottom", "DocLock", "DocUnlock", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
       "HostChgDsk", "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
       "_CALL", "_MEMCMP"};

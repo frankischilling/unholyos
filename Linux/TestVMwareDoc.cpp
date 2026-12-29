@@ -31,6 +31,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocOutputFrames.HC");
   start+="\n"+Source("SpriteWriteFrames.HC");
   start+="\n"+Source("KeyOutputFrames.HC");
+  start+="\n"+Source("TryFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
   start+="\n"+Source("ScanCallers.HC");
@@ -392,6 +393,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc output frames ","1FFFFF DONE"},
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF DONE"},
+      {"Try frames ","3 FFF FFF FF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
       {"Print frames ","88 88 88 DONE"},

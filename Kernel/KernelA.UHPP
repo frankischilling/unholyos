@@ -949,9 +949,13 @@ struct CExcept
   uint64_t rflags, rsi, rdi, r10, r11, r12, r13, r14, r15;
 };
 
-static_assert(sizeof(CExcept) == 120 && offsetof(CExcept, hndlr_catch) == 16 &&
-              offsetof(CExcept, rsp) == 32 && offsetof(CExcept, rflags) == 48 &&
-              offsetof(CExcept, rsi) == 56 && offsetof(CExcept, r15) == 112);
+static_assert(sizeof(CExcept)==120 && offsetof(CExcept,hndlr_catch)==16 &&
+              offsetof(CExcept,hndlr_untry)==24 && offsetof(CExcept,rsp)==32 &&
+              offsetof(CExcept,rbp)==40 && offsetof(CExcept,rflags)==48 &&
+              offsetof(CExcept,rsi)==56 && offsetof(CExcept,rdi)==64 &&
+              offsetof(CExcept,r10)==72 && offsetof(CExcept,r11)==80 &&
+              offsetof(CExcept,r12)==88 && offsetof(CExcept,r13)==96 &&
+              offsetof(CExcept,r14)==104 && offsetof(CExcept,r15)==112);
 
 constexpr uint32_t HTT_INVALID = 0, HTT_EXPORT_SYS_SYM = 0x00001,
                    HTT_IMPORT_SYS_SYM = 0x00002, HTT_DEFINE_STR = 0x00004,

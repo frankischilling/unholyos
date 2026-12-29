@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL FileGuard
-EXTERN SysTryHC,SysUntryCpp
+EXTERN SysTryHC,SysUntryHC
 
 SECTION .text
 BITS 64
@@ -24,7 +24,7 @@ FileGuard:
 	CALL	RAX
 	MOV	RBX,RAX
 .done:
-	CALL	SysUntryCpp
+	CALL	SysUntryHC
 	MOV	RAX,RBX
 	POP	RBX
 	RET

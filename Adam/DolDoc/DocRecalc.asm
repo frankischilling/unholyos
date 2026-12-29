@@ -18,6 +18,38 @@ HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
 HOLYC_COMMAND DocRecalcHC,DocRecalcCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER
 
+; Both handler addresses and the saved RBP belong to DocEntryRun.
+; RDI is its original frame, RSI the action state and RDX the body.
+GLOBAL DocEntryTry
+EXTERN SysTryHC,SysUntryHC,DocBottomHC
+DocEntryTry:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	RBX
+	PUSH	RDX
+	LEA	RAX,[REL .untry]
+	PUSH	RAX
+	LEA	RAX,[REL .catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RDI,RSI
+	CALL	QWORD [RSP]
+	MOV	RBX,RAX
+	JMP	.done
+.catch:
+	PUSH	QWORD [RBP+16]
+	CALL	DocBottomHC
+	RET
+.untry:
+	MOV	RBX,-1
+.done:
+	CALL	SysUntryHC
+	MOV	RAX,RBX
+	ADD	RSP,8
+	POP	RBX
+	POP	RBP
+	RET
+
 ; RDI points to a NUL-terminated DolDoc tag in RAM.
 DocTagLen:
 	MOV	RDX,RDI

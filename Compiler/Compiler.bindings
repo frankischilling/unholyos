@@ -1398,6 +1398,8 @@ import holyc DocGetKeyHC DocGetKey
 import holyc DocScanLineHC DocScanLine
 import holyc BusyHC Busy
 import holyc DocBottomHC DocBottom
+import holyc SysTryHC SysTry
+import holyc SysUntryHC SysUntry
 import holyc DocEntryLinkHC DocEntryLink
 import holyc DocLinkChkHC DocLinkChk
 import holyc _CALL _CALL
