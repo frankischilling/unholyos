@@ -6316,7 +6316,7 @@ It allocates a missing first cluster into that buffer, extends a seek at
 the end of the chain and requests each further cluster after filling the
 previous one. Native copy callers still validate and prepare the whole
 chain before writing. See [FAT32 stream cursors](FAT32StreamRuns.md#empty-streams-and-buffered-writes).
-For aligned transfers, `FileSysFAT.UCPP::FAT32StreamRun` uses the selected
+For aligned transfers, `FileSysFAT.UHPP::FAT32StreamRun` uses the selected
 sector's resident links. `FSetClus` retains the attempted read or pending
 write when the drive ends inside a cluster. See the
 [retry cases](FAT32StreamRuns.md#retrying-a-failed-transfer).
@@ -8485,6 +8485,12 @@ path and the decoder's bounds checks. The whole-file extent probe checks
 both errors and compressed document save, reopen, replacement and deletion
 on FAT32 and RAM RedSea.
 
+For a nonempty FAT32 file whose first cluster is nonpositive or already
+an end marker, `Kernel/BlkDev/FileSysFAT.HC::FAT32FileRead` skips the data
+transfer. `DskFile.UCPP` clears the unread bytes so the result cannot
+expose a previous allocation. Both native whole-file readers reject
+sizes larger than the drive before allocating the buffer.
+
 Terry A. Davis's `Kernel/BlkDev/DskFile.HC` calls `AMAllocIdent` for
 resident files. Adam owns a copy of the whole heap allocation. The
 `HTT_FILE` entry records the logical byte count in `user_data1`.
@@ -8536,12 +8542,16 @@ leaf reports its own diagnostic before the final missing-file message.
 their TempleOS counterparts do. If a disk has two entries with the same
 name, the scan returns the first one allowed by the flags.
 
-`FilesFind`, the disk checker, and the ISO builder use the same directory
-scan in `DskFind.UCPP`. It holds the drive lock through path resolution and
-the current directory listing. As in `RedSeaFilesFind` and
-`FAT32FilesFind` in TempleOS, it releases the scan's ownership before
-descending and resolves the child path again. The caller can retain drive
-ownership across the operation.
+The HolyC `FilesFind` entry reaches `FilesFind2` through the task's
+directory context. As in Terry A. Davis's `Kernel/BlkDev/DskFind.HC`,
+`FilesFind2` checks the drive before selecting the reader. In
+`FileSysRedSea.HC::RedSeaFilesFind` and `FileSysFAT.HC::FAT32FilesFind`,
+each scan calls `DrvLock` before resolving the path and `DrvUnlock` on
+exit, even if the caller held the lock. `CDirScan` follows those calls,
+unlocks before `Cd` and locks again after returning from the child.
+If a read throws inside the child, the task stays there. The native
+disk checker and ISO builder keep their separate checked traversal
+through `FilesFindReadDir`.
 
 The HolyC exports `RedSeaFilesFind` and `FAT32FilesFind` return the
 unsorted list in reverse disk order. They attach the caller's parent
@@ -8551,6 +8561,16 @@ returns the bytes scanned through its optional fourth argument. It
 follows the selected FAT sector as each cluster is read. An early end
 there hides a name that continues in the next cluster and shortens
 the reported size.
+
+[DirectoryWalk.HC](../Linux/Fixtures/DirectoryWalk.HC) checks 51 calls
+on each filesystem, including list order, parent links, task switches,
+exceptions and saved caller frames. Run `make test-storage-lifecycle`
+or the paired VMware document test. The native reader also rejects a
+damaged child that leads back to an open ancestor. It tracks the live
+scans separately because a HolyC caller can supply an opaque parent.
+[DirectoryCycles.HC](../Linux/Fixtures/DirectoryCycles.HC) checks this
+guard on two RAM volumes and repeats each search after repairing the
+directory.
 
 ## Cluster and directory-entry services
 

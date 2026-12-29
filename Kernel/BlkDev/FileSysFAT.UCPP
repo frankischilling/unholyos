@@ -1012,7 +1012,8 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
 
 extern "C" void ClusReadHC(),ClusNumNextHC();
 
-bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags)
+bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags,
+                             CDirScan *scan)
 {
   auto &dv=*io.dv;
   if (dv.spc<=0 || dv.spc>128) io.Fail();
@@ -1026,6 +1027,7 @@ bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64
   CFAT32ReadLinks links{FAT32_EOC,uint32_t(dir)};
   for (;;) {
     io.frame.Invoke(&dv,ClusReadHC,buf,dir,1);
+    if (scan) scan->size+=bytes;
     for (size_t i=0;i<bytes/sizeof(*entries);i++) {
       const auto &de=entries[i];
       if (!*de.name) return false;
@@ -1036,18 +1038,25 @@ bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64
           DirLongNameFill(long_name,ld,xsum);
           continue;
         }
-        if (!(de.attr&8) && FileFindAttr(de.attr,flags)) {
+        if (!(de.attr&8) && (scan || FileFindAttr(de.attr,flags))) {
           const bool use_long=*long_name.name && xsum==FATNameXSumCpp(de.name);
-          char short_name[CDIR_FILENAME_LEN];
-          const char *leaf=use_long?long_name.name:short_name;
-          if ((use_long || FATFromNameCpp(short_name,de.name)) &&
-              !StrCmpCpp(reinterpret_cast<const uint8_t *>(leaf),
-                         reinterpret_cast<const uint8_t *>(name))) {
-            // Only the matching slot needs the DOS timestamp conversion.
-            if (use_long) MemCpy(res.name,leaf,sizeof(res.name));
-            else StrCpyCpp(res.name,leaf);
-            FAT32CDirFillCpp(&res,&de,dv.fat32_local_time_offset);
-            return true;
+          if (scan) {
+            res={};
+            if (use_long) MemCpy(res.name,long_name.name,sizeof(res.name));
+            if (FAT32CDirFillCpp(&res,&de,dv.fat32_local_time_offset))
+              scan->Add(&res.attr,true);
+          } else {
+            char short_name[CDIR_FILENAME_LEN];
+            const char *leaf=use_long?long_name.name:short_name;
+            if ((use_long || FATFromNameCpp(short_name,de.name)) &&
+                !StrCmpCpp(reinterpret_cast<const uint8_t *>(leaf),
+                           reinterpret_cast<const uint8_t *>(name))) {
+              // Only the matching slot needs the DOS timestamp conversion.
+              if (use_long) MemCpy(res.name,leaf,sizeof(res.name));
+              else StrCpyCpp(res.name,leaf);
+              FAT32CDirFillCpp(&res,&de,dv.fat32_local_time_offset);
+              return true;
+            }
           }
         }
       }
@@ -1620,9 +1629,12 @@ extern "C" int64_t FAT32FilesDelCpp(CDrv *dv,const char *cur_dir,const char *mas
 }
 
 extern "C" CDirEntry *FAT32FilesFindCpp(const char *mask,uint64_t flags,
-                                       CDirEntry *parent,uint64_t *dir_size)
+                                       CDirEntry *parent,uint64_t *dir_size,CExeFrame frame)
 {
-  return FsRawFilesFind(mask,flags,parent,dir_size,FSt_FAT32);
+  CDirScan scan{{{CurrentTask()->cur_dv,frame}},mask,flags,nullptr,parent};
+  auto *res=scan.Run(true);
+  if (dir_size) *dir_size=scan.size;
+  return res;
 }
 
 extern "C" bool FAT32MkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)
@@ -1781,42 +1793,6 @@ uint64_t FAT32StreamCluster(CFile &f, uint64_t index, int64_t &clus, bool read)
   return 0;
 }
 
-template <bool selected_fat>
-static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
-{
-  const auto limit = FAT32ClusLimit(dv);
-  // FSetClus records the attempted cluster before ClusBlkRead can throw.
-  // On writes it keeps the failed flush in the dirty buffer for a retry.
-  if (first < 2 || first >= limit)
-    return selected_fat ? 0 : -1;
-  constexpr int64_t links_per_blk = BLK_SIZE / sizeof(*dv.cur_fat_blk);
-  const auto slot = first % links_per_blk;
-  if constexpr (selected_fat) {
-    // A speculative sector change could discard a guest edit or raise an
-    // error before the preceding data reaches the caller.
-    if (!DrvFATBlkCached(dv,first / links_per_blk))
-      return 0;
-  }
-  CFAT32StreamLinks links;
-  const int64_t spc = dv.spc, clusters = blocks / spc;
-  int64_t run = 1;
-  while (run < clusters && run * spc <= 128 && uint64_t(first + run) < limit) {
-    if constexpr (selected_fat) {
-      const auto i = slot + run - 1;
-      if (i >= links_per_blk || dv.cur_fat_blk[i] != first + run)
-        break;
-    } else {
-      uint32_t next;
-      if (!FAT32StreamNext(dv, links, first + run - 1, limit, next))
-        return -1;
-      if (next != first + run)
-        break;
-    }
-    run++;
-  }
-  // The last cluster belongs in CFile's ordinary buffer.
-  return (run - 1) * spc;
-}
 
 int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks,
                            bool guest)

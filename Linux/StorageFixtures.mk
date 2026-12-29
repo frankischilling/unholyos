@@ -26,7 +26,7 @@ FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/, \
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
 
 STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/, \
-	WholeReads.HC StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC \
+	DirectoryWalk.HC DirectoryCycles.HC WholeReads.HC StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC \
 	WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC \
 	DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC \
 	DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC \

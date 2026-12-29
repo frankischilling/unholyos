@@ -299,25 +299,33 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
           DrvReadBytes(dv, buf, entry.clus * BLK_SIZE + pos, bytes));
 }
 
-bool CFileLookup::RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags)
+size_t CFileLookup::RedSeaDirectory(int64_t dir,CRedSeaDirEntry *&entries)
 {
-  CRedSeaDirEntry first[BLK_SIZE/sizeof(CRedSeaDirEntry)];
-  io.Read(first,dir);
-  const auto bytes=first[0].size;
+  io.Read(entries,dir);
+  const auto bytes=entries->size;
   if (bytes<BLK_SIZE || bytes%BLK_SIZE || bytes>SIZE_MAX-BLK_SIZE)
-    return false;
+    return 0;
   if (bytes/BLK_SIZE>uint64_t(io.dv->size)) io.Fail();
   // The first read supplies the byte count. The next one includes
   // that same sector, even when the directory fits in a single block.
-  auto *entries=first;
   if (bytes>BLK_SIZE) {
+    Free(buf);
+    buf=nullptr;
     Alloc(bytes);
     entries=reinterpret_cast<CRedSeaDirEntry *>(buf);
   }
   io.Read(entries,dir,bytes/BLK_SIZE);
   entries->name[0]='.';
   entries->name[1]=0;
-  for (size_t i=0;i<bytes/sizeof(*entries);i++) {
+  return bytes/sizeof(*entries);
+}
+
+bool CFileLookup::RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags)
+{
+  CRedSeaDirEntry first[BLK_SIZE/sizeof(CRedSeaDirEntry)];
+  auto *entries=first;
+  const auto count=RedSeaDirectory(dir,entries);
+  for (size_t i=0;i<count;i++) {
     const auto &de=entries[i];
     if (!*de.name) break;
     if (!(de.attr&RS_ATTR_DELETED) && FileFindAttr(de.attr,flags) &&
@@ -1518,10 +1526,29 @@ extern "C" int64_t RedSeaFilesDelCpp(CDrv *dv,const char *cur_dir,const char *ma
   return FilesDelGuest(*dv,cur_dir,mask,flags,del_dir,print_msg,frame);
 }
 
-extern "C" CDirEntry *RedSeaFilesFindCpp(const char *mask,uint64_t flags,
-                                       CDirEntry *parent)
+extern "C" void Name2ParentDirClusHC();
+
+void CDirScan::RedSea()
 {
-  return FsRawFilesFind(mask,flags,parent,nullptr,FSt_REDSEA);
+  read.Alloc(BLK_SIZE);
+  auto *entries=reinterpret_cast<CRedSeaDirEntry *>(read.buf);
+  const auto count=read.RedSeaDirectory(dir,entries);
+  if (!count) return;
+  entries[1].clus=read.io.frame.Invoke(read.io.dv,Name2ParentDirClusHC,CurrentTask()->cur_dir);
+  for (size_t i=0;i<count && *entries[i].name;i++) {
+    const auto &de=entries[i];
+    if (de.attr&RS_ATTR_DELETED) continue;
+    size_t j=0;
+    while (j<sizeof(de.name) && de.name[j]) j++;
+    if (j<sizeof(de.name)) Add(&de,false);
+  }
+}
+
+extern "C" CDirEntry *RedSeaFilesFindCpp(const char *mask,uint64_t flags,
+                                        CDirEntry *parent,CExeFrame frame)
+{
+  CDirScan scan{{{CurrentTask()->cur_dv,frame}},mask,flags,nullptr,parent};
+  return scan.Run(false);
 }
 
 extern "C" bool RedSeaMkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)

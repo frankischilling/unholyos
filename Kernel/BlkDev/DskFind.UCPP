@@ -22,6 +22,91 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
 
 extern "C" void FilesFind2HC(),FilesFindHC(),FileFindHC(),ThrowHC();
 extern "C" void DirContextNewHC(),DirContextDelHC();
+extern "C" void DrvChkHC(),DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),CdHC();
+extern "C" void RedSeaFilesFindHC(),FAT32FilesFindHC(),ISO1FilesFindHC();
+extern "C" void RedSeaFilesFindSubHC(),FAT32FilesFindSubHC();
+extern "C" void DirNameAbsHC(),FileNameAbsHC(),FilesFindMatchHC(),PrintErrHC();
+
+void CDirScan::Release(void *owner)
+{
+  auto &scan=*static_cast<CDirScan *>(owner);
+  DirTreeDelCpp(scan.res);
+  CFileLookup::Release(&scan.read);
+}
+
+void CDirScan::Add(const void *record,bool fat)
+{
+  auto &io=read.io;
+  auto &frame=io.frame;
+  auto *entry=reinterpret_cast<CDirEntry *>(CAlloc(sizeof(CDirEntry),CurrentTask()->data_heap));
+  if (!entry) io.Fail(0x6D654D74754FULL); // OutMem
+  static_assert(sizeof(CRedSeaDirEntry)==sizeof(CDirEntry)-offsetof(CDirEntry,attr));
+  MemCpy(&entry->attr,record,sizeof(CRedSeaDirEntry));
+  entry->parent=parent;
+  // Keep the node reachable from Release even while building its name.
+  entry->next=res;
+  res=entry;
+  const bool directory=entry->attr&RS_ATTR_DIR;
+  if (directory && (flags&FUF_RECURSE) && *entry->name!='.') {
+    entry->full_name=reinterpret_cast<char *>(frame.Invoke(entry->name,DirNameAbsHC));
+    if (entry->clus==io.dv->root_clus) io.Fail();
+    frame.Invoke(io.dv,DrvUnlockHC,0);
+    if (frame.Invoke(entry->name,CdHC,0)) {
+      uint64_t bytes;
+      auto *sub=fat?FAT32FilesFindSubHC:RedSeaFilesFindSubHC;
+      entry->sub=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,sub,flags,entry,
+                                                           fat?&bytes:nullptr,this));
+      if (fat) entry->size=bytes;
+      frame.Invoke("..",CdHC,0);
+    }
+    frame.Invoke(io.dv,DrvLockHC);
+  } else {
+    entry->full_name=reinterpret_cast<char *>(frame.Invoke(entry->name,FileNameAbsHC,0));
+    if ((!directory && (flags&FUF_JUST_DIRS)) ||
+        (directory && (flags&FUF_RECURSE) && *entry->name=='.') ||
+        !frame.Invoke(entry->full_name,FilesFindMatchHC,mask,flags)) {
+      res=entry->next;
+      DirEntryDelCpp(entry);
+    }
+  }
+}
+
+CDirEntry *CDirScan::Run(bool fat)
+{
+  auto &io=read.io;
+  if (flags&~FUG_FILES_FIND) io.Fail(0x465546); // FUF
+  FileGuardCall(this,Release,[&]() {
+    io.frame.Invoke(io.dv,DrvLockHC);
+    io.unlock=true;
+    const auto *path=CurrentTask()->cur_dir;
+    dir=io.frame.Invoke(io.dv,Name2DirClusHC,path);
+    // The public parent may be opaque. Compare only directories
+    // actually opened by this scan, after Cd has released the lock.
+    for (auto *p=previous;p;p=p->previous)
+      if (p->dir==dir) io.Fail();
+    if (fat) {
+      CDirEntry de;
+      read.FAT32Lookup(dir,nullptr,de,flags,this);
+    } else
+      RedSea();
+    Free(read.buf);
+    read.buf=nullptr;
+    io.unlock=false;
+    return io.frame.Invoke(io.dv,DrvUnlockHC,0);
+  });
+  return res;
+}
+
+// The private entries share their public routine's HolyC return
+// site. The final argument links only live recursive calls.
+extern "C" CDirEntry *FilesFindSubCpp(const char *mask,uint64_t flags,CDirEntry *parent,
+                                      uint64_t *size,const CDirScan *previous,CExeFrame frame)
+{
+  CDirScan scan{{{CurrentTask()->cur_dv,frame}},mask,flags,previous,parent};
+  auto *res=scan.Run(size!=nullptr);
+  if (size) *size=scan.size;
+  return res;
+}
 
 static CDirEntry *FsRawFilesFindChecked(const char *mask,uint64_t flags,CDirEntry *parent,
                                         uint64_t *dir_size,int64_t fs_type,uint64_t &error,
@@ -62,15 +147,8 @@ CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
   return res;
 }
 
-static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &error,
-                                    const CDiagnosticCaller &caller)
+static CDirEntry *FilesFindFinish(CDirEntry *res,uint64_t flags)
 {
-  auto *dv=CurrentTask()->cur_dv;
-  if (!DrvChkCpp(dv,false)) {
-    error=0x767244; // Drv
-    return nullptr;
-  }
-  auto *res=FsRawFilesFindChecked(mask,flags,nullptr,nullptr,dv->fs_type,error,caller);
   if (!res) return nullptr;
   if (!DirFilesSort(res,false)) {
     DirTreeDelCpp(res);
@@ -85,13 +163,37 @@ static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &er
   return res;
 }
 
-extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
+static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &error,
+                                    const CDiagnosticCaller &caller)
 {
-  uint64_t error=0;
-  auto *res=FilesFind2Checked(mask,flags,error,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  auto *dv=CurrentTask()->cur_dv;
+  if (!DrvChkCpp(dv,false)) {
+    error=0x767244; // Drv
+    return nullptr;
+  }
+  auto *res=FsRawFilesFindChecked(mask,flags,nullptr,nullptr,dv->fs_type,error,caller);
+  return FilesFindFinish(res,flags);
+}
+
+extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags,CExeFrame frame)
+{
+  auto *dv=CurrentTask()->cur_dv;
+  frame.Invoke(dv,DrvChkHC,1);
+  CDirEntry *res=nullptr;
+  switch (dv->fs_type) {
+    case FSt_REDSEA:
+      res=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,RedSeaFilesFindHC,flags,0));
+      break;
+    case FSt_FAT32:
+      res=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,FAT32FilesFindHC,flags,0,0));
+      break;
+    case FSt_ISO9660:
+      res=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,ISO1FilesFindHC,flags,0));
+      break;
+    default:
+      frame.Invoke("File System Not Supported\n",PrintErrHC,0);
+  }
+  return FilesFindFinish(res,flags);
 }
 
 static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
@@ -275,7 +377,7 @@ extern "C" uint64_t FileFindCpp(const char *name,CDirEntry *entry,uint64_t flags
   return found;
 }
 
-extern "C" void Let2DrvHC(),Name2DirClusHC(),CdHC(),ISO1FileFindHC(),PrintErrHC();
+extern "C" void Let2DrvHC(),ISO1FileFindHC();
 extern "C" void Drv2LetHC(),MStrPrintHC();
 
 struct CFileSearch

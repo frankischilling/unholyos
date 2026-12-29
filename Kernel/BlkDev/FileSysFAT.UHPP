@@ -314,3 +314,40 @@ struct CFATDirVisit
         return (*static_cast<const Visit *>(p))(de,pos);
       }) {}
 };
+
+template <bool selected_fat>
+static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
+{
+  const auto limit = FAT32ClusLimit(dv);
+  // FSetClus records the attempted cluster before ClusBlkRead can throw.
+  // On writes it keeps the failed flush in the dirty buffer for a retry.
+  if (first < 2 || first >= limit)
+    return selected_fat ? 0 : -1;
+  constexpr int64_t links_per_blk = BLK_SIZE / sizeof(*dv.cur_fat_blk);
+  const auto slot = first % links_per_blk;
+  if constexpr (selected_fat) {
+    // A speculative sector change could discard a guest edit or raise an
+    // error before the preceding data reaches the caller.
+    if (!DrvFATBlkCached(dv,first / links_per_blk))
+      return 0;
+  }
+  CFAT32StreamLinks links;
+  const int64_t spc = dv.spc, clusters = blocks / spc;
+  int64_t run = 1;
+  while (run < clusters && run * spc <= 128 && uint64_t(first + run) < limit) {
+    if constexpr (selected_fat) {
+      const auto i = slot + run - 1;
+      if (i >= links_per_blk || dv.cur_fat_blk[i] != first + run)
+        break;
+    } else {
+      uint32_t next;
+      if (!FAT32StreamNext(dv, links, first + run - 1, limit, next))
+        return -1;
+      if (next != first + run)
+        break;
+    }
+    run++;
+  }
+  // The last cluster belongs in CFile's ordinary buffer.
+  return (run - 1) * spc;
+}

@@ -845,6 +845,8 @@ struct CDrvInit
   }
 };
 
+struct CDirScan;
+
 // The original searches hold DrvLock across every block of the
 // directory. A nested error can leave before the buffer is freed.
 struct CFileLookup
@@ -854,8 +856,28 @@ struct CFileLookup
 
   void Alloc(size_t bytes);
   static void Release(void *owner);
+  size_t RedSeaDirectory(int64_t dir,CRedSeaDirEntry *&entries);
   bool RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
-  bool FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
+  bool FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags,
+                   CDirScan *scan=nullptr);
+};
+
+// The raw searches build their lists in reverse disk order. The
+// FilesFind2 caller sorts and flattens only after a complete scan.
+struct CDirScan
+{
+  CFileLookup read;
+  const char *mask;
+  uint64_t flags;
+  const CDirScan *previous=nullptr;
+  CDirEntry *parent,*res=nullptr;
+  int64_t dir=0;
+  uint64_t size=0;
+
+  CDirEntry *Run(bool fat);
+  void RedSea();
+  void Add(const void *record,bool fat);
+  static void Release(void *owner);
 };
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
@@ -1023,7 +1045,7 @@ extern "C" void DirFilesSortCpp(CDirEntry **first,int64_t key);
 void DirFilesFlatten(CDirEntry *&first, uint64_t flags);
 extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry,CDirEntry **res,
                                         uint64_t flags);
-extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags);
+extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags,CExeFrame frame);
 char *DirEntryFullName(const char *directory, const char *name);
 char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t *error);
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags,

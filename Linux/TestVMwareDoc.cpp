@@ -69,6 +69,7 @@ Free(vm_adam_line);
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("WholeReads.HC");
+  start+="\n"+Source("DirectoryWalk.HC");
   start+="\n"+Source("DocFileCalls.HC");
   start+="\n"+Source("DocFindStorage.HC");
   start+="\n"+Source("DocSkipRun.HC");
@@ -421,6 +422,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Whole reads ","3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF"},
       {"Read frames ","3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE"},
+      {"Directory walk ","7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF"},
+      {"Walk frames ","7FFFFFFFFFFFF 7FFFFFFFFFFFF DONE"},
       {"Doc file calls ","3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE"},
       {"Find storage ","FFF FFF FFF DONE"},
       {"Doc skip run ","3F DONE"},
