@@ -680,6 +680,16 @@ struct CCharacterGraphicsTest
     }, message.c_str(), attempts);
   }
 
+  // A popup can move while a frame is being drawn. Match both lines
+  // in the same capture before sending a key to that window.
+  void wait_text_pair(std::string_view first,std::string_view second) {
+    const auto message="Missing text in the same frame: "+std::string(first)+" / "+std::string(second);
+    wait([&](const Cells &cells) {
+      const auto screen=visible(cells);
+      return screen.find(first)!=screen.npos && screen.find(second)!=screen.npos;
+    },message.c_str());
+  }
+
   Cells wait_text_at_column(std::string_view wanted, size_t column,
                             const char *error = "Missing terminal text at the expected column",
                             unsigned attempts=180) {

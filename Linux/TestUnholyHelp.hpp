@@ -17,8 +17,7 @@ static void VerifyUnholyHelp(CCharacterGraphicsTest &test,bool hard_drive)
   };
   constexpr auto hardware="UnholyOS hardware and setup";
   test.key("f1");
-  test.wait_text("Keyboard Ctrls");
-  test.wait_text("TempleOS requirements");
+  test.wait_text_pair("Keyboard Ctrls","TempleOS requirements");
   follow("UnholyOS requirements",hardware);
   test.snapshot("hardware");
   follow("Boot UnholyOS","Booting from DVD");
