@@ -101,6 +101,7 @@ DVDWindow
 DVDWindowErrors
 DirectoryWalk
 DirectoryCycles
+MakeDirectories
 WholeReads
 StorageLifecycleProbe
 DirectoryLockProbe

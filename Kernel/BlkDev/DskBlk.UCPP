@@ -3,36 +3,18 @@
 
 extern "C" void BlkWriteHC(),DrvFATBlkCleanHC();
 
-// The native scan has left its critical section. Recheck protection
-// under the drive lock before passing the caller's sector to BlkWrite.
+// A protected write reaches BlkWrite with the changed sector still live.
 void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk)
 {
-  struct CWrite
-  {
-    CDrv &dv;
-    CExeFrame frame;
-    const uint8_t *buf;
-    int64_t blk;
-    bool unlock=false,unlock_break=false;
-  } call{dv,frame,buf,blk};
-  auto release=[](void *owner) {
-    auto &c=*static_cast<CWrite *>(owner);
-    if (c.unlock) DrvUnlockCpp(&c.dv,false);
-    if (c.unlock_break) BreakUnlockCpp(nullptr);
-  };
-  FileGuard(&call,release,&call,[](void *context) -> uintptr_t {
-    auto &c=*static_cast<CWrite *>(context);
-    c.unlock_break=BreakLockCpp(nullptr);
-    c.unlock=DrvLockCpp(&c.dv);
-    if (FileWriteProtected(c.dv)) {
-      if (c.buf)
-        return c.frame.Invoke(&c.dv,BlkWriteHC,c.buf,c.blk,1);
-      if (c.dv.fat_blk_dirty&1)
-        return c.frame.Invoke(&c.dv,DrvFATBlkCleanHC,c.blk);
+  CDrvInit io{&dv,frame};
+  io.Update([&]() -> uint64_t {
+    if (FileWriteProtected(dv)) {
+      if (buf) return frame.Invoke(&dv,BlkWriteHC,buf,blk,1);
+      if (dv.fat_blk_dirty&1)
+        return frame.Invoke(&dv,DrvFATBlkCleanHC,blk);
     }
     return 0;
   });
-  release(&call);
 }
 
 constexpr int64_t ZERO_BUF_SIZE=2048;

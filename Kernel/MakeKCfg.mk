@@ -19,5 +19,5 @@ $(KCFG_MODULE): $(BUILD)/Kernel/KCfg.o Kernel/KCfg.bindings $(BIN_TOOL)
 
 -include $(BUILD)/Kernel/KCfg.UCPP.d
 
-$(STORAGE_SERVICES_TEST_ISO): $(KCFG_FILES) Linux/Fixtures/KCfgNative.HC Linux/Fixtures/KCfgChoices.HC
-$(STORAGE_SERVICES_TEST_ISO): private KCFG_TEST_ARGS := $(KCFG_ARGS) --file Linux/Fixtures/KCfgNative.HC --file Linux/Fixtures/KCfgChoices.HC
+$(STORAGE_SERVICES_TEST_ISO) $(STORAGE_IO_TEST_ISO): $(KCFG_FILES) Linux/Fixtures/KCfgNative.HC Linux/Fixtures/KCfgChoices.HC
+$(STORAGE_SERVICES_TEST_ISO) $(STORAGE_IO_TEST_ISO): private KCFG_TEST_ARGS := $(KCFG_ARGS) --file Linux/Fixtures/KCfgNative.HC --file Linux/Fixtures/KCfgChoices.HC

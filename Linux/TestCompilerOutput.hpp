@@ -1680,12 +1680,22 @@ constexpr auto directory_walk_exceptions=[] {
   for (size_t i=3;i<6;i++) errors[i]=errors[i+20]="FUF";
   return errors;
 }();
+constexpr auto directory_write_exceptions=[] {
+  std::array<std::string_view,24> errors;
+  for (size_t i=0;i<errors.size();i++) errors[i]=i%12<4?"BlkDev":"Drv";
+  return errors;
+}();
 constexpr CTextProbe storage_lifecycle_probes[]{
     {"directory-walk", "/DirectoryWalk.HC", "", "Directory walk ", "DONE",
      "Directory walk 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF\n"
      "Walk frames 7FFFFFFFFFFFF 7FFFFFFFFFFFF DONE\n", directory_walk_exceptions, true},
     {"directory-cycles", "/DirectoryCycles.HC", "", "Directory cycles ", "DONE",
      "Directory cycles F F DONE\n", drive_pair_exceptions, true, nullptr, true},
+    {"make-directories", "/MakeDirectories.HC", "", "Directory writes ", "DONE",
+     "Directory writes FFFFFFFFF FFFFFFFFF FFFFFFFFF FFFFFFFFF\n"
+     "Make frames FFFFFFFFF FFFFFFFFF FFFFFFFFF FFFFFFFFF\n"
+     "Short writes FF FF\n"
+     "Large counts 7 7 DONE\n", directory_write_exceptions, true},
     {"whole-reads", "/WholeReads.HC", "", "Whole reads ", "DONE",
      "Whole reads 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF\n"
      "Read frames 3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE\n", read_exceptions, true},

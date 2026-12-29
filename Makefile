@@ -858,8 +858,7 @@ $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC
 $(LIST_UTILITIES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(LIST_UTILITIES_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(LIST_UTILITIES_PROBE)
 
-$(STORAGE_SERVICES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STORAGE_SERVICES_PROBES) $(ODE_TEMPLATE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(STORAGE_SERVICES_PROBES)) --file-at $(ODE_TEMPLATE) $(ODE_TEMPLATE) $(KCFG_TEST_ARGS)
+include Linux/MakeStorageTests.mk
 
 $(FILE_BMP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_BMP_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FILE_BMP_PROBES))
@@ -1259,19 +1258,11 @@ include Compiler/MakeTests.mk
 test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --list-utilities "$(QEMU)" $(LIST_UTILITIES_TEST_ISO)
 
-.PHONY: test-storage-services
-test-storage-services: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --storage-services "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
-
-.PHONY: test-tree-errors
-test-tree-errors: $(STORAGE_SERVICES_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --tree-errors "$(QEMU)" $(STORAGE_SERVICES_TEST_ISO)
-
 .PHONY: test-strings
 test-strings: $(STRINGS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --strings "$(QEMU)" $(STRINGS_TEST_ISO)
 
-test: test-list-utilities test-storage-services test-strings
+test: test-list-utilities test-storage-io test-storage-tools test-strings
 
 .PHONY: test-file-bmp
 test-file-bmp: $(FILE_BMP_TEST_ISO) $(BOOT_TEST)

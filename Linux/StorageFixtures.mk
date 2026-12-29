@@ -1,16 +1,23 @@
-# Guest sources on the storage test discs, in the order passed to the ISO writer.
-STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
+TREE_ERROR_PROBES := $(addprefix Linux/Fixtures/,TreeErrorProbe.HC DirectoryCallers.HC DiskCallers.HC)
+STORAGE_TOOL_PROBES := $(addprefix Linux/Fixtures/, \
 	DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC \
+	ISOCommands.HC ISOLayout.HC \
 	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkUserStart.HC LinkChkProbe.HC \
 	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
 	DocUtilsProbe.HC StrUtilsProbe.HC UtilityFiles.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
-	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC \
-	DocEntryLockProbe.HC TreeErrorProbe.HC DirectoryCallers.HC DiskCallers.HC DirectoryPathErrorProbe.HC \
-	DocLoadStateProbe.HC FileErrorStateProbe.HC ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC \
-	RamDiskResetNative.HC Fat32RAM.HC StreamOpenErrors.HC StreamOpenNative.HC \
-	StreamBuffer.HC StreamCalls.HC OpenCalls.HC FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC PrivateImages.HC ISOCommands.HC ISOLayout.HC WholeFileFull.HC WholeCalls.HC RawSectorState.HC FatPrivate.HC RAMWriteRetry.HC ACScanErrors.HC \
-	DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
+	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC DocEntryLockProbe.HC) $(TREE_ERROR_PROBES)
+STORAGE_IO_PROBES := $(addprefix Linux/Fixtures/, \
+	DirectoryPathErrorProbe.HC DocLoadStateProbe.HC FileErrorStateProbe.HC \
+	ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC RamDiskResetNative.HC Fat32RAM.HC \
+	StreamOpenErrors.HC StreamOpenNative.HC StreamBuffer.HC StreamCalls.HC OpenCalls.HC \
+	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC PrivateImages.HC \
+	WholeFileFull.HC WholeCalls.HC RawSectorState.HC FatPrivate.HC \
+	RAMWriteRetry.HC ACScanErrors.HC DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
+
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
+STORAGE_IO_TEST_ISO := $(BUILD)/storage-io-test.iso
+STORAGE_TOOLS_TEST_ISO := $(BUILD)/storage-tools-test.iso
+TREE_ERRORS_TEST_ISO := $(BUILD)/tree-errors-test.iso
 
 DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/, \
 	DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC \
@@ -26,7 +33,7 @@ FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/, \
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
 
 STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/, \
-	DirectoryWalk.HC DirectoryCycles.HC WholeReads.HC StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC \
+	DirectoryWalk.HC DirectoryCycles.HC MakeDirectories.HC WholeReads.HC StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC \
 	WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC \
 	DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC \
 	DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC \

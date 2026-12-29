@@ -374,7 +374,9 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
       (contiguous && tail))
     return 0;
   uint32_t old_tail=0;
-  if (tail && (!FAT32Next(dv,tail,old_tail) || old_tail<FAT32_EOC))
+  if (tail && (!FAT32Next(dv,tail,old_tail) ||
+      (old_tail<FAT32_EOC && (!guest_error || !FAT32ValidClus(dv,old_tail) ||
+                              old_tail==dv.root_clus || old_tail==tail))))
     return 0;
   if (!contiguous && dv.file_system_info_sect &&
       (!DrvFATInfoRefresh(dv) || !FAT32InfoValid(*dv.fis)))
@@ -556,25 +558,14 @@ uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_
   });
 }
 
-static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,
-                               CExeFrame frame)
-{
-  if (cnt<=0) return 0x0FFFFFFF;
-  DrvChkCpp(dv,true);
-  int64_t first;
-  if (auto error=FAT32AllocChecked(*dv,c,cnt,contiguous,first))
-    ClusAllocError(*dv,error,contiguous?0:3,frame);
-  return first;
-}
-
 extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame)
 {
-  return FAT32GuestAlloc(dv,c,cnt,false,frame);
+  return ClusAllocGuest(dv,c,cnt,false,true,frame);
 }
 
 extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame)
 {
-  return FAT32GuestAlloc(dv,0,cnt,true,frame);
+  return ClusAllocGuest(dv,0,cnt,true,true,frame);
 }
 
 static bool FAT32ReleaseCheck(const CDrv &probe,uint32_t c)
@@ -1276,6 +1267,9 @@ static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
         } else j++;
       }
     }
+    // At the end marker FAT32DirNew allocates a fresh cluster even if
+    // a preallocated link follows this one.
+    if (grow && pending_pos) chain_count=i+1;
     if (i+1<chain_count && !FAT32Next(dv,c,c)) return false;
   }
   return false;
@@ -1440,8 +1434,8 @@ static void FAT32ProtectedDirNew(CDrv &dv,const char *dir,CDirEntry &entry,CExeF
   write.Submit(dv,frame);
 }
 
-extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
-                                   CDirEntry *entry,uint8_t free_old_chain,CExeFrame frame)
+static uint64_t FAT32DirStore(CDrv *dv,const char *cur_dir,CDirEntry *entry,
+                              uint8_t free_old_chain,CExeFrame frame,uint64_t dir)
 {
   DrvChkCpp(dv,true);
   if (!cur_dir || !entry) return false;
@@ -1480,13 +1474,26 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
   {
     CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
     CDirGrow grow{frame,lock,abs_dir};
-    uint64_t dir;
-    if (Name2DirClus(*dv,cur_dir,StrLen(cur_dir),dir))
+    if (dir || Name2DirClus(*dv,cur_dir,StrLen(cur_dir),dir))
       FAT32DirReplace(*dv,dir,de,free_old_chain,frame.execute?&grow:nullptr);
   }
   Free(abs_dir);
   // The reference FAT32DirNew returns FALSE after writing the entry.
   return false;
+}
+extern "C" void Name2DirClusHC();
+
+extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
+                                   CDirEntry *entry,uint8_t free_old_chain,CExeFrame frame)
+{
+  if (!frame.execute || !entry || !cur_dir)
+    return FAT32DirStore(dv,cur_dir,entry,free_old_chain,frame,0);
+  CDrvInit io{dv,frame};
+  return io.Update([&]() -> uint64_t {
+    auto dir=frame.Invoke(dv,Name2DirClusHC,cur_dir);
+    if (!dir) return false;
+    return FAT32DirStore(dv,cur_dir,entry,free_old_chain,frame,dir);
+  });
 }
 
 static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos)
@@ -1637,9 +1644,10 @@ extern "C" CDirEntry *FAT32FilesFindCpp(const char *mask,uint64_t flags,
   return res;
 }
 
-extern "C" bool FAT32MkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)
+extern "C" bool FAT32MkDirCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                int64_t entry_cnt,CExeFrame frame)
 {
-  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_FAT32);
+  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_FAT32,frame);
 }
 
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt,uint64_t parent)
@@ -1870,8 +1878,8 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
   bool protect=error && FileWriteProtected(dv);
   if (!protect && !FAT32Writable(dv)) return 0;
   CDiskLock lock(dv);
-  uint64_t dir,size;
-  if (!Name2DirClus(dv,cur_dir,StrLen(cur_dir),dir)) return 0;
+  uint64_t dir=write?write->dir_clus:0,size;
+  if (!dir && !Name2DirClus(dv,cur_dir,StrLen(cur_dir),dir)) return 0;
   int64_t res=0;
   FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &pos) {
     bool is_dir=de.attr&RS_ATTR_DIR;

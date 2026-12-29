@@ -1468,6 +1468,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm-reference" ||
        std::string_view(argv[1]) == "--uasm-aot" ||
        mode == "--storage-services" || mode == "--storage-services-reference" ||
+       mode == "--storage-io" || mode == "--storage-tools" ||
        mode == "--tree-errors" || mode == "--tree-errors-reference" ||
        std::string_view(argv[1]) == "--file-bmp" ||
        mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
@@ -1573,7 +1574,7 @@ int main(int argc, char **argv)
     bool uasm_operand=std::string_view(argv[1]).starts_with("--uasm-operand");
     bool uasm_funrep=std::string_view(argv[1]).starts_with("--uasm-funrep");
     bool storage_services_probe = mode.starts_with("--storage-services") ||
-        mode.starts_with("--tree-errors");
+        mode=="--storage-io" || mode=="--storage-tools" || mode.starts_with("--tree-errors");
     bool cluster_entry_probe =
         std::string_view(argv[1]).starts_with("--cluster-entry");
     bool disk_cache_probe =
@@ -1683,9 +1684,7 @@ int main(int argc, char **argv)
       text_probes=uasm_aot?std::span<const CTextProbe>(uasm_aot_probes):
                           std::span<const CTextProbe>(uasm_probes);
     else if (storage_services_probe)
-      text_probes = mode.starts_with("--tree-errors") ?
-          std::span<const CTextProbe>(tree_error_probes) :
-          std::span<const CTextProbe>(storage_services_probes);
+      text_probes=StorageServiceProbes(mode);
     else if (mode == "--file-bmp")
       text_probes = file_bmp_probes;
     else if (doc_callbacks)
@@ -1829,8 +1828,9 @@ int main(int argc, char **argv)
       CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
                   reference,false,{},mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp")?"4":"1");
       vm.Connect();
-      if (mode=="--processor-services" || mode=="--function-records")
-        vm.ResetDeadline(mode=="--processor-services"?210s:90s);
+      const bool combined_storage=mode=="--storage-services";
+      if (mode=="--processor-services" || mode=="--function-records" || combined_storage)
+        vm.ResetDeadline(combined_storage?60s:mode=="--processor-services"?210s:90s);
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&
           !doc_callbacks && !task_probe) {
@@ -1840,7 +1840,8 @@ int main(int argc, char **argv)
                                           "/AssertWarningProbe.BIN.Z, checks "
                                           "0x0000000000000001\r\n")
                           : vm.WaitSerial(dir/"serial.log",BOOT_MARKER,0,
-                                          mode=="--processor-services"?30s:0s);
+                                          mode=="--processor-services" || combined_storage?30s:0s,
+                                          {},combined_storage);
         if (source_probe) {
           for (const auto &probe:text_probes)
             CheckBootSourceProbe(output, probe, dir);

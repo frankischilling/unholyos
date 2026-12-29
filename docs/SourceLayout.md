@@ -5878,6 +5878,15 @@ It also changes six FAT links in memory and checks six RAM transfers,
 including a destination that overlaps the selected FAT sector. Run
 `make test-storage-lifecycle` or the paired VMware document test.
 
+`make -j2 test-storage-services` runs the I/O and file utility tests
+on separate discs. Both include the same project prelude. The utility
+disc also runs the ISO writers and all three tree error programs.
+`make test-tree-errors` builds a disc with just those three programs.
+For a single guest session, build `build/storage-services-test.iso`
+and pass it to `build/Linux/TestBoot --storage-services qemu-system-x86_64`.
+That run allows up to a minute and stops after 30 seconds without
+another successful HolyC program.
+
 Before the Adam server starts, internal `FileReadCpp` calls use
 `FileReadBoot`. The compiler loads its opcode dictionary before it can
 safely yield on a drive unlock. This early path walks the absolute
@@ -6452,27 +6461,40 @@ protected drive with no match returns zero. On the first matching entry,
 the HolyC call raises `BlkDev` after releasing the drive. The delete
 routines in `FileSysRedSea.HC` and `FileSysFAT.HC` call `DrvUnlock`
 even if the caller already held the lock and even if no file matched.
-`FilesDelChecked` does the same for HolyC calls and keeps any outer
+`FilesDelGuest` does the same for HolyC calls and keeps any outer
 `BreakLock`. This affects `FOpen(name,"w")`, which calls `Del` before
 creating the file. Opening an existing file with `"w+"` skips that step.
 `RedSeaFilesDel` in `FileSysRedSea.UCPP` marks matching directory
 entries deleted and releases their contiguous extents in the allocation
 bitmap. It excludes dot names, counts files only, and deletes directories
-only when requested. `DirMk` in `DskDirB.UCPP` supports preallocating directory
-blocks for a specified entry count. As in TempleOS, `Del` on a nonempty
-directory with `del_dir` set is not a recursive deletion; use `DelTree`
-to reclaim the descendant extents as well.
+only when requested. As in TempleOS, `Del` with `del_dir` set releases
+the directory itself. Use `DelTree` to reclaim the descendants too.
 
-On a write-protected drive, `RedSeaMkDir` and `FAT32MkDir` in Terry A.
-Davis's `Kernel/BlkDev/FileSysRedSea.HC` and `FileSysFAT.HC` reach
-`FileWrite` before the allocation sector fails to flush. For a missing
-directory, `ProtectedMkDir` in `DskDirB.UCPP` uses the same allocation
-cache as protected stream opens. RedSea reserves three extra entries.
-FAT32 adds two and shifts the count by `FAT32_ENTRIES_BITS`, estimating
-16 bytes per entry. `CdChecked` and `DirMkChecked` return the pending
-exception to the caller so it can release temporary storage and leave
-the parent selected before raising it in HolyC. This also applies when
-`DirContextNew`, `FileWrite` or `CopyTree` creates a directory.
+`DirMk` in `Kernel/BlkDev/DskDirB.HC` checks for an existing directory.
+A file with that name can still be replaced. As in Terry A. Davis's
+`FileSysRedSea.HC::RedSeaMkDir` and `FileSysFAT.HC::FAT32MkDir`, the
+guest calls `FileWrite` with `RS_ATTR_DIR` before filling the first
+block or cluster. A direct `FileWrite` leaves the supplied bytes intact.
+The raw directory constructors use the task's working directory for
+the new name and the explicit path for the parent cluster. RedSea
+reserves three extra entries. FAT32 adds two and shifts the count by
+`FAT32_ENTRIES_BITS`, estimating 16 bytes per entry. The shifts on
+both filesystems discard high bits before rounding. For example,
+`I64_MAX` entries request one block on the test drives. The native
+writer rejects a zero-byte extent before storing the dot entries.
+
+During creation the guest holds `BreakLock` through the final write.
+On a protected volume the allocation sector can stay dirty after the
+flush throws. The guest unwinds through the original writers and leaves
+the task in the parent. For native callers, `ProtectedMkDir` reports the
+pending exception to `DirMkChecked` and `CdChecked`.
+
+[MakeDirectories.HC](../Linux/Fixtures/MakeDirectories.HC) checks 36
+directory calls per filesystem, including replacement, raw bytes, dot
+entries, preallocation, task switches and exception frames. It also
+checks short writes on each side of a sector boundary with and without
+space for a full final sector. Run
+`make test-storage-lifecycle` or the paired VMware document test.
 
 `Adam/ABlkDev/ADskADump.UCPP` follows the opening of `ADskA.HC` for `DBlk`,
 `DClus`, and `Dump`. It loads with the compiler module to use `DocD` and
@@ -8653,8 +8675,12 @@ records deleted. Otherwise `DirNew` updates just the short record.
 The writer keeps the sector containing the end marker while it holds
 the drive lock. When the entry and its new end marker fit, it writes
 that sector once. When the directory has to grow, the guest writes the
-last sector before it calls `ClusAlloc`. The private image builder
-prepares the next sector first so it can roll back on failure.
+last sector before it calls `ClusAlloc`. At a cluster boundary
+`FileSysFAT.HC::FAT32DirNew` calls `ClusAlloc` even when the directory
+already has a preallocated successor. The new link replaces the old
+one and leaves the unused tail allocated. The directory test checks
+both link changes on a temporary RAM disk. The private image builder
+keeps its rollback path and uses the existing chain.
 
 The last six cases per drive in `WholeCalls.HC` fill a one-sector
 directory and exhaust the disk. In `FAT32DirNew`, a two-slot name

@@ -838,11 +838,7 @@ uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first)
 
 extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame)
 {
-  DrvChkCpp(dv,true);
-  int64_t first;
-  if (auto error=RedSeaAllocChecked(*dv,cnt,first))
-    ClusAllocError(*dv,error,3,frame);
-  return first;
+  return ClusAllocGuest(dv,0,cnt,true,false,frame);
 }
 
 static bool RedSeaDirGrow(CDrv &dv,CRedSeaDir &dir,CRedSeaDirEntry *head,
@@ -1180,8 +1176,8 @@ static void RedSeaProtectedDirNew(CDrv &dv,const char *dir,CDirEntry &entry,CExe
   write.Submit(dv,frame);
 }
 
-extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,
-                                     CDirEntry *entry,uint8_t free_old_chain,CExeFrame frame)
+static uint64_t RedSeaDirStore(CDrv *dv,const char *cur_dir,CDirEntry *entry,
+                               uint8_t free_old_chain,CExeFrame frame)
 {
   static_assert(sizeof(CRedSeaDirEntry) == 64 &&
                 sizeof(CRedSeaDirEntry) == sizeof(CDirEntry) -
@@ -1216,6 +1212,21 @@ extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,
   Free(dirs);
   // The reference returns FALSE even after publishing a directory entry.
   return false;
+}
+
+extern "C" void Name2DirClusHC();
+
+extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,
+                                     CDirEntry *entry,uint8_t free_old_chain,CExeFrame frame)
+{
+  if (!frame.execute || !entry || !cur_dir)
+    return RedSeaDirStore(dv,cur_dir,entry,free_old_chain,frame);
+  entry->attr|=RS_ATTR_CONTIGUOUS;
+  CDrvInit io{dv,frame};
+  return io.Update([&]() -> uint64_t {
+    if (!frame.Invoke(dv,Name2DirClusHC,cur_dir)) return false;
+    return RedSeaDirStore(dv,cur_dir,entry,free_old_chain,frame);
+  });
 }
 
 static bool RedSeaStreamDir(CDrv &dv, const char *path, CRedSeaDir &dir,
@@ -1375,8 +1386,8 @@ int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
   bool protect=error && FileWriteProtected(dv);
   if (!protect && !RedSeaNativeWriteReady(dv))
     return 0;
-  uint64_t cluster;
-  if (!RedSeaDirClus(dv, cur_dir, StrLen(cur_dir), cluster))
+  uint64_t cluster=write?write->dir_clus:0;
+  if (!cluster && !RedSeaDirClus(dv,cur_dir,StrLen(cur_dir),cluster))
     return 0;
   CRedSeaDir dir{cluster, 0};
   CRedSeaDirBuf buf(dv, dir);
@@ -1551,9 +1562,10 @@ extern "C" CDirEntry *RedSeaFilesFindCpp(const char *mask,uint64_t flags,
   return scan.Run(false);
 }
 
-extern "C" bool RedSeaMkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)
+extern "C" bool RedSeaMkDirCpp(CDrv *dv,const char *cur_dir,const char *name,
+                                int64_t entry_cnt,CExeFrame frame)
 {
-  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_REDSEA);
+  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_REDSEA,frame);
 }
 
 bool RedSeaMkDir(CDrv &dv,const char *path,int64_t entry_cnt,uint64_t parent)

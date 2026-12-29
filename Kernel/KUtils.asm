@@ -955,7 +955,7 @@ HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
-HOLYC_CPP DirMkHC,DirMkGuestCpp,2
+HOLYC_COMMAND DirMkHC,DirMkGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
 HOLYC_CPP MacInfoHC,MacInfoCpp,2
 HOLYC_CPP WebCamPreviewHC,WebCamPreviewCpp,1

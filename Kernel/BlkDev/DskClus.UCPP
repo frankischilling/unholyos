@@ -174,13 +174,26 @@ extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cn
   return CallHolyC4(uintptr_t(ClusBlkWriteHC),uintptr_t(dv),uintptr_t(buf),c,blks);
 }
 
-void ClusAllocError(CDrv &dv,uint64_t error,int64_t copy,CExeFrame frame)
+int64_t ClusAllocGuest(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,bool fat,CExeFrame frame)
 {
-  // On a protected drive the allocator has edited the selected sector.
-  // DrvFATBlkClean must still reach BlkWrite with those bytes.
-  if (error==0x7665446B6C42 && (dv.fat_blk_dirty&1) && FileWriteProtected(dv))
-    BlkWriteProtected(dv,frame,nullptr,copy);
-  frame.Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
+  CDrvInit io{dv,frame};
+  if (cnt<=0) {
+    if (fat) return 0x0FFFFFFF;
+    io.Fail();
+  }
+  return io.Update([&]() {
+    int64_t first;
+    auto error=fat?FAT32AllocChecked(*dv,c,cnt,contiguous,first):
+                   RedSeaAllocChecked(*dv,cnt,first);
+    if (error) {
+      // Keep the selected sector and the lock until BlkWrite reports
+      // write protection through DrvFATBlkClean.
+      if (error==0x7665446B6C42 && (dv->fat_blk_dirty&1) && FileWriteProtected(*dv))
+        BlkWriteProtected(*dv,frame,nullptr,fat && contiguous?0:3);
+      io.Fail(error);
+    }
+    return first;
+  });
 }
 
 extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,

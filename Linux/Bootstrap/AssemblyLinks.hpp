@@ -137,7 +137,8 @@ struct CAssemblyLinks
       check(target,name+"(");
     }
     for (const std::string name:{"RedSeaFileFind","FAT32FileFind","RedSeaFileRead","FAT32FileRead",
-                                 "RedSeaFilesFind","FAT32FilesFind","FilesFind2"}) {
+                                 "RedSeaFilesFind","FAT32FilesFind","FilesFind2",
+                                 "RedSeaMkDir","FAT32MkDir"}) {
       check(destination(name+"Cpp"),name+"Cpp(");
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
     }
@@ -174,7 +175,7 @@ struct CAssemblyLinks
       else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FOpen" ||
                name=="BlkDevInit" || name=="Cd" || name=="Del" || name=="FileFind" ||
                name=="DirContextDel" || name=="Name2DirClus" || name=="Name2ParentDirClus" ||
-               name=="FileRead" || name=="FileWrite" ||
+               name=="FileRead" || name=="FileWrite" || name=="DirMk" ||
                name=="FilesFind" || name=="DirContextNew" || name=="IsDir" ||
                name.starts_with("Drv") || name=="DskCacheInvalidate" || name=="DskChg")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
