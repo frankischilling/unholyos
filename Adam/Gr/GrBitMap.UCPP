@@ -137,8 +137,8 @@ static CGrWordSpan GrWordSpan(int64_t left, int64_t right)
   return {leading, (width - leading - trailing) / 8, trailing, first, last};
 }
 
-static void GrWriteEdge(uint8_t *dst, uint64_t ink, uint64_t keep,
-                        bool xor_pixels)
+[[gnu::always_inline]] static inline void
+GrWriteEdge(uint8_t *dst,uint64_t ink,uint64_t keep,bool xor_pixels)
 {
   uint64_t old;
   __builtin_memcpy(&old, dst, 8);
@@ -147,16 +147,19 @@ static void GrWriteEdge(uint8_t *dst, uint64_t ink, uint64_t keep,
   __builtin_memcpy(dst, &value, 8);
 }
 
-static uint64_t GrBlotEdge(const CDC &img, int64_t offset)
+[[gnu::always_inline]] static inline uint64_t
+GrBlotEdge(const uint8_t *body,int64_t size,int64_t offset,uint64_t keep)
 {
-  const int64_t size = int64_t(img.width_internal) * img.height;
-  uint64_t sample = 0;
-  if (offset >= 0 && offset + 8 <= size)
-    __builtin_memcpy(&sample, img.body + offset, 8);
-  else
-    for (int i = 0; i < 8; i++)
-      if (offset + i >= 0 && offset + i < size)
-        sample |= uint64_t(img.body[offset + i]) << (8 * i);
+  uint64_t sample=0;
+  if (offset>=0 && offset+8<=size)
+    __builtin_memcpy(&sample,body+offset,8);
+  else {
+    // A caller can change either mask to expose the padding around a view.
+    // Read only the bytes that can contribute to this edge.
+    for (int i=0;i<8;i++)
+      if (uint8_t(keep>>(8*i))!=0xFF)
+        sample|=uint64_t(body[offset+i])<<(8*i);
+  }
   return sample;
 }
 
@@ -207,22 +210,9 @@ static void GrBlotWords(uint8_t *dst, const uint8_t *src, int64_t count,
     GrBlotWord<Xor>(dst, src, mask);
 }
 
-static bool GrBlotNativeWords(const CDC &dc,const CDC &img,const CGrClip &c,
-                              const CGrWordSpan &span)
+[[gnu::always_inline]] static inline bool GrBlotVisible(int64_t cell,int64_t cells,int win_z)
 {
-  // The HolyC word loop aligns both addresses down on every row.
-  if ((uintptr_t(img.body)|uintptr_t(dc.body)|img.width_internal|dc.width_internal)&7 ||
-      img.width_internal<img.width || dc.width_internal<dc.width)
-    return false;
-
-  // A custom mask can expose bytes before or after the source allocation.
-  // Only the first and last rows can cross these boundaries.
-  const int64_t before=((c.x+c.w1)&7)-c.w1-c.h1*img.width_internal;
-  if (before>0 && (~span.first_keep & ((uint64_t(1)<<(8*before))-1)))
-    return false;
-  const int64_t after=c.w2+((-(c.x+c.w2))&7)-(img.height-c.h2+1)*img.width_internal;
-  const auto last=span.trailing ? span.last_keep : span.first_keep;
-  return after<=0 || !(~last & (~uint64_t(0)<<(8*(8-after))));
+  return win_z<0 || cell>=cells || win_z>=gr.win_z_buf[cell];
 }
 
 static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img,
@@ -238,26 +228,30 @@ static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img,
           ? dc.win_task
           : nullptr;
   const auto cells = GrTextCells();
-  const auto win_z = win_task ? win_task->win_z_num : 0;
-  for (int64_t j = c.h1; j < c.h2; j++) {
+  const int win_z=win_task ? win_task->win_z_num : -1;
+  const int64_t size=int64_t(img.width_internal)*img.height;
+  // GrBlot rounds the offsets relative to each body. It applies the source
+  // shift once before walking the rows and rounds again on every load.
+  const int64_t shift=(-uint64_t(c.x))&7;
+  int64_t kk=((c.h1*img.width_internal+c.w1-shift)&~7LL)+shift;
+  int64_t kk1=(c.h1+c.y)*dc.width_internal+left;
+  for (int64_t j=c.h1;j<c.h2;j++,kk+=img.width_internal,kk1+=dc.width_internal) {
     const auto row = c.y + j;
     auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
-    auto *dst = dc.body + row * dc.width_internal + (left & ~int64_t(7));
-    auto offset = j * img.width_internal + c.w1 - (left & 7);
-    auto visible = [&](int64_t index) {
-      return !win_task || index >= cells || win_z >= gr.win_z_buf[index];
-    };
+    auto *dst=dc.body+(kk1&~7LL);
+    int64_t offset=(kk&~7LL)+shift;
     if (span.leading) {
-      if (visible(cell))
-        GrWriteEdge(dst, GrBlotEdge(img, offset) & mask, span.first_keep,
-                    xor_pixels);
+      if (GrBlotVisible(cell,cells,win_z)) {
+        const auto ink=GrBlotEdge(img.body,size,offset,span.first_keep);
+        GrWriteEdge(dst,ink&mask,span.first_keep,xor_pixels);
+      }
       dst += 8;
       offset += 8;
       cell++;
     }
     if (win_task) {
       for (int64_t i = 0; i < span.whole; i++, offset += 8, dst += 8, cell++)
-        if (visible(cell)) {
+        if (cell>=cells || win_z>=gr.win_z_buf[cell]) {
           if (xor_pixels)
             GrBlotWord<true>(dst, img.body + offset, mask);
           else
@@ -271,9 +265,10 @@ static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img,
       offset += 8 * span.whole;
       dst += 8 * span.whole;
     }
-    if (span.trailing && visible(cell))
-      GrWriteEdge(dst, GrBlotEdge(img, offset) & mask, span.last_keep,
-                  xor_pixels);
+    if (span.trailing && GrBlotVisible(cell,cells,win_z)) {
+      const auto ink=GrBlotEdge(img.body,size,offset,span.last_keep);
+      GrWriteEdge(dst,ink&mask,span.last_keep,xor_pixels);
+    }
   }
 }
 
@@ -391,12 +386,8 @@ extern "C" int64_t GrBlotCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
   const auto rop=old_color.c0.rop;
   const bool opaque=(img->flags&DCF_NO_TRANSPARENTS) && rop!=ROPB_COLLISION;
   CGrWordSpan span{};
-  if (opaque) {
+  if (opaque)
     span=GrWordSpan(c.x+c.w1,c.x+c.w2);
-    if (!GrBlotNativeWords(*dc,*img,c,span))
-      if (auto source=__atomic_load_n(&gr_blot_source,__ATOMIC_ACQUIRE))
-        return CallHolyC4(source,uintptr_t(dc),x,y,uintptr_t(img));
-  }
   auto *db=dc->depth_buf;
   dc->depth_buf=nullptr;
   dc->color.c1.rop&=~ROPBF_DITHER;
@@ -415,7 +406,8 @@ extern "C" int64_t GrBlotCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
 
 extern "C" int64_t GrBlotGuestCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
 {
-  if (!dc || !img || !dc->body || !img->body || dc->color.c0.rop>ROPB_MONO)
+  if (!dc || !img || !dc->body || !img->body || dc->color.c0.rop>ROPB_MONO ||
+      img->width_internal<img->width || dc->width_internal<dc->width)
     if (auto source=__atomic_load_n(&gr_blot_source,__ATOMIC_ACQUIRE))
       return CallHolyC4(source,uintptr_t(dc),x,y,uintptr_t(img));
   return GrBlotCpp(dc,x,y,img);
@@ -597,10 +589,15 @@ static int64_t GrDiffRows(const uint8_t *base,const uint8_t *update,
 
 static bool GrDiffFits(const CDC *base,const CDC *update)
 {
-  return base && update && base->body && update->body &&
-         update->width>0 && update->height>0 &&
-         base->height>=update->height && base->width>=update->width &&
-         base->width_internal>=base->width && update->width_internal>=update->width;
+  if (!base || !update || !base->body || !update->body ||
+      base->width<=0 || base->height<=0 || update->width<=0 || update->height<=0 ||
+      base->width_internal<base->width || update->width_internal<update->width)
+    return false;
+  // The vertical scans need a continuous run of update pixels. GrPeek0
+  // can also read into the padding at the right of the last base row.
+  const int64_t size=int64_t(base->width_internal)*base->height;
+  const int64_t height=update->height,width=update->width;
+  return height*width<=size && (height-1)*base->width_internal+width<=size;
 }
 
 extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
@@ -694,9 +691,11 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   const auto shift = (-uint64_t(c.x)) & 7;
   const bool check_coverage =
       (dc->flags & DCF_SCRN_BITMAP) && !(dc->flags & DCF_ON_TOP);
+  // GrPutChar aligns the first row of each cell and then adds the pitch.
+  const int64_t start=((c.y+c.h1)*dc->width_internal+left)&~7LL;
   if (!check_coverage && !shift && !c.w1 && c.w2 == FONT_WIDTH) {
     const auto keep = ~gr.to_8_bits[0];
-    auto *dst = dc->body + (c.y + c.h1) * dc->width_internal + c.x;
+    auto *dst=dc->body+start;
     for (auto j = c.h1; j < c.h2; j++, dst += dc->width_internal) {
       const auto mask = gr.to_8_bits[font[glyph + j]] & keep;
       GrGlyphWord(dst, mask, color_mask, xor_pixels);
@@ -715,7 +714,7 @@ extern "C" int64_t GrPutCharCpp(CDC *dc, int64_t x, int64_t y, uint8_t ch)
   // is unaligned, even when left clipping has advanced into the next cell.
   int64_t src=glyph-bool(shift);
   for (int64_t cell=left;;cell+=8,src++) {
-    auto *dst=dc->body+(c.y+c.h1)*dc->width_internal+(cell&~7LL);
+    auto *dst=dc->body+start+(cell-left);
     // GrPutChar reads a little-endian word for each row. At the ends of
     // the font, keep the single-byte loads to avoid crossing its bounds.
     if (!check_coverage && src + c.h1 >= 0 &&
@@ -908,10 +907,10 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
     const auto row = j + c.y;
     if (dither)
       ink = row_colors[row & 1];
-    auto *dst = dc->body + row * dc->width_internal + (left & ~7LL);
+    auto *dst=dc->body+((row*dc->width_internal+left)&~7LL);
     auto cell = (row >> 3) * TEXT_COLS + (left >> 3);
     if (leading) {
-      if (!check_depth || cell >= cells || win_z >= gr.win_z_buf[cell]) {
+      if (GrBlotVisible(cell,cells,win_z)) {
         GrWriteEdge(dst, ink, leading_mask, xor_pixels);
         res += leading;
       }
@@ -922,8 +921,7 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                ? GrRectWords<true>(dst, whole, ink, cell, cells - cell, win_z)
                : GrRectWords<false>(dst, whole, ink, cell, cells - cell, win_z);
     cell += whole;
-    if (trailing &&
-        (!check_depth || cell >= cells || win_z >= gr.win_z_buf[cell])) {
+    if (trailing && GrBlotVisible(cell,cells,win_z)) {
       GrWriteEdge(dst + whole * 8, ink, trailing_mask, xor_pixels);
       res += trailing;
     }
