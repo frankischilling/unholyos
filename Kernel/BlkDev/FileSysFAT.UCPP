@@ -113,12 +113,28 @@ bool FAT32Init(CDrv &dv,bool guest,bool formatting)
   return true;
 }
 
-extern "C" void FAT32InitCpp(CDrv *dv)
+extern "C" void DrvFATBlkAllocHC();
+
+extern "C" void FAT32InitCpp(CDrv *dv,CExeFrame frame)
 {
-  const bool unlock=DrvLockCpp(dv);
-  const bool okay=FAT32Init(*dv,true);
-  if (unlock) DrvUnlockCpp(dv,false);
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  CDrvInit init{dv,frame};
+  init.Run([&]() {
+    CFAT32Boot br32;
+    dv->fs_type=FSt_FAT32;
+    init.Read(&br32,dv->drv_offset);
+    dv->file_system_info_sect=uint64_t(dv->drv_offset)+br32.file_system_info_sect;
+    dv->fat1=uint64_t(dv->drv_offset)+br32.reserved_sects;
+    dv->fat2=uint64_t(dv->fat1)+br32.sects_per_fat;
+    dv->data_area=uint64_t(dv->fat2)+br32.sects_per_fat-2*br32.sects_per_clus;
+    dv->spc=br32.sects_per_clus;
+    dv->root_clus=br32.root_clus;
+    frame.Invoke(dv,DrvFATBlkAllocHC);
+    Free(dv->fis);
+    dv->fis=reinterpret_cast<CFAT32FileInfoSect *>(MAlloc(BLK_SIZE,adam_task->data_heap));
+    if (!dv->fis) init.Fail(0x6D654D74754F); // OutMem
+    init.Read(dv->fis,dv->file_system_info_sect);
+    DrvFATCachePublish(*dv);
+  });
 }
 
 static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail);

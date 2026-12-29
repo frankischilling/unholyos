@@ -6,6 +6,6 @@ EXTERN ISOInitCpp
 
 SECTION .text
 BITS 64
-HOLYC_CPP ISOInitHC,ISOInitCpp,2,1
+HOLYC_COMMAND ISOInitHC,ISOInitCpp,2,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

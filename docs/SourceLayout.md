@@ -5553,9 +5553,18 @@ allocate the returned string in the caller's heap when run as a popup.
 
 The HolyC adapters in `FileSysFAT.asm` and `FileSysRedSea.asm` pass a
 `CDrv *` to `FAT32Init` and `RedSeaInit`. Both retain a lock the caller
-already owns. The native mount checks also apply to these calls, so
-malformed boot records can fail earlier than in Terry A. Davis's
-`FileSysFAT.HC` and `FileSysRedSea.HC`. The two-argument `FAT32Fmt`
+already owns. As in Terry A. Davis's `FileSysFAT.HC` and
+`FileSysRedSea.HC`, a direct call changes the drive in place. A failed
+read leaves the fields already assigned, including a newly allocated
+working sector. `RedSeaInit` checks both signatures. `FAT32Init` uses the
+reserved sector count and two FAT lengths to calculate the data area.
+The separate boot and partition scans still validate the volume layout
+before publishing a drive.
+
+[InitCalls.HC](../Linux/Fixtures/InitCalls.HC) runs 40 calls on private
+RAM devices. It checks drive fields, buffers and locks, task switches,
+and the arguments and return addresses on the stack after a throw.
+The two-argument `FAT32Fmt`
 entry takes a drive letter and a quick-format flag. It skips the prompt
 and directory change in `Fmt` and retains the native safeguards for
 read-only media and partitions backing mounted images.
@@ -5597,10 +5606,11 @@ allocation chains. DOS modification timestamps convert to `CDate`.
 512-byte sector. As in `FileSysFAT.HC::FAT32Init`, a mounted FAT32
 drive owns a resident copy. On a live drive `FAT32Init` reads the boot
 record, first FAT sector and FSInfo in that order through `BlkRead`.
-The root link usually fits in the first sector, so the mount can check
-it without reading that sector twice. A successful refresh reuses the
-buffer and drive deletion releases it. Volumes that mark FSInfo absent with
-`0xFFFF` leave the pointer null.
+The direct call replaces the FSInfo buffer before reading the designated
+sector. During partition discovery the root link usually fits in the
+first FAT sector, so the mount can check it without reading that sector
+twice. That scan treats `0xFFFF` as absent FSInfo. Drive deletion releases
+the buffer.
 
 `ATAProbe` and `ATAPIStartStop` expose the signatures in `Kernel/KernelC.HH`
 and share the controller lock and PIO routines in `Kernel/BlkDev/DskATA.UCPP`.
@@ -5937,9 +5947,12 @@ zero size. Reading a supported RedSea disc initializes the drive.
 `DskCDDVD.UCPP::ISOInitCpp`. Like `DskCDDVD.HC::ISOInit`, it starts at
 the containing device sector and reads through `BlkRead`. A terminator
 leaves the end of the attempted read in `size`. On failure the caller
-sees `Drv` after the offsets and root are cleared. Native code accepts
-512-byte and 2,048-byte sectors and rejects RedSea wrappers that would
-extend the block device or leave no space for the volume.
+sees `Drv` after the offsets and root are cleared. On a RedSea descriptor
+the direct call sets the device limit from the volume size, subtracts
+the drive offset and enters `RedSeaInit`. A nested read failure retains
+the sector count from the last successful step. Even a failed
+`DrvLock` clears the offsets and root. The automatic mount
+checks the volume against the device limit before accepting it.
 
 Boot probing and volume descriptor reads use `ATAPIReadBlks2` directly.
 `DskCDDVD.UCPP::ISOInit` uses the packed `CISOPriDesc` fields. The reference

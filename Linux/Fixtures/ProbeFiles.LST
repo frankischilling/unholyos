@@ -15,6 +15,7 @@ StreamBuffer
 StreamCalls
 OpenCalls
 FatDriveCalls
+InitCalls
 WholeFileFull
 WholeCalls
 RawSectorState
