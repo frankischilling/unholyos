@@ -28,6 +28,21 @@ Bool FileBackedWriteProtected(CDrv *dv,U8 *buf,I64 blk)
   return FALSE;
 }
 
+// Test a buffered write through a second handle on the backing drive.
+// The local copy owns no disk blocks and must never be flushed.
+Bool FileBackedBufferGuard(CFile *f,U8 *buf)
+{
+  CFile t;
+  U8 sector[BLK_SIZE];
+  MemCpy(&t,f,sizeof(CFile));
+  t.flags=FF_WRITE;
+  t.file_clus_num=t.fblk_num=0;
+  t.clus=t.de.clus;
+  t.clus_buf=sector;
+  MemSet(sector,0,BLK_SIZE);
+  return !FBlkWrite(&t,buf,0) && !*sector && !t.fblk_num && t.flags==FF_WRITE;
+}
+
 U0 FileBackedRedSeaNativeProbe()
 {
   CDrv *backing,*dv;
@@ -98,7 +113,8 @@ U0 FileBackedRedSeaNativeProbe()
       FileBackedReadRejected(dv,out,bd->max_blk,2) && !FBlkRead(f,out,f->max_blk+1,1) &&
       BlkRead(dv,out,-1,0) && out[0]==0xA5 && out[2*BLK_SIZE-1]==0xA5) res|=4;
   flags=bd->flags;
-  if (FileBackedWriteProtected(dv,buf,88) && !FBlkWrite(f,buf,88,1)) {
+  if (FileBackedWriteProtected(dv,buf,88) && !FBlkWrite(f,buf,88,1) &&
+      FileBackedBufferGuard(f,buf)) {
     bd->flags|=BDF_READ_ONLY_OVERRIDE;
     if (!BlkWrite(dv,buf,88,1)) res|=8;
     bd->flags=flags;

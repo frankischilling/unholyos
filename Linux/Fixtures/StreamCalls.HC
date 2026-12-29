@@ -162,15 +162,29 @@ I64 StreamHits(CFile *f,U8 *buf,Bool fat)
   *buf=0;
   if (FBlkRead(&t,buf,1) && *buf==0x33 && t.flags==(FF_WRITE|FF_BUF_DIRTY))
     bits|=8;
+  t.flags=FF_WRITE;
+  t.de.size=0;
+  MemSet(buf,0x25,512);
+  if (FBlkWrite(&t,buf,1) && t.fblk_num==2 && !MemCmp(buf,t.clus_buf,512) &&
+      t.flags==(FF_WRITE|FF_BUF_DIRTY) && t.de.size==1024 && t.file_clus_num==1)
+    bits|=16;
   dv->fs_type=type;
+  t.flags=FF_BUF_DIRTY;
+  t.fblk_num=1;
+  MemSet(buf,0x33,512);
+  if (!FBlkWrite(&t,buf,1) && t.fblk_num==1 && *t.clus_buf==0x25) {
+    t.flags|=FF_WRITE;
+    if (FBlkWrite(&t,buf) && t.fblk_num==2 && !MemCmp(buf,t.clus_buf,512) &&
+        t.de.size==1024 && t.clus_buf[512]==0x77) bits|=32;
+  }
   if (fat) {
     dv->spc=2;
     if (FBlkRead(&t,buf,2,2) && t.fblk_num==4 && !MemCmp(buf,t.clus_buf,1024))
-      bits|=16;
+      bits|=64;
     *buf=0x55;
     if (FBlkWrite(&t,buf,3) && *t.clus_buf==0x33 && t.clus_buf[512]==0x55 &&
         t.file_clus_num==1 && t.fblk_num==4 && t.de.size==2048)
-      bits|=32;
+      bits|=128;
     dv->spc=spc;
   }
   Free(t.clus_buf);
@@ -196,7 +210,7 @@ U0 StreamCalls()
         for (i=0;i<20;i++)
           if (!StreamRequest(f,i,buf)) break;
         if (i==20) {
-          hits|=StreamHits(f,buf,j)<<(j*4);
+          hits|=StreamHits(f,buf,j)<<(j*6);
           f->flags&=~FF_BUF_DIRTY;
           FClose(f);
         }

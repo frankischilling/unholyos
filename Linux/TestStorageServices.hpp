@@ -34,6 +34,16 @@ constexpr auto stream_call_exceptions=[] {
     errors[i]=errors[i+20]="BlkDev";
   return errors;
 }();
+constexpr auto fat_drive_exceptions=[] {
+  // RedSea omits the FAT32 mirror and chain cases.
+  std::array<std::string_view,56> errors;
+  size_t n=0;
+  for (bool fat : {false,true})
+    for (unsigned i=0;i<32;i++)
+      if (fat || i<4 || (6<=i && i<=9) || (12<=i && i<=13) || i>=18)
+        errors[n++]=i<6 || (14<=i && i<=17) || (24<=i && i<=27)?"BlkDev":"Drv";
+  return errors;
+}();
 constexpr std::string_view fat_private_exceptions[]{
     "Drv","Drv","BlkDev","BlkDev","Drv","BlkDev","Drv"};
 constexpr auto utility_file_exceptions=[] {
@@ -75,11 +85,13 @@ constexpr CTextProbe storage_services_probes[]{
     {"stream-buffer", "/StreamBuffer.HC", "", "Stream buffer ",
      "DONE", "Stream buffer FFFFFFFF FFFFFFFF DONE\n", stream_buffer_exceptions, true},
     {"stream-calls", "/StreamCalls.HC", "", "Stream calls ",
-     "DONE", "Stream calls FFFFF FFFFF FFFFF FFFFF 3FF DONE\n", stream_call_exceptions, true},
+     "DONE", "Stream calls FFFFF FFFFF FFFFF FFFFF 3FFF DONE\n", stream_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",
      "DONE", "Raw sectors 7FF 1FFF FFF FFF DONE\n", {}, true},
+    {"fat-drive-calls", "/FatDriveCalls.HC", "", "FAT calls ",
+     "DONE", "FAT calls FFFC33CF FFFC33CF FFFFFFFF FFFFFFFF DONE\n", fat_drive_exceptions, true},
     {"fat-private", "/FatPrivate.HC", "", "Private FAT ",
      "DONE", "Private FAT 3FFFF FF DONE\n", fat_private_exceptions, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",

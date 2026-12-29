@@ -2,6 +2,8 @@
 #include "DskAHCI.UHPP"
 #include "DskAddDev.UHPP"
 
+extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),BlkReadHC(),BlkWriteHC();
+
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
 constexpr uint8_t FAT_COPY_STALE=2;
@@ -55,12 +57,15 @@ bool DrvFATBlkCached(const CDrv &dv,int64_t index)
   return !copy || *copy!=FAT_COPY_READ_FAILED;
 }
 
-static bool DrvFATSector(const CDrv &dv,int64_t index,uint8_t copy,uint64_t &blk)
+static bool DrvFATSector(const CDrv &dv,int64_t index,uint8_t copy,uint64_t &blk,
+                         bool block_call=false)
 {
-  if (!dv.bd || dv.bd->max_blk<0 || dv.drv_offset<0 || dv.size<=0 ||
+  if (!dv.bd || dv.bd->max_blk<0 || dv.drv_offset<0 || (!block_call && dv.size<=0) ||
       index<0 || dv.fat1<=dv.drv_offset || dv.fat2<dv.fat1)
     return false;
-  uint64_t end=uint64_t(dv.drv_offset)+dv.size;
+  // The HolyC block entries check the current drive size after locking.
+  // Check the physical FAT layout here even if the drive has shrunk.
+  const uint64_t end=block_call?uint64_t(dv.bd->max_blk)+1:uint64_t(dv.drv_offset)+dv.size;
   if (end>uint64_t(dv.bd->max_blk)+1 || end>UINT64_MAX/BLK_SIZE)
     return false;
   uint64_t limit;
@@ -318,39 +323,42 @@ static bool DrvFATPending(const CDrv &dv,int64_t fat_sel)
          fat_sel==0 || fat_sel==1 || fat_sel==3);
 }
 
-static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,bool unlock_between=false)
+static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,CExeFrame frame={})
 {
   constexpr uint64_t drv=0x767244;
   if (!DrvFATPending(dv,fat_sel)) return 0;
   bool single=dv.fat1==dv.fat2;
   bool first=single || fat_sel==0 || fat_sel==3;
   bool second=!single && (fat_sel==1 || fat_sel==3);
+  const bool block_call=frame.execute!=nullptr;
+  const auto index=dv.cur_fat_blk_num;
+  auto *bd=dv.bd;
   uint64_t blk1,blk2;
-  if (!dv.cur_fat_blk || !DrvFATSector(dv,dv.cur_fat_blk_num,0,blk1) ||
-      !DrvFATSector(dv,dv.cur_fat_blk_num,1,blk2))
+  if (!dv.cur_fat_blk || !DrvFATSector(dv,index,0,blk1,block_call) ||
+      !DrvFATSector(dv,index,1,blk2,block_call))
     return drv;
   bool stale=false;
   auto write=[&](uint64_t blk) -> uint64_t {
+    if (block_call) {
+      const auto result=frame.Invoke(&dv,BlkWriteHC,dv.cur_fat_blk,blk,1);
+      if (result==2) stale=true;
+      return result && dv.bd==bd?0:drv;
+    }
     if (guest) return BlkFATWrite(dv,blk,stale);
     auto *buf=reinterpret_cast<const uint8_t *>(dv.cur_fat_blk);
     return BlkDevWriteBytes(*dv.bd,buf,blk*BLK_SIZE,BLK_SIZE,&dv)?0:drv;
   };
   if (first)
     if (auto error=write(blk1)) return error;
-  if (first && second && unlock_between) {
-    // DskDrv.HC writes the two copies through separate BlkWrite calls.
-    // A waiter may have flushed or replaced this sector in between.
-    auto *bd=dv.bd;
-    const auto index=dv.cur_fat_blk_num;
-    DrvUnlockCpp(&dv,false);
-    DrvLockCpp(&dv);
-    if (dv.bd!=bd) return drv;
-    if (!(dv.fat_blk_dirty&1) || dv.cur_fat_blk_num!=index) return 0;
-    if (!dv.cur_fat_blk || !DrvFATSector(dv,index,1,blk2)) return drv;
-  }
-  if (second)
+  if (second) {
+    // A task can replace the working sector while BlkWrite yields.
+    if (first && block_call) {
+      if (!(dv.fat_blk_dirty&1) || dv.cur_fat_blk_num!=index) return 0;
+      if (!dv.cur_fat_blk || !DrvFATSector(dv,index,1,blk2,true)) return drv;
+    }
     if (auto error=write(blk2)) return error;
-  if (single || second) {
+  }
+  if ((single || second) && dv.cur_fat_blk_num==index) {
     __atomic_fetch_and(&dv.fat_blk_dirty,~int64_t(1),__ATOMIC_RELAXED);
     if (auto *state=DrvFATState(dv)) {
       state->copy=stale?FAT_COPY_STALE:!first;
@@ -694,30 +702,34 @@ extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
   RaiseHolyC(0x767244); // Drv
 }
 
-static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk)
+static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk,
+                                CExeFrame frame={})
 {
-  uint64_t error;
   auto *sel=DrvFATCopy(dv);
+  auto *buf=dv.cur_fat_blk;
+  auto *bd=dv.bd;
   const auto previous=dv.cur_fat_blk_num;
-  const auto previous_copy=sel?*sel:0;
-  // A primary-only flush can leave a pending mirror write. Read into
-  // scratch space while that buffer still belongs to the previous sector.
+  // A primary-only flush leaves a pending mirror. Keep that buffer and
+  // its sector number until the new read succeeds, even on a HolyC throw.
   const bool dirty=sel && (dv.fat_blk_dirty&1);
   uint32_t sector[BLK_SIZE/4];
-  if (sel)
-    *sel=FAT_COPY_READ_FAILED;
-  dv.cur_fat_blk_num=index;
-  auto *dst=dirty?sector:dv.cur_fat_blk;
-  bool okay=BlkGuestTransfer(&dv,reinterpret_cast<uint8_t *>(dst),
-                             nullptr,blk,1,error);
-  if (okay) {
-    if (dirty) MemCpy(dv.cur_fat_blk,sector,BLK_SIZE);
-    if (sel) *sel=copy;
-  } else if (dirty) {
-    dv.cur_fat_blk_num=previous;
-    if (sel) *sel=previous_copy;
+  if (!dirty) {
+    if (sel) *sel=FAT_COPY_READ_FAILED;
+    dv.cur_fat_blk_num=index;
   }
-  return okay?0:error?error:0x767244;
+  auto *dst=reinterpret_cast<uint8_t *>(dirty?sector:buf);
+  uint64_t error=0;
+  const bool okay=frame.execute?frame.Invoke(&dv,BlkReadHC,dst,blk,1):
+                                BlkGuestTransfer(&dv,dst,nullptr,blk,1,error);
+  if (!okay || dv.bd!=bd || dv.cur_fat_blk!=buf ||
+      dv.cur_fat_blk_num!=(dirty?previous:index))
+    return error?error:0x767244; // Drv
+  if (dirty) {
+    MemCpy(buf,sector,BLK_SIZE);
+    dv.cur_fat_blk_num=index;
+  }
+  if (sel) *sel=copy;
+  return 0;
 }
 
 static bool DrvFATBuffer(CDrv &dv)
@@ -730,42 +742,25 @@ static bool DrvFATBuffer(CDrv &dv)
   return true;
 }
 
-extern "C" uint64_t DrvFATBlkAllocCpp(CDrv *dv)
+extern "C" uint64_t DrvFATBlkAllocCpp(CDrv *dv,CExeFrame frame)
 {
-  // DrvChk precedes allocation. A private CDrv owns the new buffer even
-  // if the first BlkRead throws before it can acquire the controller.
-  if (!DrvSlot(dv))
-    return DrvFATBuffer(*dv)?1:0x6D654D74754F; // OutMem
-  BlkDevChkCpp(dv->bd,true);
-  uint64_t error=0x767244,blk;
-  const bool unlock=DrvLockCpp(dv);
-  if (BlkDevEnsureInitialized(*dv->bd) && DrvFATSector(*dv,0,0,blk))
-    error=DrvFATBuffer(*dv)?DrvFATGuestRead(*dv,0,0,blk):0x6D654D74754F; // OutMem
-  if (unlock) DrvUnlockCpp(dv,false);
-  return error;
+  frame.Invoke(dv,DrvChkHC,1);
+  if (!DrvFATBuffer(*dv)) return 0x6D654D74754F; // OutMem
+  return DrvFATGuestRead(*dv,0,0,dv->fat1,frame);
 }
 
-extern "C" uint64_t DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel)
+extern "C" uint64_t DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel,CExeFrame frame)
 {
   if (!dv) return 0x767244;
   if ((dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA) ||
       !DrvFATPending(*dv,fat_sel)) return 0;
-  if (!DrvSlot(dv)) {
-    // BlkWrite checks the signatures. Also guard the extent before
-    // allowing a private record to write a FAT or RedSea bitmap sector.
-    uint64_t blk;
-    if (DrvChkCpp(dv,false) && BlkDevChkCpp(dv->bd,false) &&
-        (!dv->cur_fat_blk || !DrvFATSector(*dv,dv->cur_fat_blk_num,0,blk) ||
-         !DrvFATSector(*dv,dv->cur_fat_blk_num,1,blk)))
-      return 0x767244;
-    return 1;
+  // Let BlkWrite report a failed DrvChk or BlkDevChk on its own stack.
+  if (!DrvChkCpp(dv,false) || !BlkDevChkCpp(dv->bd,false)) {
+    const auto base=fat_sel==1?dv->fat2:dv->fat1;
+    frame.Invoke(dv,BlkWriteHC,dv->cur_fat_blk,uint64_t(base)+dv->cur_fat_blk_num,1);
+    return 0;
   }
-  DrvChkCpp(dv,true);
-  BlkDevChkCpp(dv->bd,true);
-  const bool unlock=DrvLockCpp(dv);
-  auto error=DrvFATFlush(*dv,fat_sel,true,unlock);
-  if (unlock) DrvUnlockCpp(dv,false);
-  return error;
+  return DrvFATFlush(*dv,fat_sel,true,frame);
 }
 
 static int64_t DrvFATIndex(const CDrv &dv,int64_t c)
@@ -777,7 +772,7 @@ static int64_t DrvFATIndex(const CDrv &dv,int64_t c)
   return -1;
 }
 
-static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel,bool unlock_between)
+static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel)
 {
   constexpr uint64_t drv = 0x767244;
   if (!BlkDevEnsureInitialized(*dv.bd))
@@ -791,23 +786,8 @@ static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel,bool unlock_
   // DrvFATBlkSet keeps the selected copy until the sector changes.
   if (DrvFATBlkCached(dv,index))
     return 0;
-  if (DrvFATPending(dv,fat_sel)) {
-    if (auto error=DrvFATFlush(dv,fat_sel,true,unlock_between))
-      return error;
-    if (unlock_between) {
-      auto *bd=dv.bd;
-      const auto previous=dv.cur_fat_blk_num;
-      DrvUnlockCpp(&dv,false);
-      DrvLockCpp(&dv);
-      if (dv.bd!=bd || !dv.cur_fat_blk || DrvFATIndex(dv,c)!=index ||
-          !DrvFATSector(dv,index,copy,blk)) return drv;
-      if (DrvFATBlkCached(dv,index)) return 0;
-      // A primary-only flush deliberately leaves the dirty bit set.
-      // Keep a new writer's pending sector intact if it changed hands.
-      if ((dv.fat_blk_dirty&1) && (fat_sel!=0 || dv.fat1==dv.fat2 ||
-          dv.cur_fat_blk_num!=previous)) return drv;
-    }
-  }
+  if (auto error=DrvFATFlush(dv,fat_sel,true))
+    return error;
   return DrvFATGuestRead(dv,index,copy,blk);
 }
 
@@ -816,29 +796,42 @@ uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel)
 {
   if (c<0 || !BlkDevChkCpp(dv.bd,false)) return 0x767244;
   CDiskLock lock(dv);
-  return DrvFATSelectHeld(dv,c,fat_sel,false);
+  return DrvFATSelectHeld(dv,c,fat_sel);
 }
 
-extern "C" CDrvFATSelection DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel)
+extern "C" uint64_t DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel,CExeFrame frame)
 {
+  constexpr uint64_t drv=0x767244;
   if (!dv || uint64_t(c)==INVALID_CLUS ||
       (dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA))
-    return {0x767244,0}; // Drv
+    return drv;
   const auto index=DrvFATIndex(*dv,c);
-  // DskDrv.HC compares the number alone. A mounted drive remembers a
-  // failed read so that a second request can retry the transfer.
-  if (!DrvSlot(dv))
-    return {uint64_t(dv->cur_fat_blk_num!=index),index};
-  if (DrvFATBlkCached(*dv,index)) return {};
-  DrvChkCpp(dv,true);
-  BlkDevChkCpp(dv->bd,true);
-  uint64_t blk;
-  if (!DrvFATSector(*dv,index,fat_sel!=0 && fat_sel!=3,blk))
-    return {0x767244,0};
-  const bool unlock=DrvLockCpp(dv);
-  auto error=DrvFATSelectHeld(*dv,c,fat_sel,unlock);
-  if (unlock) DrvUnlockCpp(dv,false);
-  return {error,0};
+  const bool mounted=DrvSlot(dv);
+  // DskDrv.HC compares the number alone. A mounted drive also remembers
+  // a failed read so the next caller can retry that sector.
+  if (mounted?DrvFATBlkCached(*dv,index):dv->cur_fat_blk_num==index) return 0;
+  const uint8_t copy=fat_sel!=0 && fat_sel!=3;
+  uint64_t blk=uint64_t(copy?dv->fat2:dv->fat1)+index;
+  auto *bd=dv->bd;
+  const auto previous=dv->cur_fat_blk_num;
+  if (mounted) {
+    if (!DrvFATSector(*dv,index,copy,blk,true)) return drv;
+    if (!dv->cur_fat_blk) {
+      frame.Invoke(dv,DrvFATBlkAllocHC);
+      if (DrvFATBlkCached(*dv,index)) return 0;
+    }
+  }
+  if (DrvFATPending(*dv,fat_sel)) {
+    frame.Invoke(dv,DrvFATBlkCleanHC,fat_sel);
+    if (mounted) {
+      if (dv->bd!=bd || !dv->cur_fat_blk || DrvFATIndex(*dv,c)!=index ||
+          !DrvFATSector(*dv,index,copy,blk,true)) return drv;
+      if (DrvFATBlkCached(*dv,index)) return 0;
+      if ((dv->fat_blk_dirty&1) && (fat_sel!=0 || dv->fat1==dv->fat2 ||
+          dv->cur_fat_blk_num!=previous)) return drv;
+    }
+  }
+  return DrvFATGuestRead(*dv,index,copy,blk,frame);
 }
 
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except)

@@ -78,6 +78,36 @@ int main(int argc,char **argv)
   Check(!BlkDevRegistered(devices+BLKDEVS_NUM),"past the last slot");
   Check(!BlkDevRegistered(reinterpret_cast<CBlkDev *>(uintptr_t(devices)-sizeof(CBlkDev))),
         "before the first slot");
+  // Each slot must protect its backing drive as soon as the guest
+  // publishes the signature, including a lone image in a high slot.
+  for (size_t i=0;i<BLKDEVS_NUM;i++) {
+    auto &image=devices[i];
+    auto &parent=devices[i?0:1];
+    parent.type=BDT_RAM;
+    parent.RAM_dsk=ram;
+    parent.bd_signature=BD_SIGNATURE_VAL;
+    image.lock_fwding=&parent;
+    image.type=BDT_ISO_FILE_READ;
+    Check(!BlkDevImageBacking(&parent),"unsigned image",i);
+    image.bd_signature=BD_SIGNATURE_VAL;
+    Check(BlkDevImageBacking(&parent),"live image",i);
+    image.type=BDT_ISO_FILE_WRITE;
+    CBlkDev alias=parent;
+    Check(BlkDevImageBacking(&alias),"shared image storage",i);
+    image.lock_fwding=nullptr;
+    Check(!BlkDevImageBacking(&parent),"removed forwarding",i);
+    image.file_dsk=files+i;
+    files[i].dv=drives+i;
+    drives[i].dv_signature=DRV_SIGNATURE_VAL;
+    drives[i].bd=&parent;
+    Check(BlkDevImageBacking(&parent),"open image",i);
+    image.bd_signature=0;
+    Check(!BlkDevImageBacking(&parent),"closed image",i);
+    image={};
+    parent={};
+    files[i]={};
+    drives[i]={};
+  }
   auto &base=devices[0];
   base.RAM_dsk=ram;
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
