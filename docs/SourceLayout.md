@@ -11893,6 +11893,22 @@ code load with `Compiler.BIN`, leaving room for the DVD loader at
 HolyC highlighting stays in the kernel. Build the kernel and compiler
 together.
 
+In `Adam/DolDoc/DocRecalc.HC`, a text entry passes its ending comment,
+quote, brace and parenthesis state to the next entry. The rewrite keeps
+the HolyC hash lookups on every pass, including their `use_cnt` updates.
+For C++ and NASM, `DocSourceHighlight` takes an optional output buffer.
+Layout, cursor searches and rows outside the viewport need only the
+ending state. They skip the color lookup and scan for delimiters. A C++
+apostrophe needs the preceding token to distinguish `1'000` from `u8'x'`.
+The drawing pass reuses a row of `TEXT_COLS` cells plus a terminator and
+allocates a wider buffer for longer entries.
+
+`make test-doc-source-state` links the guest highlighter and compares
+each entry's saved settings with and without a color buffer.
+`DocSourceState.HC` scrolls past comments and quoted text in compressed
+UnholyC++, assembly and both kinds of include file. It checks the cells
+on full and partial refreshes, including a row wider than the screen.
+
 `Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
 editor menu. `Kernel/Job.UCPP` records key-down messages while recording is
 enabled and excludes the macro popup task. The recorder groups printable

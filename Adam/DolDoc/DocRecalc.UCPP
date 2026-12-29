@@ -502,10 +502,12 @@ struct CDocLayoutRun
 // a possible split goes back through the ordinary DocRecalc switch.
 [[gnu::noinline]] static void DocRecalcOrdinary(
     CDoc &doc, CDocSettings &settings, CDocLayoutRun &run, bool same_win,
-    int64_t y_plot_top, int64_t partial_bottom, int64_t right_margin, int64_t cursor_y)
+    int64_t y_plot_top,int64_t partial_bottom,int64_t right_margin,
+    int64_t cursor_y,DocSource source)
 {
   const bool full_refresh = partial_bottom < 0;
   const auto wrap=doc.flags&DOCF_WORD_WRAP;
+  const auto highlight=doc.flags&DOCF_HIGHLIGHT;
   constexpr auto layout=DOCG_BL_IV_UL|DOCEF_WORD_WRAP|DOCEF_HIGHLIGHT;
   auto *entry=run.entry;
   auto *cursor=doc.cur_entry;
@@ -545,12 +547,16 @@ struct CDocLayoutRun
       if (x<doc.min_x)
         doc.min_x=x;
     }
-    entry->de_flags=flags|wrap;
+    entry->de_flags=flags|wrap|highlight;
     entry->type=(entry->type&~0xFF00u)|(uint32_t(color)<<8);
     settings.final_u32_attr=(entry->type&0xFFFFFF00u)|shift;
-    if (type==DOCT_TEXT)
+    if (type==DOCT_TEXT) {
+      if (highlight)
+        doc_imports.DocSourceHighlight(source,settings,entry->tag,len,0,nullptr);
       x+=len;
-    else if (type==DOCT_NEW_LINE) {
+    } else if (type==DOCT_NEW_LINE) {
+      if (highlight && settings.state==DOCSS_CPP_Z_COMMENT)
+        settings.state=DOCSS_NORMAL;
       x=left;
       y++;
       page_line++;
@@ -655,6 +661,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   CDocEntryBase *added_cursor = nullptr;
   int64_t best_col = 0;
   int64_t best_d = INT64_MAX;
+  uint32_t source_colors[TEXT_COLS+1];
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
   uint8_t cur_u8_attr = settings.cur_text_attr;
@@ -701,12 +708,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
                          y_plot_bottom >= y_plot_top;
+  const bool native_source=source!=DocSource::Default && doc_imports.DocSourceHighlight;
   for (; entry != &head;) {
     if ((recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
-        !(doc.flags&(DOCG_BL_IV_UL|DOCF_HIGHLIGHT)) && entry->Type()<=DOCT_DFT_BACKGROUND) {
+        !(doc.flags&DOCG_BL_IV_UL) && (native_source || !(doc.flags&DOCF_HIGHLIGHT)) &&
+        entry->Type()<=DOCT_DFT_BACKGROUND) {
       CDocLayoutRun run{entry,0,x,y,page_line,cur_u8_attr};
       DocRecalcOrdinary(doc,settings,run,same_win,offscreen?y_plot_top:INT64_MAX,
-                        full_refresh?-1:y_plot_bottom,right_margin,cursor_y);
+                        full_refresh?-1:y_plot_bottom,right_margin,cursor_y,source);
       num_entries+=run.entries;
       x=run.x;
       y=run.y;
@@ -848,10 +857,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     uint32_t *hl = nullptr;
     if (type == DOCT_TEXT && len && !border && !scrolling_x &&
         (entry->de_flags & DOCEF_HIGHLIGHT)) {
-      if (source==DocSource::Default || !doc_imports.DocSourceHighlight)
+      if (!native_source)
         hl=DocHighlight(*entry,entry->tag,len,attr);
-      else
-        hl=doc_imports.DocSourceHighlight(source,entry->settings,entry->tag,len,attr);
+      else {
+        if (draw_entry && y_plot_top<=y && y<=y_plot_bottom)
+          hl=len<=TEXT_COLS ? source_colors :
+             reinterpret_cast<uint32_t *>(MAlloc((len+1)*sizeof(uint32_t),CurrentTask()->data_heap));
+        doc_imports.DocSourceHighlight(source,entry->settings,entry->tag,len,attr,hl);
+      }
       settings.state = entry->settings.state;
       settings.comment_depth = entry->settings.comment_depth;
       settings.paren_depth = entry->settings.paren_depth;
@@ -998,7 +1011,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                       static_cast<uint8_t>(attr >> 8),
                       (entry->de_flags & DOCEF_SOLID_BORDER) != 0);
     }
-    if (hl)
+    if (hl && hl!=source_colors)
       Free(hl);
     uint32_t cols = len;
     if (newline) {
