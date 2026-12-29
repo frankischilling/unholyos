@@ -109,3 +109,54 @@ extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv, const char *dirname)
 {
   return Name2DirClusPrint(dv, dirname, true);
 }
+
+extern "C" void DrvChkHC(),PrintErrHC(),RedSeaFileFindHC(),FAT32FileFindHC(),ISO1FileFindHC();
+
+static uint64_t Name2DirClusGuest(CDrv *dv,const char *dirname,bool want_parent,CExeFrame frame)
+{
+  frame.Invoke(dv,DrvChkHC,1);
+  CFileLookup lookup{{dv,frame}};
+  auto clus=FileGuardCall(&lookup,CFileLookup::Release,[&]() -> uint64_t {
+    lookup.io.Lock();
+    uint64_t dir=dv->root_clus,parent=dir;
+    for (auto *p=dirname;p && *p;) {
+      parent=dir;
+      auto *start=p;
+      while (*p && *p!='/') p++;
+      const auto len=size_t(p-start);
+      if (*p) p++;
+      if (!len) continue;
+      void (*find)();
+      switch (dv->fs_type) {
+        case FSt_REDSEA: find=RedSeaFileFindHC; break;
+        case FSt_FAT32: find=FAT32FileFindHC; break;
+        case FSt_ISO9660: find=ISO1FileFindHC; break;
+        default: lookup.io.Fail();
+      }
+      char part[CDIR_FILENAME_LEN];
+      if (len>=sizeof(part) && !lookup.buf) lookup.Alloc(StrLen(start)+1);
+      auto *name=lookup.buf?reinterpret_cast<char *>(lookup.buf):part;
+      MemCpy(name,start,len);
+      name[len]=0;
+      CDirEntry de;
+      if (!frame.Invoke(dv,find,dir,name,&de,FUF_JUST_DIRS)) {
+        frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,dirname);
+        return 0;
+      }
+      dir=de.clus;
+    }
+    return want_parent?parent:dir;
+  });
+  CFileLookup::Release(&lookup);
+  return clus;
+}
+
+extern "C" uint64_t Name2DirClusGuestCpp(CDrv *dv,const char *dirname,CExeFrame frame)
+{
+  return Name2DirClusGuest(dv,dirname,false,frame);
+}
+
+extern "C" uint64_t Name2ParentDirClusGuestCpp(CDrv *dv,const char *dirname,CExeFrame frame)
+{
+  return Name2DirClusGuest(dv,dirname,true,frame);
+}

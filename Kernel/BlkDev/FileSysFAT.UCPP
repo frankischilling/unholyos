@@ -221,11 +221,6 @@ static bool FAT32Writable(CDrv &dv,bool retry=false)
          (!(dv.fat_blk_dirty&1) || (retry && DrvFATRetry(dv)));
 }
 
-static uint64_t FAT32ClusPos(const CDrv &dv,uint32_t c)
-{
-  return (uint64_t(dv.data_area)+uint64_t(c)*dv.spc)*BLK_SIZE;
-}
-
 // Update both FAT copies, retaining the reserved high four bits of each.
 // The caller holds the drive lock. Preserve each mirror's reserved bits and
 // write immediately; the raw-write hook keeps the cached sector coherent.
@@ -482,26 +477,6 @@ uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguo
   return error?error:0x767244;
 }
 
-// Valid only while the caller owns the drive and the FAT is unchanged.
-struct CFAT32CheckedChain
-{
-  uint64_t count=0;
-  bool linear=true;
-};
-
-static bool FAT32ChainSafe(const CDrv &dv,uint64_t c,uint32_t parent,CFAT32CheckedChain &chain)
-{
-  chain={};
-  if (!c || c>=FAT32_EOC) return true;
-  uint32_t tail,dir_tail;
-  uint64_t count;
-  if (!FAT32ChainLength(dv,c,chain.count,&tail,0,false,&chain.linear) ||
-      !FAT32ChainTail(dv,dv.root_clus,dir_tail,count) || !dir_tail || tail==dir_tail)
-    return false;
-  return parent==dv.root_clus ||
-         (FAT32ChainTail(dv,parent,dir_tail,count) && dir_tail && tail!=dir_tail);
-}
-
 static bool FAT32ReleaseChain(CDrv &dv,uint32_t c,const CFAT32CheckedChain &checked)
 {
   if (dv.fat_blk_dirty&1) return false;
@@ -657,24 +632,6 @@ extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
   if (result) RaiseHolyC(result);
 }
 
-// Extend a transfer only over verified, physically consecutive FAT links.
-[[gnu::noinline]] static size_t FAT32ChainRun(const CDrv &dv,uint32_t &last,
-                                             size_t pos,size_t limit)
-{
-  const size_t clus_size=uint64_t(dv.spc)*BLK_SIZE;
-  size_t n=clus_size-pos;
-  if (n>limit) n=limit;
-  while (n<limit && n+clus_size<=128*BLK_SIZE) {
-    uint32_t next;
-    if (!FAT32Next(dv,last,next)) return 0;
-    if (next!=last+1) break;
-    last=next;
-    const size_t more=limit-n;
-    n+=more<clus_size?more:clus_size;
-  }
-  return n;
-}
-
 bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t bytes)
 {
   if (!bytes)
@@ -719,34 +676,6 @@ bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t 
       written=0;
       _YIELD();
     }
-  }
-  return true;
-}
-
-static bool FAT32ReadChain(const CDrv &dv,uint32_t c,uint64_t pos,
-                            uint8_t *buf,size_t bytes)
-{
-  if (!bytes)
-    return true;
-  uint64_t count,clus_size=uint64_t(dv.spc)*BLK_SIZE;
-  if (!FAT32ChainLength(dv,c,count) || pos>count*clus_size ||
-      bytes>count*clus_size-pos)
-    return false;
-  for (uint64_t skip=pos/clus_size;skip;skip--)
-    if (!FAT32Next(dv,c,c))
-      return false;
-  pos%=clus_size;
-  while (bytes) {
-    uint32_t last=c;
-    const size_t n=FAT32ChainRun(dv,last,pos,bytes);
-    if (!n || !DrvReadBytes(dv,buf,FAT32ClusPos(dv,c)+pos,n))
-      return false;
-    bytes-=n;
-    buf+=n;
-    c=last;
-    pos=0;
-    if (bytes && !FAT32Next(dv,c,c))
-      return false;
   }
   return true;
 }
@@ -1081,32 +1010,83 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
   return FAT32ReadChain(dv, entry.clus, pos, buf, bytes);
 }
 
+extern "C" void ClusReadHC(),ClusNumNextHC();
+
+bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags)
+{
+  auto &dv=*io.dv;
+  if (dv.spc<=0 || dv.spc>128) io.Fail();
+  const size_t bytes=BLK_SIZE*dv.spc;
+  Alloc(bytes);
+  auto *entries=reinterpret_cast<const CFAT32DirEntry *>(buf);
+  CFATLongName long_name;
+  int64_t xsum=0;
+  // ClusRead selects the FAT sector after the data transfer. Even a
+  // lookup that ends in the first slot can observe that change.
+  CFAT32ReadLinks links{FAT32_EOC,uint32_t(dir)};
+  for (;;) {
+    io.frame.Invoke(&dv,ClusReadHC,buf,dir,1);
+    for (size_t i=0;i<bytes/sizeof(*entries);i++) {
+      const auto &de=entries[i];
+      if (!*de.name) return false;
+      if (*de.name!=0xE5) {
+        if ((de.attr&0x3F)==0x0F) {
+          CFAT32DirEntryLong ld;
+          MemCpy(&ld,&de,sizeof(ld));
+          DirLongNameFill(long_name,ld,xsum);
+          continue;
+        }
+        if (!(de.attr&8) && FileFindAttr(de.attr,flags)) {
+          const bool use_long=*long_name.name && xsum==FATNameXSumCpp(de.name);
+          char short_name[CDIR_FILENAME_LEN];
+          const char *leaf=use_long?long_name.name:short_name;
+          if ((use_long || FATFromNameCpp(short_name,de.name)) &&
+              !StrCmpCpp(reinterpret_cast<const uint8_t *>(leaf),
+                         reinterpret_cast<const uint8_t *>(name))) {
+            // Only the matching slot needs the DOS timestamp conversion.
+            if (use_long) MemCpy(res.name,leaf,sizeof(res.name));
+            else StrCpyCpp(res.name,leaf);
+            FAT32CDirFillCpp(&res,&de,dv.fat32_local_time_offset);
+            return true;
+          }
+        }
+      }
+      long_name={};
+    }
+    const int64_t link=io.frame.Invoke(&dv,ClusNumNextHC,dir,1);
+    uint32_t next;
+    if (link<=0 || link>=FAT32_EOC || !links.Follow(dir,link,next)) return false;
+    dir=next;
+  }
+}
+
 extern "C" void FAT32FileFindHC();
 
 extern "C" uint64_t FAT32FileFindCpp(CDrv *dv, int64_t dir, const char *name,
-                                     CDirEntry *res, uint64_t flags)
+                                     CDirEntry *res, uint64_t flags,CExeFrame frame)
 {
   return FsRawFileFind(dv,dir,name,res,flags,FSt_FAT32,
-                       CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+                       CDiagnosticCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
-bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller)
+bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller,
+             CExeFrame frame)
 {
   CDirEntry de;
   auto *dv=CurrentTask()->cur_dv;
   if (!dv || dv->fs_type!=FSt_FAT32)
-    CdError(caller,"Not FAT32 Drv\n");
-  else if (FsRawFileFind(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS,FSt_FAT32,
-                         {FAT32FileFindHC,&caller}))
+    CdError(caller,"Not FAT32 Drv\n",nullptr,frame);
+  else if (frame.execute ? frame.Invoke(dv,FAT32FileFindHC,cur_dir_clus,name,&de,FUF_JUST_DIRS) :
+           FsRawFileFind(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS,FSt_FAT32,{FAT32FileFindHC,&caller}))
     return true;
   else
-    CdError(caller,nullptr,name);
+    CdError(caller,nullptr,name,frame);
   return false;
 }
 
-extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus)
+extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus,CExeFrame frame)
 {
-  return FAT32Cd(name,cur_dir_clus,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  return FAT32Cd(name,cur_dir_clus,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),frame);
 }
 
 extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,

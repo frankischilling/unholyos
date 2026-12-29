@@ -5805,9 +5805,8 @@ them by their long slots. Other FAT readers may treat them as duplicates.
 `DskDirB.UCPP` resolves the parent before calling `RedSeaCd` or
 `FAT32Cd`. As in `FileSysRedSea.HC` and `FileSysFAT.HC`, these calls
 look up one directory in the current drive. Only the caller changes
-the path. On failure the filesystem routines pass the names of
-`Cd` and `DirContextNew` to `PrintErr`. A direct HolyC call supplies
-its own stack instead. The optional `FileSysISO.HC::ISO1Cd` path
+the path. A HolyC caller reaches `PrintErr` through the live filesystem,
+`Cd` and `DirContextNew` frames. The optional `FileSysISO.HC::ISO1Cd` path
 prints the name separately, before the error. The reference kernel's
 `MakeBlkDev.HC` omits this filesystem.
 
@@ -5830,9 +5829,8 @@ walks back through the current and previous directory clusters.
 lookup across clusters 2 and 9, file contents, a directory listing and
 the bytes around a deleted alias in a subdirectory.
 
-`FAT32FileFind` and the write path share a directory
-scan. They check the attributes and name before decoding the matching
-entry's cluster and timestamp. The HolyC entries `FAT32FileFind` and
+`FAT32FileFind` and the write path check the attributes and name before
+decoding the matching entry's cluster and timestamp. The HolyC entries `FAT32FileFind` and
 `RedSeaFileFind` accept a drive, directory cluster, leaf name, result
 pointer and flags. Unlike the higher-level `FileFind`, neither allocates
 a full path. Both raise `FUF` before clearing the result if the flag
@@ -8397,13 +8395,29 @@ through the last path component, following `Name2DirClus` and
 probe checks that a second task waits for either root lookup and that a
 lookup preserves locks already held by its caller.
 
+The HolyC entries in `DskFind.UCPP` follow the calls in Terry A. Davis's
+`Kernel/BlkDev/DskFind.HC::FileFind`. A parent search visits each
+directory through `Cd("..")` and repeats `Name2DirClus`. On RedSea,
+`RedSeaFileFind` reads the size from the first sector and issues a second
+`BlkRead` for the full directory, including that sector. On FAT32,
+`FAT32FileFind` calls `ClusRead` for each cluster and carries unfinished
+long names across the boundary. A matching entry retains all 32 bits
+of the cluster number.
+
+[DirectoryLookup.HC](../Linux/Fixtures/DirectoryLookup.HC) checks 44
+calls per filesystem, including the return values, task switches,
+lock ownership and saved stack frames on errors. It also checks
+second-cluster searches and retries after a failed read. Run
+`make test-storage-services` or the paired VMware document test.
+
 `Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
 `DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
 selects the current mapping with `Drv` and visits the saved path with
 `Cd`. If a directory disappeared, the task keeps the deepest surviving
 parent and reports the missing component. A null saved path skips the
-drive change. During device initialization the task goes straight to
-the root of the saved drive.
+drive change. If restoration throws, the caller still owns the
+context and can release it with `DirContextDel(dirc,FALSE)`. During
+device initialization the task goes straight to the root of the saved drive.
 
 `DirContextNew` reserves the original input length plus two bytes for
 the writable mask, even when the caller requests an empty mask. Only

@@ -18,6 +18,7 @@ FatDriveCalls
 InitCalls
 DriveDelete
 DriveCommands
+DirectoryLookup
 PrivateImages
 ISOCommands
 ISOLayout

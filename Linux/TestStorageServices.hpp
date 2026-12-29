@@ -69,6 +69,12 @@ constexpr auto drive_command_exceptions=[] {
   for (unsigned i=14;i<=20;i++) errors[i]="BlkDev";
   return errors;
 }();
+constexpr auto directory_lookup_exceptions=[] {
+  std::array<std::string_view,52> errors;
+  errors.fill("Drv");
+  errors[16]=errors[42]="FUF";
+  return errors;
+}();
 constexpr std::string_view private_image_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv",
     "BlkDev","BlkDev","Drv","BlkDev","BlkDev","Drv","Drv","File"};
@@ -139,6 +145,9 @@ constexpr CTextProbe storage_services_probes[]{
      "Drive delete 3FFFF 3FFFF 3FFFF 3FFFF DONE\n", drive_delete_exceptions, true},
     {"drive-commands", "/DriveCommands.HC", "", "Drive commands ", "DONE",
      "Drive commands 3FFFFFFFFFFF FF FFFFFFFF F DONE\n", drive_command_exceptions, true},
+    {"directory-lookup", "/DirectoryLookup.HC", "", "Directory lookup ", "DONE",
+     "Directory lookup FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF\n"
+     "Lookup calls FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE\n", directory_lookup_exceptions, true},
     {"private-images", "/PrivateImages.HC", "", "Private images ", "DONE",
      "Private images FFFFFFFFF FFFFFFFFF 2FF DONE\n", private_image_exceptions, true},
     {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
