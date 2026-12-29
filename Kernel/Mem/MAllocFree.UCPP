@@ -14,7 +14,6 @@ static_assert(offsetof(CHeapCtrl,locked_flags)==0x10 &&
 static_assert(MEM_PAG_BITS==9 && SEMA_HEAPLOG_ACTIVE==6 &&
               EXT_HEAPLOG_MALLOC==2 && EXT_HEAPLOG_FREE==3);
 
-extern "C" void HeapLogCall(uintptr_t entry,uintptr_t addr,const uintptr_t *frame);
 extern "C" [[noreturn]] void SysHlt();
 
 [[gnu::always_inline]] static inline bool HeapLogActive()
@@ -23,16 +22,13 @@ extern "C" [[noreturn]] void SysHlt();
       (__atomic_load_n(&sys_semas[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1);
 }
 
-static void HeapLogNotify(unsigned slot,void *addr,const uintptr_t *frame)
+static void HeapLogNotify(unsigned slot,void *addr)
 {
   const auto entry=ext?__atomic_load_n(&ext[slot],__ATOMIC_RELAXED):nullptr;
   if (entry) {
     const auto fn=reinterpret_cast<uintptr_t>(entry);
     const auto arg=reinterpret_cast<uintptr_t>(addr);
-    if (frame)
-      HeapLogCall(fn,arg,frame);
-    else
-      CallHolyC1(fn,arg);
+    CallHolyC1(fn,arg);
   }
 }
 
@@ -104,8 +100,10 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
                                       unused->size);
 }
 
-static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,
-                          const uintptr_t *frame=nullptr,bool dedicated_page=false)
+static constexpr size_t MAX_ALLOC_SIZE=
+    SIZE_MAX-sizeof(CMemUsed)-sizeof(CMemBlk)-MEM_PAG_SIZE-7;
+
+static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool dedicated_page=false)
 {
   if (!hc)
     return nullptr;
@@ -113,7 +111,7 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,
     SysBadMAllocCpp(hc);
     SysHlt();
   }
-  if (size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
+  if (size>MAX_ALLOC_SIZE)
     return nullptr;
   size=MAllocUsedSize(size);
 
@@ -139,7 +137,7 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,
 
   auto *res=reinterpret_cast<uint8_t *>(used + 1);
   if (__builtin_expect(HeapLogActive(),false))
-    HeapLogNotify(EXT_HEAPLOG_MALLOC,res,frame);
+    HeapLogNotify(EXT_HEAPLOG_MALLOC,res);
   if (sys_heap_init_flag&1)
     MemSet(res,sys_heap_init_val,size-sizeof(CMemUsed));
   return res;
@@ -155,20 +153,15 @@ uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc)
 {
   if (size > MEM_HEAP_HASH_SIZE-sizeof(CMemUsed)-8)
     return nullptr;
-  return MAllocSize(size,hc,nullptr,true);
-}
-
-static uint8_t *CAllocWithFrame(size_t size,CHeapCtrl *hc,const uintptr_t *frame)
-{
-  auto *ptr=MAllocSize(size,hc,frame);
-  if (ptr)
-    MemSet(ptr, 0, size);
-  return ptr;
+  return MAllocSize(size,hc,true);
 }
 
 uint8_t *CAlloc(size_t size,CHeapCtrl *hc)
 {
-  return CAllocWithFrame(size,hc,nullptr);
+  auto *ptr=MAllocSize(size,hc);
+  if (ptr)
+    MemSet(ptr,0,size);
+  return ptr;
 }
 
 static uint8_t *AllocOrThrow(uint8_t *ptr)
@@ -178,16 +171,8 @@ static uint8_t *AllocOrThrow(uint8_t *ptr)
   return ptr;
 }
 
-// The HolyC wrappers supply a caller frame and inherit _MALLOC's exception.
-// Native callers check for NULL. MAllocSize releases the lock before either path.
-static uint8_t *MAllocWithFrame(size_t size,CHeapCtrl *hc,const uintptr_t *frame)
-{
-  auto *ptr=MAllocSize(size,hc,frame);
-  return frame?AllocOrThrow(ptr):ptr;
-}
-
-static uint8_t *MAllocAlignedWithFrame(size_t size,size_t alignment,CHeapCtrl *hc,
-                                      int64_t misalignment,const uintptr_t *frame)
+static uint8_t *MAllocAlignedWithFrame(size_t size,size_t alignment,void *mem_task,
+                                      int64_t misalignment,CHeapCall frame)
 {
   if (!alignment || (alignment & (alignment - 1)))
     return nullptr;
@@ -196,7 +181,10 @@ static uint8_t *MAllocAlignedWithFrame(size_t size,size_t alignment,CHeapCtrl *h
   if (reserve < sizeof(int64_t) || reserve > INT64_MAX || size > SIZE_MAX - reserve)
     return nullptr;
   const size_t extra = reserve;
-  auto *ptr=MAllocWithFrame(size+extra,hc,frame);
+  if (frame.execute && size+extra>MAX_ALLOC_SIZE)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  auto *ptr=frame.execute?frame.Invoke(size+extra,mem_task):
+                          MAlloc(size+extra,static_cast<CHeapCtrl *>(mem_task));
   if (!ptr)
     return nullptr;
   uintptr_t base = reinterpret_cast<uintptr_t>(ptr);
@@ -212,7 +200,7 @@ static uint8_t *MAllocAlignedWithFrame(size_t size,size_t alignment,CHeapCtrl *h
 
 uint8_t *MAllocAligned(size_t size,size_t alignment,CHeapCtrl *hc,int64_t misalignment)
 {
-  return MAllocAlignedWithFrame(size,alignment,hc,misalignment,nullptr);
+  return MAllocAlignedWithFrame(size,alignment,hc,misalignment,{});
 }
 
 static CMemUsed *MemUsed(const void *ptr)
@@ -291,7 +279,7 @@ static void FreeSize(void *ptr,bool dedicated_page)
 {
   if (__builtin_expect(HeapLogActive(),false)) {
     auto *used=MemUsed(ptr);
-    HeapLogNotify(EXT_HEAPLOG_FREE,used?used+1:nullptr,nullptr);
+    HeapLogNotify(EXT_HEAPLOG_FREE,used?used+1:nullptr);
   }
   auto *used = MemUsed(ptr);
   if (!used)
@@ -342,32 +330,35 @@ extern "C" uint8_t *ACAllocCpp(size_t size)
   return CAllocCpp(size, adam_task);
 }
 
-extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task,const uintptr_t *frame)
+extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task)
 {
-  return AllocOrThrow(MAllocSize(size,MemTaskHeap(mem_task),frame));
+  return AllocOrThrow(MAlloc(size,MemTaskHeap(mem_task)));
 }
 
-extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,const uintptr_t *frame)
+extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,CHeapCall frame)
 {
-  // AMAlloc calls _MALLOC. Its ADD wraps for -23 through -1.
-  if (size>SIZE_MAX-sizeof(CMemUsed)-7)
-    size=0;
-  return MAllocOrThrowCpp(size,adam_task,frame);
+  return frame.Invoke(size,adam_task);
 }
 
-extern "C" uint8_t *CAllocOrThrowCpp(size_t size,void *mem_task,const uintptr_t *frame)
+extern "C" uint8_t *CAllocOrThrowCpp(size_t size,void *mem_task,CHeapCall frame)
 {
-  return AllocOrThrow(CAllocWithFrame(size,MemTaskHeap(mem_task),frame));
+  if (!frame.execute)
+    return AllocOrThrow(CAlloc(size,MemTaskHeap(mem_task)));
+  if (size>MAX_ALLOC_SIZE)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  auto *ptr=frame.Invoke(size,mem_task);
+  MemSet(ptr,0,size);
+  return ptr;
 }
 
-extern "C" uint8_t *ACAllocOrThrowFromHolyC(size_t size,const uintptr_t *frame)
+extern "C" uint8_t *ACAllocOrThrowFromHolyC(size_t size,CHeapCall frame)
 {
-  return CAllocOrThrowCpp(size,adam_task,frame);
+  return frame.Invoke(size,adam_task);
 }
 
 extern "C" uint8_t *ACAllocOrThrowCpp(size_t size)
 {
-  return ACAllocOrThrowFromHolyC(size,nullptr);
+  return CAllocOrThrowCpp(size,adam_task);
 }
 
 extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr)
@@ -376,65 +367,63 @@ extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr)
   return used ? used->hc : nullptr;
 }
 
-extern "C" uint8_t *MAllocIdentFromHolyC(const void *src,void *mem_task,
-                                        const uintptr_t *frame)
+extern "C" uint8_t *MAllocIdentFromHolyC(const void *src,void *mem_task,CHeapCall frame)
 {
-  if (!src)
-    return nullptr;
-  size_t size = MSize(src);
-  auto *ptr=MAllocWithFrame(size,MemTaskHeap(mem_task),frame);
+  if (!src) return nullptr;
+  auto size=MSize(src);
+  auto *ptr=frame.execute?frame.Invoke(size,mem_task):MAlloc(size,MemTaskHeap(mem_task));
   if (ptr)
-    MemCpy(ptr, src, size);
+    MemCpy(ptr,src,size);
   return ptr;
 }
 
 extern "C" uint8_t *MAllocIdentCpp(const void *src,void *mem_task)
 {
-  return MAllocIdentFromHolyC(src,mem_task,nullptr);
+  return MAllocIdentFromHolyC(src,mem_task,{});
 }
 
-extern "C" uint8_t *AMAllocIdentCpp(const void *src,const uintptr_t *frame)
+extern "C" uint8_t *AMAllocIdentCpp(const void *src,CHeapCall frame)
 {
-  return MAllocIdentFromHolyC(src,adam_task,frame);
+  return frame.Invoke(uintptr_t(src),adam_task);
 }
 
 extern "C" uint8_t *MAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
-                                      int64_t misalignment,const uintptr_t *frame)
+                                      int64_t misalignment,CHeapCall frame)
 {
-  return MAllocAlignedWithFrame(size,alignment,MemTaskHeap(mem_task),misalignment,frame);
+  return MAllocAlignedWithFrame(size,alignment,mem_task,misalignment,frame);
 }
 
 extern "C" uint8_t *CAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
-                                      int64_t misalignment,const uintptr_t *frame)
+                                      int64_t misalignment,CHeapCall frame)
 {
-  auto *ptr=MAllocAlignedCpp(size,alignment,mem_task,misalignment,frame);
+  auto *ptr=MAllocAlignedWithFrame(size,alignment,mem_task,misalignment,frame);
   if (ptr)
-    MemSet(ptr, 0, size);
+    MemSet(ptr,0,size);
   return ptr;
-}
-
-static char *StrNewWithFrame(const char *src,CHeapCtrl *hc,const uintptr_t *frame)
-{
-  if (!src)
-    src = "";
-  size_t size = StrLen(src) + 1;
-  auto *ptr=MAllocWithFrame(size,hc,frame);
-  if (ptr)
-    MemCpy(ptr, src, size);
-  return reinterpret_cast<char *>(ptr);
 }
 
 char *StrNew(const char *src,CHeapCtrl *hc)
 {
-  return StrNewWithFrame(src,hc,nullptr);
+  if (!src) src="";
+  auto size=StrLen(src)+1;
+  auto *ptr=MAlloc(size,hc);
+  if (ptr)
+    MemCpy(ptr,src,size);
+  return reinterpret_cast<char *>(ptr);
 }
 
-extern "C" char *StrNewCpp(const char *src,void *mem_task,const uintptr_t *frame)
+extern "C" char *StrNewCpp(const char *src,void *mem_task,CHeapCall frame)
 {
-  return StrNewWithFrame(src,MemTaskHeap(mem_task),frame);
+  auto size=src?StrLen(src)+1:1;
+  auto *ptr=frame.Invoke(size,mem_task);
+  if (src)
+    MemCpy(ptr,src,size);
+  else
+    *ptr=0;
+  return reinterpret_cast<char *>(ptr);
 }
 
-extern "C" char *AStrNewCpp(const char *src,const uintptr_t *frame)
+extern "C" char *AStrNewCpp(const char *src,CHeapCall frame)
 {
-  return StrNewWithFrame(src,adam_task->data_heap,frame);
+  return reinterpret_cast<char *>(frame.Invoke(uintptr_t(src),adam_task));
 }

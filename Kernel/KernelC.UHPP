@@ -89,10 +89,24 @@ extern "C" uint64_t WildMatchCpp(const char *test_str,const char *wild_str);
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
                              const uint64_t *argv);
 
-extern "C" char *AStrNewCpp(const char *src,const uintptr_t *frame);
+// Each convenience routine in MAllocFree.HC calls one allocator with
+// exactly two arguments. Keep the request and its heap in registers
+// until its own assembly entry pushes them for the HolyC call.
+struct CHeapCall
+{
+  const uintptr_t *rbp;
+  uint8_t *(*execute)(uintptr_t,void *,const uintptr_t *);
+
+  uint8_t *Invoke(uintptr_t request,void *mem_task) const
+  {
+    return execute(request,mem_task,rbp);
+  }
+};
+
+extern "C" char *AStrNewCpp(const char *src,CHeapCall frame);
 
 char *StrNew(const char *src, CHeapCtrl *hc);
-extern "C" char *StrNewCpp(const char *src,void *mem_task,const uintptr_t *frame);
+extern "C" char *StrNewCpp(const char *src,void *mem_task,CHeapCall frame);
 
 extern "C" void GetOutOfDollarCpp();
 extern "C" uint64_t IsSilentCpp();
@@ -655,8 +669,8 @@ extern "C" int64_t SeedCpp(int64_t seed, CTask *task);
 
 extern "C" uint8_t *ACAllocCpp(size_t size);
 extern "C" uint8_t *ACAllocOrThrowCpp(size_t size);
-extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,const uintptr_t *frame);
-extern "C" uint8_t *AMAllocIdentCpp(const void *src,const uintptr_t *frame);
+extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,CHeapCall frame);
+extern "C" uint8_t *AMAllocIdentCpp(const void *src,CHeapCall frame);
 
 extern "C" void BlkPoolAddCpp(CBlkPool *bp,CMemBlk *m,int64_t pags);
 extern "C" void BlkPoolInitCpp(CBlkPool *bp,int64_t pags);
@@ -665,19 +679,18 @@ extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp);
 
 extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task);
 extern "C" uint8_t *CAllocOrThrowCpp(size_t size,void *mem_task=nullptr,
-                                     const uintptr_t *frame=nullptr);
+                                     CHeapCall frame={});
 uint8_t *CAlloc(size_t size, CHeapCtrl *hc);
 extern "C" uint8_t *CAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
-                                      int64_t misalignment,const uintptr_t *frame);
+                                      int64_t misalignment,CHeapCall frame);
 void Free(void *ptr);
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task);
-extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task=nullptr,
-                                     const uintptr_t *frame=nullptr);
+extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task=nullptr);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
 uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
                        int64_t misalignment = 0);
 extern "C" uint8_t *MAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
-                                      int64_t misalignment,const uintptr_t *frame);
+                                      int64_t misalignment,CHeapCall frame);
 extern "C" uint8_t *MAllocIdentCpp(const void *src, void *mem_task);
 extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr);
 size_t MSize(const void *ptr);

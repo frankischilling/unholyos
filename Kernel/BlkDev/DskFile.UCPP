@@ -479,7 +479,7 @@ static bool CacheResidentFile(const char *name,const uint8_t *data,
   // FileRead terminates the caller's copy. Adam keeps the entire heap
   // allocation, including bytes beyond the length in user_data1.
   if (size && !data) return false;
-  auto *copy=AMAllocIdentCpp(data,nullptr);
+  auto *copy=MAllocIdentCpp(data,adam_task);
   if (!copy && data)
     return false;
   if (entry) {
