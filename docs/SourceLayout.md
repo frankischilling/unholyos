@@ -3183,12 +3183,23 @@ Offscreen axis lines retain their span fast paths. Window lines test
 coverage at each point as in `GrPrimatives.HC::GrLinePlot0`, setting
 `db_z` to zero only when a point is visible.
 The Adam adapter in `GrPrimatives.asm` shares `GrLineHC` with kernel
-callers. Brushes and nonunit steps use `GrLinePlot`. Clipped unit steps
-without a brush follow `GrLinePlot0`. The direct walk shares the color
-and collision rules in `GrPlot0`. It draws a random value only at a
-visible point and preserves the order of the endpoints. Both paths
-restore the caller's depth buffer. An explicit null context keeps the
-compiled HolyC entry.
+callers. Clipped unit steps without a brush follow `GrLinePlot0`.
+Stepped lines follow `GrLinePlot`, which assigns `db_z` before clipping.
+Both paths restore the caller's depth buffer. An explicit null context
+keeps the compiled HolyC entry.
+
+`GrLineInit` in `GrMath.UCPP` sets up the same signed 32.32 increments
+for `Line`, `GrLine` and stepped `GrLine3`. When the major coordinate
+changes on each step, the native loop can plot the sample directly.
+Brushes, thick 3D pens, negative steps and starts, and strides that can
+repeat a sample keep the callback. The shared `GrPlot0` code records
+extents and distance before the draw and depth checks. Only a sample
+that passes those checks can consume a random value.
+
+[LineStates.HC](../Linux/Fixtures/LineStates.HC) compares 7,680 line
+draws against the original guest. It includes zero and negative steps,
+steps of 2^32 and 2^32+1, a dominant Z axis, and points outside the
+window. Run `make test-doc-callbacks` or `make run-vmware-doc`.
 
 When the guest edits `GrMath.HC` or `GrBitMap.HC`, `MakeGr.UCPP` leaves
 the compiled `GrPrimatives.HC` entries in place. The Adam startup test

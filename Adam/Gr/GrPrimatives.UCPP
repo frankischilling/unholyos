@@ -486,18 +486,12 @@ extern "C" {
 uintptr_t gr_line_source;
 }
 
-template<bool solid>
+template<bool solid,bool track=false>
 static void GrLineWalk(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
                        uint8_t color=0,bool xor_color=false)
 {
-  int64_t dx = x2 - x1, dy = y2 - y1;
-  const auto adx = AbsI64(dx), ady = AbsI64(dy);
-  const auto d = static_cast<int64_t>(adx >= ady ? adx : ady);
-  if (d) {
-    dx = adx >= ady ? (dx < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dx) / d;
-    dy = ady > adx ? (dy < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dy) / d;
-  }
-  uint64_t fx = GrFixed32(x1), fy = GrFixed32(y1);
+  const auto line=GrLineInit(x1,y1,0,x2,y2,0,1,0);
+  uint64_t fx=line.x,fy=line.y;
   int64_t x = x1, y = y1;
   // The major coordinate advances by one, so no sample is duplicated.
   for (int64_t i = 0;; i++) {
@@ -510,18 +504,20 @@ static void GrLineWalk(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
           dst^=color;
         else
           dst=color;
-      } else
+      } else if constexpr (track)
+        GrPlotSample<false>(dc,x,y);
+      else
         GrPlotInk(*dc,x,y,offset,dc->color,dc->bkcolor.c0.color);
     }
     if (x == x2 && y == y2)
       break;
     // Line also plots the exact endpoint if division truncated the walk.
-    if (i == d) {
+    if (i==line.d) {
       x = x2;
       y = y2;
     } else {
-      fx += dx;
-      fy += dy;
+      fx+=line.dx;
+      fy+=line.dy;
       x = static_cast<int32_t>(fx >> 32);
       y = static_cast<int32_t>(fy >> 32);
     }
@@ -533,8 +529,10 @@ static bool GrLineClipped(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2)
   if (!DCClipLine(dc,&x1,&y1,&x2,&y2))
     return false;
   if (!dc->body || dc->width_internal<dc->width ||
-      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)))
-    return Line(dc,x1,y1,0,x2,y2,0,GrLinePlot0,1,0);
+      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW))) {
+    GrLineWalk<false,true>(dc,x1,y1,x2,y2);
+    return true;
+  }
   const auto color=dc->color;
   const bool xor_color=color.c0.rop==ROPB_XOR;
   if ((color.c0.rop!=ROPB_EQU && color.c0.rop!=ROPB_MONO && !xor_color) ||
@@ -580,6 +578,49 @@ static bool GrLineClipped(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2)
   return true;
 }
 
+// GrLinePlot and GrPlot3 set db_z before clipping each sample. Keep the
+// same order for stepped lines, even when the last sample is offscreen.
+template<bool depth>
+static bool GrLineStepped(CDC *dc,CD3I64 a,CD3I64 b,int64_t step,int64_t start)
+{
+  auto line=GrLineInit(a.x,a.y,a.z,b.x,b.y,b.z,step,start);
+  auto plot=[&](int64_t x,int64_t y,int64_t z) {
+    const auto color=dc->color;
+    dc->db_z=z;
+    if (GrClipPoint(dc,x,y))
+      GrPlotSample<depth>(dc,x,y);
+    if constexpr (depth)
+      dc->color=color;
+  };
+  // A nonzero low word on the major axis ensures successive points
+  // differ. A zero step leaves the original unit increments in place.
+  if (start<=line.d) {
+    for (;;) {
+      const int64_t x=int32_t(line.x>>32),y=int32_t(line.y>>32);
+      const int64_t z=depth ? int32_t(line.z>>32) : 0;
+      plot(x,y,z);
+      if (start==line.d) {
+        if (x==b.x && y==b.y && z==b.z)
+          return true;
+        break;
+      }
+      start++;
+      line.x+=line.dx;
+      line.y+=line.dy;
+      if constexpr (depth)
+        line.z+=line.dz;
+    }
+  }
+  if (step==1)
+    plot(b.x,b.y,b.z);
+  return true;
+}
+
+static bool GrLineDistinct(int64_t step,int64_t start)
+{
+  return start>=0 && step>=0 && (!step || uint32_t(step));
+}
+
 extern "C" uint64_t GrLineCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
                               int64_t y2, int64_t step, int64_t start)
 {
@@ -590,6 +631,8 @@ extern "C" uint64_t GrLineCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
   bool res;
   if (step == 1 && !start && !dc->brush)
     res=GrLineClipped(dc,x1,y1,x2,y2);
+  else if (!dc->brush && GrLineDistinct(step,start))
+    res=GrLineStepped<false>(dc,{x1,y1,0},{x2,y2,0},step,start);
   else
     res = Line(dc, x1, y1, 0, x2, y2, 0, GrLinePlot, step, start);
   dc->depth_buf = db;
@@ -765,6 +808,8 @@ extern "C" int64_t GrLineFat3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 static bool GrLine3Pass(CDC *dc, CD3I64 p1, CD3I64 p2, int64_t step,
                         int64_t start)
 {
+  if (step!=1 && !dc->brush && dc->thick<2 && GrLineDistinct(step,start))
+    return GrLineStepped<true>(dc,p1,p2,step,start);
   if (step != 1 || dc->brush)
     return Line(dc, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, GrPlot3Cpp, step,
                 start);

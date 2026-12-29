@@ -75,6 +75,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Window spans FFFFF FFFFF FFFFF FFFFF 3FF DONE\n", {}, true},
     {"blot-packed", "/BlotPacked.HC", "", "Packed bitmaps ", "DONE",
      "Packed bitmaps FFFF 1F DONE\n", {}, true},
+    {"line-state", "/LineStates.HC", "", "Line state ", "DONE",
+     "Line state FFFFFFFFFFFFFFF DONE\n", {}, true},
     {"doc-file-errors", "/DocFileErrors.HC", "", "Doc file errors ", "DONE",
      "Doc file errors 1FF 7F F FFFF DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",
