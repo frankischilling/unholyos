@@ -40,11 +40,23 @@ I64 BlotPacked()
     0x7F625B72BD3A56D8,0xC00472B48825000};
   I64 mask=0;
   CDC *dc=DCNew(31,9),*img=DCNew(26,6);
-  U8 *out=dc->body,*in=img->body,*buf=MAlloc(1024);
+  // Keep repeated writes off heap pages that can also hold executable code.
+  U8 *out=dc->body,*in=img->body,buf[1024];
+  U8 pattern[1280],*row;
+  I64 checks[256],step=1,slot;
   CTask *task=CAlloc(sizeof(CTask)),*old=dc->win_task;
   I64 i,j,k,a,b,x,y,m,r,h,s,d,g,flags,lo,hi;
   U16 saved[8];
   I64 seed=Fs->rand_seed,f=Fs->task_flags,random;
+  // The input repeats every 256 bytes. Reuse the starting bytes and
+  // the hash of an untouched half without skipping any drawing calls.
+  for (i=0;i<1280;i++) pattern[i]=i*43;
+  for (i=0;i<512;i++) step*=31;
+  for (i=0;i<256;i++) {
+    h=0;
+    for (j=0;j<512;j++) h=h*31+pattern[i+j];
+    checks[i]=h;
+  }
   dc->bkcolor=BLUE;
   task->pix_right=30;
   task->pix_bottom=8;
@@ -57,7 +69,10 @@ I64 BlotPacked()
     for (a=0;a<8;a++)
       for (b=0;b<8;b++)
         for (k=0;k<8;k++) {
-          for (i=0;i<1024;i++) buf[i]=i*43+a*17+b*7+k;
+          // 43*131 is 1 modulo 256.
+          slot=((a*17+b*7+k)*131)&255;
+          row=pattern+slot;
+          MemCpy(buf,row,1024);
           dc->body=buf+64+a;
           img->body=buf+512+b;
           if (m==1) img->body=buf+56+b;
@@ -124,10 +139,14 @@ I64 BlotPacked()
                  dc->min_y*17+dc->max_y;
           g=g*31+r*65536+dc->color+dc->collision_cnt;
           if (m>=5) random=random*31+Fs->rand_seed;
-          for (i=0;i<512;i++) {
-            h=h*31+buf[i];
-            d=d*31+buf[i+512];
-          }
+          if (MemCmp(buf,row,512))
+            for (i=0;i<512;i++) h=h*31+buf[i];
+          else
+            h=h*step+checks[slot];
+          if (MemCmp(buf+512,row+512,512))
+            for (i=512;i<1024;i++) d=d*31+buf[i];
+          else
+            d=d*step+checks[slot];
         }
     i=5*m;
     if (h==want[i] && d==want[i+1] && s==want[i+2] &&
@@ -143,7 +162,6 @@ I64 BlotPacked()
   dc->flags=0;
   DCDel(dc);
   DCDel(img);
-  Free(buf);
   Free(task);
   return mask;
 }
@@ -161,6 +179,8 @@ I64 DiffPacked()
   I64 mask=0;
   CDC *base,*update=DCNew(13,5),*diff;
   I64 i,m,k,n,x,y,t,h,s;
+  U8 pixels[256];
+  for (i=0;i<sizeof(pixels);i++) pixels[i]=i*17+i/11;
   for (m=0;m<5;m++) {
     switch (m) {
       case 0: base=DCNew(12,5); break;
@@ -172,10 +192,8 @@ I64 DiffPacked()
     t=h=s=0;
     for (k=0;k<161;k++) {
       n=base->width_internal*base->height;
-      for (i=0;i<n;i++)
-        base->body[i]=(i*17+i/11)&255;
-      for (i=0;i<80;i++)
-        update->body[i]=(i*17+i/11)&255;
+      MemCpy(base->body,pixels,n);
+      MemCpy(update->body,pixels,80);
       if (k>=81)
         base->body[(k-81)%n]^=RED;
       else if (k)

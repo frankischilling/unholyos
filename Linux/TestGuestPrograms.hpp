@@ -1622,7 +1622,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
           },
           missing.c_str(),
           god_bible || god_doodle || help_idx ? 3000 : attempts);
-      if (map_project)
+      if (map_project || probe_name=="blot-packed" || probe_name=="line-state")
         std::cout<<probe.name<<" completed after "<<polls<<" polls\n";
       const auto screen = visible(cells);
       std::ofstream screen_file(

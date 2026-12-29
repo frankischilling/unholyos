@@ -115,7 +115,10 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   test.vm.ResetDeadline(600s);
   if (split) {
     if (games && !mode.starts_with("--ostest-games-fresh")) {
-      test.cmd(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
+      // Verify the saved-game setup before the suite starts posting keys.
+      test.enter_setup(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
+      test.cmd(R"("TS saved %d DONE\n",RegCnt("TempleOS/XCaliber")>2;)");
+      test.wait_text("TS saved 1 DONE");
     }
     const auto first=std::to_string(mp?25:apps?13:18);
     test.cmd("ts_t0=tS;ts_i="+first+R"(;"TS ready %d\n",ts_i;)");
