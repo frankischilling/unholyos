@@ -179,7 +179,7 @@ Bool NativeTextLinks()
 
 // The kernel exports these labels without a function declaration in
 // KernelB.HH or KernelC.HH. The name, entry and body have different rows.
-I64 NativeKernelRows(U8 *name,U8 *base)
+I64 NativeKernelRows(U8 *name,U8 *base,Bool command=FALSE)
 {
   CHashTable *table=adam_task->hash_table;
   CHashExport *e=HashSingleTableFind(name,table,HTT_EXPORT_SYS_SYM);
@@ -193,9 +193,17 @@ I64 NativeKernelRows(U8 *name,U8 *base)
   Free(link);Free(path);Free(s);
   pc=e->val;
   link=MStrPrint("AD:0x%X",pc);
-  s=MStrPrint("HOLYC_CPP %sHC,",name);
-  if (NativeLinkRow(link,":/Kernel/KUtils.asm",s)) ok|=2;
-  Free(link);Free(s);
+  if (command) {
+    path=MStrPrint(":/Kernel/%s.asm",base);
+    s=MStrPrint("HOLYC_COMMAND %sHC,",name);
+    // The one-argument command passes RBP and its execute entry first.
+    pc+=10;
+  } else {
+    path=StrNew(":/Kernel/KUtils.asm");
+    s=MStrPrint("HOLYC_CPP %sHC,",name);
+  }
+  if (NativeLinkRow(link,path,s)) ok|=2;
+  Free(link);Free(path);Free(s);
   link=MStrPrint("MN:%sCpp",name);
   path=MStrPrint(":/Kernel/%s.UCPP",base);
   s=MStrPrint("%sCpp(",name);
@@ -246,7 +254,7 @@ U0 DocNativeLinks()
   if (NativeKernelRows("DirEntryCompareName","BlkDev/DskDirA")==15) bits|=16;
   if (NativeKernelRows("DirFilesFlatten","BlkDev/DskDirA")==15) bits|=32;
   if (NativeKernelRows("DirFilesSort","BlkDev/DskDirA")==15) bits|=64;
-  if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea")==15) bits|=128;
+  if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea",TRUE)==15) bits|=128;
   "Kernel label rows %X DONE\n",bits;
   bits=0;
   if (NativeTrainingRow("KeyMapFamily")) bits|=1;
