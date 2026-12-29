@@ -100,4 +100,5 @@ SortEntryProbe
 SegEntryProbe
 SegFields
 SegPrintProbe
+ScanCallers
 GrCompositeProbe

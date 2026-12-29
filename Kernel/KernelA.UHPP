@@ -1002,7 +1002,9 @@ struct CHashDefineStr
 };
 
 static_assert(sizeof(CHashDefineStr) == 88 &&
-              offsetof(CHashDefineStr, data) == 64);
+              offsetof(CHashDefineStr, data) == 64 &&
+              offsetof(CHashDefineStr, sub_idx) == 72 &&
+              offsetof(CHashDefineStr, cnt) == 80 && HTT_DEFINE_STR == 4);
 
 struct CHashImport
 {

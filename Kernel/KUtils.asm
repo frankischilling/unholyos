@@ -364,6 +364,7 @@ EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,A
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollar,AreYouSureCpp
 EXTERN StrPrintJoinGuest,MStrPrintBuf,PutSHC,PrintErrBuf,PrintWarnBuf
+EXTERN DefineHC,DefineSubHC
 EXTERN _MALLOC,_FREE
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp
@@ -863,7 +864,7 @@ HOLYC_CPP DirContextDelHC,DirContextDelCpp,2
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
 HOLYC_CPP Str2DateHC,Str2DateCpp,1
 HOLYC_CPP Str2F64HC,Str2F64Cpp,2
-HOLYC_PRINT StrScanHC,StrScanCpp,2
+HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME
 HOLYC_CPP HelpHC,HelpCpp,0
 HOLYC_CPP DocTopHC,DocTopCpp,1
 HOLYC_CPP DocMaxHC,DocMaxCpp,1
@@ -1199,6 +1200,24 @@ StrPrintJoinHC:
 	MOV	RCX,[RBP+40]
 	CALL	StrPrintJoinGuest
 	JMP	HC_RETURN_4
+
+; %S and %Z call the named lookup with StrPrintJoin's HolyC frame.
+GLOBAL StrPrintJoinHC.definition
+.definition:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	RSI
+	TEST	CL,CL
+	JNZ	.sub
+	CALL	DefineHC
+	POP	RBP
+	RET
+.sub:
+	PUSH	RDX
+	CALL	DefineSubHC
+	POP	RBP
+	RET
+
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN

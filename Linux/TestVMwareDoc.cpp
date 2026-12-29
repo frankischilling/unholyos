@@ -33,6 +33,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KeyOutputFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
+  start+="\n"+Source("ScanCallers.HC");
   start+="\n"+Source("StreamDocProbe.HC");
   start+="\n"+Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
@@ -371,6 +372,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
       {"Print frames ","88 88 88 DONE"},
+      {"Scan callers ","3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE"},
       {"StreamDoc ","42 1 DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},

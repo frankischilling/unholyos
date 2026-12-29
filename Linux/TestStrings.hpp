@@ -14,6 +14,15 @@ struct CTextProbe
 constexpr std::string_view str_scan_exceptions[]{
     "Scan", "Scan", "Scan", "Scan", "Scan", "Scan", "UndefDef", "Scan",
     "Scan", "Scan", "Scan", "Scan", "Scan", "Scan", "Scan",     "Scan"};
+constexpr auto scan_caller_exceptions=[] {
+  std::array<std::string_view,42> tags;
+  tags.fill("UndefDef");
+  std::copy_n(str_scan_exceptions,16,tags.begin());
+  tags[16]=tags[21]="ScanFlag";
+  for (int i=34;i<=37;i++) tags[i]="ScanFlag";
+  tags[40]="StrPrint";
+  return tags;
+}();
 constexpr std::string_view doc_scan_exceptions[]{"Scan"};
 
 constexpr std::string_view str_scan_output =
@@ -131,6 +140,8 @@ constexpr CTextProbe segment_print_probe{
 
 constexpr CTextProbe string_probes[]{
     segment_print_probe,
+    {"scan-callers","/ScanCallers.HC","/ScanCallers.BIN.Z","Scan callers ","DONE",
+     "Scan callers 3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE\n",scan_caller_exceptions,true},
     {"str-scan", "/StrScanProbe.HC", "/StrScanProbe.BIN.Z", "scan integers ",
      "StrScan probe ", str_scan_output, str_scan_exceptions},
     {"doc-scan", "/DocScanProbe.HC", "/DocScanProbe.BIN.Z", "DocScan probe ",

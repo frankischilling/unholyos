@@ -1716,10 +1716,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Adam/AutoComplete/ACFill",true);
   adapter_source("ACDictGen","Adam/AutoComplete/ACDictGen");
   for (const char *name:{"ACDDictWordsAdd","ACDocRst","ACSkipCrap","ACPriorWordInStr",
-                         "ACFillInAdd","ACPutChoices"})
-    adapter_source(name,"Adam/AutoComplete/ACTask");
-  for (const char *name:{"ACTaskNormal","ACTaskCtrl","ACTaskAlt","ACTaskEndCB","ACTask",
-                         "AutoComplete"})
+                         "ACFillInAdd","ACPutChoices","ACTaskNormal","ACTaskCtrl",
+                         "ACTaskAlt","ACTaskEndCB","ACTask","AutoComplete"})
     adapter_source(name,"Adam/AutoComplete/ACTask");
   for (const char *name:{"PopUpDiffMenu","DiffEntriesCompare","DiffSel","DiffSub","DiffBins","ZRepCompare",
                          "Diff","ZipRep"})
@@ -1799,8 +1797,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "SysDbg","IsSysDbg","Raw","IsRaw","SingleUser","IsSingleUser",
                          "DbgMode","IsDbgMode"})
     adapter_source(name,"Kernel/KMisc");
-  for (const char *name:{"DefineLoad","DefineLstLoad"})
+  for (const char *name:{"DefineLoad","DefineLstLoad","DefinePrint","Define","DefineSub","DefineCnt","DefineMatch"})
     adapter_source(name,"Kernel/KDefine");
+  for (const std::string name:{"Define","DefineSub","DefineCnt","DefineMatch"})
+    check(destination(name),name+"HC:");
   for (const char *name:{"NativeLink","NativeLinkObjects","NativeKernelLink"})
     adapter_source(name,"Compiler/Native/NativeLink");
   adapter_source("NativeKernelImage","Compiler/Native/NativeKernelImage");
