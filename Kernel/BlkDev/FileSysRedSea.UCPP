@@ -5,8 +5,14 @@
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
 {
   const bool unlock=DrvLockCpp(dv);
-  if (DrvFreeListValid(*dv)) DrvFreeListClear(*dv);
+  DrvFreeListDiscard(*dv);
   if (unlock) DrvUnlockCpp(dv,false);
+}
+
+extern "C" void RedSeaFreeFreeLstGuestCpp(CDrv *dv,CExeFrame frame)
+{
+  CDrvInit init{dv,frame};
+  init.Run([&]() { DrvFreeListDiscard(*dv); });
 }
 
 static bool RedSeaSignature(const CRedSeaBoot &br)

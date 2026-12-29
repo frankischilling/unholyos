@@ -16,6 +16,7 @@ StreamCalls
 OpenCalls
 FatDriveCalls
 InitCalls
+DriveDelete
 WholeFileFull
 WholeCalls
 RawSectorState

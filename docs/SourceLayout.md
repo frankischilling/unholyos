@@ -8902,7 +8902,19 @@ and `bd->max_blk` before detaching to remount the same volume. Free the
 buffer after the last detach if you no longer need the disk. A failed
 `BlkDevAdd` releases any buffer it allocated before publishing the drive.
 
-The native deletion path rejects locked or dirty drives and devices
+HolyC callers can also supply private records. As in
+`Kernel/BlkDev/FileSysRedSea.HC`, `RedSeaFreeFreeLst` clears
+`next_free` and leaves the old value in `last_free`. That value can
+point at freed storage. `DrvDel` releases the extents, FAT sector and
+file system information before it clears the record. `BlkDevDel` calls
+`DrvBlkDevDel` and `FClose` in order. If the final cluster write throws,
+the caller still has the file, its buffer, the device ID and the name.
+[DriveDelete.HC](../Linux/Fixtures/DriveDelete.HC) checks the memory
+use, locks, yields and exception frames on a private RAM disk. It
+then corrects each write error and checks that closing the same
+file flushes the full sector and releases the allocations.
+
+For mounted records the native path rejects locked or dirty drives and devices
 with forwarding or backing-file dependents. This guard differs from
 `DrvDel` in `Kernel/BlkDev/DskDrv.HC`. The native kernel does not track
 all open `CFile` handles and current-directory references. Close files

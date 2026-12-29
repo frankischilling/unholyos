@@ -493,6 +493,21 @@ extern "C" void BlkDevDelCpp(CBlkDev *bd)
   if (!okay) RaiseHolyC(0x7665446B6C42); // BlkDev
 }
 
+extern "C" void DrvBlkDevDelHC(),FCloseHC();
+
+extern "C" void BlkDevDelGuestCpp(CBlkDev *bd,CExeFrame frame)
+{
+  if (!bd || BlkDevSlot(blkdev,bd)) {
+    BlkDevDelCpp(bd);
+    return;
+  }
+  frame.Invoke(bd,DrvBlkDevDelHC);
+  frame.Invoke(bd->file_dsk,FCloseHC);
+  Free(bd->file_dsk_name);
+  Free(bd->dev_id_record);
+  MemSet(bd,0,sizeof(CBlkDev));
+}
+
 extern "C" CBlkDev *BlkDevNextFreeSlotCpp(uint8_t first_drv_let,int64_t type)
 {
   if (Let2BlkDevTypeCpp(first_drv_let)==type)

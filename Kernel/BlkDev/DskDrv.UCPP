@@ -3,7 +3,7 @@
 #include "DskAddDev.UHPP"
 
 extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),BlkReadHC(),BlkWriteHC();
-extern "C" void DrvLockHC(),DrvUnlockHC(),ThrowHC();
+extern "C" void DrvLockHC(),DrvUnlockHC(),RedSeaFreeFreeLstHC(),ThrowHC();
 
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
@@ -610,7 +610,7 @@ bool DrvFreeListValid(CDrv &dv)
   return last==dv.last_free;
 }
 
-void DrvFreeListClear(CDrv &dv)
+static void DrvFreeListRelease(CDrv &dv)
 {
   if (auto *state=DrvFATState(dv))
     state->retry_first=state->retry_end=0;
@@ -620,7 +620,19 @@ void DrvFreeListClear(CDrv &dv)
     Free(p);
     p=next;
   }
-  dv.next_free=dv.last_free=nullptr;
+  // FileSysRedSea.HC::RedSeaFreeFreeLst leaves last_free unchanged.
+  dv.next_free=nullptr;
+}
+
+void DrvFreeListDiscard(CDrv &dv)
+{
+  if (!DrvSlot(&dv) || DrvFreeListValid(dv)) DrvFreeListRelease(dv);
+}
+
+void DrvFreeListClear(CDrv &dv)
+{
+  DrvFreeListRelease(dv);
+  dv.last_free=nullptr;
 }
 
 void DrvResidentClear(CDrv &dv)
@@ -678,18 +690,26 @@ extern "C" void DrvDelCpp(CDrv *dv)
   if (!okay) RaiseHolyC(0x767244); // Drv
 }
 
+extern "C" void DrvDelGuestCpp(CDrv *dv,CExeFrame frame)
+{
+  if (!dv || DrvSlot(dv)) {
+    DrvDelCpp(dv);
+    return;
+  }
+  if (dv->fs_type==FSt_REDSEA && dv->next_free)
+    frame.Invoke(dv,RedSeaFreeFreeLstHC);
+  Free(dv->cur_fat_blk);
+  Free(dv->fis);
+  MemSet(dv,0,sizeof(CDrv));
+}
+
 extern "C" void DrvBlkDevDelCpp(CBlkDev *bd)
 {
-  bool okay=false;
+  bool okay;
   {
     CMemLock mount(mount_flags);
     CMemLock lock(disk_lock_flags);
-    if (blkdev.blkdevs && blkdev.drvs)
-      for (size_t i=0;i<BLKDEVS_NUM;i++)
-        if (bd==&blkdev.blkdevs[i]) {
-          okay=true;
-          break;
-        }
+    okay=bd && blkdev.drvs;
     if (okay)
       for (size_t i=0;i<DRVS_NUM;i++)
         if (blkdev.drvs[i].bd==bd && !DrvDeleteReady(&blkdev.drvs[i])) {
