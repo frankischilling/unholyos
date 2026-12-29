@@ -114,6 +114,7 @@ NestedRedSeaProbe
 ImageTransfers
 ImageReadEdges
 ImageReset
+ImageErrors
 RedSeaFreeListProbe
 RedSeaBitmapProbe
 RedSeaISOImageProbe

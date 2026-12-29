@@ -110,9 +110,16 @@ int main(int argc,char **argv)
     }
     bool ready=false;
     Check(BlkDevImageChain(bd,true,&ready)==&base && ready,"initialized chain",i);
-    Check(BlkDevLockTarget(&bd)==&base,"forwarded RAM drive",i);
+    Check(BlkDevLockTarget(&bd)==&base && BlkDevTransferTarget(&bd)==&base,
+          "forwarded RAM drive",i);
     Check(BlkDevLockFwding(&bd)==&base,"owner before opening a file",i);
     if (i) {
+      uint64_t pos;
+      Check(FImageTransferRange(bd,true,0,BLK_SIZE,pos) && pos==BLK_SIZE &&
+            FImageTransferRange(bd,false,bd.max_blk*BLK_SIZE,BLK_SIZE,pos) &&
+            pos==uint64_t(bd.max_blk+1)*BLK_SIZE &&
+            !FImageTransferRange(bd,false,bd.max_blk*BLK_SIZE,BLK_SIZE+1,pos),
+            "backing file bounds",i);
       ready=false;
       Check(BlkDevImageTarget(bd,true,&ready)==&base && ready,"writable target",i);
       if (timing && (i<=2 || i==8 || i==BLKDEVS_NUM-1)) {
@@ -137,30 +144,43 @@ int main(int argc,char **argv)
     bd.flags&=~BDF_READ_ONLY;
     if (i) {
       auto &f=files[i];
+      uint64_t pos;
       bd.type=BDT_ISO_FILE_READ;
       f.flags&=~FF_WRITE;
+      Check(FImageTransferRange(bd,false,0,BLK_SIZE,pos) &&
+            !FImageTransferRange(bd,true,0,BLK_SIZE,pos),"immutable stream",i);
       Check(BlkDevImageTarget(last,false,&ready)==&base && ready &&
             !BlkDevImageTarget(last,true,nullptr),"read-only stream",i);
       bd.type=BDT_ISO_FILE_WRITE;
       f.flags|=FF_WRITE|FF_BUF_DIRTY;
       Check(!BlkDevImageTarget(last,false,nullptr) &&
-            !BlkDevImageTarget(last,true,nullptr),"dirty stream",i);
+            !BlkDevImageTarget(last,true,nullptr) &&
+            !FImageTransferRange(bd,true,0,BLK_SIZE,pos),"dirty stream",i);
       f.flags&=~FF_BUF_DIRTY;
       ++f.max_blk;
-      Check(!BlkDevImageTarget(last,false,nullptr),"extent changed",i);
+      Check(!BlkDevImageTarget(last,false,nullptr) &&
+            !FImageTransferRange(bd,false,0,BLK_SIZE,pos),"extent changed",i);
       --f.max_blk;
     }
     bd.bd_signature=0;
-    Check(!BlkDevLockTarget(&last),"bad device signature",i);
+    Check(!BlkDevLockTarget(&last) && !BlkDevTransferTarget(&last),"bad device signature",i);
     bd.bd_signature=BD_SIGNATURE_VAL;
     if (&bd==&last) continue;
     dv.dv_signature=0;
     Check(!BlkDevLockTarget(&last),"bad drive signature",i);
     dv.dv_signature=DRV_SIGNATURE_VAL;
-    dv.fs_type|=0x8000;
     uint64_t offset;
+    const auto size=dv.size;
+    dv.size=1;
+    Check(!BlkDevLockTarget(&last) && BlkDevTransferTarget(&last)==&base &&
+          !FImageByteRange(files[i+1],0,BLK_SIZE,offset) &&
+          FImageTransferRange(devices[i+1],false,0,BLK_SIZE,offset),
+          "defer drive size to the locked parent",i);
+    dv.size=size;
+    dv.fs_type|=0x8000;
     Check(BlkDevLockTarget(&last)==&base &&
-          !FImageByteRange(files[i+1],0,BLK_SIZE,offset),"disabled drive",i);
+          !FImageByteRange(files[i+1],0,BLK_SIZE,offset) &&
+          FImageTransferRange(devices[i+1],false,0,BLK_SIZE,offset),"disabled image extent",i);
     dv.fs_type=FSt_REDSEA;
   }
 
@@ -175,14 +195,16 @@ int main(int argc,char **argv)
   last=saved;
   last.file_dsk->de.size=(last.max_blk+1)*BLK_SIZE;
   last.lock_fwding=&base;
-  Check(!BlkDevLockTarget(&last),"skipped image");
+  uint64_t offset;
+  Check(!BlkDevLockTarget(&last) && !FImageTransferRange(last,true,0,BLK_SIZE,offset),
+        "skipped image");
   auto &file=files[BLKDEVS_NUM-1];
   auto &drive=drives[DRVS_NUM-1];
   last.lock_fwding=&last;
   file.dv=&drive;
   drive.data_area=file.de.clus=0;
-  uint64_t offset;
-  Check(FImageByteRange(file,0,BLK_SIZE,offset) && !BlkDevLockTarget(&last),
+  Check(FImageByteRange(file,0,BLK_SIZE,offset) && !BlkDevLockTarget(&last) &&
+        !BlkDevTransferTarget(&last),
         "self-referencing extent");
 
   // The last slot is now the other IDE unit. Only the first 25 slots
@@ -207,7 +229,7 @@ int main(int argc,char **argv)
   Check(!BlkDevLockFwding(inner),"owner cycle");
   last.lock_fwding=nullptr;
   base.lock_fwding=reinterpret_cast<CBlkDev *>(reinterpret_cast<uint8_t *>(&last)+1);
-  Check(!BlkDevLockTarget(inner),"misaligned controller slot");
+  Check(!BlkDevLockTarget(inner) && !BlkDevTransferTarget(inner),"misaligned controller slot");
   CBlkDev outside=last;
   base.lock_fwding=&outside;
   Check(!BlkDevLockTarget(inner),"unregistered controller");

@@ -8913,6 +8913,14 @@ release the RAM drive, the outer image and finally the inner image.
 It then releases the controller through the outer image. The six
 checks cover the order, the four yields, the bytes and both owners.
 
+[ImageErrors.HC](../Linux/Fixtures/ImageErrors.HC) runs 23 more cases
+on the same disposable drives. It changes the visible size and write
+permission at each level, tests cache hits above a short drive and
+disables each backing filesystem in turn. Two throws start with locks
+already held. The fixture checks the remaining owners and follows
+`Fs->except_callers` through 16 throws. The result is
+`Image errors 7FFFFF FFFF DONE` on both systems.
+
 `make test-disk-cache` also runs `test-disk-forwarding`. The host links
 the guest objects for `DskBlkDev` and `DskCFile` against private records.
 It checks every depth through 26 device slots, an image that refers to

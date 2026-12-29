@@ -39,7 +39,7 @@ FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
 FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
 
 NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
-	NestedRedSeaProbe.HC ImageTransfers.HC ImageReadEdges.HC ImageReset.HC \
+	NestedRedSeaProbe.HC ImageTransfers.HC ImageReadEdges.HC ImageReset.HC ImageErrors.HC \
 	RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC \
 	RedSeaISOImageProbe.HC NestedRedSeaSetup.HC NestedRedSeaNativeProbe.HC \
 	RedSeaBootProbe.HC)

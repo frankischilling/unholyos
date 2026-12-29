@@ -820,7 +820,34 @@ HOLYC_CPP FileFindHC,FileFindCpp,3
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
 HOLYC_CPP ClusNumNextHC,ClusNumNextCpp,3
-HOLYC_CPP Clus2BlkHC,Clus2BlkCpp,2
+; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
+; frames when a disabled filesystem or a bad drive stops FBlkRead.
+%define CDrv_FS_TYPE	14
+%macro CLUS2BLK_CHECK 0
+	MOV	RCX,[RSP+8]
+	DISK_DRIVE_CHECK RCX,%%drive
+	MOVZX	EAX,WORD [RCX+CDrv_FS_TYPE]
+	CMP	EAX,1		; FSt_REDSEA
+	JE	%%linear
+	SUB	EAX,2		; FSt_FAT32 or the ISO9660 supplement
+	CMP	EAX,1
+	JBE	%%native
+	HC_FRAME_SETUP 2
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
+%%drive:
+	HC_FRAME_SETUP 2
+	PUSH	BYTE 1
+	PUSH	QWORD [RBP+16]
+	CALL	DrvChkHC
+	UD2
+%%linear:
+	MOV	RAX,[RSP+16]
+	RET	16
+%%native:
+%endmacro
+HOLYC_CPP Clus2BlkHC,Clus2BlkCpp,2,0,CLUS2BLK_CHECK
 HOLYC_CPP ClusBlkReadHC,ClusBlkReadCpp,4
 HOLYC_CPP ClusReadHC,ClusReadCpp,4
 HOLYC_CPP ClusBlkWriteHC,ClusBlkWriteCpp,4
@@ -883,6 +910,7 @@ HOLYC_CPP FCloseHC,FCloseGuestCpp,1
 
 ; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
 ; touches the cluster buffer nor changes file_clus_num.
+%define CFile_DE_CLUS   96
 %define CFile_DV        120
 %define CFile_FBLK_NUM  128
 %define CFile_CLUS      136
@@ -909,8 +937,36 @@ HOLYC_CPP FCloseHC,FCloseGuestCpp,1
 	JLE	FBlkEmptyWrite
 %endmacro
 HOLYC_CPP FSetClusHC,FSetClusCpp,4,0,FSET_CLUS_HIT
+; DskCFile.HC calls the parent with Clus2Blk(dv,c)+blk. The image
+; extent checked before the call must still match the resulting sector.
+%macro FBLK_PARENT 1
+.mounted:
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RAX,[RBP+16]
+	PUSH	QWORD [RAX+CFile_DE_CLUS]
+	PUSH	QWORD [RAX+CFile_DV]
+	CALL	Clus2BlkHC
+	ADD	RAX,[RBP+32]
+	CMP	RAX,R13
+	JNE	%%changed
+	MOV	RAX,[RBP+16]
+	PUSH	QWORD [RBP+40]
+	PUSH	R13
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RAX+CFile_DV]
+	CALL	%1 %+ .parent
+	LEAVE
+	RET	32
+%%changed:
+	XOR	EAX,EAX
+	LEAVE
+	RET	32
+%endmacro
 HOLYC_CPP FBlkReadHC,FBlkReadGuestCpp,4,0,FBLK_READ_COUNT
+	FBLK_PARENT BlkReadHC
 HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4,0,FBLK_WRITE_COUNT
+	FBLK_PARENT BlkWriteHC
 FBlkEmptyRead:
 	MOV	RCX,[RSP+8]
 	TEST	RCX,RCX
@@ -983,10 +1039,20 @@ Let2DrvHC:
 .null:
 	XOR	EAX,EAX
 	JMP	HC_RETURN_2
-; Keep the public block call on the stack after releasing its locks.
+EXTERN SysTryHC,SysUntryCpp
+; DskBlk.HC keeps the public block call on the stack through FBlkRead
+; or FBlkWrite and releases the drive in its catch on a nested throw.
 %macro BLK_TRANSFER 2
 %1:
 	HC_FRAME_SETUP 4
+	XOR	R9D,R9D
+	JMP	%%transfer
+%1 %+ .parent:
+	HC_FRAME_SETUP 4
+	MOV	R9,[RBP]
+	MOV	R9,[R9+16]	; The calling FBlkRead or FBlkWrite owns this CFile.
+%%transfer:
+	MOV	R8,RBP
 	CALL	%2
 	CMP	RAX,1
 	JBE	HC_RETURN_4
@@ -1011,6 +1077,46 @@ Let2DrvHC:
 	MOV	RDI,RAX
 	CALL	RaiseHolyC
 	UD2
+; SysV entry from BlkImageTransfer with a CBlkFrame and the stream
+; request. SysTry preserves R12 and R13 while its catch runs.
+GLOBAL %1 %+ .image
+%1 %+ .image:
+	PUSH	RBP
+	PUSH	R12
+	PUSH	R13
+	MOV	RBP,[RDI]
+	MOVZX	R12D,BYTE [RDI+8]
+	MOV	R13,R9
+	PUSH	R8
+	PUSH	RCX
+	PUSH	RDX
+	PUSH	RSI
+	LEA	RAX,[REL %%accepted]
+	PUSH	RAX
+	LEA	RAX,[REL %%catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	CALL	F %+ %1 %+ .mounted
+	MOV	R13,RAX
+	JMP	%%cleanup
+%%catch:
+	TEST	R12D,R12D
+	JZ	%%pass
+	PUSH	BYTE 0
+	PUSH	QWORD [RBP+16]
+	CALL	DrvUnlockHC
+%%pass:
+	RET
+%%accepted:
+	ADD	RSP,32
+	XOR	R13D,R13D
+%%cleanup:
+	CALL	SysUntryCpp
+	MOV	RAX,R13
+	POP	R13
+	POP	R12
+	POP	RBP
+	RET
 %endmacro
 BLK_TRANSFER BlkReadHC,BlkReadGuestCpp
 BLK_TRANSFER BlkWriteHC,BlkWriteGuestCpp

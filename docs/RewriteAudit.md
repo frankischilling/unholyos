@@ -786,7 +786,10 @@ Linux/make_tosz
   covers timeouts, two callers on a channel, two independent command
   ports and task death inside a wait. The [image transfer tests](../Linux/Fixtures/ImageTransfers.HC)
   track ownership through each release, including another task taking
-  the controller while the reader still owns three drives. Persistent
+  the controller while the reader still owns three drives.
+  [ImageErrors.HC](../Linux/Fixtures/ImageErrors.HC) checks nested
+  read and write failures, including the HolyC callers saved by
+  `Clus2Blk`, `BlkRead` and `BlkWrite` throws. Persistent
   hardware errors, media changes with open streams and concurrent
   operations across CPUs need further comparison. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and

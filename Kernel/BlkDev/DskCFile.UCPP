@@ -82,17 +82,18 @@ bool DrvHasImageDependents(const CDrv &dv)
 
 // A validated contiguous image is a bounded byte extent in its backing
 // drive. The backing filesystem is kept immutable while the image is mounted.
-bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical)
+static bool FImageExtent(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical,
+                         bool block_request)
 {
   const auto *dv=f.dv;
   if (!ImageBackingDrive(dv)) return false;
-  // A disabled drive still owns the extent and forwards locks. As in
-  // Clus2Blk, a transfer reaching it must have an enabled filesystem.
-  const auto type=bytes?dv->fs_type:dv->fs_type&FSG_TYPE_MASK;
+  // A disabled drive still owns the extent. The public block request
+  // calls Clus2Blk on the HolyC stack, where it can raise Drv.
+  const auto type=bytes && !block_request?dv->fs_type:dv->fs_type&FSG_TYPE_MASK;
   if ((type!=FSt_REDSEA && type!=FSt_FAT32) ||
       !(f.flags&FF_CONTIGUOUS) || (f.de.attr&(RS_ATTR_DIR|RS_ATTR_DELETED)) ||
       f.de.size<int64_t(BLK_SIZE) ||
-      f.de.clus<0 || f.max_blk<0 || dv->drv_offset<0 || dv->size<=0 ||
+      f.de.clus<0 || f.max_blk<0 || dv->drv_offset<0 || (!block_request && dv->size<=0) ||
       dv->data_area<0 || dv->spc<=0 || dv->bd->max_blk<0 ||
       (type==FSt_REDSEA && dv->spc!=1) || dv->spc>128 ||
       (dv->bd->type!=BDT_RAM && dv->bd->type!=BDT_ATA &&
@@ -105,8 +106,12 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
   uint64_t size=blocks*BLK_SIZE;
   if (pos>size || bytes>size-pos)
     return false;
-  uint64_t end=uint64_t(dv->drv_offset)+dv->size;
-  if (end>uint64_t(dv->bd->max_blk)+1 || end>UINT64_MAX/BLK_SIZE)
+  // Contiguous FBlkRead and FBlkWrite call BlkRead and BlkWrite. The
+  // parent checks its visible size after DrvLock. Bound the calculation
+  // against the physical medium even before entering that call.
+  const auto limit=uint64_t(dv->bd->max_blk)+1;
+  const auto end=block_request?limit:uint64_t(dv->drv_offset)+dv->size;
+  if (end>limit || end>UINT64_MAX/BLK_SIZE)
     return false;
   uint64_t start=f.de.clus;
   if (type==FSt_FAT32) {
@@ -121,6 +126,37 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
   return true;
 }
 
+bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical)
+{
+  return FImageExtent(f,pos,bytes,physical,false);
+}
+
+static bool ImageStream(const CBlkDev &bd)
+{
+  if (bd.bd_signature!=BD_SIGNATURE_VAL || bd.blk_size!=BLK_SIZE ||
+      bd.drv_offset<0 || bd.max_blk<bd.drv_offset || !bd.file_dsk)
+    return false;
+  const auto &f=*bd.file_dsk;
+  return !(f.flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE)) &&
+         bool(f.flags&FF_WRITE)==(bd.type==BDT_ISO_FILE_WRITE) &&
+         bd.max_blk==f.de.size/int64_t(BLK_SIZE)-1;
+}
+
+bool FImageTransferRange(const CBlkDev &bd,bool write,uint64_t pos,size_t bytes,uint64_t &physical)
+{
+  if (!ImageType(bd) || !ImageStream(bd) ||
+      (write && (bd.type!=BDT_ISO_FILE_WRITE || (bd.flags&BDF_REMOVABLE))))
+    return false;
+  const auto &f=*bd.file_dsk;
+  if (!FImageExtent(f,pos,bytes,physical,true) || bd.lock_fwding!=f.dv->bd)
+    return false;
+  const auto &parent=*f.dv->bd;
+  if (parent.type==BDT_ATAPI)
+    return !write && BlkDevMediaPinned(parent);
+  if (ImageType(parent)) return true;
+  return !(parent.flags&BDF_REMOVABLE) && (parent.type==BDT_ATA || parent.RAM_dsk);
+}
+
 // Each image must cover a contiguous extent on its immediate parent.
 // Return the physical device reached by the validated forwarding links.
 const CBlkDev *BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
@@ -129,9 +165,7 @@ const CBlkDev *BlkDevImageChain(const CBlkDev &device,bool write,bool *initializ
   size_t depth=0;
   auto *bd=&device;
   while (ImageType(*bd)) {
-    if (depth==BLKDEVS_NUM || bd->bd_signature!=BD_SIGNATURE_VAL ||
-        bd->blk_size!=BLK_SIZE || bd->drv_offset<0 ||
-        bd->max_blk<bd->drv_offset || !bd->file_dsk ||
+    if (depth==BLKDEVS_NUM || !ImageStream(*bd) ||
         (write && (bd->type!=BDT_ISO_FILE_WRITE ||
                    (bd->flags&(BDF_READ_ONLY|BDF_REMOVABLE)))))
       return nullptr;
@@ -140,9 +174,7 @@ const CBlkDev *BlkDevImageChain(const CBlkDev &device,bool write,bool *initializ
     depth++;
     const auto &f=*bd->file_dsk;
     uint64_t physical;
-    if (f.flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE) ||
-        bool(f.flags&FF_WRITE)!=(bd->type==BDT_ISO_FILE_WRITE) ||
-        bd->max_blk!=f.de.size/int64_t(BLK_SIZE)-1 || !FImageByteRange(f,0,0,physical) ||
+    if (!FImageByteRange(f,0,0,physical) ||
         bd->lock_fwding!=f.dv->bd)
       return nullptr;
     bd=f.dv->bd;

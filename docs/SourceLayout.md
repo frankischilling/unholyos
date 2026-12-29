@@ -8838,14 +8838,22 @@ HPET values follow this order. Without HPET the PIT can reload before
 IRQ0 updates `cnts.timer` in either system. The check then allows one
 reload and the latch correction in `Kernel/KMisc.HC::SysTimerRead`.
 
-After `DrvLockBoth` acquires the controller and the drive, `BlkReadyRange`
-checks the current geometry. The wait for a drive can change the device
-state. On a mounted image, `BlkDevImageTarget` uses a single walk through
-`BlkDevImageChain` to check the extents, write access and initialization
-bits. It then follows any IDE channel links from the physical device.
-If a parent needs initialization, the caller rechecks the chain after
-initialization. A failed short mount can still release its lock, but
-a transfer needs a complete sector.
+For HolyC block calls, `BlkDevTransferTarget` follows the registered
+forwarding links to the controller. Once `DrvLockBoth` acquires the
+controller and the drive, `BlkReadyRange` checks initialization, write
+permission and the current drive's range, in that order. The wait for
+a drive can change its state. A cache hit can avoid a shortened or
+disabled parent entirely.
+
+On a miss, `FImageTransferRange` checks the backing file and physical
+extent. The mounted entries in `Kernel/KUtils.asm` call `Clus2Blk` and
+the parent block routine with their HolyC arguments. The parent takes
+its own lock before checking its visible range. A disabled filesystem
+raises `Drv` in `Clus2Blk`. A short drive raises `Drv` in the block
+routine. A read-only device raises `BlkDev` unless the caller has set
+`BDF_READ_ONLY_OVERRIDE` on a writable medium. Each catch releases the
+drive it acquired. The exception record keeps the intervening
+`FBlkRead` or `FBlkWrite` calls from `Kernel/BlkDev/DskCFile.HC`.
 
 In `Kernel/BlkDev/DskBlk.HC`, `BlkRead` copies from RAM while the
 drive is locked. `BlkTransferHeld` follows that branch directly. A
@@ -8897,10 +8905,11 @@ raises `Drv`. A hit higher in the chain still returns the cached data.
 The implementation accepts contiguous RedSea and FAT32 backing files on
 RAM, ATA, and nested image devices. FAT32 requires the contiguous `.C`
 attribute. Read-only optical backing uses ATAPI medium-removal prevention
-until the last direct image dependency is detached. A bounded dependency
-walk checks every ancestor's extent, access mode and forwarded lock before
-performing I/O. Nested writes pass authorization through the immediate
-child at each hop; unrelated backing mutations and teardown are rejected.
+until the last direct image dependency is detached. Native byte requests
+use `BlkDevImageChain` to check every ancestor's extent, access mode and
+forwarded lock before I/O. Nested writes pass authorization through the
+immediate child at each hop. The driver rejects unrelated backing
+mutations and teardown.
 Multiple read-only mounts may coexist, while a writable child requires
 exclusive access to its immediate backing device. Closing its owned stream
 directly raises `File`. These restrictions are broader than the reference's
