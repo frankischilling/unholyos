@@ -1,7 +1,7 @@
 #include "../KernelB.UHPP"
 
 extern "C" void DirNewHC(),FAT32DirNewHC(),RedSeaDirNewHC(),DrvChkHC();
-extern "C" void ThrowHC();
+extern "C" void ThrowHC(),ClusAllocHC();
 
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain,CExeFrame frame)
@@ -28,6 +28,30 @@ void CDirWrite::Submit(CDrv &dv,CExeFrame frame)
   if (blk>=0 && FileWriteProtected(dv))
     BlkWriteProtected(dv,frame,sector,blk);
   frame.Invoke(reinterpret_cast<void *>(0x7665446B6C42),ThrowHC,0); // BlkDev
+}
+
+uint64_t CDirGrow::Alloc(CDrv &dv,int64_t tail,int64_t count,bool contiguous)
+{
+  struct CRequest
+  {
+    CDirGrow &grow;
+    CDrv &dv;
+    int64_t tail,count;
+    bool contiguous;
+  } request{*this,dv,tail,count,contiguous};
+  return FileGuard(this,[](void *owner) {
+    auto &g=*static_cast<CDirGrow *>(owner);
+    if (g.moving_root) *g.moving_root=false;
+    g.lock.Release();
+    Free(g.entries);
+    Free(g.path);
+  },&request,[](void *context) {
+    auto &r=*static_cast<CRequest *>(context);
+    if (r.grow.moving_root) *r.grow.moving_root=true;
+    auto c=r.grow.frame.Invoke(&r.dv,ClusAllocHC,r.tail,r.count,r.contiguous);
+    if (r.grow.moving_root) *r.grow.moving_root=false;
+    return uintptr_t(c);
+  });
 }
 
 // Native callers release their locks and directory contexts before throwing.

@@ -185,7 +185,7 @@ CLoadedModule *Load(const CDrv &dv, const char *path, CTask &task,
 
 extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
                                         void *mem_task);
-extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task);
+extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc,void *mem_task,CExeFrame frame);
 
 extern "C" void ArcCompressBufCpp(CArcCtrl *c);
 extern "C" void ArcCtrlDelCpp(CArcCtrl *c);
@@ -415,7 +415,7 @@ extern "C" void ClusBlkWriteHC();
 extern "C" int64_t ClusNumNextCpp(CDrv *dv,int64_t c,int64_t cnt);
 extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt,CExeFrame frame={});
 extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cnt,CExeFrame frame={});
-extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2);
+extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame);
 extern "C" uint64_t Drv2LetCpp(CDrv *dv);
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except);
 extern "C" void DrvDelCpp(CDrv *dv);
@@ -454,7 +454,7 @@ uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size,
 extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
                                 uint64_t *out_attr);
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
-                                     uint64_t *out_attr);
+                                     uint64_t *out_attr,CExeFrame frame={});
 extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
                                        uint64_t *out_attr,uint64_t &error);
 extern "C" uint8_t *FileReadAtCpp(const char *filename,size_t *out_size,

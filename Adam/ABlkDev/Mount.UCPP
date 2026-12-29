@@ -84,8 +84,8 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
     if (!_doc)
       DocPrintCpp(doc,"CBlkDev *bd;\n",0,nullptr);
 
-    char blks_buf[STR_LEN]{},addr_buf[STR_LEN]{},
-         base0_buf[STR_LEN]{},base1_buf[STR_LEN]{};
+    char blks_buf[STR_LEN],addr_buf[STR_LEN],base0_buf[STR_LEN],base1_buf[STR_LEN];
+    *blks_buf=*addr_buf=*base0_buf=*base1_buf=0;
     char *filename=nullptr;
     int64_t unit=0,prt_num=INT64_MIN;
     bool whole_drv=false,make_free=!_doc;

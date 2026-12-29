@@ -676,6 +676,11 @@ export S2THC S2T
 export CursorRemHC CursorRem
 export CollapseHC Collapse
 export DocOptHC DocOpt
+export Mount2HC Mount2
+export MountHC Mount
+export UnmountHC Unmount
+export MountFileHC MountFile
+export DskPrtHC DskPrt
 export DirFileDocHC DirFileDoc
 export FMCollectUncollapsedLstHC FMCollectUncollapsedLst
 export FMMarkUncollapsedHC FMMarkUncollapsed
@@ -890,6 +895,23 @@ import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
 import native BootDVDTemplate __unholyos_sysv.BootDVDTemplate
+import native ATARepCpp __unholyos_sysv.ATARepCpp
+import native ATARepFindCpp __unholyos_sysv.ATARepFindCpp
+import native _Z14ATARepartitionR7CBlkDevPK18CATAPartitionTablemm __unholyos_sysv.ATARepartition
+import native AreYouSureCpp __unholyos_sysv.AreYouSureCpp
+import native _Z14BlkDevAddImageP7CBlkDevbPK17CDiagnosticCallerPKc __unholyos_sysv.BlkDevAddImage
+import native BlkDevDelCpp __unholyos_sysv.BlkDevDelCpp
+import native _Z18BlkDevNextFreeSlothj __unholyos_sysv.BlkDevNextFreeSlot
+import native _Z9DocResult10CExeResult __unholyos_sysv.DocResult
+import native _Z14DrvNextFreeLeth __unholyos_sysv.DrvNextFreeLet
+import native DrvRepCpp __unholyos_sysv.DrvRepCpp
+import native _Z6ExeDocR4CDoclb9CExeFrame __unholyos_sysv.ExeDoc
+import native FmtCpp __unholyos_sysv.FmtCpp
+import native GetSCpp __unholyos_sysv.GetSCpp
+import native Let2BlkDevTypeCpp __unholyos_sysv.Let2BlkDevTypeCpp
+import native Let2LetCpp __unholyos_sysv.Let2LetCpp
+import native Str2I64Cpp __unholyos_sysv.Str2I64Cpp
+import native mount_flags __unholyos_sysv.mount_flags
 import native _Z18BlkDevImageBackingPK7CBlkDev __unholyos_sysv.BlkDevImageBacking
 import native _Z19BlkDevImageCanWritePK7CBlkDev __unholyos_sysv.BlkDevImageCanWrite
 import native _Z15BlkDevReadBytesR7CBlkDevPhmm __unholyos_sysv.BlkDevReadBytes
@@ -1307,7 +1329,7 @@ import holyc CopyTreeHC CopyTree
 import holyc CopyHC Copy
 import holyc MsgHC Msg
 import holyc DskChgHC DskChg
-import holyc MountFileHC MountFile
+import holyc BlkDevAddHC BlkDevAdd
 import holyc Let2BlkDevHC Let2BlkDev
 import holyc Let2DrvHC Let2Drv
 import holyc FOpenHC FOpen
@@ -1324,7 +1346,6 @@ import holyc FileReadHC FileRead
 import holyc ViewHC View
 import holyc FileAttrHC FileAttr
 import holyc BlkDevInitHC BlkDevInit
-import holyc UnmountHC Unmount
 import holyc FmtHC Fmt
 import holyc RedSeaISOHC RedSeaISO
 import holyc Let2BlkDevTypeHC Let2BlkDevType

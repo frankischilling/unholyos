@@ -146,7 +146,7 @@ struct CAssemblyLinks
       if (name=="BlkRead" || name=="BlkWrite")
         check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
       else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FOpen" ||
-               name=="Del" || name=="FileFind" ||
+               name=="Del" || name=="FileFind" || name=="FileRead" || name=="FileWrite" ||
                name=="FilesFind" || name=="DirContextNew" || name=="IsDir")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
       else

@@ -1177,8 +1177,12 @@ static unsigned FAT32DirFill(CFAT32DirEntry *entries,const CRedSeaDirEntry &entr
   return FAT32DirFillCpp(entries,&tmpde,&count,dv.fat32_local_time_offset)?count:0;
 }
 
-static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail)
+static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail,CDirGrow *grow)
 {
+  if (grow) {
+    auto c=grow->Alloc(dv,tail,1,false);
+    return FAT32WriteChain(dv,c,0,nullptr,dv.spc*BLK_SIZE)?c:0;
+  }
   auto c=FAT32AllocClus(dv,0,1,false);
   if (!c) return 0;
   if (FAT32WriteChain(dv,c,0,nullptr,dv.spc*BLK_SIZE) && FAT32SetLink(dv,tail,c))
@@ -1190,7 +1194,7 @@ static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail)
 // FileSysFAT.HC keeps the short record and its long slots in one sector.
 // When the end marker moves, prepare its sector before exposing the name.
 static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
-                        CFATDirSpace &space)
+                        CFATDirSpace &space,CDirGrow *grow=nullptr)
 {
   CFAT32DirEntry new_entries[3],sector[BLK_SIZE/sizeof(CFAT32DirEntry)];
   unsigned need=FAT32DirFill(new_entries,entry,dv);
@@ -1215,12 +1219,19 @@ static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
   uint32_t c=dir;
   for (uint64_t i=0;i<=chain_count;i++) {
     if (i==chain_count) {
-      c=FAT32DirGrow(dv,c);
+      // FileSysFAT.HC writes the final slots before asking ClusAlloc for
+      // the next cluster. On a full drive those bytes remain on disk.
+      if (grow && pending_pos) {
+        if (!BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
+                              pending_pos,sizeof(pending))) return false;
+        pending_pos=0;
+      }
+      c=FAT32DirGrow(dv,c,grow);
       if (!c) return false;
       // The new cluster is already zeroed, including the end marker.
       if (!need)
-        return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
-                                pending_pos,sizeof(pending));
+        return !pending_pos || BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
+                                                pending_pos,sizeof(pending));
     }
     int64_t start=!i && end?(end-FAT32ClusPos(dv,c))/BLK_SIZE:0;
     for (int64_t s=start;s<dv.spc;s++) {
@@ -1318,7 +1329,7 @@ static bool FAT32UpdateEntry(CDrv &dv,const CFATDirPos &pos,const CRedSeaDirEntr
 }
 
 static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
-                             bool free_old_chain)
+                             bool free_old_chain,CDirGrow *grow)
 {
   uint32_t root_tail,parent_tail,new_tail,old_tail=0;
   uint64_t count,dir_size,dir_count;
@@ -1374,7 +1385,7 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
       return false;
   }
   if (!exists)
-    return FAT32DirNew(dv,dir,entry,space);
+    return FAT32DirNew(dv,dir,entry,space,grow);
   if (free_old_chain && old_tail && (old.attr&RS_ATTR_DIR)) {
     uint64_t child_size;
     if (!FAT32Walk(dv,old.clus,[&](const CRedSeaDirEntry &de,const CFATDirPos &) {
@@ -1462,10 +1473,11 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
     cur_dir=abs_dir;
   }
   {
-    CDiskLock lock(*dv);
+    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+    CDirGrow grow{frame,lock,abs_dir};
     uint64_t dir;
     if (Name2DirClus(*dv,cur_dir,StrLen(cur_dir),dir))
-      FAT32DirReplace(*dv,dir,de,free_old_chain);
+      FAT32DirReplace(*dv,dir,de,free_old_chain,frame.execute?&grow:nullptr);
   }
   Free(abs_dir);
   // The reference FAT32DirNew returns FALSE after writing the entry.
@@ -1596,9 +1608,10 @@ uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,size_t siz
 }
 
 extern "C" uint64_t FAT32FileWriteCpp(CDrv *dv,const char *cur_dir,const char *name,
-                                      const uint8_t *buf,int64_t size,uint64_t date,uint64_t attr)
+                                      const uint8_t *buf,int64_t size,uint64_t date,uint64_t attr,
+                                      CExeFrame frame)
 {
-  return FsRawFileWrite(dv,cur_dir,name,buf,size,date,attr,FSt_FAT32);
+  return FsRawFileWrite(dv,cur_dir,name,buf,size,date,attr,FSt_FAT32,frame);
 }
 
 extern "C" int64_t FAT32FilesDelCpp(CDrv *dv,const char *cur_dir,const char *mask,

@@ -11,6 +11,7 @@
 #include "../Adam/Menu.UHPP"
 #include "../Adam/WallPaper.UHPP"
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
+#include "BlkDev/DskAddDev.UHPP"
 #include "Compress.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 #include "KExts.UHPP"
@@ -191,7 +192,7 @@ void DrvTextAttrGetHC();
 void DrvRepHC();
 void BlkDevChkHC();
 void Let2BlkDevHC();
-void Mount2HC(),MountHC(),UnmountHC(),MountFileHC(),GetBaseUnitHC();
+void GetBaseUnitHC();
 void BlkDevLockFwdingSetHC(),SysGetI64HC(),BlkDevsInitAllHC();
 void FillU16PalindromeHC(),FillU32PalindromeHC(),RedSeaISO9660Stage1HC(),RedSeaISOPass1HC();
 void RedSeaISOHC(),RedSeaISO9660HC();
@@ -200,7 +201,6 @@ void FSizeHC(), FOpenHC(), FCloseHC(), FSetClusHC(), FBlkReadHC(), FBlkWriteHC()
 void FileAttrHC(), CopySingleZHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTree2HC(),CopyTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 void DelTreeHC(),TouchFileHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
-void DskPrtHC();
 void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
 void WebCamWindowHC();

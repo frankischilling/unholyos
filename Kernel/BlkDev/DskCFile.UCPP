@@ -18,8 +18,9 @@ static bool FFlag(const char *flags, char ch)
   return false;
 }
 
-static void FDel(CFile *f)
+void FDel(CFile *f)
 {
+  if (!f) return;
   Free(f->clus_buf);
   Free(f->de.full_name);
   Free(f);
@@ -839,7 +840,7 @@ static uint64_t FClose2(CFile *f,CExeFrame frame,const CDiagnosticCaller &caller
           FAT32StreamCommit(*f,f->de.full_name+2):
           RedSeaStreamCommit(*f->dv,f->de.full_name+2,f->de,f->flags&FF_NEW_FILE);
   }
-  FDel(f);
+  if (okay || !frame.execute) FDel(f);
   return okay?0:0x656C6946; // File
 }
 

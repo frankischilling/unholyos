@@ -63,6 +63,7 @@ Free(vm_adam_line);
   start+="\n"+Source("OpenCalls.HC");
   start+="\n"+Source("FatDriveCalls.HC");
   start+="\n"+Source("WholeFileFull.HC");
+  start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("FatPrivate.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
@@ -398,6 +399,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Open calls ","FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE"},
       {"FAT calls ","FFFC33CF FFFC33CF FFFFFFFF FFFFFFFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
+      {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"Private FAT ","3FFFF FF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},

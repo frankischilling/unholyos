@@ -109,6 +109,7 @@ struct CDocImports
   char *(*DocLinkSymbol)(const char *name,const char *filename);
   uintptr_t DocHelpIdx,Lex,PrsDocFlags,DocPrintPartial;
   uint32_t *(*DocSourceHighlight)(DocSource,CDocSettings &,const char *,size_t,uint32_t);
+  uintptr_t MountFile;
 };
 
 extern CDocImports doc_imports;

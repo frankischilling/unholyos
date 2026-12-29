@@ -24,6 +24,12 @@ constexpr std::string_view pci_report_exceptions[]{"Compress"};
 constexpr std::string_view ac_scan_exceptions[]{"Compress","Compress","Compress"};
 constexpr std::string_view open_failure_exceptions[]{
     "Drv","Drv","Drv","Drv","File","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
+constexpr auto whole_call_exceptions=[] {
+  std::array<std::string_view,62> errors;
+  for (size_t i=0;i<31;i++)
+    errors[i]=errors[i+31]=i<3 || i==15 || i>=20?"Drv":i<7?"Compress":"BlkDev";
+  return errors;
+}();
 constexpr std::string_view whole_full_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view stream_buffer_exceptions[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
@@ -101,6 +107,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Open calls FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE\n", open_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
+    {"whole-calls", "/WholeCalls.HC", "", "Whole calls ", "DONE",
+     "Whole calls 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE\n", whole_call_exceptions, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",
      "DONE", "Raw sectors 7FF 1FFF FFF FFF DONE\n", {}, true},
     {"fat-drive-calls", "/FatDriveCalls.HC", "", "FAT calls ",

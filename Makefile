@@ -638,7 +638,7 @@ $(BUILD)/Kernel/Job.o $(BUILD)/Adam/AutoComplete/ACInit.o: private KERNEL_CXXFLA
 # Spawn must leave its return PC in SpawnQue's frame in both kernels.
 $(BUILD)/Kernel/KTask.o $(BUILD)/Kernel/MultiProc.o $(BUILD)/Linux/KernelTest/Kernel/MultiProc.o \
 $(BUILD)/Kernel/BlkDev/DskAddDev.o $(BUILD)/Linux/KernelTest/Kernel/BlkDev/DskAddDev.o \
-$(BUILD)/Adam/ABlkDev/Mount.o $(BUILD)/Kernel/BlkDev/DskBlkDev.o: private KERNEL_CXXFLAGS += \
+$(BUILD)/Kernel/BlkDev/DskBlkDev.o: private KERNEL_CXXFLAGS += \
 	-fno-omit-frame-pointer -fno-optimize-sibling-calls
 
 $(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
@@ -651,6 +651,7 @@ $(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
 	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections $(GUEST_DEBUG) -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
 
+$(BUILD)/Adam/ABlkDev/Mount.o: private CXXFLAGS += -fno-omit-frame-pointer -fno-optimize-sibling-calls
 $(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $(GUEST_DEBUG) -fPIC -fcf-protection=none -c -o $@ $<

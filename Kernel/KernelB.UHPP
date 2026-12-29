@@ -634,10 +634,13 @@ public:
   explicit CDiskLock(CBlkDev &bd) : CDiskLock(&bd,nullptr) {}
   explicit CDiskLock(CDrv &dv,Mode mode=Mode::MaskInterrupts) :
       CDiskLock(dv.bd,&dv,mode) {}
-  ~CDiskLock()
+  ~CDiskLock() { Release(); }
+  void Release()
   {
     ReleaseOwners();
     if (mode==Mode::MaskInterrupts) SetRFlags(rflags);
+    unlock_dv=unlock_bd=false;
+    mode=Mode::Ownership;
   }
   template<class Visit>
   bool WithoutOwnership(Visit visit)
@@ -739,7 +742,7 @@ bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t 
 bool RedSeaBlkWrite(CDrv &dv,const void *buf,uint64_t blk,uint64_t cnt=1);
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
-                        uint64_t attr,int64_t fs_type);
+                        uint64_t attr,int64_t fs_type,CExeFrame frame);
 bool RedSeaFileLookup(const CDrv &dv, const char *path, bool alternate,
                       bool scan_parents, CRedSeaDirEntry &entry,
                       size_t &prefix);
@@ -784,6 +787,17 @@ struct CDirWrite
 
   bool Read(CDrv &dv,uint64_t pos);
   void Submit(CDrv &dv,CExeFrame frame);
+};
+// DirNew can call ClusAlloc while the working directory is still in memory.
+// A HolyC throw skips C++ destructors, so keep the resources together.
+struct CDirGrow
+{
+  CExeFrame frame;
+  CDiskLock &lock;
+  void *path,*entries=nullptr;
+  bool *moving_root=nullptr;
+
+  uint64_t Alloc(CDrv &dv,int64_t tail,int64_t count,bool contiguous);
 };
 // A null buffer asks DrvFATBlkClean to write the selected FAT copy.
 void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk);
@@ -874,6 +888,7 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
 bool FImageTransferRange(const CBlkDev &bd,bool write,uint64_t pos,size_t bytes,uint64_t &physical);
 bool FImageReadBytes(CFile *f,uint8_t *buf,uint64_t pos,size_t bytes);
 bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes);
+void FDel(CFile *f);
 uint64_t FCloseOwned(CFile *f);
 bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
                       int64_t cnt,uint64_t &error);

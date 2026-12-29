@@ -8359,8 +8359,19 @@ image restoration keeps its own allocation and rollback path.
 
 Reads, writes and drive cache removal serialize access to resident
 entries in Adam's hash table. A reader checks the cache again after
-acquiring the drive. Both readers and writers keep drive ownership
-through publication. Direct HolyC edits to the hash table bypass this lock.
+acquiring the drive. The HolyC writers follow the lock boundaries of
+`FilesDel`, `ClusAlloc`, the data transfer and `DirNew`. The cache changes
+after the filesystem call returns. Direct HolyC edits to the hash table
+bypass the resident lock.
+
+[WholeCalls.HC](../Linux/Fixtures/WholeCalls.HC) runs 31 cases on each
+filesystem. It checks the exception, directory, lock owners and saved
+return addresses against the live stack. `CopySingle` calls the stream
+entries for matching attributes. A change in compression or contiguity
+goes through `CopySingleZ`, `FileRead` and `FileWrite`. The C++ cleanup
+handler frees the private buffer and handles without accepting the
+exception. A caller that opened its own file keeps the handle when
+`FClose` throws.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
@@ -8468,8 +8479,17 @@ If a run fits, the writer moves the name there and marks the old
 records deleted. Otherwise `DirNew` updates just the short record.
 The writer keeps the sector containing the end marker while it holds
 the drive lock. When the entry and its new end marker fit, it writes
-that sector once. Otherwise it resumes at that sector in the same
-cluster and prepares the next sector before publishing the entry.
+that sector once. When the directory has to grow, the guest writes the
+last sector before it calls `ClusAlloc`. The private image builder
+prepares the next sector first so it can roll back on failure.
+
+The last six cases per drive in `WholeCalls.HC` fill a one-sector
+directory and exhaust the disk. In `FAT32DirNew`, a two-slot name
+occupies the last two slots before the request for a new end marker
+throws `Drv`. A three-slot name leaves two deleted slots instead.
+`RedSeaDirNew` releases the old directory extent before it asks for
+two consecutive sectors. On failure the bit for the old extent stays
+clear. Both guests skip the resident cache update on that exception.
 
 `FileSysFAT.HC::FAT32FileWrite` and `DskCFile.HC::FOpen` in `w` mode
 delete the old name and free its chain before allocating a replacement.
@@ -8886,9 +8906,15 @@ read-only image devices on M–P and writable image devices on Q–S. Both
 use the 88-sector RedSea offset and a fixed contiguous extent. The
 writable path creates the backing file, formats its RedSea volume and
 writes the ISO descriptor and El Torito prefix before publishing the device.
-The backing stream, name and cluster buffer belong to Adam; device locking
+The backing stream, name and cluster buffer belong to Adam. Device locking
 forwards to the backing device. `DskCFile.UCPP`, `DskBlk.UCPP` and
 `FileSysRedSea.UCPP` share bounded device I/O for RAM and writable images.
+
+The host build links Adam's `Mount2`, `Mount`, `Unmount`, `MountFile` and
+`DskPrt` into `Compiler.BIN` alongside the file manager. This leaves room
+for the storage routines below the relocated BIOS loader. `KCfg.BIN`
+imports `Mount2` by its HolyC name. `MakeDoc` binds `MountFile` for the
+terminal's right-click menu.
 
 `Kernel/BlkDev/DskBlk.HC` calls `FBlkRead` or `FBlkWrite` on the
 image's backing file. For a contiguous file those functions issue a
