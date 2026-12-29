@@ -63,6 +63,12 @@ constexpr auto fat_drive_exceptions=[] {
 }();
 constexpr std::string_view drive_delete_exceptions[]{
     "Drv","BlkDev","Drv","Drv","Drv","Drv"};
+constexpr auto drive_command_exceptions=[] {
+  std::array<std::string_view,46> errors;
+  errors.fill("Drv");
+  for (unsigned i=14;i<=20;i++) errors[i]="BlkDev";
+  return errors;
+}();
 constexpr std::string_view iso_command_exceptions[]{"Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view iso_layout_exceptions[]{
     "Drv","Drv","BlkDev","Drv","Drv","BlkDev","BlkDev","BlkDev"};
@@ -128,6 +134,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Init calls FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF DONE\n", drive_init_exceptions, true},
     {"drive-delete", "/DriveDelete.HC", "", "Drive delete ", "DONE",
      "Drive delete 3FFFF 3FFFF 3FFFF 3FFFF DONE\n", drive_delete_exceptions, true},
+    {"drive-commands", "/DriveCommands.HC", "", "Drive commands ", "DONE",
+     "Drive commands 3FFFFFFFFFFF FF FFFFFFFF F DONE\n", drive_command_exceptions, true},
     {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
      "ISO commands FFFFFF 1FFFF 1FFFF F DONE\n", iso_command_exceptions, true},
     {"iso-layout", "/ISOLayout.HC", "", "ISO layout ", "DONE",

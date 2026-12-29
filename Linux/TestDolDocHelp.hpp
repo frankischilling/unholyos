@@ -1324,12 +1324,17 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:BlkRead","Kernel/BlkDev/DskBlk.HC.Z");
   verify_source("MN:BlkWrite","Kernel/BlkDev/DskBlk.HC.Z");
   verify_source("MN:BlkWriteZero","Kernel/BlkDev/DskBlk.HC.Z");
-  for (const char *name:{"BlkReadHC","BlkWriteHC","DrvChkHC","BlkDevChkHC",
+  for (const char *name:{"BlkReadHC","BlkWriteHC","BlkWriteZeroHC","DrvChkHC","BlkDevChkHC",
                          "Let2BlkDevHC","DrvIsWritableHC","Let2DrvHC","BlkDevInitHC"})
     verify_source(std::string("MN:")+name,"Kernel/KUtils.asm");
   verify_source("MN:BlkDevNextFreeSlotHC","Kernel/KUtils.asm");
   verify_source("MN:DrvMakeFreeSlotHC","Kernel/BlkDev/DskDrv.asm");
   verify_source("MN:DrvNextFreeLetHC","Kernel/BlkDev/DskDrv.asm");
+  for (const char *symbol:{"MN:Drv2LetHC","MN:Let2LetHC","MN:Let2BlkDevTypeHC",
+                           "MN:DrvMapHC","MN:DrvTextAttrGetHC","MN:DskCacheInvalidateHC",
+                           "MN:DskChgHC","MN:DrvHC","MN:DrvSerialNumHC","MN:DrvModelNumHC",
+                           "MN:DrvRepHC"})
+    verify_source(symbol,"Kernel/BlkDev/DskDrv.asm");
   verify_source("MN:ATAMountHC","Kernel/BlkDev/DskATAId.asm");
   verify_source("MN:Clus2Blk","Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusAlloc","Kernel/BlkDev/DskClus.HC.Z");
@@ -1361,7 +1366,8 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:Let2BlkDev","Kernel/BlkDev/DskBlkDev.HC.Z");
   verify_source("MN:BlkDevAddImage","Kernel/BlkDev/DskAddDev.UCPP");
   verify_source("MN:FOpenImageRead","Kernel/BlkDev/DskCFile.UCPP");
-  for (const char *name:{"BlkDevRAMInit","BlkDevEnsureInitialized","BlkDevInitCpp",
+  for (const char *name:{"BlkDevRAMInit","BlkDevRAMInitGuest","BlkDevInitGuestCpp",
+                         "BlkDevEnsureInitialized","BlkDevInitCpp",
                          "BlkDevShortImage","BlkDevImageError"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskBlkDev.UCPP");
   verify_source("MN:RedSeaSignature","Kernel/BlkDev/FileSysRedSea.UCPP");
@@ -1371,8 +1377,9 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:Name2DirClus","Kernel/BlkDev/DskStrB.HC.Z");
   verify_source("MN:Name2ParentDirClus","Kernel/BlkDev/DskStrB.HC.Z");
   verify_source("MN:ISOInit","Kernel/BlkDev/DskCDDVD.HC.Z");
-  for (const char *name:{"RedSeaInit","RedSeaCd","RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
+  for (const char *name:{"RedSeaInit","RedSeaValidate","RedSeaCd","RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysRedSea.HC.Z");
+  verify_source("MN:RedSeaValidateHC","Kernel/BlkDev/FileSysRedSea.asm");
   verify_source("MN:RedSeaFreeClus","Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Kernel/BlkDev/DskAddDev.HC.Z");

@@ -4,6 +4,8 @@
 
 extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),BlkReadHC(),BlkWriteHC();
 extern "C" void DrvLockHC(),DrvUnlockHC(),RedSeaFreeFreeLstHC(),ThrowHC();
+extern "C" void Let2DrvHC(),Let2BlkDevHC(),Drv2LetHC(),BlkDevChkHC(),BlkDevInitHC();
+extern "C" void DskCacheInvalidateHC(),DrvTextAttrGetHC(),DrvModelNumHC(),DrvSerialNumHC();
 
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
@@ -920,9 +922,8 @@ extern "C" uint64_t Let2LetCpp(uint8_t drv_let)
   return drv_let;
 }
 
-extern "C" int64_t Let2BlkDevTypeCpp(uint8_t drv_let)
+static int64_t DrvLetterType(uint8_t drv_let)
 {
-  drv_let=Let2LetCpp(drv_let);
   if ('A'<=drv_let && drv_let<='B')
     return BDT_RAM;
   if ('C'<=drv_let && drv_let<='L')
@@ -934,6 +935,11 @@ extern "C" int64_t Let2BlkDevTypeCpp(uint8_t drv_let)
   if ('T'<=drv_let && drv_let<='Z')
     return BDT_ATAPI;
   return BDT_NULL;
+}
+
+extern "C" int64_t Let2BlkDevTypeCpp(uint8_t drv_let)
+{
+  return DrvLetterType(Let2LetCpp(drv_let));
 }
 
 CDrv *MountedDrive(char letter)
@@ -1044,6 +1050,35 @@ extern "C" void DskCacheInvalidateCpp(CDrv *dv)
   if (!DskCacheInvalidate(dv)) RaiseHolyC(0x767244); // Drv
 }
 
+extern "C" void DskCacheInvalidateGuestCpp(CDrv *dv,CExeFrame frame)
+{
+  frame.Invoke(dv,DrvChkHC,1);
+  auto *bd=dv->bd;
+  CDrvInit init{dv,frame};
+  init.Run([&]() {
+    // BlkDevInit checks the first letter even on a warm device.
+    if (!frame.Invoke(bd,BlkDevInitHC))
+      init.Fail();
+    if (bd->type==BDT_ATAPI) {
+      if (!DrvRefresh(*dv,true))
+        init.Fail();
+    } else if (bd->flags&BDF_READ_CACHE)
+      // The block cache and Adam's HTT_FILE entries have separate lifetimes.
+      DskCacheInvalidate2Cpp(dv);
+  });
+}
+
+static void DrvResetTray(CBlkDev &bd)
+{
+  // DskChg resets the IDE unit before taking the drive lock. A reset
+  // would release the tray held by an open image.
+  if (bd.type==BDT_ATAPI && bd.base0 && !(BootAHCI() && AHCIDVDMatches(bd))) {
+    const bool unlock=BlkDevLockCpp(&bd);
+    if (!BlkDevMediaPinned(bd)) ATAInitCpp(bd);
+    if (unlock) BlkDevUnlockCpp(&bd,false);
+  }
+}
+
 static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
 {
   if (!BlkDevLockTarget(dv.bd)) return false;
@@ -1054,13 +1089,7 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
   if (bd.type==BDT_ATAPI && !(bd.flags&BDF_INITIALIZED))
     return BlkDevInitCpp(&bd);
   if (dsk_chg && (bd.flags&removable)==removable) {
-    // DskDrv.HC reinitializes the IDE unit before taking the drive
-    // lock. A reset would release the tray held by an open image.
-    if (bd.type==BDT_ATAPI && bd.base0 && !(BootAHCI() && AHCIDVDMatches(bd))) {
-      const bool unlock=BlkDevLockCpp(&bd);
-      if (!BlkDevMediaPinned(bd)) ATAInitCpp(bd);
-      if (unlock) BlkDevUnlockCpp(&bd,false);
-    }
+    DrvResetTray(bd);
     return DskCacheInvalidate(&dv);
   }
   CDiskLock lock(dv);
@@ -1104,6 +1133,23 @@ extern "C" void DskChgCpp(uint8_t drv_let)
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   if (!DskChg(*dv,caller))
     RaiseHolyC(0x767244); // Drv
+}
+
+extern "C" void DskChgGuestCpp(uint8_t drv_let,CExeFrame frame)
+{
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,1));
+  auto *bd=dv->bd;
+  if (!bd) frame.Invoke(bd,BlkDevChkHC,1);
+  if (!(bd->flags&BDF_INITIALIZED)) {
+    if (!frame.Invoke(bd,BlkDevInitHC))
+      frame.Invoke(reinterpret_cast<void *>(0x767244),ThrowHC,0);
+  } else if (bd->flags&BDF_REMOVABLE) {
+    DrvResetTray(*bd);
+    frame.Invoke(dv,DskCacheInvalidateHC);
+  }
+  frame.Invoke(letter,DrvHC);
+  frame.Invoke(dv,RedSeaFreeFreeLstHC);
 }
 
 extern "C" uint64_t DVDEjectCpp(uint8_t letter)
@@ -1162,14 +1208,25 @@ extern "C" uint64_t DrvCpp(uint8_t drv_let)
   return DrvChecked(drv_let,nullptr);
 }
 
-extern "C" uint64_t DrvGuestCpp(uint8_t drv_let)
+extern "C" uint64_t DrvGuestCpp(uint8_t drv_let,CExeFrame frame)
 {
-  return Drv(drv_let,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,1));
+  auto *bd=reinterpret_cast<CBlkDev *>(frame.Invoke(dv->bd,BlkDevChkHC,1));
+  if (dv!=CurrentTask()->cur_dv) {
+    if ((bd->flags&BDF_REMOVABLE) && !(bd->flags&BDF_INITIALIZED))
+      frame.Invoke(reinterpret_cast<void *>(frame.Invoke(dv,Drv2LetHC)),DskChgHC);
+    if (bd->type==BDT_RAM || bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)
+      frame.Invoke(bd,BlkDevInitHC);
+  }
+  return DrvRoot(*dv,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static char *DrvIDString(uint8_t drv_let,size_t word,size_t cnt)
+static char *DrvIDString(uint8_t drv_let,size_t word,size_t cnt,CExeFrame frame={})
 {
-  auto *bd=Let2BlkDevCpp(drv_let,true);
+  auto *bd=frame.execute?reinterpret_cast<CBlkDev *>(
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(drv_let)),Let2BlkDevHC,1)):
+      Let2BlkDevCpp(drv_let,true);
   if (!bd->dev_id_record)
     return nullptr;
   auto *st=CAlloc(cnt*2+1,CurrentTask()->data_heap);
@@ -1191,9 +1248,19 @@ extern "C" char *DrvSerialNumCpp(uint8_t drv_let)
   return DrvIDString(drv_let,10,10);
 }
 
+extern "C" char *DrvSerialNumGuestCpp(uint8_t drv_let,CExeFrame frame)
+{
+  return DrvIDString(drv_let,10,10,frame);
+}
+
 extern "C" char *DrvModelNumCpp(uint8_t drv_let)
 {
   return DrvIDString(drv_let,27,20);
+}
+
+extern "C" char *DrvModelNumGuestCpp(uint8_t drv_let,CExeFrame frame)
+{
+  return DrvIDString(drv_let,27,20,frame);
 }
 
 extern "C" {
@@ -1205,12 +1272,12 @@ extern "C" uint64_t DrvTextAttrGetCpp(uint8_t drv_let)
 {
   drv_let=Let2LetCpp(drv_let);
   if ('A'<=drv_let && drv_let<='Z')
-    return blkdev_text_attr[Let2BlkDevTypeCpp(drv_let)]<<4 |
+    return blkdev_text_attr[DrvLetterType(drv_let)]<<4 |
            drv_text_attr[drv_let%sizeof(drv_text_attr)];
   return 15;
 }
 
-extern "C" void DrvRepCpp()
+extern "C" void DrvRepGuestCpp(CExeFrame frame)
 {
   PutS("\nDefined Drives:\n");
   for (size_t i=0;i<DRVS_NUM;i++) {
@@ -1218,20 +1285,23 @@ extern "C" void DrvRepCpp()
     if (dv->dv_signature!=DRV_SIGNATURE_VAL)
       continue;
     auto *bd=dv->bd;
-    auto drv_let=Drv2LetCpp(dv);
-    auto attr=DrvTextAttrGetCpp(drv_let);
+    auto drv_let=frame.execute?frame.Invoke(dv,Drv2LetHC):Drv2LetCpp(dv);
+    auto *letter=reinterpret_cast<void *>(drv_let);
+    auto attr=frame.execute?frame.Invoke(letter,DrvTextAttrGetHC):DrvTextAttrGetCpp(drv_let);
     const uint64_t args[]{
         attr&15,attr>>4,drv_let,
         uint64_t(dv->fs_type&FSG_TYPE_MASK),reinterpret_cast<uintptr_t>("ST_DRV_TYPES"),
         bd->type,reinterpret_cast<uintptr_t>("ST_BLKDEV_TYPES"),
         bd->base0,bd->base1,bd->unit};
     PrintCpp("$FG,%d$$BG,%d$%C %-8Z %-10Z %04X %04X %02X\n",10,args);
-    if (auto *st=DrvModelNumCpp(drv_let)) {
+    if (auto *st=frame.execute?reinterpret_cast<char *>(frame.Invoke(letter,DrvModelNumHC)):
+                              DrvModelNumCpp(drv_let)) {
       const uint64_t arg=reinterpret_cast<uintptr_t>(st);
       PrintCpp("   Model# :%s\n",1,&arg);
       Free(st);
     }
-    if (auto *st=DrvSerialNumCpp(drv_let)) {
+    if (auto *st=frame.execute?reinterpret_cast<char *>(frame.Invoke(letter,DrvSerialNumHC)):
+                              DrvSerialNumCpp(drv_let)) {
       const uint64_t arg=reinterpret_cast<uintptr_t>(st);
       PrintCpp("   Serial#:%s\n",1,&arg);
       Free(st);
@@ -1251,4 +1321,9 @@ extern "C" void DrvRepCpp()
   }
   const uint64_t home=reinterpret_cast<uintptr_t>(blkdev.home_dir);
   PrintCpp("Home Dir:\"%s\"\n",1,&home);
+}
+
+extern "C" void DrvRepCpp()
+{
+  DrvRepGuestCpp({});
 }

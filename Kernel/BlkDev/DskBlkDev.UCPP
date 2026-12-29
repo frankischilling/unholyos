@@ -341,8 +341,42 @@ bool BlkDevInitATAPI(CBlkDev &bd,CDrv &dv)
   return res;
 }
 
-extern "C" uint64_t BlkDevInitDriveCpp(CBlkDev *bd,CDrv *dv)
+extern "C" void AMAllocHC(),RedSeaValidateHC(),RedSeaInitHC(),RedSeaFmtHC();
+extern "C" void DskCacheInvalidateHC(),Let2DrvHC();
+
+// Let2Drv can resolve a caller's RAM disk before it has a slot in blkdev.drvs.
+static bool BlkDevRAMInitGuest(CBlkDev &bd,CDrv &dv,CExeFrame frame)
 {
+  if (LBts(&bd.flags,BDf_INITIALIZED))
+    return true;
+  bd.flags|=BDF_INIT_IN_PROGRESS;
+  if (!bd.RAM_dsk) {
+    if (uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
+      frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
+    auto *bytes=reinterpret_cast<void *>((uint64_t(bd.max_blk)+1)*BLK_SIZE);
+    bd.RAM_dsk=reinterpret_cast<uint8_t *>(frame.Invoke(bytes,AMAllocHC));
+    bd.max_blk=MSize(bd.RAM_dsk)/BLK_SIZE-1;
+  }
+  dv.fs_type=FSt_REDSEA;
+  dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
+  auto *letter=reinterpret_cast<void *>(uintptr_t(bd.first_drv_let));
+  if (frame.Invoke(letter,RedSeaValidateHC))
+    frame.Invoke(&dv,RedSeaInitHC);
+  else
+    frame.Invoke(letter,RedSeaFmtHC,true);
+  if (bd.flags&BDF_READ_CACHE)
+    frame.Invoke(&dv,DskCacheInvalidateHC);
+  bd.flags&=~BDF_INIT_IN_PROGRESS;
+  return true;
+}
+
+extern "C" uint64_t BlkDevInitGuestCpp(CBlkDev *bd,CExeFrame frame)
+{
+  if (!bd)
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+  auto *letter=reinterpret_cast<void *>(uintptr_t(bd->first_drv_let));
+  auto *dv=frame.execute?reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,true)):
+                         Let2DrvCpp(bd->first_drv_let,true);
   if (bd->flags&BDF_INITIALIZED)
     return true;
   if (bd->type==BDT_NULL || bd->type>BDT_ATAPI) {
@@ -353,6 +387,8 @@ extern "C" uint64_t BlkDevInitDriveCpp(CBlkDev *bd,CDrv *dv)
     return old;
   }
   BlkDevChkCpp(bd,true);
+  if (bd->type==BDT_RAM && dv->bd==bd && frame.execute && !BlkDevSlot(blkdev,bd))
+    return BlkDevRAMInitGuest(*bd,*dv,frame);
   if (bd->type==BDT_ATAPI)
     return BlkDevInitATAPI(*bd,*dv);
   CDiskLock lock(*bd);
@@ -361,9 +397,7 @@ extern "C" uint64_t BlkDevInitDriveCpp(CBlkDev *bd,CDrv *dv)
 
 extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
 {
-  if (!bd)
-    RaiseHolyC(0x7665446B6C42); // BlkDev
-  return BlkDevInitDriveCpp(bd,Let2DrvCpp(bd->first_drv_let,true));
+  return BlkDevInitGuestCpp(bd,{});
 }
 
 extern "C" CBlkDev *BlkDevsReleaseNext(size_t *i)
