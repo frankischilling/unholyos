@@ -2730,17 +2730,30 @@ just written. The inner loop keeps that value and combines it with the
 next destination word. The clipping masks come from `gr.to_8_bits`.
 MONO also applies `gr.to_8_colors` to each word.
 
-The C++ edge load supplies zero for bytes outside the image. The default
-masks discard those bytes. When a custom mask exposes them, the adapter
-uses the compiled HolyC entry to preserve the original adjacent reads.
-It also uses that entry for unaligned opaque bodies or strides. Before
-Adam binds the original entry, only the bounded C++ load is available.
+The word operations round byte offsets down to a multiple of eight
+relative to each bitmap's body. `GrBlot` applies the source shift before
+the row loop. Each row starts at the rounded offsets plus that shift on
+the source side. A custom edge mask can expose bytes next to the view.
+The caller must supply that backing storage. The native edge load skips
+masked bytes when a word crosses the end of the view.
+
+`GrRect` rounds the destination offset on every row. This also affects
+horizontal and vertical lines drawn as rectangles. `GrPutChar` rounds
+the first row of each character cell and then advances by the stride.
+These rules give different results when the stride is odd.
 
 `DCDiff` compares rows of the update's logical width. Its reverse scan
 starts at the end of each physical allocation. The column scans use
-each bitmap's own stride. This also works for opaque and screen updates
-and for a larger base. The adapter keeps the HolyC entry for dimensions
-that would take the scan beyond the base.
+each bitmap's own stride. The native entry accepts a narrower base if
+its storage covers both scans, including bytes in row padding. The
+adapter keeps the HolyC entry for dimensions that would take a scan
+beyond the base.
+
+[BlotPacked.HC](../Linux/Fixtures/BlotPacked.HC) checks all eight offsets
+for both bodies, eight pitches for each bitmap, custom masks, overlap
+and window coverage. It also compares 805 bitmap pairs, changing one
+byte at a time in the update and the base. Run `make test-doc-callbacks`
+or `make run-vmware-doc`.
 
 `make test-boot-graphics` runs `BlotWordProbe.HC` and `BlotOrderProbe.HC`.
 The probes check clipped offsets, both edge masks, overlap in each
