@@ -363,7 +363,8 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
                       var[4] && ReadGuestName(vm,var[4])=="DolDoc/Misc" &&
                       !var[6] &&
                       var[8]==68 && var[9]==GVF_ARRAY &&
-                      var[12] && Read<3>(var[12])[1]==17 && data==boot_symbols->exports.at(name) &&
+                      var[12] && Read<3>(var[12])[1]==17 &&
+                      Contains(compiler_payload,data,68) && data==boot_symbols->exports.at(name) &&
                       popup_symbols.insert(name).second,"Invalid DocHighlight color table");
           } else if (name == "gr") {
             Check(!gr_data && var[8] == sizeof(CGrGlbls) &&

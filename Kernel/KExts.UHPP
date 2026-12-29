@@ -5,7 +5,6 @@
 #include "../HomeSys.UHPP"
 #include "KernelB.UHPP"
 
-struct CDocHexResult;
 struct CPlainParse;
 
 // Compiler/CExts.HC references supplied by Adam after CInit.
@@ -44,8 +43,8 @@ struct CCompilerImports
   char *(*DocPickNameCpp)(bool directory);
   void (*EdInsWidgetWizCpp)(CDoc *doc);
   decltype(&::MakeAdam) MakeAdam;
-  CDocHexResult (*DocRecalcHexCpp)(CDoc *,CDocEntry *,int32_t,int32_t,uint32_t,bool,bool);
-  void (*DocHexXYCpp)(CDoc *);
+  bool (*DocRecalc)(CDoc &,uint64_t);
+  int64_t (*DocEntryRunCpp)(CDoc *,CDocEntryBase *,uint8_t,int64_t *);
   void (*EdHexInsCpp)(CDoc *,uint8_t);
   void (*DocDump)(CDoc *,int64_t);
   decltype(&::MakeHome) MakeHome;
@@ -81,8 +80,8 @@ static_assert(offsetof(CCompilerImports, DocPlainToggleCpp) == 168);
 static_assert(offsetof(CCompilerImports, DocPickNameCpp) == 176);
 static_assert(offsetof(CCompilerImports, EdInsWidgetWizCpp) == 184);
 static_assert(offsetof(CCompilerImports, MakeAdam) == 192);
-static_assert(offsetof(CCompilerImports, DocRecalcHexCpp) == 200);
-static_assert(offsetof(CCompilerImports, DocHexXYCpp) == 208);
+static_assert(offsetof(CCompilerImports, DocRecalc) == 200);
+static_assert(offsetof(CCompilerImports, DocEntryRunCpp) == 208);
 static_assert(offsetof(CCompilerImports, EdHexInsCpp) == 216);
 static_assert(offsetof(CCompilerImports, DocDump) == 224);
 static_assert(offsetof(CCompilerImports, MakeHome) == 232);
@@ -100,15 +99,13 @@ extern "C" const CCompilerImports *compiler_imports;
 bool CompilerImportsPublish(const CCompilerImports &imports);
 
 // Imports supplied by Adam's DolDoc implementation.
-enum class DocSource;
 struct CDocImports
 {
-  uintptr_t DocUnlock, DocBottom, DocGetStr2, PopUpPickLst;
+  uintptr_t DocUnlock, DocBottom, DocGetStr2, DocEntryRun;
   void (*DocPrintPartialData)(CDoc *doc,const char *text);
   char *(*DocLinkPaths)(const char *name,char **edit_name,uint64_t &error);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
   uintptr_t DocHelpIdx,Lex,PrsDocFlags,DocPrintPartial;
-  void (*DocSourceHighlight)(DocSource,CDocSettings &,const char *,size_t,uint32_t,uint32_t *);
   uintptr_t MountFile;
   uintptr_t DocGoToLine,DocFind,DocAnchorFind,EdFindNext,EdFindPaired,EdFindReplace,EdGoToLine;
   // GodExt.HC declares these calls before DolDoc loads.

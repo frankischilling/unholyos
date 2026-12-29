@@ -3,7 +3,7 @@
 #include "../../Compiler/CompilerA.UHPP"
 #include "../../Kernel/KExts.UHPP"
 
-extern "C" void DocEdHC(),DocEntryRunHC(),DocWriteHC(),EdHC(),EdLinkCvtHC();
+extern "C" void DocEdHC(),DocWriteHC(),EdHC(),EdLinkCvtHC();
 extern "C" void DocReadHC(),DocReadHomeHC(),FileFindHC(),DirContextNewHC(),DirContextDelHC();
 
 char *DocEntryLinkChecked(CDoc *doc,CDocEntryBase *entry,uint64_t &error)
@@ -127,7 +127,8 @@ static bool DocFileEd(int64_t type,const char *filename,const char *needle,
     if (frame.Invoke(doc,DocEdHC,edf_dof_flags|DOF_DONT_HOME)) {
       DocLock(*doc);
       if (doc->cur_entry!=&doc->head)
-        frame.Invoke(doc,DocEntryRunHC,doc->cur_entry,true,0);
+        frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocEntryRun),
+                     doc->cur_entry,true,0);
       DocUnlock(*doc);
       if (!in_memory) {
         frame.Invoke(doc,DocWriteHC,0);
