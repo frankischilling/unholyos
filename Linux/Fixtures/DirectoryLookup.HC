@@ -121,8 +121,11 @@ I64 LookupOne(CDrv *dv,I64 m,Bool fat)
   if (31<=m<=34) dv->bd->first_drv_let='!';
   if (Fs==adam_task && (doc=DocPut))
     restore=!LBts(&doc->flags,DOCf_DONT_SWAP_OUT);
-  if (lookup_result[m]<0 && Fs!=adam_task && !IsSingleUser) yields++;
   CLI
+  if (lookup_result[m]<0 && Fs!=adam_task && !IsSingleUser) {
+    TaskWait(adam_task);
+    yields++;
+  }
   u=Fs->swap_cnter;
   try {
     switch (m) {

@@ -524,7 +524,7 @@ HOLYC_CPP FifoI64CntHC,FifoI64CntCpp,1
 HOLYC_CPP QSortHC,QSortCpp,4
 HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
-HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3
+HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3,0,HC_CALL_PRINT
 HOLYC_CPP FileNameAbsHC,FileNameAbsGuestCpp,2
 HOLYC_CPP DirNameAbsHC,DirNameAbsGuestCpp,1
 HOLYC_CPP DirCurHC,DirCurGuestCpp,2

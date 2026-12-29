@@ -1293,6 +1293,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:DskCacheClusterRun","Kernel/BlkDev/DskCache.UCPP");
   for (const char *name:{"FReadBuffered","FBlkWrite2","FSetClusCpp"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskCFile.UCPP");
+  verify_source("MN:BlkRAMReadRun","Kernel/BlkDev/DskBlk.UCPP");
   for (const char *name:{"FAT32StreamReadRun","FAT32StreamWriteRun","FAT32ReadWhole"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.UCPP");
   verify_source("MN:DskCacheInvalidate","Kernel/BlkDev/DskDrv.HC.Z");

@@ -743,15 +743,19 @@ the ATA disk automatically, so the reference wrapper called
 executed the unchanged source through `ExePutS` from a GDB-restored
 guest allocation. The image hash remained unchanged after both runs.
 
-The native-only `Fat32RejectProbe.HC` rejects cycles, short chains
-and required links to free, reserved or bad clusters. The 100 bytes of
-`BAD.BIN` fit in the first cluster, so its unused link to 1 does not
-prevent the read. The probe catches `BlkDev` on replacement, file write,
-deletion and directory creation. It checks that the original file survives
-and the new directory is absent. It reports `FAT32 reject probe 3F` on the valid volume and
-`FAT32 invalid geometry rejected` on the invalid volume. These malformed
-cases are intentionally not run through the pinned reader. The focused
-and full-suite commands use generated images and QEMU snapshots:
+`Fat32RejectProbe.HC` checks the HolyC reader on the generated ATA
+volume. `LOOP.BIN` repeats the first cluster, and `SHORT.BIN` raises
+`Drv` when its link ends the chain too soon. The 100 bytes of `BAD.BIN`
+fit in the first cluster, so its unused link to 1 does not prevent the
+read. The probe catches `BlkDev` on replacement, file write, deletion
+and directory creation. It checks that the original file survives and
+the new directory is absent. It reports `FAT32 reject probe 3F` on the
+valid volume and `FAT32 invalid geometry rejected` on the invalid volume.
+[WholeReads.HC](../Linux/Fixtures/WholeReads.HC) compares these link
+values on disposable RAM drives in both guests. The internal byte
+reader has a separate [chain validation test](../Linux/TestFAT32Reads.cpp).
+
+The focused and full-suite commands use generated images and QEMU snapshots.
 
 ```sh
 make -j4 BUILD=build/fat-check test

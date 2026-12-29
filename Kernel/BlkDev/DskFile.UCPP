@@ -5,6 +5,10 @@ extern "C" void DirContextNewHC(),CdHC(),ExpandBufHC(),ThrowHC();
 extern "C" void RedSeaFilesDelHC(),FAT32FilesDelHC(),ClusAllocHC();
 extern "C" void RedSeaDirNewHC(),FAT32DirNewHC(),DrvChkHC();
 extern "C" void ClusBlkWriteHC(),BlkWriteHC();
+extern "C" void FileNameAbsHC(),ToggleZorNotZHC(),DirContextDelHC(),FileAttrHC();
+extern "C" void DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),BlkReadHC(),ClusBlkReadHC();
+extern "C" void RedSeaFileFindHC(),FAT32FileFindHC();
+extern "C" void RedSeaFileReadHC(),FAT32FileReadHC(),ISO1FileReadHC();
 
 struct CFileIO
 {
@@ -20,6 +24,14 @@ struct CFileIO
   {
     dirc=reinterpret_cast<CDirContext *>(frame.Invoke(name,DirContextNewHC,0,create,0));
     return dirc;
+  }
+
+  void Restore(void *data=nullptr)
+  {
+    temp=data;
+    frame.Invoke(dirc,DirContextDelHC,true);
+    temp=nullptr;
+    dirc=nullptr;
   }
 };
 
@@ -239,14 +251,42 @@ static uint8_t *FileReadLocked(CDrv *dv,const char *cur_dir,const char *name,
 }
 
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
-                       size_t *size,uint64_t *attr,int64_t fs_type)
+                       size_t *size,uint64_t *attr,int64_t fs_type,CExeFrame frame)
 {
-  DrvChkCpp(dv,true);
+  if (frame.execute) frame.Invoke(dv,DrvChkHC,1);
+  else DrvChkCpp(dv,true);
   if (size) *size=0;
   if (attr) *attr=0;
-  if (!RawFileDrive(dv,fs_type) || !cur_dir || !name)
+  if (!RawFileDrive(dv,fs_type,frame) || !cur_dir || !name)
     return nullptr;
   // The FileSys readers unlock even when the caller owned the drive.
+  if (frame.execute) {
+    const bool fat=fs_type==FSt_FAT32;
+    CFileLookup read{{dv,frame,true}};
+    FileGuardCall(&read,CFileLookup::Release,[&]() {
+      frame.Invoke(dv,DrvLockHC);
+      const auto dir=frame.Invoke(dv,Name2DirClusHC,cur_dir);
+      CDirEntry de;
+      if (frame.Invoke(dv,fat?FAT32FileFindHC:RedSeaFileFindHC,dir,name,&de,FUF_JUST_FILES)) {
+        const auto bytes=uint64_t(de.size);
+        if (bytes>SIZE_MAX-BLK_SIZE || bytes>uint64_t(dv->size)*BLK_SIZE) read.io.Fail();
+        const auto blocks=(bytes+BLK_SIZE-1)/BLK_SIZE;
+        read.Alloc(blocks*BLK_SIZE+1);
+        if (!fat)
+          read.io.Read(read.buf,de.clus,blocks);
+        else if (de.clus>0 && de.clus<0x0FFFFFF8)
+          frame.Invoke(dv,ClusBlkReadHC,read.buf,de.clus,blocks);
+        else if (bytes)
+          MemSet(read.buf,0,bytes);
+        read.buf[bytes]=0;
+        if (size) *size=bytes;
+        if (attr) *attr=frame.Invoke(de.name,FileAttrHC,de.attr);
+      }
+      read.io.unlock=false;
+      return frame.Invoke(dv,DrvUnlockHC,0);
+    });
+    return read.buf;
+  }
   DrvLockCpp(dv);
   bool found;
   auto *buf=FileReadLocked(dv,cur_dir,name,size,attr,found);
@@ -480,7 +520,9 @@ static void CacheDiskRead(const char *name,uint8_t *data,size_t size,uint64_t at
 {
   if (data && (attr&RS_ATTR_RESIDENT)) {
     CMemLock lock(resident_lock_flags);
-    CacheResidentFile(name,data,size);
+    // A writer may have published a newer copy during DrvUnlock.
+    if (!HashFind(name,adam_task->hash_table,HTT_FILE))
+      CacheResidentFile(name,data,size);
   }
 }
 
@@ -561,6 +603,18 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
                         !(call ? call->frame.Invoke("..",CdHC,0) :
                           CdChecked("..",false,&bad_drive,&error))))
           break;
+        if (call) {
+          auto read=dv->fs_type==FSt_REDSEA?RedSeaFileReadHC:
+                    dv->fs_type==FSt_FAT32?FAT32FileReadHC:
+                    dv->fs_type==FSt_ISO9660?ISO1FileReadHC:nullptr;
+          if (read)
+            data=reinterpret_cast<uint8_t *>(call->frame.Invoke(
+                dv,read,task.cur_dir,dirc->mask,&size,&attr));
+          else
+            call->frame.Invoke("File System Not Supported\n",PrintErrHC,0);
+          found=data!=nullptr;
+          continue;
+        }
         if (!ReadableFS(*dv)) {
           FileReadError(nullptr,caller);
           continue;
@@ -574,13 +628,17 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
         }
         DrvUnlockCpp(dv,false);
       } while (parents && !found);
-      DirContextDelChecked(dirc,true,caller);
-      if (call) call->dirc=nullptr;
+      if (call) {
+        call->Restore(data);
+        CacheDiskRead(name,data,size,attr);
+      } else
+        DirContextDelChecked(dirc,true,caller);
       if (bad_drive) error=0x767244;
       // A malformed chain must not fall through to an alias or parent.
       if (found || error) return data;
     }
-  FileReadError(filename,caller);
+  if (call) call->frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,filename);
+  else FileReadError(filename,caller);
   return nullptr;
 }
 
@@ -591,17 +649,17 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
-  uint64_t path_error;
-  auto *path=FileNameAbsChecked(filename,task,0,path_error);
+  uint64_t path_error=0;
+  auto *path=call?reinterpret_cast<char *>(call->frame.Invoke(filename,FileNameAbsHC,0)):
+                  FileNameAbsChecked(filename,task,0,path_error);
   if (path_error && error) {
     *error=path_error;
     return nullptr;
   }
-  auto *alt = path ? ToggleZorNotZ(path, hc) : nullptr;
-  if (call) {
-    call->path=path;
-    call->alt=alt;
-  }
+  if (call) call->path=path;
+  auto *alt=!path?nullptr:call?reinterpret_cast<char *>(call->frame.Invoke(path,ToggleZorNotZHC)):
+                               ToggleZorNotZ(path,hc);
+  if (call) call->alt=alt;
   uint8_t *data = nullptr;
   size_t size = 0;
   uint64_t attr = 0;
@@ -783,7 +841,8 @@ static uint64_t FileWrite2(const char *filename,const uint8_t *data,
     if (call) call->temp=nullptr;
     Free(arc);
   }
-  DirContextDelChecked(dirc,!error,caller);
+  if (call && dirc && !error) call->Restore();
+  else DirContextDelChecked(dirc,!error,caller);
   Free(absname);
   return cluster;
 }

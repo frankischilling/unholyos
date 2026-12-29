@@ -359,9 +359,9 @@ extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus,CExeFrame fram
 }
 
 extern "C" uint8_t *RedSeaFileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
-                                     size_t *size,uint64_t *attr)
+                                     size_t *size,uint64_t *attr,CExeFrame frame)
 {
-  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_REDSEA);
+  return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_REDSEA,frame);
 }
 
 static uint64_t RedSeaBlocks(uint64_t bytes)

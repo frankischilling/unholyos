@@ -2,9 +2,11 @@
 
 constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
 constexpr std::string_view fat_reject_writes[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view fat_reject_io[]{
+    "Drv","Drv","Drv","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_reject_probe{
-    "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","1F",
-    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 3F\n",fat_reject_writes};
+    "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","3F",
+    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 3F\n",fat_reject_io};
 constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
