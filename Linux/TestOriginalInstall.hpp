@@ -76,10 +76,12 @@ static void BootOriginalInstall(const char *qemu,const fs::path &disk,
     std::this_thread::sleep_for(30ms);
   }
   OriginalInstallClick(vm,180,22);
-  vm.Hmp("sendkey n 150");
+  CCommandInput input(vm);
+  input.Tap("n");
   WaitOriginalInstall(vm,screen,prompt,45s,250ms,"Take Tour");
-  TypeGuestText(vm,R"("Wizard boot %d\n",6*7;)",false);
-  vm.Hmp("sendkey ret 100");
+  input.Wait(true);
+  GuestTextKeys(R"("Wizard boot %d\n",6*7;)",[&](const std::string &key){input.Tap(key);});
+  input.Tap("ret");
   WaitOriginalInstall(vm,screen,"Wizard boot 42",90s);
   vm.Quit();
   std::cout<<"Cold boot from "<<letter<<": ran HolyC (42)\n";

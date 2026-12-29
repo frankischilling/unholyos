@@ -433,34 +433,13 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text(R"(at ";" ~/Tmp.DD.Z)");
   // Wait for CmdLinePmt after the compiler error, then for GetStr in
   // the command itself. Both calls take input from the same keyboard.
-  const auto focus=ReadPhysical<1>(vm,ReadBootExport(vm,"sys_focus_task"))[0];
-  const auto counter=ReadBootExport(vm,"kbd")+offsetof(CKbdStateGlbls,cnt);
-  auto input_wait=[&](bool prompt) {
-    const uint64_t ready=TASKF_IDLE|(prompt ? TASKF_CMD_LINE_PMT : 0);
-    for (unsigned i=0;i<80;i++) {
-      const auto flags=ReadPhysical<1>(vm,focus+offsetof(CTask,task_flags),'w')[0];
-      if ((flags&(TASKF_IDLE|TASKF_CMD_LINE_PMT))==ready)
-        return;
-      std::this_thread::sleep_for(10ms);
-    }
-    throw std::runtime_error(prompt ? "Compiler error did not return to CmdLinePmt" :
-                                      "GetStr did not start reading input");
-  };
-  auto type_input=[&](std::initializer_list<const char *> line) {
-    auto count=ReadPhysical<1>(vm,counter)[0];
-    for (auto *name:line) {
-      vm.Hmp("sendkey "+std::string(name)+" 5");
-      // KbdHndlr counts both edges of each key, including Shift.
-      count+=std::string_view(name).starts_with("shift-") ? 4 : 2;
-      wait_mem(counter,count,"Incomplete key sequence in GetStr test");
-    }
-  };
-  input_wait(true);
-  type_input({"shift-apostrophe", "shift-2", "equal", "shift-5", "s", "backslash",
-              "n", "shift-apostrophe", "comma", "shift-g", "e", "t", "shift-s",
-              "t", "r", "shift-9", "shift-0", "semicolon", "ret"});
-  input_wait(false);
-  type_input({"a", "b", "backspace", "c", "ret"});
+  CCommandInput input(vm);
+  input.Wait(true);
+  GuestTextKeys(R"("@=%s\n",GetStr();)",[&](const std::string &key){input.Tap(key);});
+  input.Tap("ret");
+  input.Wait(false);
+  for (const auto *key:{"a","b","backspace","c","ret"})
+    input.Tap(key);
   wait_text("@=ac");
 
   constexpr uint64_t adam = 0x100300, win_left = 0x48, last_task = 0x88;

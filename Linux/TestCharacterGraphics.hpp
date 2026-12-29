@@ -509,6 +509,7 @@ static void GuestTextKeys(std::string_view text, auto tap)
       case ':': tap("shift-semicolon"); break;
       case ';': tap("semicolon"); break;
       case '?': tap("shift-slash"); break;
+      case '@': tap("shift-2"); break;
       case '#': tap("shift-3"); break;
       case '"': tap("shift-apostrophe"); break;
       case '\'': tap("apostrophe"); break;
@@ -553,6 +554,49 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
 {
   GuestTextKeys(text,[&](const std::string &key) { TapGuestKey(vm,key,2ms,7ms); });
 }
+
+// QMP can accept a second key before the guest has seen the first release.
+// Follow KbdHndlr's counter through each tap, including both Shift events.
+struct CCommandInput
+{
+  CMonitor &vm;
+  uint64_t focus,counter,count;
+
+  explicit CCommandInput(CMonitor &vm)
+      : vm(vm),focus(ReadBootExport(vm,"sys_focus_task")),
+        counter(ReadBootExport(vm,"kbd")+offsetof(CKbdStateGlbls,cnt)),
+        count(ReadPhysical<1>(vm,counter)[0]) {}
+
+  void Wait(bool prompt) const
+  {
+    const auto task=ReadPhysical<1>(vm,focus)[0];
+    Check(task,"No task has keyboard focus");
+    constexpr uint64_t mask=TASKF_IDLE|TASKF_CMD_LINE_PMT;
+    const uint64_t ready=TASKF_IDLE|(prompt ? TASKF_CMD_LINE_PMT : 0);
+    for (unsigned i=0;i<80;i++) {
+      const auto flags=ReadPhysical<1>(vm,task+offsetof(CTask,task_flags),'w')[0];
+      if ((flags&mask)==ready)
+        return;
+      std::this_thread::sleep_for(10ms);
+    }
+    throw std::runtime_error(prompt ? "CmdLinePmt did not start reading input" :
+                                      "GetStr did not start reading input");
+  }
+
+  void Tap(const std::string &name)
+  {
+    vm.Hmp("sendkey "+name+" 5");
+    count+=name.starts_with("shift-") ? 4 : 2;
+    uint64_t seen;
+    for (unsigned i=0;i<80;i++) {
+      std::this_thread::sleep_for(i ? 20ms : 6ms);
+      seen=ReadPhysical<1>(vm,counter)[0];
+      if (seen==count) return;
+    }
+    throw std::runtime_error("After "+name+" expected "+std::to_string(count)+
+                             " keyboard events, saw "+std::to_string(seen));
+  }
+};
 
 // Uses the same QMP input and physical-memory readers as the boot tests.
 struct CCharacterGraphicsTest
@@ -927,12 +971,15 @@ struct CCharacterGraphicsTest
 
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
-    auto coords = ReadPhysical<2>(vm, mouse[0]);
-    for (unsigned i = 0; i < 90; i++) {
+    static_assert(offsetof(CMsStateGlbls,pos)==0 && offsetof(CMsStateGlbls,timestamp)==128);
+    constexpr auto stamp=offsetof(CMsStateGlbls,timestamp)/sizeof(uint64_t);
+    auto coords=ReadPhysical<stamp+1>(vm,mouse[0]);
+    const auto deadline=Clock::now()+90*75ms;
+    for (unsigned i=0;i<90 && Clock::now()<deadline;i++) {
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         std::this_thread::sleep_for(100ms);
-        coords = ReadPhysical<2>(vm, mouse[0]);
+        coords=ReadPhysical<stamp+1>(vm,mouse[0]);
         if (std::abs(x - int64_t(coords[0])) <= tolerance &&
             std::abs(y - int64_t(coords[1])) <= tolerance)
           return;
@@ -940,14 +987,15 @@ struct CCharacterGraphicsTest
       }
       MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
                 std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
-      // WinMsUpdate publishes ms.pos after consuming a mouse packet.
-      // Allow the full interval for a snapped or delayed movement.
-      const auto previous = coords;
-      const unsigned polls = quick_pointer() ? 5 : 1;
-      for (unsigned j = 0; j < polls; j++) {
-        std::this_thread::sleep_for(75ms / polls);
-        coords = ReadPhysical<2>(vm, mouse[0]);
-        if (coords != previous)
+      // WinMsUpdate publishes the packet timestamp even when the grid
+      // snaps back to the same pixel. Avoid sending the same delta twice
+      // while a slow window manager still has a relative move pending.
+      const auto previous=coords[stamp];
+      const auto interval=quick_pointer() ? 15ms : 75ms;
+      for (auto elapsed=0ms;elapsed<450ms;elapsed+=interval) {
+        std::this_thread::sleep_for(interval);
+        coords=ReadPhysical<stamp+1>(vm,mouse[0]);
+        if (coords[stamp]!=previous)
           break;
       }
     }
