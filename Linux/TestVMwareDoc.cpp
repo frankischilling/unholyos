@@ -70,6 +70,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocSkipRun.HC");
   start+="\n"+Source("SpanWindows.HC");
   start+="\n"+Source("BlotPacked.HC");
+  start+="\n"+Source("LineStates.HC");
   start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("FatPrivate.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
@@ -412,6 +413,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc skip run ","3F DONE"},
       {"Window spans ","FFFFF FFFFF FFFFF FFFFF 3FF DONE"},
       {"Packed bitmaps ","FFFF 1F DONE"},
+      {"Line state ","FFFFFFFFFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"Private FAT ","3FFFF FF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
