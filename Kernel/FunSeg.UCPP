@@ -742,21 +742,23 @@ extern "C" uint64_t PutSrcLinkCpp(uintptr_t addr, int64_t count, char *buf)
   return 1;
 }
 
-extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags)
+extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags,CExeFrame frame)
 {
   auto *st = SrcEdLink(addr, cnt);
-  return EdFreeLink(st,edf_dof_flags,IsRawCpp());
+  return EdFreeLink(st,edf_dof_flags,IsRawCpp(),frame);
 }
 
-extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags)
+extern "C" void EdLiteFileLineHC();
+
+extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags,CExeFrame frame)
 {
   if (!st)
     return false;
   if (IsRawCpp()) {
     auto *sym = HashSourceSymbol(HashFind(st, CurrentTask()->hash_table, HTG_SRC_SYM));
-    return sym && sym->src_link && EdLiteFileLine(sym->src_link, edf_dof_flags);
+    return sym && sym->src_link && frame.Invoke(sym->src_link,EdLiteFileLineHC,edf_dof_flags);
   }
   const uint64_t arg = reinterpret_cast<uintptr_t>(st);
   auto *st2 = MStrPrintCpp("MN:%s", 1, &arg);
-  return EdFreeLink(st2,edf_dof_flags,false);
+  return EdFreeLink(st2,edf_dof_flags,false,frame);
 }

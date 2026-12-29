@@ -65,6 +65,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "DONE", "Doc page relative F DONE\n", {}, true},
     {"doc-link-calls", "/DocLinkCallProbe.HC", "", "Doc link calls ",
      "DONE", "Doc link calls 7 DONE\n", {}, true},
+    {"doc-file-calls", "/DocFileCalls.HC", "", "Doc file calls ", "DONE",
+     "Doc file calls 3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE\n", {}, true},
     {"doc-file-errors", "/DocFileErrors.HC", "", "Doc file errors ", "DONE",
      "Doc file errors 1FF 7F F FFFF DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",

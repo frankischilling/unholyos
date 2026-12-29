@@ -383,6 +383,19 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("DocSourceHighlight"),"DocSourceHighlight(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_COMMAND DocReadHC,DocReadFrameCpp,");
+  check(destination("DocWrite"),"static uint64_t DocWrite(");
+  check(destination("DocWriteCpp"),"uint64_t DocWriteCpp(");
+  check(destination("DocWriteGuestCpp"),"uint64_t DocWriteGuestCpp(");
+  RedSeaMedia::Require(destination("DocWrite")!=destination("DocWriteCpp") &&
+                       destination("DocWrite")!=destination("DocWriteGuestCpp") &&
+                       destination("DocWriteCpp")!=destination("DocWriteGuestCpp"),
+                       "DocWrite and its two adapters need distinct source links");
+  check(destination("DocWriteHC"),"HOLYC_COMMAND DocWriteHC,DocWriteGuestCpp,");
+  check(destination("DocFileEdHC"),"HOLYC_COMMAND DocFileEdHC,DocFileEdCpp,");
+  check(destination("DocLinkChkHC"),"HOLYC_COMMAND DocLinkChkHC,DocLinkChkCpp,");
+  check(destination("EdLinkCvtHC"),"EdLinkCvtHC:");
+  check(destination("Ed"),"bool EdGuestCpp(");
+  check(destination("Plain"),"bool PlainGuestCpp(");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
           "Lost Doc2PlainText allocation and sizing logic");
   assembly_links.CheckCallers(destination,check);

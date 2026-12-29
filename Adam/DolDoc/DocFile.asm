@@ -4,18 +4,20 @@ BITS 64
 SECTION .text
 %ifdef DOCFILE_KERNEL
 GLOBAL DocLoadHC,DocLoadReadHC,DocSaveHC,DocWriteHC
-GLOBAL DocReadHC,DocTypeHC,TypeHC
+GLOBAL DocReadHC,DocReadHomeHC,DocTypeHC,TypeHC
 GLOBAL DocInsDocHC
 EXTERN DocLoadGuestCpp,DocLoadReadCpp,DocSaveCpp,DocWriteGuestCpp
-EXTERN DocReadFrameCpp,DocTypeCpp,TypeCpp
+EXTERN DocReadFrameCpp,DocReadHomeCpp,DocTypeCpp,TypeCpp
 EXTERN DocInsDocCpp
 
 HC_KERNEL_FRAMES EXTERN
 HOLYC_COMMAND DocLoadHC,DocLoadGuestCpp,3
 HOLYC_COMMAND DocLoadReadHC,DocLoadReadCpp,4,0,0,DocLoadHC
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
-HOLYC_CPP DocWriteHC,DocWriteGuestCpp,2
+HOLYC_COMMAND DocWriteHC,DocWriteGuestCpp,2
 HOLYC_COMMAND DocReadHC,DocReadFrameCpp,2
+; Home overlays read the DVD source and retain a different save path.
+HOLYC_COMMAND DocReadHomeHC,DocReadHomeCpp,3,0,0,DocReadHC
 HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
 HOLYC_COMMAND DocTypeHC,DocTypeCpp,3
 HOLYC_COMMAND TypeHC,TypeCpp,2
@@ -25,7 +27,7 @@ GLOBAL StreamDocHC,DocLineReadHC,DocLineWriteHC
 GLOBAL DocCaptureUndoHC,DocUndoRestoreHC
 EXTERN StreamDocCpp,DocLineReadCpp,DocLineWriteCpp
 EXTERN DocReadHC
-EXTERN _Z14DocCaptureUndoR4CDocb,_Z14DocUndoRestoreR4CDoc
+EXTERN _Z14DocCaptureUndoR4CDocb9CExeFrame,_Z14DocUndoRestoreR4CDoc
 
 HOLYC_COMMAND StreamDocHC,StreamDocCpp,1,0,HC_CALL_PRINT
 
@@ -38,6 +40,10 @@ HOLYC_COMMAND StreamDocHC,StreamDocCpp,1,0,HC_CALL_PRINT
 	MOV	RDI,RAX
 	MOV	RSI,[RBP+24]
 	MOV	RDX,[RBP+32]
+%ifidni %1,DocLineWriteCpp
+	MOV	RCX,RBP
+	LEA	R8,[REL .execute]
+%endif
 	CALL	%1
 	HC_FRAME_LEAVE
 	RET	24
@@ -46,8 +52,9 @@ DocLineReadHC:
 	DOC_LINE DocLineReadCpp
 DocLineWriteHC:
 	DOC_LINE DocLineWriteCpp
+	HC_COMMAND_EXECUTE
 
-HOLYC_CPP DocCaptureUndoHC,_Z14DocCaptureUndoR4CDocb,2,1
+HOLYC_COMMAND DocCaptureUndoHC,_Z14DocCaptureUndoR4CDocb9CExeFrame,2,1
 HOLYC_CPP DocUndoRestoreHC,_Z14DocUndoRestoreR4CDoc,1
 SPRITE_DRAW_IMPORT StreamDocLock,DocLockHC,1
 SPRITE_DRAW_IMPORT StreamDocUnlock,DocUnlockHC,1

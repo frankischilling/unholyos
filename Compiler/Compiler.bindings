@@ -1032,6 +1032,7 @@ import native FileExpandStored __unholyos_sysv.FileExpandStored
 import native FileReadCpp __unholyos_sysv.FileReadCpp
 import native FileReadCheckedCpp __unholyos_sysv.FileReadCheckedCpp
 import native FileReadAtCpp __unholyos_sysv.FileReadAtCpp
+import native FileGuard __unholyos_sysv.FileGuard
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp
 import native FixSetCpp __unholyos_sysv.FixSetCpp
 import native GetStrCpp __unholyos_sysv.GetStrCpp
@@ -1201,7 +1202,7 @@ import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
 import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
-import native _Z14DocCaptureUndoR4CDocb __unholyos_sysv.DocCaptureUndo
+import native _Z14DocCaptureUndoR4CDocb9CExeFrame __unholyos_sysv.DocCaptureUndo
 import native _Z14DocUndoRestoreR4CDoc __unholyos_sysv.DocUndoRestore
 import native _Z10DocUndoDelP8CDocUndo __unholyos_sysv.DocUndoDel
 import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInsert

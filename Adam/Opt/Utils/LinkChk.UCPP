@@ -104,6 +104,9 @@ extern "C" int64_t LinkChkCpp(const char *files_find_mask, const char *fu_flags,
   auto fuf_flags = FileUtilityFlags("+r+$+f+F+O",fu_flags,frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
+  // The bulk scan restores its caller's output, locks and directory on
+  // failure. A direct DocLinkChk leaves the failing directory selected.
+  auto *saved=DirCurCpp(nullptr,nullptr);
   CUtilityFile io(caller,LinkChkFileHC);
   bool okay = true;
   int64_t res = 0;
@@ -117,6 +120,9 @@ extern "C" int64_t LinkChkCpp(const char *files_find_mask, const char *fu_flags,
   }
   DirTreeDelCpp(tmpde1);
   sys_progresses[1].max = 0;
+  if (!okay && saved)
+    CdCpp(saved,false);
+  Free(saved);
   io.Finish();
   if (!okay)
     RethrowHolyC();

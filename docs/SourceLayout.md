@@ -4835,21 +4835,39 @@ from a file found in a parent directory. In Tour 7, Shift-Esc from
 `Ed("~/HomeWrappers.HC.Z")` returns zero for the inherited copy and one
 for an account copy. The inherited file still opens under the Home name.
 `MakeDocHelp.UCPP::DocLinkPathsModule` returns both paths for this case.
-`EdLinkCvtPaths` passes the Home name through the fourth slot of the
-private `DocFileReadHC` adapter. `DocRead` reads the archived bytes and
-keeps the Home name for the title and saves. The HolyC entry points keep
-their original arguments. Explicit source links still open the archive.
+The private `DocFileEdHomeHC` entry receives the Home name in a sixth
+slot. It passes that name and the archived source to `DocReadHomeHC`.
+`DocRead` reads the archived bytes and keeps the Home name for the title
+and saves. Both adapters share the public routine's return sites. The
+public HolyC entries keep their original arguments. Explicit source
+links still open the archive.
 
 On a read error, `DocFileEd` restores `Silent` and leaves the requested
 line alone. The catch in `Adam/DolDoc/DocLink.HC` leaves
 `Fs->catch_except` clear, so the caller of `DocFileEd`, `Ed` or `Plain`
 receives the exception. A missing file on a valid drive instead returns
-false with line one under `EDF_BAIL`. The native editor releases its
-temporary link strings before it passes the error back to HolyC.
-`Linux/Bootstrap/DocLinkIndex.cpp` follows the adapters that return the
-same result and only raise or rethrow an exception. On the distribution
-DVD, `MN:DocFileEd` and `MN:EdLite` can use the translated bodies when
-there is no live source link. Their `Cpp` names open the adapters.
+false with line one under `EDF_BAIL`. The native editor releases the
+temporary Home path on both exits. On the distribution DVD,
+`MN:DocFileEd`, `MN:EdLite` and `MN:DocWrite` can use the translated
+bodies when there is no live source link. Their `Cpp` names open the
+adapters.
+
+The guest paths in `Adam/DolDoc/DocFile.UCPP` use the original `FileRead`
+and `FileWrite` entries. The line editor, undo capture, `Plain`, `Fix`,
+`Man`, `E` and the debugger's raw editor keep their own HolyC call sites.
+An exception during autosave leaves the undo record and lock in place.
+The early loader still takes errors as return values. `FileGuard` frees
+temporary buffers during unwinding without replacing the original throw.
+
+Terry A. Davis's `Adam/DolDoc/DocLink.HC::DocLinkChk` restores the
+directory only on normal return. A failed search leaves the document's
+directory selected. The bulk scan in `Adam/Opt/Utils/LinkChk.UCPP` also
+owns the temporary report. Unlike `LinkChk.HC::LinkChk`, it restores
+the caller's directory, output document, locks and progress on an error.
+`LinkChkProbe.HC` checks that cleanup. `DocFileCalls.HC` checks the
+direct call, damaged archives, missing drives and write failures on
+34 separate RedSea RAM disks. It compares the error, task and drive
+state, saved callers and the frames at `Fs->except_rbp`.
 
 When a link names a file directly under the boot drive's `Home` directory,
 `DocLinkPathsModule` checks the account copy and the installed default at

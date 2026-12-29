@@ -6,7 +6,7 @@ GLOBAL EdDollarCBHC,EdMoreCBHC,EdDollarTypeCBHC
 GLOBAL PlainHC
 EXTERN EdOverStrikeCBCpp,EdAutoSaveCBCpp,EdFilterCBCpp
 EXTERN EdDollarCBCpp,EdMoreCBCpp,EdDollarTypeCBCpp
-EXTERN PlainCpp
+EXTERN PlainGuestCpp
 
 SECTION .text
 BITS 64
@@ -17,6 +17,6 @@ HOLYC_CPP EdFilterCBHC,EdFilterCBCpp,3
 HOLYC_CPP EdDollarCBHC,EdDollarCBCpp,3
 HOLYC_CPP EdMoreCBHC,EdMoreCBCpp,3
 HOLYC_CPP EdDollarTypeCBHC,EdDollarTypeCBCpp,3
-HOLYC_CPP PlainHC,PlainCpp,2,1
+HOLYC_COMMAND PlainHC,PlainGuestCpp,2,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -36,7 +36,7 @@ HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2
 HOLYC_CPP SrcFileNameHC,SrcFileNameCpp,3
 HOLYC_CPP SrcEdLinkHC,SrcEdLink,3
 HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
-HOLYC_CPP EHC,ECpp,3,1
-HOLYC_CPP ManHC,ManCpp,2,1
+HOLYC_COMMAND EHC,ECpp,3,1
+HOLYC_COMMAND ManHC,ManCpp,2,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

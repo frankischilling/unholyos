@@ -251,20 +251,18 @@ extern "C" uint64_t BptRCpp(uint8_t *addr, CTask *task, uint8_t live,
                              uint8_t rem);
 extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
 extern "C" uint64_t DbgModeCpp(uint8_t enabled);
-extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags);
-extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags);
-bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
-            uint64_t &error);
-bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw);
-extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
-extern "C" bool FixCpp(int64_t edf_dof_flags);
+extern "C" bool ECpp(uintptr_t addr,int64_t cnt,int64_t edf_dof_flags,CExeFrame frame);
+extern "C" bool EdLiteCpp(const char *filename,int64_t num,int64_t edf_dof_flags,CExeFrame frame);
+bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw,CExeFrame frame);
+extern "C" bool EdLiteFileLine(const char *fl_file_line,int64_t edf_dof_flags,CExeFrame frame);
+extern "C" bool FixCpp(int64_t edf_dof_flags,CExeFrame frame);
 extern "C" void FixSetCpp(const char *filename, int64_t line);
 extern "C" void GCpp(uintptr_t ip, CTask *task);
 extern "C" void G2Cpp(uintptr_t ip, CTask *task);
 extern "C" uint64_t IsDbgModeCpp();
 extern "C" void SCpp(uintptr_t ip, CTask *task);
 
-extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags);
+extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags,CExeFrame frame);
 
 extern "C" void CallerRepCpp(uintptr_t rbp,CTask *task,const uintptr_t *frame);
 extern "C" void DCpp(const uint8_t *addr, int64_t cnt, uint8_t show_offset);

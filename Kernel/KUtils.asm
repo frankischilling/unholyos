@@ -338,7 +338,7 @@ EXTERN DocMaxCpp
 EXTERN DocEdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
 EXTERN PopUpColorCpp,PopUpColorLightingCpp,PopUpTransformCpp
 EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
-EXTERN EdCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
+EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
@@ -869,7 +869,7 @@ HOLYC_CPP DitherColorDrawItHC,DitherColorDrawItCpp,2
 HOLYC_CPP DitherColor2HC,DitherColor2Cpp,1
 HOLYC_CPP PopUpColorDitherHC,PopUpColorDitherCpp,1
 HOLYC_CPP DocEdHC,DocEdCpp,2
-HOLYC_CPP EdHC,EdCpp,2,1
+HOLYC_COMMAND EdHC,EdGuestCpp,2,1
 HOLYC_CPP PopUpEdHC,PopUpEdCpp,3
 HOLYC_CPP EdLeftClickLinkHC,EdLeftClickLinkCpp,2
 HOLYC_CPP DocEntryLinkHC,DocEntryLinkCpp,2

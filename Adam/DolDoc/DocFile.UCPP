@@ -40,6 +40,7 @@ static void LoadBins(CDoc &doc, const uint8_t *src, size_t size)
 }
 
 extern "C" void DocPutSBoundedHC(),DocLoadReadHC();
+extern "C" void FileReadHC(),FileWriteHC(),DirContextNewHC(),DirContextDelHC(),DocSaveHC(),DocWriteHC();
 
 static void DocLoad(CDoc &doc,const uint8_t *src,size_t size,
                     const CDocReadContext *context,CExeFrame frame={})
@@ -106,7 +107,14 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
     size_t size = 0;
     const auto *file=source_name?source_name:path;
     uint8_t *src=nullptr;
-    if (path)
+    if (path && frame.execute) {
+      struct CRead { CDoc *doc; char *path; } read{doc,path};
+      src=reinterpret_cast<uint8_t *>(FileGuardCall(&read,[](void *p) {
+        auto &c=*static_cast<CRead *>(p);
+        Free(c.path);
+        DocDelCpp(c.doc);
+      },[&] { return frame.Invoke(file,FileReadHC,&size,&doc->file_attr); }));
+    } else if (path)
       src=caller ? FileReadAtCpp(file,&size,&doc->file_attr,error,*caller) :
                    FileReadCheckedCpp(file,&size,&doc->file_attr,error);
     if (src && size <= INT64_MAX) {
@@ -117,14 +125,19 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
           if (src[i]==10 || src[i]==13)
             break;
         }
-      auto *dirc=DirContextNewChecked(path,false,false,false,nullptr,nullptr,caller);
+      auto *dirc=frame.execute ?
+          reinterpret_cast<CDirContext *>(frame.Invoke(path,DirContextNewHC,0,0,0)) :
+          DirContextNewChecked(path,false,false,false,nullptr,nullptr,caller);
       if (dirc) {
         const CDocReadContext context{path, parent};
         if (frame.execute)
           frame.Invoke(doc,DocLoadReadHC,src,size,&context);
         else
           DocLoad(*doc,src,size,&context);
-        DirContextDelChecked(dirc,true,caller);
+        if (frame.execute)
+          frame.Invoke(dirc,DirContextDelHC,1);
+        else
+          DirContextDelChecked(dirc,true,caller);
       }
     }
     Free(src);
@@ -155,6 +168,11 @@ extern "C" CDoc *DocReadFrameCpp(const char *name,int64_t flags,CExeFrame frame)
 {
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   return DocRead(name,flags,nullptr,nullptr,nullptr,true,&caller,nullptr,frame);
+}
+
+extern "C" CDoc *DocReadHomeCpp(const char *name,int64_t flags,const char *source,CExeFrame frame)
+{
+  return DocRead(name,flags,nullptr,nullptr,source,true,nullptr,nullptr,frame);
 }
 
 extern "C" void DocReadHC();
@@ -281,21 +299,32 @@ extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc)
   return data;
 }
 
-uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error)
+static uint64_t DocWrite(CDoc *doc,uint8_t prompt,CExeFrame frame,uint64_t *error=nullptr)
 {
-  error=0;
+  if (error) *error=0;
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return 0;
   if ((prompt && !DocFileNameForm(doc->filename)) ||
       (doc->filename.name[0] == 'A' && doc->filename.name[2] == ':'))
     return 0;
   size_t size = 0;
-  auto *data = DocSave(*doc, &size);
+  auto *data=frame.execute ? reinterpret_cast<uint8_t *>(frame.Invoke(doc,DocSaveHC,&size)) :
+                             DocSave(*doc,&size);
   if (!data)
     return 0;
-  FileWriteChecked(doc->filename.name,data,size,0,doc->file_attr,error);
+  if (error)
+    FileWriteChecked(doc->filename.name,data,size,0,doc->file_attr,*error);
+  else
+    FileGuardCall(data,Free,[&] {
+      return frame.Invoke(doc->filename.name,FileWriteHC,data,size,0,doc->file_attr);
+    });
   Free(data);
-  return !error;
+  return !error || !*error;
+}
+
+uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error)
+{
+  return DocWrite(doc,prompt,{},&error);
 }
 
 extern "C" uint64_t DocWriteCpp(CDoc *doc,uint8_t prompt)
@@ -304,13 +333,9 @@ extern "C" uint64_t DocWriteCpp(CDoc *doc,uint8_t prompt)
   return DocWriteChecked(doc,prompt,error);
 }
 
-extern "C" uint64_t DocWriteGuestCpp(CDoc *doc,uint8_t prompt)
+extern "C" uint64_t DocWriteGuestCpp(CDoc *doc,uint8_t prompt,CExeFrame frame)
 {
-  uint64_t error;
-  auto res=DocWriteChecked(doc,prompt,error);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  return DocWrite(doc,prompt,frame);
 }
 
 bool DocInsDoc(CDoc &doc, CDoc &source)
@@ -375,7 +400,7 @@ extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source)
     DocInsDoc(*doc, *source);
 }
 
-bool DocCaptureUndo(CDoc &doc, bool force)
+bool DocCaptureUndo(CDoc &doc,bool force,CExeFrame frame)
 {
   if (!(doc.flags & DOCF_ALLOW_UNDO))
     return false;
@@ -393,7 +418,8 @@ bool DocCaptureUndo(CDoc &doc, bool force)
   const auto flags = doc.flags;
   doc.flags &= ~DOCF_NO_CURSOR;
   size_t size;
-  undo->body = DocSave(doc, &size);
+  undo->body=frame.execute ? reinterpret_cast<uint8_t *>(frame.Invoke(&doc,DocSaveHC,&size)) :
+                             DocSave(doc,&size);
   doc.flags = flags;
   if (!undo->body) {
     DocUndoDel(undo);
@@ -407,8 +433,12 @@ bool DocCaptureUndo(CDoc &doc, bool force)
   undo->doc_flags = doc.flags;
   // DocFile.HC commits the undo record before autosave. A failed write
   // throws before DocUnlock, leaving the caller in control of the lock.
-  if (doc.flags & DOCF_AUTO_SAVE)
-    DocWriteGuestCpp(&doc,false);
+  if (doc.flags&DOCF_AUTO_SAVE) {
+    if (frame.execute)
+      frame.Invoke(&doc,DocWriteHC,0);
+    else
+      CallHolyC2(reinterpret_cast<uintptr_t>(DocWriteHC),uintptr_t(&doc),false);
+  }
   return true;
 }
 

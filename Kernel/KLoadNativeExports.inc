@@ -163,6 +163,7 @@
       KERNEL_EXPORT("FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp))
       KERNEL_EXPORT("FileReadCheckedCpp", reinterpret_cast<uintptr_t>(FileReadCheckedCpp))
       KERNEL_EXPORT("FileReadAtCpp", reinterpret_cast<uintptr_t>(FileReadAtCpp))
+      KERNEL_EXPORT("FileGuard", reinterpret_cast<uintptr_t>(FileGuard))
       KERNEL_EXPORT("FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp))
       KERNEL_EXPORT("FileUtilityFind", reinterpret_cast<uintptr_t>(FileUtilityFind))
