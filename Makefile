@@ -48,7 +48,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocHighlight.UCPP Adam/DolDoc/DocRecalc.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
 	Adam/DolDoc/DocPlain.UCPP Adam/DolDoc/DocBin.UCPP Adam/DolDoc/DocPutS.UCPP Adam/DolDoc/DocFile.UCPP Adam/DolDoc/DocClipBoard.UCPP Adam/DolDoc/DocTree.UCPP \
 	Adam/DolDoc/DocChar.UCPP Adam/DolDoc/DocPutKey.UCPP Adam/DolDoc/DocRun.UCPP Adam/DolDoc/DocMacro.UCPP Adam/DolDoc/DocInit.UCPP Adam/DolDoc/MakeDoc.UCPP \
-	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocFind.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocGr.UCPP Adam/DolDoc/DocTerm.UCPP \
+	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocGr.UCPP Adam/DolDoc/DocTerm.UCPP \
 	$(ADAM_BLKDEV_SRC) \
 	$(KERNEL_BOOT_SRC) StartOS.UCPP
 CXX_SRC += Compiler/CHashSize.UCPP
@@ -68,7 +68,7 @@ COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Co
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
 	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocSource.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCode.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
 	Adam/Gr/SpriteMain.UCPP Adam/Gr/SpriteBitMap.UCPP Adam/Gr/SpriteMesh.UCPP Adam/Gr/SpriteSideBar.UCPP $(COMPILER_BLKDEV_SRC) Adam/DolDoc/DocGetStr.UCPP Adam/DolDoc/DocPopUpGet.UCPP Adam/DolDoc/DocWidgetWiz.UCPP Adam/MakeAdam.UCPP Adam/Gr/MakeGr.UCPP
-COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocHex.UCPP Adam/DolDoc/DocPutSExtras.UCPP Adam/DolDoc/DocFileStream.UCPP Adam/DolDoc/DocFileLines.UCPP Adam/DolDoc/DocDblBufOps.UCPP Adam/Gr/GrInitA.UCPP Kernel/BlkDev/DskCDDVDImage.UCPP MakeHome.UCPP HomeLocalize.UCPP HomeSys.UCPP
+COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocFind.UCPP Adam/DolDoc/DocHex.UCPP Adam/DolDoc/DocPutSExtras.UCPP Adam/DolDoc/DocFileStream.UCPP Adam/DolDoc/DocFileLines.UCPP Adam/DolDoc/DocDblBufOps.UCPP Adam/Gr/GrInitA.UCPP Kernel/BlkDev/DskCDDVDImage.UCPP MakeHome.UCPP HomeLocalize.UCPP HomeSys.UCPP
 COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.UCPP Adam/Ctrls/MakeCtrls.UCPP Adam/God/MakeGod.UCPP
 COMPILER_CXX_SRC += HomeWrappers.UCPP HomeKeyPlugIns.UCPP $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
@@ -193,7 +193,7 @@ FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
 DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocFormTagProbe.HC DocPlainCallProbe.HC DocNewEntryProbe.HC DocInsertProbe.HC DocScanCodeProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocLockOwnerProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC Linux/Fixtures/DocDelimiters.HC Linux/Fixtures/DocDelimitersBuild.HC
-DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC Linux/Fixtures/DocFileErrors.HC Linux/Fixtures/DocFileCalls.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC Linux/Fixtures/DocFileErrors.HC Linux/Fixtures/DocFileCalls.HC Linux/Fixtures/DocFindStorage.HC Linux/Fixtures/DocSkipRun.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC Linux/Fixtures/DocShowFlagsProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetRecords.HC Linux/Fixtures/DocMacroCommands.HC Linux/Fixtures/DocRecalcCommands.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocRecalcLibrary.HC Linux/Fixtures/TaskTitleProbe.HC Linux/Fixtures/DocEditPathProbe.HC

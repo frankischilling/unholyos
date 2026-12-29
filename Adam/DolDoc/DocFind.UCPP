@@ -29,7 +29,7 @@ extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle
   if (needle && match > 0)
     for (; entry != &doc->head; entry = entry->next)
       if ((entry->de_flags & DOCEF_TAG) && entry->tag) {
-        auto *ptr = StrFindCpp(needle, entry->tag, SFF_IGNORE_CASE);
+        auto *ptr=StrIMatchCpp(needle,entry->tag);
         if (ptr && !--match) {
           doc->cur_entry = entry;
           auto col = ptr - entry->tag;
@@ -215,6 +215,8 @@ extern "C" bool EdGoToFunCpp(CDoc *doc, uint8_t fwd, uint8_t abort_on_dbl_colon)
   }
   while (EdFindPairedCpp(doc, '}', '{', false, abort_on_dbl_colon)) {
   }
+  if (doc->cur_entry==&doc->head)
+    return false;
   const int64_t ch = EdCurU8Cpp(doc);
   return ch == '{' || (abort_on_dbl_colon && ch == ':');
 }
@@ -272,7 +274,7 @@ extern "C" int64_t PopUpReplaceSkipAllCancelCpp(const char *header,const char *f
     return DOCM_CANCEL;
   if (header)
     DocPutS(*doc,header,StrLen(header));
-  constexpr char buttons[] =
+  static constexpr char buttons[] =
       "$CM+LX,1,4$$BT,\"REPLACE\",LE=RSAC_REPLACE$"
       "$CM+LX,17,0$$BT,\"SKIP\",LE=RSAC_SKIP$"
       "$CM+LX,1,3$$BT,\"ALL\",LE=RSAC_ALL$"
@@ -444,20 +446,26 @@ extern "C" int64_t EdReplaceCpp(CDoc *doc, const char *find, const char *replace
     return -1;
   CDocLock lock(*doc);
   auto &settings = *doc->find_replace;
-  const auto plen = StrLen(find), rlen = StrLen(replace);
-  if (plen >= sizeof(settings.find_text) || rlen >= sizeof(settings.replace_text))
-    return -1;
-  const auto old_find_replace = settings;
-  CEdFindText replacement{};
-  MemCpy(replacement.find_text, find, plen + 1);
-  MemCpy(replacement.replace_text, replace, rlen + 1);
-  replacement.replace = true;
-  replacement.scan_sel_text = sel;
-  replacement.match_case = match_case;
-  replacement.whole_labels = whole_labels;
-  settings = replacement;
-  const auto res = EdFindReplace(*doc);
-  settings = old_find_replace;
+  // Either argument can point inside the live CEdFindText. DocFind.HC
+  // clears it first and copies the needle before reading the replacement.
+  CEdFindText old_find_replace;
+  MemCpy(&old_find_replace,&settings,sizeof(settings));
+  MemSet(&settings,0,sizeof(settings));
+  int64_t res=-1;
+  const auto plen=StrLen(find);
+  if (plen<sizeof(settings.find_text)) {
+    MemCpy(settings.find_text,find,plen+1);
+    const auto rlen=StrLen(replace);
+    if (rlen<sizeof(settings.replace_text)) {
+      MemCpy(settings.replace_text,replace,rlen+1);
+      settings.replace=true;
+      settings.scan_sel_text=sel;
+      settings.match_case=match_case;
+      settings.whole_labels=whole_labels;
+      res=EdFindReplace(*doc);
+    }
+  }
+  MemCpy(&settings,&old_find_replace,sizeof(settings));
   return res;
 }
 

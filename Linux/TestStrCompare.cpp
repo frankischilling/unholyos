@@ -232,6 +232,14 @@ int main()
   bad += raw(2, nullptr, match).value != 0;
   bad += raw(2, "AB", nullptr).value != 0;
   bad += run(4, "AB", nullptr, 0) != 0;
+  bad += run(4, nullptr, match, 0) != 0;
+  // Try every pair in both the first-byte scan and the suffix comparison.
+  for (unsigned i=0;i<256;i++)
+    for (unsigned j=0;j<256;j++) {
+      const char a[]{'A',char(i),'Z',0}, b[]{'a',char(j),'z',0};
+      for (unsigned pos=0;pos<2;pos++)
+        bad += run(4,a+pos,b+pos,0)!=raw(2,a+pos,b+pos).value;
+    }
   bad += run(1, nullptr, nullptr, 0) != 0;
   bad += run(2, nullptr, nullptr, 0) != 0;
   uint64_t hashes[3]{0xCBF29CE484222325, 0xCBF29CE484222325,

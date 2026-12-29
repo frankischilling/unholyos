@@ -319,6 +319,9 @@ extern "C" char *StrLastRemCpp(char *src, const uint8_t *marker, char *dst)
 extern "C" const char *StrFindCpp(const char *needle, const char *haystack_str,
                                   int64_t flags)
 {
+  if (!(flags & SFG_WHOLE_LABELS))
+    return flags & SFF_IGNORE_CASE ? StrIMatchCpp(needle,haystack_str) :
+                                    StrMatchCpp(needle,haystack_str);
   bool cont;
   const char *saved_haystack_str = haystack_str;
   size_t plen = StrLen(needle);

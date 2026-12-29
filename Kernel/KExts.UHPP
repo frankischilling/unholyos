@@ -110,6 +110,7 @@ struct CDocImports
   uintptr_t DocHelpIdx,Lex,PrsDocFlags,DocPrintPartial;
   void (*DocSourceHighlight)(DocSource,CDocSettings &,const char *,size_t,uint32_t,uint32_t *);
   uintptr_t MountFile;
+  uintptr_t DocGoToLine,DocFind,DocAnchorFind,EdFindNext,EdFindPaired,EdFindReplace,EdGoToLine;
 };
 
 extern CDocImports doc_imports;

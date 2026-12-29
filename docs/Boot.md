@@ -4627,10 +4627,12 @@ uses the same source verification, terminal capture, ISO, and QEMU
 configuration described above.
 
 `Linux/TestStrCompare.cpp` separately checks the C++ adapters by linking
-the actual NASM `StrA` object into a host C++20 test. It verifies `RBX`
-preservation and exact stack restoration for 196,667 comparator calls,
-the full `RAX` result for all 256 uppercase inputs, exact edge-case
-results, and the four reference fingerprints. The unrelated output
+the actual NASM `StrA` object into a host C++20 test. Its 589,932 calls
+check stack restoration, the registers each entry must preserve and the
+raw `_STRIMATCH` change to `BL`. All byte pairs run through the first
+and subsequent positions of the case-insensitive search. The test also
+checks the full `RAX` result for all 256 uppercase inputs, edge cases
+and the four reference fingerprints. The unrelated output
 entries have explicit test-only link stubs. `make test` builds and runs
 this check with the selected host compiler.
 

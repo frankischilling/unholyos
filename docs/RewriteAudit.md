@@ -211,7 +211,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocEd.HC` | [DocEd.UCPP](../Adam/DolDoc/DocEd.UCPP), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
 | `DocExt.HC` | [DocExt.UHPP](../Adam/DolDoc/DocExt.UHPP) |
 | `DocFile.HC` | [DocFile.UCPP](../Adam/DolDoc/DocFile.UCPP), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
-| `DocFind.HC` | [DocFind.UCPP](../Adam/DolDoc/DocFind.UCPP) |
+| `DocFind.HC` | [DocFind.UCPP](../Adam/DolDoc/DocFind.UCPP), [DocFind.asm](../Adam/DolDoc/DocFind.asm) |
 | `DocForm.HC` | [DocForm.UCPP](../Adam/DolDoc/DocForm.UCPP), [DocForm.asm](../Adam/DolDoc/DocForm.asm) |
 | `DocGet.HC` | [DocGet.UCPP](../Adam/DolDoc/DocGet.UCPP), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
 | `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP) |
@@ -397,7 +397,7 @@ the HolyC exception. `Diff` reports each missing input separately.
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler
-module exports the HolyC entry and imports the C++ function from the kernel.
+module contains all twelve C++ functions and their HolyC adapters.
 `make test-doc-find` opens the form both ways, checks the cursor and exercises
 search, selection, replacement and filtering.
 

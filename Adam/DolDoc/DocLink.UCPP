@@ -104,10 +104,17 @@ static bool DocFileEd(int64_t type,const char *filename,const char *needle,
     DocCollapseCpp(false, doc);
   if (res || other_found)
     switch (type) {
-    case LK_FILE_LINE:   res = DocGoToLineCpp(doc, *num); break;
-    case LK_FILE_ANCHOR: res = DocAnchorFindCpp(doc, needle); break;
-    case LK_FILE_FIND:   res = DocFindCpp(doc, INT64_MIN, needle, *num); break;
-    case LK_BIBLE_FIND:  res = DocFindCpp(doc, *num, needle, 1); break;
+    case LK_FILE_LINE:
+      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocGoToLine),*num);
+      break;
+    case LK_FILE_ANCHOR:
+      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocAnchorFind),needle);
+      break;
+    case LK_FILE_FIND:
+    case LK_BIBLE_FIND:
+      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocFind),
+                       type==LK_FILE_FIND?INT64_MIN:*num,needle,type==LK_FILE_FIND?*num:1);
+      break;
     default:             DocCenterCpp(doc, RECALCt_NORMAL); break;
     }
   *num = doc->cur_entry->y + 1;

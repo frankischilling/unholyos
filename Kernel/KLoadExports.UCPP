@@ -364,8 +364,7 @@ void KMComparePrepareHC(),KMCompareHC(),KeyMapFamily2HC(),KeyMapFamilyHC();
 void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
-void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC(), EdFindNextHC(), EdSelAllHC();
-void EdFindPairedHC(), EdGoToFunHC(), EdSelFunHC(), EdReplaceHC();
+void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC();
 void SysMacroStripKeyHC(), Cmd2MTHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
     PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
@@ -435,9 +434,7 @@ void MenuPopHC();
 void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
 void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFileEdHC(),
      PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(), PopUpFileHC(),
-     PopUpRunFileHC(),
-     EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
-     DocCollapseHC();
+     PopUpRunFileHC(), EdLinkCvtHC(), DocCenterHC(), DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
 void HostChgDskHC();

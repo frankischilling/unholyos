@@ -923,7 +923,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,183",
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,807",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,35",
-                           "BibleInit\tAdam/God/GodBible.UCPP,8",
+                           "BibleInit\tAdam/God/GodBible.UCPP,9",
                            "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
                            "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
                            "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",

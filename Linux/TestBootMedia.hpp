@@ -311,6 +311,8 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
+    "DocGoToLine", "DocFind", "DocAnchorFind", "EdFindNext", "EdSelAll",
+    "EdFindPaired", "EdGoToFun", "EdSelFun", "EdReplace",
     "PopUpReplaceSkipAllCancel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
@@ -830,8 +832,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
       "RawCpp", "PutCharsCpp", "FlushMsgsCpp",
-      "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
-      "PopUpReplaceSkipAllCancelCpp", "StrPrintBuf",
+      "DocUndoRestore", "DocUndoDel", "EdUndoFilter", "DocFormCpp",
+      "DocSplitTagCpp", "EdCursorLeft", "StrPrintBuf",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "DocPutLine", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{
       "Date2Struct", "DvdFileExtent", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
@@ -859,7 +861,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view report_imports[]{
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
-  Check(native_imports == 156 + std::size(mount_imports) + std::size(report_imports) +
+  Check(native_imports == 151 + std::size(mount_imports) + std::size(report_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
@@ -973,7 +975,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.SerialPutS") &&
             import_names.contains("__unholyos_sysv.SerialPutHex") &&
             import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
-            import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
+            !import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
             import_names.contains("__unholyos_sysv.CallHolyC1Checked") &&

@@ -7573,8 +7573,15 @@ and `RET 16` or `RET 24` cleanup. The explicit C++ adapters for routines
 that use `BL` as scratch preserve `RBX` and translate the SysV argument
 registers into that stack layout. `_STRCPY` retains its null destination
 and null source behavior. `_STRIMATCH` retains its null and empty needle
-checks and preserves `RSI` and `RDI` at the raw entry. `KLoadExports.UCPP` exports
-the original raw symbols and public names; `RuntimeHeaders.UCPP` supplies the
+checks, preserves `RSI` and `RDI` and leaves the last folded byte in `BL`
+when it compares a nonempty needle. The private `StrIMatchCpp` entry
+uses SysV scratch registers. It masks bit 5 during the first-byte scan
+only when the needle starts with an ASCII letter. In the suffix, a
+different pair matches only if the bytes differ by that bit and fold to
+a letter. `Linux/TestStrCompare.cpp` compares the returned pointers with
+`_STRIMATCH` for all 65,536 byte pairs in both positions.
+`KLoadExports.UCPP` exports the original raw symbols and public names.
+`RuntimeHeaders.UCPP` supplies the
 signatures from `Kernel/KernelC.HH`, including required count arguments.
 
 `Str2F64` now calls `StrNCmp` for its infinity prefix, and `Str2Date`
@@ -11921,6 +11928,15 @@ apostrophe needs the preceding token to distinguish `1'000` from `u8'x'`.
 The drawing pass reuses a row of `TEXT_COLS` cells plus a terminator and
 allocates a wider buffer for longer entries.
 
+At `rc_skip` in `DocRecalc.HC`, a collapsed subtree or a line filter can
+hide a long run of entries. The layout loop advances the cursor across
+the run. On a full refresh it also copies the position, page line,
+settings, color and layout flags to every hidden entry. The reference
+updates `old_cur_entry` but assigns `old_cur_col` to itself. The next
+`same_win` comparison still uses the saved column.
+`DocSkipRun.HC` checks all 12,288 entries in a mixed run, a cursor
+inside the run, and a hidden final entry.
+
 `make test-doc-source-state` links the guest highlighter and compares
 each entry's saved settings with and without a color buffer.
 `DocSourceState.HC` scrolls past comments and quoted text in compressed
@@ -11962,7 +11978,19 @@ links, as in `Adam/God/GodBible.HC`. Run `make test-doc-find` for the
 editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 `build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
-editor entries in `Kernel/KLoad.UCPP` in their existing order.
+kernel's remaining editor entries. All twelve functions in
+`Adam/DolDoc/DocFind.HC` have their HolyC entries in `DocFind.asm` and
+their C++ bodies in `DocFind.UCPP`. Both files build into `Compiler.BIN`.
+`MN:DocGoToLine` opens the HolyC definition. The adapter link
+`FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2` opens its `HOLYC_CPP`
+line after the global declaration.
+
+`EdReplace` saves the whole `CEdFindText` record and clears the live
+copy before reading the arguments. It copies the search string before
+it measures the replacement. This order matters when either argument
+points into the record. `DocFindStorage.HC` checks the returned count,
+edited text, lock ownership and restored settings for twelve cases,
+including 143-byte and 144-byte strings.
 
 `Kernel/KernelADolDoc.UHPP` holds the document and editor records from
 `Kernel/KernelA.HH`. `Kernel/KernelA.UHPP` includes them in their

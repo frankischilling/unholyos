@@ -804,8 +804,17 @@ export PopUpRangeI64HC PopUpRangeI64
 export PopUpRangeF64HC PopUpRangeF64
 export PopUpRangeF64ExpHC PopUpRangeF64Exp
 export PopUpRangeF64LogHC PopUpRangeF64Log
+export DocGoToLineHC DocGoToLine
+export DocFindHC DocFind
+export DocAnchorFindHC DocAnchorFind
+export EdFindNextHC EdFindNext
+export EdSelAllHC EdSelAll
+export EdFindPairedHC EdFindPaired
+export EdGoToFunHC EdGoToFun
+export EdSelFunHC EdSelFun
 export PopUpReplaceSkipAllCancelHC PopUpReplaceSkipAllCancel
 export EdFindReplaceHC EdFindReplace
+export EdReplaceHC EdReplace
 export EdGoToLineHC EdGoToLine
 export EdUndoFilterHC EdUndoFilter
 export DocGetStr2HC DocGetStr2
@@ -1137,18 +1146,13 @@ import native _Z8HashFindPKcP10CHashTablejm __unholyos_sysv.HashFind
 import native _Z11QSortNativePvlmPFlPKvS1_E __unholyos_sysv.QSortNative
 
 import native DocCenterCpp __unholyos_sysv.DocCenterCpp
-import native DocGoToLineCpp __unholyos_sysv.DocGoToLineCpp
+import native DocFormCpp __unholyos_sysv.DocFormCpp
+import native DocSplitTagCpp __unholyos_sysv.DocSplitTagCpp
 import native DocWriteCpp __unholyos_sysv.DocWriteCpp
 import native _Z15DocWriteCheckedP4CDochRm __unholyos_sysv.DocWriteChecked
 import native EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
-import native EdGoToFunCpp __unholyos_sysv.EdGoToFunCpp
-import native PopUpReplaceSkipAllCancelCpp __unholyos_sysv.PopUpReplaceSkipAllCancelCpp
-import native EdFindReplace __unholyos_sysv.EdFindReplace
-import native EdGoToLine __unholyos_sysv.EdGoToLine
+import native _Z12EdCursorLeftR4CDocl __unholyos_sysv.EdCursorLeft
 import native _Z12EdUndoFilterR4CDoc __unholyos_sysv.EdUndoFilter
-import native EdReplaceCpp __unholyos_sysv.EdReplaceCpp
-import native EdSelAllCpp __unholyos_sysv.EdSelAllCpp
-import native EdSelFunCpp __unholyos_sysv.EdSelFunCpp
 import native FileFindCpp __unholyos_sysv.FileFindCpp
 import native FileNameAbsCpp __unholyos_sysv.FileNameAbsCpp
 import native FileNameChkCpp __unholyos_sysv.FileNameChkCpp
