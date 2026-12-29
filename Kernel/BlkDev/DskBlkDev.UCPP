@@ -55,6 +55,8 @@ CBlkDev *BlkDevTransferTarget(CBlkDev *bd)
 {
   if (!BlkDevChkCpp(bd,false)) return nullptr;
   for (size_t depth=0;bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE;depth++) {
+    if (!bd->lock_fwding && !BlkDevSlot(blkdev,bd))
+      return bd;
     if (depth==BLKDEVS_NUM || !BlkDevRegistered(bd->lock_fwding))
       return nullptr;
     bd=bd->lock_fwding;
@@ -342,32 +344,84 @@ bool BlkDevInitATAPI(CBlkDev &bd,CDrv &dv)
 }
 
 extern "C" void AMAllocHC(),RedSeaValidateHC(),RedSeaInitHC(),RedSeaFmtHC();
-extern "C" void DskCacheInvalidateHC(),Let2DrvHC();
+extern "C" void DskCacheInvalidateHC(),Let2DrvHC(),FileFindHC(),FOpenHC(),PrintErrHC();
+extern "C" void CallExtStr2(const uintptr_t *rbp,const char *name,const void *arg1,uint64_t arg2);
 
-// Let2Drv can resolve a caller's RAM disk before it has a slot in blkdev.drvs.
-static bool BlkDevRAMInitGuest(CBlkDev &bd,CDrv &dv,CExeFrame frame)
+// BlkDevAdd sets lock_fwding after initialization. A caller can also
+// map a drive without putting either record in the global tables.
+static bool BlkDevInitPrivate(CBlkDev &bd,CDrv &dv,CExeFrame frame)
 {
   if (LBts(&bd.flags,BDf_INITIALIZED))
     return true;
   bd.flags|=BDF_INIT_IN_PROGRESS;
-  if (!bd.RAM_dsk) {
-    if (uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
-      frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
-    auto *bytes=reinterpret_cast<void *>((uint64_t(bd.max_blk)+1)*BLK_SIZE);
-    bd.RAM_dsk=reinterpret_cast<uint8_t *>(frame.Invoke(bytes,AMAllocHC));
-    bd.max_blk=MSize(bd.RAM_dsk)/BLK_SIZE-1;
-  }
-  dv.fs_type=FSt_REDSEA;
-  dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
   auto *letter=reinterpret_cast<void *>(uintptr_t(bd.first_drv_let));
-  if (frame.Invoke(letter,RedSeaValidateHC))
-    frame.Invoke(&dv,RedSeaInitHC);
-  else
-    frame.Invoke(letter,RedSeaFmtHC,true);
-  if (bd.flags&BDF_READ_CACHE)
+  bool res=false;
+  switch (bd.type) {
+    case BDT_RAM:
+      if (!bd.RAM_dsk) {
+        if (uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
+          frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
+        auto *bytes=reinterpret_cast<void *>((uint64_t(bd.max_blk)+1)*BLK_SIZE);
+        bd.RAM_dsk=reinterpret_cast<uint8_t *>(frame.Invoke(bytes,AMAllocHC));
+        bd.max_blk=MSize(bd.RAM_dsk)/BLK_SIZE-1;
+      }
+      dv.fs_type=FSt_REDSEA;
+      dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
+      if (frame.Invoke(letter,RedSeaValidateHC))
+        frame.Invoke(&dv,RedSeaInitHC);
+      else
+        frame.Invoke(letter,RedSeaFmtHC,true);
+      res=true;
+      break;
+    case BDT_ISO_FILE_READ: {
+      CDirEntry de;
+      if (frame.Invoke(bd.file_dsk_name,FileFindHC,&de,FUF_JUST_FILES)) {
+        bd.max_blk=de.size/BLK_SIZE-1;
+        Free(de.full_name);
+        FileGuardCall(&frame,[](void *p) {
+          auto *task=CurrentTask();
+          if (task->except_ch==0x656C6946) // File
+            static_cast<CExeFrame *>(p)->Invoke(
+                "Not Contiguous.  Move file to filename.ISO.C.\n",PrintErrHC,0);
+          task->catch_except=true;
+        },[&]() {
+          bd.file_dsk=reinterpret_cast<CFile *>(
+              frame.Invoke(bd.file_dsk_name,FOpenHC,"rc",bd.max_blk+1));
+          return 0;
+        });
+        if (bd.file_dsk) {
+          dv.fs_type=FSt_REDSEA;
+          dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
+          if (frame.Invoke(letter,RedSeaValidateHC)) {
+            frame.Invoke(&dv,RedSeaInitHC);
+            res=true;
+          } else
+            frame.Invoke("Not RedSea\n",PrintErrHC,0);
+        }
+      }
+      break;
+    }
+    case BDT_ISO_FILE_WRITE:
+      if (!bd.file_dsk_name) {
+        char buf[]="A:/DrvQ.ISO.C";
+        buf[0]=blkdev.boot_drv_let;
+        buf[6]=bd.first_drv_let;
+        bd.file_dsk_name=reinterpret_cast<uint8_t *>(AStrNewCpp(buf,frame.rbp));
+      }
+      if (bd.max_blk<7) bd.max_blk=7;
+      bd.file_dsk=reinterpret_cast<CFile *>(
+          frame.Invoke(bd.file_dsk_name,FOpenHC,"wc",uint64_t(bd.max_blk)+1));
+      dv.fs_type=FSt_REDSEA;
+      dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
+      frame.Invoke(letter,RedSeaFmtHC,true);
+      CallExtStr2(frame.rbp,"RedSeaISO9660",bd.file_dsk_name,bd.first_drv_let);
+      res=true;
+      break;
+  }
+  if (res && bd.flags&BDF_READ_CACHE)
     frame.Invoke(&dv,DskCacheInvalidateHC);
   bd.flags&=~BDF_INIT_IN_PROGRESS;
-  return true;
+  return res;
 }
 
 extern "C" uint64_t BlkDevInitGuestCpp(CBlkDev *bd,CExeFrame frame)
@@ -387,8 +441,9 @@ extern "C" uint64_t BlkDevInitGuestCpp(CBlkDev *bd,CExeFrame frame)
     return old;
   }
   BlkDevChkCpp(bd,true);
-  if (bd->type==BDT_RAM && dv->bd==bd && frame.execute && !BlkDevSlot(blkdev,bd))
-    return BlkDevRAMInitGuest(*bd,*dv,frame);
+  if ((bd->type==BDT_RAM || bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) &&
+      dv->bd==bd && frame.execute && !BlkDevSlot(blkdev,bd))
+    return BlkDevInitPrivate(*bd,*dv,frame);
   if (bd->type==BDT_ATAPI)
     return BlkDevInitATAPI(*bd,*dv);
   CDiskLock lock(*bd);

@@ -150,6 +150,35 @@ int main(int argc,char **argv)
             pos==uint64_t(bd.max_blk+1)*BLK_SIZE &&
             !FImageTransferRange(bd,false,bd.max_blk*BLK_SIZE,BLK_SIZE+1,pos),
             "backing file bounds",i);
+      // A private "wc" stream is already allocated. BlkDevAdd has
+      // not linked the new drive to its backing controller yet.
+      auto local=bd;
+      auto pending=files[i];
+      local.file_dsk=&pending;
+      local.lock_fwding=nullptr;
+      pending.flags|=FF_NEEDS_WRITE;
+      Check(BlkDevTransferTarget(&local)==&local && BlkDevLockFwding(&local)==&local &&
+            BlkDevImageChain(local,true)==&base &&
+            FImageTransferRange(local,true,0,BLK_SIZE,pos) && pos==BLK_SIZE &&
+            !FImageTransferRange(local,true,bd.max_blk*BLK_SIZE,BLK_SIZE+1,pos),
+            "private preallocated stream",i);
+      for (auto flag:{FF_NEW_FILE,FF_BUF_DIRTY}) {
+        pending.flags|=flag;
+        Check(!BlkDevImageChain(local,true) && !FImageTransferRange(local,true,0,BLK_SIZE,pos),
+              "unfinished private extent",i);
+        pending.flags&=~flag;
+      }
+      pending.dv=nullptr;
+      Check(!BlkDevImageChain(local,false) && !FImageTransferRange(local,false,0,BLK_SIZE,pos),
+            "missing private parent",i);
+      files[i].flags|=FF_NEEDS_WRITE;
+      Check(!BlkDevImageChain(bd,true) && !FImageTransferRange(bd,true,0,BLK_SIZE,pos),
+            "unfinished published stream",i);
+      files[i].flags&=~FF_NEEDS_WRITE;
+      bd.lock_fwding=nullptr;
+      Check(!BlkDevTransferTarget(&bd) && !BlkDevImageChain(bd,false) &&
+            !FImageTransferRange(bd,true,0,BLK_SIZE,pos),"missing published parent",i);
+      bd.lock_fwding=&devices[i-1];
       ready=false;
       Check(BlkDevImageTarget(bd,true,&ready)==&base && ready,"writable target",i);
       if (timing && (i<=2 || i==8 || i==BLKDEVS_NUM-1)) {

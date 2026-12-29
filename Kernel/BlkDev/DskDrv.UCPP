@@ -1057,7 +1057,7 @@ extern "C" void DskCacheInvalidateGuestCpp(CDrv *dv,CExeFrame frame)
   CDrvInit init{dv,frame};
   init.Run([&]() {
     // BlkDevInit checks the first letter even on a warm device.
-    if (!frame.Invoke(bd,BlkDevInitHC))
+    if (!frame.Invoke(bd,BlkDevInitHC) && BlkDevRegistered(bd))
       init.Fail();
     if (bd->type==BDT_ATAPI) {
       if (!DrvRefresh(*dv,true))
@@ -1142,7 +1142,7 @@ extern "C" void DskChgGuestCpp(uint8_t drv_let,CExeFrame frame)
   auto *bd=dv->bd;
   if (!bd) frame.Invoke(bd,BlkDevChkHC,1);
   if (!(bd->flags&BDF_INITIALIZED)) {
-    if (!frame.Invoke(bd,BlkDevInitHC))
+    if (!frame.Invoke(bd,BlkDevInitHC) && BlkDevRegistered(bd))
       frame.Invoke(reinterpret_cast<void *>(0x767244),ThrowHC,0);
   } else if (bd->flags&BDF_REMOVABLE) {
     DrvResetTray(*bd);

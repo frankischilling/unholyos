@@ -9124,6 +9124,24 @@ without consulting the mount table. A second pointer advances at half
 speed to detect cycles. A loop raises `BlkDev` instead of spinning
 forever. A successful lock gives the caller no extra I/O permissions.
 
+In [`DskBlkDev.UCPP`](../Kernel/BlkDev/DskBlkDev.UCPP), `BlkDevInit`
+can open an image before `BlkDevAdd` sets `lock_fwding`. A private
+device takes its own lock. Each transfer checks the open file and
+its physical extent on the registered parent. A write stream opened
+with `"wc"` keeps `FF_NEEDS_WRITE` until close. The caller must have
+allocated the whole file. A published device still requires a clean
+stream and a forwarding link to its parent.
+
+[`PrivateImages.HC`](../Linux/Fixtures/PrivateImages.HC) opens a short
+image, a volume with a partial trailing sector, a missing file and
+a writable image through eight commands. It checks the original
+callers on failure and reopens each output to read the volume
+descriptors, boot record, bitmap, root and changed sectors. It also
+checks the default image name, an invalid drive, a bad signature and
+the `File` exception from a FAT32 file without the contiguous attribute.
+`CExcept` in `Kernel/KernelA.HH` omits RBX. The file adapter saves RBX
+so a C++ caller keeps its device pointer when a catch accepts the error.
+
 `DrvLockBoth` acquires the controller first and retains it while waiting
 for a busy drive. When the current task owns both locks it returns
 false after reading the two lock bits and owners. If the task still
