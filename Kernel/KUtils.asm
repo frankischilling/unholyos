@@ -546,7 +546,7 @@ HOLYC_CPP DirEntryCompareNameHC,DirEntryCompareNameCpp,2
 HOLYC_CPP DirEntryCompareClusHC,DirEntryCompareClusCpp,2
 HOLYC_CPP DirFilesSortHC,DirFilesSortCpp,2
 HOLYC_CPP DirFilesFlattenHC,DirFilesFlattenCpp,3
-HOLYC_CPP FilesFind2HC,FilesFind2Cpp,2
+HOLYC_COMMAND FilesFind2HC,FilesFind2Cpp,2,0,HC_CALL_PRINT
 
 %macro DISK_DRIVE_CHECK 2
 	TEST	%1,%1

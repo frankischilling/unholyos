@@ -1362,6 +1362,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:DrvUnlock","Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:DrvsRelease","Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:CFileLookup","Kernel/KernelB.UHPP");
+  verify_source("MN:CDirScan","Kernel/KernelB.UHPP");
   verify_source("MN:CFileSearch","Kernel/BlkDev/DskFind.UCPP");
   verify_source("MN:CCdPath","Kernel/BlkDev/DskDirB.UCPP");
   verify_source("MN:FAT32FreeClus","Kernel/BlkDev/FileSysFAT.HC.Z");

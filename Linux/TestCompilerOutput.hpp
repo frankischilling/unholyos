@@ -1674,7 +1674,18 @@ constexpr auto read_exceptions=[] {
   errors.fill("Drv");
   return errors;
 }();
+constexpr auto directory_walk_exceptions=[] {
+  std::array<std::string_view,40> errors;
+  errors.fill("Drv");
+  for (size_t i=3;i<6;i++) errors[i]=errors[i+20]="FUF";
+  return errors;
+}();
 constexpr CTextProbe storage_lifecycle_probes[]{
+    {"directory-walk", "/DirectoryWalk.HC", "", "Directory walk ", "DONE",
+     "Directory walk 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF\n"
+     "Walk frames 7FFFFFFFFFFFF 7FFFFFFFFFFFF DONE\n", directory_walk_exceptions, true},
+    {"directory-cycles", "/DirectoryCycles.HC", "", "Directory cycles ", "DONE",
+     "Directory cycles F F DONE\n", drive_pair_exceptions, true, nullptr, true},
     {"whole-reads", "/WholeReads.HC", "", "Whole reads ", "DONE",
      "Whole reads 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF\n"
      "Read frames 3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE\n", read_exceptions, true},

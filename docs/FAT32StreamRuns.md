@@ -41,8 +41,9 @@ same cluster returns the previous buffer contents. On a write, changing
 clusters flushes the dirty buffer first. A failed flush leaves the buffer
 dirty. In both cases `fblk_num` keeps its value from before the request.
 
-`FAT32StreamRun` batches consecutive guest transfers only while the links
-are in the selected FAT sector. The ordinary cluster path handles the
+`FAT32StreamRun` in `Kernel/BlkDev/FileSysFAT.UHPP` batches consecutive
+guest transfers only while the links are in the selected FAT sector.
+The ordinary cluster path handles the
 next sector selection and any cluster outside the computed extent.
 This also keeps a 64-bit cluster number from aliasing a valid 32-bit link.
 
