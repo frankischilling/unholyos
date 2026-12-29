@@ -475,6 +475,24 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
+// A second FOpen on the image has its own block position. The checked
+// transfer uses the mount's handle, so restore that handle before unlocking.
+static bool FImagePrefix(CFile &f,uint8_t *dst,const uint8_t *src,int64_t blk,int64_t cnt)
+{
+  CDiskLock lock(*f.dv);
+  auto *bd=FImagePrefixDevice(f);
+  if (!bd || (src && (blk>=bd->drv_offset || cnt>bd->drv_offset-blk)))
+    return false;
+  auto &pos=bd->file_dsk->fblk_num;
+  const auto saved=pos;
+  const uint64_t offset=uint64_t(blk)*BLK_SIZE;
+  const size_t bytes=size_t(cnt)*BLK_SIZE;
+  const bool okay=src?BlkDevWriteBytes(*bd,src,offset,bytes):
+                      BlkDevReadBytes(*bd,dst,offset,bytes);
+  pos=saved;
+  return okay;
+}
+
 // DskCFile.HC deletes a replacement before entering its directory. A
 // failed allocation leaves that directory current and the old file gone.
 struct CFileCall
@@ -897,7 +915,12 @@ static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,CExeFrame frame)
                             Clus2BlkCpp(&dv,f->de.clus);
   const auto end=uint64_t(blk)+cnt;
   const auto last=__int128(start)+end;
-  if (start<dv.data_area || last>INT64_MAX) return false;
+  if (last>INT64_MAX) return false;
+  // An unallocated RedSea stream starts at zero. A request below the
+  // partition must reach BlkRead or BlkWrite for the drive exception.
+  if (start<dv.data_area &&
+      !(guest && dv.fs_type==FSt_REDSEA && start+blk<dv.drv_offset))
+    return false;
   // BlkRead and BlkWrite check the visible drive size under the lock.
   // FOpen's file limit stays fixed when the drive later shrinks.
   const bool outside=last>__int128(dv.drv_offset)+dv.size;
@@ -1001,10 +1024,7 @@ static uint64_t FBlkRead2(CFile *f,uint8_t *buf,int64_t blk,int64_t cnt,CExeFram
   if (f->dv->fs_type==FSt_ISO9660 && uint64_t(f->de.clus)>UINT32_MAX)
     return false;
   if (f->flags&FF_IMAGE_PREFIX) {
-    CDiskLock lock(*f->dv);
-    auto *bd=FImagePrefixDevice(*f);
-    if (!bd || !BlkDevReadBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
-      return false;
+    if (!FImagePrefix(*f,buf,nullptr,blk,cnt)) return false;
   } else if (!(f->flags&FF_CONTIGUOUS) && (guest || f->dv->fs_type==FSt_FAT32)) {
     // Guest ISO reads expose FSetClus state. A private copy handle can
     // transfer the same linear extent in one request below.
@@ -1085,11 +1105,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
     return false;
   const auto type=f->dv->fs_type&FSG_TYPE_MASK;
   if (f->flags&FF_IMAGE_PREFIX) {
-    CDiskLock lock(*f->dv);
-    auto *bd=FImagePrefixDevice(*f);
-    if (!bd || blk>=bd->drv_offset || cnt>bd->drv_offset-blk ||
-        !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
-      return false;
+    if (!FImagePrefix(*f,nullptr,buf,blk,cnt)) return false;
   } else if (!(f->flags&FF_CONTIGUOUS) &&
              (type==FSt_FAT32 || (guest && type==FSt_REDSEA))) {
     auto *bd=f->dv->bd;

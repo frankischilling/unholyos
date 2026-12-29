@@ -1472,10 +1472,15 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:Zip","Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Unzip","Adam/ABlkDev/ADskB.HC.Z");
   test.vm.ResetDeadline(90s);
-  test.vm.ResetDeadline(90s);
-  for (const char *name:{"FillU16Palindrome","FillU32Palindrome","CElTorito",
-                         "RedSeaISO9660Stage1","RedSeaISO9660","RedSeaISOPass1","RedSeaISO"})
+  verify_source("MN:CElTorito","Adam/Opt/Boot/DskISORedSea.HC");
+  for (const char *name:{"FillU16Palindrome","FillU32Palindrome","RedSeaISO9660Stage1",
+                         "RedSeaISO9660","RedSeaISOPass1","RedSeaISO"}) {
     verify_source(std::string("MN:")+name,"Adam/Opt/Boot/DskISORedSea.HC");
+    verify_source(std::string("MN:")+name+"Cpp","Adam/Opt/Boot/DskISORedSea.UCPP");
+    verify_source(std::string("MN:")+name+"HC","Adam/Opt/Boot/DskISORedSea.asm");
+  }
+  verify_source("MN:RedSeaISODescriptors","Adam/Opt/Boot/DskISORedSeaImage.UCPP");
+  verify_source("MN:RedSeaISO9660Write","Adam/Opt/Boot/DskISORedSeaImage.UCPP");
   verify_source("MN:CFind","Adam/Opt/Utils/Find.HC");
   verify_source("MN:GR2MV","Adam/Gr/ScrnCast.HC");
   verify_source("MN:GR2MVCpp","Adam/Gr/ScrnCast.UCPP");

@@ -1,0 +1,97 @@
+#include "DskISORedSea.UHPP"
+
+#if __STDC_HOSTED__
+#include <cstring>
+static constexpr auto MemCpy=std::memcpy;
+static constexpr auto MemSet=std::memset;
+#else
+#include "../../../Kernel/KernelB.UHPP"
+#endif
+
+static_assert(__BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__);
+
+extern "C" void RedSeaISODescriptors(uint8_t *disc,uint32_t iso_size,uint32_t root_clus)
+{
+  CISOPriDesc iso_pri;
+  CPalindromeU32 root;
+  CElTorito et;
+  uint32_t catalog=ISO_CATALOG_LBA;
+  uint16_t j=0;
+
+  MemSet(disc,0,5*DVD_BLK_SIZE);
+  MemSet(&iso_pri,0,sizeof(iso_pri));
+  MemSet(&et,0,sizeof(et));
+  iso_pri.type=ISOT_PRI_VOL_DESC;
+  MemCpy(iso_pri.id,"CD001",sizeof(iso_pri.id));
+  iso_pri.version=1;
+  FillU16Palindrome(&iso_pri.vol_set_size,1);
+  FillU16Palindrome(&iso_pri.vol_seq_num,1);
+  FillU16Palindrome(&iso_pri.log_block_size,DVD_BLK_SIZE);
+  FillU32Palindrome(&iso_pri.vol_space_size,iso_size);
+  // TempleOS writes the cluster at the start of the root record.
+  FillU32Palindrome(&root,root_clus);
+  MemCpy(&iso_pri.root_dir_record,&root,sizeof(root));
+  iso_pri.file_structure_version=1;
+  MemCpy(iso_pri.publisher_id,"TempleOS RedSea",
+                   sizeof("TempleOS RedSea"));
+
+  MemCpy(disc,&iso_pri,sizeof(iso_pri));
+  MemCpy(disc+2*DVD_BLK_SIZE,&iso_pri,sizeof(iso_pri));
+  disc[2*DVD_BLK_SIZE]=ISOT_SUPPLEMENTARY_DESC;
+
+  auto *iso_boot=disc+DVD_BLK_SIZE;
+  iso_boot[0]=ISOT_BOOT_RECORD;
+  MemCpy(iso_boot+1,"CD001\x01",6);
+  MemCpy(iso_boot+7,"EL TORITO SPECIFICATION",
+                   sizeof("EL TORITO SPECIFICATION"));
+  MemCpy(iso_boot+0x47,&catalog,sizeof(catalog));
+
+  auto *iso_term=disc+3*DVD_BLK_SIZE;
+  iso_term[0]=ISOT_TERMINATOR;
+  MemCpy(iso_term+1,"CD001\x01",6);
+
+  et.w[0]=1;
+  MemCpy(&et.w[2],"TempleOS",sizeof("TempleOS"));
+  et.w[15]=0xAA55;
+  for (size_t i=0;i<16;i++)
+    j+=et.w[i];
+  et.w[14]=static_cast<uint16_t>(-j);
+  et.bootable=0x88;
+  et.media_type=0;
+  et.sect_cnt=4;
+  et.load_rba=ISO_LOADER_LBA;
+  MemCpy(disc+4*DVD_BLK_SIZE,&et,sizeof(et));
+}
+
+void RedSeaISO9660(uint8_t *disc,uint32_t iso_size,uint32_t root_clus)
+{
+  MemSet(disc,0,16*DVD_BLK_SIZE);
+  RedSeaISODescriptors(disc+16*DVD_BLK_SIZE,iso_size,root_clus);
+  MemSet(disc+ISO_LOADER_LBA*DVD_BLK_SIZE,0,DVD_BLK_SIZE);
+}
+
+#if !__STDC_HOSTED__
+
+bool RedSeaISO9660Write(CDrv &dv)
+{
+  if (!dv.bd || dv.drv_offset!=int64_t(ISO_DRV_OFFSET) ||
+      dv.bd->max_blk<int64_t(ISO_DRV_OFFSET) ||
+      uint64_t(dv.bd->max_blk)+1>uint64_t(UINT32_MAX)*DVD_BLK_SIZE/BLK_SIZE ||
+      dv.root_clus>UINT32_MAX)
+    return false;
+  auto *prefix=CAlloc(ISO_DRV_OFFSET*BLK_SIZE,CurrentTask()->data_heap);
+  if (!prefix) return false;
+  RedSeaISO9660(prefix,(uint64_t(dv.bd->max_blk)+1)*BLK_SIZE/DVD_BLK_SIZE,
+                dv.root_clus);
+  // RedSeaISO9660 opens a second CFile for the prefix. Keep the mounted
+  // stream's position while writing through its checked extent.
+  CDiskLock lock(*dv.bd);
+  auto *file=dv.bd->type==BDT_ISO_FILE_WRITE?dv.bd->file_dsk:nullptr;
+  const auto pos=file?file->fblk_num:0;
+  bool res=BlkDevWriteBytes(*dv.bd,prefix,0,ISO_DRV_OFFSET*BLK_SIZE);
+  if (file) file->fblk_num=pos;
+  Free(prefix);
+  return res;
+}
+
+#endif

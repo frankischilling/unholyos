@@ -63,6 +63,7 @@ constexpr auto fat_drive_exceptions=[] {
 }();
 constexpr std::string_view drive_delete_exceptions[]{
     "Drv","BlkDev","Drv","Drv","Drv","Drv"};
+constexpr std::string_view iso_command_exceptions[]{"Drv","Drv","Drv","Drv","Drv"};
 constexpr auto drive_init_exceptions=[] {
   std::array<std::string_view,26> errors;
   errors.fill("Drv");
@@ -125,6 +126,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Init calls FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF DONE\n", drive_init_exceptions, true},
     {"drive-delete", "/DriveDelete.HC", "", "Drive delete ", "DONE",
      "Drive delete 3FFFF 3FFFF 3FFFF 3FFFF DONE\n", drive_delete_exceptions, true},
+    {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
+     "ISO commands FFFFFF 1FFFF 1FFFF F DONE\n", iso_command_exceptions, true},
     {"fat-private", "/FatPrivate.HC", "", "Private FAT ",
      "DONE", "Private FAT 3FFFF FF DONE\n", fat_private_exceptions, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",

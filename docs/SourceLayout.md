@@ -323,17 +323,29 @@ The startup dictionary also exposes the six functions and the 64-byte
 `CElTorito` class from `DskISORedSea.HC`. Only `RedSeaISO` is public.
 The [RAM disk probe](../Linux/Fixtures/RedSeaBootProbe.HC) checks the
 catalog fields, both byte orders of each palindrome and the loader
-patch for a file on the RAM disk. `RedSeaISOPass1` returns a byte count
-to HolyC. The image builder uses the same directory walk and keeps its
-block count, root allocation and entry count for the copy. The native
+patch for a file on the RAM disk. `RedSeaISOPass1` adds the file sizes
+and directory records in bytes. Its unsigned rounding wraps as in
+`Kernel/KMathB.HC::CeilU64`. When creating an image, the builder also
+needs the root allocation and entry count for the copy. Its separate
 walk rejects negative sizes, block counts above 32 bits and a directory
-at depth 64. Terry A. Davis's recursive walk has no such guards.
+at depth 64. These limits apply only to image creation.
+
+The six commands and the BootDVD template load with `Compiler.BIN`.
+`DskISORedSeaImage.UCPP` keeps the sector layout available to the
+host ISO builder and the kernel's writable image mount. The native
+commands in `DskISORedSea.UCPP` call the HolyC entries for drive lookup,
+open, block writes and close. The descriptor command clears DVD sectors
+up to the device offset, then writes sectors 16 through 20. The loader
+command patches the cluster shift even for an empty stage-two file.
 
 `Kernel/BlkDev/DskCFile.UCPP` allows `FOpen("wc+")` on the backing file
 of a writable mounted image. `RedSeaISO9660Stage1` uses that handle to
 patch the boot area before unmounting. Writes through the handle are
 limited to blocks before the mounted volume so its filesystem metadata
-continues to be managed by the mounted drive.
+continues to be managed by the mounted drive. The two handles keep
+independent block positions. [ISOCommands.HC](../Linux/Fixtures/ISOCommands.HC)
+checks both positions, nested directories, sector contents and the
+exception frames for invalid drives and missing output files.
 
 The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offsets without inserting alignment padding. As a result, `CISODirEntry` occupies 34 bytes and `CISOPriDesc` occupies 2,044 bytes. Its `root_dir_record` starts at byte 152, `publisher_id` at byte 314, and `file_structure_version` at byte 877. C++ representations need packed fields and assertions for these sizes and offsets.
 
@@ -9130,8 +9142,8 @@ transactional rollback.
 `Adam/Opt/Boot/DskISORedSea.UCPP` calculates the tree's extent, mounts
 the image, calls `CopyTree`, refreshes the descriptors, patches stage-one
 boot data in place and detaches the image. The builder retains padding
-for the shifted stage-two read. Terry A. Davis's `RedSeaISO9660` opens
-a separate output file. The native writer preserves the mounted stream's
+for the shifted stage-two read. A direct call to `RedSeaISO9660` opens
+a separate output handle. The native writer preserves the mounted stream's
 block position under the device lock. Creating a writable image writes
 its descriptors. Reformatting the mounted volume leaves the prefix alone.
 Call `RedSeaISO9660` to refresh the descriptors after moving the root.

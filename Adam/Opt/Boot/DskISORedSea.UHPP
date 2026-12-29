@@ -20,6 +20,18 @@ static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
               offsetof(CElTorito,sect_cnt)==38 &&
               offsetof(CElTorito,load_rba)==40);
 
+inline void FillU16Palindrome(CPalindromeU16 *dst,uint16_t w)
+{
+  dst->big=__builtin_bswap16(w);
+  dst->little=w;
+}
+
+inline void FillU32Palindrome(CPalindromeU32 *dst,int64_t d)
+{
+  dst->big=__builtin_bswap32(static_cast<uint32_t>(d));
+  dst->little=static_cast<uint32_t>(d);
+}
+
 struct CDvdExtent
 {
   size_t lba,sectors,shift;
@@ -44,9 +56,9 @@ enum CDvdExtentResult
 
 CDvdExtent DvdExtent(size_t clus,size_t size,const uint8_t *first_block=nullptr);
 CDvdExtent DvdFileExtent(size_t clus,size_t size,const char *filename);
+extern "C" void RedSeaISODescriptors(uint8_t *disc,uint32_t iso_size,uint32_t root_clus);
 void RedSeaISO9660(uint8_t *disc,uint32_t iso_size,uint32_t root_clus);
 bool RedSeaISO9660Write(CDrv &dv);
-extern "C" void RedSeaISO9660Cpp(const char *iso_filename,uint8_t drv_let);
 CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent);
 CDvdExtentResult DvdPrepareStage1(uint8_t *loader,const CDvdExtent &extent);
 

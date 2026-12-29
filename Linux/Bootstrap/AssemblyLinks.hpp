@@ -110,11 +110,14 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(sites.size()==184+labels.size()+3 && bodies.size()==32 &&
+    RedSeaMedia::Require(bodies.size()==35 && bodies.contains("DirNameAbsCpp") &&
+                         bodies.contains("IsDirCpp") && bodies.contains("BlkDevAddCpp"),
+                         "Expected 35 imports with C++ definitions, found "+std::to_string(bodies.size()));
+    RedSeaMedia::Require(sites.size()==184+labels.size()+3 &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
-                         "Unexpected assembly import, label or frame count");
+                         "Unexpected assembly import, label or frame count "+std::to_string(sites.size()));
     // A field such as CDC_WIDTH is defined in several assembly files.
     // An unqualified name must not pick a file by directory order.
     for (const auto &name:repeated)
