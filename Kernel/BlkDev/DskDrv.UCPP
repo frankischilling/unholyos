@@ -557,6 +557,7 @@ void CDrvInit::Release(void *owner)
   auto &init=*static_cast<CDrvInit *>(owner);
   if (init.reset) init.reset(init.dv);
   if (init.unlock) init.frame.Invoke(init.dv,DrvUnlockHC,0);
+  if (init.unlock_break) BreakUnlockCpp(nullptr);
 }
 
 void CDrvInit::Read(void *buf,int64_t blk,int64_t count) const

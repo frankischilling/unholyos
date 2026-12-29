@@ -185,14 +185,24 @@ int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags
   return res;
 }
 
+extern "C" void Name2DirClusHC();
+
 int64_t FilesDelGuest(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                     bool del_dir,bool print_msg,CExeFrame frame)
+                      bool del_dir,bool print_msg,CExeFrame frame)
 {
-  CDirWrite write;
-  uint64_t error=0;
-  auto res=FilesDelChecked(dv,dir,mask,flags,del_dir,print_msg,&error,&write);
-  if (error) write.Submit(dv,frame);
-  return res;
+  CDrvInit io{&dv,frame};
+  return io.Update([&]() -> int64_t {
+    io.unlock=true; // FilesDel also releases a caller's lock.
+    CDirWrite write;
+    write.dir_clus=frame.Invoke(&dv,Name2DirClusHC,dir);
+    if (!write.dir_clus) return 0;
+    uint64_t error=0;
+    auto count=dv.fs_type==FSt_REDSEA?
+      RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write):
+      FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write);
+    if (error) write.Submit(dv,frame);
+    return count;
+  });
 }
 
 int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,

@@ -787,6 +787,7 @@ bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=IN
 struct CDirWrite
 {
   int64_t blk=-1;
+  uint64_t dir_clus=0;
   uint8_t sector[BLK_SIZE];
 
   bool Read(CDrv &dv,uint64_t pos);
@@ -824,13 +825,26 @@ struct CDrvInit
 {
   CDrv *dv;
   CExeFrame frame;
-  bool unlock=false;
+  bool unlock=false,unlock_break=false;
   void (*reset)(CDrv *)=nullptr;
 
   void Lock();
   static void Release(void *owner);
   void Read(void *buf,int64_t blk,int64_t count=1) const;
   [[noreturn]] void Fail(uint64_t code=0x767244) const;
+
+  // The write paths keep BreakLock through the last disk call.
+  template<class Body>
+  uintptr_t Update(Body body)
+  {
+    unlock_break=BreakLockCpp(nullptr);
+    const auto res=FileGuardCall(this,Release,[&]() -> uintptr_t {
+      Lock();
+      return body();
+    });
+    Release(this);
+    return res;
+  }
 
   template<class Body>
   void Run(Body body)
@@ -982,7 +996,7 @@ inline bool BlkWriteFormatted(CDrv &dv,const void *data,int64_t blk,int64_t cnt=
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale);
 bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next);
 bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected);
-void ClusAllocError(CDrv &dv,uint64_t error,int64_t copy,CExeFrame frame);
+int64_t ClusAllocGuest(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,bool fat,CExeFrame frame);
 extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame);
 extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame);
 extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame);
@@ -1063,7 +1077,8 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
                       const CDiagnosticCaller *caller=nullptr);
 CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
                           uint64_t *dir_size,int64_t fs_type);
-bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type);
+bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
+                 int64_t fs_type,CExeFrame frame);
 bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                        CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size,uint64_t *error=nullptr);
 bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,

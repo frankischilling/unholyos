@@ -342,15 +342,15 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         uint64_t attr,int64_t fs_type,CExeFrame frame)
 {
   if (!DrvChkCpp(dv,false)) frame.Invoke(dv,DrvChkHC,1);
-  if (!RawFileDrive(dv,fs_type) || !cur_dir)
+  if (!RawFileDrive(dv,fs_type,frame) || !cur_dir)
     return 0;
   if (!FileNameChk(name)) {
-    FileNameError(name);
+    frame.Invoke("Invalid FileName: \"%s\".\n",PrintErrHC,1,name);
     return 0;
   }
   const bool fat=fs_type==FSt_FAT32;
   if (size<0) size=0;
-  if ((attr&RS_ATTR_DIR) || (size && !buf) || dv->spc<=0 ||
+  if ((size && !buf) || dv->spc<=0 ||
       (fat && (!FAT32NameValid(name) || uint64_t(size)>UINT32_MAX)) ||
       (name[0]=='.' && (!name[1] || (name[1]=='.' && !name[2]))))
     return 0;
@@ -359,14 +359,14 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
     CDiskLock lock(*dv);
     if ((dv->fat_blk_dirty&1) && !DrvFATRetry(*dv)) return 0;
   }
-  auto parent=Name2DirClusCpp(dv,cur_dir);
-  if (!parent) return 0;
   CDirEntry de{};
   StrCpyCpp(de.name,name);
   // Like FileSysRedSea.HC and FileSysFAT.HC, remove the old name
   // before allocating. A full disk can leave the file absent.
   frame.Invoke(dv,fat?FAT32FilesDelHC:RedSeaFilesDelHC,cur_dir,de.name,0,0,0);
-  if (!RawFileDrive(dv,fs_type) || dv->spc<=0) return 0;
+  if (!RawFileDrive(dv,fs_type,frame) || dv->spc<=0) return 0;
+  auto parent=Name2DirClusCpp(dv,cur_dir);
+  if (!parent) return 0;
   CRedSeaDirEntry old;
   if (FsFileFind(*dv,parent,de.name,old,0)) return 0;
   const auto blocks=(uint64_t(size)+BLK_SIZE-1)/BLK_SIZE;
@@ -381,9 +381,10 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
     if (!(size%BLK_SIZE) || MAllocCovers(buf,blocks*BLK_SIZE))
       okay=frame.Invoke(dv,fat?ClusBlkWriteHC:BlkWriteHC,buf,de.clus,blocks);
     else {
-      // A short final block may end at the caller's allocation boundary.
-      CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-      okay=FileWriteBlocks(*dv,de.clus,buf,size);
+      // Copy only the short tail. Hold the drive through both pieces so
+      // the caller sees one transfer and one release, even across clusters.
+      CDrvInit io{dv,frame};
+      io.Run([&]() {okay=FileWriteBlocks(*dv,de.clus,buf,size);});
     }
     if (!okay) {
       if (fat) FAT32FreeClusCpp(dv,de.clus);
@@ -394,7 +395,6 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
   frame.Invoke(dv,fat?FAT32DirNewHC:RedSeaDirNewHC,cur_dir,&de,1);
   return de.clus;
 }
-
 
 extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc)
 {

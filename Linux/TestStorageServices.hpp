@@ -150,10 +150,6 @@ constexpr CTextProbe storage_services_probes[]{
      "Lookup calls FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE\n", directory_lookup_exceptions, true},
     {"private-images", "/PrivateImages.HC", "", "Private images ", "DONE",
      "Private images FFFFFFFFF FFFFFFFFF 2FF DONE\n", private_image_exceptions, true},
-    {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
-     "ISO commands FFFFFF 1FFFF 1FFFF F DONE\n", iso_command_exceptions, true},
-    {"iso-layout", "/ISOLayout.HC", "", "ISO layout ", "DONE",
-     "ISO layout 1FFFFFFFF 1FFFFFFFF F 1 1FF DONE\n", iso_layout_exceptions, true},
     {"fat-private", "/FatPrivate.HC", "", "Private FAT ",
      "DONE", "Private FAT 3FFFF FF DONE\n", fat_private_exceptions, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",
@@ -176,6 +172,10 @@ constexpr CTextProbe storage_services_probes[]{
      "Path names ", "Path names 1FFF\n", {}, true},
     {"directory-services", "/DirectoryServicesProbe.HC", "", "Directory services ",
      "Directory services ", "Directory services FFF\n", {}, true},
+    {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
+     "ISO commands FFFFFF 1FFFF 1FFFF F DONE\n", iso_command_exceptions, true},
+    {"iso-layout", "/ISOLayout.HC", "", "ISO layout ", "DONE",
+     "ISO layout 1FFFFFFFF 1FFFFFFFF F 1 1FF DONE\n", iso_layout_exceptions, true},
     {"file-utilities", "/FileUtilitiesProbe.HC", "", "File utilities ",
      "File utilities done", "File utilities 1FF\nFile utilities done\n", {}, true},
     {"file-reports", "/FileReportsProbe.HC", "", "File reports ",
@@ -219,3 +219,19 @@ constexpr CTextProbe storage_services_probes[]{
      "ScaleIndent allocation ", "ScaleIndent allocation ",
      "ScaleIndent allocation 1\n", {}, true, nullptr, true},
     tree_error_probes[0],tree_error_probes[1],tree_error_probes[2]};
+
+static std::span<const CTextProbe> StorageServiceProbes(std::string_view mode)
+{
+  if (mode.starts_with("--tree-errors"))
+    return tree_error_probes;
+  constexpr std::span<const CTextProbe> all=storage_services_probes;
+  constexpr auto first_tool=std::ranges::find_if(all,[](const CTextProbe &probe) {
+    return std::string_view(probe.source)=="/DriveServicesProbe.HC";
+  });
+  static_assert(first_tool!=all.begin() && first_tool!=all.end());
+  if (mode=="--storage-io")
+    return all.first(first_tool-all.begin());
+  if (mode=="--storage-tools")
+    return all.subspan(first_tool-all.begin());
+  return all;
+}

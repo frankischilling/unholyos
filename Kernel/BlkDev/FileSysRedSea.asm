@@ -18,11 +18,11 @@ HOLYC_COMMAND RedSeaFileFindHC,RedSeaFileFindCpp,5,0,HC_CALL_PRINT
 HOLYC_COMMAND RedSeaFileReadHC,RedSeaFileReadCpp,5,0,HC_CALL_PRINT
 HOLYC_COMMAND RedSeaCdHC,RedSeaCdCpp,2,1,HC_CALL_PRINT
 HOLYC_COMMAND RedSeaFilesDelHC,RedSeaFilesDelCpp,6
-HOLYC_COMMAND RedSeaFileWriteHC,RedSeaFileWriteCpp,7
+HOLYC_COMMAND RedSeaFileWriteHC,RedSeaFileWriteCpp,7,0,HC_CALL_PRINT
 GLOBAL RedSeaFilesFindSubHC
 EXTERN FilesFindSubCpp
 HOLYC_COMMAND RedSeaFilesFindHC,RedSeaFilesFindCpp,3
 HOLYC_COMMAND RedSeaFilesFindSubHC,FilesFindSubCpp,5,0,0,RedSeaFilesFindHC
-HOLYC_CPP RedSeaMkDirHC,RedSeaMkDirCpp,4,1
+HOLYC_COMMAND RedSeaMkDirHC,RedSeaMkDirCpp,4,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
