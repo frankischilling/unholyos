@@ -1,5 +1,33 @@
 #include "VMwareOnce.hpp"
 
+static std::string AccountTools(bool stock)
+{
+  // The stock DVD has Psalmody but omits the optional account sources.
+  std::string script="\nDirMk(\"B:/TOS\");\n";
+  if (stock) {
+    for (const char *name:{"MakeTOS","TOSExt","TOSCfg","TOSMisc","TOSDistro","TOSNIST",
+                          "TOSToHtml","TOSBlog","TOSHolySpirit","TOSIns"}) {
+      const auto file=std::string(name)+".HC";
+      script+=StockFile(("Demo/AcctExample/TOS/"+file).c_str(),("B:/TOS/"+file).c_str());
+    }
+    script+=StockFile("Demo/AcctExample/HomeWrappers.HC","B:/HomeWrappers.HC");
+    script+=StockFile("Home/Supplemental/Sup1Utils/FileBMP.HC","B:/FileBMP.HC");
+    script+="\nExeFile2(\"B:/FileBMP\");\n";
+  } else {
+    script+=R"(
+Copy("::/Demo/AcctExample/TOS/*.HC.Z","B:/TOS");
+Copy("::/Demo/AcctExample/HomeWrappers.HC.Z","B:/HomeWrappers.HC.Z");
+)";
+  }
+  script+=R"(
+ExeFile2("::/Apps/Psalmody/Load");
+ExeFile2("~/HomeWrappers");
+ExeFile2("~/TOS/MakeTOS");
+)";
+  script+=StockFile("Linux/Fixtures/AccountTools.HC","B:/AccountTools.HC");
+  return script+"\nExeFile2(\"B:/AccountTools.HC\");\n";
+}
+
 static std::string FirstRun(bool stock)
 {
   auto script=Source("FreshXCaliber.HC")+"\n";
@@ -12,6 +40,10 @@ static std::string FirstRun(bool stock)
   script+="\n"+Source("SupplementalScraps.HC");
   script+=R"(
 FreshNote(MStrPrint("Fresh drafts %X DONE\n",drafts_mask));
+)";
+  script+=AccountTools(stock);
+  script+=R"(
+FreshNote(MStrPrint("Fresh account %X DONE\n",account_mask));
 FreshNote(MStrPrint("Fresh XCaliber end %d %d %d %d\n",
     fresh_popup,fresh_help,fresh_registry,6*7));
 )";
@@ -29,7 +61,7 @@ static CFreshRun ReadFresh(std::istream &in)
 {
   CFreshRun run;
   std::string line,extra;
-  bool began=false,drafts=false,ended=false;
+  bool began=false,drafts=false,account=false,ended=false;
   while (std::getline(in,line)) {
     if (!line.empty() && line.back()=='\r')
       line.pop_back();
@@ -39,13 +71,19 @@ static CFreshRun ReadFresh(std::istream &in)
       drafts=true;
       continue;
     }
+    if (line.starts_with("Fresh account ")) {
+      Check(drafts && !account && !ended && line=="Fresh account 7FF DONE",
+            "Unexpected account tool results");
+      account=true;
+      continue;
+    }
     if (!line.starts_with("Fresh XCaliber "))
       continue;
     if (line=="Fresh XCaliber start 0") {
       Check(!began,"Duplicate X-Caliber start");
       began=true;
     } else {
-      Check(began && drafts && !ended && line.starts_with("Fresh XCaliber end "),
+      Check(account && !ended && line.starts_with("Fresh XCaliber end "),
             "Unexpected X-Caliber record");
       std::istringstream fields(line.substr(sizeof("Fresh XCaliber end ")-1));
       int64_t entries,answer;
@@ -64,25 +102,37 @@ static CFreshRun ReadFresh(std::istream &in)
 static void TestFresh()
 {
   constexpr auto start="Fresh XCaliber start 0\r\nFresh drafts 3FFFFFF DONE\n";
+  constexpr auto account="Fresh account 7FF DONE\n";
+  constexpr auto end="Fresh XCaliber end 24100 -1 6 42\r\n";
   auto read=[&](std::string tail) {
     std::istringstream in("Boot\n"+std::string(start)+tail);
     return ReadFresh(in);
   };
-  Check(read("Fresh XCaliber end 24100 -1 6 42\r\n").help==-1 &&
-        read("Fresh XCaliber end 160000 3001200 6 42\n").help==3001200,
+  Check(read(std::string(account)+end).help==-1 &&
+        read(std::string(account)+"Fresh XCaliber end 160000 3001200 6 42\n").help==3001200,
         "X-Caliber samples were misclassified");
-  for (auto tail:{"",start,"Fresh drafts BAD DONE","Fresh XCaliber start 1","Fresh XCaliber end -1 -1 6 42",
+  for (auto bad:{"",start,"Fresh drafts BAD DONE","Fresh XCaliber start 1",
+                 "Fresh account 7FF DONE\nFresh account 7FF DONE",
+                 "Fresh account 7FE DONE","Fresh account 7FF DONE extra"}) {
+    try {
+      read(std::string(bad)+"\n"+end);
+    } catch (const std::runtime_error &) {
+      continue;
+    }
+    throw std::runtime_error("Accepted an invalid account result");
+  }
+  for (auto tail:{"","Fresh XCaliber end -1 -1 6 42",
                   "Fresh XCaliber end 25000 2999999 6 42","Fresh XCaliber end 25000 -1 0 42",
                   "Fresh XCaliber end 25000 -1 6 4","Fresh XCaliber end 25000 -1 6 42 1",
                   "Fresh XCaliber end 25000 -1 6 42\nFresh XCaliber end 24100 -1 6 42"}) {
     try {
-      read(tail);
+      read(std::string(account)+tail);
     } catch (const std::runtime_error &) {
       continue;
     }
     throw std::runtime_error("Accepted an invalid X-Caliber sample");
   }
-  std::cout<<"Verified fresh registry, supplemental diagnostics and first-run tip checks\n";
+  std::cout<<"Verified fresh registry, supplemental diagnostics, account tools and first-run tip checks\n";
 }
 
 int main(int argc,char **argv)

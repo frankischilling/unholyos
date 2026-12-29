@@ -205,6 +205,14 @@ any repeated keys and a `RegCnt` of six on that branch after exit. The native
 guest must finish with the original keys. Both guests then check the
 same three compiler errors from [disc 1](Supplemental.md).
 
+The last check runs Terry A. Davis's account tools after `MakeTOS`.
+The native guest copies the account files from `::/Demo/AcctExample` to
+its RAM disk. The stock DVD lacks the optional tools, so the harness
+supplies those same sources and disc 1's `FileBMP.HC` on the RAM disk.
+Both serial logs must report `Fresh account 7FF DONE`. This includes
+the original rounding in `TOSNIST.HC`. Converting February 12, 2017
+to Unix time and back loses 39,424 units of `CDate` on both systems.
+
 ### Compare the raw boot screen
 
 Use two fresh DVD machines with one CPU, no disk and IDE 1:0.
