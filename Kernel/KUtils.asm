@@ -138,9 +138,6 @@ GLOBAL GodSongStrHC,GodSongHC
 GLOBAL GodBiblePassageHC,BibleLine2VerseHC,BookLinesHC,BibleVerseHC
 GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
-GLOBAL HashEntriesCompareHC,HashEntriesCompare2HC,HashEntriesCompare3HC
-GLOBAL HelpIndexCntHC,HelpIndexStrHC
-GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL RegCacheHC,RegInitHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
@@ -380,9 +377,6 @@ EXTERN GodSongStrCpp,GodSongCpp
 EXTERN GodBiblePassageCpp,BibleLine2VerseCpp,BookLinesCpp,BibleVerseCpp
 EXTERN BibleDocCpp,BibleViewCpp,CtrlAltBCpp
 EXTERN GodDoodleSpriteCpp,GodDoodleCpp,GodDoodleDrawCpp,GodDoodleRunCpp
-EXTERN HashEntriesCompare,HashEntriesCompare2,HashEntriesCompare3
-EXTERN HelpIndexCnt,HelpIndexStr
-EXTERN WhoCpp,HashDepthRepCpp,DocHelpIdxCpp,PopUpHelpIndexCpp,MapFileLoadCpp
 EXTERN RegCacheCpp,RegInitCpp
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
@@ -843,19 +837,19 @@ HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
 HOLYC_CPP Clus2BlkHC,Clus2BlkCpp,2,0,CLUS2BLK_CHECK
 HOLYC_COMMAND ClusReadHC,ClusReadCpp,4
 HOLYC_COMMAND ClusWriteHC,ClusWriteCpp,4
-HOLYC_CPP ClusAllocHC,ClusAllocCpp,4
-HOLYC_CPP FAT32AllocClusHC,FAT32AllocClusCpp,3
-HOLYC_CPP FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2
+HOLYC_COMMAND ClusAllocHC,ClusAllocCpp,4
+HOLYC_COMMAND FAT32AllocClusHC,FAT32AllocClusCpp,3
+HOLYC_COMMAND FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2
 HOLYC_CPP FAT32FreeClusHC,FAT32FreeClusCpp,2
-HOLYC_CPP RedSeaAllocClusHC,RedSeaAllocClusCpp,2
+HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2
 HOLYC_CPP RedSeaFreeClusHC,RedSeaFreeClusCpp,3
 HOLYC_CPP RedSeaFreeFreeLstHC,RedSeaFreeFreeLstCpp,1
 HOLYC_CPP RedSeaFreeLstBuildHC,RedSeaFreeLstBuildCpp,1
 HOLYC_CPP RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
-HOLYC_CPP FAT32DirNewHC,FAT32DirNewCpp,4
-HOLYC_CPP RedSeaDirNewHC,RedSeaDirNewCpp,4
-HOLYC_CPP DirNewHC,DirNewCpp,4
+HOLYC_COMMAND FAT32DirNewHC,FAT32DirNewCpp,4
+HOLYC_COMMAND RedSeaDirNewHC,RedSeaDirNewCpp,4
+HOLYC_COMMAND DirNewHC,DirNewCpp,4
 HOLYC_CPP DirEntryDel2HC,DirEntryDel2Cpp,1
 HOLYC_CPP DirTreeDelHC,DirTreeDelCpp,1
 HOLYC_CPP DirTreeDel2HC,DirTreeDel2Cpp,1
@@ -896,7 +890,7 @@ HOLYC_CPP HomeSetHC,HomeSetCpp,1
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
-HOLYC_CPP FOpenHC,FOpenGuestCpp,3
+HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3
 HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1
 
 ; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
@@ -1032,7 +1026,7 @@ FBlkEmpty:
 
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_CPP CopySingleHC,CopySingleCpp,2
-HOLYC_CPP DelHC,DelGuestCpp,4
+HOLYC_COMMAND DelHC,DelGuestCpp,4
 HOLYC_CPP CompressBufHC,CompressBufFromHolyC,3
 HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
@@ -1354,16 +1348,6 @@ HOLYC_CPP GodDoodleSpriteHC,GodDoodleSpriteCpp,1
 HOLYC_CPP GodDoodleHC,GodDoodleCpp,1
 HOLYC_CPP GodDoodleDrawHC,GodDoodleDrawCpp,2
 HOLYC_CPP GodDoodleRunHC,GodDoodleRunCpp,2
-HOLYC_CPP HashEntriesCompareHC,HashEntriesCompare,2
-HOLYC_CPP HashEntriesCompare2HC,HashEntriesCompare2,2
-HOLYC_CPP HelpIndexCntHC,HelpIndexCnt,2
-HOLYC_CPP HelpIndexStrHC,HelpIndexStr,2
-HOLYC_CPP HashEntriesCompare3HC,HashEntriesCompare3,2
-HOLYC_COMMAND WhoHC,WhoCpp,4
-HOLYC_CPP HashDepthRepHC,HashDepthRepCpp,1
-HOLYC_COMMAND DocHelpIdxHC,DocHelpIdxCpp,2
-HOLYC_CPP PopUpHelpIndexHC,PopUpHelpIndexCpp,2
-HOLYC_CPP MapFileLoadHC,MapFileLoadCpp,1
 HOLYC_CPP TimeStampCBHC,TimeStampCBCpp,3
 HOLYC_CPP KbdMsTimeCBHC,KbdMsTimeCBCpp,3
 HOLYC_CPP AOnceFlushHC,AOnceFlushCpp,0
@@ -1973,8 +1957,5 @@ GLOBAL BibleInitHC,PopUpTimerOkHC,GodPickHC
 HOLYC_CPP BibleInitHC,BibleInit,0
 HOLYC_CPP PopUpTimerOkHC,PopUpTimerOk,2
 HOLYC_CPP GodPickHC,GodPick,1
-EXTERN HelpComment
-GLOBAL HelpCommentHC
-HOLYC_CPP HelpCommentHC,HelpComment,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -42,7 +42,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Kernel/StrPrint.UCPP Kernel/FunSeg.UCPP Kernel/KDefine.UCPP Kernel/KeyDev.UCPP Kernel/StrB.UCPP Kernel/StrScan.UCPP \
 	Kernel/EdLite.UCPP Kernel/Job.UCPP $(KERNEL_SERIAL_SRC) \
 	Kernel/PCIBIOS.UCPP $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.UCPP \
-	Adam/AMouse.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Host.UCPP Adam/Training.UCPP Adam/ASnd.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/God/GodExt.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP Adam/AHash.UCPP Adam/TaskSettings.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
+	Adam/AMouse.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Host.UCPP Adam/Training.UCPP Adam/ASnd.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/God/GodExt.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP Adam/TaskSettings.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
 	Adam/Gr/GrBitMap.UCPP Adam/Gr/GrPrimatives.UCPP Adam/Gr/GrComposites.UCPP Adam/Gr/GrScrn.UCPP Adam/Gr/GrEnd.UCPP Adam/Gr/GrTextBase.UCPP \
 	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP Adam/Gr/ScrnCast.UCPP \
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocHighlight.UCPP Adam/DolDoc/DocRecalc.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
@@ -62,7 +62,7 @@ COMPILER_ASM_SRC += Compiler/OptPass789A.asm Compiler/BackC.asm Compiler/BackB.a
 COMPILER_ASM_SRC += Adam/Gr/GrInitA.asm Adam/Gr/GrPalette.asm Adam/Gr/GrInitB.asm Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm Adam/ADefine.asm
 COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/MakeAdam.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
 COMPILER_ASM_SRC += Adam/CPURep.asm Adam/AutoComplete/ACDictGen.asm
-COMPILER_ASM_SRC += Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
+COMPILER_ASM_SRC += Adam/AHash.asm Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
 COMPILER_ASM_SRC += Adam/DevInfo.asm Adam/Snd/SndMath.asm Adam/Snd/SndFile.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
@@ -75,7 +75,7 @@ COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
 COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/WinRegistry.UCPP
 COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP Adam/TaskRep.UCPP Adam/AMathODE.UCPP
 COMPILER_CXX_SRC += Adam/CPURep.UCPP Adam/AutoComplete/ACDictGen.UCPP
-COMPILER_CXX_SRC += Adam/InFile.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/ADbg.UCPP
+COMPILER_CXX_SRC += Adam/AHash.UCPP Adam/InFile.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/ADbg.UCPP
 COMPILER_CXX_SRC += Adam/DevInfo.UCPP Adam/Snd/SndMath.UCPP Adam/Snd/SndFile.UCPP
 ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o) $(COMPILER_AC_ASM:%.asm=$(BUILD)/%Kernel.asm.o)
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(ADAM_KERNEL_ASM)

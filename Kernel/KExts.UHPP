@@ -107,8 +107,7 @@ struct CDocImports
   void (*DocPrintPartialData)(CDoc *doc,const char *text);
   char *(*DocLinkPaths)(const char *name,char **edit_name,uint64_t &error);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
-  bool (*DocLinkHelp)(CDoc *doc,const char *name);
-  uintptr_t Lex,PrsDocFlags,DocPrintPartial;
+  uintptr_t DocHelpIdx,Lex,PrsDocFlags,DocPrintPartial;
   uint32_t *(*DocSourceHighlight)(DocSource,CDocSettings &,const char *,size_t,uint32_t);
 };
 

@@ -565,23 +565,25 @@ uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_
   });
 }
 
-static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous)
+static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,
+                               CExeFrame frame)
 {
   if (cnt<=0) return 0x0FFFFFFF;
   DrvChkCpp(dv,true);
   int64_t first;
-  if (auto error=FAT32AllocChecked(*dv,c,cnt,contiguous,first)) RaiseHolyC(error);
+  if (auto error=FAT32AllocChecked(*dv,c,cnt,contiguous,first))
+    ClusAllocError(*dv,error,contiguous?0:3,frame);
   return first;
 }
 
-extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt)
+extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame)
 {
-  return FAT32GuestAlloc(dv,c,cnt,false);
+  return FAT32GuestAlloc(dv,c,cnt,false,frame);
 }
 
-extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt)
+extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame)
 {
-  return FAT32GuestAlloc(dv,0,cnt,true);
+  return FAT32GuestAlloc(dv,0,cnt,true,frame);
 }
 
 static bool FAT32ReleaseCheck(const CDrv &probe,uint32_t c)
@@ -827,13 +829,6 @@ extern "C" bool DirLongNameFillCpp(CDirEntry *tmpde,const CFAT32DirEntryLong *de
 
 // Up to 255 UTF-16 code units occupy 20 VFAT slots. DirLongNameFill
 // exposes only the low bytes from the first 13 and the next 12 positions.
-constexpr unsigned FAT32_LONG_SLOTS=(255+12)/13;
-
-struct CFATLongName
-{
-  char name[CDIR_FILENAME_LEN]{};
-};
-
 extern "C" bool FAT32CDirFillCpp(CDirEntry *tmpde,const CFAT32DirEntry *de,
                                   uint64_t local_time_offset)
 {
@@ -870,83 +865,20 @@ static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
   return true;
 }
 
-struct CFATDirPos
-{
-  uint64_t short_pos=0,long_pos[FAT32_LONG_SLOTS]{};
-  uint64_t gap[3]{},end_pos=0;
-  uint8_t long_count=0,preceding=0;
-};
-
-// Only a writer keeps the sector containing the end marker. Its drive
-// lock covers the lookup and publication of the new directory entry.
-struct CFATDirSpace
-{
-  CFATDirPos pos;
-  uint32_t end_clus=0;
-  uint8_t sector[BLK_SIZE];
-};
-
-// FAT32FileFind and FAT32FileRead use ClusRead and ClusBlkRead. A load
-// selects the sector of the current cluster and returns its full U32 link.
-// Stop at the last requested cluster, even when it has another link.
-struct CFAT32ReadLinks
-{
-  uint64_t limit;
-  uint32_t checkpoint, span = 1, steps = 0;
-
-  bool Next(CDrv &dv, uint32_t c, uint32_t &next)
-  {
-    int64_t link = c;
-    if (c < 2 || c >= limit || FAT32ClusNumNext(dv, link, 1))
-      return false;
-    if (link == int64_t(INVALID_CLUS)) {
-      next = FAT32_EOC;
-      return dv.cur_fat_blk[c % (BLK_SIZE / sizeof(uint32_t))] != 0;
-    }
-    return Follow(c,link,next);
-  }
-
-  bool Follow(uint32_t c,uint32_t link,uint32_t &next)
-  {
-    if (link < 2 || link >= limit || link == c || link == checkpoint)
-      return false;
-    next = link;
-    if (++steps == span) {
-      checkpoint = next;
-      span *= 2;
-      steps = 0;
-    }
-    return true;
-  }
-};
-
-// Keep one sector walker for all directory operations. The caller owns
-// the callback and its captures until the walk returns.
-struct CFATDirVisit
-{
-  const void *context;
-  int (*call)(const void *,const CRedSeaDirEntry &,const CFATDirPos &);
-
-  template<class Visit>
-  CFATDirVisit(const Visit &visit) : context(&visit),
-      call([](const void *p,const CRedSeaDirEntry &de,const CFATDirPos &pos) {
-        return (*static_cast<const Visit *>(p))(de,pos);
-      }) {}
-};
-
 // Directory records may cross a sector or cluster boundary in a long name.
 static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
                       uint64_t &dir_size, const char *name = nullptr,
-                      uint64_t flags = 0, bool selected = false,CFATDirSpace *space=nullptr)
+                      uint64_t flags = 0, bool selected = false,CFATDirSpace *space=nullptr,
+                      uint64_t count=0)
 {
   CFAT32ReadLinks links{selected ? FAT32ClusLimit(dv) : 0, clus};
-  uint64_t count;
+  // A writer can supply the chain length it checked under this same drive lock.
   dir_size = 0;
   if (selected) {
     if (links.limit <= 2)
       return false;
     count = links.limit - 2;
-  } else if (!FAT32ChainLength(dv, clus, count))
+  } else if (!count && !FAT32ChainLength(dv, clus, count))
     return false;
   CFATLongName long_name;
   // FileSysFAT.HC clears the name at a deleted or short entry but keeps xsum.
@@ -1389,11 +1321,15 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
                              bool free_old_chain)
 {
   uint32_t root_tail,parent_tail,new_tail,old_tail=0;
-  uint64_t count,dir_size;
-  if (!FAT32ChainTail(dv,dv.root_clus,root_tail,count) || !root_tail ||
-      !FAT32ChainTail(dv,dir,parent_tail,count) || !parent_tail ||
-      (dir!=dv.root_clus && parent_tail==root_tail) ||
-      !FAT32ChainTail(dv,entry.clus,new_tail,count) ||
+  uint64_t count,dir_size,dir_count;
+  if (!FAT32ChainTail(dv,dv.root_clus,root_tail,dir_count) || !root_tail)
+    return false;
+  parent_tail=root_tail;
+  if (dir!=dv.root_clus &&
+      (!FAT32ChainTail(dv,dir,parent_tail,dir_count) || !parent_tail ||
+       parent_tail==root_tail))
+    return false;
+  if (!FAT32ChainTail(dv,entry.clus,new_tail,count,true) ||
       (new_tail && (new_tail==root_tail || new_tail==parent_tail)) ||
       ((entry.attr&RS_ATTR_DIR) ? !new_tail :
        entry.size>count*uint64_t(dv.spc)*BLK_SIZE))
@@ -1402,43 +1338,44 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
   CFATDirSpace space;
   auto &pos=space.pos;
   bool exists=false;
+  // Two FAT chains with a common tail share storage. Check the new
+  // chain against siblings as we look up the name and the first gap.
+  auto separate=[&](const CRedSeaDirEntry &de,uint32_t tail) {
+    if (!tail || (de.name[0]=='.' && (!de.name[1] ||
+        (de.name[1]=='.' && !de.name[2]))))
+      return true;
+    uint32_t other;
+    uint64_t n;
+    return FAT32ChainTail(dv,de.clus,other,n,true) && other!=tail;
+  };
   if (!FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &p) {
     if (StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
                   reinterpret_cast<const uint8_t *>(entry.name)))
-      return 0;
+      return separate(de,new_tail)?0:-1;
     if (exists)
       return -1;
     exists=true;
     old=de;
     pos=p;
     return 0;
-  },dir_size,nullptr,0,false,&space))
+  },dir_size,nullptr,0,false,&space,dir_count))
     return false;
-  if (exists &&
-      (!FAT32ChainTail(dv,old.clus,old_tail,count) ||
-       (old_tail && (old_tail==parent_tail || old_tail==root_tail ||
-                     (old_tail==new_tail && old.clus!=entry.clus)))))
-    return false;
-  // A FAT chain has one successor per cluster. Sharing a tail means
-  // sharing storage, even when the directory entries have different heads.
-  if ((new_tail || (free_old_chain && old_tail)) &&
-      !FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &p) {
-        if ((exists && p.short_pos==pos.short_pos) ||
-            (de.name[0]=='.' && (!de.name[1] ||
-             (de.name[1]=='.' && !de.name[2]))))
-          return 0;
-        uint32_t tail;
-        uint64_t n;
-        if (!FAT32ChainTail(dv,de.clus,tail,n) ||
-            (tail && (tail==new_tail || (free_old_chain && tail==old_tail))))
-          return -1;
-        return 0;
-      },dir_size))
-    return false;
+  if (exists && old.clus!=entry.clus) {
+    if (!FAT32ChainTail(dv,old.clus,old_tail,count,true) ||
+        (old_tail && (old_tail==parent_tail || old_tail==root_tail ||
+                      old_tail==new_tail)))
+      return false;
+    // Only replacing a different chain needs another pass. We did
+    // not know which old tail to protect before finding its name.
+    if (free_old_chain && old_tail &&
+        !FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &p) {
+          return p.short_pos==pos.short_pos || separate(de,old_tail)?0:-1;
+        },dir_size,nullptr,0,false,nullptr,dir_count))
+      return false;
+  }
   if (!exists)
     return FAT32DirNew(dv,dir,entry,space);
-  if (free_old_chain && old_tail && old.clus!=entry.clus &&
-      (old.attr&RS_ATTR_DIR)) {
+  if (free_old_chain && old_tail && (old.attr&RS_ATTR_DIR)) {
     uint64_t child_size;
     if (!FAT32Walk(dv,old.clus,[&](const CRedSeaDirEntry &de,const CFATDirPos &) {
       return de.name[0]=='.' && (!de.name[1] ||
@@ -1448,21 +1385,57 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
   }
   if (!FAT32UpdateEntry(dv,pos,entry,false))
     return false;
-  if (free_old_chain && old_tail && old.clus!=entry.clus)
+  if (free_old_chain && old_tail)
     return FAT32FreeClus(dv,old.clus);
   return true;
 }
 
+static void FAT32ProtectedDirNew(CDrv &dv,const char *dir,CDirEntry &entry,CExeFrame frame)
+{
+  CFAT32DirEntry records[3];
+  int64_t count;
+  CDirWrite write;
+  if (FAT32DirFillCpp(records,&entry,&count,dv.fat32_local_time_offset)) {
+    CDiskLock lock(dv);
+    uint64_t clus;
+    if (Name2DirClus(dv,dir,StrLen(dir),clus)) {
+      CFATDirSpace space;
+      CRedSeaDirEntry old;
+      FAT32FindPos(dv,clus,entry.name,old,&space,0);
+      const auto &pos=space.pos;
+      auto dest=pos.gap[count-1];
+      auto *src=records;
+      if (!dest && pos.short_pos) {
+        dest=pos.short_pos;
+        src+=count-1;
+        count=1;
+      }
+      if (!dest) dest=pos.end_pos;
+      if (dest && write.Read(dv,dest)) {
+        auto off=dest%BLK_SIZE;
+        if (count*sizeof(*src)<=BLK_SIZE-off)
+          MemCpy(write.sector+off,src,count*sizeof(*src));
+        else
+          for (;off<BLK_SIZE;off+=sizeof(*src))
+            write.sector[off]=0xE5;
+      }
+    }
+  }
+  write.Submit(dv,frame);
+}
+
 extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
-                                   CDirEntry *entry,uint8_t free_old_chain)
+                                   CDirEntry *entry,uint8_t free_old_chain,CExeFrame frame)
 {
   DrvChkCpp(dv,true);
-  if (!FAT32Writable(*dv) || !cur_dir || !entry)
-    return false;
+  if (!cur_dir || !entry) return false;
   size_t len=0;
   while (len<sizeof(entry->name) && entry->name[len])
     len++;
-  if (len==sizeof(entry->name) || !FAT32NameValid(entry->name) ||
+  if (len==sizeof(entry->name)) return false;
+  if (frame.execute && FileWriteProtected(*dv))
+    FAT32ProtectedDirNew(*dv,cur_dir,*entry,frame);
+  if (!FAT32Writable(*dv) || !FAT32NameValid(entry->name) ||
       entry->clus<0 || uint64_t(entry->clus)>0x0FFFFFFF ||
       (entry->attr&8) ||
       (!(entry->attr&RS_ATTR_DIR) &&
@@ -1629,14 +1602,12 @@ extern "C" uint64_t FAT32FileWriteCpp(CDrv *dv,const char *cur_dir,const char *n
 }
 
 extern "C" int64_t FAT32FilesDelCpp(CDrv *dv,const char *cur_dir,const char *mask,
-                                    uint64_t flags,uint8_t del_dir,uint8_t print_msg)
+                                    uint64_t flags,uint8_t del_dir,uint8_t print_msg,
+                                    CExeFrame frame)
 {
   if (!dv || dv->fs_type!=FSt_FAT32 || !cur_dir || !mask)
     return 0;
-  uint64_t error=0;
-  auto res=FilesDelChecked(*dv,cur_dir,mask,flags,del_dir,print_msg,&error);
-  if (error) RaiseHolyC(error);
-  return res;
+  return FilesDelGuest(*dv,cur_dir,mask,flags,del_dir,print_msg,frame);
 }
 
 extern "C" CDirEntry *FAT32FilesFindCpp(const char *mask,uint64_t flags,
@@ -1909,7 +1880,7 @@ bool FAT32StreamExtent(const CFile &f,uint64_t end,bool guest)
 }
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t flags,
-                      bool del_dir,bool print_msg,uint64_t *error)
+                      bool del_dir,bool print_msg,uint64_t *error,CDirWrite *write)
 {
   bool protect=error && FileWriteProtected(dv);
   if (!protect && !FAT32Writable(dv)) return 0;
@@ -1928,6 +1899,12 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
       PrintCpp("Del %s\n",1,&arg);
     }
     if (protect) {
+      if (write && write->Read(dv,pos.short_pos)) {
+        const auto base=pos.short_pos-pos.short_pos%BLK_SIZE;
+        write->sector[pos.short_pos-base]=0xE5;
+        for (unsigned i=pos.long_count;i && pos.long_pos[i-1]-base<BLK_SIZE;i--)
+          write->sector[pos.long_pos[i-1]-base]=0xE5;
+      }
       *error=0x7665446B6C42; // BlkDev
       return -1;
     }

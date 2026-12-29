@@ -695,6 +695,7 @@ void DrvFATInfoDrop(CDrv &dv);
 bool DrvFATInfoRefresh(CDrv &dv);
 bool DrvFreeListValid(CDrv &dv);
 void DrvFreeListClear(CDrv &dv);
+bool DrvFATInspect(const CDrv &dv,uint64_t index,uint32_t *buf);
 bool DrvFATRead(const CDrv &dv,uint64_t index,void *buf,size_t offset,size_t bytes);
 bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin=nullptr,
                         bool raw_ata=false);
@@ -774,8 +775,24 @@ bool FAT32ClusWrite(CDrv &dv, uint32_t clus, const uint8_t *buf, uint64_t blocks
 uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
                          size_t size,uint64_t date,uint16_t attr,uint64_t *error=nullptr);
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
+// The guest submits the first changed directory sector to BlkWrite even
+// on a read-only disk. Keep that sector live across the HolyC call.
+struct CDirWrite
+{
+  int64_t blk=-1;
+  uint8_t sector[BLK_SIZE];
+
+  bool Read(CDrv &dv,uint64_t pos);
+  void Submit(CDrv &dv,CExeFrame frame);
+};
+// A null buffer asks DrvFATBlkClean to write the selected FAT copy.
+void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk);
+
+extern "C" uintptr_t FileGuard(void *owner,void (*release)(void *),
+                                void *context,uintptr_t (*body)(void *));
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
-                      uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr);
+                      uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr,
+                      CDirWrite *write=nullptr);
 enum class CISONameMode:uint8_t {None,Joliet,Primary};
 CISONameMode ISO1NameMode(const CDrv &dv);
 void ISO1SetNameMode(CDrv &dv,CISONameMode mode);
@@ -871,13 +888,14 @@ inline bool BlkWriteFormatted(CDrv &dv,const void *data,int64_t blk,int64_t cnt=
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale);
 bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next);
 bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected);
-extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt);
-extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt);
-extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv,int64_t cnt);
+void ClusAllocError(CDrv &dv,uint64_t error,int64_t copy,CExeFrame frame);
+extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame);
+extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame);
+extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv,int64_t cnt,CExeFrame frame);
 extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
-                                   uint8_t free_old_chain);
+                                   uint8_t free_old_chain,CExeFrame frame={});
 extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
-                                    uint8_t free_old_chain);
+                                    uint8_t free_old_chain,CExeFrame frame={});
 uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain,
                 const CDiagnosticCaller &caller);
 uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain);
@@ -907,7 +925,9 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
 int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,
             uint64_t *error,const CDiagnosticCaller &caller);
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                        bool del_dir,bool print_msg,uint64_t *error);
+                        bool del_dir,bool print_msg,uint64_t *error,CDirWrite *write=nullptr);
+int64_t FilesDelGuest(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
+                     bool del_dir,bool print_msg,CExeFrame frame);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
 int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
@@ -961,7 +981,8 @@ inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt)
   return dv.fs_type==FSt_FAT32?FAT32MkDir(dv,path,entry_cnt):RedSeaMkDir(dv,path,entry_cnt);
 }
 int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
-                      uint64_t flags, bool del_dir, bool print_msg,uint64_t *error=nullptr);
+                      uint64_t flags, bool del_dir, bool print_msg,uint64_t *error=nullptr,
+                      CDirWrite *write=nullptr);
 void ResidentDriveClear(char letter);
 void DrvResidentClear(CDrv &dv);
 
@@ -977,5 +998,6 @@ extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base,
 bool LoadKernel(CTask &task);
 bool LoadPass2(CLoadedModule &module);
 extern uintptr_t compiler_code_base,compiler_code_limit;
+extern "C" bool NativeMapBase(uintptr_t base);
 bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status);
 bool LoadDocExports(CLoadedModule &module,CTask &task);

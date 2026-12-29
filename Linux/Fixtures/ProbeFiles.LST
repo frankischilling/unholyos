@@ -13,6 +13,7 @@ StreamOpenErrors
 StreamOpenNative
 StreamBuffer
 StreamCalls
+OpenCalls
 FatDriveCalls
 WholeFileFull
 RawSectorState

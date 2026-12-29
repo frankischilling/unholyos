@@ -34,6 +34,17 @@ constexpr auto stream_call_exceptions=[] {
     errors[i]=errors[i+20]="BlkDev";
   return errors;
 }();
+constexpr auto open_call_exceptions=[] {
+  std::array<std::string_view,42> errors;
+  size_t n=0;
+  for (bool fat : {false,true})
+    for (unsigned i=0;i<24;i++)
+      if (i!=6 && i!=17 && i!=21) {
+        bool write=i==4 || i==7 || i==8 || i==9 || i==16 || (18<=i && i<=20);
+        errors[n++]=write?"BlkDev":fat && i==15?"File":"Drv";
+      }
+  return errors;
+}();
 constexpr auto fat_drive_exceptions=[] {
   // RedSea omits the FAT32 mirror and chain cases.
   std::array<std::string_view,56> errors;
@@ -86,6 +97,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Stream buffer FFFFFFFF FFFFFFFF DONE\n", stream_buffer_exceptions, true},
     {"stream-calls", "/StreamCalls.HC", "", "Stream calls ",
      "DONE", "Stream calls FFFFF FFFFF FFFFF FFFFF 3FFF DONE\n", stream_call_exceptions, true},
+    {"open-calls", "/OpenCalls.HC", "", "Open calls ",
+     "DONE", "Open calls FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE\n", open_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",

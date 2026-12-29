@@ -8299,10 +8299,11 @@ exercises these cases, stale drive records, disabled drives and the two
 
 In `Kernel/BlkDev/DskCFile.HC`, `FOpen` looks up the drive letter in the
 absolute filename. The task can still hold an older drive record with
-the same letter. Native stream opens and whole-file disk reads use the
-current mapping. Stream creation and early `FileReadBoot` calls walk the
-absolute path directly and use `DirContextRemap` to restore the saved directory
-on the new drive. HolyC `FileRead` uses `DirContextDel`. This also happens
+the same letter. Stream opens and whole-file disk reads use the
+current mapping. Private image streams and early `FileReadBoot` calls walk
+the absolute path directly and use `DirContextRemap` to restore the saved
+directory on the new drive. Guest `FOpen` and `FileRead` use `DirContextDel`.
+This also happens
 when the file is missing. A resident hit in `DskFile.HC::FileRead`
 returns before the drive lookup and leaves the task alone.
 [MappedFileProbe](../Linux/Fixtures/MappedFileProbe.HC) checks these
@@ -8312,7 +8313,7 @@ On a FAT32 subdirectory the restore also matters when the drive mapping
 stays the same. In Terry A. Davis's `Kernel/BlkDev/DskDirContext.HC`,
 `DirContextDel` calls `Drv` and `Cd`. Looking up the saved directory can
 change the selected FAT sector and the order of cached blocks.
-Stream creation and early reads repeat that lookup in `DirContextRemap`.
+Private stream creation and early reads repeat that lookup in `DirContextRemap`.
 See the [FAT32 cache checks](FAT32StreamRuns.md).
 
 `DskFile.UCPP` holds the drive and backing-device locks across directory
@@ -8413,6 +8414,24 @@ at a time under the drive lock. Each walk discards its copy of the FAT
 sector before releasing the lock. A fragmented link ends the transfer
 and the final cluster stays in the `CFile` buffer, as in
 `Kernel/BlkDev/DskCFile.HC`.
+
+`DskCFile.UCPP` calls the guest drive lookup, deletion, cluster allocation
+and directory writers from `FOpen` and `FClose`. If the directory write
+throws, `FClose` leaves the handle open. The cleanup in `DskCFile.asm`
+frees temporary allocations without restoring a directory skipped by
+the throw. [OpenCalls.HC](../Linux/Fixtures/OpenCalls.HC) runs 24 cases
+on each filesystem. It checks the 42 exception tags and caller chains,
+walks the saved frame pointers and reads the 16 rejected sectors from
+the arguments to `BlkWrite`. It retries the failed closes after restoring
+the drive flags and filename.
+
+`FileSysFAT.UCPP` checks sibling chain tails during the directory search.
+It reuses the parent chain length while holding the drive lock. Replacing
+and freeing a different chain requires a second scan to check its tail.
+`DrvFATInspect` reads these links without displacing the sector selected
+by the directory lookup. `OpenSectors` in the same fixture allocates files
+across three FAT sectors. On both guests the root directory keeps sector
+zero selected through creation, replacement, update, close and readback.
 
 `ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
 across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
@@ -12359,7 +12378,9 @@ original `MenuSprite.HC` and `NumBible.HC` exercise embedded sprite
 selection and a multi-megabyte DolDoc save.
 
 `Adam/AHash.UCPP` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
-`PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
+`PopUpHelpIndex` from `Adam/AHash.HC`. The host links the native routines
+and their `Adam/AHash.asm` entry points into `Compiler.BIN`. The kernel
+editor calls `DocHelpIdx` through the loaded module. Help reports use topics and help
 files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
 opens a plain editor on the supplied task through `XTalkWait`. An indexed
@@ -12371,7 +12392,7 @@ functions stop at a semicolon. The report and CPU functions carry the
 flags of their HolyC definitions, so the scan stops at the opening brace.
 `HelpComment` joins the tags on that line, turns tabs into spaces and
 closes the editor with Shift-Esc. `HDR_NUM` retains its private definition
-at line 327. `make test-help-symbols`
+at line 319. `make test-help-symbols`
 checks the descriptions of `CPURep` and `Who` on the distribution DVD.
 It also checks the private `CWho` record, the three sort callbacks and
 the cursor that `HelpIndexStr` advances through a semicolon-separated list.

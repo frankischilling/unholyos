@@ -876,7 +876,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "HDR_NUM\tAdam/AHash.UCPP,321",
+                           "HDR_NUM\tAdam/AHash.UCPP,319",
                            "CTryStk\tKernel/KExcept.asm,44",
                            "TestExcept\tKernel/KExcept.asm,16",
                            "TakeExcept\tKernel/KExcept.asm,21",

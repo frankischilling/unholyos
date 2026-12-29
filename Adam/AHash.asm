@@ -1,0 +1,24 @@
+%include "Kernel/KernelA.inc"
+
+GLOBAL HashEntriesCompareHC,HashEntriesCompare2HC,HashEntriesCompare3HC
+GLOBAL HelpIndexCntHC,HelpIndexStrHC,HelpCommentHC
+GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
+EXTERN HashEntriesCompare,HashEntriesCompare2,HashEntriesCompare3
+EXTERN HelpIndexCnt,HelpIndexStr,HelpComment
+EXTERN WhoCpp,HashDepthRepCpp,DocHelpIdxCpp,PopUpHelpIndexCpp,MapFileLoadCpp
+
+SECTION .text
+BITS 64
+HOLYC_CPP HashEntriesCompareHC,HashEntriesCompare,2
+HOLYC_CPP HashEntriesCompare2HC,HashEntriesCompare2,2
+HOLYC_CPP HelpIndexCntHC,HelpIndexCnt,2
+HOLYC_CPP HelpIndexStrHC,HelpIndexStr,2
+HOLYC_CPP HelpCommentHC,HelpComment,3
+HOLYC_CPP HashEntriesCompare3HC,HashEntriesCompare3,2
+HOLYC_COMMAND WhoHC,WhoCpp,4
+HOLYC_CPP HashDepthRepHC,HashDepthRepCpp,1
+HOLYC_COMMAND DocHelpIdxHC,DocHelpIdxCpp,2
+HOLYC_CPP PopUpHelpIndexHC,PopUpHelpIndexCpp,2
+HOLYC_CPP MapFileLoadHC,MapFileLoadCpp,1
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits

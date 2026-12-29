@@ -1,5 +1,4 @@
 #include "../Adam/ABlkDev/ADskB.UHPP"
-#include "../Adam/AHash.UHPP"
 #include "../Adam/AutoComplete/AutoComplete.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 #include "../Adam/God/GodBible.UHPP"
@@ -381,9 +380,6 @@ void GodBiblePassageHC(), BibleLine2VerseHC(), BookLinesHC(), BibleVerseHC();
 void BibleDocHC(), BibleViewHC();
 void GodDoodleDrawHC(), GodDoodleSmoothHC(), GodDoodleBitsInsHC(), GodDoodleHexInsHC(), GodDoodleBitsHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
-void HashEntriesCompareHC(), HashEntriesCompare2HC(), HashEntriesCompare3HC();
-void HelpIndexCntHC(), HelpIndexStrHC(), HelpCommentHC();
-void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
 void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
 void RegCacheHC(), RegInitHC();

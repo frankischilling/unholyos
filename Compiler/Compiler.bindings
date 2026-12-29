@@ -549,7 +549,6 @@ export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
 export DocSourceHighlight __unholyos_sysv.DocSourceHighlight
 export DocLinkPathsModule __unholyos_sysv.DocLinkPathsChecked
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
-export DocLinkHelpModule __unholyos_sysv.DocLinkHelp
 export DocDblBufStartHC DocDblBufStart
 export DocDblBufEndHC DocDblBufEnd
 export DocDblBufSwapHC DocDblBufSwap
@@ -746,6 +745,17 @@ export FileCntHC FileCnt
 export FFHC FF
 export ZipHC Zip
 export UnzipHC Unzip
+export HashEntriesCompareHC HashEntriesCompare
+export HashEntriesCompare2HC HashEntriesCompare2
+export HelpIndexCntHC HelpIndexCnt
+export HelpIndexStrHC HelpIndexStr
+export HelpCommentHC HelpComment
+export HashEntriesCompare3HC HashEntriesCompare3
+export WhoHC Who
+export HashDepthRepHC HashDepthRep
+export DocHelpIdxHC DocHelpIdx
+export PopUpHelpIndexHC PopUpHelpIndex
+export MapFileLoadHC MapFileLoad
 export DskChkHC DskChk
 export RedSeaDrvViewHC RedSeaDrvView
 export FAT32DrvViewHC FAT32DrvView
@@ -863,7 +873,14 @@ import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.F
 import native _Z7FsIsDirRK4CDrvPKc __unholyos_sysv.FsIsDir
 import native KbdTypeMaticCpp __unholyos_sysv.KbdTypeMaticCpp
 import native KeyDevAddCpp __unholyos_sysv.KeyDevAddCpp
-import native _Z11MapFileLoadPKcP10CHashTable __unholyos_sysv.MapFileLoad
+import native DocTypeCpp __unholyos_sysv.DocTypeCpp
+import native HashEntrySizeCpp __unholyos_sysv.HashEntrySizeCpp
+import native HashTypeNumCpp __unholyos_sysv.HashTypeNumCpp
+import native StrUtilCpp __unholyos_sysv.StrUtilCpp
+import native XTalkWaitCpp __unholyos_sysv.XTalkWaitCpp
+import native _Z15DocDefineSourceRK11CHashSrcSym __unholyos_sysv.DocDefineSource
+import native _Z16HashSourceSymbolPK5CHash __unholyos_sysv.HashSourceSymbol
+import native NativeMapBase __unholyos_sysv.NativeMapBase
 import native _Z9PathDriveRK5CTaskc __unholyos_sysv.PathDrive
 import native PutKeyCpp __unholyos_sysv.PutKeyCpp
 import native RandU32Cpp __unholyos_sysv.RandU32Cpp
