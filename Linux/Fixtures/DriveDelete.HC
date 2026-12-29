@@ -40,6 +40,16 @@ Bool DeleteStack(I64 m)
   return DeleteSite(i++,"DeleteOne") && DeleteSite(i,"DriveDelete");
 }
 
+Bool DeleteSector(U8 *ram)
+{
+  I64 i;
+  for (i=0;i<8*BLK_SIZE;i++)
+    if (3*BLK_SIZE<=i<4*BLK_SIZE) {
+      if (ram[i]!=0x35) return FALSE;
+    } else if (ram[i]) return FALSE;
+  return TRUE;
+}
+
 U0 DeleteOne(I64 m,CHeapCtrl *hc)
 {
   CDrv dv,z;
@@ -154,15 +164,15 @@ U0 DeleteOne(I64 m,CHeapCtrl *hc)
     pass=bd.file_dsk==file && bd.file_dsk_name && bd.dev_id_record &&
          file->clus_buf[0]==0x35 && !ram[3*BLK_SIZE];
   else pass=!MemCmp(&bd,&blank,sizeof(CBlkDev)) && MSize(ram)>=8*BLK_SIZE &&
-            (m==14 && ram[3*BLK_SIZE]==0x35 && ram[4*BLK_SIZE-1]==0x35 ||
+            (m==14 && DeleteSector(ram) ||
              m!=14 && !ram[3*BLK_SIZE]);
   if (m>=15 && pass) {
     dv.dv_signature=DRV_SIGNATURE_VAL;
     dv.fs_type=FSt_REDSEA;
     file->clus=3;
     (*bd_del)(&bd);
-    pass=!MemCmp(&bd,&blank,sizeof(CBlkDev)) && ram[3*BLK_SIZE]==0x35 &&
-         ram[4*BLK_SIZE-1]==0x35 && hc->used_u8s==used;
+    pass=!MemCmp(&bd,&blank,sizeof(CBlkDev)) && DeleteSector(ram) &&
+         hc->used_u8s==used;
   }
   if (error==code && pass) Bts(&delete_state,m);
   if (m==3) DrvUnlock(&dv);
