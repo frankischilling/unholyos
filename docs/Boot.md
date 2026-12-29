@@ -128,7 +128,7 @@ TempleOS at `c26482bb6ad3f80106d28504ec5db3c6a360732c`. Keep the source
 separate from UnholyOS. Both boot images include the original `StartOS.HC`,
 its headers, the Adam sources, and the Home startup files. The kernel loads
 the UnholyOS compiler, then executes `StartOS.HC` in Adam's task. This
-follows the source handoff in `Kernel/KMain.HC`. [Pinned TempleOS source](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c) · [TempleOS boot guide](https://tinkeros.github.io/WbTempleOS/LiveHelp/Boot.html)
+follows the source handoff in `Kernel/KMain.HC`. [Pinned TempleOS source](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c) · [TempleOS boot guide](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/Boot.DD)
 
 ```sh
 make -j4 TEMPLEOS_STARTUP_ROOT=/path/to/pinned/TempleOS test-original-startup
@@ -7111,7 +7111,7 @@ TempleOS gives top-level assembly labels module scope and resolves
 outstanding references in `Compiler/AsmResolve.HC::AOTGlblsResolve`
 after parsing the module. UnholyOS keeps the outstanding operands in the
 AOT context and patches the stored payload before writing the TOSB image.
-[TempleOS scoping and linkage](https://tinkeros.github.io/WbTempleOS/Doc/ScopingLinkage.html)
+[TempleOS scoping and linkage](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/ScopingLinkage.DD)
 
 `AsmForwardProbe.HC` checks the emitted far jump and relative branch
 from a 16-bit block to a later 32-bit label, the difference between two
@@ -7503,7 +7503,7 @@ checks their source links and the heap allocations for code, declarations
 and line tables. It also checks that the two `winmgr` declarations refer
 to the same storage.
 
-[StartOS.HC](https://tinkeros.github.io/WbTempleOS/StartOS.html)
+[StartOS.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/StartOS.HC)
 uses one table for Adam and chains it to the assembler dictionary.
 After startup a typed function or global can take the place of an
 older export. [TestBootSymbols.hpp](../Linux/TestBootSymbols.hpp)
@@ -8661,9 +8661,9 @@ Both guests report `Parser callers 7FFF DONE`. The probe also checks
 an unbound function in `UndefinedExtern`.
 
 Run `make test-task-output` to compare the compiler diagnostics with
-Terry A. Davis's [expression parser](https://tinkeros.github.io/WbTempleOS/Compiler/PrsExp.html),
-[point readers](https://tinkeros.github.io/WbTempleOS/Compiler/CMisc.html)
-and [optimizer](https://tinkeros.github.io/WbTempleOS/Compiler/PrsLib.html).
+Terry A. Davis's [expression parser](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsExp.HC),
+[point readers](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/CMisc.HC)
+and [optimizer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsLib.HC).
 
 * [ExpressionCallerProbe.HC](../Linux/Fixtures/ExpressionCallerProbe.HC)
   checks all 32 cases in `Expression callers FFFFFFFF DONE`. It compares the

@@ -74,7 +74,7 @@ DISTRO_APP_TESTS += test-cartesian test-doc-list test-click-callback test-doc-di
 # Give each link scan its own guest. The combined TestBoot modes still run
 # the checks in one session for anyone tracing state between probes.
 DOLDOC_DVD_TESTS := test-doldoc-search test-doldoc-manuals test-doldoc-files \
-                    test-doldoc-index test-doldoc-editor test-doldoc-sources
+                    test-doldoc-index test-doldoc-editor test-doldoc-sources test-doldoc-guides
 DISTRO_APP_TESTS += $(DOLDOC_DVD_TESTS)
 .PHONY: test-doldoc-help
 test-doldoc-help: $(DOLDOC_DVD_TESTS)
@@ -473,7 +473,7 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 
 test: $(PREDATOR_PREY_TESTS)
 
-DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup test-doldoc-editor-hd test-doldoc-sources-hd
+DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
 .PHONY: test-distro-boot $(DISTRO_BOOT_TESTS)
 test-distro-boot: $(DISTRO_BOOT_TESTS)
 test-distro-dvd-boot: $(ISO) $(BOOT_TEST)
@@ -482,7 +482,7 @@ test-distro-dvd-boot: $(ISO) $(BOOT_TEST)
 test-distro-hd-startup: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-hd-startup "$(QEMU)" $< $(BUILD)/distro-hd-boot
 
-test-doldoc-editor-hd test-doldoc-sources-hd: test-%: $(HDD_IMAGE) $(BOOT_TEST)
+test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd: test-%: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: $(DISTRO_BOOT_TESTS)

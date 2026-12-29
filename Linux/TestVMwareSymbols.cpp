@@ -69,11 +69,20 @@ Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr,bool editor=fals
 {
   std::map<std::string,size_t> counts;
   Rows rows;
-  bool began=false,ended=false;
+  bool began=false,ended=false,guides=false;
   std::string line;
   while (std::getline(in,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
+    if (line.starts_with("Guide paths ")) {
+      const auto *expected=stock ? "Guide paths 96 1468 1384 5 0 DONE"
+                                 : "Guide paths 189 1841 1757 5 0 DONE";
+      Check(editor && began && !guides && !ended,"Unexpected guide report");
+      if (line!=expected)
+        throw std::runtime_error("Unexpected guide paths: "+line);
+      guides=true;
+      continue;
+    }
     if (manual && line.starts_with("Manual ")) {
       Check(began && !ended,"Manual link outside the symbol walk");
       std::string_view data(line);
@@ -106,6 +115,7 @@ Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr,bool editor=fals
     ++counts[kind];
   }
   Check(in.eof() && ended,"Incomplete symbol table");
+  Check(!editor || guides,"Missing guide report");
   for (const auto &[kind,count]:stock_counts)
     if (counts[kind]<count || (stock && counts[kind]!=count))
       throw std::runtime_error("Unexpected "+kind+" count "+std::to_string(counts[kind])+
@@ -322,12 +332,20 @@ void TestComparison()
   for (const auto &[kind,n]:stock_counts)
     for (size_t i=0;i<n;i++,records++)
       table<<"Table "<<kind<<" Entry"<<i<<" 1\r\n";
-  auto read=[&](const char *suffix,bool stock=true) {
+  auto read=[&](const char *suffix,bool stock=true,bool editor=false) {
     std::istringstream in(table.str()+suffix);
-    return ReadTable(in,stock).size();
+    return ReadTable(in,stock,nullptr,editor).size();
   };
   Check(read("Table End\r\n")==records,"Lost a stock record");
   Check(read("Table FUN Extra 0\nTable End\n",false)==records+1,"Lost an extra native record");
+  Check(read("Guide paths 96 1468 1384 5 0 DONE\r\nTable End\n",true,true)==records,
+        "Lost a guide report");
+  MustReject([&]{ read("Table End\n",true,true); },"Missing guide report");
+  MustReject([&]{ read("Guide paths 189 1841 1757 5 1 DONE\nTable End\n",false,true); },
+             "Unexpected guide paths");
+  MustReject([&]{ read("Guide paths 96 1468 1384 5 0 DONE\n"
+                       "Guide paths 96 1468 1384 5 0 DONE\nTable End\n",true,true); },
+             "Unexpected guide report");
   MustReject([&]{ read(""); },"Incomplete symbol table");
   MustReject([&]{ read("Table FUN Entry0 2\nTable End\n",false); },"duplicate record");
   MustReject([&]{ read("Table End\nTable FUN Extra 0\n",false); },"outside the table");
@@ -380,18 +398,32 @@ void TestComparison()
 
 }
 
+static std::string SymbolStartup(bool editor)
+{
+  auto startup=Source("SymbolTables.HC");
+  if (editor) {
+    startup+="\nTableProbe(TRUE);\n"+Source("GuideFiles.HC");
+    startup+="\nTableProbeWrite(StrNew(guide_report));\n";
+  } else
+    startup+="\nTableProbe(FALSE);\n";
+  startup+="TableProbeWrite(StrNew(\"Table End\\n\"));\n";
+  // Customize.DD searches this file for the call to Type in the original Tmp.
+  if (editor)
+    startup+=Source("DocLinkSources/Once.HC");
+  return startup;
+}
+
 int main(int argc,char **argv)
 try {
   const std::string_view mode=argc>1?argv[1]:"";
   if (mode=="prepare" && argc==5) {
-    auto startup=Source("SymbolTables.HC")+"\nTableProbe(TRUE);\n";
+    const auto startup=SymbolStartup(true);
     const fs::path dir=argv[4];
     Check(fs::create_directories(dir),"Choose a new directory for the symbol comparison");
     WriteDVD(dir/"stock.iso",OnceDVD(argv[2],startup,true));
     WriteDVD(dir/"rewrite.iso",OnceDVD(argv[3],startup,false));
   } else if ((mode=="media" || mode=="editor-media") && argc==4) {
-    auto startup=Source("SymbolTables.HC");
-    startup+=mode=="media" ? "\nTableProbe(FALSE);\n" : "\nTableProbe(TRUE);\n";
+    const auto startup=SymbolStartup(mode=="editor-media");
     WriteDVD(argv[3],OnceDVD(argv[2],startup,false));
   } else if (mode=="check" && argc==4) {
     const auto table=ReadLog(argv[2],false);
@@ -403,6 +435,7 @@ try {
     CheckManual(stock,{});
     CheckManual(native,argv[4],stock.manual);
     Compare(stock.rows,native.rows);
+    std::cout<<"Checked 96 TempleOS guides and 189 UnholyOS guides after the editor walk\n";
     std::cout<<"Ed opened "<<native.manual.size()<<" native names. The stock DVD had four "
                 "lookup failures and ten temporary files that could not be opened\n";
   } else if (mode=="test" && argc==2)

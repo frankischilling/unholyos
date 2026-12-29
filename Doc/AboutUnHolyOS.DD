@@ -22,6 +22,7 @@ rebuild UnholyOS and produce a bootable ISO entirely inside the guest.
 
 $FG,5$Source and links$FG$
 
+$LK,"UnholyOS requirements",A="FI:::/Doc/UnholyPC.DD"$   $LK,"Using UnholyOS",A="FI:::/Doc/UnholyGuide.DD"$
 $LK,"Boot UnholyOS",A="FI:::/Doc/UnholyBoot.DD"$   $LK,"Booting A PC",A="FI:::/Doc/Boot.DD"$
 
 $TX,"https://github.com/frankischilling/unholyos",HTML="https://github.com/frankischilling/unholyos"$

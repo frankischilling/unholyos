@@ -169,6 +169,8 @@ static unsigned Weight(std::string_view target)
       {"test-doldoc-editor", 95},
       {"test-doldoc-editor-hd", 85},
       {"test-doldoc-files", 50},
+      {"test-doldoc-guides", 30},
+      {"test-doldoc-guides-hd", 30},
       {"test-doldoc-index", 20},
       {"test-doldoc-manuals", 110},
       {"test-doldoc-search", 35},

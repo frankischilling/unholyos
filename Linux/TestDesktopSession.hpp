@@ -140,9 +140,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (stock != CStockStartup::None) {
-    const auto prompt = visible(wait_text("Install onto hard drive (y or n)?"));
-    Check(prompt.find("the live CD without installing.") != std::string::npos,
-          "The live DVD option is missing");
+    wait_text_pair("the live CD without installing.", "Install onto hard drive (y or n)?");
     snapshot("install-prompt");
     if (stock == CStockStartup::Install) {
       key("y");
@@ -163,9 +161,7 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     snapshot("take-tour");
     if (stock == CStockStartup::Decline) {
       key("n");
-      const auto screen = visible(wait_text("Take Tour(y or n)? NO"));
-      Check(screen.find("Install onto hard drive (y or n)? NO") != std::string::npos,
-            "The install prompt did not accept No");
+      wait_text_pair("Install onto hard drive (y or n)? NO", "Take Tour(y or n)? NO");
       wait_text("T:/Home>");
       snapshot("live-prompt");
       std::cout << "Declined installation and tour on the stock Once script\n";

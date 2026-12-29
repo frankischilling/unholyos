@@ -460,14 +460,14 @@ body have different instruction offsets.
 
 ## Drive and controller ownership
 
-In [DskBlkDev.HC](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskBlkDev.html),
+In [DskBlkDev.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskBlkDev.HC),
 `BlkDevLock` checks its argument, then follows `lock_fwding` to the
 last device. The device can be a private record. An image can share
 a controller lock even before it has a backing file. Registering the
 device, checking its geometry and validating its backing file still
 apply to block transfers.
 
-[DrvUnlock](https://tinkeros.github.io/WbTempleOS/Kernel/BlkDev/DskDrv.html)
+[DrvUnlock](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskDrv.HC#L14)
 first checks whether the caller owns the drive. A different task
 returns false without inspecting the device. For the owner, a missing
 device raises `BlkDev` and leaves the drive locked. On success, the
