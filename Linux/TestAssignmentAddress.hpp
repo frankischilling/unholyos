@@ -41,7 +41,9 @@ static void VerifyAssignmentAddress(CCharacterGraphicsTest &test)
             ("Row offset differs at index " + std::to_string(i)).c_str());
   }
   std::cout<<"Row offsets matched in source and module code\n";
-  test.enter_setup("I64 bad_target=0;");
+  // A long caller list can scroll the four-character prompt off the
+  // left edge even after the cursor returns to the input field.
+  test.enter_setup(R"(I64 bad_target=0;"\x24WW,1\x24";)");
   test.enter_setup("(0+bad_target)=7;");
   test.wait([&](const auto &cells) {
     const auto text=test.visible(cells);
