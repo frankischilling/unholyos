@@ -15,8 +15,9 @@ static CHashDefineStr *DefineFailed(CHashDefineStr *entry,bool holyc)
   return nullptr;
 }
 
-// Keep the actual return address of DefinePrint's internal DefineLoad call.
-[[gnu::noinline]] static CHashDefineStr *
+// DefineLoadHC records its caller's return address. For DefinePrint the
+// record points to the instruction after the adapter calls DefineLoad.
+static CHashDefineStr *
 DefineLoad(const char *name,const char *text,uint64_t pc,bool holyc)
 {
   auto &task=*CurrentTask();
@@ -32,8 +33,6 @@ DefineLoad(const char *name,const char *text,uint64_t pc,bool holyc)
   if (!entry->data)
     return DefineFailed(entry,holyc);
   entry->cnt=-1;
-  if (!pc)
-    pc=reinterpret_cast<uintptr_t>(__builtin_return_address(0));
   char link[5+16+1];
   entry->sym.src_link=StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),hc);
   if (!entry->sym.src_link)
@@ -119,7 +118,7 @@ extern "C" [[noreturn]] void UndefinedDefine(const char *name)
   auto *msg=StrPrintJoin(nullptr,"%sUndefined Define: '%s'.\n",2,args);
   PutS(msg);
   Free(msg);
-  RaiseHolyC(UNDEF_DEFINE_ERROR);
+  ThrowNativeCpp(UNDEF_DEFINE_ERROR,0,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }
 
 extern "C" const char *DefineCpp(const char *name)
@@ -156,13 +155,14 @@ extern "C" int64_t DefineMatchCpp(const uint8_t *needle, const char *name,
                     flags);
 }
 
-extern "C" void DefinePrintCpp(const char *name, const char *src, int64_t argc,
-                               const uint64_t *argv)
+extern "C" void StrPrintJoinHC();
+extern "C" void DefineLoadHC();
+
+extern "C" void DefinePrintCpp(const char *name,const char *src,int64_t argc,
+                               const uint64_t *argv,CExeFrame frame)
 {
-  auto *buf = StrPrintJoin(nullptr, src, argc, argv);
-  if (!buf)
-    RaiseHolyC(0x6D654D74754FULL);
-  DefineLoad(name,buf,0,true);
+  auto *buf=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,src,argc,argv));
+  frame.Invoke(name,DefineLoadHC,buf);
   Free(buf);
 }
 

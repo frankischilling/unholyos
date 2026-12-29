@@ -1,5 +1,7 @@
 #include "KernelB.UHPP"
 
+extern "C" const char *JoinDefinition(uintptr_t rbp,const char *name,uint64_t index,
+                                       bool sub) asm("StrPrintJoinHC.definition");
 extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64DivBits(uint64_t a, uint64_t b);
@@ -20,7 +22,8 @@ struct CPrintArgs
   int64_t count;
   uint64_t error;
   const uintptr_t *frame=nullptr;
-  const char *undefined = nullptr;
+  bool guest=false;
+  const char *undefined=nullptr;
 
   [[noreturn]] void Missing() const
   {
@@ -47,6 +50,27 @@ struct CPrintArgs
     }
     return Take();
   }
+
+  const char *Definition(bool sub)
+  {
+    // %Z checks both words before reading the index.
+    const int64_t n=sub?2:1;
+    if (!argv || count<n)
+      Missing();
+    auto index=sub?*argv:0;
+    auto *name=reinterpret_cast<const char *>(argv[n-1]);
+    argv+=n;
+    count-=n;
+    if (guest)
+      return JoinDefinition(*frame,name,index,sub);
+    bool defined;
+    auto *text=sub?DefineSub(index,name,defined):DefineText(name,defined);
+    if (!defined) {
+      error=UNDEF_DEFINE_ERROR;
+      undefined=name;
+    }
+    return text;
+  }
 };
 
 class CPrintOut
@@ -61,12 +85,17 @@ public:
 
   void Put(char ch)
   {
-    if (Reserve(1))
+    if (ok && (length<capacity || Reserve(1)))
       data[length++] = ch;
   }
 
   void Put(const char *src, size_t size)
   {
+    if (ok && size<=capacity-length) {
+      MemCpy(data+length,src,size);
+      length+=size;
+      return;
+    }
     while (size) {
       size_t n=Chunk(size);
       if (!n) return;
@@ -749,18 +778,9 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
     text = reinterpret_cast<const char *>(args.Take());
     break;
   case 'S':
-  case 'Z': {
-    int64_t index = kind == 'Z' ? args.Take() : 0;
-    auto *name = reinterpret_cast<const char *>(args.Take());
-    bool defined;
-    text = kind == 'Z' ? DefineSub(index, name, defined)
-                       : DefineText(name, defined);
-    if (!defined) {
-      args.error = UNDEF_DEFINE_ERROR;
-      args.undefined = name;
-    }
+  case 'Z':
+    text=args.Definition(kind=='Z');
     break;
-  }
   case 'z': {
     int64_t index = args.Take();
     text = LstSub(index, reinterpret_cast<const char *>(args.Take()));
@@ -834,13 +854,15 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
     return;
   }
   OutStr(out, text, fmt);
-  Free(allocated);
+  if (allocated)
+    Free(allocated);
 }
 
 static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc,
-                              const uint64_t *argv,const uintptr_t *frame,char *buf=nullptr)
+                              const uint64_t *argv,const uintptr_t *frame,
+                              char *buf=nullptr,bool guest=false)
 {
-  CPrintArgs args{argv,argc,0,frame};
+  CPrintArgs args{argv,argc,0,frame,guest};
   if (!fmt)
     args.Missing();
   CPrintOut out(dst,size,buf);
@@ -850,10 +872,11 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
       out.Put(ch);
       continue;
     }
-    // GrPrint3 and GrTextBox3 copy text through an unadorned %s.
-    if (*fmt=='s') {
-      fmt++;
-      auto *s=reinterpret_cast<const char *>(args.Take());
+    // A bare string or list entry needs no width or padding.
+    if (*fmt=='s' || *fmt=='S' || *fmt=='Z') {
+      char kind=*fmt++;
+      auto *s=kind=='s'?reinterpret_cast<const char *>(args.Take())
+                       :args.Definition(kind=='Z');
       if (s)
         out.Put(s,StrLen(s));
       continue;
@@ -928,7 +951,7 @@ extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,i
         return buf;
   }
   auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
-  auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame,buf);
+  auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame,buf,true);
   asm volatile("" : "+r"(result));
   return result;
 }

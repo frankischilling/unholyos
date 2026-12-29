@@ -7440,6 +7440,13 @@ and numeric, date, list, and define conversions write eight bytes.
 Missing arguments and a null format raise `Scan`. Argument checks that
 follow allocation retain that ordering on the exception path.
 
+The `%Z` conversion calls `DefineMatch` with the field buffer. If the
+list is missing, the saved callers start with `UndefinedDefine`,
+`Define`, `DefineMatch` and `StrScan`. A bad flag passed to `Size`, `FF`,
+`Zip` or `Unzip` reaches `ScanFlags` from that command. Each command
+looks up `ST_FILE_UTIL_FLAGS` separately for the default and the user
+flags, as in `Adam/ABlkDev/ADskB.HC`.
+
 `Str2F64` follows the byte reads and branches in `Kernel/StrScan.HC`,
 including its lookahead for the CP437 infinity byte and its returned end
 pointer. Unsigned accumulators preserve the reference's signed 64-bit
@@ -7564,9 +7571,10 @@ removing it reveals the older definition.
 
 `Define` returns the record's copied data for either a string or a list.
 `DefineCnt` returns its signed count. A null lookup name returns null or
--1, respectively; a missing non-null name uses the existing `UndefDef`
-exception and diagnostic. The formatter retains its deferred-error
-helpers for undefined definitions so it can release temporary output.
+-1, respectively. A missing name reaches `UndefinedDefine`, which prints
+the diagnostic and throws `UndefDef`. When `%S` or `%Z` fails, the guest
+leaves the bytes already written to the destination in place. It does
+not append a NUL. The native buffer helper can release its own allocation.
 `DefinePrint` formats first, calls `DefineLoad`, then frees the temporary
 string. A formatting exception therefore occurs before publication.
 
@@ -7578,11 +7586,13 @@ two fixed arguments followed by `argc` and inline `argv`, with caller
 cleanup. Its return type is `U0`.
 
 Direct `DefineLoad` calls record their HolyC caller's address.
-`DefinePrint` records its internal call site, as the reference does.
-The C++ implementation keeps `DefineLoad` out of line and uses the
-actual native return address for that internal call. `DefineLstLoadCpp`
-follows the same rule for native boot lists. Both loaders read the
-supplied frame when called from HolyC.
+`DefinePrint` calls `StrPrintJoin` and `DefineLoad` with its own HolyC
+frame. The return address recorded in the source link belongs to
+`DefinePrint`. Native boot lists keep their C++ call sites.
+
+In the installed source index, `Define`, `DefineSub`, `DefineCnt` and
+`DefineMatch` lead to the HolyC entries in `Kernel/KDefine.asm`. Names
+ending in `Cpp` lead to the C++ functions in `Kernel/KDefine.UCPP`.
 
 When an allocation fails, native initializers free the unpublished
 definition and return null. The HolyC entry points for `DefineLoad`,

@@ -5469,10 +5469,18 @@ Two direct `DefineLoad` call sites produce distinct nonzero source link
 addresses. Two `DefinePrint` calls retain the same nonzero internal
 `DefineLoad` call site address, distinct from both direct links. The
 runtime checks compare these relationships without embedding guest
-addresses. Source review and GCC/Clang disassembly also verify that the
-native internal link is the actual return PC of the call in
-`DefinePrintCpp`; its `DefineLoadCpp` callee remains uninlined for this
-purpose.
+addresses. [ScanCallers.HC](../Linux/Fixtures/ScanCallers.HC) resolves
+the internal address with `FunSegFind` and checks that it falls inside
+`DefinePrint`.
+
+Run `make test-strings` to check the source and compiled module. The
+same fixture runs on both DVDs with `make run-vmware-doc`. The result
+`Scan callers 3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE` covers 42
+exceptions. The three long masks check the exception tags and flag
+updates, the names in `Fs->except_callers`, and the corresponding
+return addresses on the stack starting at `Fs->except_rbp`. The last
+mask checks four interrupted writes by `StrPrint` and `CatPrint` and
+the source link from a successful `DefinePrint`.
 
 The fixture catches `UndefDef` from both missing name queries and
 `StrPrint` from null format and missing format argument calls. Both

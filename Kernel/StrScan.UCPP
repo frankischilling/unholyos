@@ -215,18 +215,20 @@ extern "C" uint64_t Str2DateCpp(const char *_src)
   return DateBits(res) - DateBits(local_time_offset);
 }
 
+extern "C" void DefineMatchHC();
+
 extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
-                            const uint64_t *argv)
+                            const uint64_t *argv,CExeFrame frame)
 {
   char *buf, *ptr, **pptr;
   [[maybe_unused]] bool left_justify = false;
-  int64_t ch, cur_arg = 0, i, len;
+  int64_t ch, cur_arg = 0, len;
   [[maybe_unused]] int64_t dec_len;
   uint64_t value;
   void *out;
   constexpr uint64_t scan_error = 0x6E616353; // Scan
   if (!fmt)
-    RaiseHolyC(scan_error);
+    goto fail;
   while ((ch = uint8_t(*fmt++))) {
     if (ch == '%') {
       if (*fmt == '%') {
@@ -244,7 +246,7 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
         if (*fmt == '*') {
           fmt++;
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           len = int64_t(argv[cur_arg++]);
         }
         ch = uint8_t(*fmt++);
@@ -261,7 +263,7 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
             if (*fmt == '*') {
               fmt++;
               if (cur_arg >= argc)
-                RaiseHolyC(scan_error);
+                goto fail;
               dec_len = int64_t(argv[cur_arg++]);
             }
             ch = uint8_t(*fmt++);
@@ -271,72 +273,81 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
             MAlloc(uint64_t(len) + 1, CurrentTask()->data_heap));
         if (!buf)
           RaiseHolyC(0x6D654D74754FULL); // OutMem from the reference MAlloc.
-        for (i = 0; i < len; i++)
-          buf[i] = *src++;
-        buf[i] = 0;
+        if (len>=16) {
+          MemCpy(buf,src,len);
+          src+=len;
+          buf[len]=0;
+        } else {
+          int64_t i=0;
+          for (;i<len;i++)
+            buf[i]=*src++;
+          buf[i]=0;
+        }
         switch (ch) {
         case 's':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           pptr = reinterpret_cast<char **>(argv[cur_arg++]);
-          MemCpy(&ptr, pptr, sizeof(ptr));
+          __builtin_memcpy(&ptr,pptr,sizeof(ptr));
           MemCpy(ptr, buf, StrLen(buf) + 1);
           break;
         case 'c':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           ptr = reinterpret_cast<char *>(argv[cur_arg++]);
           *ptr = *buf;
           break;
         case 'C':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           ptr = reinterpret_cast<char *>(argv[cur_arg++]);
           *ptr = 'a' <= *buf && *buf <= 'z' ? *buf - ('a' - 'A') : *buf;
           break;
         case 'z':
           if (cur_arg + 1 >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
           value = LstMatchCpp(
               reinterpret_cast<uint8_t *>(buf),
               reinterpret_cast<const uint8_t *>(argv[cur_arg++]), 0);
-          MemCpy(out, &value, sizeof(value));
+          __builtin_memcpy(out,&value,sizeof(value));
           break;
         case 'Z':
           if (cur_arg + 1 >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
-          value = DefineMatchCpp(
-              reinterpret_cast<uint8_t *>(buf),
-              reinterpret_cast<const char *>(argv[cur_arg++]), 0);
-          MemCpy(out, &value, sizeof(value));
+          if (frame.execute)
+            value=frame.Invoke(buf,DefineMatchHC,argv[cur_arg++],0);
+          else
+            value=DefineMatchCpp(reinterpret_cast<uint8_t *>(buf),
+                                 reinterpret_cast<const char *>(argv[cur_arg++]),0);
+          __builtin_memcpy(out,&value,sizeof(value));
           break;
         case 'd':
         case 'X':
         case 'b':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
           value = Str2I64Cpp(buf, ch == 'd' ? 10 : ch == 'X' ? 16 : 2, nullptr);
-          MemCpy(out, &value, sizeof(value));
+          __builtin_memcpy(out,&value,sizeof(value));
           break;
         case 'e':
         case 'f':
         case 'g':
         case 'n':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
           value = Str2F64Cpp(buf, nullptr);
-          MemCpy(out, &value, sizeof(value));
+          __builtin_memcpy(out,&value,sizeof(value));
           break;
         case 'D':
           if (cur_arg >= argc)
-            RaiseHolyC(scan_error);
+            goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
           value = Str2DateCpp(buf);
-          MemCpy(out, &value, sizeof(value));
+          __builtin_memcpy(out,&value,sizeof(value));
           break;
         }
         Free(buf);
@@ -345,4 +356,6 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
       src++;
   }
   return src;
+fail:
+  ThrowNativeCpp(scan_error,0,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }

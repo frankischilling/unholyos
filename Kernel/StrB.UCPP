@@ -195,7 +195,7 @@ uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src)
 extern "C" void ScanFlagsCpp(uint8_t *dst,const uint8_t *list,const char *src)
 {
   if (auto error=ScanFlagsError(dst,list,src))
-    RaiseHolyC(error);
+    ThrowNativeCpp(error,0,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }
 
 extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags)
