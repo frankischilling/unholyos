@@ -724,6 +724,8 @@ extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, uint8_t l, uint8_t r);
 
 extern "C" void Core0StartMP();
 extern "C" [[noreturn]] void CoreAPSethTaskCpp();
+// The caller has already checked cpu_num against the active count.
+void MPIntToCPU(uint8_t num,int64_t cpu_num);
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);
 extern "C" void MPIntAll(uint8_t num);
 extern "C" void MPNMInt();

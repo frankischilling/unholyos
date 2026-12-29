@@ -110,13 +110,21 @@ static void VerifyCommExample(CCharacterGraphicsTest &test)
     test.upload("Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC",true);
   else
     test.enter_setup(R"hc(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");)hc");
-  // Leave time for one 8N1 frame at 9600 baud. Raising the RX interrupt
-  // during the transmit interrupt can leave the original driver waiting.
+  // CommHndlr reads one interrupt cause per IRQ. After the last
+  // transmit byte it writes 1 to the interrupt enable register.
   constexpr std::string_view echo="TestingTesting";
   try {
     for (uint8_t byte:echo) {
       peer.Expect({&byte,1});
-      std::this_thread::sleep_for(2ms);
+      std::this_thread::sleep_for(1042us); // One 8N1 frame at 9600 baud.
+      const auto deadline=Clock::now()+5s;
+      for (;;) {
+        const auto ier=test.vm.Hmp("i /b 0x3f9");
+        if (ier.find(" = 0x01")!=ier.npos) break;
+        if (ier.find(" = 0x03")==ier.npos || Clock::now()>=deadline)
+          throw std::runtime_error("COM1 did not return to receive mode: "+ier);
+        std::this_thread::sleep_for(250us);
+      }
       peer.Send(byte);
     }
   } catch (const std::exception &error) {

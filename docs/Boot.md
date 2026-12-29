@@ -1395,7 +1395,9 @@ SHA-256 is `02b3029b9a9b0084877f8d241364f0b9826eb9236dd81fa316d897acdb2e27b7`.
 and from a secondary core. It replaces the NMI handler temporarily to
 count NMI delivery, restores it, then checks that `MPHalt` drops the CPU
 count to one and stops secondary tasks that have interrupts disabled.
-The expected mask is `MP IPI checks 1F`. The reboot test runs the
+It then calls `MPInt(I_WAKE,1)` with only CPU 0 active. Like the
+original, the public entry raises `MultCore` once `RLf_MP` is set.
+The expected mask is `MP IPI checks 3F`. The reboot test runs the
 `Reboot` command and Ctrl-Alt-Delete with both one and four vCPUs, and
 checks that each reset returns to the terminal.
 
@@ -1406,6 +1408,12 @@ The probe checks that both queues empty, the waiting job never runs,
 and each new Seth accepts work on its own CPU. It also checks Core 0's
 table and task pointers, the caller's interrupt flag and every CPU's
 timer. The expected result is `MP restart 4 FF DONE` with four vCPUs.
+
+The two-CPU run then divides by zero on CPU 1. The four-CPU run
+calls `Panic("AP probe",42)` on CPU 1. Both runs check the saved
+instruction, CPU and Seth task, then look for the crash report and
+reason in CPU 0's debugger. On a timeout the driver decodes the raw
+screen with the guest font and prints it in the test log.
 
 In VMware Workstation with four vCPUs, BIOS and 1 GiB of RAM, both
 DVDs reported one CPU after `MPHalt` and four after each of two calls
@@ -9263,8 +9271,10 @@ build/Linux/TestBoot --comm-example-reference qemu-system-x86_64 \
 The second half of `test-comm` boots the distribution DVD with a fresh
 interrupt table. The stock comparison supplies the same 417 bytes of
 `Sup1CodeScraps/Comm/CommTest.HC` in the terminal. Each guest includes its
-own copy of `Doc/Comm.HC`. After each byte, the host waits 2 ms to allow
-a 9600 baud frame to finish before sending the byte back. The test reads
+own copy of `Doc/Comm.HC`. After each byte the host waits one frame at
+9600 baud and reads COM1's interrupt enable register through the QEMU
+monitor. It echoes the byte once `CommHndlr` has disabled the transmit
+interrupt and left receive interrupts enabled. The test reads
 `TestingTesting` from the screen, presses and releases Q, then evaluates
 `6*7` at the prompt. [VMware](VMware.md#echo-the-supplemental-serial-example)
 uses a named pipe and checks the guest's output callbacks.

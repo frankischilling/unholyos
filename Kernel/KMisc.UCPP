@@ -59,9 +59,10 @@ extern "C" void IntCore0TimerHndlr(CTask *)
   __atomic_add_fetch(&cnts.jiffies, uint64_t{1}, __ATOMIC_RELAXED);
   cnts.timer += SYS_TIMER0_PERIOD + 1;
   __atomic_fetch_and(&sema,~uint64_t{1},__ATOMIC_RELEASE);
-  auto count = __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE);
-  for (int64_t i = 1; i < count; ++i)
-    MPInt(I_TIMER, i);
+  // Fault3 can set mp_cnt to one between sends. Check each target
+  // once so a pending crash cannot throw MultCore in this interrupt.
+  for (int64_t i=1;i<__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE);i++)
+    MPIntToCPU(I_TIMER,i);
   OutU8(0x20, 0x20);
 }
 
