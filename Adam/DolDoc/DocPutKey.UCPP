@@ -1,9 +1,7 @@
 #include "DocPutKey.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
 #include "../../Kernel/KExts.UHPP"
-#include "../God/GodBible.UHPP"
-#include "../God/GodDoodle.UHPP"
-#include "../God/GodSong.UHPP"
+#include "../God/GodExt.UHPP"
 
 extern "C" void DocPutKeyHC(),EdCharInsHC();
 
@@ -133,12 +131,13 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     else
       EdCharIns(ch,sc,*doc);
   };
-  const auto search=[&](uintptr_t entry) {
+  const auto invoke=[&](uintptr_t entry,uintptr_t arg) {
     if (frame.execute)
-      frame.Invoke(doc,reinterpret_cast<void (*)()>(entry));
+      frame.Invoke(reinterpret_cast<const void *>(arg),reinterpret_cast<void (*)()>(entry));
     else
-      CallHolyC1(entry,uintptr_t(doc));
+      CallHolyC1(entry,arg);
   };
+  const auto search=[&](uintptr_t entry) { invoke(entry,uintptr_t(doc)); };
   if (sc&SCF_KEY_DESC) {
     DocKeyCommandCpp(ch,sc,doc->flags);
     return;
@@ -257,19 +256,26 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   if (!ch && key == SC_F6 && !ctrl) {
     if (sc & SCF_SHIFT) {
       DocUnlock(*doc);
-      GodDoodleCpp(nullptr);
+      invoke(doc_imports.GodDoodle,0);
       DocLock(*doc);
-    } else
-      GodSongCpp();
+    } else if (frame.execute)
+      frame.Invoke0(reinterpret_cast<void (*)()>(doc_imports.GodSong));
+    else
+      CallHolyC0(reinterpret_cast<const uint8_t *>(doc_imports.GodSong));
     return;
   }
   if (!ch && key == SC_F7 && !ctrl) {
     FifoFlush(*god.fifo);
-    GodBitsInsCpp(GOD_GOOD_BITS, KbdMsEvtTimeCpp() >> GOD_BAD_BITS);
-    if (sc & SCF_SHIFT)
-      GodBiblePassageCpp(20);
+    auto bits=KbdMsEvtTimeCpp()>>GOD_BAD_BITS;
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<const void *>(GOD_GOOD_BITS),
+                   reinterpret_cast<void (*)()>(doc_imports.GodBitsIns),bits);
     else
-      GodWordCpp(17);
+      CallHolyC2(doc_imports.GodBitsIns,GOD_GOOD_BITS,bits);
+    if (sc&SCF_SHIFT)
+      invoke(doc_imports.GodBiblePassage,20);
+    else
+      invoke(doc_imports.GodWord,17);
     return;
   }
   if (!shift) {

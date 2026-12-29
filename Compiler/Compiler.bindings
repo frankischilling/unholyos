@@ -782,6 +782,38 @@ export BMP24ToHC BMP24To
 export BMPWriteHC BMPWrite
 export BMPPaletteNewHC BMPPaletteNew
 export ms_paint_palette ms_paint_palette
+export TimeStampCBHC TimeStampCB
+export KbdMsTimeCBHC KbdMsTimeCB
+export PopUpTimerOkHC PopUpTimerOk
+export GodPickHC GodPick
+export GodBitsInsHC GodBitsIns
+export GodHexInsHC GodHexIns
+export GodBitsHC GodBits
+export GodInitHC GodInit
+export GodWordStrHC GodWordStr
+export GodWordHC GodWord
+export InsNoteHC InsNote
+export god_simple_songs god_simple_songs
+export god_normal_songs god_normal_songs
+export god_complex_songs god_complex_songs
+export GodSongStrHC GodSongStr
+export GodSongHC GodSong
+export BibleInitHC BibleInit
+export CtrlAltBHC CtrlAltB
+export GodBiblePassageHC GodBiblePassage
+export BibleLine2VerseHC BibleLine2Verse
+export BookLinesHC BookLines
+export BibleVerseHC BibleVerse
+export BibleDocHC BibleDoc
+export BibleViewHC BibleView
+export GodDoodleDrawHC GodDoodleDraw
+export GodDoodleSmoothHC GodDoodleSmooth
+export GodDoodleBitsInsHC GodDoodleBitsIns
+export GodDoodleHexInsHC GodDoodleHexIns
+export GodDoodleBitsHC GodDoodleBits
+export GodDoodleSpriteHC GodDoodleSprite
+export GodDoodleHC GodDoodle
+export BibleLine2VerseCpp __unholyos_sysv.BibleLine2VerseCpp
 export BMP24ColorHC BMP24Color
 export BMPReadHC BMPRead
 export DocBMPHC DocBMP
@@ -852,7 +884,19 @@ import native Ona2FreqCpp __unholyos_sysv.Ona2FreqCpp
 import native RandI16Cpp __unholyos_sysv.RandI16Cpp
 import native ACInitCpp __unholyos_sysv.ACInitCpp
 import native AutoCompleteCpp __unholyos_sysv.AutoCompleteCpp
-import native BibleLine2VerseCpp __unholyos_sysv.BibleLine2VerseCpp
+import native CtrlAltCBSetCpp __unholyos_sysv.CtrlAltCBSetCpp
+import native DCExtCpp __unholyos_sysv.DCExtCpp
+import native DefineCntCpp __unholyos_sysv.DefineCntCpp
+import native DefineMatchCpp __unholyos_sysv.DefineMatchCpp
+import native GrBorderCpp __unholyos_sysv.GrBorderCpp
+import native GrCircle3Cpp __unholyos_sysv.GrCircle3Cpp
+import native GrEllipse3Cpp __unholyos_sysv.GrEllipse3Cpp
+import native GrFloodFill3Cpp __unholyos_sysv.GrFloodFill3Cpp
+import native GrLine3Cpp __unholyos_sysv.GrLine3Cpp
+import native KbdMsEvtTimeCpp __unholyos_sysv.KbdMsEvtTimeCpp
+import native PopUpFormCpp __unholyos_sysv.PopUpFormCpp
+import native SpriteCpp __unholyos_sysv.SpriteCpp
+import native StrLastOccCpp __unholyos_sysv.StrLastOccCpp
 import native CdCpp __unholyos_sysv.CdCpp
 import native ClipDelCpp __unholyos_sysv.ClipDelCpp
 import native DirCpp __unholyos_sysv.DirCpp
@@ -1407,6 +1451,8 @@ import data char_bmp_safe_dollar char_bmp_safe_dollar
 import data char_bmp_non_eol char_bmp_non_eol
 import data char_bmp_non_eol_white_space char_bmp_non_eol_white_space
 import data char_bmp_white_space char_bmp_white_space
+import data char_bmp_word char_bmp_word
+import data rev_bits_table rev_bits_table
 import data dbg dbg
 import data SYS_SEMAS sys_semas
 import data ext SYS_EXTERN_TABLE

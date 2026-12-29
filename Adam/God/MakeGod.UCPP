@@ -1,7 +1,26 @@
+#include "../MakeAdam.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
+#include "GodBible.UHPP"
+#include "GodSong.UHPP"
 
 bool MakeGodHelp()
 {
   return DocHelpRegister("God","::/Doc/God.DD.Z",
                          "/Adam/God/MakeGod.HC.Z",5);
+}
+
+extern "C" void GodInitHC();
+
+bool MakeGod()
+{
+  if (!MakeGodBible()) {
+    SerialPutS("UnholyOS: Could not register Bible definitions\r\n");
+    return false;
+  }
+  GodCallHolyC2(uintptr_t(GodInitHC),uintptr_t(GOD_WORD_FILE_MASK),0);
+  if (!GodSongInit()) {
+    SerialPutS("UnholyOS: Could not register song rhythm list\r\n");
+    return false;
+  }
+  return true;
 }

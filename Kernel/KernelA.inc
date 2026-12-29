@@ -575,12 +575,14 @@ EXTERN %2
 %endif
 	TEST	RCX,RCX
 	JZ	.single
+	JS	.invoke	; Invoke0 has no first argument.
 .push:
 	PUSH	QWORD [R8+RCX*8-8]
 	DEC	RCX
 	JNZ	.push
 .single:
 	PUSH	RDI
+.invoke:
 	CALL	RDX
 %if %1=HC_CALL_USER
 	CLD

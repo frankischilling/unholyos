@@ -133,6 +133,7 @@ static auto ExpectedAssembly(bool kernel)
   } else {
     group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
+    group("Adam/God/MakeGod.asm",{"GodCallHolyC1","GodCallHolyC2"});
     group("Adam/Opt/Boot/BootRAM.asm",{"_HI_CALL","_HI_MEMCPY","HiCallCpp","HiMemCpyCpp"});
     group("Compiler/OptPass012.asm",{"OptSignedDivide"});
     group("Adam/Opt/Utils/TOS.asm",{"TOSOnce"});

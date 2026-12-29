@@ -300,6 +300,7 @@ Free(reg_target);
   test.wait_text("Native link rows 3FFF DONE",3000);
   test.wait_text("Kernel label rows FF DONE",3000);
   test.wait_text("Training rows 7 DONE",3000);
+  test.wait_text("God entry rows F DONE",3000);
   std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros, AD:0x11000, DskPrt and TextDemo\n";
 }
 

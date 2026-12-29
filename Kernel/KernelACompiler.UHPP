@@ -121,6 +121,12 @@ struct CExeFrame
   const uintptr_t *rbp;
   uint64_t (*execute)(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
 
+  // execute counts words after the first. Use -1 to omit the first push too.
+  uint64_t Invoke0(void (*entry)()) const
+  {
+    return execute(nullptr,rbp,entry,SIZE_MAX,nullptr);
+  }
+
   template<class... T>
   uint64_t Invoke(const void *first,void (*entry)(),T... values) const
   {

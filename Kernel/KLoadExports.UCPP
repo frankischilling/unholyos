@@ -1,9 +1,7 @@
 #include "../Adam/ABlkDev/ADskB.UHPP"
 #include "../Adam/AutoComplete/AutoComplete.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
-#include "../Adam/God/GodBible.UHPP"
 #include "../Adam/God/GodExt.UHPP"
-#include "../Adam/God/GodSong.UHPP"
 #include "../Adam/Gr/Gr.UHPP"
 #include "../Adam/Gr/GrExt.UHPP"
 #include "../Adam/Gr/SpriteEd.UHPP"
@@ -368,15 +366,6 @@ void SysMacroStripKeyHC(), Cmd2MTHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdIns
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
 void DocTreeWriteJoinHC(), DocTreeAppendJoinHC(), ExeDocHC(), DocTreeExeHC(),
     DocTreeFExeHC();
-void GodBitsInsHC(), GodHexInsHC(), GodBitsHC();
-void TimeStampCBHC(), KbdMsTimeCBHC(), PopUpTimerOkHC(), GodPickHC();
-void BibleInitHC(), CtrlAltBHC();
-void GodInitHC(), GodWordStrHC(), GodWordHC();
-void InsNoteHC(), GodSongStrHC(), GodSongHC();
-void GodBiblePassageHC(), BibleLine2VerseHC(), BookLinesHC(), BibleVerseHC();
-void BibleDocHC(), BibleViewHC();
-void GodDoodleDrawHC(), GodDoodleSmoothHC(), GodDoodleBitsInsHC(), GodDoodleHexInsHC(), GodDoodleBitsHC();
-void GodDoodleSpriteHC(), GodDoodleHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
 void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
 void RegCacheHC(), RegInitHC();

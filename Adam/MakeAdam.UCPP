@@ -295,7 +295,7 @@ bool MakeAdam(bool (*services)())
   adam_source_code = retained_code;
   // The installed callbacks now own the loaded code. Keep it alive even
   // when a later device allocation fails and startup stops.
-  const bool ready=services() && LoadDocDefines();
+  const bool ready=services() && MakeGod() && LoadDocDefines();
   CdCpp("..",false);
   if (!ready)
     return false;

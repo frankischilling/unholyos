@@ -41,9 +41,10 @@ owns the devices.
 The callback finishes graphics and sound, sets up windows and God input,
 then calls `Adam/DolDoc/MakeDoc.UCPP`. As in `Adam/DolDoc/MakeDoc.HC`,
 the clipboard exists before the keyboard and output hooks go live.
-`RLf_DOC` follows those hooks. Controls, installation lists, AutoComplete
-and God follow the flag. The compiler module then loads `ADefine`, and
-the mouse callbacks are in place before `DocTermNew`.
+`RLf_DOC` follows those hooks. The callback then initializes controls,
+installation lists and AutoComplete. Back in the compiler module, Adam
+runs `MakeGod` before loading `ADefine`. The mouse callbacks are in place
+before `DocTermNew`.
 
 The kernel and compiler module each assemble their part of `DocNew.asm`
 and `DocFile.asm`. The compiler registers the 28 HolyC signatures in
@@ -8110,6 +8111,19 @@ the shared probe.
 Adam's heap before the user terminal starts. The compiler module registers
 the record and the shared `god` global for HolyC.
 
+In `Adam/MakeAdam.HC`, `GodExt.HC` precedes DolDoc and `God/MakeGod.HC`
+follows AutoComplete. The kernel keeps the FIFOs and the five externs
+that DolDoc needs for F6 and F7. `DocImportsBind` resolves those calls to
+the HolyC entries in `Adam/God/MakeGod.asm`. The four implementations
+load with `Compiler.BIN`, outside the low memory reserved for boot.
+`MakeGod.UCPP` registers the book lists and Ctrl-Alt-B, loads the
+vocabulary and installs the rhythm list in that order.
+
+`DocPutKey` calls those entries with its own HolyC frame. `GodSong` takes
+no arguments. `CExeFrame::Invoke0` tells `HC_COMMAND_EXECUTE` to skip the
+first push too. A one-argument call such as `GodDoodle(NULL)` still puts
+one word on the stack.
+
 `Adam/God/HolySpirit.UCPP` follows `GodBitsIns`, `GodHexIns`, and
 `GodBits`. Integers enter the queue least significant bit first, and
 hex digits enter most significant bit first. The timer dialog uses
@@ -8184,7 +8198,7 @@ entry points still read the file when called. The standard DVD packages the
 pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
 In `Adam/God/GodBible.HC`, `BibleInit` reloads the definitions. The
-file registers `CtrlAltB` separately at line 348. `StartOS.UCPP` calls
+file registers `CtrlAltB` separately at line 348. `MakeGod.UCPP` calls
 `MakeGodBible` once to do both jobs. A later HolyC call to `BibleInit`
 leaves the user's Ctrl-Alt-B binding in place. The C++ return value
 reports startup failures. HolyC sees the original `U0` return type.
