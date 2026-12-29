@@ -222,6 +222,14 @@ constexpr std::string_view compiler_public_names[]{
     "BMP24To", "BMPWrite", "BMPPaletteNew", "ms_paint_palette",
     "BMP24Color", "BMPRead", "DocBMP", "DocPhoto",
     "BMPScrnCapture", "GR2BMPLst",
+    "TimeStampCB", "KbdMsTimeCB", "PopUpTimerOk", "GodPick",
+    "GodBitsIns", "GodHexIns", "GodBits", "GodInit",
+    "GodWordStr", "GodWord", "InsNote", "god_simple_songs",
+    "god_normal_songs", "god_complex_songs", "GodSongStr", "GodSong",
+    "BibleInit", "CtrlAltB", "GodBiblePassage", "BibleLine2Verse",
+    "BookLines", "BibleVerse", "BibleDoc", "BibleView",
+    "GodDoodleDraw", "GodDoodleSmooth", "GodDoodleBitsIns", "GodDoodleHexIns",
+    "GodDoodleBits", "GodDoodleSprite", "GodDoodle",
     "BootRAM", "BootDVDIns", "BootHDIns", "BootHDInsRecord",
     "BootMHDOldRead", "BootMHDOldWrite", "BootMHDZero", "BootMHDIns",
     "FillU16Palindrome", "FillU32Palindrome", "RedSeaISO9660Stage1",
@@ -784,7 +792,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp",
+      "ACInitCpp", "AutoCompleteCpp",
       "CdCpp", "ClipDelCpp",
       "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
@@ -792,6 +800,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
       "UnusedStkCpp"};
+  constexpr std::string_view god_imports[]{
+      "CtrlAltCBSetCpp", "DCExtCpp",
+      "DefineCntCpp", "DefineMatchCpp", "GrBorderCpp", "GrCircle3Cpp",
+      "GrEllipse3Cpp", "GrFloodFill3Cpp", "GrLine3Cpp", "KbdMsEvtTimeCpp",
+      "PopUpFormCpp", "SpriteCpp", "StrLastOccCpp"};
   constexpr std::string_view device_data[]{
       "SYS_PCI_BUSES", "MEM_E801", "MEM_E820",
       "MEM_PML2", "MEM_PML3", "MEM_PML4",
@@ -867,7 +880,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
   Check(native_imports == 149 + std::size(span_imports) + std::size(mount_imports) +
-            std::size(report_imports) +
+            std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
@@ -888,7 +901,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             !import_names.contains("__unholyos_sysv.MapFileLoad") &&
-            data_imports == 61 + std::size(device_data) &&
+            std::ranges::all_of(god_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            !import_names.contains("__unholyos_sysv.BibleLine2VerseCpp") &&
+            import_names.contains("char_bmp_word") && import_names.contains("rev_bits_table") &&
+            data_imports == 63 + std::size(device_data) &&
             !import_names.contains("blkdev_text_attr") &&
             !import_names.contains("drv_text_attr") &&
             std::ranges::all_of(device_data,[&](auto name) {
@@ -1095,6 +1113,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_sprite_edit_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
+  expected_exports.insert("__unholyos_sysv.BibleLine2VerseCpp");
   expected_exports.insert("__unholyos_sysv.LexDefineCpp");
   expected_exports.insert("__unholyos_sysv.PrsLayoutCpp");
   expected_exports.insert("__unholyos_sysv.CmpBufBinCpp");

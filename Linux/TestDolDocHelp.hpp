@@ -878,6 +878,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocDefineSource","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:MakeGodHelp","Adam/God/MakeGod.UCPP");
+  verify_source("MN:MakeGod","Adam/God/MakeGod.UCPP");
+  verify_source("MN:CExeFrame","Kernel/KernelACompiler.UHPP");
+  verify_source("MN:GodCallHolyC1","Adam/God/MakeGod.asm");
+  verify_source("MN:GodCallHolyC2","Adam/God/MakeGod.asm");
   verify_source("MN:MakeCtrlsHelp","Adam/Ctrls/MakeCtrls.UCPP");
   verify_source("MN:MakeUtils","Adam/Opt/Utils/MakeUtils.UCPP");
   verify_source("MN:DocLinkFind","Adam/DolDoc/MakeDocHelp.UCPP");

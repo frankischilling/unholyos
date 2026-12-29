@@ -23,6 +23,8 @@ static_assert(sizeof(CGodGlbls) == 65 && offsetof(CGodGlbls, fifo) == 32 &&
 extern CGodGlbls god;
 
 bool GodExtInit();
+extern "C" decltype(CallHolyC1) GodCallHolyC1;
+extern "C" decltype(CallHolyC2) GodCallHolyC2;
 extern "C" void GodBitsInsCpp(int64_t num_bits, int64_t n);
 extern "C" void GodHexInsCpp(const char *st);
 extern "C" int64_t GodBitsCpp(int64_t num_bits, const char *msg);

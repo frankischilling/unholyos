@@ -1207,21 +1207,23 @@ private:
       const auto link = ReadGuestName(vm, def[3]);
       const bool sprite=name.starts_with("ST_SPRITE_ELEM_") ||
                         name=="ST_SPRITE_BITMAP_MENU" || name=="ST_SPRITE_ED_MENU";
+      const bool god=name=="ST_RHYTHM_COMPLEXITY" || name=="ST_BIBLE_BOOKS" ||
+                     name=="ST_BIBLE_BOOK_LINES";
+      const auto &payload=sprite || god ? compiler_payload : kernel_payload;
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
                 link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
-      if (!sprite) {
-        auto pc=DefineListCaller(vm,link,kernel_payload.first,kernel_payload.second,define_loader);
-        Check(native_list_callers.insert(pc).second,"Adam lists share a source address");
-      }
+      const auto pc=DefineListCaller(vm,link,payload.first,payload.second,define_loader);
       if (sprite)
-        sprite_list_callers.insert(DefineListCaller(vm,link,compiler_payload.first,
-                                                   compiler_payload.second,define_loader));
+        sprite_list_callers.insert(pc);
+      else
+        Check(native_list_callers.insert(pc).second,"Adam lists share a source address");
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
-      if (sprite)
-        Check(Contains(compiler_payload,literal,list->data.size()),"Sprite literal outside Compiler.BIN");
+      if (sprite || god)
+        Check(Contains(payload,literal,list->data.size()),
+              ("Literal outside Compiler.BIN for "+name).c_str());
       if (name=="ST_RAINBOW_10") {
         Check(Contains(kernel_payload,literal,list->data.size()),"Rainbow literal outside the kernel");
         rainbow_init=true;
@@ -1363,7 +1365,8 @@ private:
     }
     if (name == "ST_BIBLE_LINES") {
       Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
-                !def[4] && link.starts_with("AD:0x") && value == "100110",
+                !def[4] && link.starts_with("AD:0x") && value == "100110" &&
+                Contains(compiler_payload,std::stoull(link.substr(5),nullptr,16),1),
             "Invalid Bible line count");
       return;
     }

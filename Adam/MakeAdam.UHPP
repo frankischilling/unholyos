@@ -137,3 +137,4 @@ bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code);
 bool WinRegistryInit(CHashTable *table);
 bool MakeCtrlsHelp();
 bool MakeGodHelp();
+bool MakeGod();
