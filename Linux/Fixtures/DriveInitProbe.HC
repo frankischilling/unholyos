@@ -27,11 +27,58 @@ I64 InitAgain(CDrv *dv,Bool fat)
   return bits;
 }
 
+// The last cluster maps to bit 4095 in the second bitmap sector.
+I64 RedSeaTail(CDrv *dv)
+{
+  CDrv scan;
+  CBlkDev bd;
+  CRedSeaBoot *br;
+  U0 (*init)(CDrv *),(*select)(CDrv *,I64,I64);
+  U8 *stk=GetRSP;
+  I64 bits=0;
+
+  MemCpy(&scan,dv,sizeof(CDrv));
+  MemCpy(&bd,dv->bd,sizeof(CBlkDev));
+  scan.bd=&bd;
+  scan.next_free=scan.last_free=NULL;
+  scan.fis=NULL;
+  scan.cur_fat_blk=NULL;
+  scan.drv_offset=bd.drv_offset=88;
+  scan.size=8195;
+  bd.flags=BDF_INITIALIZED;
+  bd.max_blk=scan.drv_offset+scan.size-1;
+  bd.RAM_dsk=CAlloc((bd.max_blk+1)*BLK_SIZE);
+  br=bd.RAM_dsk+88*BLK_SIZE;
+  br->signature=MBR_PT_REDSEA;
+  br->signature2=0xAA55;
+  br->drv_offset=88;
+  br->sects=8194;
+  br->bitmap_sects=2;
+  br->root_clus=91;
+  bd.RAM_dsk[91*BLK_SIZE-1]=128;
+  init=&RedSeaInit;
+  select=&DrvFATBlkSet;
+  try {
+    (*init)(&scan);
+    if (scan.data_area==90 && scan.size==8194 && scan.root_clus==91 &&
+        scan.fat1==89 && scan.fat2==89 && !scan.cur_fat_blk_num)
+      bits|=1;
+    (*select)(&scan,scan.drv_offset+scan.size-1,3);
+    if (scan.cur_fat_blk_num==1 && Bt(scan.cur_fat_blk,4095)) bits|=2;
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  if (!bd.owning_task && !scan.owning_task && GetRSP==stk) bits|=4;
+  Free(scan.cur_fat_blk);
+  Free(bd.RAM_dsk);
+  return bits;
+}
+
 U0 DriveInitProbe()
 {
   CDrv *c=Let2Drv('C',FALSE),*b=Let2Drv('B',FALSE);
   CBlkDev *bd;
-  I64 fat=0,red=0;
+  I64 fat=0,red=0,tail=0;
   if (!c) {
     bd=BlkDevNextFreeSlot('C',BDT_ATA);
     bd->base0=0x1F0;
@@ -45,12 +92,14 @@ U0 DriveInitProbe()
     bd->max_blk=511;
     if (BlkDevAdd(bd,,FALSE,TRUE)==1) b=Let2Drv('B',FALSE);
   }
-  if (b && b->fs_type==FSt_REDSEA && b->bd->type==BDT_RAM)
+  if (b && b->fs_type==FSt_REDSEA && b->bd->type==BDT_RAM) {
     red=InitAgain(b,FALSE);
+    tail=RedSeaTail(b);
+  }
   if (c && c->fs_type==FSt_FAT32 && c->spc==2 &&
         c->drv_offset==2048 && c->size==132130)
     fat=InitAgain(c,TRUE);
-  "Drive init %X %X DONE\n",red,fat;
+  "Drive init %X %X %X DONE\n",red,fat,tail;
 }
 
 DriveInitProbe;

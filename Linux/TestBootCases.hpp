@@ -1023,6 +1023,50 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
                "desktop startup\n";
 }
 
+static void TestEditedLine(const char *qemu,const fs::path &dir,
+                           Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
+{
+  // Keep GrPrimatives.HC intact. A later include must see the user's Line
+  // through GrLine even when GrLine itself still matches the DVD.
+  const auto gr=FindRedSeaEntry(image,adam_dir,"Gr");
+  const auto graphics=ReadLE(image,gr+40,8);
+  const auto math=FindRedSeaEntry(image,graphics,"GrMath.HC");
+  const auto begin=image.begin()+ReadLE(image,math+40,8)*512;
+  const auto end=begin+ReadLE(image,math+48,8);
+  constexpr std::string_view comment="//Step through line segment calling callback.";
+  constexpr std::string_view edit="if (step==77) return FALSE; //";
+  static_assert(edit.size()<=comment.size());
+  const auto site=std::search(begin,end,comment.begin(),comment.end());
+  Check(site!=end,"Missing Line edit site");
+  std::copy(edit.begin(),edit.end(),site);
+
+  const auto entry=FindRedSeaEntry(image,graphics,"GrComposites.HC");
+  const auto size=ReadLE(image,entry+48,8);
+  constexpr std::string_view calls=R"(
+CDC *edit_dc=CAlloc(sizeof(CDC));
+edit_dc->width=edit_dc->height=edit_dc->width_internal=8;
+edit_dc->flags=DCF_DONT_DRAW|DCF_RECORD_EXTENTS;
+edit_dc->min_x=99;
+I64 edit_line=GrLine(edit_dc,0,0,6,0,77);
+edit_line=10*edit_line+edit_dc->min_x;
+edit_line+=1000*GrLine(edit_dc,0,0,6,0,2);
+Free(edit_dc);
+)";
+  Check(size+calls.size()<=CeilDiv(size,512)*512,"GrComposites test exceeds its extent");
+  std::copy(calls.begin(),calls.end(),image.begin()+ReadLE(image,entry+40,8)*512+size);
+  WriteLE(image,entry+48,size+calls.size(),8);
+
+  CMonitor vm(qemu,dvd.Write(image),dir,"pc","512",false);
+  vm.Connect();
+  vm.Boot(dir/"serial.log");
+  vm.Hmp("stop");
+  vm.ResetDeadline(60s);
+  Check(ReadPhysical<1>(vm,ReadBootExport(vm,"edit_line"))[0]==1099,
+        "GrLine bypassed the edited Line or changed its return value");
+  vm.Quit();
+  std::cout<<"GrLine honored an edit to Line in GrMath.HC\n";
+}
+
 static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
                                   Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
 {
@@ -1228,6 +1272,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
     if (group.empty() || group == "adam") {
       TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
       TestEditedAdamSources(qemu,dir,original,adam_dir,dvd);
+      TestEditedLine(qemu,dir,original,adam_dir,dvd);
     }
     for (const auto &test : cases) {
       if (!group.empty() && test.group != group)

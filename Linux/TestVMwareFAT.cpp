@@ -28,7 +28,7 @@ static void Compare(const fs::path &dir,const fs::path &disk)
 {
   const auto original=ReadFixture(disk);
   constexpr std::array<std::string_view,6> checks{
-    "Drive init F F DONE","ATA sectors FFFF DONE","ATA groups F DONE","FAT32 FSInfo 7 DONE",
+    "Drive init F F 7 DONE","ATA sectors FFFF DONE","ATA groups F DONE","FAT32 FSInfo 7 DONE",
     "FAT sector native 25","Restore FSInfo 7 DONE"};
   for (auto *name:{"TempleOS-FAT","UnholyOS-FAT"}) {
     const auto vm=dir/name;

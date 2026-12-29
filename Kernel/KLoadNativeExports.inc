@@ -394,6 +394,7 @@
       KERNEL_EXPORT("RandU32Cpp", reinterpret_cast<uintptr_t>(RandU32Cpp))
       KERNEL_EXPORT("GrHLineCpp", reinterpret_cast<uintptr_t>(GrHLineCpp))
       KERNEL_EXPORT("GrVLineCpp", reinterpret_cast<uintptr_t>(GrVLineCpp))
+      KERNEL_EXPORT("GrSpan", reinterpret_cast<uintptr_t>(GrSpan))
       KERNEL_EXPORT("SilentCpp", reinterpret_cast<uintptr_t>(SilentCpp))
       KERNEL_EXPORT("TaskValidateCpp", reinterpret_cast<uintptr_t>(TaskValidateCpp))
       KERNEL_EXPORT("TaskWaitCpp", reinterpret_cast<uintptr_t>(TaskWaitCpp))

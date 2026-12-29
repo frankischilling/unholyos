@@ -71,6 +71,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Find storage FFF FFF FFF DONE\n", {}, true},
     {"doc-skip-run", "/DocSkipRun.HC", "", "Doc skip run ", "DONE",
      "Doc skip run 3F DONE\n", {}, true},
+    {"span-windows", "/SpanWindows.HC", "", "Window spans ", "DONE",
+     "Window spans FFFFF FFFFF FFFFF FFFFF 3FF DONE\n", {}, true},
     {"doc-file-errors", "/DocFileErrors.HC", "", "Doc file errors ", "DONE",
      "Doc file errors 1FF 7F F FFFF DONE\n", {}, true},
     {"doc-file-lines", "/DocFileLinesProbe.HC", "", "Doc file lines ", "DONE",

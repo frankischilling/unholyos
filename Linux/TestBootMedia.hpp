@@ -850,6 +850,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
+  constexpr std::string_view span_imports[]{"GrHLineCpp","GrVLineCpp","GrSpan"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   constexpr std::string_view mount_imports[]{
@@ -861,7 +862,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view report_imports[]{
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
-  Check(native_imports == 151 + std::size(mount_imports) + std::size(report_imports) +
+  Check(native_imports == 149 + std::size(span_imports) + std::size(mount_imports) +
+            std::size(report_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
@@ -987,8 +989,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.GrInitPrepare") &&
             import_names.contains("__unholyos_sysv.GrInitPrepareNative") &&
             import_names.contains("__unholyos_sysv.GrInitAbort") &&
-            import_names.contains("__unholyos_sysv.GrHLineCpp") &&
-            import_names.contains("__unholyos_sysv.GrVLineCpp") &&
+            std::ranges::all_of(span_imports,[&](auto name) {
+              return import_names.contains("__unholyos_sysv."+std::string(name));
+            }) &&
             std::ranges::all_of(float_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
