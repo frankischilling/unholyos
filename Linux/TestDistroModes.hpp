@@ -2,7 +2,8 @@
 
 static bool DolDocMediaMode(std::string_view mode)
 {
-  return mode=="--doldoc-search" || mode=="--doldoc-manuals" || mode=="--doldoc-files";
+  return mode=="--doldoc-search" || mode=="--doldoc-files" || mode=="--doldoc-manuals" ||
+         mode=="--doldoc-manuals-1" || mode=="--doldoc-manuals-2";
 }
 
 static bool DolDocHelpMode(std::string_view mode)
