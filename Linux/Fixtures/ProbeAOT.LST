@@ -86,6 +86,7 @@ AdamMemAOTProbe
 
 AdamMemProbe
 HeapEntryProbe
+HeapFrames
 
 AdamTaskAOTProbe
 

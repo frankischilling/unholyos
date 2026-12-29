@@ -102,7 +102,6 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/KTask.asm",{"Exit"});
     group("Kernel/MultiProc.asm",{"COREAP_START"});
     group("Kernel/PCIBIOS.asm",{"FarCall32"});
-    group("Kernel/Mem/MAllocFree.asm",{"HeapLogCall"});
     group("Kernel/Mem/MemPhysical.asm",{"Scale2Mem"});
     group("Kernel/SerialDev/Mouse.asm",{"MsScalePos","MsUnscalePos","MsSnapPos","MsHardScale",
         "MsHardUnscale","MsHardEdge","MsHardSpeed"});
@@ -269,6 +268,8 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   const bool kernel_map=text.find("$LK,\""s+NATIVE_KERNEL_MAP+"\",")!=text.npos;
   if (kernel_map) {
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
+      document_entries.emplace(name,"Kernel/Mem/MAllocFree.asm");
     for (auto name:{"__unholyos_sysv.TextLenStrCpp","__unholyos_sysv.TextLenAttrStrCpp",
                     "__unholyos_sysv.TextLenAttrCpp"})
       document_entries.emplace(name,"Adam/Gr/GrTextBase.asm");

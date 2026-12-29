@@ -13088,8 +13088,15 @@ spellings for this function, `GrPlot1` and `MeshInit`. It also shadows
 `GrPlot1Cpp` in the task hash table and checks the local source link.
 
 The nine `HEAP_ALLOC_HOLYC` wrappers in `Kernel/Mem/MAllocFree.asm`
-pass a caller frame to the function named by their second argument.
-The index follows that argument in the translation of Terry A. Davis's
+pass the original frame and a two-argument call site to the function
+named by their second argument. The six direct callers enter `_MALLOC`
+with the requested size and the original task or heap. `ACAlloc`,
+`AMAllocIdent` and `AStrNew` call `CAlloc`, `MAllocIdent` and `StrNew`
+with `adam_task`. A heap hook sees each intermediate call and can read
+the arguments from the stack. `HeapFrames.HC` checks eleven requests,
+including two null strings and the extra space for aligned allocations.
+
+The index follows the C++ function in the translation of Terry A. Davis's
 `Kernel/Mem/MAllocFree.HC`. For example, the fallback for `CAlloc` opens
 `CAllocOrThrowCpp`. A direct link to `CAllocCpp` opens the native helper
 and `CAllocHC` opens the assembly wrapper.
@@ -13701,11 +13708,11 @@ totals unchanged.
 `Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
 signatures. The Adam wrappers use Adam's data heap. Both aligned calls
-use the native loader's allocator and its negative displacement before
-the returned pointer. `MSize` and `MSize2` still report the backing
-allocation sizes. The allocator requires a nonzero power of two and
-rejects offsets that would place the displacement outside the allocated
-payload.
+enter `_MALLOC` and store a negative displacement before the returned
+pointer. The native loader uses the same layout. `MSize` and `MSize2`
+report the backing allocation sizes. The allocator requires a nonzero
+power of two and rejects offsets that would place the displacement
+outside the allocated payload.
 
 `Kernel/Mem/MAllocFree.asm` follows `_MSIZE`, `_MSIZE2` and `_MHEAP_CTRL`
 in `Kernel/Mem/MAllocFree.HC`. Each entry follows a negative displacement

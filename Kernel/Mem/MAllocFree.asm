@@ -3,8 +3,8 @@
 SECTION .text
 BITS 64
 
-GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL
-GLOBAL HeapLogCall:function (HeapLogCall.end-HeapLogCall)
+GLOBAL _MALLOC:function (_MALLOC.end-_MALLOC),_FREE:function (_FREE.end-_FREE)
+GLOBAL _MSIZE,_MSIZE2,_MHEAP_CTRL
 EXTERN SysBadMAllocHC,SysBadFreeHC,MemPagTaskAllocHC,MemPagTaskFreeHC
 EXTERN SysHlt,RaiseHolyC,SYS_SEMAS,ext,sys_heap_init_flag,sys_heap_init_val
 EXTERN CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowFromHolyC
@@ -193,6 +193,7 @@ _MALLOC:
 	POP	RSI
 	POP	RBP
 	RET	16
+.end:
 
 _FREE:
 	PUSH	RBP
@@ -255,6 +256,7 @@ _FREE:
 	POP	RSI
 	POP	RBP
 	RET	8
+.end:
 
 ; Aligned pointers store a negative displacement in the size slot.
 
@@ -284,68 +286,61 @@ HEAP_QUERY _MSIZE,CMemUsed_SIZE
 HEAP_QUERY _MSIZE2,CMemUsed_SIZE
 HEAP_QUERY _MHEAP_CTRL,CMemUsed_HC
 
-; Each HolyC convenience function originally calls MAlloc or another
-; convenience function. Keep those return sites visible to Caller.
-%macro HEAP_ALLOC_HOLYC 3-4
+; Each convenience function makes the next HolyC call from its own frame.
+HC_KERNEL_FRAMES EXTERN
+%macro HEAP_ALLOC_HOLYC 3-4 _MALLOC
 GLOBAL %1
 %1:
-	HC_FRAME_ENTER
-	LEA	RAX,[REL .resume]
-	PUSH	RAX
-	PUSH	RBP
-%if %0=4
-	MOV	RAX,RSP
-	LEA	R11,[REL %4]
-	PUSH	R11
-	PUSH	RAX
-%endif
-	MOV	RDI,[RBP+16]
+	HC_FRAME_SETUP %3
 %if %3=1
-	MOV	RSI,RSP
+	MOV	RSI,RBP
+	LEA	RDX,[REL .allocate]
+%elif %3=2
+	MOV	RDX,RBP
+	LEA	RCX,[REL .allocate]
+%elif %3=4
+	MOV	R8,RBP
+	LEA	R9,[REL .allocate]
 %else
-	MOV	RSI,[RBP+24]
-%if %3=2
-	MOV	RDX,RSP
-%else
-	MOV	RDX,[RBP+32]
-	MOV	RCX,[RBP+40]
-	MOV	R8,RSP
+%error Unsupported heap entry
 %endif
-%endif
-	HC_FRAME_CALL %2,%3+1
-.resume:
-	RET	8*%3
-%endmacro
+	CALL	%2
+	JMP	HC_RETURN_%3
 
-HEAP_ALLOC_HOLYC AMAllocHC,AMAllocOrThrowCpp,1
-HEAP_ALLOC_HOLYC CAllocHC,CAllocOrThrowCpp,2
-HEAP_ALLOC_HOLYC ACAllocHC,ACAllocOrThrowFromHolyC,1,CAllocHC.resume
-HEAP_ALLOC_HOLYC MAllocIdentHC,MAllocIdentFromHolyC,2
-HEAP_ALLOC_HOLYC AMAllocIdentHC,AMAllocIdentCpp,1,MAllocIdentHC.resume
-HEAP_ALLOC_HOLYC MAllocAlignedHC,MAllocAlignedCpp,4
-HEAP_ALLOC_HOLYC CAllocAlignedHC,CAllocAlignedCpp,4
-HEAP_ALLOC_HOLYC StrNewHC,StrNewCpp,2
-HEAP_ALLOC_HOLYC AStrNewHC,AStrNewCpp,1,StrNewHC.resume
-
-; Put the HolyC allocator entry in the callback's frame chain.
-HeapLogCall:
+; RDI is the size or source. RSI is the original task or heap argument.
+.allocate:
 	PUSH	RBP
 	MOV	RBP,RDX
+%ifidni %4,_MALLOC
 	PUSH	RBX
 	PUSH	R12
 	PUSH	R13
 	PUSH	R14
 	PUSH	R15
+%endif
 	PUSH	RSI
-	CALL	RDI
+	PUSH	RDI
+	CALL	%4
+%ifidni %4,_MALLOC
 	CLD
 	POP	R15
 	POP	R14
 	POP	R13
 	POP	R12
 	POP	RBX
+%endif
 	POP	RBP
 	RET
-.end:
+%endmacro
+
+HEAP_ALLOC_HOLYC AMAllocHC,AMAllocOrThrowCpp,1
+HEAP_ALLOC_HOLYC CAllocHC,CAllocOrThrowCpp,2
+HEAP_ALLOC_HOLYC ACAllocHC,ACAllocOrThrowFromHolyC,1,CAllocHC
+HEAP_ALLOC_HOLYC MAllocIdentHC,MAllocIdentFromHolyC,2
+HEAP_ALLOC_HOLYC AMAllocIdentHC,AMAllocIdentCpp,1,MAllocIdentHC
+HEAP_ALLOC_HOLYC MAllocAlignedHC,MAllocAlignedCpp,4
+HEAP_ALLOC_HOLYC CAllocAlignedHC,CAllocAlignedCpp,4
+HEAP_ALLOC_HOLYC StrNewHC,StrNewCpp,2
+HEAP_ALLOC_HOLYC AStrNewHC,AStrNewCpp,1,StrNewHC
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

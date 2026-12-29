@@ -121,6 +121,7 @@ I64 CleanupCases(Bool data)
         CleanupSite(j,2,"HomeSet") && CleanupSite(j,3,"CleanupCases")) break;
   if (j<cleanup_n) bits|=32;
   if (j+3==cleanup_n && cleanup_p[j+1]==copy && cleanup_add[j+1] &&
+      CleanupSite(j+1,0,"CleanupAlloc") && CleanupSite(j+1,1,"MAlloc") &&
       CleanupSite(j+1,2,"StrNew") && CleanupSite(j+1,3,"AStrNew") &&
       CleanupSite(j+1,4,"HomeSet") && CleanupSite(j+1,5,"CleanupCases") &&
       !cleanup_add[j+2] && CleanupSite(j+2,1,"Free") && CleanupSite(j+2,2,"HomeSet"))
