@@ -224,6 +224,8 @@ constexpr std::string_view compiler_public_names[]{
     "BMPScrnCapture", "GR2BMPLst",
     "BootRAM", "BootDVDIns", "BootHDIns", "BootHDInsRecord",
     "BootMHDOldRead", "BootMHDOldWrite", "BootMHDZero", "BootMHDIns",
+    "FillU16Palindrome", "FillU32Palindrome", "RedSeaISO9660Stage1",
+    "RedSeaISO9660", "RedSeaISOPass1", "RedSeaISO",
     "DVDFileCreate2", "DVDTableLen", "DVDFillPathTable",
     "ISO9660ISO", "LoadDocDefines",
     "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
@@ -755,7 +757,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
-      "Msg", "DskChg", "BlkDevAdd", "Let2BlkDev", "Fmt", "RedSeaISO",
+      "Msg", "DskChg", "BlkDevAdd", "Let2BlkDev", "Fmt", "DirNameAbs", "FileFind", "IsDir",
       "Let2BlkDevType", "Drv", "PutExcept",
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "Clus2Blk", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
@@ -781,7 +783,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "BootDVDTemplate",
+      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp",
       "CdCpp", "ClipDelCpp",
       "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
@@ -836,7 +838,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocSplitTagCpp", "EdCursorLeft", "StrPrintBuf",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "DocPutLine", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{
-      "Date2Struct", "DvdFileExtent", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
+      "RedSeaISODescriptors", "FDel", "RedSeaISO9660Write", "ISO1NameMode", "MountedDrive", "CopyTree",
+      "Date2Struct", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "StrICmpCpp", "ATAPIReadBlks2", "FOpenChecked", "FOpenNew", "FCloseOwned"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",

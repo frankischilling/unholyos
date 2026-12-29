@@ -11,6 +11,12 @@ export BootMHDOldWriteHC BootMHDOldWrite
 export BootMHDZeroHC BootMHDZero
 export BootHDInsRecordHC BootHDInsRecord
 export BootMHDInsHC BootMHDIns
+export FillU16PalindromeHC FillU16Palindrome
+export FillU32PalindromeHC FillU32Palindrome
+export RedSeaISO9660Stage1HC RedSeaISO9660Stage1
+export RedSeaISO9660HC RedSeaISO9660
+export RedSeaISOPass1HC RedSeaISOPass1
+export RedSeaISOHC RedSeaISO
 export DVDFileCreate2HC DVDFileCreate2
 export DVDTableLenHC DVDTableLen
 export DVDFillPathTableHC DVDFillPathTable
@@ -851,8 +857,12 @@ import native CdCpp __unholyos_sysv.CdCpp
 import native ClipDelCpp __unholyos_sysv.ClipDelCpp
 import native DirCpp __unholyos_sysv.DirCpp
 import native _Z11Date2StructR11CDateStruct5CDate __unholyos_sysv.Date2Struct
-import native _Z13DvdFileExtentmmPKc __unholyos_sysv.DvdFileExtent
-import native _Z16DvdPrepareStage1PhRK10CDvdExtent __unholyos_sysv.DvdPrepareStage1
+import native RedSeaISODescriptors __unholyos_sysv.RedSeaISODescriptors
+import native _Z4FDelP5CFile __unholyos_sysv.FDel
+import native _Z18RedSeaISO9660WriteR4CDrv __unholyos_sysv.RedSeaISO9660Write
+import native _Z12ISO1NameModeRK4CDrv __unholyos_sysv.ISO1NameMode
+import native _Z12MountedDrivec __unholyos_sysv.MountedDrive
+import native _Z8CopyTreePKcS0_hS0_ __unholyos_sysv.CopyTree
 import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
 import native FOpenCpp __unholyos_sysv.FOpenCpp
@@ -904,7 +914,6 @@ import native GrSpan __unholyos_sysv.GrSpan
 import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
-import native BootDVDTemplate __unholyos_sysv.BootDVDTemplate
 import native ATARepCpp __unholyos_sysv.ATARepCpp
 import native ATARepFindCpp __unholyos_sysv.ATARepFindCpp
 import native _Z14ATARepartitionR7CBlkDevPK18CATAPartitionTablemm __unholyos_sysv.ATARepartition
@@ -1353,7 +1362,9 @@ import holyc ViewHC View
 import holyc FileAttrHC FileAttr
 import holyc BlkDevInitHC BlkDevInit
 import holyc FmtHC Fmt
-import holyc RedSeaISOHC RedSeaISO
+import holyc DirNameAbsHC DirNameAbs
+import holyc FileFindHC FileFind
+import holyc IsDirHC IsDir
 import holyc Let2BlkDevTypeHC Let2BlkDevType
 import holyc DrvHC Drv
 import holyc PutExceptHC PutExcept

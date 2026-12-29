@@ -121,7 +121,6 @@ GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,DirMkHC,ScanFlagsHC
 GLOBAL CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
-GLOBAL RedSeaISOHC,RedSeaISO9660HC
 GLOBAL YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
@@ -356,7 +355,6 @@ EXTERN ISightPreviewCpp
 GLOBAL ISightPreviewHC
 EXTERN CompressBufFromHolyC,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
-EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollar,AreYouSureCpp
 EXTERN StrPrintJoinGuest,MStrPrintBuf,PutSHC,PrintErrBuf,PrintWarnBuf
 EXTERN DefineHC,DefineSubHC
@@ -1033,8 +1031,6 @@ HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
 HOLYC_CPP EFIStretchHC,EFIStretchCpp,1
 HOLYC_CPP EFIDimHC,EFIDimCpp,1
 HOLYC_CPP ScanFlagsHC,ScanFlagsCpp,3
-HOLYC_CPP RedSeaISOHC,RedSeaISOCpp,3
-HOLYC_CPP RedSeaISO9660HC,RedSeaISO9660Cpp,2
 HOLYC_CPP BlkDevNextFreeSlotHC,BlkDevNextFreeSlotCpp,2
 HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
 Let2DrvHC:
