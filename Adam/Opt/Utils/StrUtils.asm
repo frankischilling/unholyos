@@ -12,9 +12,9 @@ HOLYC_CPP DocWordsFileHC,DocWordsFileCpp,3
 HOLYC_CPP LongLinesFileHC,LongLinesFileCpp,2
 HOLYC_CPP SUFileHC,SUFileCpp,3
 HOLYC_CPP SortHC,SortCpp,4
-HOLYC_CPP WordsHC,WordsCpp,3
-HOLYC_CPP LongLinesHC,LongLinesCpp,3
-HOLYC_CPP SUHC,SUCpp,4
-HOLYC_CPP S2THC,S2TCpp,2
+HOLYC_COMMAND WordsHC,WordsCpp,3
+HOLYC_COMMAND LongLinesHC,LongLinesCpp,3
+HOLYC_COMMAND SUHC,SUCpp,4
+HOLYC_COMMAND S2THC,S2TCpp,2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

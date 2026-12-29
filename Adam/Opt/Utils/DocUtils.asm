@@ -13,8 +13,8 @@ HOLYC_CPP DocOptEntryHC,DocOptEntryCpp,3
 HOLYC_CPP DocOptDocHC,DocOptDocCpp,2
 HOLYC_CPP DocOptFileHC,DocOptFileCpp,2
 HOLYC_CPP DocOptLstHC,DocOptLstCpp,2
-HOLYC_CPP CursorRemHC,CursorRemCpp,1
-HOLYC_CPP CollapseHC,CollapseCpp,3
-HOLYC_CPP DocOptHC,DocOptCpp,2
+HOLYC_COMMAND CursorRemHC,CursorRemCpp,1
+HOLYC_COMMAND CollapseHC,CollapseCpp,3
+HOLYC_COMMAND DocOptHC,DocOptCpp,2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

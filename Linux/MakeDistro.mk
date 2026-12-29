@@ -211,7 +211,7 @@ HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
 ACCOUNT_HOME_ISO := $(BUILD)/account-home.iso
 ACCOUNT_HOME_FILES := $(ACCOUNT_EXAMPLE) $(filter Demo/AcctExample/%,$(REFERENCE_DOCS))
 ACCOUNT_HOME_PROBE := Linux/Fixtures/AccountHomeProbe.HC
-HOME_DEFAULT_TOOLS_PROBE := Linux/Fixtures/HomeDefaultToolsProbe.HC
+HOME_DEFAULT_TOOLS_PROBES := Linux/Fixtures/HomeDefaultToolsProbe.HC Linux/Fixtures/FlagCallers.HC
 POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
 QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
@@ -274,8 +274,8 @@ $(DISTRO_DVDS) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_S
 $(DISTRO_DVDS): $(KERNEL) $(NATIVE_MAP_FILES)
 $(DISTRO_DVDS): private BOOT_KERNEL := $(KERNEL)
 $(DISTRO_DVDS): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
-$(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE) $(POST_INSTALL_PROBE)
-$(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE) --file $(POST_INSTALL_PROBE)
+$(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBES) $(POST_INSTALL_PROBE)
+$(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := $(addprefix --file ,$(HOME_DEFAULT_TOOLS_PROBES) $(POST_INSTALL_PROBE))
 $(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_ARCHIVES) $(ACCOUNT_HOME_PROBE)
 $(ACCOUNT_HOME_ISO): private BOOT_FIXTURE_ARGS := --file $(ACCOUNT_HOME_PROBE) $(foreach p,$(ACCOUNT_HOME_FILES),\
 	--compress-at $(patsubst Demo/AcctExample/%,Home/%,$(p)).Z $(p)) \

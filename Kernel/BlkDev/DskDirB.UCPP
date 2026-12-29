@@ -235,7 +235,9 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
   return CdOrThrow(name,make_dirs,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
-uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error)
+extern "C" void DirContextNewHC(),DirContextDelHC();
+
+uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error,const CExeFrame *frame)
 {
   // DskDirB.HC appends the wildcard before DirContextNew splits the
   // first pattern from the rest of a semicolon-separated mask.
@@ -244,9 +246,15 @@ uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error)
   if (!mask)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *context=DirContextNewChecked(mask,false,false,false,bad_drive,error);
-  bool res = context != nullptr;
-  DirContextDelChecked(context,true);
+  auto *context=frame ? reinterpret_cast<CDirContext *>(frame->Invoke(mask,DirContextNewHC,0,0,0)) :
+                        DirContextNewChecked(mask,false,false,false,bad_drive,error);
+  bool res=context!=nullptr;
+  if (context) {
+    if (frame)
+      frame->Invoke(context,DirContextDelHC,true);
+    else
+      DirContextDelChecked(context,true);
+  }
   Free(mask);
   if ((!bad_drive || !*bad_drive) && (!error || !*error))
     SilentCpp(old_silent);
@@ -258,16 +266,9 @@ extern "C" uint64_t IsDirCpp(const char *name)
   return IsDirChecked(name,nullptr);
 }
 
-extern "C" uint64_t IsDirGuestCpp(const char *name)
+extern "C" uint64_t IsDirGuestCpp(const char *name,CExeFrame frame)
 {
-  bool bad_drive=false;
-  uint64_t error=0;
-  auto res=IsDirChecked(name,&bad_drive,&error);
-  if (error)
-    RaiseHolyC(error);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
-  return res;
+  return IsDirChecked(name,nullptr,nullptr,&frame);
 }
 
 static int64_t DirChecked(const char *mask,uint8_t full,bool *bad_drive)

@@ -6383,8 +6383,11 @@ directory and file bytes. It calls `FileFind` before `FileRead` because
 
 `ScanFlags` in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
 It updates arbitrary-length flag arrays with locked bit operations, as
-in `StrB.HC`. The native `Touch` adapter propagates allocation and flag
-errors after releasing its disk lock and directory entries.
+in `StrB.HC`. As in `Adam/ABlkDev/ADskA.HC`, `Touch` calls `TouchFile`
+for each match. `TouchFile` releases the name returned by `FileFind` and
+scans the attributes on the local entry before calling `DirNew`.
+A bad attribute leaves the earlier bits visible to the exception handler.
+The directory entry on disk keeps its original flags and timestamp.
 On a protected drive, the HolyC `Copy` and `CopyTree` entries propagate
 the first file error without restoring the caller's directory. The
 native ISO builder requires a writable destination before recursion.
@@ -6435,7 +6438,10 @@ marker at the end of each sibling list. Deserialization rebuilds the
 sibling and child links and leaves the fields before `start` zeroed,
 including the parent link and absolute name. The original API takes
 a pointer to a terminated tree and expects complete input.
-`ADskB.asm` exposes the HolyC entry points. `DirTreeSerializeSize`
+`ADskB.asm` exposes twelve HolyC entry points. They load with
+`Compiler.BIN` alongside the directory reports in `LineRep.UCPP`.
+The boot kernel retains the directory lookup and flag routines.
+`DirTreeSerializeSize`
 and `DirTreeSerializeFill` include the final zero in their byte counts.
 `DirTreeUnserialize2` returns the address just past that zero. It walks
 siblings in a loop and recurses into subdirectories. `FOFlatten`
@@ -6542,7 +6548,7 @@ and omit the original DVD's `.Z` suffix.
 `LineRep.HC`. The six HolyC stack adapters live in `LineRep.asm`.
 The line report uses the last entry's DolDoc row plus two, and
 both reports build collapsed directory sections with file links.
-`FileUtilityFlags` in `Adam/ABlkDev/ADskB.UCPP` applies the caller's flags
+`FileUtilityFlags` in `Adam/ABlkDev/ADskA.UCPP` applies the caller's flags
 after the default `+r+S`. This lets `-r` clear recursion while keeping
 `FUF_JUST_SRC`. As in `Kernel/BlkDev/DskStrA.HC::FilesFindMatch`, the
 caller's wildcard and exclusion masks apply before the source filter.
@@ -10930,14 +10936,27 @@ initializes from the command types in `Adam/DolDoc/DocInit.HC`.
 
 `Kernel/BlkDev/DskFind.HC::FilesFind` can raise `'Drv'` while opening
 the directory context. File utilities pass that exception to the caller.
-The search, conversion and reporting commands pass their HolyC caller to
-`FilesFindGuestCpp`. `CopyTree`, `Words`, `Merge`, `GR2MV`, `GR2BMPLst` and
+The search, conversion and reporting commands call `FilesFind` through
+their HolyC entry points. `CopyTree`, `Words`, `Merge`, `GR2MV`, `GR2BMPLst` and
 `ISO9660ISO` already own a directory context, document, list, bitmap or
 path when they search.
-`Adam/ABlkDev/ADskB.UCPP::FileUtilityFind` catches the exception so they
+`Adam/ABlkDev/ADskA.UCPP::FileUtilityFind` catches the exception so they
 can release that storage before rethrowing. It passes the original caller
 through the checked call. Both searches in `Merge` now show the same
 stack. Its date warning starts with `&Merge`.
+
+`Who`, `GodInit`, `Find` and `Merge` reject recognized flags outside
+their own masks. Other commands pass unsupported bits to `FilesFind`.
+For example, `SU` passes `+p` through. This distinction determines where
+`'FUF'` starts the stack trace. The four shortcuts in `HomeWrappers.HC`
+reach the same check in `Find`.
+
+[FlagCallers.HC](../Linux/Fixtures/FlagCallers.HC) checks the saved
+callers against the live stack in 54 flag cases and 24 drive and lookup
+cases. They include a compressed entry below a directory, where both
+calls to `Size1` or `SizeRep1` must still be visible. Run
+`make test-home-default-tools` after building the DVD or
+`make run-vmware-doc` for the paired comparison with TempleOS.
 
 [UtilityCallers.HC](../Linux/Fixtures/UtilityCallers.HC) runs 39 cases on a
 private RAM disk. It checks an unsupported filesystem, then a missing

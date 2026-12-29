@@ -14,6 +14,6 @@ HOLYC_CPP DiffSubHC,DiffSubCpp,12,1
 HOLYC_CPP DiffBinsHC,DiffBinsCpp,2,1
 HOLYC_CPP ZRepCompareHC,ZRepCompareCpp,2
 HOLYC_CPP DiffHC,DiffCpp,3
-HOLYC_CPP ZipRepHC,ZipRepCpp,3
+HOLYC_COMMAND ZipRepHC,ZipRepCpp,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

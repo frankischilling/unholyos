@@ -214,9 +214,6 @@ void ATAPIReadBlks2HC(),ATAPIReadBlksHC(),ATARBlksHC();
 void ATAWaitNotBUSYHC(),ATAWaitDRQHC(),ATANopHC(),ATAPIStartStopHC();
 void ATAGetDevIdHC(),ATAReadNativeMaxHC(),ATAPIReadCapacityHC(),ATAPIWaitReadyHC(),ATAProbeHC();
 void ATAPIReadTrackInfoHC();
-void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),
-    DirTreeUnserialize2HC(), DirTreeUnserializeHC(), FOFlattenHC(), Size1HC(),
-    SizeHC(), FileCntHC(), FFHC(), ZipHC(), UnzipHC();
 void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
     ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();

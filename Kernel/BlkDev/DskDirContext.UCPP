@@ -1,6 +1,6 @@
 #include "../KernelB.UHPP"
 
-extern "C" void CdHC(),DirContextDelHC(),DirContextNewHC();
+extern "C" void CdHC(),DirContextDelHC(),DirContextNewHC(),Let2DrvHC();
 
 static void DirContextRestore(CDrv *dv,const char *dir,const CDiagnosticCaller &context)
 {
@@ -70,7 +70,7 @@ static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
 static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
                                   uint8_t make_dirs,uint8_t no_mask,
                                   bool *bad_drive,bool guest,uint64_t *error,
-                                  const CDiagnosticCaller &context)
+                                  const CDiagnosticCaller &context,const CExeFrame *frame=nullptr)
 {
   auto &task = *CurrentTask();
   auto *heap = task.data_heap;
@@ -87,7 +87,8 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
   bool valid = true;
   auto *buf = text;
   auto select = [&](uint8_t letter) {
-    auto *drive = Let2DrvCpp(letter, false);
+    auto *drive=frame ? reinterpret_cast<CDrv *>(frame->Invoke(
+        reinterpret_cast<void *>(uintptr_t(letter)),Let2DrvHC,true)) : Let2DrvCpp(letter,false);
     if (!drive) {
       if (bad_drive)
         *bad_drive = true;
@@ -116,6 +117,8 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     valid=drive!=nullptr;
   }
   auto cd=[&](const char *path) {
+    if (frame)
+      return frame->Invoke(path,CdHC,make_dirs);
     const CDiagnosticCaller caller{CdHC,&context};
     return CdChecked(path,make_dirs,bad_drive,error,&caller);
   };
@@ -182,13 +185,12 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
 }
 
 CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
-                                   uint8_t no_mask,const CDiagnosticCaller &context)
+                                   uint8_t no_mask,const CDiagnosticCaller &context,
+                                   const CExeFrame *frame)
 {
-  // DskDirContext.HC selects explicit drives with Let2Drv's default
-  // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
   uint64_t error=0;
-  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error,context);
+  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error,context,frame);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)
@@ -197,8 +199,8 @@ CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t mak
 }
 
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
-                                              uint8_t make_dirs,uint8_t no_mask)
+                                              uint8_t make_dirs,uint8_t no_mask,CExeFrame frame)
 {
   return DirContextNewOrThrow(name,make_mask,make_dirs,no_mask,
-                              CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+                              CDiagnosticCaller::Adapter(__builtin_frame_address(0)),&frame);
 }

@@ -27,6 +27,6 @@ extern "C" void GodBitsInsCpp(int64_t num_bits, int64_t n);
 extern "C" void GodHexInsCpp(const char *st);
 extern "C" int64_t GodBitsCpp(int64_t num_bits, const char *msg);
 extern "C" int64_t GodInitCpp(const char *files_find_mask,
-                              const char *fu_flags);
+                              const char *fu_flags,CExeFrame frame);
 extern "C" uint8_t *GodWordStrCpp(int64_t bits);
 extern "C" void GodWordCpp(int64_t bits);

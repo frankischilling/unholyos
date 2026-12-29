@@ -734,6 +734,18 @@ export RedSeaChkDskLstHC RedSeaChkDskLst
 export RedSeaChkDskHC RedSeaChkDsk
 export FAT32ChkDskLstHC FAT32ChkDskLst
 export FAT32ChkDskHC FAT32ChkDsk
+export DirTreeSerializeSizeHC DirTreeSerializeSize
+export DirTreeSerializeFillHC DirTreeSerializeFill
+export DirTreeSerializeHC DirTreeSerialize
+export DirTreeUnserialize2HC DirTreeUnserialize2
+export DirTreeUnserializeHC DirTreeUnserialize
+export FOFlattenHC FOFlatten
+export Size1HC Size1
+export SizeHC Size
+export FileCntHC FileCnt
+export FFHC FF
+export ZipHC Zip
+export UnzipHC Unzip
 export DskChkHC DskChk
 export RedSeaDrvViewHC RedSeaDrvView
 export FAT32DrvViewHC FAT32DrvView
@@ -826,7 +838,7 @@ import native _Z11FCloseOwnedP5CFile __unholyos_sysv.FCloseOwned
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
 import native FileUtilityFind __unholyos_sysv.FileUtilityFind
-import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
+import native FileUtilityFlags __unholyos_sysv.FileUtilityFlags
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
 import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked
@@ -836,7 +848,6 @@ import native DocCollapseCpp __unholyos_sysv.DocCollapseCpp
 import native DocInsDocCpp __unholyos_sysv.DocInsDocCpp
 import native DocLinkFileCpp __unholyos_sysv.DocLinkFileCpp
 import native EdCpp __unholyos_sysv.EdCpp
-import native FilesFindGuestCpp __unholyos_sysv.FilesFindGuestCpp
 import native IsDotZCpp __unholyos_sysv.IsDotZCpp
 import native IsSilentCpp __unholyos_sysv.IsSilentCpp
 import native LinkedLstCntCpp __unholyos_sysv.LinkedLstCntCpp
@@ -844,7 +855,8 @@ import native MStrUtilCpp __unholyos_sysv.MStrUtilCpp
 import native ScanKeyCpp __unholyos_sysv.ScanKeyCpp
 import native StrFindCpp __unholyos_sysv.StrFindCpp
 import native StrMatchCpp __unholyos_sysv.StrMatchCpp
-import native _Z13FileEntrySizeRK9CDirEntryPKm __unholyos_sysv.FileEntrySize
+import native CeilU64Cpp __unholyos_sysv.CeilU64Cpp
+import native StrLastRemCpp __unholyos_sysv.StrLastRemCpp
 import native _Z14FilesFindMatchPKcS0_m __unholyos_sysv.FilesFindMatch
 import native _Z9DocInsDocR4CDocS0_ __unholyos_sysv.DocInsDoc
 import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.FsFileLookup
@@ -1285,6 +1297,7 @@ import holyc FOpenHC FOpen
 import holyc FCloseHC FClose
 import holyc FBlkReadHC FBlkRead
 import holyc FBlkWriteHC FBlkWrite
+import holyc Clus2BlkHC Clus2Blk
 import holyc BlkReadHC BlkRead
 import holyc BlkWriteHC BlkWrite
 import holyc ClusNumNextHC ClusNumNext

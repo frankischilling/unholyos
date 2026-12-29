@@ -2,7 +2,7 @@
 #include "../AHash.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
 
-extern "C" void ViewHC();
+extern "C" void ViewHC(),DocHelpIdxHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
 extern "C" uint64_t ViewCpp()
@@ -203,7 +203,8 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
       ACDDefsPutCpp(doc,filename,num);
     } else {
       doc->desc=0x78646E49706C6548; // HelpIndx
-      DocHelpIdxCpp(doc,filename);
+      CallHolyC2(reinterpret_cast<uintptr_t>(DocHelpIdxHC),reinterpret_cast<uintptr_t>(doc),
+                 reinterpret_cast<uintptr_t>(filename));
     }
     // DocEd.HC leaves the generated page on the caller's heap under EDF_BAIL.
     if (!(edf_dof_flags & EDF_BAIL)) {

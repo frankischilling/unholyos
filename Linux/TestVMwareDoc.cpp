@@ -95,6 +95,10 @@ Free(vm_adam_line);
   start+="\n"+Source("OpticalSetup.HC");
   start+="\n"+Source("OpticalBlocks.HC");
   start+="\n"+ReferenceStorageSource("utility-files");
+  // This suite stops StartOS before MakeHome. Load the four original
+  // shortcuts on both DVDs before testing Find and its callers.
+  start+="\n"+Source("DocLinkSources/HomeWrappers.HC");
+  start+="\n"+Source("FlagCallers.HC");
   start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("DirectoryCallers.HC");
   start+="\n"+Source("DiskCallers.HC");
@@ -412,7 +416,11 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Drive replacement ","3F 1F F 1F DONE"},
       {"Optical setup ","F 3F 3F 3F 3F 1F DONE"},
       {"Optical blocks ","FFFFFFFF FF DONE"},
-      {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
+      {"Utility files ","3FFFFFFFF 1FFF DONE"},
+      {"Flag callers ","3FFFFFFFFFFFFF 3FFFFFFFFFFFFF 3FFFFFFFFFFFFF 7FFFFFFF DONE"},
+      {"Drive callers ","FFFFFF FFFFFF FFFFFF DONE"},
+      {"Flag names ","FFFF DONE"},
+      {"Tree file errors ","FFFFFFFF DONE"},
       {"Directory callers ","7FF 7FF DONE"},
       {"Disk callers ","F F 1 0 35 81C74348EDAA081B DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},

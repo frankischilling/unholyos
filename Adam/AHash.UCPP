@@ -220,11 +220,9 @@ static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
 }
 
 extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
-                       CDoc *doc)
+                       CDoc *doc,CExeFrame frame)
 {
-  const auto f=FileUtilityFlags("+r",fu_flags);
-  if (f & ~(FUF_RECURSE | FUF_PUBLIC | FUF_MAP))
-    RaiseHolyC(0x465546); // 'FUF'
+  const auto f=FileUtilityFlags("+r",fu_flags,frame,FUF_RECURSE|FUF_PUBLIC|FUF_MAP);
   const bool recurse = f & FUF_RECURSE, publics = f & FUF_PUBLIC,
              map = f & FUF_MAP;
   if (!h)
@@ -348,9 +346,11 @@ extern "C" int64_t HashDepthRepCpp(CHashTable *table)
   return longest;
 }
 
-extern "C" void DocHelpIdxCpp(CDoc *doc, const char *idx)
+extern "C" void WhoHC();
+
+extern "C" void DocHelpIdxCpp(CDoc *doc, const char *idx,CExeFrame frame)
 {
-  WhoCpp("+p", nullptr, idx, doc);
+  frame.Invoke("+p",WhoHC,0,idx,doc);
 }
 
 extern "C" void PopUpHelpIndexCpp(const char *idx, CTask *parent)

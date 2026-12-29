@@ -37,11 +37,11 @@ extern "C" void CursorRemFileCpp(const char *filename)
   io.Finish();
 }
 
-extern "C" void CursorRemCpp(const char *files_find_mask)
+extern "C" void CursorRemCpp(const char *files_find_mask,CExeFrame frame)
 {
-  const auto fuf_flags = FileUtilityFlags("+r+T+f+F+O", nullptr);
+  const auto fuf_flags = FileUtilityFlags(nullptr,"+r+T+f+F+O",frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1 = FilesFindGuestCpp(files_find_mask,fuf_flags,caller);
+  auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
   CUtilityFile io(caller,CursorRemFileHC);
   for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
     CursorRemFile(tmpde->full_name,&tmpde->datetime,io);
@@ -67,11 +67,11 @@ extern "C" void CollapseFileCpp(const char *filename,uint8_t collapse)
 }
 
 extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
-                            const char *fu_flags)
+                            const char *fu_flags,CExeFrame frame)
 {
-  const auto fuf_flags = FileUtilityFlags("+r+f+F+$+O", fu_flags);
+  const auto fuf_flags = FileUtilityFlags("+r+f+F+$+O",fu_flags,frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1 = FilesFindGuestCpp(files_find_mask,fuf_flags,caller);
+  auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
   CUtilityFile io(caller,CollapseFileHC);
   for (auto *tmpde=tmpde1;tmpde && !io.error && !(fuf_flags&FUF_CANCEL);
        tmpde=tmpde->next)
@@ -209,10 +209,9 @@ extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde,uint64_t fuf_flags)
   return res;
 }
 
-extern "C" int64_t DocOptCpp(const char *files_find_mask, const char *fu_flags)
+extern "C" int64_t DocOptCpp(const char *files_find_mask, const char *fu_flags,CExeFrame frame)
 {
-  const auto fuf_flags = FileUtilityFlags("+r+$", fu_flags);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  return DocOptLstCpp(FilesFindGuestCpp(files_find_mask,fuf_flags&FUG_FILES_FIND,caller),
+  const auto fuf_flags = FileUtilityFlags("+r+$",fu_flags,frame);
+  return DocOptLstCpp(FileUtilityList(frame,files_find_mask,fuf_flags&FUG_FILES_FIND),
                       fuf_flags & ~FUG_FILES_FIND);
 }

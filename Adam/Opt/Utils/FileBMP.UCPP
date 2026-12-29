@@ -381,7 +381,7 @@ extern "C" int64_t BMPScrnCaptureCpp(const char *filename, int64_t bits,
 
 extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
                                 const char *fu_flags, const char *out_print_fmt,
-                                uint64_t fps)
+                                uint64_t fps,CExeFrame frame)
 {
   const auto step = F64ToI64(F64DivBits(F64FromI64(49710), fps), 0x0C00);
   if (!files_find_mask || !out_print_fmt || step <= 0)
@@ -390,13 +390,10 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
   if (!base)
     return 0;
   int64_t res = 0, cdt = INT64_MIN;
-  const auto flags = FileUtilityFlags("+f+F", fu_flags);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  CDirEntry *tmpde1;
-  if (!FileUtilityFind(files_find_mask,flags & FUG_FILES_FIND,tmpde1,caller)) {
-    DCDelCpp(base);
-    RethrowHolyC();
-  }
+  const auto flags = FileUtilityFlags("+f+F",fu_flags,frame);
+  auto *tmpde1=FileUtilityFind(files_find_mask,flags&FUG_FILES_FIND,frame,base,[](void *p) {
+    DCDelCpp(static_cast<CDC *>(p));
+  });
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(tmpde1);
   uint64_t error=0;

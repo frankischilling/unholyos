@@ -2,10 +2,19 @@
 
 #include "../../Kernel/KernelB.UHPP"
 
-uint64_t FileUtilityFlags(const char *dft, const char *fu_flags);
-uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags);
+extern "C" uint64_t FileUtilityFlags(const char *dft,const char *fu_flags,CExeFrame frame,
+                                     uint64_t allowed=UINT64_MAX);
+extern "C" void FilesFindHC();
 
-// Callers that already own a document, bitmap or list must release it
-// before rethrowing the guest's FilesFind exception.
-extern "C" bool FileUtilityFind(const char *mask,uint64_t flags,CDirEntry *&files,
-                               const CDiagnosticCaller &caller);
+inline CDirEntry *FileUtilityList(CExeFrame frame,const char *mask,uint64_t flags)
+{
+  return reinterpret_cast<CDirEntry *>(frame.Invoke(mask,FilesFindHC,flags));
+}
+
+uint64_t FileEntrySize(const CDirEntry &de,const uint64_t *flags,CExeFrame frame);
+
+// Release the command's existing storage on the throw stack. The next
+// HolyC handler must still be able to walk Fs->except_rbp.
+using CFileCleanup=void (*)(void *);
+extern "C" CDirEntry *FileUtilityFind(const char *mask,uint64_t flags,CExeFrame frame,
+                                      void *owner,CFileCleanup release);
