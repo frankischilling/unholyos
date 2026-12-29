@@ -151,13 +151,21 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
   return FImageExtent(f,pos,bytes,physical,false);
 }
 
+// BlkDevInit opens a private stream before there is a forwarding link.
+// A registered slot must still point at its validated backing device.
+static bool ImagePrivate(const CBlkDev &bd)
+{
+  return !bd.lock_fwding && !BlkDevRegistered(&bd);
+}
+
 static bool ImageStream(const CBlkDev &bd)
 {
   if (bd.bd_signature!=BD_SIGNATURE_VAL || bd.blk_size!=BLK_SIZE ||
       bd.drv_offset<0 || bd.max_blk<bd.drv_offset || !bd.file_dsk)
     return false;
   const auto &f=*bd.file_dsk;
-  return !(f.flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE)) &&
+  return !(f.flags&(FF_BUF_DIRTY|FF_NEW_FILE)) &&
+         (!(f.flags&FF_NEEDS_WRITE) || (bd.type==BDT_ISO_FILE_WRITE && ImagePrivate(bd))) &&
          bool(f.flags&FF_WRITE)==(bd.type==BDT_ISO_FILE_WRITE) &&
          bd.max_blk==f.de.size/int64_t(BLK_SIZE)-1;
 }
@@ -168,7 +176,8 @@ bool FImageTransferRange(const CBlkDev &bd,bool write,uint64_t pos,size_t bytes,
       (write && (bd.type!=BDT_ISO_FILE_WRITE || (bd.flags&BDF_REMOVABLE))))
     return false;
   const auto &f=*bd.file_dsk;
-  if (!FImageExtent(f,pos,bytes,physical,true) || bd.lock_fwding!=f.dv->bd)
+  if (!FImageExtent(f,pos,bytes,physical,true) ||
+      (bd.lock_fwding!=f.dv->bd && !ImagePrivate(bd)))
     return false;
   const auto &parent=*f.dv->bd;
   if (parent.type==BDT_ATAPI)
@@ -195,7 +204,7 @@ const CBlkDev *BlkDevImageChain(const CBlkDev &device,bool write,bool *initializ
     const auto &f=*bd->file_dsk;
     uint64_t physical;
     if (!FImageByteRange(f,0,0,physical) ||
-        bd->lock_fwding!=f.dv->bd)
+        (bd->lock_fwding!=f.dv->bd && !ImagePrivate(*bd)))
       return nullptr;
     bd=f.dv->bd;
     flags&=bd->flags;

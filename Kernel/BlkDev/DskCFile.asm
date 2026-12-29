@@ -7,9 +7,11 @@ SECTION .text
 BITS 64
 
 ; RDI and RSI survive in the SysTry record. Release the owner's
-; allocations on the throw stack without consuming the exception.
+; allocations on the throw stack. A handler can set catch_except to
+; resume with a zero result. CExcept restores R12-R15 but omits RBX,
+; which a SysV caller may still be using when we resume.
 FileGuard:
-	PUSH	R12
+	PUSH	RBX
 	PUSH	RCX
 	PUSH	RDX
 	LEA	RAX,[REL .accepted]
@@ -20,11 +22,11 @@ FileGuard:
 	POP	RDI
 	POP	RAX
 	CALL	RAX
-	MOV	R12,RAX
+	MOV	RBX,RAX
 .done:
 	CALL	SysUntryCpp
-	MOV	RAX,R12
-	POP	R12
+	MOV	RAX,RBX
+	POP	RBX
 	RET
 .release:
 	PUSH	RBP
@@ -35,7 +37,7 @@ FileGuard:
 	RET
 .accepted:
 	ADD	RSP,16
-	XOR	R12D,R12D
+	XOR	EBX,EBX
 	JMP	.done
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

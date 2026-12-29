@@ -186,7 +186,7 @@ static CBlkResult BlkDevWriteBytesHeld(CBlkDev &bd,const uint8_t *buf,uint64_t p
   };
   if (bd.type==BDT_ISO_FILE_WRITE) {
     const auto result=guest?BlkImageTransfer(bd,nullptr,buf,pos,bytes,frame):
-        FImageWriteBytes(bd.file_dsk,buf,pos,bytes)?CBlkResult::Done:CBlkResult::Rejected;
+        FImageWriteBytes(bd,buf,pos,bytes)?CBlkResult::Done:CBlkResult::Rejected;
     if (result!=CBlkResult::DriveError && result!=CBlkResult::DeviceError)
       written(result==CBlkResult::Done || result==CBlkResult::ATAIdleError);
     return result;
@@ -219,12 +219,13 @@ bool BlkDevWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
   return result==CBlkResult::Done || (raw_ata && result==CBlkResult::ATAIdleError);
 }
 
-bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
+bool FImageWriteBytes(const CBlkDev &image,const uint8_t *buf,uint64_t pos,size_t bytes)
 {
-  // The WRITE mount path must publish a preallocated, verified contiguous
-  // backing stream. Do not allocate or grow it in a device I/O operation.
+  // BlkDevImageChain already checked the stream flags. A private
+  // preallocated "wc" stream keeps FF_NEEDS_WRITE until FClose.
+  auto *f=image.file_dsk;
   uint64_t physical;
-  if (!f || !(f->flags&FF_WRITE) || (f->flags&(FF_NEW_FILE|FF_BUF_DIRTY|FF_NEEDS_WRITE)) ||
+  if (!f || !(f->flags&FF_WRITE) || (f->flags&(FF_NEW_FILE|FF_BUF_DIRTY)) ||
       (bytes && !buf) || !FImageByteRange(*f,pos,bytes,physical))
     return false;
   if (!bytes) return true;

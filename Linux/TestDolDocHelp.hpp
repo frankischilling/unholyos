@@ -1366,7 +1366,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:Let2BlkDev","Kernel/BlkDev/DskBlkDev.HC.Z");
   verify_source("MN:BlkDevAddImage","Kernel/BlkDev/DskAddDev.UCPP");
   verify_source("MN:FOpenImageRead","Kernel/BlkDev/DskCFile.UCPP");
-  for (const char *name:{"BlkDevRAMInit","BlkDevRAMInitGuest","BlkDevInitGuestCpp",
+  for (const char *name:{"BlkDevRAMInit","BlkDevInitPrivate","BlkDevInitGuestCpp",
                          "BlkDevEnsureInitialized","BlkDevInitCpp",
                          "BlkDevShortImage","BlkDevImageError"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskBlkDev.UCPP");

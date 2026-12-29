@@ -89,6 +89,7 @@ Free(vm_adam_line);
   start+="\n"+Source("PCIReportErrors.HC");
   start+="\n"+Source("FileReadCallers.HC");
   start+="\n#include \"::/Adam/Opt/Boot/MakeBoot\"\nCd(\"T:/\");;\n";
+  start+="\n"+Source("PrivateImages.HC");
   start+="\n"+Source("ISOCommands.HC");
   start+="\n"+Source("ISOLayout.HC");
   start+="\n"+Source("FormatProgress.HC");
@@ -429,6 +430,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
       {"Read callers ","FFFF DONE"},
+      {"Private images ","FFFFFFFFF FFFFFFFFF 2FF DONE"},
       {"ISO commands ","FFFFFF 1FFFF 1FFFF F DONE"},
       {"ISO layout ","1FFFFFFFF 1FFFFFFFF F 1 1FF DONE"},
       {"Format progress ","FFFFFF DONE"},
