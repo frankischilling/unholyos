@@ -526,7 +526,20 @@ their addresses. Drawing still reads a 64-bit value per glyph.
 calls `_TEST_EXCEPT` and `_TAKE_EXCEPT` with the current task's
 exception record in `Fs->last_except`. The C++ exception path supplies
 the record explicitly and shares the register restore sequence.
-`SysTryHC` calls `_SAVE_EXCEPT_REGS` with the record on the stack.
+`SysTryHC` calls `_MALLOC` and saves the frame and registers directly
+in the new `CExcept`. `SysTryCpp` links the finished record into the
+task's queue. On an ordinary exit or an accepted catch, `SysUntryHC`
+removes the record through `SysUntryCpp` and calls `_FREE`. When the
+handler declines, the free comes from `throw`, as it does in Terry A.
+Davis's `Kernel/KExcept.HC`. [TryFrames.HC](../Linux/Fixtures/TryFrames.HC)
+follows five caller addresses at each of the twelve heap events and
+checks which handler was on the queue at the time.
+
+In the V5.03 DVD build, the assignment `tmpt->rflags=GetRFlags`
+in `Kernel/KExcept.HC` adds 48 to the record address just before
+`PUSHFD`. The arithmetic flags therefore depend on the address of
+the field. The adapter uses the same addition. The fixture checks
+eight records with interrupts alternately enabled and disabled.
 
 `Kernel/KLoad.UCPP::LoadPass2Cpp` scans the serialized patch table in the
 order of `Kernel/KLoad.HC::LoadPass2`. Its raw HolyC export uses a
@@ -4830,6 +4843,9 @@ throws, the runner moves the cursor to the bottom and propagates the
 exception to the caller. The callback can still read the caller's
 `_has_action` value. Only a normal return updates it. Collapsing a
 branch flips `DOCEF_CHECKED_COLLAPSED` and leaves the refresh flag alone.
+The two handler addresses in `Fs->last_except` belong to `DocEntryRun`.
+`DocEntryTry` in `DocRecalc.asm` keeps its HolyC frame while the native
+code runs the action. The handler calls `DocBottom` on that frame.
 
 In Terry A. Davis's `Adam/DolDoc/DocRecalc.HC`, a live tag callback
 receives the locked document, the entry and the memory task from the
@@ -7287,8 +7303,8 @@ before evaluating a return from the try body.
 
 The backend emits RIP-relative label addresses and uses the existing
 external symbol machinery for the runtime calls in `.BIN.Z`. The
-bootstrap's `SysTryHC` aligns its internal C++ call and saves the
-unpadded guest stack for resumption. `Demo/Exceptions.HC` warns against
+`SysTryHC` entry saves the unpadded guest stack for resumption before
+aligning the call that links the record. `Demo/Exceptions.HC` warns against
 returning from a catch body. The UnholyOS storage probes rely on this
 extension. `PrsTryBlk` marks the function's leave label while parsing
 the handler. A return there sets a private flag on `IC_LEAVE`.

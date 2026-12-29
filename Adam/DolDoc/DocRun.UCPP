@@ -2,6 +2,7 @@
 
 extern "C" void DocEntryRunHC(),PopUpPickLstHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+extern "C" int64_t DocEntryTry(const uintptr_t *rbp,void *context,int64_t (*run)(void *));
 
 extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
                                 int64_t *has_action,CExeFrame frame)
@@ -30,7 +31,7 @@ extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
   }
   // DocRun.HC updates the caller's action flag only after the last
   // callback returns. On a throw, leave it alone and move to the bottom.
-  auto result=FileGuardCall(doc,[](void *p) { DocBottomCpp(static_cast<CDoc *>(p)); },[&]() {
+  auto run=[&]() {
     int64_t result=DOCM_CANCEL;
     if (ch!=' ' && ch!='\n') return result;
     const bool left = ch == ' ';
@@ -83,6 +84,9 @@ extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
       }
     }
     return result;
+  };
+  const auto result=DocEntryTry(frame.rbp,&run,[](void *context) {
+    return (*static_cast<decltype(run) *>(context))();
   });
   doc->cmd_U8 = ' ';
   if (has_action)

@@ -18,7 +18,7 @@ HOLYC_CPP WinKeyNavMenuHC,WinKeyNavMenu,0,1
 %undef HC_SHARED_RETURNS
 
 GLOBAL WinMgrTaskEntry
-EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,WinMgrCatchCpp,SysTryHC,SysUntryCpp
+EXTERN WinMgrTaskInitCpp,WinMgrLoopCpp,WinMgrCatchCpp,SysTryHC,SysUntryHC
 
 WinMgrTaskEntry:
 	PUSH	RBP
@@ -42,7 +42,7 @@ WinMgrTaskEntry:
 	RET
 .untry:
 	CLD
-	CALL	SysUntryCpp
+	CALL	SysUntryHC
 	JMP	.try
 %else
 GLOBAL WinCursorPosSetHC

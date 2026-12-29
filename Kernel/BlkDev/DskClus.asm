@@ -3,7 +3,7 @@ HC_KERNEL_FRAMES EXTERN
 
 GLOBAL ClusNumNextHC,ClusBlkReadHC,ClusBlkWriteHC
 EXTERN ClusNumNext,ClusBlkReadCpp,ClusBlkWriteCpp
-EXTERN DrvChkHC,DrvLockHC,DrvUnlockHC,SysTryHC,SysUntryCpp,RaiseHolyC
+EXTERN DrvChkHC,DrvLockHC,DrvUnlockHC,SysTryHC,SysUntryHC,RaiseHolyC
 
 SECTION .text
 BITS 64
@@ -65,7 +65,7 @@ BITS 64
 .accepted:
 	XOR	R13D,R13D
 .cleanup:
-	CALL	SysUntryCpp
+	CALL	SysUntryHC
 	MOV	RAX,R13
 	ADD	RSP,16
 	POP	R13

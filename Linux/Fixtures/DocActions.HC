@@ -12,6 +12,15 @@ I64 DocActionCB(CDoc *d,CDocEntry *e)
     entry_act_pos=d->cur_col;
   if (f && f->str && !StrCmp(f->str,"DocEntryRun") && off>0)
     entry_act_parent=1;
+  CExcept *handler=Fs->last_except;
+  if (handler->rbp!=*bp)
+    entry_act_parent=0;
+  f=FunSegFind(handler->hndlr_catch,&off);
+  if (!f || !f->str || StrCmp(f->str,"DocEntryRun") || off<=0)
+    entry_act_parent=0;
+  f=FunSegFind(handler->hndlr_untry,&off);
+  if (!f || !f->str || StrCmp(f->str,"DocEntryRun") || off<=0)
+    entry_act_parent=0;
   if (entry_act_mode>=7) throw('DocAct',TRUE);
   return entry_act_mode+20;
 }
