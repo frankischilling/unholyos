@@ -8,6 +8,19 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
     test.upload("Linux/Fixtures/HomeDefaultToolsProbe.HC", true);
   else
     test.cmd(R"(ExeFile2("::/HomeDefaultToolsProbe.HC");0;)");
+  // HomeWrappers installs F, R, FD and RD after Adam starts. The stock
+  // DVD also needs Terry A. Davis's optional bitmap utility.
+  if (test.reference) {
+    test.upload("Linux/Fixtures/DocLinkSources/Adam/Opt/Utils/FileBMP.HC",true);
+    test.upload("Linux/Fixtures/FlagCallers.HC",true);
+  } else
+    test.cmd(R"(ExeFile2("::/FlagCallers.HC");0;)");
+  constexpr auto flags="Flag callers 3FFFFFFFFFFFFF 3FFFFFFFFFFFFF 3FFFFFFFFFFFFF 7FFFFFFF DONE";
+  constexpr auto drives="Drive callers FFFFFF FFFFFF FFFFFF DONE";
+  constexpr auto names="Flag names FFFF DONE";
+  test.wait_text(flags);
+  test.wait_text(drives);
+  test.wait_text(names);
   test.cmd("I64 HomeHi(){return 42;}");
   test.cmd("U8 hi_buf[4];");
   test.cmd(R"(U8 *hi_end=HiMemCpy(hi_buf,"abc",4);)");
@@ -25,6 +38,7 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
       {"HomeDocProbe;", "Home doc 7F", 1500},
       {"HomeMemoryProbe;", "Home memory report 1", 180}};
   std::ofstream trace(test.dir / "home-default-tools.txt");
+  trace<<flags<<'\n'<<drives<<'\n'<<names<<'\n';
   for (const auto &probe : probes) {
     test.cmd(probe.cmd);
     test.wait(

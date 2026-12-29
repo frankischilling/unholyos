@@ -200,11 +200,11 @@ VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddress
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls FatDriveCalls WholeFileFull RawSectorState FatPrivate RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers
 VMWARE_DOC_PROBES += FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDTransferErrors ATAPoll
-VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles DocTreeErrors DirectoryCallers DiskCallers
+VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DiskCallers
 VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
-VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
-VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC
+VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
+VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/DocLinkSources/HomeWrappers.HC
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_PAINTINGS := $(addprefix Home/Supplemental/Sup1Blog/,Paintings1.HC Paintings2.HC)
 

@@ -95,6 +95,16 @@ extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
   int64_t sub = 0, result = -1;
   if (!list)
     return result;
+  // ST_FILE_UTIL_FLAGS starts with single letters. Only an exact match
+  // is possible here. Let the full search handle aliases and longer names.
+  if (!(flags & LMF_IGNORE_CASE) && *list && *needle && !needle[1]) {
+    while (*list && *list != '@' && !list[1]) {
+      if (*list == *needle)
+        return sub;
+      list += 2;
+      sub++;
+    }
+  }
   while (*list) {
     if (*list == '@') {
       sub--;

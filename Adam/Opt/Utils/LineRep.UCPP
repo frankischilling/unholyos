@@ -1,6 +1,6 @@
 #include "MakeUtils.UHPP"
 
-extern "C" void LineRep1HC();
+extern "C" void LineRep1HC(),SizeRep1HC();
 
 static uint64_t LineRep1(CDirEntry *tmpde,CUtilityFile &io)
 {
@@ -47,11 +47,11 @@ extern "C" void LineRep2Cpp(CDoc *doc, const CDirEntry *tmpde)
 }
 
 extern "C" uint64_t LineRepCpp(const char *files_find_mask,
-                               const char *fu_flags)
+                               const char *fu_flags,CExeFrame frame)
 {
-  uint64_t flags = FileUtilityFlags("+r+S", fu_flags);
+  uint64_t flags = FileUtilityFlags("+r+S",fu_flags,frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1=FilesFindGuestCpp(files_find_mask,flags,caller);
+  auto *tmpde1=FileUtilityList(frame,files_find_mask,flags);
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
   CUtilityFile io(caller,LineRep1HC);
@@ -71,12 +71,12 @@ extern "C" uint64_t LineRepCpp(const char *files_find_mask,
   return res;
 }
 
-extern "C" uint64_t SizeRep1Cpp(CDirEntry *tmpde, const uint64_t *_fuf_flags)
+extern "C" uint64_t SizeRep1Cpp(CDirEntry *tmpde,const uint64_t *_fuf_flags,CExeFrame frame)
 {
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
-    uint64_t i = tmpde->attr & RS_ATTR_DIR ? SizeRep1Cpp(tmpde->sub, _fuf_flags)
-                                           : FileEntrySize(*tmpde, _fuf_flags);
+    uint64_t i=tmpde->attr&RS_ATTR_DIR ? frame.Invoke(tmpde->sub,SizeRep1HC,_fuf_flags)
+                                       : FileEntrySize(*tmpde,_fuf_flags,frame);
     tmpde->user_data = i;
     res += i;
   }
@@ -101,16 +101,15 @@ extern "C" void SizeRep2Cpp(CDoc *doc, const CDirEntry *tmpde)
 }
 
 extern "C" uint64_t SizeRepCpp(const char *files_find_mask,
-                               const char *fu_flags)
+                               const char *fu_flags,CExeFrame frame)
 {
-  uint64_t flags = FileUtilityFlags("+r", fu_flags);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1=FilesFindGuestCpp(files_find_mask,flags&FUG_FILES_FIND,caller);
+  uint64_t flags = FileUtilityFlags("+r",fu_flags,frame);
+  auto *tmpde1=FileUtilityList(frame,files_find_mask,flags&FUG_FILES_FIND);
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
   if (doc && tmpde1) {
     flags &= FUF_EXPAND;
-    res = SizeRep1Cpp(tmpde1, &flags);
+    res=frame.Invoke(tmpde1,SizeRep1HC,&flags);
     uint64_t args[]{res, reinterpret_cast<uintptr_t>(files_find_mask)};
     DocPrintCpp(doc, "%10,d $TR+C,\"%s\"$\n$ID,2$", 2, args);
     SizeRep2Cpp(doc, tmpde1);

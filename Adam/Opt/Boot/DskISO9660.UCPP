@@ -510,24 +510,24 @@ static uint32_t DVDWriteISO(CDirEntry &root,CISO1Layout &layout,uint64_t start)
 } // namespace
 
 extern "C" int64_t ISO9660ISOCpp(const char *filename,const char *src_files_find_mask,
-                                 const char *fu_flags,const char *stage2_filename)
+                                 const char *fu_flags,const char *stage2_filename,CExeFrame frame)
 {
   if (!src_files_find_mask)
     return 0;
-  const auto flags=FileUtilityFlags("+r",fu_flags);
+  const auto flags=FileUtilityFlags("+r",fu_flags,frame);
 
   auto &task=*CurrentTask();
   auto *name=ExtDftCpp(filename?filename:blkdev.dft_iso_filename,"ISO");
   auto *path=name?FileNameAbs(name,task):nullptr;
   Free(name);
   auto *stage2=stage2_filename?FileNameAbs(stage2_filename,task):nullptr;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   CDirEntry root{};
-  if (!FileUtilityFind(src_files_find_mask,flags,root.sub,caller)) {
-    Free(stage2);
-    Free(path);
-    RethrowHolyC();
-  }
+  void *paths[]{stage2,path};
+  root.sub=FileUtilityFind(src_files_find_mask,flags,frame,paths,[](void *p) {
+    auto **names=static_cast<void **>(p);
+    Free(names[0]);
+    Free(names[1]);
+  });
   if ((flags&FUF_SINGLE) && root.sub) {
     root.sub->next=root.sub->parent=root.sub->sub=nullptr;
     root.sub->user_data=0;

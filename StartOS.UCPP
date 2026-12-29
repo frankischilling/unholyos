@@ -49,6 +49,8 @@ CExeResult StartOSFile()
 #include "Adam/God/GodBible.UHPP"
 #include "Adam/God/GodSong.UHPP"
 #include "HomeSys.UHPP"
+
+extern "C" void GodInitHC();
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "Linux/BootProbe.hpp"
 #endif
@@ -83,7 +85,7 @@ static bool AdamServices()
     SerialPutS("UnholyOS: Could not register Bible definitions\r\n");
     return false;
   }
-  GodInitCpp(GOD_WORD_FILE_MASK, nullptr);
+  CallHolyC2(reinterpret_cast<uintptr_t>(GodInitHC),reinterpret_cast<uintptr_t>(GOD_WORD_FILE_MASK),0);
   if (!GodSongInit()) {
     SerialPutS("UnholyOS: Could not register song rhythm list\r\n");
     return false;

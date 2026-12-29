@@ -385,29 +385,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("DocReadHC"),"HOLYC_COMMAND DocReadHC,DocReadFrameCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
           "Lost Doc2PlainText allocation and sizing logic");
-  for (const auto &name:assembly_links.bodies) {
-    const auto target=destination(name);
-    Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
-    check(target,name+"(");
-  }
-  for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
-                               "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
-                               "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
-                               "FileWrite","FilesFind","IsDir"}) {
-    const auto callee=name+(name=="FilesFind"?"AdapterCpp":"GuestCpp");
-    const auto guest=destination(callee),native=destination(name+"Cpp");
-    Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);
-    check(guest,callee+"(");
-    check(native,name+"Cpp(");
-    if (name=="BlkRead" || name=="BlkWrite")
-      check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
-    else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose")
-      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
-    else
-      check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
-    if (name=="FilesFind")
-      check(destination("FilesFindGuestCpp"),"FilesFindGuestCpp(");
-  }
+  assembly_links.CheckCallers(destination,check);
   for (const std::string name:{"DrvChk","BlkDevChk","Let2BlkDev","DrvIsWritable"}) {
     check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");
     Require(destination(name)==destination(name+"Cpp"),"Wrong drive entry for "+name);
@@ -898,7 +876,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "HDR_NUM\tAdam/AHash.UCPP,323",
+                           "HDR_NUM\tAdam/AHash.UCPP,321",
                            "CTryStk\tKernel/KExcept.asm,44",
                            "TestExcept\tKernel/KExcept.asm,16",
                            "TakeExcept\tKernel/KExcept.asm,21",
@@ -1472,7 +1450,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DelTree\tAdam/ABlkDev/ADskA.UCPP",
                            "TouchFile\tAdam/ABlkDev/ADskA.UCPP",
                            "Touch\tAdam/ABlkDev/ADskA.UCPP",
-                           "FileUtilityFind\tAdam/ABlkDev/ADskB.UCPP",
+                           "FileUtilityFind\tAdam/ABlkDev/ADskA.UCPP",
                            "EdLinkCvtPaths\tAdam/DolDoc/DocLink.UCPP",
                            "EdLinkCvtChecked\tAdam/DolDoc/DocLink.UCPP",
                            "DocLinkFileChecked\tAdam/DolDoc/DocLink.UCPP",

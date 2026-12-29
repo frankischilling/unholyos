@@ -320,7 +320,7 @@ EXTERN DrvTextAttrGetCpp
 EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindCpp,FilesFindMatchCpp
+EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindGuestCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN Clus2BlkCpp
 EXTERN ClusReadCpp
@@ -805,11 +805,11 @@ DRV_LOOKUP Let2BlkDevHC,Let2BlkDevCpp
 	CALL	BlkDevChkHC
 	JMP	HC_RETURN_2
 HOLYC_CPP CdHC,CdGuestCpp,2
-HOLYC_CPP IsDirHC,IsDirGuestCpp,1
+HOLYC_COMMAND IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
 HOLYC_CPP PutDirLinkHC,PutDirLinkCpp,2
-HOLYC_CPP FilesFindHC,FilesFindAdapterCpp,2
-HOLYC_CPP FileFindHC,FileFindCpp,3
+HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
+HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
@@ -859,7 +859,7 @@ HOLYC_CPP DirNewHC,DirNewCpp,4
 HOLYC_CPP DirEntryDel2HC,DirEntryDel2Cpp,1
 HOLYC_CPP DirTreeDelHC,DirTreeDelCpp,1
 HOLYC_CPP DirTreeDel2HC,DirTreeDel2Cpp,1
-HOLYC_CPP DirContextNewHC,DirContextNewGuestCpp,4
+HOLYC_COMMAND DirContextNewHC,DirContextNewGuestCpp,4
 HOLYC_CPP DirContextDelHC,DirContextDelCpp,2
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
 HOLYC_CPP Str2DateHC,Str2DateCpp,1
@@ -1338,7 +1338,7 @@ HOLYC_CPP RegInitHC,RegInitCpp,0
 HOLYC_CPP GodBitsInsHC,GodBitsInsCpp,2
 HOLYC_CPP GodHexInsHC,GodHexInsCpp,1
 HOLYC_CPP GodBitsHC,GodBitsCpp,2
-HOLYC_CPP GodInitHC,GodInitCpp,2
+HOLYC_COMMAND GodInitHC,GodInitCpp,2
 HOLYC_CPP GodWordStrHC,GodWordStrCpp,1
 HOLYC_CPP GodWordHC,GodWordCpp,1
 HOLYC_CPP GodSongStrHC,GodSongStrCpp,0
@@ -1359,9 +1359,9 @@ HOLYC_CPP HashEntriesCompare2HC,HashEntriesCompare2,2
 HOLYC_CPP HelpIndexCntHC,HelpIndexCnt,2
 HOLYC_CPP HelpIndexStrHC,HelpIndexStr,2
 HOLYC_CPP HashEntriesCompare3HC,HashEntriesCompare3,2
-HOLYC_CPP WhoHC,WhoCpp,4
+HOLYC_COMMAND WhoHC,WhoCpp,4
 HOLYC_CPP HashDepthRepHC,HashDepthRepCpp,1
-HOLYC_CPP DocHelpIdxHC,DocHelpIdxCpp,2
+HOLYC_COMMAND DocHelpIdxHC,DocHelpIdxCpp,2
 HOLYC_CPP PopUpHelpIndexHC,PopUpHelpIndexCpp,2
 HOLYC_CPP MapFileLoadHC,MapFileLoadCpp,1
 HOLYC_CPP TimeStampCBHC,TimeStampCBCpp,3

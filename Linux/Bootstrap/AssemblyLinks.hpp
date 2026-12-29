@@ -126,4 +126,32 @@ struct CAssemblyLinks
                          "Missing assembly offsets or kernel defaults");
     sites.merge(offsets);
   }
+
+  void CheckCallers(const auto &destination,const auto &check) const
+  {
+    for (const auto &name:bodies) {
+      const auto target=destination(name);
+      RedSeaMedia::Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
+      check(target,name+"(");
+    }
+    for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
+                                 "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
+                                 "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
+                                 "FileWrite","FileFind","FilesFind","IsDir"}) {
+      const auto callee=name+(name=="FilesFind"?"AdapterCpp":"GuestCpp");
+      const auto guest=destination(callee),native=destination(name+"Cpp");
+      RedSeaMedia::Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);
+      check(guest,callee+"(");
+      check(native,name+"Cpp(");
+      if (name=="BlkRead" || name=="BlkWrite")
+        check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
+      else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FileFind" ||
+               name=="FilesFind" || name=="DirContextNew" || name=="IsDir")
+        check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
+      else
+        check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
+      if (name=="FilesFind")
+        check(destination("FilesFindGuestCpp"),"FilesFindGuestCpp(");
+    }
+  }
 };

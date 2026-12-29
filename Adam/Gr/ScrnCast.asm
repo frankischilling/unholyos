@@ -7,7 +7,7 @@ GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
 GLOBAL ScrnCastCDateDelta:function (ScrnCastCDateDelta.end-ScrnCastCDateDelta)
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 
-HOLYC_CPP GR2MVHC,GR2MVCpp,3
+HOLYC_COMMAND GR2MVHC,GR2MVCpp,3
 HOLYC_CPP SndShiftHC,SndShiftCpp,2
 HOLYC_CPP AUWriteHC,AUWriteCpp,4
 

@@ -139,18 +139,16 @@ extern "C" int64_t DocWordsFileCpp(CDoc *doc_out,const char *filename,
 }
 
 extern "C" int64_t WordsCpp(const char *files_find_mask,
-                            const uint32_t *char_bmp, const char *fu_flags)
+                            const uint32_t *char_bmp, const char *fu_flags,CExeFrame frame)
 {
   auto *doc_out = DocNewCpp(nullptr, nullptr);
   if (!doc_out)
     return 0;
-  const auto fuf_flags = FileUtilityFlags("+r+f+F+T", fu_flags);
+  const auto fuf_flags = FileUtilityFlags("+r+f+F+T",fu_flags,frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  CDirEntry *tmpde1;
-  if (!FileUtilityFind(files_find_mask,fuf_flags,tmpde1,caller)) {
-    DocDelCpp(doc_out);
-    RethrowHolyC();
-  }
+  auto *tmpde1=FileUtilityFind(files_find_mask,fuf_flags,frame,doc_out,[](void *p) {
+    DocDelCpp(static_cast<CDoc *>(p));
+  });
   int64_t res = 0;
   if (!char_bmp)
     char_bmp = char_bmp_alpha;
@@ -193,11 +191,11 @@ extern "C" int64_t LongLinesFileCpp(const char *filename,int64_t cols)
 }
 
 extern "C" int64_t LongLinesCpp(const char *files_find_mask, int64_t cols,
-                                const char *fu_flags)
+                                const char *fu_flags,CExeFrame frame)
 {
-  const auto fuf_flags = FileUtilityFlags("+r+f+F+S", fu_flags);
+  const auto fuf_flags = FileUtilityFlags("+r+f+F+S",fu_flags,frame);
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1 = FilesFindGuestCpp(files_find_mask,fuf_flags,caller);
+  auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
   int64_t res = 0;
   CUtilityFile io(caller,LongLinesFileHC);
   for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
@@ -245,11 +243,12 @@ extern "C" void SUFileCpp(const char *filename,int64_t suf_flags,
   io.Finish();
 }
 
-static void SU(const char *files_find_mask,int64_t suf_flags,const char *fu_flags,
-               uint64_t indent_scale_factor,const CDiagnosticCaller &caller)
+extern "C" void SUCpp(const char *files_find_mask,int64_t suf_flags,
+                      const char *fu_flags,uint64_t indent_scale_factor,CExeFrame frame)
 {
-  const auto fuf_flags = FileUtilityFlags("+f+F+T", fu_flags);
-  auto *tmpde1 = FilesFindGuestCpp(files_find_mask,fuf_flags,caller);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  const auto fuf_flags = FileUtilityFlags("+f+F+T",fu_flags,frame);
+  auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
   CUtilityFile io(caller,SUFileHC);
   for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
     SUFile(tmpde->full_name,suf_flags,indent_scale_factor,io);
@@ -257,15 +256,7 @@ static void SU(const char *files_find_mask,int64_t suf_flags,const char *fu_flag
   io.Finish();
 }
 
-extern "C" void SUCpp(const char *files_find_mask,int64_t suf_flags,
-                      const char *fu_flags,uint64_t indent_scale_factor)
+extern "C" void S2TCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  SU(files_find_mask,suf_flags,fu_flags,indent_scale_factor,
-     CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-extern "C" void S2TCpp(const char *files_find_mask,const char *fu_flags)
-{
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  SU(files_find_mask,SUF_S2T|SUF_REM_TRAILING,fu_flags,0,{SUHC,&caller});
+  frame.Invoke(files_find_mask,SUHC,SUF_S2T|SUF_REM_TRAILING,fu_flags,0);
 }

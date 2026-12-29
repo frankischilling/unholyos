@@ -7,6 +7,44 @@ extern "C" void DelTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags);
 
+extern "C" void DefineHC(),ScanFlagsHC(),ThrowHC(),Let2DrvHC(),StrNewHC(),IsDirHC();
+
+extern "C" uint64_t FileUtilityFlags(const char *dft,const char *fu_flags,CExeFrame frame,
+                                     uint64_t allowed)
+{
+  uint64_t flags=0;
+  if (dft)
+    frame.Invoke(&flags,ScanFlagsHC,frame.Invoke("ST_FILE_UTIL_FLAGS",DefineHC),dft);
+  frame.Invoke(&flags,ScanFlagsHC,frame.Invoke("ST_FILE_UTIL_FLAGS",DefineHC),fu_flags);
+  if (flags&~allowed)
+    frame.Invoke(reinterpret_cast<void *>(0x465546),ThrowHC,0); // FUF
+  return flags;
+}
+
+struct CFileUtilitySearch
+{
+  const char *mask;
+  uint64_t flags;
+  CExeFrame frame;
+  const CDiagnosticCaller *caller;
+};
+
+extern "C" CDirEntry *FileUtilityGuard(void *owner,CFileCleanup release,
+                                        const CFileUtilitySearch &search);
+
+extern "C" CDirEntry *FileUtilitySearchCpp(const CFileUtilitySearch &search)
+{
+  if (search.caller)
+    return FilesFindGuestCpp(search.mask,search.flags,*search.caller);
+  return FileUtilityList(search.frame,search.mask,search.flags);
+}
+
+extern "C" CDirEntry *FileUtilityFind(const char *mask,uint64_t flags,CExeFrame frame,
+                                      void *owner,CFileCleanup release)
+{
+  return FileUtilityGuard(owner,release,{mask,flags,frame,nullptr});
+}
+
 uint64_t Copy(const char *src,const char *dst,const CDiagnosticCaller &caller)
 {
   auto *first=FilesFindGuestCpp(src,FUF_CLUS_ORDER,caller);
@@ -129,12 +167,11 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
     return 0;
   }
   CDirEntry *de;
-  if (guest) {
-    if (!FileUtilityFind(dirc->mask,FUF_RECURSE,de,caller)) {
-      DirContextDelChecked(dirc,false,&caller);
-      RethrowHolyC();
-    }
-  } else
+  if (guest)
+    de=FileUtilityGuard(dirc,[](void *p) {
+      DirContextDelChecked(static_cast<CDirContext *>(p),false);
+    },{dirc->mask,FUF_RECURSE,{},&caller});
+  else
     de=FilesFindCpp(dirc->mask,FUF_RECURSE);
   st1=DirCurCpp(nullptr,nullptr);
   DirContextDelChecked(dirc,true,&caller);
@@ -215,12 +252,12 @@ extern "C" int64_t DelTreeFilesCpp(CDirEntry *de)
   return DelTreeFiles(de,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
+extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags,CExeFrame frame)
 {
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto fuf_flags=FileUtilityFlags("+r",fu_flags);
-  auto is_dir=IsDirGuestCpp(mask);
-  auto *de=FilesFindOrThrow(mask,fuf_flags,{FilesFindHC,&caller});
+  auto fuf_flags=FileUtilityFlags("+r",fu_flags,frame);
+  auto is_dir=frame.Invoke(mask,IsDirHC);
+  auto *de=FileUtilityList(frame,mask,fuf_flags);
   if (!is_dir)
     return DelTreeFiles(de,{DelTreeFilesHC,&caller});
   int64_t res=DelTreeDirs(de,{DelTreeDirsHC,&caller});
@@ -230,76 +267,39 @@ extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
   return res;
 }
 
-static uint64_t TouchFile(const char *filename,const char *attr,const char *attr_list,
-                          uint64_t cdt,bool query,const CDiagnosticCaller &caller)
+extern "C" void TouchFileCpp(const char *filename,const char *attr,uint64_t cdt,CExeFrame frame)
 {
+  auto *dv=reinterpret_cast<CDrv *>(
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(*filename)),Let2DrvHC,true));
   CDirEntry de;
-  bool found=false;
-  uint64_t error=0;
-  auto *dv=Let2DrvCpp(*filename,false);
-  if (!dv)
-    return 0x767244; // Drv
-  {
-    // Hold the drive through lookup and write to preserve the current extent.
-    CDiskLock lock(*dv);
-    const CDiagnosticCaller find{FileFindHC,&caller};
-    found=FileFindChecked(filename,&de,FUF_JUST_FILES,error,&find);
-    if (error)
-      return error;
-    if (found && !query) {
-      uint64_t flags=de.attr;
-      error=ScanFlagsError(reinterpret_cast<uint8_t *>(&flags),
-                           reinterpret_cast<const uint8_t *>(attr_list),attr);
-      if (!error) {
-        constexpr uint8_t slash[]{'/',0};
-        auto *dir=de.full_name+2;
-        StrLastRemCpp(dir,slash,nullptr);
-        de.attr=uint16_t(flags);
-        de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? Now() : cdt);
-        error=DirNew(dv,*dir ? dir : "/",&de,false,{DirNewHC,&caller});
-      }
-    }
-  }
-  const uint64_t name=reinterpret_cast<uintptr_t>(filename);
-  if (!found)
-    FileNotFoundError(filename,caller);
-  else {
+  auto *dir=reinterpret_cast<char *>(frame.Invoke(filename,StrNewHC,0));
+  if (frame.Invoke(filename,FileFindHC,&de,FUF_JUST_FILES)) {
     Free(de.full_name);
-    if (query) {
+    if (attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
+                           reinterpret_cast<const uint8_t *>("+?"))) {
       char buf[STR_LEN];
-      const uint64_t args[]{name,
-          reinterpret_cast<uintptr_t>(StrPrintFlagsCpp(buf,attr_list,de.attr))};
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(filename),
+          reinterpret_cast<uintptr_t>(StrPrintFlagsCpp(buf,DefineCpp("ST_FILE_ATTRS"),de.attr))};
       PrintCpp("%-48ts %s\n",2,args);
+    } else {
+      constexpr uint8_t colon[]{':',0},slash[]{'/',0};
+      StrFirstRemCpp(dir,colon,nullptr);
+      StrLastRemCpp(dir,slash,nullptr);
+      frame.Invoke(&de.attr,ScanFlagsHC,frame.Invoke("ST_FILE_ATTRS",DefineHC),attr);
+      de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? Now() : cdt);
+      frame.Invoke(dv,DirNewHC,*dir ? dir : "/",&de,false);
     }
-  }
-  return error;
-}
-
-static bool TouchQuery(const char *attr)
-{
-  return attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
-                            reinterpret_cast<const uint8_t *>("+?"));
-}
-
-extern "C" void TouchFileCpp(const char *filename,const char *attr,uint64_t cdt)
-{
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  if (auto error=TouchFile(filename,attr,DefineCpp("ST_FILE_ATTRS"),cdt,TouchQuery(attr),caller))
-    RaiseHolyC(error);
+  } else
+    FileNotFoundError(filename,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  Free(dir);
 }
 
 extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
-                          const char *fu_flags,uint64_t cdt)
+                          const char *fu_flags,uint64_t cdt,CExeFrame frame)
 {
-  const auto fuf_flags=FileUtilityFlags("+f+F",fu_flags);
-  const auto *attr_list=DefineCpp("ST_FILE_ATTRS");
-  const bool query=TouchQuery(attr);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1=FilesFindGuestCpp(files_find_mask,fuf_flags,caller);
-  uint64_t error=0;
-  for (auto *tmpde=tmpde1;tmpde && !error;tmpde=tmpde->next)
-    error=TouchFile(tmpde->full_name,attr,attr_list,cdt,query,{TouchFileHC,&caller});
+  const auto flags=FileUtilityFlags("+f+F",fu_flags,frame);
+  auto *tmpde1=FileUtilityList(frame,files_find_mask,flags);
+  for (auto *tmpde=tmpde1;tmpde;tmpde=tmpde->next)
+    frame.Invoke(tmpde->full_name,TouchFileHC,attr,cdt);
   DirTreeDelCpp(tmpde1);
-  if (error)
-    RaiseHolyC(error);
 }

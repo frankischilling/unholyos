@@ -1,7 +1,7 @@
 #include "ADskB.UHPP"
 #include "../../Kernel/Compress.UHPP"
 
-extern "C" void MoveHC();
+extern "C" void MoveHC(),Size1HC(),Let2DrvHC(),Clus2BlkHC(),BlkReadHC();
 
 constexpr size_t CDIR_START = offsetof(CDirEntry, attr);
 constexpr size_t CDIR_SIZE = sizeof(CDirEntry) - CDIR_START;
@@ -93,48 +93,15 @@ extern "C" void FOFlattenCpp(CDirEntry *tmpde, CDirEntry **a, int64_t *i)
   }
 }
 
-uint64_t FileUtilityFlags(const char *dft, const char *fu_flags)
-{
-  uint64_t flags = 0;
-  auto *list =
-      reinterpret_cast<const uint8_t *>(DefineCpp("ST_FILE_UTIL_FLAGS"));
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&flags), list, dft);
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&flags), list, fu_flags);
-  return flags;
-}
-
-extern "C" void DefineHC();
-extern "C" void ScanFlagsHC();
-
-static uint64_t FileUtilityFlags(const char *dft,const char *fu_flags,CExeFrame frame)
-{
-  uint64_t flags=0;
-  frame.Invoke(&flags,ScanFlagsHC,frame.Invoke("ST_FILE_UTIL_FLAGS",DefineHC),dft);
-  frame.Invoke(&flags,ScanFlagsHC,frame.Invoke("ST_FILE_UTIL_FLAGS",DefineHC),fu_flags);
-  return flags;
-}
-
-extern "C" void FileUtilityFindHC();
-
-extern "C" bool FileUtilityFind(const char *mask,uint64_t flags,CDirEntry *&files,
-                               const CDiagnosticCaller &caller)
-{
-  uint64_t result;
-  if (!CallHolyC3Checked(reinterpret_cast<uintptr_t>(FileUtilityFindHC),
-                         reinterpret_cast<uintptr_t>(mask),flags,
-                         reinterpret_cast<uintptr_t>(&caller),&result))
-    return false;
-  files=reinterpret_cast<CDirEntry *>(result);
-  return true;
-}
-
-uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags)
+uint64_t FileEntrySize(const CDirEntry &de,const uint64_t *flags,CExeFrame frame)
 {
   if (de.size && (*flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
       (FileAttrCpp(de.name, 0) & RS_ATTR_COMPRESSED)) {
     uint8_t buf[BLK_SIZE];
-    auto *dv=Let2DrvCpp(*de.full_name,true);
-    if (BlkReadCpp(dv, buf, Clus2BlkCpp(dv, de.clus), 1)) {
+    auto *dv=reinterpret_cast<CDrv *>(
+        frame.Invoke(reinterpret_cast<void *>(uintptr_t(*de.full_name)),Let2DrvHC,true));
+    const auto blk=frame.Invoke(dv,Clus2BlkHC,de.clus);
+    if (frame.Invoke(dv,BlkReadHC,buf,blk,1)) {
       CArcCompress arc;
       MemCpy(&arc, buf, sizeof(arc));
       return arc.expanded_size;
@@ -144,15 +111,15 @@ uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags)
 }
 
 extern "C" uint64_t Size1Cpp(CDirEntry *tmpde, const uint64_t *_fuf_flags,
-                             uint64_t round_to)
+                             uint64_t round_to,CExeFrame frame)
 {
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
-    uint64_t size = FileEntrySize(*tmpde, _fuf_flags);
+    uint64_t size = FileEntrySize(*tmpde,_fuf_flags,frame);
     if (round_to)
       size = CeilU64Cpp(tmpde->size, round_to);
     if (tmpde->attr & RS_ATTR_DIR)
-      size += Size1Cpp(tmpde->sub, _fuf_flags, round_to);
+      size += frame.Invoke(tmpde->sub,Size1HC,_fuf_flags,round_to);
     tmpde->user_data = size;
     res += size;
   }
@@ -163,10 +130,9 @@ extern "C" uint64_t SizeCpp(const char *files_find_mask, const char *fu_flags,
                             uint64_t round_to,CExeFrame frame)
 {
   auto flags=FileUtilityFlags("+r",fu_flags,frame);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde = FilesFindGuestCpp(files_find_mask,flags & FUG_FILES_FIND,caller);
+  auto *tmpde = FileUtilityList(frame,files_find_mask,flags & FUG_FILES_FIND);
   flags &= FUF_EXPAND;
-  auto res = Size1Cpp(tmpde, &flags, round_to);
+  auto res=tmpde ? frame.Invoke(tmpde,Size1HC,&flags,round_to) : 0;
   DirTreeDelCpp(tmpde);
   return res;
 }
@@ -181,9 +147,8 @@ extern "C" uint64_t FileCntCpp(const CDirEntry *tmpde)
 
 extern "C" uint64_t FFCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F",fu_flags,frame),caller);
+      FileUtilityList(frame,files_find_mask,FileUtilityFlags("+r+f+F",fu_flags,frame));
   uint64_t cnt = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
     PutFileLinkCpp(tmpde->full_name, nullptr, 0, false);
@@ -196,15 +161,14 @@ extern "C" uint64_t FFCpp(const char *files_find_mask,const char *fu_flags,CExeF
 
 extern "C" uint64_t ZipCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags,frame),caller);
+      FileUtilityList(frame,files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags,frame));
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (!IsDotZCpp(tmpde->full_name)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(tmpde->full_name);
       if (auto *st = StrPrintJoin(nullptr, "%s.Z", 1, &arg)) {
-        res+=Move(tmpde->full_name,st,{MoveHC,&caller});
+        res+=frame.Invoke(tmpde->full_name,MoveHC,st);
         Free(st);
       }
     }
@@ -214,15 +178,14 @@ extern "C" uint64_t ZipCpp(const char *files_find_mask,const char *fu_flags,CExe
 
 extern "C" uint64_t UnzipCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *tmpde1 =
-      FilesFindGuestCpp(files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags,frame),caller);
+      FileUtilityList(frame,files_find_mask,FileUtilityFlags("+r+f+F+O",fu_flags,frame));
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (IsDotZCpp(tmpde->full_name)) {
       if (auto *st = StrNew(tmpde->full_name, CurrentTask()->data_heap)) {
         StrLastRemCpp(st, reinterpret_cast<const uint8_t *>("."), nullptr);
-        res+=Move(tmpde->full_name,st,{MoveHC,&caller});
+        res+=frame.Invoke(tmpde->full_name,MoveHC,st);
         Free(st);
       }
     }
