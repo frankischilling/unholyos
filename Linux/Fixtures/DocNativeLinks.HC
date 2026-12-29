@@ -218,26 +218,33 @@ I64 NativeKernelRows(U8 *name,U8 *base,Bool command=FALSE)
   return ok;
 }
 
-Bool NativeGodRow(U8 *name,U8 *base,Bool command=FALSE)
+Bool NativeAdamRow(U8 *name,U8 *base,Bool command=FALSE,Bool doc=FALSE,
+                   Bool suffix=TRUE)
 {
   CHashFun *f=HashFind(name,Fs->hash_table,HTT_FUN);
   U8 *link,*path,*sig,*pc;
+  U8 *dir="God",*adapter=":/Adam/God/MakeGod.asm";
   Bool ok;
   if (!f || !f->exe_addr || !f->src_link) return FALSE;
   pc=f->exe_addr;
-  path=MStrPrint(":/Adam/God/%s.HC",base);
+  if (doc) {
+    dir="DolDoc";
+    adapter=":/Adam/DolDoc/DocRecalc.asm";
+  }
+  path=MStrPrint(":/Adam/%s/%s.HC",dir,base);
   sig=MStrPrint("%s(",name);
   link=MStrPrint("MN:%s",name);
   ok=NativeLinkRow(link,path,sig);
   Free(path);Free(sig);
-  path=MStrPrint(":/Adam/God/%s.UCPP",base);
-  sig=MStrPrint("%sCpp(",name);
+  path=MStrPrint(":/Adam/%s/%s.UCPP",dir,base);
+  if (suffix) sig=MStrPrint("%sCpp(",name);
+  else sig=MStrPrint("%s(",name);
   if (!NativeLinkRow(link,path,sig,f)) ok=FALSE;
   Free(link);Free(path);Free(sig);
   link=SrcEdLink(pc+1,1);
   if (command) sig=MStrPrint("HOLYC_COMMAND %sHC,",name);
   else sig=MStrPrint("HOLYC_CPP %sHC,",name);
-  if (!link || !NativeLinkRow(link,":/Adam/God/MakeGod.asm",sig)) ok=FALSE;
+  if (!link || !NativeLinkRow(link,adapter,sig)) ok=FALSE;
   Free(link);Free(sig);
   return ok;
 }
@@ -286,11 +293,21 @@ U0 DocNativeLinks()
   if (NativeTrainingRow("TipOfDay")) bits|=4;
   "Training rows %X DONE\n",bits;
   bits=0;
-  if (NativeGodRow("GodInit","HolySpirit",TRUE)) bits|=1;
-  if (NativeGodRow("GodDoodle","GodDoodle")) bits|=2;
-  if (NativeGodRow("GodSong","GodSong")) bits|=4;
-  if (NativeGodRow("BibleVerse","GodBible")) bits|=8;
+  if (NativeAdamRow("GodInit","HolySpirit",TRUE)) bits|=1;
+  if (NativeAdamRow("GodDoodle","GodDoodle")) bits|=2;
+  if (NativeAdamRow("GodSong","GodSong")) bits|=4;
+  if (NativeAdamRow("BibleVerse","GodBible")) bits|=8;
   "God entry rows %X DONE\n",bits;
+  bits=0;
+  if (NativeAdamRow("DocHighlight","DocHighlight",,TRUE,FALSE)) bits|=1;
+  if (NativeAdamRow("DocWordWrapDel","DocRecalc",,TRUE,FALSE)) bits|=2;
+  if (NativeAdamRow("DocRecalcXY","DocRecalc",,TRUE)) bits|=4;
+  if (NativeAdamRow("DocSplitTag","DocRecalc",,TRUE)) bits|=8;
+  if (NativeAdamRow("DocWordWrapAdd","DocRecalc",,TRUE)) bits|=16;
+  if (NativeAdamRow("DocTmpAttr","DocRecalc",,TRUE)) bits|=32;
+  if (NativeAdamRow("DocRecalc","DocRecalc",TRUE,TRUE,FALSE)) bits|=64;
+  if (NativeAdamRow("DocEntryRun","DocRun",TRUE,TRUE,FALSE)) bits|=128;
+  "Layout rows %X DONE\n",bits;
 }
 
 DocNativeLinks;

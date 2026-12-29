@@ -87,7 +87,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/SerialDev/SerialBoot.asm",{"SYS_SERIAL_INIT","SYS_SERIAL_PUTS"});
     group("Kernel/KStart64.asm",{"KMain"});
     group("Kernel/KUtils.asm",{"memcpy","memset","CPUId"});
-    group("Kernel/KHashA.asm",{"HashStrCpp","HashFindCpp","HashFindPrehashedCpp",
+    group("Kernel/KHashA.asm",{"HashStrCpp","HashFindCpp",
         "HashSingleTableFindCpp","HashAddCpp","HashRemDelCpp"});
     group("Kernel/KMathA.asm",{"Pow10Bits","F64ArgBits","F64Log10Bits","F64Log2Bits"});
     group("Kernel/StrA.asm",{"StrNICmpCpp"});
@@ -122,15 +122,14 @@ static auto ExpectedAssembly(bool kernel)
         "GrArcStart","GrRegPolyStep","Mat4x4Dot","Mat4x4Product","Mat4x4Angles",
         "Mat4x4RotProduct","Mat4x4ScaleCpp","GrScaleNormal","GrScaleFixed",
         "GrPlaneNormal","GrSqrtI64","GrBezierCoords","GrBezierPoints"});
-    group("Adam/Gr/GrTextBase.asm",{"TextLenClip","TextLenStrCpp","TextLenAttrStrCpp",
-                                    "TextLenAttrCpp"});
-    group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen"});
+    group("Adam/Gr/GrTextBase.asm",{"TextLenClip"});
     group("Kernel/KExts.asm",{"ExePutS","MakeAdam","MenuParseCpp","CompilerImportMissing"});
     group("Adam/DolDoc/DocDblBuf.UCPP",{"DocPutCpp"});
     for (const char *prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
       for (int i=0;i<=12;i++)
         expected.emplace(prefix+std::to_string(i),"Kernel/KernelA.inc");
   } else {
+    group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen"});
     group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
     group("Adam/God/MakeGod.asm",{"GodCallHolyC1","GodCallHolyC2"});
@@ -266,6 +265,20 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   std::vector<uint32_t> exports,storage;
   AdapterRanges ranges;
   bool kernel=false,doc_write=false;
+  std::map<std::string_view,std::string_view> document_entries;
+  const bool kernel_map=text.find("$LK,\""s+NATIVE_KERNEL_MAP+"\",")!=text.npos;
+  if (kernel_map) {
+    document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    for (auto name:{"__unholyos_sysv.TextLenStrCpp","__unholyos_sysv.TextLenAttrStrCpp",
+                    "__unholyos_sysv.TextLenAttrCpp"})
+      document_entries.emplace(name,"Adam/Gr/GrTextBase.asm");
+  } else {
+    for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
+                    "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
+      document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");
+    document_entries.emplace("__unholyos_sysv.DocRecalc","Adam/DolDoc/DocRecalc.UCPP");
+    document_entries.emplace("__unholyos_sysv.DocEntryRunCpp","Adam/DolDoc/DocRun.UCPP");
+  }
   for (;pos<bytes.size();) {
     const auto number=ReadLE(bytes,pos,4);
     const auto size=ReadLE(bytes,pos+8,4);
@@ -299,6 +312,19 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     Check(rows && rows->size==size-classic,"Invalid native rows");
     const auto *footer=NativeSourceFooter(*rows);
     CheckRows(sources,*rows,limit-start,rows->size-(footer?footer->size:0),link);
+    const auto name=link.substr(5,link.find('"',5)-5);
+    if (auto it=document_entries.find(name);it!=document_entries.end()) {
+      auto path_at=[&](uint32_t offset) -> std::string_view {
+        const auto *row=NativeSourceRowAt(*rows,offset);
+        return row?reinterpret_cast<const char *>(rows)+row->file:"";
+      };
+      // Clang can leave a gap after the last C++ line. Assembly has
+      // explicit bounds for the final instruction as well as the entry.
+      Check(path_at(0)==it->second &&
+            (!it->second.ends_with(".asm") || path_at(limit-start-1)==it->second),
+            "Wrong document source range for "+std::string(name));
+      document_entries.erase(it);
+    }
     if (rows->count==1) {
       const auto *row=NativeSourceRowAt(*rows,0);
       ranges.emplace(start,limit,row->line,reinterpret_cast<const char *>(rows)+row->file);
@@ -313,6 +339,8 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     pos+=size;
   }
   Check(!storage.empty() && kernel==doc_write,"Incomplete boot map");
+  if (!document_entries.empty())
+    throw std::runtime_error("Missing document entry "+std::string(document_entries.begin()->first));
   std::set<std::string> labels;
   const auto *base=reinterpret_cast<const char *>(symbols.data());
   MapLabels(text,[&](std::string_view tag,std::string_view location) {
@@ -327,6 +355,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
                  labels.contains("C32_ADD") && labels.contains("SYS_KERNEL_END") &&
                  !labels.contains("NORMAL_KEY_SCAN_DECODE_TABLE")
                : labels.contains("cmp_templates") && labels.contains("CMP_TEMPLATES") &&
+                 labels.contains("highlight_hash_type_colors") &&
                  labels.contains("__unholyos_compiler.CInitStatus"),
         "Missing or misplaced data links");
   std::cout<<path<<" verified "<<labels.size()<<" plain source links\n";

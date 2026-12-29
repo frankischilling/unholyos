@@ -320,6 +320,8 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
+    "highlight_hash_type_colors", "DocHighlight", "DocWordWrapDel", "DocRecalcXY", "DocSplitTag",
+    "DocWordWrapAdd", "DocTmpAttr", "DocRecalc", "DocEntryRun",
     "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
     "DocGoToLine", "DocFind", "DocAnchorFind", "EdFindNext", "EdSelAll",
     "EdFindPaired", "EdGoToFun", "EdSelFun", "EdReplace",
@@ -771,7 +773,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "Clus2Blk", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "FlushMsgs", "DocGetKey", "DocScanLine",
-      "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
+      "Busy", "DocBottom", "DocLock", "DocUnlock", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
       "HostChgDsk", "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
       "_CALL", "_MEMCMP"};
@@ -849,8 +851,13 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view doc_output_imports[]{
       "RawCpp", "PutCharsCpp", "FlushMsgsCpp",
       "DocUndoRestore", "DocUndoDel", "EdUndoFilter", "DocFormCpp",
-      "DocSplitTagCpp", "EdCursorLeft", "StrPrintBuf",
-      "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "DocPutLine", "CallHolyC3", "Yield"};
+      "DocCanLock", "DocDelToEntry", "DocDelToNum", "DocBorderLstDraw", "DocFormBwd",
+      "DocDataList", "DocDataScan", "HashFindPrehashedCpp", "In", "InStrChecked",
+      "MAllocIdentCpp", "MusicSettingsRstCpp", "DCDepthBufAllocCpp", "DCRstCpp",
+      "Mat4x4RotXCpp", "Mat4x4RotYCpp", "Mat4x4RotZCpp", "SpriteSize", "SpriteTypeMask",
+      "Sprite3", "TextBorderCpp", "TextCharCpp", "TextLenAttrCpp", "TextLenAttrStrCpp",
+      "TextLenStrCpp", "EdCursorLeft", "StrPrintBuf",
+      "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "DocPutLine", "CallHolyC2", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{
       "RedSeaISODescriptors", "FDel", "RedSeaISO9660Write", "ISO1NameMode", "MountedDrive", "CopyTree",
       "Date2Struct", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
@@ -879,7 +886,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view report_imports[]{
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
-  Check(native_imports == 149 + std::size(span_imports) + std::size(mount_imports) +
+  Check(native_imports == 148 + std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
@@ -988,7 +995,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
             import_names.contains("__unholyos_sysv.DocInsEntry") &&
             import_names.contains("__unholyos_sysv.DocBinDel") &&
-            !import_names.contains("__unholyos_sysv.TextCharCpp") &&
+            !import_names.contains("__unholyos_sysv.DocSplitTagCpp") &&
+            !import_names.contains("__unholyos_sysv.DocRecalc") &&
             import_names.contains("__unholyos_sysv.DocUpdateTaskDocs") &&
             import_names.contains("__unholyos_sysv.DrawCtrlsCpp") &&
             import_names.contains("__unholyos_sysv.WinCursorPosSetCpp") &&
@@ -1071,12 +1079,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "EdInsCheckBox", "EdInsLst", "EdInsHexEd",
                                          "EdInsBin", "EdInsTree", "EdInsWidgetWiz",
                                          "PopUpSpriteType", "EdSpriteLink",
-                                         "__unholyos_sysv.DocRecalcHexCpp",
-                                         "__unholyos_sysv.DocHexXYCpp",
+                                         "__unholyos_sysv.DocRecalc",
+                                         "__unholyos_sysv.DocEntryRunCpp",
                                          "__unholyos_sysv.EdHexInsCpp",
                                          "__unholyos_sysv.DocDump",
                                          "__unholyos_sysv.DocPrintPartialData",
-                                         "__unholyos_sysv.DocSourceHighlight",
                                          "__unholyos_sysv.DocLinkPathsChecked",
                                          "__unholyos_sysv.DocLinkSymbol",
                                          "DocPrintPartial", "DocPrintAtomic",

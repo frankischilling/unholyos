@@ -4827,13 +4827,25 @@ document unlocked. The runner reads the macro flags and text after the
 entry callback returns. The same probe replaces a left macro and adds a
 right macro from the corresponding callbacks. When a synchronous macro
 throws, the runner moves the cursor to the bottom and propagates the
-exception to the caller. Live tags in
-`DocRecalc.UCPP` receive the locked document, entry, and owning memory task.
-A tag callback that throws falls back to an empty tag during that refresh.
-`DocRecalcLib.UCPP` supplies
-`DocBottom` and the hold-aware
-`DocClear` pass. Complex wrapping, data widgets, and the full
-editor remain pending.
+exception to the caller. The callback can still read the caller's
+`_has_action` value. Only a normal return updates it. Collapsing a
+branch flips `DOCEF_CHECKED_COLLAPSED` and leaves the refresh flag alone.
+
+In Terry A. Davis's `Adam/DolDoc/DocRecalc.HC`, a live tag callback
+receives the locked document, the entry and the memory task from the
+start of the pass. The old tag has been freed. The entry still holds
+its address until the callback returns. An exception leaves the
+document locked and reaches the caller. [DocActions.HC](../Linux/Fixtures/DocActions.HC)
+checks the caller frames, action results, cursor and locks on both
+the normal and exception paths.
+
+`Adam/DolDoc/MakeDoc.HC` loads the editor after the kernel. The native
+build puts layout, highlighting and entry actions in `Compiler.BIN`
+alongside the hex editor. This leaves space below the relocated DVD
+loader. The kernel calls the module through `KExts.asm`. Direct HolyC
+calls and native callers enter the same `DocRecalc` and `DocEntryRun`
+frames. `DocRecalcLib.UCPP` supplies `DocBottom` and the hold-aware
+`DocClear` pass.
 
 `Adam/DolDoc/DocTerm.UCPP` creates the put, display, and border documents
 from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
@@ -5048,11 +5060,11 @@ attribute. `make test-doc-recalc-entries` checks these fields and the
 wrap helpers through the HolyC calling convention. Complex tag editing
 and the full range of wrapping and highlighting still need comparisons.
 
-The kernel layout loop and the compiler module's hex editor both use
+The layout loop and hex editor both use
 `DocCharDist` from `Adam/DolDoc/DocRecalcLib.UHPP`. The products wrap at
 64 bits and the cursor search compares the result as a signed integer,
-as in Terry A. Davis's `DocRecalcLib.HC`. The two modules can inline
-the calculation. HolyC calls it through `DocCharDistHC` in `DocRecalc.asm`.
+as in Terry A. Davis's `DocRecalcLib.HC`. Both can inline the calculation.
+HolyC calls it through `DocCharDistHC` in `Kernel/KUtils.asm`.
 
 `DocDelToNum` counts every entry it visits, including held and filtered
 entries. Its native return value tells the layout loop whether it deleted
@@ -7206,7 +7218,7 @@ selection traversal in forms. Enter on an editable data field runs
 `EdCharIns`, which inserts a newline in insert mode and moves past the
 current displayed row in overstrike mode.
 
-`Adam/DolDoc/DocRun.UCPP::DocEntryRunCpp` uses the list action from
+`Adam/DolDoc/DocRun.UCPP::DocEntryRun` uses the list action from
 `DocRun.HC` for both forms and standalone list widgets. It looks up the
 define list in the document window task's table and calls the bound HolyC
 entry for `DocPopUpGet.UCPP::PopUpPickLstCpp`. Selecting an alias writes its

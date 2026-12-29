@@ -25,10 +25,10 @@ CDocImports doc_imports;
 bool DocImportsBind(CHashTable *table)
 {
   constexpr const char *names[]{
-      "DocUnlock","DocBottom","DocGetStr2","PopUpPickLst",
+      "DocUnlock","DocBottom","DocGetStr2","DocEntryRun",
       "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPathsChecked",
       "__unholyos_sysv.DocLinkSymbol","DocHelpIdx",
-      "Lex","PrsDocFlags","DocPrintPartial","__unholyos_sysv.DocSourceHighlight",
+      "Lex","PrsDocFlags","DocPrintPartial",
       "MountFile","DocGoToLine","DocFind","DocAnchorFind","EdFindNext",
       "EdFindPaired","EdFindReplace","EdGoToLine",
       "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord"};
@@ -44,9 +44,8 @@ bool DocImportsBind(CHashTable *table)
                reinterpret_cast<decltype(doc_imports.DocLinkPaths)>(entries[5]),
                reinterpret_cast<decltype(doc_imports.DocLinkSymbol)>(entries[6]),
                entries[7],entries[8],entries[9],entries[10],
-               reinterpret_cast<decltype(doc_imports.DocSourceHighlight)>(entries[11]),
-               entries[12],entries[13],entries[14],entries[15],entries[16],
-               entries[17],entries[18],entries[19],
-               entries[20],entries[21],entries[22],entries[23],entries[24]};
+               entries[11],entries[12],entries[13],entries[14],entries[15],
+               entries[16],entries[17],entries[18],
+               entries[19],entries[20],entries[21],entries[22],entries[23]};
   return true;
 }

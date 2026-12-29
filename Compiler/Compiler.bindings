@@ -552,7 +552,6 @@ export DocPutLineHC DocPutLine
 export DocPrintPartialHC DocPrintPartial
 export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
-export DocSourceHighlight __unholyos_sysv.DocSourceHighlight
 export DocLinkPathsModule __unholyos_sysv.DocLinkPathsChecked
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
 export DocDblBufStartHC DocDblBufStart
@@ -563,8 +562,17 @@ export DocDmHC DocDm
 export DBlkHC DBlk
 export DClusHC DClus
 export DumpHC Dump
-export DocRecalcHexCpp __unholyos_sysv.DocRecalcHexCpp
-export DocHexXYCpp __unholyos_sysv.DocHexXYCpp
+export highlight_hash_type_colors highlight_hash_type_colors
+export DocHighlightHC DocHighlight
+export DocWordWrapDelHC DocWordWrapDel
+export DocRecalcXYHC DocRecalcXY
+export DocSplitTagHC DocSplitTag
+export DocWordWrapAddHC DocWordWrapAdd
+export DocTmpAttrHC DocTmpAttr
+export DocRecalcHC DocRecalc
+export DocEntryRunHC DocEntryRun
+export _Z9DocRecalcR4CDocm __unholyos_sysv.DocRecalc
+export DocEntryRunCpp __unholyos_sysv.DocEntryRunCpp
 export EdHexInsCpp __unholyos_sysv.EdHexInsCpp
 export DocUpdateTaskDocsHC DocUpdateTaskDocs
 export DrawCtrlsHC DrawCtrls
@@ -1201,7 +1209,31 @@ import native _Z11QSortNativePvlmPFlPKvS1_E __unholyos_sysv.QSortNative
 
 import native DocCenterCpp __unholyos_sysv.DocCenterCpp
 import native DocFormCpp __unholyos_sysv.DocFormCpp
-import native DocSplitTagCpp __unholyos_sysv.DocSplitTagCpp
+import native _Z10DocCanLockRK4CDoc __unholyos_sysv.DocCanLock
+import native DocBorderLstDraw __unholyos_sysv.DocBorderLstDraw
+import native DocDelToEntry __unholyos_sysv.DocDelToEntry
+import native DocDelToNum __unholyos_sysv.DocDelToNum
+import native _Z10DocFormBwdR4CDocb __unholyos_sysv.DocFormBwd
+import native _Z11DocDataListRK4CDocRK9CDocEntry __unholyos_sysv.DocDataList
+import native _Z11DocDataScanR4CDocR9CDocEntry __unholyos_sysv.DocDataScan
+import native HashFindPrehashedCpp __unholyos_sysv.HashFindPrehashedCpp
+import native _Z2InPc __unholyos_sysv.In
+import native _Z12InStrCheckedPc __unholyos_sysv.InStrChecked
+import native MAllocIdentCpp __unholyos_sysv.MAllocIdentCpp
+import native MusicSettingsRstCpp __unholyos_sysv.MusicSettingsRstCpp
+import native DCDepthBufAllocCpp __unholyos_sysv.DCDepthBufAllocCpp
+import native DCRstCpp __unholyos_sysv.DCRstCpp
+import native Mat4x4RotXCpp __unholyos_sysv.Mat4x4RotXCpp
+import native Mat4x4RotYCpp __unholyos_sysv.Mat4x4RotYCpp
+import native Mat4x4RotZCpp __unholyos_sysv.Mat4x4RotZCpp
+import native _Z10SpriteSizePKhm __unholyos_sysv.SpriteSize
+import native _Z14SpriteTypeMaskPKhm __unholyos_sysv.SpriteTypeMask
+import native _Z7Sprite3R3CDClllPKhmb __unholyos_sysv.Sprite3
+import native TextBorderCpp __unholyos_sysv.TextBorderCpp
+import native TextCharCpp __unholyos_sysv.TextCharCpp
+import native TextLenAttrCpp __unholyos_sysv.TextLenAttrCpp
+import native TextLenAttrStrCpp __unholyos_sysv.TextLenAttrStrCpp
+import native TextLenStrCpp __unholyos_sysv.TextLenStrCpp
 import native DocWriteCpp __unholyos_sysv.DocWriteCpp
 import native _Z15DocWriteCheckedP4CDochRm __unholyos_sysv.DocWriteChecked
 import native EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
@@ -1268,6 +1300,7 @@ import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEn
 import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines
 import native DocPutKeyCpp __unholyos_sysv.DocPutKeyCpp
 import holyc _HASH_ADD_AFTER HashAddAfter
+import native CallHolyC2 __unholyos_sysv.CallHolyC2
 import native CallHolyC3 __unholyos_sysv.CallHolyC3
 import native _YIELD __unholyos_sysv.Yield
 import native _Z13DocUndoCntSetR4CDoc __unholyos_sysv.DocUndoCntSet
@@ -1276,7 +1309,6 @@ import native _Z15DocEntryNewBaseR4CDocjmiii __unholyos_sysv.DocEntryNewBase
 import native _Z6DocPutv __unholyos_sysv.DocPut
 import native _Z7DocLockR4CDoc __unholyos_sysv.DocLock
 import native _Z8KillTaskP5CTaskb __unholyos_sysv.KillTask
-import native _Z9DocRecalcR4CDocm __unholyos_sysv.DocRecalc
 import native _Z9DocUnlockR4CDoc __unholyos_sysv.DocUnlock
 
 
@@ -1372,7 +1404,6 @@ import holyc _CALL _CALL
 import holyc _MEMCMP _MEMCMP
 import holyc DocLockHC DocLock
 import holyc DocUnlockHC DocUnlock
-import holyc DocEntryRunHC DocEntryRun
 import holyc ExitHC Exit
 import holyc _LN Ln
 import holyc _EXP Exp

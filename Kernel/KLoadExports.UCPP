@@ -1,4 +1,5 @@
 #include "../Adam/ABlkDev/ADskB.UHPP"
+#include "../Adam/ASnd.UHPP"
 #include "../Adam/AutoComplete/AutoComplete.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 #include "../Adam/God/GodExt.UHPP"
@@ -28,6 +29,8 @@ extern CTask *ext_ASCII_task;
 extern uint8_t fat_long_name_map[13];
 
 extern "C" {
+CHash *HashFindPrehashedCpp(CHashTable *table,const char *name,uint32_t mask,uint64_t hash);
+void DCRstCpp(CDC *dc);
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern const uint8_t SYS_KERNEL_END[];
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
@@ -381,10 +384,9 @@ void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
 void DocInitHC(), DocPutSHC(), KDDocPutKeyHC(), KDDocPutSHC();
 void EdCharDelHC(), ChkDollarBufSizeHC(), EdCharInsHC(), EdLineDelHC();
 void DocCharDistHC(), DocDelToNumHC(), DocDelToEntryHC(), DocBorderLstDrawHC();
-void DocWordWrapDelHC(), DocRecalcXYHC(), DocSplitTagHC(), DocWordWrapAddHC(), DocTmpAttrHC();
-void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
-void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
-void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
+void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocPutKeyHC();
+void DocLockHC(), DocUnlockHC(), DocBottomHC(), DocClearHC(), NowHC();
+void DocCursorHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void NowDateTimeStructHC(), Bcd2BinHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();

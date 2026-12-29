@@ -1,5 +1,4 @@
 #include "DocSource.UHPP"
-#include "../../Kernel/KExts.UHPP"
 #include "DocRecalcLib.UHPP"
 #include "../ASnd.UHPP"
 #include "../Gr/Gr.UHPP"
@@ -366,23 +365,26 @@ extern "C" void DocRecalcXYCpp(CDoc &doc,const CDocEntryBase &entry,int64_t len,
   *out_y=y;
 }
 
-[[gnu::noinline]] static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
+[[gnu::noinline]] static void DocRefreshTag(CDoc &doc,CDocEntryBase &entry,
+                                           CTask *mem_task,CExeFrame frame)
 {
   auto &full = reinterpret_cast<CDocEntry &>(entry);
-  auto *heap = MemTaskHeap(doc.mem_task);
+  auto *heap=MemTaskHeap(mem_task);
   Free(entry.tag);
-  entry.tag = nullptr;
+  // DocRecalc.HC leaves the old tag address in the record until the
+  // callback returns. The callback may compare it, but the text is gone.
   if (entry.de_flags & DOCEF_TAG_CB) {
-    uint64_t result;
-    if (full.tag_cb &&
-        CallHolyC3Checked(full.tag_cb, reinterpret_cast<uintptr_t>(&doc),
-                          reinterpret_cast<uintptr_t>(&entry),
-                          reinterpret_cast<uintptr_t>(doc.mem_task), &result))
-      entry.tag = reinterpret_cast<char *>(result);
-  } else if (full.define_str && doc.win_task) {
-    if (auto *value =
-            HashFind(full.define_str, doc.win_task->hash_table, HTT_DEFINE_STR))
-      entry.tag = StrNew(reinterpret_cast<CHashDefineStr *>(value)->data, heap);
+    if (full.tag_cb)
+      entry.tag=reinterpret_cast<char *>(
+          frame.Invoke(&doc,reinterpret_cast<void (*)()>(full.tag_cb),&entry,mem_task));
+    else
+      entry.tag=StrNew("",heap);
+  } else {
+    entry.tag=nullptr;
+    if (full.define_str && doc.win_task) {
+      if (auto *value=HashFind(full.define_str,doc.win_task->hash_table,HTT_DEFINE_STR))
+        entry.tag=StrNew(reinterpret_cast<CHashDefineStr *>(value)->data,heap);
+    }
   }
   if (!entry.tag)
     entry.tag = StrNew("", heap);
@@ -567,7 +569,7 @@ struct CDocLayoutRun
     settings.final_u32_attr=(entry->type&0xFFFFFF00u)|shift;
     if (type==DOCT_TEXT) {
       if (highlight)
-        doc_imports.DocSourceHighlight(source,settings,entry->tag,len,0,nullptr);
+        DocSourceHighlight(source,settings,entry->tag,len,0,nullptr);
       x+=len;
     } else if (type==DOCT_NEW_LINE) {
       if (highlight && settings.state==DOCSS_CPP_Z_COMMENT)
@@ -603,7 +605,30 @@ struct CDocLayoutRun
   run.attr=color;
 }
 
-bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
+static bool DocLockForRefresh(CDoc &doc, bool &ready)
+{
+  // DocRecalc.HC waits up to four milliseconds before calling DocLock.
+  if (!DocCanLock(doc)) {
+    const auto end=__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)+JIFFY_FREQ/250;
+    do {
+      if (__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)>=end) {
+        ready=false;
+        return false;
+      }
+      _YIELD();
+    } while (__atomic_load_n(&doc.locked_flags,__ATOMIC_ACQUIRE)&1);
+  }
+  return DocLock(doc);
+}
+
+CDocLock::CDocLock(CDoc &doc, bool screen, bool &ready) : locked(nullptr)
+{
+  ready = true;
+  if (screen ? DocLockForRefresh(doc,ready) : DocLock(doc))
+    locked = &doc;
+}
+
+static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
 {
   if (__atomic_load_n(&doc.doc_signature, __ATOMIC_ACQUIRE) != DOC_SIGNATURE_VAL)
     return false;
@@ -616,6 +641,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   if (!ready || __atomic_load_n(&doc.doc_signature, __ATOMIC_ACQUIRE) != DOC_SIGNATURE_VAL)
     return false;
   auto *task = doc.win_task;
+  auto *mem_task=doc.mem_task;
   if (screen && (!gr.text_base || !task))
     return false;
   bool full_refresh = true;
@@ -713,7 +739,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   constexpr auto skip_flags = DOCEF_SKIP | DOCEF_FILTER_SKIP;
   const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
                          y_plot_bottom >= y_plot_top;
-  const bool native_source=source!=DocSource::Default && doc_imports.DocSourceHighlight;
+  const bool native_source=source!=DocSource::Default;
   for (; entry != &head;) {
     if ((recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
         !(doc.flags&DOCG_BL_IV_UL) && (native_source || !(doc.flags&DOCF_HIGHLIGHT)) &&
@@ -787,7 +813,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
                  : "m"(settings));
     if ((entry->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE)) &&
         !(entry->de_flags & (DOCEF_LST | DOCEF_SKIP | DOCEF_FILTER_SKIP))) {
-      DocRefreshTag(doc, *entry);
+      DocRefreshTag(doc,*entry,mem_task,frame);
       settings = entry->settings;
       type = entry->Type();
     }
@@ -872,7 +898,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         if (draw_entry && y_plot_top<=y && y<=y_plot_bottom)
           hl=len<=TEXT_COLS ? source_colors :
              reinterpret_cast<uint32_t *>(MAlloc((len+1)*sizeof(uint32_t),CurrentTask()->data_heap));
-        doc_imports.DocSourceHighlight(source,entry->settings,entry->tag,len,attr,hl);
+        DocSourceHighlight(source,entry->settings,entry->tag,len,attr,hl);
       }
       settings.state = entry->settings.state;
       settings.comment_depth = entry->settings.comment_depth;
@@ -1285,7 +1311,14 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   return true;
 }
 
-extern "C" uint64_t DocRecalcCpp(CDoc *doc, uint64_t recalc_flags)
+extern "C" uint64_t DocRecalcCpp(CDoc *doc,uint64_t recalc_flags,CExeFrame frame)
 {
-  return doc && DocRecalc(*doc, recalc_flags);
+  return doc && DocRecalc(*doc,recalc_flags,frame);
+}
+
+extern "C" void DocRecalcHC();
+
+bool DocRecalc(CDoc &doc,uint64_t recalc_flags)
+{
+  return CallHolyC2(uintptr_t(DocRecalcHC),uintptr_t(&doc),recalc_flags);
 }

@@ -1,24 +1,22 @@
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 
 GLOBAL DocTagLen:function (DocTagLen.end-DocTagLen)
-GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
-EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
+GLOBAL DocHighlightHC,DocRecalcHC,DocEntryRunHC
+EXTERN DocHighlightCpp,DocRecalcCpp,DocEntryRun
 GLOBAL DocWordWrapDelHC,DocRecalcXYHC,DocSplitTagHC,DocWordWrapAddHC,DocTmpAttrHC
 EXTERN DocWordWrapDelCpp,DocRecalcXYCpp,DocSplitTagCpp,DocWordWrapAddCpp,DocTmpAttrCpp
 
 SECTION .text
 BITS 64
 
+HOLYC_CPP DocHighlightHC,DocHighlightCpp,4
 HOLYC_CPP DocWordWrapDelHC,DocWordWrapDelCpp,8
 HOLYC_CPP DocRecalcXYHC,DocRecalcXYCpp,12
 HOLYC_CPP DocSplitTagHC,DocSplitTagCpp,6
 HOLYC_CPP DocWordWrapAddHC,DocWordWrapAddCpp,7
 HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
-HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
-HOLYC_CPP DocDelToNumHC,DocDelToNum,2
-HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
-HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
+HOLYC_COMMAND DocRecalcHC,DocRecalcCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER
 
 ; RDI points to a NUL-terminated DolDoc tag in RAM.
 DocTagLen:

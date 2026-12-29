@@ -125,7 +125,8 @@ GLOBAL InsRegHC,InsReregHC,InsUnregHC
 GLOBAL AOnceFlushHC,OnceFlushHC,AOnceHC,OnceHC,AOnceDrvHC,OnceDrvHC,OnceExeHC
 GLOBAL OnceExeTryHC
 GLOBAL DocPrintHC,DocBinsValidateHC,DocPutKeyHC
-GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC
+GLOBAL DocDisplayHC,DocBorderHC
+GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
 GLOBAL CtrlFindUniqueHC
 GLOBAL CtrlsUpdateHC
 GLOBAL CtrlInsideRectHC,CtrlInsideHC
@@ -147,8 +148,8 @@ GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
 GLOBAL SettingsPushHC,SettingsPopHC
 GLOBAL HostChgDskHC,HostChgDskBodyHC
-GLOBAL DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
-GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
+GLOBAL DocBottomHC,DocClearHC,NowHC
+GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
@@ -342,7 +343,8 @@ EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
 EXTERN OnceExeTryCpp
 EXTERN DocPrint,DocBinsValidateCpp,DocPutKey
-EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
+EXTERN DocDisplayCpp,DocBorderCpp
+EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
 EXTERN CtrlInsideRectCpp,CtrlInsideCpp
@@ -364,8 +366,8 @@ EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
 EXTERN SettingsPushCpp,SettingsPop
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
-EXTERN DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
-EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
+EXTERN DocBottomCpp,DocClearCpp,NowCpp
+EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN NowDateTimeStructCpp,Bcd2BinCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
@@ -1205,7 +1207,10 @@ HOLYC_CPP TextRectHC,TextRectCpp,5
 HOLYC_CPP TextBorderHC,TextBorderCpp,7
 HOLYC_CPP DocDisplayHC,DocDisplayCpp,1
 HOLYC_CPP DocBorderHC,DocBorderCpp,1
-HOLYC_CPP DocRecalcHC,DocRecalcCpp,2
+HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
+HOLYC_CPP DocDelToNumHC,DocDelToNum,2
+HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
+HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
 HOLYC_COMMAND DocPutKeyHC,DocPutKey,3,0,HC_CALL_USER
 HOLYC_CPP DocTermNewHC,DocTermNewCpp,0
 HOLYC_CPP DocGetKeyHC,DocGetKeyCpp,1
@@ -1213,13 +1218,11 @@ HOLYC_CPP DocScanLineHC,DocScanLineCpp,4
 HOLYC_CPP GetI64HC,GetI64Cpp,4
 HOLYC_CPP GetF64HC,GetF64Cpp,4
 HOLYC_CPP GetDateHC,GetDateCpp,4
-HOLYC_CPP DocEntryRunHC,DocEntryRunCpp,4
 HOLYC_CPP DocCenterHC,DocCenterCpp,2
 HOLYC_CPP DocCollapseHC,DocCollapseCpp,2
 HOLYC_CPP DocBottomHC,DocBottomCpp,1
 HOLYC_CPP DocClearHC,DocClearCpp,2
 HOLYC_CPP DocCursorHC,DocCursorCpp,2,1
-HOLYC_CPP DocHighlightHC,DocHighlightCpp,4
 HOLYC_CPP DocHighlightCursorHC,DocHighlightCursorCpp,2,1
 HOLYC_CPP DocScrollHC,DocScrollCpp,2,1
 HOLYC_CPP NowHC,NowCpp,0
