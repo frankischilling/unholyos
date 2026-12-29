@@ -298,9 +298,9 @@ EXTERN DrvMakeFreeSlotCpp
 EXTERN DrvNextFreeLetCpp
 EXTERN DrvChkCpp
 EXTERN DrvEnableCpp
-EXTERN DrvDelCpp
+EXTERN DrvDelGuestCpp
 EXTERN DrvBlkDevDelCpp
-EXTERN BlkDevDelCpp
+EXTERN BlkDevDelGuestCpp
 EXTERN DskCacheInvalidateCpp
 EXTERN DskChgCpp
 EXTERN DVDEjectCpp
@@ -327,7 +327,7 @@ EXTERN FAT32AllocContiguousClusCpp
 EXTERN FAT32FreeClusCpp
 EXTERN RedSeaAllocClusCpp
 EXTERN RedSeaFreeClusCpp
-EXTERN RedSeaFreeFreeLstCpp,RedSeaFreeLstBuildCpp,RedSeaValidateCpp,RedSeaFmtCpp
+EXTERN RedSeaFreeFreeLstGuestCpp,RedSeaFreeLstBuildCpp,RedSeaValidateCpp,RedSeaFmtCpp
 EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
@@ -762,9 +762,9 @@ DRV_LOOKUP DrvChkHC,DrvChkCpp
 	CALL	RaiseHolyC
 	UD2
 HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
-HOLYC_CPP DrvDelHC,DrvDelCpp,1
+HOLYC_COMMAND DrvDelHC,DrvDelGuestCpp,1
 HOLYC_CPP DrvBlkDevDelHC,DrvBlkDevDelCpp,1
-HOLYC_CPP BlkDevDelHC,BlkDevDelCpp,1
+HOLYC_COMMAND BlkDevDelHC,BlkDevDelGuestCpp,1
 HOLYC_CPP DskCacheInvalidateHC,DskCacheInvalidateCpp,1
 HOLYC_CPP DskChgHC,DskChgCpp,1
 HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
@@ -841,7 +841,7 @@ HOLYC_COMMAND FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2
 HOLYC_CPP FAT32FreeClusHC,FAT32FreeClusCpp,2
 HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2
 HOLYC_CPP RedSeaFreeClusHC,RedSeaFreeClusCpp,3
-HOLYC_CPP RedSeaFreeFreeLstHC,RedSeaFreeFreeLstCpp,1
+HOLYC_COMMAND RedSeaFreeFreeLstHC,RedSeaFreeFreeLstGuestCpp,1
 HOLYC_CPP RedSeaFreeLstBuildHC,RedSeaFreeLstBuildCpp,1
 HOLYC_CPP RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
