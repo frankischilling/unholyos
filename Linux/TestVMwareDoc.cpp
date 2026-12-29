@@ -70,6 +70,8 @@ Free(vm_adam_line);
   start+="\n"+Source("DirectoryLookup.HC");
   start+="\n"+Source("DirectoryListing.HC");
   start+="\n"+Source("DirectoryCleanup.HC");
+  start+="\n"+Source("PathFrames.HC");
+  start+="\n"+Source("PathLookup.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("WholeReads.HC");
@@ -428,6 +430,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Lookup calls ","FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE"},
       {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
       {"Directory cleanup ","7F 7F DONE"},
+      {"Path frames ","1FFF DONE"},
+      {"Path lookup ","7FFF 7FFF 7FFF FFF FFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Whole reads ","3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF"},

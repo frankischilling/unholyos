@@ -163,6 +163,7 @@ struct CAssemblyLinks
                                  "DirContextDel","Name2DirClus","Name2ParentDirClus",
                                  "Drv","DrvSerialNum","DrvModelNum","DrvRep","DskCacheInvalidate","DskChg",
                                  "PutFileLink","PutDirLink","HomeSet",
+                                 "MStrUtil","ExtChg","ExtDft",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                  "FileWrite","FileFind","FilesFind","IsDir"}) {
@@ -173,17 +174,10 @@ struct CAssemblyLinks
       check(native,name+"Cpp(");
       if (name=="BlkRead" || name=="BlkWrite")
         check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
-      else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FOpen" ||
-               name=="BlkDevInit" || name=="Cd" || name=="Del" || name=="FileFind" ||
-               name=="DirContextDel" || name=="Name2DirClus" || name=="Name2ParentDirClus" ||
-               name=="FileRead" || name=="FileWrite" || name=="DirMk" ||
-               name=="Dir" || name=="DirCur" || name=="HomeSet" ||
-               name=="PutFileLink" || name=="PutDirLink" ||
-               name=="FilesFind" || name=="DirContextNew" || name=="IsDir" ||
-               name.starts_with("Drv") || name=="DskCacheInvalidate" || name=="DskChg")
-        check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
-      else
+      else if (name=="DskCacheInit")
         check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
+      else
+        check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
       if (name=="FilesFind")
         check(destination("FilesFindGuestCpp"),"FilesFindGuestCpp(");
     }

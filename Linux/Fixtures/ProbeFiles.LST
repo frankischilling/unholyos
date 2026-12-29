@@ -3,6 +3,8 @@ PathNamesProbe
 DirectoryServicesProbe
 DirectoryListing
 DirectoryCleanup
+PathFrames
+PathLookup
 DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe

@@ -18,6 +18,12 @@ constexpr std::string_view link_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view directory_path_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
+constexpr auto path_lookup_exceptions=[] {
+  std::array<std::string_view,15> errors;
+  for (size_t i=0;i<errors.size();i++)
+    errors[i]=i<3?"Drv":i==6?"FUF":"StrPrint";
+  return errors;
+}();
 constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
 constexpr std::string_view dictionary_exceptions[]{"Compress","BlkDev"};
 constexpr std::string_view pci_report_exceptions[]{"Compress"};
@@ -176,6 +182,10 @@ constexpr CTextProbe storage_services_probes[]{
      "Directory listing 7FFFF 7FFFF 7FFFF 7FFFF DONE\n", {}, true},
     {"directory-cleanup", "/DirectoryCleanup.HC", "", "Directory cleanup ", "DONE",
      "Directory cleanup 7F 7F DONE\n", {}, true},
+    {"path-frames", "/PathFrames.HC", "", "Path frames ", "DONE",
+     "Path frames 1FFF DONE\n", {}, true},
+    {"path-lookup", "/PathLookup.HC", "", "Path lookup ", "DONE",
+     "Path lookup 7FFF 7FFF 7FFF FFF FFF DONE\n", path_lookup_exceptions, true},
     {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",
      "ISO commands FFFFFF 1FFFF 1FFFF F DONE\n", iso_command_exceptions, true},
     {"iso-layout", "/ISOLayout.HC", "", "ISO layout ", "DONE",

@@ -475,18 +475,24 @@ char *ToggleZorNotZ(const char *name, CHeapCtrl *hc)
   return res;
 }
 
-extern "C" char *ToggleZorNotZCpp(const char *name)
+extern "C" void _MALLOC(),_FREE(),StrNewHC(),MStrPrintHC(),MStrUtilHC(),CatPrintHC();
+extern "C" void Drv2LetHC(),DirCurHC(),DirNameAbsHC(),FileNameAbsHC(),DirFileHC();
+extern "C" void FileFindHC(),IsDirHC(),StrLastRemHC(),StrFirstRemHC();
+
+extern "C" char *ToggleZorNotZCpp(const char *name,CExeFrame frame)
 {
-  auto *res=ToggleZorNotZ(name,MemTaskHeap(nullptr));
-  if (!res)
-    RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
-  return res;
+  if (IsDotExt(name,'Z')) {
+    auto *res=reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+    res[StrLen(name)-2]=0;
+    return res;
+  }
+  return reinterpret_cast<char *>(frame.Invoke("%s.Z",MStrPrintHC,1,name));
 }
 
-extern "C" char *FileNameTmpTxtCpp()
+extern "C" char *FileNameTmpTxtCpp(CExeFrame frame)
 {
-  uint64_t arg = GetTSC() >> 8 & 0xFFFFFFFF;
-  return MStrPrintCpp("~/SysTmp%X.DD.Z", 1, &arg);
+  return reinterpret_cast<char *>(frame.Invoke("~/SysTmp%X.DD.Z",MStrPrintHC,1,
+                                               GetTSC()>>8&0xFFFFFFFF));
 }
 
 static char *ExtSet(const char *name, const char *ext, bool replace)
@@ -514,6 +520,29 @@ extern "C" char *ExtChgCpp(const char *name, const char *ext)
   return ExtSet(name, ext, true);
 }
 
+static char *PathAlloc(size_t size,CExeFrame frame)
+{
+  return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+}
+
+extern "C" char *ExtChgGuestCpp(const char *name,const char *ext,CExeFrame frame)
+{
+  auto *res=PathAlloc(StrLen(name)+StrLen(ext)+2,frame);
+  StrCpyCpp(res,name);
+  FileExtRemCpp(res,nullptr);
+  frame.Invoke(res,CatPrintHC,".%s",1,ext);
+  return res;
+}
+
+extern "C" char *ExtDftGuestCpp(const char *name,const char *ext,CExeFrame frame)
+{
+  auto *res=PathAlloc(StrLen(name)+StrLen(ext)+2,frame);
+  StrCpyCpp(res,name);
+  if (!FileExtDot(name))
+    frame.Invoke(res,CatPrintHC,".%s",1,ext);
+  return res;
+}
+
 extern "C" char *DirNameAbsCpp(const char *name)
 {
   return DirNameAbs(name, *CurrentTask());
@@ -524,21 +553,95 @@ extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags)
   return FileNameAbs(name, *CurrentTask(), flags);
 }
 
-extern "C" char *DirNameAbsGuestCpp(const char *name)
+static constexpr auto PATH_TRIM=SUF_REM_LEADING|SUF_REM_TRAILING|SUF_REM_CTRL_CHARS;
+
+extern "C" char *DirNameAbsGuestCpp(const char *name,CExeFrame frame)
 {
-  uint64_t error;
-  auto *res=DirNameAbsChecked(name,*CurrentTask(),error);
-  if (error)
-    RaiseHolyC(error);
+  auto &task=*CurrentTask();
+  if (!task.cur_dir || !*task.cur_dir)
+    return reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+  auto *free_dirname=reinterpret_cast<char *>(frame.Invoke(name,MStrUtilHC,PATH_TRIM,0));
+  auto *dirname=free_dirname;
+  char drv[]{char(frame.Invoke(nullptr,Drv2LetHC)),':',0};
+  char *buf;
+  if (*dirname && dirname[1]==':') {
+    drv[0]=*dirname==':'?blkdev.boot_drv_let:*dirname=='~'?*blkdev.home_dir:*dirname;
+    dirname+=2;
+    buf=reinterpret_cast<char *>(frame.Invoke("/",StrNewHC,0));
+  } else
+    buf=reinterpret_cast<char *>(frame.Invoke(task.cur_dir,StrNewHC,0));
+  if (*dirname=='/') {
+    frame.Invoke(buf,_FREE);
+    buf=reinterpret_cast<char *>(frame.Invoke("/",StrNewHC,0));
+    dirname++;
+  }
+  auto *buf2=reinterpret_cast<char *>(frame.Invoke(dirname,StrNewHC,0));
+  auto maxlen=StrLen(buf)+1+StrLen(buf2)+1;
+  auto *buf3=PathAlloc(maxlen,frame);
+  auto *buf4=PathAlloc(maxlen,frame);
+  StrCpyCpp(buf3,buf);
+  while (*buf2) {
+    frame.Invoke(buf2,StrFirstRemHC,"/",buf4);
+    if (!*buf4)
+      StrCpyCpp(buf3,"/");
+    else if (buf4[0]=='.' && buf4[1]=='.' && !buf4[2]) {
+      frame.Invoke(buf3,StrLastRemHC,"/",0);
+      if (!*buf3)
+        StrCpyCpp(buf3,"/");
+    } else if (buf4[0]=='~' && !buf4[1]) {
+      frame.Invoke(buf3,_FREE);
+      buf3=PathAlloc(StrLen(blkdev.home_dir+2)+1+StrLen(buf2)+1,frame);
+      StrCpyCpp(buf3,blkdev.home_dir+2);
+      drv[0]=*blkdev.home_dir;
+    } else if (buf4[0]!='.' || buf4[1]) {
+      if (buf3[0]!='/' || buf3[1])
+        frame.Invoke(buf3,CatPrintHC,"/",0);
+      frame.Invoke(buf3,CatPrintHC,buf4,0);
+    }
+  }
+  frame.Invoke(buf,_FREE);
+  auto *res=PathAlloc(StrLen(buf3)+3,frame);
+  StrCpyCpp(res,drv);
+  StrCpyCpp(res+2,buf3);
+  frame.Invoke(buf2,_FREE);
+  frame.Invoke(buf3,_FREE);
+  frame.Invoke(buf4,_FREE);
+  frame.Invoke(free_dirname,_FREE);
   return res;
 }
 
-extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags)
+extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags,CExeFrame frame)
 {
-  uint64_t error;
-  auto *res=FileNameAbsChecked(name,*CurrentTask(),flags,error);
-  if (error)
-    RaiseHolyC(error);
+  if (!frame.execute)
+    return reinterpret_cast<char *>(CallHolyC2(uintptr_t(FileNameAbsHC),uintptr_t(name),flags));
+  auto *free_filename=reinterpret_cast<char *>(frame.Invoke(name,MStrUtilHC,PATH_TRIM,0));
+  auto *filename=free_filename;
+  auto *free_buf=reinterpret_cast<char *>(frame.Invoke(filename,StrNewHC,0));
+  auto *buf=free_buf;
+  if (*buf && buf[1]==':') {
+    buf+=2;
+    filename+=2;
+  }
+  auto *buf_file=PathAlloc(StrLen(free_filename)+1,frame);
+  frame.Invoke(buf,StrLastRemHC,"/",buf_file);
+  if (*filename=='/' && !*buf)
+    StrCpyCpp(buf,"/");
+  auto *buf_dir=reinterpret_cast<char *>(frame.Invoke(free_buf,DirNameAbsHC));
+  frame.Invoke(free_buf,_FREE);
+  auto *res=PathAlloc(StrLen(buf_dir)+1+StrLen(buf_file)+1,frame);
+  StrCpyCpp(res,buf_dir);
+  auto n=StrLen(res);
+  if (!n || res[n-1]!='/')
+    frame.Invoke(res,CatPrintHC,"/",0);
+  frame.Invoke(res,CatPrintHC,buf_file,0);
+  frame.Invoke(buf_file,_FREE);
+  frame.Invoke(buf_dir,_FREE);
+  frame.Invoke(free_filename,_FREE);
+  CDirEntry de;
+  if (flags && frame.Invoke(res,FileFindHC,&de,flags|FUF_JUST_FILES)) {
+    frame.Invoke(res,_FREE);
+    res=de.full_name;
+  }
   return res;
 }
 
@@ -567,8 +670,6 @@ extern "C" char *DirCurCpp(const CTask *task,void *mem_task)
 {
   return DirCurChecked(task,mem_task,nullptr);
 }
-
-extern "C" void DirCurHC(),Drv2LetHC(),_MALLOC();
 
 extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task,CExeFrame frame)
 {
@@ -644,11 +745,41 @@ extern "C" char *DirFileCpp(const char *dirname,const char *name,
 }
 
 extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
-                                 const char *extension)
+                                 const char *extension,CExeFrame frame)
 {
-  uint64_t error;
-  auto *res=DirFileChecked(dirname,name,extension,error);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  if (!frame.execute)
+    return reinterpret_cast<char *>(CallHolyC3(uintptr_t(DirFileHC),uintptr_t(dirname),
+                                               uintptr_t(name),uintptr_t(extension)));
+  auto *st=reinterpret_cast<char *>(frame.Invoke(dirname,DirNameAbsHC));
+  char *ext,*dft=nullptr;
+  if (extension && *extension && *extension!='.')
+    ext=reinterpret_cast<char *>(frame.Invoke(".%s",MStrPrintHC,1,extension));
+  else
+    ext=reinterpret_cast<char *>(frame.Invoke(extension && *extension?extension:"",StrNewHC,0));
+  while (LastSlash(st) && !frame.Invoke(st,IsDirHC))
+    frame.Invoke(st,StrLastRemHC,"/",0);
+  while (LastSlash(st)) {
+    auto *st2=reinterpret_cast<char *>(frame.Invoke(st,StrNewHC,0));
+    auto *st3=reinterpret_cast<char *>(frame.Invoke(st,StrNewHC,0));
+    frame.Invoke(st2,StrLastRemHC,"/",st3);
+    auto *res=reinterpret_cast<char *>(name || *ext?
+        frame.Invoke("%s/%s%s",MStrPrintHC,3,st,name?name:st3,ext):frame.Invoke(st,StrNewHC,0));
+    if (!dft)
+      dft=reinterpret_cast<char *>(frame.Invoke(res,StrNewHC,0));
+    if ((!*ext && (!name || !*name)) || frame.Invoke(res,FileFindHC,0,0)) {
+      frame.Invoke(st3,_FREE);
+      frame.Invoke(st2,_FREE);
+      frame.Invoke(st,_FREE);
+      frame.Invoke(dft,_FREE);
+      frame.Invoke(ext,_FREE);
+      return res;
+    }
+    // DirFile in DskStrA.HC retains each failed candidate, even on a later hit.
+    frame.Invoke(st,_FREE);
+    st=st2;
+    frame.Invoke(st3,_FREE);
+  }
+  frame.Invoke(st,_FREE);
+  frame.Invoke(ext,_FREE);
+  return dft;
 }
