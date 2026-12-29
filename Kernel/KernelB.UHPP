@@ -733,7 +733,8 @@ bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
-                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller);
+                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller,
+                       CExeFrame frame={});
 extern "C" uint8_t *FileReadStored(const char *filename,size_t &size,uint64_t &attr);
 extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
@@ -843,6 +844,19 @@ struct CDrvInit
   }
 };
 
+// The original searches hold DrvLock across every block of the
+// directory. A nested error can leave before the buffer is freed.
+struct CFileLookup
+{
+  CDrvInit io;
+  uint8_t *buf=nullptr;
+
+  void Alloc(size_t bytes);
+  static void Release(void *owner);
+  bool RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
+  bool FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
+};
+
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr,
                       CDirWrite *write=nullptr);
@@ -879,13 +893,16 @@ inline bool WritableFS(const CDrv &dv)
          (dv.bd->type==BDT_ISO_FILE_WRITE || dv.bd->type==BDT_ATA);
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
-void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name=nullptr);
-bool RedSeaCd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
-bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
+void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name=nullptr,
+             CExeFrame frame={});
+bool RedSeaCd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller,
+              CExeFrame frame={});
+bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller,
+             CExeFrame frame={});
 bool ISO1Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
-extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
+extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus,CExeFrame frame);
 extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus);
-extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
+extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus,CExeFrame frame);
 bool FsIsDir(const CDrv &dv, const char *path);
 inline bool FileFindAttr(uint16_t attr,uint64_t flags)
 {

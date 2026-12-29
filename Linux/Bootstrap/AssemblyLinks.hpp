@@ -151,6 +151,7 @@ struct CAssemblyLinks
     for (const std::string name:{"DrvMap","DrvTextAttrGet","Let2BlkDevType"})
       check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
     for (const std::string name:{"BlkDevInit","BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
+                                 "DirContextDel","Name2DirClus","Name2ParentDirClus",
                                  "Drv","DrvSerialNum","DrvModelNum","DrvRep","DskCacheInvalidate","DskChg",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
@@ -163,7 +164,8 @@ struct CAssemblyLinks
       if (name=="BlkRead" || name=="BlkWrite")
         check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
       else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FOpen" ||
-               name=="BlkDevInit" || name=="Del" || name=="FileFind" ||
+               name=="BlkDevInit" || name=="Cd" || name=="Del" || name=="FileFind" ||
+               name=="DirContextDel" || name=="Name2DirClus" || name=="Name2ParentDirClus" ||
                name=="FileRead" || name=="FileWrite" ||
                name=="FilesFind" || name=="DirContextNew" || name=="IsDir" ||
                name.starts_with("Drv") || name=="DskCacheInvalidate" || name=="DskChg")

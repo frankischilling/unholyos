@@ -34,20 +34,36 @@ static uint64_t ProtectedMkDir(CDrv &dv,const char *name,int64_t entry_cnt)
 }
 
 extern "C" void CdHC(),RedSeaCdHC(),FAT32CdHC(),ISO1CdHC(),DirMkHC(),FileFindHC();
+extern "C" void Name2DirClusHC(),DrvHC(),Let2DrvHC(),ThrowHC();
+extern "C" void PrintErrHC();
 
 // Build the HolyC caller list only when a component lookup fails.
-[[gnu::cold]] void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name)
+[[gnu::cold]] void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name,
+                           CExeFrame frame)
 {
+  if (frame.execute) {
+    if (msg)
+      frame.Invoke(msg,PrintErrHC,0);
+    else
+      frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,name);
+    return;
+  }
   uintptr_t frames[4][2];
-  const auto *frame=caller.Frames(frames);
+  const auto *rbp=caller.Frames(frames);
   if (msg)
-    PrintErrCpp(msg,0,nullptr,frame);
+    PrintErrCpp(msg,0,nullptr,rbp);
   else
-    FileNotFoundError(name,frame);
+    FileNotFoundError(name,rbp);
 }
 
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error,
-                   const CDiagnosticCaller *caller)
+struct CCdPath
+{
+  CExeFrame frame;
+  char *input=nullptr,*dir=nullptr;
+};
+
+static uint64_t CdPath(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error,
+                       const CDiagnosticCaller *caller,CCdPath *call)
 {
   if (!name)
     name = "~";
@@ -56,35 +72,45 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
   auto &task = *CurrentTask();
   auto *dv = task.cur_dv;
   const char *cwd = task.cur_dir ? task.cur_dir : "/";
+  auto drive=[&](uint8_t letter) {
+    auto *arg=reinterpret_cast<void *>(uintptr_t(letter));
+    return call?reinterpret_cast<CDrv *>(call->frame.Invoke(arg,Let2DrvHC,true)):
+                Let2DrvCpp(letter,false);
+  };
+  auto select=[&](uint8_t letter,CDrv *selected) {
+    if (call) return bool(call->frame.Invoke(reinterpret_cast<void *>(uintptr_t(letter)),DrvHC));
+    if (!BlkDevChkCpp(selected->bd,false)) {
+      if (bad_drive) *bad_drive=true;
+      return false;
+    }
+    return DrvChecked(letter,caller);
+  };
   if (name[1] == ':') {
-    auto *selected = Let2DrvCpp(*name, false);
+    auto *selected=drive(*name);
     if (!selected) {
       if (bad_drive)
         *bad_drive = true;
       return false;
     }
     if (selected != dv) {
-      if (!BlkDevChkCpp(selected->bd, false)) {
-        if (bad_drive)
-          *bad_drive = true;
-        return false;
-      }
-      // Cd uses Drv when the drive changes, including its failure state.
-      if (!DrvChecked(*name,caller))
-        return false;
+      if (!select(*name,selected)) return false;
       cwd = "/";
     }
     dv = selected;
     name += 2;
   }
-  if (*name == '/' || !*name) {
-    cwd = "/";
-    if (*name)
-      name++;
+  const bool root=*name=='/' || !*name || !task.cur_dir;
+  if (root) {
+    cwd="/";
+    if (*name=='/') name++;
   }
-  auto *input = PathTrim(name, task.data_heap);
-  if (!input)
-    return false;
+  // Cd(Fs->cur_dir) needs the input until PathTrim has copied it.
+  auto *input=PathTrim(name,task.data_heap);
+  if (!input) return false;
+  if (root && call) {
+    Free(task.cur_dir);
+    task.cur_dir=StrNew("/",task.data_heap);
+  }
   const char *home = blkdev.home_dir ? blkdev.home_dir + 2 : HOME_DIR;
   size_t len = StrLen(cwd), home_len = StrLen(home);
   auto *dir = reinterpret_cast<char *>(
@@ -92,6 +118,10 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
   if (!dir) {
     Free(input);
     return false;
+  }
+  if (call) {
+    call->input=input;
+    call->dir=dir;
   }
   MemCpy(dir, cwd, len + 1);
   bool res = true;
@@ -113,21 +143,12 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         len--;
       dir[len] = 0;
     } else if (size == 1 && *part == '~') {
-      auto *selected = Let2DrvCpp('~', false);
+      auto *selected=drive('~');
       if (selected) {
-        if (selected != dv) {
-          if (!BlkDevChkCpp(selected->bd, false)) {
-            if (bad_drive)
-              *bad_drive = true;
-            Free(dir);
-            Free(input);
-            return false;
-          }
-          if (!DrvChecked('~',caller)) {
-            Free(dir);
-            Free(input);
-            return false;
-          }
+        if (selected!=dv && !select('~',selected)) {
+          Free(dir);
+          Free(input);
+          return false;
         }
         dv = selected;
         len = home_len;
@@ -143,7 +164,17 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         dir[pos++] = '/';
       MemCpy(dir + pos, part, size + 1);
       bool exists;
-      if (dv && ReadableFS(*dv)) {
+      if (call) {
+        const auto saved=dir[len];
+        dir[len]=0;
+        const auto clus=call->frame.Invoke(dv,Name2DirClusHC,dir);
+        dir[len]=saved;
+        void (*cd)()=dv->fs_type==FSt_REDSEA?RedSeaCdHC:
+                     dv->fs_type==FSt_FAT32?FAT32CdHC:
+                     dv->fs_type==FSt_ISO9660?ISO1CdHC:nullptr;
+        exists=cd && call->frame.Invoke(part,cd,clus);
+        if (!cd) CdError(*caller,"File System Not Supported\n",nullptr,call->frame);
+      } else if (dv && ReadableFS(*dv)) {
         uint64_t cur_dir_clus;
         if (!Name2DirClus(*dv,dir,len,cur_dir_clus)) {
           FileNotFoundError(part);
@@ -182,7 +213,8 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         Free(task.cur_dir);
         task.cur_dir=parent;
         const CDiagnosticCaller mk{DirMkHC,caller};
-        exists=DirMkChecked(part,0,error,&mk);
+        exists=call ? call->frame.Invoke(part,DirMkHC,0) :
+                      DirMkChecked(part,0,error,&mk);
       }
       if (exists) {
         // RedSeaCd and FAT32Cd look up the original name. Only the
@@ -213,6 +245,12 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
   return res;
 }
 
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error,
+                   const CDiagnosticCaller *caller)
+{
+  return CdPath(name,make_dirs,bad_drive,error,caller,nullptr);
+}
+
 extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
 {
   return CdChecked(name,make_dirs,nullptr);
@@ -230,9 +268,27 @@ uint64_t CdOrThrow(const char *name,uint8_t make_dirs,const CDiagnosticCaller &c
   return res;
 }
 
-extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
+extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs,CExeFrame frame)
 {
-  return CdOrThrow(name,make_dirs,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  if (!frame.execute) return CallHolyC2(uintptr_t(CdHC),uintptr_t(name),make_dirs);
+  if (name && *name=='/' && !name[1]) {
+    auto &task=*CurrentTask();
+    auto *root=StrNew("/",task.data_heap);
+    if (!root) frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
+    Free(task.cur_dir);
+    task.cur_dir=root;
+    return true;
+  }
+  CCdPath call{frame};
+  uint64_t error=0;
+  const auto res=FileGuardCall(&call,[](void *p) {
+    auto &call=*static_cast<CCdPath *>(p);
+    Free(call.input);
+    Free(call.dir);
+  },[&]() { return CdPath(name,make_dirs,nullptr,&error,&caller,&call); });
+  if (error) frame.Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
+  return res;
 }
 
 extern "C" void DirContextNewHC(),DirContextDelHC();
@@ -246,14 +302,26 @@ uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error,const CEx
   if (!mask)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *context=frame ? reinterpret_cast<CDirContext *>(frame->Invoke(mask,DirContextNewHC,0,0,0)) :
-                        DirContextNewChecked(mask,false,false,false,bad_drive,error);
-  bool res=context!=nullptr;
-  if (context) {
-    if (frame)
-      frame->Invoke(context,DirContextDelHC,true);
-    else
-      DirContextDelChecked(context,true);
+  bool res;
+  if (frame) {
+    struct CIsDir {
+      char *mask;
+      CDirContext *dirc=nullptr;
+    } call{mask};
+    res=FileGuardCall(&call,[](void *p) {
+      auto &call=*static_cast<CIsDir *>(p);
+      DirContextDelChecked(call.dirc,false);
+      Free(call.mask);
+    },[&]() {
+      call.dirc=reinterpret_cast<CDirContext *>(frame->Invoke(mask,DirContextNewHC,0,0,0));
+      if (!call.dirc) return false;
+      frame->Invoke(call.dirc,DirContextDelHC,true);
+      return true;
+    });
+  } else {
+    auto *context=DirContextNewChecked(mask,false,false,false,bad_drive,error);
+    res=context!=nullptr;
+    DirContextDelChecked(context,true);
   }
   Free(mask);
   if ((!bad_drive || !*bad_drive) && (!error || !*error))

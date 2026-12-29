@@ -165,6 +165,26 @@ static inline bool FAT32ChainTail(const CDrv &dv,uint64_t c,uint32_t &tail,
   return FAT32ChainLength(dv,c,count,&tail,0,false,nullptr,false,inspect);
 }
 
+// Valid only while the caller owns the drive and the FAT is unchanged.
+struct CFAT32CheckedChain
+{
+  uint64_t count=0;
+  bool linear=true;
+};
+
+static inline bool FAT32ChainSafe(const CDrv &dv,uint64_t c,uint32_t parent,CFAT32CheckedChain &chain)
+{
+  chain={};
+  if (!c || c>=FAT32_EOC) return true;
+  uint32_t tail,dir_tail;
+  uint64_t count;
+  if (!FAT32ChainLength(dv,c,chain.count,&tail,0,false,&chain.linear) ||
+      !FAT32ChainTail(dv,dv.root_clus,dir_tail,count) || !dir_tail || tail==dir_tail)
+    return false;
+  return parent==dv.root_clus ||
+         (FAT32ChainTail(dv,parent,dir_tail,count) && dir_tail && tail!=dir_tail);
+}
+
 // A contiguous run needs only its start, including during rollback.
 struct CFAT32Chain
 {
@@ -172,6 +192,57 @@ struct CFAT32Chain
   uint32_t *list;
   uint32_t operator[](uint64_t i) const { return list ? list[i] : start+i; }
 };
+
+static inline uint64_t FAT32ClusPos(const CDrv &dv,uint32_t c)
+{
+  return (uint64_t(dv.data_area)+uint64_t(c)*dv.spc)*BLK_SIZE;
+}
+
+// Extend a transfer only over verified, physically consecutive FAT links.
+[[gnu::noinline,maybe_unused]] static size_t FAT32ChainRun(const CDrv &dv,uint32_t &last,
+                                             size_t pos,size_t limit)
+{
+  const size_t clus_size=uint64_t(dv.spc)*BLK_SIZE;
+  size_t n=clus_size-pos;
+  if (n>limit) n=limit;
+  while (n<limit && n+clus_size<=128*BLK_SIZE) {
+    uint32_t next;
+    if (!FAT32Next(dv,last,next)) return 0;
+    if (next!=last+1) break;
+    last=next;
+    const size_t more=limit-n;
+    n+=more<clus_size?more:clus_size;
+  }
+  return n;
+}
+
+static inline bool FAT32ReadChain(const CDrv &dv,uint32_t c,uint64_t pos,
+                            uint8_t *buf,size_t bytes)
+{
+  if (!bytes)
+    return true;
+  uint64_t count,clus_size=uint64_t(dv.spc)*BLK_SIZE;
+  if (!FAT32ChainLength(dv,c,count) || pos>count*clus_size ||
+      bytes>count*clus_size-pos)
+    return false;
+  for (uint64_t skip=pos/clus_size;skip;skip--)
+    if (!FAT32Next(dv,c,c))
+      return false;
+  pos%=clus_size;
+  while (bytes) {
+    uint32_t last=c;
+    const size_t n=FAT32ChainRun(dv,last,pos,bytes);
+    if (!n || !DrvReadBytes(dv,buf,FAT32ClusPos(dv,c)+pos,n))
+      return false;
+    bytes-=n;
+    buf+=n;
+    c=last;
+    pos=0;
+    if (bytes && !FAT32Next(dv,c,c))
+      return false;
+  }
+  return true;
+}
 
 constexpr unsigned FAT32_LONG_SLOTS=(255+12)/13;
 

@@ -252,8 +252,8 @@ EXTERN FileNameChkCpp
 EXTERN ToggleZorNotZCpp
 EXTERN FileNameTmpTxtCpp
 EXTERN CFileNameToCpp
-EXTERN Name2DirClusCpp
-EXTERN Name2ParentDirClusCpp
+EXTERN Name2DirClusGuestCpp
+EXTERN Name2ParentDirClusGuestCpp
 EXTERN Cd2DirEntryCpp
 EXTERN DirEntryCompareNameCpp
 EXTERN DirEntryCompareClusCpp
@@ -299,7 +299,7 @@ EXTERN RedSeaFreeFreeLstGuestCpp,RedSeaFreeLstBuildCpp,RedSeaFmtCpp
 EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
-EXTERN DirContextNewGuestCpp,DirContextDelCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
+EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
 EXTERN DocEdCpp,ViewCpp,HomeSetCpp,ToUpperCpp
@@ -539,8 +539,8 @@ HOLYC_CPP FileNameChkHC,FileNameChkCpp,1
 HOLYC_CPP ToggleZorNotZHC,ToggleZorNotZCpp,1
 HOLYC_CPP FileNameTmpTxtHC,FileNameTmpTxtCpp,0
 HOLYC_CPP CFileNameToHC,CFileNameToCpp,2
-HOLYC_CPP Name2DirClusHC,Name2DirClusCpp,2
-HOLYC_CPP Name2ParentDirClusHC,Name2ParentDirClusCpp,2
+HOLYC_COMMAND Name2DirClusHC,Name2DirClusGuestCpp,2,0,HC_CALL_PRINT
+HOLYC_COMMAND Name2ParentDirClusHC,Name2ParentDirClusGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_CPP Cd2DirEntryHC,Cd2DirEntryCpp,2
 HOLYC_CPP DirEntryCompareNameHC,DirEntryCompareNameCpp,2
 HOLYC_CPP DirEntryCompareClusHC,DirEntryCompareClusCpp,2
@@ -729,12 +729,12 @@ DRV_LOOKUP Let2BlkDevHC,Let2BlkDevCpp
 	PUSH	QWORD [RAX+CDrv_BD]
 	CALL	BlkDevChkHC
 	JMP	HC_RETURN_2
-HOLYC_CPP CdHC,CdGuestCpp,2
+HOLYC_COMMAND CdHC,CdGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_COMMAND IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
 HOLYC_CPP PutDirLinkHC,PutDirLinkCpp,2
 HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
-HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3
+HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT
 HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
 HOLYC_CPP DirEntryDelHC,DirEntryDelCpp,1
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
@@ -784,7 +784,7 @@ HOLYC_CPP DirEntryDel2HC,DirEntryDel2Cpp,1
 HOLYC_CPP DirTreeDelHC,DirTreeDelCpp,1
 HOLYC_CPP DirTreeDel2HC,DirTreeDel2Cpp,1
 HOLYC_COMMAND DirContextNewHC,DirContextNewGuestCpp,4
-HOLYC_CPP DirContextDelHC,DirContextDelCpp,2
+HOLYC_COMMAND DirContextDelHC,DirContextDelGuestCpp,2
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
 HOLYC_CPP Str2DateHC,Str2DateCpp,1
 HOLYC_CPP Str2F64HC,Str2F64Cpp,2

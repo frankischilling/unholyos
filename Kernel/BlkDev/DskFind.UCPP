@@ -109,8 +109,9 @@ static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
     auto *entry = reinterpret_cast<CDirEntry *>(
         MAlloc(sizeof(CDirEntry), task.data_heap));
     const CDiagnosticCaller find{FileFindHC,&caller};
-    if (entry && (frame ? frame->Invoke(mask,FileFindHC,entry,0) :
-                         FileFindChecked(mask,entry,0,error,&find)))
+    if (entry && (frame ? FileGuardCall(entry,Free,[&]() {
+                           return frame->Invoke(mask,FileFindHC,entry,0);
+                         }) : FileFindChecked(mask,entry,0,error,&find)))
       return entry;
     Free(entry);
     if (error)
@@ -122,9 +123,19 @@ static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
     auto *dirc=reinterpret_cast<CDirContext *>(frame->Invoke(mask,DirContextNewHC,true,0,0));
     if (!dirc)
       return nullptr;
-    auto *res=reinterpret_cast<CDirEntry *>(frame->Invoke(dirc->mask,FilesFind2HC,flags));
-    frame->Invoke(dirc,DirContextDelHC,true);
-    return res;
+    struct CScan {
+      CDirContext *dirc;
+      CDirEntry *res=nullptr;
+    } scan{dirc};
+    FileGuardCall(&scan,[](void *p) {
+      auto &scan=*static_cast<CScan *>(p);
+      DirTreeDelCpp(scan.res);
+      DirContextDelChecked(scan.dirc,false);
+    },[&]() {
+      scan.res=reinterpret_cast<CDirEntry *>(frame->Invoke(dirc->mask,FilesFind2HC,flags));
+      return frame->Invoke(dirc,DirContextDelHC,true);
+    });
+    return scan.res;
   }
   auto *dirc=DirContextNewChecked(mask,true,false,false,bad_drive,bad_drive?&error:nullptr,&caller);
   auto *res=dirc ? FilesFind2Checked(dirc->mask,flags,error,{FilesFind2HC,&caller}) : nullptr;
@@ -255,26 +266,97 @@ bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &
   return found;
 }
 
-static uint64_t FileFindOrThrow(const char *name,CDirEntry *entry,uint64_t flags,
-                                 const CDiagnosticCaller &caller,const CExeFrame *frame)
+extern "C" uint64_t FileFindCpp(const char *name,CDirEntry *entry,uint64_t flags)
 {
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   uint64_t error;
   const bool found=FileFindChecked(name,entry,flags,error,&caller);
-  if (error) {
-    if (frame)
-      frame->Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
-    RaiseHolyC(error);
-  }
+  if (error) RaiseHolyC(error);
   return found;
 }
 
-extern "C" uint64_t FileFindCpp(const char *name,CDirEntry *entry,uint64_t flags)
+extern "C" void Let2DrvHC(),Name2DirClusHC(),CdHC(),ISO1FileFindHC(),PrintErrHC();
+extern "C" void Drv2LetHC(),MStrPrintHC();
+
+struct CFileSearch
 {
-  return FileFindOrThrow(name,entry,flags,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),nullptr);
-}
+  CExeFrame frame;
+  const char *filename;
+  char *alt,*full=nullptr;
+  CDirContext *dirc=nullptr;
+
+  static void Release(void *p)
+  {
+    auto &search=*static_cast<CFileSearch *>(p);
+    DirContextDelChecked(search.dirc,false);
+    Free(search.alt);
+    Free(search.full);
+  }
+
+  bool Find(const char *path,CDirEntry &de,uint64_t flags,bool parents,bool want_name)
+  {
+    auto &task=*CurrentTask();
+    const auto old=SilentCpp(true);
+    dirc=reinterpret_cast<CDirContext *>(frame.Invoke(path,DirContextNewHC,0,0,0));
+    SilentCpp(old);
+    if (!dirc) return false;
+    auto *dv=dirc->dv;
+    bool found=false;
+    auto clus=frame.Invoke(dv,Name2DirClusHC,task.cur_dir);
+    do {
+      if (parents) {
+        if (!task.cur_dir || !task.cur_dir[1] || !frame.Invoke("..",CdHC,0)) break;
+        clus=frame.Invoke(dv,Name2DirClusHC,task.cur_dir);
+      }
+      auto find=dv->fs_type==FSt_REDSEA?RedSeaFileFindHC:
+                dv->fs_type==FSt_FAT32?FAT32FileFindHC:
+                dv->fs_type==FSt_ISO9660?ISO1FileFindHC:nullptr;
+      if (find)
+        found=frame.Invoke(dv,find,clus,dirc->mask,&de,flags);
+      else
+        frame.Invoke("File System Not Supported\n",PrintErrHC,0);
+    } while (!found && parents);
+    if (found && want_name) {
+      const auto letter=frame.Invoke(task.cur_dv,Drv2LetHC);
+      if (task.cur_dir[1])
+        full=reinterpret_cast<char *>(frame.Invoke("%C:%s/%s",MStrPrintHC,3,
+                                                   letter,task.cur_dir,de.name));
+      else
+        full=reinterpret_cast<char *>(frame.Invoke("%C:/%s",MStrPrintHC,2,letter,de.name));
+      if (!full) frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
+    }
+    frame.Invoke(dirc,DirContextDelHC,true);
+    dirc=nullptr;
+    return found;
+  }
+};
 
 extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t flags,
                                       CExeFrame frame)
 {
-  return FileFindOrThrow(name,entry,flags,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),&frame);
+  if (flags&~FUG_FILE_FIND)
+    frame.Invoke(reinterpret_cast<void *>(0x465546),ThrowHC,0);
+  if (!name || (*name && name[1]==':' &&
+      !frame.Invoke(reinterpret_cast<void *>(uintptr_t(*name)),Let2DrvHC,0)))
+    return false;
+  CFileSearch search{frame,name,ToggleZorNotZCpp(name)};
+  CDirEntry de;
+  auto found=FileGuardCall(&search,CFileSearch::Release,[&]() {
+    // Try both spellings in the requested directory before looking up.
+    for (int parents=0;parents<1+bool(flags&FUF_SCAN_PARENTS);parents++) {
+      if (search.Find(search.filename,de,flags,parents,entry)) return true;
+      if ((flags&FUF_Z_OR_NOT_Z) && search.alt &&
+          search.Find(search.alt,de,flags,parents,entry)) return true;
+    }
+    return false;
+  });
+  if (entry) {
+    if (found) {
+      *entry=de;
+      entry->full_name=search.full;
+    } else
+      *entry={};
+  }
+  Free(search.alt);
+  return found;
 }

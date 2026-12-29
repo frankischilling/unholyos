@@ -842,6 +842,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   vm.ResetDeadline(40s);
   const auto shading_window = sample_window(window_bounds, "the sphere's starting window");
+  const auto shading_draw = ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0];
   type_cmd("DocClear(,1);");
   int64_t view_x = 320, view_y = 240;
   set_pointer(view_x, view_y);
@@ -916,11 +917,15 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_shading([&] { return !ReadPhysical<1>(vm,mouse+mouse_lb,'b')[0]; },
                "Shading.HC did not receive the button release");
   key("q");
-  wait_shading([&] { return !find_view(); },
-               "Shading.HC left its control in the queue");
+  // Shading.HC calls ViewAnglesDel after SettingsPop restores the directory
+  // and refreshes the window. Let the terminal finish the next command
+  // before inspecting the queue, as we do for CommonAncestor.HC.
   wait_text("T:/Home>");
   type_cmd("54322;");
   wait_text("ans=0x0000D432=54322");
+  Check(!find_view(), "Shading.HC left its control in the queue");
+  Check(ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0] == shading_draw,
+        "Shading.HC did not restore the drawing callback");
   Check(sample_window(window_bounds, "the sphere's restored window") == shading_window,
         "Shading.HC did not restore the terminal geometry");
   std::cout << "Shading.HC drew the sphere and accepted a view-angle drag\n";

@@ -151,31 +151,65 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
   return data;
 }
 
-static bool RawFileDrive(CDrv *dv,int64_t fs_type)
+extern "C" void PrintErrHC();
+
+static bool RawFileDrive(CDrv *dv,int64_t fs_type,CExeFrame frame={})
 {
   if (dv->fs_type==fs_type)
     return true;
-  PrintErrCpp(fs_type==FSt_REDSEA?"Not RedSea Drv\n":
-              fs_type==FSt_FAT32?"Not FAT32 Drv\n":"Not ISO9660 Drv\n",0,nullptr,nullptr);
+  auto *msg=fs_type==FSt_REDSEA?"Not RedSea Drv\n":
+            fs_type==FSt_FAT32?"Not FAT32 Drv\n":"Not ISO9660 Drv\n";
+  if (frame.execute) frame.Invoke(msg,PrintErrHC,0);
+  else PrintErrCpp(msg,0,nullptr,nullptr);
   return false;
+}
+
+void CFileLookup::Alloc(size_t bytes)
+{
+  buf=MAlloc(bytes,CurrentTask()->data_heap);
+  if (!buf) io.Fail(0x6D654D74754FULL); // OutMem
+}
+
+void CFileLookup::Release(void *owner)
+{
+  auto &lookup=*static_cast<CFileLookup *>(owner);
+  Free(lookup.buf);
+  CDrvInit::Release(&lookup.io);
 }
 
 // These internal HolyC entries operate on an explicit directory and exact
 // leaf name. They do not expand archives, search parents or cache payloads.
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
-                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller)
+                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller,
+                       CExeFrame frame)
 {
-  if (flags & ~FUG_FILE_FIND)
+  if (flags&~FUG_FILE_FIND) {
+    if (frame.execute) frame.Invoke(reinterpret_cast<void *>(0x465546),ThrowHC,0);
     RaiseHolyC(0x465546); // FUF
+  }
   if (!res)
     return false;
   MemSet(res, 0, sizeof(*res));
-  DrvChkCpp(dv,true);
-  if (!RawFileDrive(dv, fs_type) || !name)
+  if (frame.execute)
+    frame.Invoke(dv,DrvChkHC,1);
+  else
+    DrvChkCpp(dv,true);
+  if (!RawFileDrive(dv,fs_type,frame) || !name)
     return false;
   if (!FileNameChk(name)) {
-    FileNameError(name,caller);
+    if (frame.execute) frame.Invoke("Invalid FileName: \"%s\".\n",PrintErrHC,1,name);
+    else FileNameError(name,caller);
     return false;
+  }
+  if (frame.execute) {
+    CFileLookup lookup{{dv,frame}};
+    auto found=FileGuardCall(&lookup,CFileLookup::Release,[&]() {
+      lookup.io.Lock();
+      return fs_type==FSt_REDSEA ? lookup.RedSeaLookup(dir,name,*res,flags) :
+                                  lookup.FAT32Lookup(dir,name,*res,flags);
+    });
+    CFileLookup::Release(&lookup);
+    return found;
   }
   CRedSeaDirEntry entry;
   if (!FsFileFind(*dv, dir, name, entry, flags))

@@ -1,6 +1,7 @@
 #include "../KernelB.UHPP"
 
 extern "C" void CdHC(),DirContextDelHC(),DirContextNewHC(),Let2DrvHC();
+extern "C" void DrvHC(),Drv2LetHC(),DrvChkHC();
 
 static void DirContextRestore(CDrv *dv,const char *dir,const CDiagnosticCaller &context)
 {
@@ -58,6 +59,20 @@ extern "C" void DirContextDelCpp(CDirContext *dirc,uint8_t restore)
   DirContextDel(dirc,restore,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
+extern "C" void DirContextDelGuestCpp(CDirContext *dirc,uint8_t restore,CExeFrame frame)
+{
+  if (!dirc) return;
+  auto *dv=dirc->old_dv;
+  if (restore && dv && dv->bd && !(dv->bd->flags&BDF_INIT_IN_PROGRESS) && dirc->old_dir) {
+    // The caller still owns dirc if restoring the drive or path throws.
+    auto *letter=reinterpret_cast<void *>(frame.Invoke(dv,Drv2LetHC));
+    frame.Invoke(letter,DrvHC);
+    frame.Invoke(dirc->old_dir,CdHC,0);
+    restore=false;
+  }
+  DirContextDelCpp(dirc,restore);
+}
+
 static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
 {
   DirContextDelChecked(dirc,text!=nullptr);
@@ -84,86 +99,108 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
   auto *text=dirc->old_dir?PathTrim(name,heap):nullptr;
   if (!text)
     return DirContextOutMem(dirc,nullptr,guest);
-  bool valid = true;
-  auto *buf = text;
-  auto select = [&](uint8_t letter) {
-    auto *drive=frame ? reinterpret_cast<CDrv *>(frame->Invoke(
-        reinterpret_cast<void *>(uintptr_t(letter)),Let2DrvHC,true)) : Let2DrvCpp(letter,false);
-    if (!drive) {
-      if (bad_drive)
-        *bad_drive = true;
-      return false;
+  struct CDirPath
+  {
+    CDirContext *dirc;
+    char *text;
+  } path{dirc,text};
+  const auto change=[&]() -> uintptr_t {
+    bool valid = true;
+    auto *buf = text;
+    auto select = [&](uint8_t letter) {
+      auto *drive=frame ? reinterpret_cast<CDrv *>(frame->Invoke(
+          reinterpret_cast<void *>(uintptr_t(letter)),Let2DrvHC,true)) : Let2DrvCpp(letter,false);
+      if (!drive) {
+        if (bad_drive)
+          *bad_drive = true;
+        return false;
+      }
+      if (drive == task.cur_dv)
+        return true;
+      if (frame)
+        return bool(frame->Invoke(reinterpret_cast<void *>(uintptr_t(letter)),DrvHC));
+      if (!BlkDevChkCpp(drive->bd,false)) {
+        if (bad_drive)
+          *bad_drive=true;
+        return false;
+      }
+      return DrvChecked(letter,&context);
+    };
+    if (*buf && buf[1] == ':') {
+      valid = select(*buf);
+      buf += 2;
     }
-    if (drive == task.cur_dv)
-      return true;
-    if (!BlkDevChkCpp(drive->bd,false)) {
-      if (bad_drive)
+    if (valid && *buf == '~')
+      valid = select('~');
+    dirc->dv = task.cur_dv;
+    if (frame) frame->Invoke(dirc->dv,DrvChkHC,1);
+    else if (valid) {
+      auto *drive=DrvChkCpp(dirc->dv,false);
+      if (!drive && bad_drive)
         *bad_drive=true;
-      return false;
+      valid=drive!=nullptr;
     }
-    return DrvChecked(letter,&context);
-  };
-  if (*buf && buf[1] == ':') {
-    valid = select(*buf);
-    buf += 2;
-  }
-  if (valid && *buf == '~')
-    valid = select('~');
-  dirc->dv = task.cur_dv;
-  if (valid) {
-    auto *drive=DrvChkCpp(dirc->dv,false);
-    if (!drive && bad_drive)
-      *bad_drive=true;
-    valid=drive!=nullptr;
-  }
-  auto cd=[&](const char *path) {
-    if (frame)
-      return frame->Invoke(path,CdHC,make_dirs);
-    const CDiagnosticCaller caller{CdHC,&context};
-    return CdChecked(path,make_dirs,bad_drive,error,&caller);
-  };
-  if (valid) {
-    // The caller owns a writable mask sized from the untrimmed input.
-    dirc->mask=reinterpret_cast<char *>(MAlloc(mask_len+2,heap));
-    if (!dirc->mask)
-      return DirContextOutMem(dirc,text,guest);
-    if (no_mask)
-      *dirc->mask=0;
-    else {
-      // Only the first pattern contributes directory components.
-      char *split = nullptr;
-      for (auto *p = buf; *p && *p != ';'; p++)
-        if (*p == '/')
-          split = p;
-      StrCpyCpp(dirc->mask,split?split+1:buf);
-      if (split == buf)
-        split++;
-      *(split ? split : buf) = 0;
-    }
-    valid=!*buf || cd(buf);
-  }
-  if (valid && make_mask) {
-    bool is_dir=!*dirc->mask;
-    if (!is_dir && (!make_dirs || FileNameChk(dirc->mask))) {
-      const bool old_silent=SilentCpp(true);
-      is_dir=cd(dirc->mask);
-      if (!error || !*error)
-        SilentCpp(old_silent);
-    }
-    if (is_dir) {
-      Free(dirc->mask);
-      dirc->mask = StrNew("*", heap);
+    auto cd=[&](const char *path) {
+      if (frame)
+        return frame->Invoke(path,CdHC,make_dirs);
+      const CDiagnosticCaller caller{CdHC,&context};
+      return CdChecked(path,make_dirs,bad_drive,error,&caller);
+    };
+    if (valid) {
+      // The caller owns a writable mask sized from the untrimmed input.
+      dirc->mask=reinterpret_cast<char *>(MAlloc(mask_len+2,heap));
       if (!dirc->mask)
-        return DirContextOutMem(dirc,text,guest);
+        return UINTPTR_MAX;
+      if (no_mask)
+        *dirc->mask=0;
+      else {
+        // Only the first pattern contributes directory components.
+        char *split = nullptr;
+        for (auto *p = buf; *p && *p != ';'; p++)
+          if (*p == '/')
+            split = p;
+        StrCpyCpp(dirc->mask,split?split+1:buf);
+        if (split == buf)
+          split++;
+        *(split ? split : buf) = 0;
+      }
+      valid=!*buf || cd(buf);
     }
-  }
+    if (valid && make_mask) {
+      bool is_dir=!*dirc->mask;
+      if (!is_dir && (!make_dirs || FileNameChk(dirc->mask))) {
+        const bool old_silent=SilentCpp(true);
+        is_dir=cd(dirc->mask);
+        if (!error || !*error)
+          SilentCpp(old_silent);
+      }
+      if (is_dir) {
+        Free(dirc->mask);
+        dirc->mask = StrNew("*", heap);
+        if (!dirc->mask)
+          return UINTPTR_MAX;
+      }
+    }
+    return valid;
+  };
+  auto valid=frame ? FileGuardCall(&path,[](void *p) {
+    auto &path=*static_cast<CDirPath *>(p);
+    DirContextDelChecked(path.dirc,false);
+    Free(path.text);
+  },change) : change();
+  if (valid==UINTPTR_MAX)
+    return DirContextOutMem(dirc,text,guest);
   Free(text);
   if (error && *error) {
     DirContextDelChecked(dirc,false,&context);
     return nullptr;
   }
   if (!valid || (bad_drive && *bad_drive)) {
-    DirContextDelChecked(dirc,true,&context);
+    if (frame)
+      FileGuardCall(dirc,[](void *p) { DirContextDelChecked(static_cast<CDirContext *>(p),false); },
+                    [&]() { return frame->Invoke(dirc,DirContextDelHC,1); });
+    else
+      DirContextDelChecked(dirc,true,&context);
     return nullptr;
   }
   return dirc;
