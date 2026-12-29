@@ -340,6 +340,12 @@ public:
         file.find_first_of("$\"\\,\r\n") != file.npos)
       throw std::runtime_error("Invalid source map extent or name for " +
                                entry.name);
+    if (wrapper) {
+      // Adjacent adapters share a boundary. A real start takes priority
+      // over the zero-line marker left by the preceding range.
+      adapters.insert_or_assign(entry.offset,*wrapper);
+      adapters.try_emplace(entry.offset+entry.limit-entry.start,CSourceMapLine{});
+    }
     auto rows=Rows(entry,lines,first,wrapper);
     if (classic_size+rows.size()>UINT32_MAX)
       throw std::runtime_error("Oversized native source map for "+entry.name);
@@ -415,9 +421,26 @@ private:
   uint32_t anchor=0;
   Bytes data;
   std::vector<CNativeSourceBody> bodies;
+  std::map<uint64_t,CSourceMapLine> adapters;
 
   void FinishBodies()
   {
+    if (!adapters.empty()) {
+      Bytes prefix;
+      AppendU32(prefix,NATIVE_SOURCE_ADAPTERS);
+      const auto rows=PackRows("assembly adapters",0,[&](const auto &add) {
+        for (const auto &[offset,source]:adapters)
+          add(offset,source.line?&source:nullptr);
+      });
+      prefix.insert(prefix.end(),rows.begin(),rows.end());
+      while (prefix.size()%4)
+        prefix.push_back(0);
+      if (prefix.size()+data.size()>UINT32_MAX)
+        throw std::runtime_error("Oversized adapter directory");
+      data.insert(data.begin(),prefix.begin(),prefix.end());
+      for (auto &body:bodies)
+        body.rows+=prefix.size();
+    }
     std::sort(bodies.begin(),bodies.end(),[](const auto &a,const auto &b) {
       return a.start<b.start;
     });
@@ -448,10 +471,8 @@ private:
     bins.insert(bins.begin()+anchor_end+padding,data.begin(),data.end());
   }
 
-  static Bytes Rows(const CSourceMapExport &entry,
-                    const std::map<uint64_t,CSourceMapLine> &lines,
-                    std::map<uint64_t,CSourceMapLine>::const_iterator first,
-                    const CSourceMapLine *wrapper)
+  template<class Emit>
+  static Bytes PackRows(const std::string &name,uint64_t start,Emit emit)
   {
     std::vector<CNativeSourceRow> rows;
     std::map<std::string,uint32_t> paths;
@@ -466,30 +487,12 @@ private:
         }
         file=path->second;
       }
-      rows.push_back({uint32_t(pc-entry.start),line ? line->line : 0,file});
+      rows.push_back({uint32_t(pc-start),line ? line->line : 0,file});
     };
-    if (wrapper)
-      add(entry.start,wrapper);
-    else {
-      const CSourceMapLine *previous=nullptr;
-      uint64_t next=entry.start;
-      for (auto at=first;at!=lines.end() && at->first<entry.limit;++at) {
-        if (at->first>next) {
-          add(next,nullptr);
-          previous=nullptr;
-        }
-        if (!previous || at->second.line!=previous->line ||
-            at->second.file!=previous->file)
-          add(at->first,&at->second);
-        previous=&at->second;
-        next=at->first+1;
-      }
-      if (next<entry.limit)
-        add(next,nullptr);
-    }
+    emit(add);
     const auto string_offset=sizeof(CNativeSourceRows)+rows.size()*sizeof(rows[0]);
     if (string_offset>UINT32_MAX || strings.size()>UINT32_MAX-string_offset)
-      throw std::runtime_error("Oversized native source rows for "+entry.name);
+      throw std::runtime_error("Oversized native source rows for "+name);
     Bytes out;
     out.reserve(string_offset+strings.size());
     AppendU32(out,NATIVE_SOURCE_ROWS);
@@ -502,6 +505,34 @@ private:
     }
     out.insert(out.end(),strings.begin(),strings.end());
     return out;
+  }
+
+  static Bytes Rows(const CSourceMapExport &entry,
+                    const std::map<uint64_t,CSourceMapLine> &lines,
+                    std::map<uint64_t,CSourceMapLine>::const_iterator first,
+                    const CSourceMapLine *wrapper)
+  {
+    return PackRows(entry.name,entry.start,[&](const auto &add) {
+      if (wrapper)
+        add(entry.start,wrapper);
+      else {
+        const CSourceMapLine *previous=nullptr;
+        uint64_t next=entry.start;
+        for (auto at=first;at!=lines.end() && at->first<entry.limit;++at) {
+          if (at->first>next) {
+            add(next,nullptr);
+            previous=nullptr;
+          }
+          if (!previous || at->second.line!=previous->line ||
+              at->second.file!=previous->file)
+            add(at->first,&at->second);
+          previous=&at->second;
+          next=at->first+1;
+        }
+        if (next<entry.limit)
+          add(next,nullptr);
+      }
+    });
   }
 
   static void AppendU32(Bytes &bytes,uint32_t value)

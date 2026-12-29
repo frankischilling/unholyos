@@ -83,6 +83,39 @@ inline const CNativeSourceFooter *NativeSourceFooter(const CNativeSourceRows &ma
   return footer;
 }
 
+// The module can retain the macro locations of public entries whose
+// individual exports disappear in HashTablePurge. The prefix is optional
+// so maps without an adapter table still resolve their private bodies.
+constexpr uint32_t NATIVE_SOURCE_ADAPTERS=0x3141534E; // NSA1
+
+inline const CNativeSourceRows *NativeAdapterRows(const CNativeSourceRows &map,
+                                                   const CNativeSourceFooter &footer)
+{
+  const auto *base=reinterpret_cast<const uint8_t *>(&map)+map.size-footer.size;
+  const auto size=footer.size-sizeof(footer)-size_t(footer.count)*sizeof(CNativeSourceBody);
+  if (size<4 || *reinterpret_cast<const uint32_t *>(base)!=NATIVE_SOURCE_ADAPTERS)
+    return nullptr;
+  return NativeSourceRows(base+4,size-4);
+}
+
+inline const CNativeSourceRow *NativeAdapterRowAt(const CNativeSourceRows &map,
+                                                  uintptr_t anchor,uintptr_t start,
+                                                  uintptr_t addr,const CNativeSourceRows *&rows)
+{
+  const auto *footer=NativeSourceFooter(map);
+  if (!footer || anchor<footer->anchor || addr<=start)
+    return nullptr;
+  const auto base=anchor-footer->anchor;
+  if (start<base || addr-base>UINT32_MAX)
+    return nullptr;
+  rows=NativeAdapterRows(map,*footer);
+  const auto *row=rows?NativeSourceRowAt(*rows,addr-base):nullptr;
+  if (!row || row->offset!=start-base)
+    return nullptr;
+  const auto *first=reinterpret_cast<const CNativeSourceRow *>(rows+1);
+  return row+1<first+rows->count && addr-base<row[1].offset ? row : nullptr;
+}
+
 inline bool NativeSourceBodyFind(const CNativeSourceRows &map,uintptr_t anchor,
                                  uintptr_t addr,CNativeBodyMatch &match)
 {

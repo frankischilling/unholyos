@@ -42,6 +42,38 @@ Bool NativeLinkPair(U8 *name,U8 *base)
   return ok;
 }
 
+// Adam compiled this function before binding it to Training.asm.
+// Check both bodies even when DolDocOverview's address moves elsewhere.
+Bool NativeTrainingRow(U8 *name)
+{
+  CHashFun *f=HashFind(name,Fs->hash_table,HTT_FUN);
+  U8 *pc,*link,*sig,*src,*old;
+  I64 i;
+  Bool ok;
+  if (!f || !f->dbg_info) return FALSE;
+  pc=f->exe_addr;
+  old=f->dbg_info->body[0];
+  if (!old || old==pc || *pc!=0xE8 || pc[5]!=0xE8 || pc[10]!=0xE9) return FALSE;
+  sig=MStrPrint("%s(",name);
+  link=MStrPrint("MN:%s",name);
+  ok=NativeLinkRow(link,":/Adam/Training.HC",sig);
+  Free(link);
+  link=SrcEdLink(pc,1);
+  if (!link || !NativeLinkRow(link,":/Adam/Training.HC",sig)) ok=FALSE;
+  Free(link);
+  src=SrcFileName(old,1);
+  if (!src || !StrMatch(":/Adam/Training.HC",src)) ok=FALSE;
+  Free(src);Free(sig);
+  sig=MStrPrint("HOLYC_CPP %sHC,",name);
+  for (i=1;i<=14;i++) {
+    link=SrcEdLink(pc+i,1);
+    if (!link || !NativeLinkRow(link,":/Adam/Training.asm",sig)) ok=FALSE;
+    Free(link);
+  }
+  Free(sig);
+  return ok;
+}
+
 // DolDocOverview.DD supplies an address in the loaded kernel. Its
 // instruction can change when the code before it changes size.
 Bool NativeAddressRow()
@@ -216,6 +248,11 @@ U0 DocNativeLinks()
   if (NativeKernelRows("DirFilesSort","BlkDev/DskDirA")==15) bits|=64;
   if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea")==15) bits|=128;
   "Kernel label rows %X DONE\n",bits;
+  bits=0;
+  if (NativeTrainingRow("KeyMapFamily")) bits|=1;
+  if (NativeTrainingRow("KeyMap")) bits|=2;
+  if (NativeTrainingRow("TipOfDay")) bits|=4;
+  "Training rows %X DONE\n",bits;
 }
 
 DocNativeLinks;

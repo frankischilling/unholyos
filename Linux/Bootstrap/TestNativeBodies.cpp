@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 
 using namespace std::string_literals;
 
@@ -149,8 +150,12 @@ static auto ExpectedAssembly(bool kernel)
   return expected;
 }
 
+// The module index must keep the public map's exact start, limit,
+// macro line and file even when Adam discards the individual export.
+using AdapterRanges=std::set<std::tuple<uint32_t,uint32_t,uint32_t,std::string>>;
+
 static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
-                        uint32_t anchor,const std::vector<uint32_t> &exports,
+                        uint32_t anchor,const std::vector<uint32_t> &exports,const AdapterRanges &ranges,
                         const char *path)
 {
   const auto *footer=NativeSourceFooter(map);
@@ -160,6 +165,37 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
   const auto *dir=reinterpret_cast<const CNativeSourceBody *>(base+size);
   constexpr uintptr_t load=0x23456000;
   const uintptr_t address=load+anchor;
+  const auto *adapters=NativeAdapterRows(map,*footer);
+  Check(adapters,"Missing public adapter rows");
+  const auto *rows=reinterpret_cast<const CNativeSourceRow *>(adapters+1);
+  const auto *strings=reinterpret_cast<const char *>(adapters);
+  size_t checked=0;
+  for (size_t i=0;i<adapters->count;i++) {
+    const auto &row=rows[i];
+    const auto start=load+row.offset;
+    const CNativeSourceRows *table=nullptr;
+    Check((!i || rows[i-1].offset<row.offset) &&
+          !NativeAdapterRowAt(map,address,start,start,table),"Shadowed adapter entry");
+    if (!row.line) {
+      Check(!row.file && !NativeSourceRowAt(*adapters,row.offset),"Source in an adapter gap");
+      continue;
+    }
+    Check(i+1<adapters->count,"Unterminated adapter range");
+    const auto end=load+rows[i+1].offset;
+    Check(row.file>=sizeof(*adapters)+adapters->count*sizeof(row) && row.file<adapters->size &&
+          std::memchr(strings+row.file,0,adapters->size-row.file),"Bad adapter path");
+    const std::string path=strings+row.file;
+    Check(ranges.contains({row.offset,rows[i+1].offset,row.line,path}),
+          "Adapter range differs from public map in "+path+" at line "+std::to_string(row.line));
+    if (end-start>1) {
+      Check(NativeAdapterRowAt(map,address,start,start+1,table)==&row && table==adapters &&
+            NativeAdapterRowAt(map,address,start,end-1,table)==&row &&
+            !NativeAdapterRowAt(map,address,start,end,table) &&
+            !NativeAdapterRowAt(map,address,start-1,start+1,table),"Incorrect adapter extent");
+      ++checked;
+    }
+  }
+  Check(checked,"No interior adapter addresses checked");
   CNativeBodyMatch found{};
   size_t lines=0,bytes=0;
   auto expected=ExpectedAssembly(!anchor);
@@ -214,7 +250,8 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
   for (const auto start:exports)
     Check(!NativeSourceBodyFind(map,address,load+start,found),"Hidden public entry");
   std::cout<<path<<" resolved "<<footer->count<<" private functions, "<<lines
-           <<" line ranges and "<<bytes<<" bytes with "<<exports.size()<<" public entries\n";
+           <<" line ranges and "<<bytes<<" bytes with "<<exports.size()<<" public entries and "
+           <<checked<<" adapter ranges in "<<adapters->size<<" bytes\n";
 }
 
 static void CheckMap(const Sources &sources,const Bytes &symbols,const char *path)
@@ -226,6 +263,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   std::string_view text(reinterpret_cast<const char *>(bytes.data()),pos-1);
   uint32_t index=0,anchor=0;
   std::vector<uint32_t> exports,storage;
+  AdapterRanges ranges;
   bool kernel=false,doc_write=false;
   for (;pos<bytes.size();) {
     const auto number=ReadLE(bytes,pos,4);
@@ -260,6 +298,10 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     Check(rows && rows->size==size-classic,"Invalid native rows");
     const auto *footer=NativeSourceFooter(*rows);
     CheckRows(sources,*rows,limit-start,rows->size-(footer?footer->size:0),link);
+    if (rows->count==1) {
+      const auto *row=NativeSourceRowAt(*rows,0);
+      ranges.emplace(start,limit,row->line,reinterpret_cast<const char *>(rows)+row->file);
+    }
     if (link.starts_with("$LK,\""s+NATIVE_KERNEL_MAP+"\",") ||
         link.starts_with("$LK,\""s+NATIVE_COMPILER_MAP+"\",")) {
       Check(footer && storage.empty(),"Expected one native function directory");
@@ -288,7 +330,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
         "Missing or misplaced data links");
   std::cout<<path<<" verified "<<labels.size()<<" plain source links\n";
   CheckBodies(sources,*NativeSourceRows(storage.data(),storage.size()*4),
-              anchor,exports,path);
+              anchor,exports,ranges,path);
 }
 
 int main(int argc,char **argv)

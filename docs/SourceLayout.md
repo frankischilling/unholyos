@@ -13067,10 +13067,24 @@ use count. Without these maps, `FunSegFind` still supplies the names.
 The address example in `Doc/DolDocOverview.DD` uses `AD:0x11000`.
 Terry A. Davis's `Adam/DolDoc/DocLink.HC::EdLinkCvt` evaluates the
 expression and passes the result to `Kernel/FunSeg.HC::SrcEdLink`.
-The 5.03 DVD opens `Kernel/KHashB.HC`. The same address in the native
-DVD falls inside the bit transpose in `Adam/Gr/GrAsm.asm::DCBlotColor4`.
-[DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC) checks the
-loaded address and reads the line the editor opens.
+The 5.03 DVD opens `Kernel/KHashB.HC`. The native instruction at that
+address changes as the kernel grows. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
+checks the loaded address and reads the line the editor opens.
+
+When Adam compiles a function such as `KeyMap`, `BindNativeEntry`
+redirects calls to the assembly adapter. `HashTablePurge` can then
+remove the loader export. A link to the function name, its entry point
+or the retained HolyC body still opens `Adam/Training.HC`. An address
+inside the adapter opens the corresponding macro in `Adam/Training.asm`.
+The module map keeps a second, address-ordered set of rows for public
+macros. Its optional `NSA1` prefix precedes the private functions.
+The lookup checks the live entry address against the start of the
+range. A zero line marks a gap. The compiled function keeps its
+original `CDbgInfo` allocation and line numbers.
+
+`make test-native-bodies` checks these ranges against the individual
+export maps after relocation. The guest test follows every interior
+byte of the three adapters for `KeyMapFamily`, `KeyMap` and `TipOfDay`.
 
 The graphics and text loops, mesh callbacks, shared HolyC frames and
 imports carry ELF function sizes. NASM places `DCScale` and

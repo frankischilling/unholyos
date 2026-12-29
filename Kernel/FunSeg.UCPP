@@ -506,7 +506,7 @@ static const CHashExport *SourceExport(const char *name)
 
 // MapFileLoad owns the primary export's line table. Resolve it from the
 // current task so unloading a map cannot leave a cached pointer behind.
-static bool NativeBodyFind(uintptr_t addr,CNativeBodyMatch &body)
+static const CNativeSourceRows *NativeModuleRows(uintptr_t addr,uintptr_t &address)
 {
   const char *name;
   if (MEM_BOOT_BASE<=addr && addr<0xA0000)
@@ -514,15 +514,22 @@ static bool NativeBodyFind(uintptr_t addr,CNativeBodyMatch &body)
   else if (compiler_code_base<=addr && addr<compiler_code_limit)
     name=NATIVE_COMPILER_MAP;
   else
-    return false;
+    return nullptr;
   if (!CurrentTask() || !ChkCodePtr(addr))
-    return false;
+    return nullptr;
   const auto *anchor=SourceExport(name);
   if (!anchor || !anchor->sym.dbg_info)
-    return false;
+    return nullptr;
   const auto *info=static_cast<const CDbgInfo *>(anchor->sym.dbg_info);
-  const auto *rows=ExportSourceRows(anchor->sym,*info);
-  return rows && NativeSourceBodyFind(*rows,anchor->val,addr,body);
+  address=anchor->val;
+  return ExportSourceRows(anchor->sym,*info);
+}
+
+static bool NativeBodyFind(uintptr_t addr,CNativeBodyMatch &body)
+{
+  uintptr_t anchor;
+  const auto *rows=NativeModuleRows(addr,anchor);
+  return rows && NativeSourceBodyFind(*rows,anchor,addr,body);
 }
 
 const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
@@ -608,6 +615,22 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
     if (auto *rows=ExportSourceRows(*sym,*map)) {
       NativeLocation(*rows,ExportSourceRow(*rows,*sym,addr),addr,count,line,file,mem_task);
       return;
+    }
+    // BindNativeEntry changes exe_addr but leaves the compiled HolyC
+    // body's debug range intact. Keep its entry link. Resolve instruction
+    // offsets against the matching public adapter in the module map.
+    if ((sym->hash.type&HTT_FUN) && NativeCodeAddr(addr)) {
+      const auto &fun=reinterpret_cast<const CHashFun &>(*sym);
+      const auto start=reinterpret_cast<uintptr_t>(fun.exe_addr);
+      uintptr_t anchor;
+      if (addr>start && NativeEntry(fun))
+        if (const auto *module=NativeModuleRows(addr,anchor)) {
+          const CNativeSourceRows *rows;
+          if (const auto *row=NativeAdapterRowAt(*module,anchor,start,addr,rows)) {
+            NativeLocation(*rows,row,addr,count,line,file,mem_task);
+            return;
+          }
+        }
     }
     addr=SourceMapAddress(*sym,addr);
     if (file && !HasMappedSource(*map,addr,count))
