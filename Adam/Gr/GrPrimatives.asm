@@ -17,7 +17,7 @@ GLOBAL DCClipLineHC,GrPlot1HC,GrFloodFillRayHC,GrFillSemiCircleHC
 GLOBAL GrLinePlot0HC,GrLinePlotHC,GrLineFat3HC
 EXTERN DCClipLine,GrPlot1,GrFloodFillRay,GrFillSemiCircle,GrLinePlot0,GrLinePlot
 EXTERN GrLineFat3Cpp
-EXTERN GrPeekCpp,GrLineSolidCpp,gr_line_source
+EXTERN GrPeekCpp,gr_line_source
 EXTERN GrBlot3GuestCpp,gr_blot3_source
 
 %define CDC_WIDTH	16
@@ -106,21 +106,9 @@ HOLYC_CPP Gr3BSpline3HC,Gr3BSpline3Cpp,4,1
 HOLYC_CPP GrFillTri0HC,GrFillTri0Cpp,4
 
 GrLineGuestHC:
-	MOV	RAX,[RSP+8]
-	TEST	RAX,RAX
-	JZ	.source
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
-	MOV	RDX,[RBP+32]
-	MOV	RCX,[RBP+40]
-	MOV	R8,[RBP+48]
-	MOV	R9,[RBP+56]
-	HC_FRAME_CALL GrLineSolidCpp,7
-	CMP	RAX,-1
-	JE	.source
-	RET	56
-.source:
+	CMP	QWORD [RSP+8],0
+	JNE	GrLineHC
+	; An explicit null is different from the gr.dc default argument.
 	MOV	RAX,[REL gr_line_source]
 	TEST	RAX,RAX
 	JZ	GrLineHC

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../Kernel/KernelA.UHPP"
+#include "../../Kernel/KernelC.UHPP"
 
 extern "C" bool TextCharCpp(CTask *task, uint8_t allow_border, int64_t x,
                              int64_t y, uint32_t d);
@@ -26,6 +26,34 @@ void GrExtents(CDC *dc, int64_t left, int64_t top, int64_t right,
                int64_t bottom);
 extern "C" bool GrPlot3BCpp(CDC *dc, int64_t x, int64_t y, int64_t z);
 extern "C" bool GrPlot3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z);
+
+inline void GrWritePixel(CDC &dc,uint8_t &dst,CColorROPU16 color,
+                         uint8_t bkcolor)
+{
+  switch (color.rop) {
+  case ROPB_EQU:
+  case ROPB_MONO:
+    dst = color.color;
+    break;
+  case ROPB_COLLISION:
+    if (dst!=TRANSPARENT && dst!=bkcolor)
+      dc.collision_cnt++;
+    break;
+  case ROPB_XOR:
+    dst ^= color.color;
+    break;
+  }
+}
+
+inline void GrPlotInk(CDC &dc,int64_t x,int64_t y,int64_t d,
+                      CColorROPU32 color,uint8_t bkcolor)
+{
+  if ((color.c1.rop&ROPBF_PROBABILITY_DITHER)
+        ? RandU16Cpp()<dc.dither_probability_u16
+        : (color.c1.rop&ROPBF_DITHER) && ((x^y)&1))
+    color.c0.color=color.c1.color;
+  GrWritePixel(dc,dc.body[d],color.c0,bkcolor);
+}
 
 inline bool GrThinOffscreen(const CDC &dc)
 {
@@ -153,6 +181,14 @@ bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
 extern "C" int64_t GRWriteCpp(const char *filename,CDC *dc,int64_t dcsf_flags);
 extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                              int64_t h);
+struct CGrSpanFrame
+{
+  const uintptr_t *rbp;
+  int64_t (*divide)(uint64_t,int64_t,const uintptr_t *);
+};
+static_assert(sizeof(CGrSpanFrame)==16 && offsetof(CGrSpanFrame,divide)==8);
+extern "C" int64_t GrSpan(CDC &dc,int64_t first,int64_t last,int64_t across,
+                          int64_t z1,int64_t z2,bool vertical,CGrSpanFrame frame);
 extern "C" int64_t GrHLineCpp(CDC *dc, int64_t x1, int64_t x2, int64_t y,
                               int64_t z1, int64_t z2);
 extern "C" int64_t GrVLineCpp(CDC *dc, int64_t x, int64_t y1, int64_t y2,

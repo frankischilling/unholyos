@@ -900,6 +900,7 @@ import native PutKeyCpp __unholyos_sysv.PutKeyCpp
 import native RandU32Cpp __unholyos_sysv.RandU32Cpp
 import native GrHLineCpp __unholyos_sysv.GrHLineCpp
 import native GrVLineCpp __unholyos_sysv.GrVLineCpp
+import native GrSpan __unholyos_sysv.GrSpan
 import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp

@@ -408,9 +408,12 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"Gr2Bezier3", 2},     {"Gr3Bezier3", 2},       {"Gr2BSpline3", 4},
       {"Gr3BSpline3", 4},    {"GrFillTri0", 4}};
   CAdamSourceVersion gr_prim{gr_prim_source,gr_prim_size};
-  if (!AdamSourceLoad(graphics_primitives,retained_code,0,&gr_prim) ||
-      !AdamStageSources(table,startup.points,points,gr_prim.matched) ||
-      !AdamStageKernelSources(table,startup.primitives,primitives,gr_prim.matched))
+  if (!AdamSourceLoad(graphics_primitives,retained_code,0,&gr_prim))
+    return graphics_primitives;
+  // Compile calls to an edited Line, GrPlot0 or GrBlot with the guest's entries.
+  const bool native=gr_prim.matched && gr_math.matched && gr_bitmap.matched;
+  if (!AdamStageSources(table,startup.points,points,native) ||
+      !AdamStageKernelSources(table,startup.primitives,primitives,native))
     return graphics_primitives;
   constexpr const char *graphics_composites = "/Adam/Gr/GrComposites.HC";
   static constexpr CAdamKernelSource composites[]{

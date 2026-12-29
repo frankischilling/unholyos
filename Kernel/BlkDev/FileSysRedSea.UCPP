@@ -32,7 +32,8 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot,bool formatting)
   if (boot.sects > end - first || !boot.bitmap_sects ||
       (dv.bd->type==BDT_ATA && (dv.size<=0 || boot.sects>uint64_t(dv.size))) ||
       boot.bitmap_sects >= boot.sects ||
-      (boot.sects - 1) / (8 * BLK_SIZE) >= boot.bitmap_sects ||
+      // DrvFATBlkSet indexes bits from data_area, after the bitmap sectors.
+      (boot.sects-boot.bitmap_sects-1)/(8*BLK_SIZE)>=boot.bitmap_sects ||
       (boot.root_clus<first+boot.bitmap_sects && !(formatting && !boot.root_clus)) ||
       boot.root_clus >= first + boot.sects)
     return false;

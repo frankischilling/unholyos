@@ -25,7 +25,7 @@ constexpr std::string_view iso_init_exceptions[]{"Drv","Drv"};
 constexpr std::string_view dvd_transfer_exceptions[]{
     "Drv","BlkDev","Drv","Drv","Drv","BlkDev","Drv"};
 constexpr CTextProbe drive_init_probes[]{
-    {"drive-init", "/DriveInitProbe.HC", "", "Drive init ", "DONE", "Drive init F F DONE\n", {}, true},
+    {"drive-init", "/DriveInitProbe.HC", "", "Drive init ", "DONE", "Drive init F F 7 DONE\n", {}, true},
     {"ata-sectors", "/AtaSectorState.HC", "", "ATA sectors ", "DONE", "ATA sectors FFFF DONE\n", {}, true},
     {"iso-init", "/ISOInitProbe.HC", "", "ISO init ", "DONE", "ISO init 3F DONE\n", iso_init_exceptions, true},
     {"format-entry", "/FormatEntryProbe.HC", "", "Format entry ", "DONE", "Format entry F DONE\n", {}, true},

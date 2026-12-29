@@ -486,8 +486,9 @@ extern "C" {
 uintptr_t gr_line_source;
 }
 
-static void GrLineSolidWalk(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
-                            int64_t y2, uint8_t color, bool xor_color)
+template<bool solid>
+static void GrLineWalk(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
+                       uint8_t color=0,bool xor_color=false)
 {
   int64_t dx = x2 - x1, dy = y2 - y1;
   const auto adx = AbsI64(dx), ady = AbsI64(dy);
@@ -502,11 +503,15 @@ static void GrLineSolidWalk(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
   for (int64_t i = 0;; i++) {
     if (GrPixelVisible(dc, x, y, true)) {
       dc->db_z = 0;
-      auto &dst = dc->body[dc->width_internal * y + x];
-      if (xor_color)
-        dst ^= color;
-      else
-        dst = color;
+      const auto offset=dc->width_internal*y+x;
+      if constexpr (solid) {
+        auto &dst=dc->body[offset];
+        if (xor_color)
+          dst^=color;
+        else
+          dst=color;
+      } else
+        GrPlotInk(*dc,x,y,offset,dc->color,dc->bkcolor.c0.color);
     }
     if (x == x2 && y == y2)
       break;
@@ -523,24 +528,23 @@ static void GrLineSolidWalk(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
   }
 }
 
-extern "C" int64_t GrLineSolidCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
-                                  int64_t y2, int64_t step, int64_t start)
+static bool GrLineClipped(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2)
 {
-  if (!dc || step != 1 || start || dc->brush || !dc->body ||
-      dc->width <= 0 || dc->height <= 0 || dc->width_internal < dc->width ||
-      ((dc->flags & DCF_SCRN_BITMAP) && !dc->win_task) ||
-      (dc->flags & (DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS | DCF_DONT_DRAW)))
-    return -1;
-  const auto color = dc->color;
-  const bool xor_color = color.c0.rop == ROPB_XOR;
-  if ((color.c0.rop != ROPB_EQU && color.c0.rop != ROPB_MONO && !xor_color) ||
-      (color.c1.rop & (ROPBF_DITHER | ROPBF_PROBABILITY_DITHER)))
-    return -1;
-  if (!DCClipLine(dc, &x1, &y1, &x2, &y2))
+  if (!DCClipLine(dc,&x1,&y1,&x2,&y2))
     return false;
-
-  if ((dc->flags & DCF_SCRN_BITMAP) || (x1 != x2 && y1 != y2)) {
-    GrLineSolidWalk(dc, x1, y1, x2, y2, color.c0.color, xor_color);
+  if (!dc->body || dc->width_internal<dc->width ||
+      (dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS|DCF_DONT_DRAW)))
+    return Line(dc,x1,y1,0,x2,y2,0,GrLinePlot0,1,0);
+  const auto color=dc->color;
+  const bool xor_color=color.c0.rop==ROPB_XOR;
+  if ((color.c0.rop!=ROPB_EQU && color.c0.rop!=ROPB_MONO && !xor_color) ||
+      (color.c1.rop&(ROPBF_DITHER|ROPBF_PROBABILITY_DITHER))) {
+    // GrLinePlot0 draws one sample per visible point, including the endpoint.
+    GrLineWalk<false>(dc,x1,y1,x2,y2);
+    return true;
+  }
+  if ((dc->flags&DCF_SCRN_BITMAP) || (x1!=x2 && y1!=y2)) {
+    GrLineWalk<true>(dc,x1,y1,x2,y2,color.c0.color,xor_color);
     return true;
   }
   dc->db_z = 0;
@@ -581,15 +585,11 @@ extern "C" uint64_t GrLineCpp(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
 {
   if (!dc)
     dc = gr.dc;
-  auto solid = GrLineSolidCpp(dc, x1, y1, x2, y2, step, start);
-  if (solid >= 0)
-    return solid;
   auto *db = dc->depth_buf;
   dc->depth_buf = nullptr;
   bool res;
   if (step == 1 && !start && !dc->brush)
-    res = DCClipLine(dc, &x1, &y1, &x2, &y2) &&
-          Line(dc, x1, y1, 0, x2, y2, 0, GrLinePlot0, step, start);
+    res=GrLineClipped(dc,x1,y1,x2,y2);
   else
     res = Line(dc, x1, y1, 0, x2, y2, 0, GrLinePlot, step, start);
   dc->depth_buf = db;
@@ -768,14 +768,8 @@ static bool GrLine3Pass(CDC *dc, CD3I64 p1, CD3I64 p2, int64_t step,
   if (step != 1 || dc->brush)
     return Line(dc, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, GrPlot3Cpp, step,
                 start);
-  if (!start && dc->thick < 2 && !dc->depth_buf) {
-    // The thin 3D path ignores Z after transformation, just like GrLine.
-    const auto solid = GrLineSolidCpp(dc, p1.x, p1.y, p2.x, p2.y, step, start);
-    if (solid >= 0)
-      return solid;
-    return DCClipLine(dc, &p1.x, &p1.y, &p2.x, &p2.y) &&
-           Line(dc, p1.x, p1.y, 0, p2.x, p2.y, 0, GrLinePlot0, step, start);
-  }
+  if (!start && dc->thick<2 && !dc->depth_buf)
+    return GrLineClipped(dc,p1.x,p1.y,p2.x,p2.y);
   return GrLineFat3(dc, p1, p2, dc->thick, start) != 0;
 }
 

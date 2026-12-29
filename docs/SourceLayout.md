@@ -3010,13 +3010,24 @@ HolyC fixture checks every eight-pixel acceptance mask, including ties,
 negative depths, unaligned endpoints, and untouched row padding.
 The C++ span routine handles ordinary window geometry, XOR, collision,
 both dither modes, nearest-point and extent tracking, and suppressed
-drawing. It advances the probability dither sequence at each position,
-even when the depth test rejects a pixel. Short constant-depth spans
-use the same paired stores and tail as longer runs. Unusual window
-geometry, overlapping image and depth buffers, and multicore draws
-retain the loaded HolyC entry from `GrBitMap.HC`.
-The window dither probe checks reversed, clipped horizontal and vertical
-spans, rejected depth samples, padding and the final random seed.
+drawing. Without a depth buffer, both adapters call `GrRectCpp` for a
+one-pixel rectangle. With overlapping buffers or multiple active cores,
+the general loop writes each depth before its pixel. Depth spans clip
+before dividing. When the endpoint distance wraps below zero, the guest
+entry in `GrBitMapDepth.asm` uses signed `IDIV` with the original frame.
+Kernel callers use `GrSpanSlope`. A distance of -1 with a numerator of
+`I64_MIN` raises `DivZero` on a visible row and returns zero on a row
+outside the bitmap. `SpanFar` checks the instruction's owner, the calling
+function, and the device context on the stack. A negative window origin
+with depth or a flat span outside the rectangle arithmetic bounds keeps
+the loaded HolyC entry.
+
+`GrProbabilityDepthSpan` in `GrBitMap.asm` draws visible runs. For window
+draws, `GrSpan` checks the first pixel and each new character cell. The
+window immediately below the manager draws through covered cells.
+Every position consumes a random value, including covered and rejected
+pixels. The final sample belongs to the whole span. `SpanWindows.HC`
+checks the counts, pixels, padding, depth, and final seed against the DVD.
 After compiling `GrPrimatives.HC`, Adam binds `GrFillCircle`, `GrLine3`
 and `GrFillTri0` before loading `GrComposites.HC`. It then binds
 `GrFillPoly3`, `GrRectB`, `GrRect3`, `GrBorder` and `Gr3Mesh` before
@@ -3158,11 +3169,18 @@ serial output includes the point count and sum of the coordinates.
 Offscreen axis lines retain their span fast paths. Window lines test
 coverage at each point as in `GrPrimatives.HC::GrLinePlot0`, setting
 `db_z` to zero only when a point is visible.
-Adam binds its compiled HolyC entry to the adapter in
-`GrPrimatives.asm`. That adapter uses the same fast path and passes
-brushes, nonunit steps, dithering, extents, collision and other raster
-operations to the saved HolyC body. Kernel imports such as the
-sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
+The Adam adapter in `GrPrimatives.asm` shares `GrLineHC` with kernel
+callers. Brushes and nonunit steps use `GrLinePlot`. Clipped unit steps
+without a brush follow `GrLinePlot0`. The direct walk shares the color
+and collision rules in `GrPlot0`. It draws a random value only at a
+visible point and preserves the order of the endpoints. Both paths
+restore the caller's depth buffer. An explicit null context keeps the
+compiled HolyC entry.
+
+When the guest edits `GrMath.HC` or `GrBitMap.HC`, `MakeGr.UCPP` leaves
+the compiled `GrPrimatives.HC` entries in place. The Adam startup test
+changes `Line` on a private DVD and calls it through the unmodified
+`GrLine` from a later include.
 
 ## Regular polygons and splines
 
@@ -8723,6 +8741,13 @@ checks 18 requests and eight results on a 32 KiB memory disk. Both run in
 Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT
 link reads and RedSea bitmap reads consume the persistent buffer.
+In `FileSysRedSea.HC`, `RedSeaInit` sets `data_area` to the drive offset
+plus the number of bitmap sectors. `DskDrv.HC::DrvFATBlkSet` numbers
+bits from that point. The native mount check counts only those clusters.
+[DriveInitProbe.HC](../Linux/Fixtures/DriveInitProbe.HC) mounts 8,194
+sectors at offset 88 and reads bit 4,095 of the second bitmap sector.
+The native loader still rejects a volume whose last cluster has no bit.
+
 As in Terry A. Davis's `DskBlk.HC`, `BlkWrite` leaves the calling drive's
 working sector alone, even while a dirty copy is pending. A later
 `DrvFATBlkClean` can overwrite those disk bytes. `DrvFATBlkAlloc` reloads

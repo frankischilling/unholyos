@@ -63,12 +63,23 @@ EXTERN GrPutS,GrVPutS
 HOLYC_CPP GrPutSHC,GrPutS,4
 HOLYC_CPP GrVPutSHC,GrVPutS,4
 
+; The original signed distance can wrap below zero. IDIV preserves
+; the divide exception when the 32.32 numerator is I64_MIN and dx is -1.
+GLOBAL GrSpanSlope:function (GrSpanSlope.end-GrSpanSlope)
+GrSpanSlope:
+	MOV	RAX,RDI
+	CQO
+	IDIV	RSI
+	RET
+.end:
+
 GLOBAL GrProbabilityDepthSpan:function (GrProbabilityDepthSpan.end-GrProbabilityDepthSpan)
 
-; GrBitMap.HC: GrHLine/GrVLine probability dither on an unobstructed
-; depth span. SysV arguments are pixels, depth, count, stride, z, dz,
-; probability address and packed primary/alternate colors. Sample before
-; drawing and after every position, even if depth rejects the pixel.
+; GrBitMap.HC, GrHLine and GrVLine. Draw one visible run, taking a
+; sample even if depth rejects the pixel. GrSpan advances the seed
+; through covered cells and consumes the extra sample at the end.
+; SysV arguments are pixels, depth, count, stride, z, dz, probability
+; address and packed primary and alternate colors.
 GrProbabilityDepthSpan:
 	PUSH	RBX
 	PUSH	RBP
@@ -84,8 +95,8 @@ GrProbabilityDepthSpan:
 	MOV	R12,LIN_CONGRUE_C
 	MOV	R13,[FS:0]
 	XOR	R14D,R14D
-	RAND_STEP R13,RBP,R12,RCX
 .pixel:
+	RAND_STEP R13,RBP,R12,RCX
 	MOVZX	EAX,AX
 	MOV	ECX,R15D
 	SHR	ECX,8
@@ -101,7 +112,6 @@ GrProbabilityDepthSpan:
 	MOV	[RDI],CL
 	INC	R14
 .next:
-	RAND_STEP R13,RBP,R12,RCX
 	ADD	RDI,R11
 	LEA	RSI,[RSI+R11*4]
 	ADD	R8,R9
