@@ -81,19 +81,9 @@ GLOBAL DrvEnableHC
 GLOBAL DrvDelHC
 GLOBAL DrvBlkDevDelHC
 GLOBAL BlkDevDelHC
-GLOBAL DskCacheInvalidateHC
-GLOBAL DskChgHC
 GLOBAL DVDEjectHC
-GLOBAL Drv2LetHC
-GLOBAL Let2LetHC
-GLOBAL Let2BlkDevTypeHC
+EXTERN Let2BlkDevTypeHC
 GLOBAL DrvIsWritableHC
-GLOBAL DrvMapHC
-GLOBAL DrvHC
-GLOBAL DrvSerialNumHC
-GLOBAL DrvModelNumHC
-GLOBAL DrvTextAttrGetHC
-GLOBAL DrvRepHC
 GLOBAL BlkDevChkHC
 GLOBAL Let2BlkDevHC
 GLOBAL CdHC,IsDirHC,DirHC,PutDirLinkHC,FilesFindHC,FileFindHC,FilesFindMatchHC
@@ -107,7 +97,7 @@ GLOBAL FAT32AllocContiguousClusHC
 GLOBAL FAT32FreeClusHC
 GLOBAL RedSeaAllocClusHC
 GLOBAL RedSeaFreeClusHC
-GLOBAL RedSeaFreeFreeLstHC,RedSeaFreeLstBuildHC,RedSeaValidateHC,RedSeaFmtHC
+GLOBAL RedSeaFreeFreeLstHC,RedSeaFreeLstBuildHC,RedSeaFmtHC
 GLOBAL FAT32DirNewHC
 GLOBAL RedSeaDirNewHC
 GLOBAL DirNewHC
@@ -281,7 +271,7 @@ EXTERN DrvUnlockCpp
 EXTERN DrvsReleaseNext
 EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
-EXTERN BlkDevInitDriveCpp,RaiseHolyC
+EXTERN BlkDevInitGuestCpp,RaiseHolyC
 EXTERN BlkDevsReleaseNext
 EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
@@ -296,19 +286,8 @@ EXTERN DrvEnableCpp
 EXTERN DrvDelGuestCpp
 EXTERN DrvBlkDevDelCpp
 EXTERN BlkDevDelGuestCpp
-EXTERN DskCacheInvalidateCpp
-EXTERN DskChgCpp
 EXTERN DVDEjectCpp
-EXTERN Drv2LetCpp
-EXTERN Let2LetCpp
-EXTERN Let2BlkDevTypeCpp
 EXTERN DrvIsWritableCpp
-EXTERN DrvMapCpp
-EXTERN DrvGuestCpp
-EXTERN DrvSerialNumCpp
-EXTERN DrvModelNumCpp
-EXTERN DrvTextAttrGetCpp
-EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
 EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindAdapterCpp,FileFindGuestCpp,FilesFindMatchCpp
@@ -322,7 +301,7 @@ EXTERN FAT32AllocContiguousClusCpp
 EXTERN FAT32FreeClusCpp
 EXTERN RedSeaAllocClusCpp
 EXTERN RedSeaFreeClusCpp
-EXTERN RedSeaFreeFreeLstGuestCpp,RedSeaFreeLstBuildCpp,RedSeaValidateCpp,RedSeaFmtCpp
+EXTERN RedSeaFreeFreeLstGuestCpp,RedSeaFreeLstBuildCpp,RedSeaFmtCpp
 EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
@@ -712,22 +691,7 @@ DISK_RELEASE DrvsReleaseHC,DrvsReleaseNext,DrvUnlockHC
 HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1,0,{DISK_LOCK_CHECK BD,LOCK}
 HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2,0,{DISK_LOCK_CHECK BD,UNLOCK}
 
-BlkDevInitHC:
-	HC_FRAME_SETUP 1
-	TEST	RDI,RDI
-	JZ	.invalid
-	MOVZX	EAX,BYTE [RDI+CBlkDev_FIRST_DRV_LET]
-	PUSH	BYTE 1
-	PUSH	RAX
-	CALL	Let2DrvHC
-	MOV	RSI,RAX
-	MOV	RDI,[RBP+16]
-	CALL	BlkDevInitDriveCpp
-	JMP	HC_RETURN_1
-.invalid:
-	MOV	RDI,'BlkDev'
-	CALL	RaiseHolyC
-	UD2
+HOLYC_COMMAND BlkDevInitHC,BlkDevInitGuestCpp,1
 DISK_RELEASE BlkDevsReleaseHC,BlkDevsReleaseNext,BlkDevUnlockHC
 HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
@@ -757,12 +721,7 @@ HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
 HOLYC_COMMAND DrvDelHC,DrvDelGuestCpp,1
 HOLYC_CPP DrvBlkDevDelHC,DrvBlkDevDelCpp,1
 HOLYC_COMMAND BlkDevDelHC,BlkDevDelGuestCpp,1
-HOLYC_CPP DskCacheInvalidateHC,DskCacheInvalidateCpp,1
-HOLYC_CPP DskChgHC,DskChgCpp,1
 HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
-HOLYC_CPP Drv2LetHC,Drv2LetCpp,1
-HOLYC_CPP Let2LetHC,Let2LetCpp,1
-HOLYC_CPP Let2BlkDevTypeHC,Let2BlkDevTypeCpp,1
 DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
 	PUSH	BYTE 1
 	PUSH	QWORD [RBP+16]
@@ -770,12 +729,6 @@ DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
 	MOV	EDI,'Drv'
 	CALL	RaiseHolyC
 	UD2
-HOLYC_CPP DrvMapHC,DrvMapCpp,2
-HOLYC_CPP DrvHC,DrvGuestCpp,1
-HOLYC_CPP DrvSerialNumHC,DrvSerialNumCpp,1
-HOLYC_CPP DrvModelNumHC,DrvModelNumCpp,1
-HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1
-HOLYC_CPP DrvRepHC,DrvRepCpp,0
 DRV_LOOKUP BlkDevChkHC,BlkDevChkCpp
 	MOV	RDI,'BlkDev'
 	CALL	RaiseHolyC
@@ -835,7 +788,6 @@ HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2
 HOLYC_CPP RedSeaFreeClusHC,RedSeaFreeClusCpp,3
 HOLYC_COMMAND RedSeaFreeFreeLstHC,RedSeaFreeFreeLstGuestCpp,1
 HOLYC_CPP RedSeaFreeLstBuildHC,RedSeaFreeLstBuildCpp,1
-HOLYC_CPP RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
 HOLYC_COMMAND FAT32DirNewHC,FAT32DirNewCpp,4
 HOLYC_COMMAND RedSeaDirNewHC,RedSeaDirNewCpp,4
@@ -1027,6 +979,13 @@ HOLYC_CPP EFIDimHC,EFIDimCpp,1
 HOLYC_CPP ScanFlagsHC,ScanFlagsCpp,3
 BlkDevNextFreeSlotHC:
 	HC_FRAME_SETUP 2
+	TEST	DIL,DIL
+	JNZ	.slot
+	PUSH	BYTE 0
+	CALL	Let2BlkDevTypeHC
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+.slot:
 	CALL	BlkDevNextFreeSlotCpp
 	TEST	RAX,RAX
 	JNZ	HC_RETURN_2
@@ -1062,6 +1021,8 @@ EXTERN SysTryHC,SysUntryCpp
 	HC_FRAME_SETUP 4
 	XOR	R9D,R9D
 	JMP	%%transfer
+GLOBAL %1 %+ .execute
+	HC_COMMAND_EXECUTE
 %1 %+ .parent:
 	HC_FRAME_SETUP 4
 	MOV	R9,[RBP]
@@ -1135,7 +1096,7 @@ GLOBAL %1 %+ .image
 %endmacro
 BLK_TRANSFER BlkReadHC,BlkReadGuestCpp
 BLK_TRANSFER BlkWriteHC,BlkWriteGuestCpp
-HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
+HOLYC_COMMAND BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP YorNHC,YorNCpp,0
 HOLYC_CPP StrPrintFlagsHC,StrPrintFlagsCpp,3

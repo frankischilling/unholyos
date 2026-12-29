@@ -19,6 +19,7 @@
 %define CBlkDev_OWNING_TASK	100
 %define CDrv_LOCKED_FLAGS	0
 %define CDrv_DV_SIGNATURE	8
+%define CDrv_DRV_LET		12
 %define CDrv_FAT1		48
 %define CDrv_FAT2		56
 %define CDrv_OWNING_TASK	96
@@ -115,6 +116,7 @@
 %define PROGRESS_BARS_NUM	4
 %define PROGRESS_DESC_LEN	(64-8-8)
 %define CProgress_SIZE		80
+%define CTask_CUR_DV		0x68
 %define CTask_RIP		0x118
 %define CTask_RFLAGS		0x120
 %define CTask_RSI		0x130

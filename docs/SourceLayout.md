@@ -8690,6 +8690,20 @@ does not apply to a physical disk. If the signatures match but the
 geometry extends beyond the buffer, the native check refuses the
 volume and leaves its bytes intact.
 
+A HolyC caller can map a drive that has no slot in `blkdev.drvs`.
+`BlkDevInitGuestCpp` follows the first letter even on an initialized
+device. For a private RAM disk it calls `RedSeaValidate`, then
+`RedSeaInit` or `RedSeaFmt`, through the guest entries. The first
+`BlkRead` or `BlkWrite` can take this path before the caller selects
+the drive. `BlkWriteZero` retains its own frame across each write.
+The drive lock and the temporary zero buffer unwind on a nested error.
+
+[`DriveCommands.HC`](../Linux/Fixtures/DriveCommands.HC) checks
+the boot sector, root entries, allocation map and lock ownership
+through eight entry points. A buffer from `AMAlloc` can already hold
+a valid volume. The drive takes its size from the boot record in that
+case, even if the device has another sector available.
+
 [`RamDiskReset.HC`](../Linux/Fixtures/RamDiskReset.HC) swaps buffers,
 restores the first one, formats it as FAT32 and finally requests a new
 allocation. It tests offsets 0 and 8 and checks both ends of the region
@@ -8951,6 +8965,15 @@ with forwarding or backing-file dependents. This guard differs from
 all open `CFile` handles and current-directory references. Close files
 and change drives before teardown. A live file-backed device prevents
 deletion of its backing device.
+
+`Drv2Let` checks the current drive when its argument is null.
+`Let2Let` uses that entry for a zero letter. The drive report,
+device ID queries, selection and cache commands keep their HolyC
+callers in the exception stack. `DriveCommands.HC` walks the saved
+frame pointers for 46 failures and checks the current drive, directory,
+drive mapping and device ID strings after successful calls. On a RAM
+disk it also checks that changing media or invalidating the block
+cache leaves resident files in Adam's hash table.
 
 On a fresh IDE drive, `DskChg` initializes the device. On a mounted
 removable device it refreshes the cached state. It then calls `Drv`

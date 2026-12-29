@@ -137,16 +137,21 @@ struct CAssemblyLinks
       check(target,name+"(");
     }
     for (const std::string name:{"DrvNextFreeLet","DrvMakeFreeSlot","BlkDevNextFreeSlot",
+                                 "Drv2Let","Let2Let","RedSeaValidate","BlkWriteZero",
                                  "BlkDevAdd","BlkDevDel","ATAMount","RedSeaISO"}) {
       check(destination(name+"Cpp"),name+"Cpp(");
-      if (name=="RedSeaISO" || name=="BlkDevDel" || name=="ATAMount")
+      if (name=="RedSeaISO" || name=="RedSeaValidate" || name=="BlkWriteZero" ||
+          name=="BlkDevDel" || name=="ATAMount")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
       else if (name=="BlkDevAdd")
         check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,");
       else
         check(destination(name+"HC"),name+"HC:");
     }
-    for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
+    for (const std::string name:{"DrvMap","DrvTextAttrGet","Let2BlkDevType"})
+      check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
+    for (const std::string name:{"BlkDevInit","BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
+                                 "Drv","DrvSerialNum","DrvModelNum","DrvRep","DskCacheInvalidate","DskChg",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                  "FileWrite","FileFind","FilesFind","IsDir"}) {
@@ -158,8 +163,10 @@ struct CAssemblyLinks
       if (name=="BlkRead" || name=="BlkWrite")
         check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
       else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose" || name=="FOpen" ||
-               name=="Del" || name=="FileFind" || name=="FileRead" || name=="FileWrite" ||
-               name=="FilesFind" || name=="DirContextNew" || name=="IsDir")
+               name=="BlkDevInit" || name=="Del" || name=="FileFind" ||
+               name=="FileRead" || name=="FileWrite" ||
+               name=="FilesFind" || name=="DirContextNew" || name=="IsDir" ||
+               name.starts_with("Drv") || name=="DskCacheInvalidate" || name=="DskChg")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
       else
         check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");

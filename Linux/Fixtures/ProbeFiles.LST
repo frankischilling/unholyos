@@ -17,6 +17,7 @@ OpenCalls
 FatDriveCalls
 InitCalls
 DriveDelete
+DriveCommands
 ISOCommands
 ISOLayout
 WholeFileFull

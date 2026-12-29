@@ -146,6 +146,10 @@ extern "C" uint64_t BlkReadImage(const CBlkFrame *,CFile *,uint8_t *,int64_t,int
     asm("BlkReadHC.image");
 extern "C" uint64_t BlkWriteImage(const CBlkFrame *,CFile *,const uint8_t *,int64_t,int64_t,int64_t)
     asm("BlkWriteHC.image");
+extern "C" void BlkDevInitHC();
+using CBlkExecute=uint64_t(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
+extern "C" CBlkExecute BlkReadExecute asm("BlkReadHC.execute");
+extern "C" CBlkExecute BlkWriteExecute asm("BlkWriteHC.execute");
 
 static CBlkResult BlkImageTransfer(CBlkDev &image,uint8_t *dst,const uint8_t *src,
                                     uint64_t pos,size_t bytes,const CBlkFrame *frame);
@@ -405,6 +409,15 @@ static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
   // DskBlk.HC releases only a newly acquired drive. The controller
   // goes first, even if the caller already owned just that lock.
   CBlkFrame frame{rbp,DrvLockBoth(dv,target)};
+  auto *bd=dv->bd;
+  // BlkDevInit checks the first letter even on a warm disk. Use the
+  // public frame for a cold start or a failed lookup after DrvLock.
+  if (rbp && (!(bd->flags&BDF_INITIALIZED) || !Let2DrvCpp(bd->first_drv_let,false))) {
+    CDrvInit init{dv,{rbp,src?BlkWriteExecute:BlkReadExecute},frame.unlock};
+    FileGuardCall(&init,CDrvInit::Release,[&]() {
+      return init.frame.Invoke(bd,BlkDevInitHC);
+    });
+  }
   auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true,origin,rbp?&frame:nullptr);
   if (idle_error) *idle_error=result==CBlkResult::ATAIdleError;
   const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
@@ -482,9 +495,9 @@ bool BlkWriteZeroStart(CDrv *dv,int64_t cnt)
   return true;
 }
 
-uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt)
+uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt,CExeFrame frame)
 {
-  if (cnt>0) {
+  if (!frame.execute && cnt>0) {
     if (!DrvChkCpp(dv,false)) return 0x767244; // Drv
     if (!BlkDevChkCpp(dv->bd,false))
       return 0x7665446B6C42; // BlkDev
@@ -494,18 +507,25 @@ uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt)
     return 0x6D654D74754F; // OutMem
   auto &progress=sys_progresses[0];
   const bool show_progress=BlkWriteZeroStart(dv,cnt);
-  uint64_t exception=0;
-  while (cnt>0) {
-    int64_t n=cnt<ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
-    BlkGuestTransfer(dv,nullptr,z,blk,n,exception);
-    if (exception)
-      break;
-    blk+=n;
-    cnt-=n;
-    if (show_progress)
-      progress.val+=n;
-    _YIELD();
-  }
+  auto clear=[&]() -> uint64_t {
+    while (cnt>0) {
+      int64_t n=cnt<ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
+      if (frame.execute)
+        frame.Invoke(dv,BlkWriteHC,z,blk,n);
+      else {
+        uint64_t exception;
+        BlkGuestTransfer(dv,nullptr,z,blk,n,exception);
+        if (exception) return exception;
+      }
+      blk=uint64_t(blk)+n;
+      cnt-=n;
+      if (show_progress)
+        progress.val+=n;
+      _YIELD();
+    }
+    return 0;
+  };
+  auto exception=frame.execute?FileGuardCall(z,[](void *p) { Free(p); },clear):clear();
   Free(z);
   // A throw from BlkWrite leaves the last completed count on screen.
   if (show_progress && !exception) {
@@ -515,9 +535,9 @@ uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt)
   return exception;
 }
 
-extern "C" void BlkWriteZeroCpp(CDrv *dv,int64_t blk,int64_t cnt)
+extern "C" void BlkWriteZeroCpp(CDrv *dv,int64_t blk,int64_t cnt,CExeFrame frame)
 {
-  if (auto error=BlkWriteZeroChecked(dv,blk,cnt)) RaiseHolyC(error);
+  if (auto error=BlkWriteZeroChecked(dv,blk,cnt,frame)) RaiseHolyC(error);
 }
 
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes)

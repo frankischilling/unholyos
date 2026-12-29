@@ -1,8 +1,8 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL RedSeaInitHC
-EXTERN RedSeaInitCpp
+GLOBAL RedSeaInitHC,RedSeaValidateHC
+EXTERN RedSeaInitCpp,RedSeaValidateCpp
 GLOBAL RedSeaCdHC
 GLOBAL RedSeaFileFindHC,RedSeaFileReadHC,RedSeaFileWriteHC
 EXTERN RedSeaFileFindCpp,RedSeaFileReadCpp,RedSeaFileWriteCpp
@@ -13,6 +13,7 @@ EXTERN RedSeaCdCpp
 SECTION .text
 BITS 64
 HOLYC_COMMAND RedSeaInitHC,RedSeaInitCpp,1
+HOLYC_COMMAND RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_CPP RedSeaFileFindHC,RedSeaFileFindCpp,5
 HOLYC_CPP RedSeaFileReadHC,RedSeaFileReadCpp,5
 HOLYC_CPP RedSeaCdHC,RedSeaCdCpp,2,1

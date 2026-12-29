@@ -723,7 +723,7 @@ bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr,
 bool RedSeaFormatRAM(CDrv &dv,size_t root_blocks,CDrv *cache_slot=nullptr);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);
 bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
-extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let);
+extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let,CExeFrame frame);
 CDrv *DrvFmtLock(uint8_t drv_let,int64_t type,bool quick);
 extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
@@ -932,7 +932,7 @@ uint64_t FCloseOwned(CFile *f);
 bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
                       int64_t cnt,uint64_t &error);
 bool BlkWriteZeroStart(CDrv *dv,int64_t cnt);
-uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt);
+uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt,CExeFrame frame={});
 bool BlkReadMount(CDrv &dv,CDrv *cache_slot,uint8_t *buf,int64_t blk);
 inline bool BlkWriteFormatted(CDrv &dv,const void *data,int64_t blk,int64_t cnt=1)
 {

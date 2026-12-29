@@ -883,7 +883,8 @@ static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, lock_fwding) == 0 &&
               offsetof(CBlkDev, file_dsk_name) == 84 &&
               offsetof(CBlkDev, owning_task) == 100);
 static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, locked_flags) == 0 &&
-              offsetof(CDrv, dv_signature) == 8 && offsetof(CDrv, fs_type) == 14 &&
+              offsetof(CDrv, dv_signature) == 8 && offsetof(CDrv, drv_let) == 12 &&
+              offsetof(CDrv, fs_type) == 14 &&
               offsetof(CDrv, root_clus) == 64 && offsetof(CDrv, spc) == 80 &&
               offsetof(CDrv, fat1) == 48 && offsetof(CDrv, fat2) == 56 &&
               offsetof(CDrv, owning_task) == 96 &&
@@ -1794,6 +1795,7 @@ static_assert(offsetof(CTask, code_heap) == 0x20 &&
               offsetof(CTask, rsp) == 0x128);
 static_assert(offsetof(CTask,win_inhibit)==0x0C && WIF_SELF_FOCUS==1);
 static_assert(offsetof(CTask, task_flags) == 0x18 &&
+              offsetof(CTask, cur_dv) == 0x68 &&
               offsetof(CTask, next_task) == 0x80);
 static_assert(offsetof(CTask,task_signature)==offsetof(CTaskDying,last) &&
               offsetof(CTask,win_inhibit)==offsetof(CTaskDying,last)+sizeof(uint32_t));

@@ -64,6 +64,7 @@ Free(vm_adam_line);
   start+="\n"+Source("FatDriveCalls.HC");
   start+="\n"+Source("InitCalls.HC");
   start+="\n"+Source("DriveDelete.HC");
+  start+="\n"+Source("DriveCommands.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("DocFileCalls.HC");
@@ -410,6 +411,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"FAT calls ","FFFC33CF FFFC33CF FFFFFFFF FFFFFFFF DONE"},
       {"Init calls ","FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF DONE"},
       {"Drive delete ","3FFFF 3FFFF 3FFFF 3FFFF DONE"},
+      {"Drive commands ","3FFFFFFFFFFF FF FFFFFFFF F DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Doc file calls ","3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE"},

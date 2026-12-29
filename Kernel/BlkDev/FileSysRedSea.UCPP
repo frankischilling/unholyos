@@ -78,12 +78,15 @@ extern "C" void RedSeaInitCpp(CDrv *dv,CExeFrame frame)
   });
 }
 
-extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let)
+extern "C" void Let2DrvHC(),BlkReadHC();
+
+extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(drv_let,false);
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,false));
   CRedSeaBoot br;
   return dv && dv->fs_type==FSt_REDSEA &&
-         BlkReadCpp(dv,reinterpret_cast<uint8_t *>(&br),dv->drv_offset,1) &&
+         frame.Invoke(dv,BlkReadHC,&br,dv->drv_offset,1) &&
          RedSeaSignature(br);
 }
 
