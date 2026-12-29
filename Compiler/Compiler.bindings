@@ -1344,6 +1344,10 @@ import holyc CopyTreeHC CopyTree
 import holyc CopyHC Copy
 import holyc MsgHC Msg
 import holyc DskChgHC DskChg
+import holyc DrvNextFreeLetHC DrvNextFreeLet
+import holyc DrvMakeFreeSlotHC DrvMakeFreeSlot
+import holyc BlkDevNextFreeSlotHC BlkDevNextFreeSlot
+import holyc BlkDevDelHC BlkDevDel
 import holyc BlkDevAddHC BlkDevAdd
 import holyc Let2BlkDevHC Let2BlkDev
 import holyc Let2DrvHC Let2Drv

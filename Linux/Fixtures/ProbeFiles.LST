@@ -18,6 +18,7 @@ FatDriveCalls
 InitCalls
 DriveDelete
 ISOCommands
+ISOLayout
 WholeFileFull
 WholeCalls
 RawSectorState

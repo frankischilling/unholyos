@@ -581,7 +581,8 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
             CMemLock lock(disk_lock_flags);
             if (DrvDeleteReady(&target)) {
               DrvDelete(target,!truncated && (write || cache_slot));
-              if (adam_task && adam_task->hash_table)
+              if (blkdev.let_to_drv[letter-'A']!=&target &&
+                  adam_task && adam_task->hash_table)
                 ResidentDriveClear(letter);
               blkdev.let_to_drv[letter-'A']=&target;
               auto *old_name=bd->file_dsk_name;

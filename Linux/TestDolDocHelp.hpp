@@ -1327,6 +1327,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   for (const char *name:{"BlkReadHC","BlkWriteHC","DrvChkHC","BlkDevChkHC",
                          "Let2BlkDevHC","DrvIsWritableHC","Let2DrvHC","BlkDevInitHC"})
     verify_source(std::string("MN:")+name,"Kernel/KUtils.asm");
+  verify_source("MN:BlkDevNextFreeSlotHC","Kernel/KUtils.asm");
+  verify_source("MN:DrvMakeFreeSlotHC","Kernel/BlkDev/DskDrv.asm");
+  verify_source("MN:DrvNextFreeLetHC","Kernel/BlkDev/DskDrv.asm");
+  verify_source("MN:ATAMountHC","Kernel/BlkDev/DskATAId.asm");
   verify_source("MN:Clus2Blk","Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusAlloc","Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusBlkRead","Kernel/BlkDev/DskClus.HC.Z");

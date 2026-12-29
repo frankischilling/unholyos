@@ -1626,7 +1626,7 @@ constexpr std::string_view disk_unlock_exceptions[]{
 constexpr std::string_view disk_cache_alloc_exceptions[]{"OutMem"};
 constexpr CTextProbe disk_cache_keys{
     "disk-cache-keys", "/DiskCacheKeys.HC", "", "Cache keys ", "DONE",
-    "Cache keys FF DONE\n",disk_cache_alloc_exceptions,true};
+    "Cache keys FFF DONE\n",disk_cache_alloc_exceptions,true};
 constexpr CTextProbe dvd_window{
     "dvd-window", "/DVDWindow.HC", "", "DVD window ", "DONE",
     "DVD window FFFFF DONE\n", {}, true};

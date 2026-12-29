@@ -76,8 +76,6 @@ GLOBAL DskCacheFindHC
 GLOBAL DskCacheAddHC
 GLOBAL DskCacheInvalidate2HC
 GLOBAL RCacheHC
-GLOBAL DrvMakeFreeSlotHC
-GLOBAL DrvNextFreeLetHC
 GLOBAL DrvChkHC
 GLOBAL DrvEnableHC
 GLOBAL DrvDelHC
@@ -293,8 +291,6 @@ EXTERN DskCacheFind
 EXTERN DskCacheAddCpp
 EXTERN DskCacheInvalidate2Cpp
 EXTERN RCacheCpp
-EXTERN DrvMakeFreeSlotCpp
-EXTERN DrvNextFreeLetCpp
 EXTERN DrvChkCpp
 EXTERN DrvEnableCpp
 EXTERN DrvDelGuestCpp
@@ -741,8 +737,6 @@ HOLYC_CPP DskCacheFindHC,DskCacheFind,2
 HOLYC_CPP DskCacheAddHC,DskCacheAddCpp,4
 HOLYC_CPP DskCacheInvalidate2HC,DskCacheInvalidate2Cpp,1
 HOLYC_CPP RCacheHC,RCacheCpp,4
-HOLYC_CPP DrvMakeFreeSlotHC,DrvMakeFreeSlotCpp,1
-HOLYC_CPP DrvNextFreeLetHC,DrvNextFreeLetCpp,1
 ; Take the C++ fast path once. On failure, enter the same nested HolyC
 ; checks as DskDrv.HC so the exception records each caller in order.
 %macro DRV_LOOKUP 2
@@ -1031,7 +1025,14 @@ HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
 HOLYC_CPP EFIStretchHC,EFIStretchCpp,1
 HOLYC_CPP EFIDimHC,EFIDimCpp,1
 HOLYC_CPP ScanFlagsHC,ScanFlagsCpp,3
-HOLYC_CPP BlkDevNextFreeSlotHC,BlkDevNextFreeSlotCpp,2
+BlkDevNextFreeSlotHC:
+	HC_FRAME_SETUP 2
+	CALL	BlkDevNextFreeSlotCpp
+	TEST	RAX,RAX
+	JNZ	HC_RETURN_2
+	MOV	RDI,'BlkDev'
+	CALL	RaiseHolyC
+	UD2
 HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
 Let2DrvHC:
 	HC_FRAME_SETUP 2

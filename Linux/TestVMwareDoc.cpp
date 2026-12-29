@@ -89,6 +89,7 @@ Free(vm_adam_line);
   start+="\n"+Source("FileReadCallers.HC");
   start+="\n#include \"::/Adam/Opt/Boot/MakeBoot\"\nCd(\"T:/\");;\n";
   start+="\n"+Source("ISOCommands.HC");
+  start+="\n"+Source("ISOLayout.HC");
   start+="\n"+Source("FormatProgress.HC");
   start+="\n"+Source("BootRead.HC");
   start+="\n"+Source("BootWrite.HC");
@@ -426,7 +427,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
       {"Read callers ","FFFF DONE"},
-      {"ISO commands ","FFFFFF 1FFFF 1FFFF F DONE"},{"Format progress ","FFFFFF DONE"},
+      {"ISO commands ","FFFFFF 1FFFF 1FFFF F DONE"},
+      {"ISO layout ","1FFFFFFFF 1FFFFFFFF F 1 1FF DONE"},
+      {"Format progress ","FFFFFF DONE"},
       {"Boot readers ","7F 7F 3 3 DONE"},
       {"Boot writes ","3FF 3FF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},

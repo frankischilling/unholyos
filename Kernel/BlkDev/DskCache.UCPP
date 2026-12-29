@@ -45,6 +45,11 @@ static CCacheBlk *CacheHashHead(CCacheBlk **table,size_t i)
 // The boot DVD can change while its CBlkDev slot stays in use.
 static uint64_t cache_revision;
 
+// New blocks form a prefix of the LRU until the last one leaves it.
+// Every insertion goes to the back, even when a block is invalidated.
+// SEMA_DSK_CACHE protects this boundary along with the two queues.
+static CCacheBlk *cache_unused_tail;
+
 extern "C" uint64_t DskCacheRevision()
 {
   return __atomic_load_n(&cache_revision,__ATOMIC_ACQUIRE);
@@ -53,6 +58,7 @@ extern "C" uint64_t DskCacheRevision()
 static void DskCacheFree()
 {
   __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
+  cache_unused_tail=nullptr;
   auto *old=blkdev.cache_base;
   __atomic_store_n(&blkdev.cache_base,nullptr,__ATOMIC_RELEASE);
   Free(blkdev.cache_ctrl);
@@ -96,6 +102,7 @@ static bool DskCacheAlloc(int64_t size_in_U8s)
     auto *tmpc=CacheHashHead(table,i);
     NextHash(tmpc)=LastHash(tmpc)=tmpc;
   }
+  cache_unused_tail=LastLRU(ctrl);
   return true;
 }
 
@@ -128,6 +135,7 @@ extern "C" CCacheBlk *DskCacheHash(int64_t blk)
 
 extern "C" void DskCacheQueRem(CCacheBlk *tmpc)
 {
+  if (tmpc==cache_unused_tail) cache_unused_tail=nullptr;
   NextLRU(tmpc->last_lru)=tmpc->next_lru;
   LastLRU(tmpc->next_lru)=tmpc->last_lru;
   NextHash(tmpc->last_hash)=tmpc->next_hash;
@@ -179,7 +187,7 @@ extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
   }
 }
 
-static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd)
+static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd,bool discard)
 {
   if (!DskCacheEnabled()) {
     __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
@@ -190,7 +198,8 @@ static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd)
   if (!blkdev.cache_hash_table)
     return;
   auto *ctrl=blkdev.cache_ctrl;
-  for (auto *tmpc=LastLRU(ctrl);tmpc!=ctrl;) {
+  auto *stop=discard?cache_unused_tail:nullptr;
+  for (auto *tmpc=LastLRU(ctrl);tmpc!=ctrl && tmpc!=stop;) {
     auto *tmpc1=tmpc->last_lru;
     if (bd ? tmpc->dv && tmpc->dv->bd==bd : tmpc->dv==dv) {
       DskCacheQueRem(tmpc);
@@ -205,13 +214,19 @@ static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd)
 
 extern "C" void DskCacheInvalidate2Cpp(CDrv *dv)
 {
-  DskCacheInvalidate(dv,nullptr);
+  // The HolyC entry can inspect manually populated records and accepts NULL.
+  DskCacheInvalidate(dv,nullptr,false);
+}
+
+void DskCacheDiscardDrive(CDrv &dv)
+{
+  DskCacheInvalidate(&dv,nullptr,true);
 }
 
 void DskCacheInvalidateDevice(CBlkDev *bd)
 {
   if (bd)
-    DskCacheInvalidate(nullptr,bd);
+    DskCacheInvalidate(nullptr,bd,true);
 }
 
 // Raw byte writes include partial sectors and may affect several drive mappings.
