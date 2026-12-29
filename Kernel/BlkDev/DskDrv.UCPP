@@ -3,6 +3,7 @@
 #include "DskAddDev.UHPP"
 
 extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),BlkReadHC(),BlkWriteHC();
+extern "C" void DrvLockHC(),DrvUnlockHC(),ThrowHC();
 
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
@@ -542,6 +543,29 @@ extern "C" uint64_t DrvUnlockCpp(CDrv *dv,uint8_t rst)
 {
   DrvChkCpp(dv,true);
   return DrvUnlockHeld(dv,rst,true);
+}
+
+void CDrvInit::Lock()
+{
+  unlock=frame.Invoke(dv,DrvLockHC);
+}
+
+void CDrvInit::Release(void *owner)
+{
+  auto &init=*static_cast<CDrvInit *>(owner);
+  if (init.reset) init.reset(init.dv);
+  if (init.unlock) init.frame.Invoke(init.dv,DrvUnlockHC,0);
+}
+
+void CDrvInit::Read(void *buf,int64_t blk,int64_t count) const
+{
+  if (!frame.Invoke(dv,BlkReadHC,buf,blk,count)) Fail();
+}
+
+[[noreturn]] void CDrvInit::Fail(uint64_t code) const
+{
+  frame.Invoke(reinterpret_cast<void *>(code),ThrowHC,0);
+  RaiseHolyC(code);
 }
 
 extern "C" CDrv *DrvsReleaseNext(size_t *i)

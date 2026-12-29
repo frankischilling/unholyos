@@ -52,12 +52,24 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot,bool formatting)
   return true;
 }
 
-extern "C" void RedSeaInitCpp(CDrv *dv)
+extern "C" void DrvFATBlkAllocHC(),RedSeaFreeFreeLstHC();
+
+extern "C" void RedSeaInitCpp(CDrv *dv,CExeFrame frame)
 {
-  const bool unlock=DrvLockCpp(dv);
-  const bool okay=RedSeaInit(*dv,nullptr,dv) && DrvFATCacheInit(*dv,dv);
-  if (unlock) DrvUnlockCpp(dv,false);
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  CDrvInit init{dv,frame};
+  init.Run([&]() {
+    CRedSeaBoot br;
+    init.Read(&br,dv->drv_offset);
+    if (!RedSeaSignature(br)) init.Fail();
+    dv->fs_type=FSt_REDSEA;
+    frame.Invoke(dv,RedSeaFreeFreeLstHC);
+    dv->spc=1;
+    dv->size=br.sects;
+    dv->data_area=uint64_t(dv->drv_offset)+br.bitmap_sects;
+    dv->root_clus=br.root_clus;
+    dv->fat1=dv->fat2=uint64_t(dv->drv_offset)+1;
+    frame.Invoke(dv,DrvFATBlkAllocHC);
+  });
 }
 
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let)
