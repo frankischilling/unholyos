@@ -110,9 +110,8 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(bodies.size()==35 && bodies.contains("DirNameAbsCpp") &&
-                         bodies.contains("IsDirCpp") && bodies.contains("BlkDevAddCpp"),
-                         "Expected 35 imports with C++ definitions, found "+std::to_string(bodies.size()));
+    RedSeaMedia::Require(bodies.size()==32,
+                         "Expected 32 imports with C++ definitions, found "+std::to_string(bodies.size()));
     RedSeaMedia::Require(sites.size()==184+labels.size()+3 &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
@@ -136,6 +135,16 @@ struct CAssemblyLinks
       const auto target=destination(name);
       RedSeaMedia::Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
       check(target,name+"(");
+    }
+    for (const std::string name:{"DrvNextFreeLet","DrvMakeFreeSlot","BlkDevNextFreeSlot",
+                                 "BlkDevAdd","BlkDevDel","ATAMount","RedSeaISO"}) {
+      check(destination(name+"Cpp"),name+"Cpp(");
+      if (name=="RedSeaISO" || name=="BlkDevDel" || name=="ATAMount")
+        check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
+      else if (name=="BlkDevAdd")
+        check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,");
+      else
+        check(destination(name+"HC"),name+"HC:");
     }
     for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",

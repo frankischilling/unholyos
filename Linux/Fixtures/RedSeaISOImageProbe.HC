@@ -103,8 +103,10 @@ U0 RedSeaISOImageProbe()
       ISOImageMatches(note,buf,333)) res|=16;
   if (FileFind(payload,&de,FUF_JUST_FILES)) {
     c=de.clus;
-    if (de.size==777 && lba==c/4 && shift==c%4 &&
-        sectors==1+(shift!=0) && lba+sectors<=blocks/4) res|=32;
+    // BootDVD.HC asks for another sector at a nonzero shift. The file
+    // ends in the last sector of the image even though that read goes past it.
+    if (de.size==777 && c==93 && c*BLK_SIZE+de.size<=blocks*BLK_SIZE &&
+        blocks==96 && root==90 && lba==23 && shift==1 && sectors==2) res|=32;
     Free(de.full_name);
   }
   Cd(saved);

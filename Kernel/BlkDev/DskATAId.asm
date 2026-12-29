@@ -17,7 +17,7 @@ HOLYC_CPP ATARepExitAllApplicationsHC,ATARepExitAllApplications,0,1
 HOLYC_CPP ATARepHC,ATARepCpp,3
 HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
 HOLYC_CPP ATAIDDrvsHC,ATAIDDrvsCpp,3
-HOLYC_CPP ATAMountHC,ATAMountCpp,5
+HOLYC_COMMAND ATAMountHC,ATAMountCpp,5
 HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

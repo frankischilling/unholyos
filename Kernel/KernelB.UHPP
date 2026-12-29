@@ -619,6 +619,7 @@ struct CCacheClusterRun
 };
 CCacheClusterRun DskCacheClusterRun(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **buf,int64_t *blk,int64_t *cnt);
+void DskCacheDiscardDrive(CDrv &dv);
 void DskCacheInvalidateDevice(CBlkDev *bd);
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                           size_t bytes,bool okay);

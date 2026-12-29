@@ -326,9 +326,10 @@ catalog fields, both byte orders of each palindrome and the loader
 patch for a file on the RAM disk. `RedSeaISOPass1` adds the file sizes
 and directory records in bytes. Its unsigned rounding wraps as in
 `Kernel/KMathB.HC::CeilU64`. When creating an image, the builder also
-needs the root allocation and entry count for the copy. Its separate
-walk rejects negative sizes, block counts above 32 bits and a directory
-at depth 64. These limits apply only to image creation.
+needs the root allocation and entry count for the copy. It counts the
+tree that `FilesFindReadDir` has already checked for cycles. It rejects
+negative file sizes and volumes that exceed the descriptor's 32-bit
+count of 2,048-byte sectors.
 
 The six commands and the BootDVD template load with `Compiler.BIN`.
 `DskISORedSeaImage.UCPP` keeps the sector layout available to the
@@ -346,6 +347,16 @@ continues to be managed by the mounted drive. The two handles keep
 independent block positions. [ISOCommands.HC](../Linux/Fixtures/ISOCommands.HC)
 checks both positions, nested directories, sector contents and the
 exception frames for invalid drives and missing output files.
+
+`RedSeaISO` reserves a drive letter and a device slot before testing
+the source directory, in the order used by `DskISORedSea.HC`. The
+HolyC frames identify the failed lookup when the drive is invalid,
+Q through S are busy or the device table is full. For a missing
+directory, the original prints an error and leaves its result
+uninitialized. The rewrite prints the same error and returns zero.
+[ISOLayout.HC](../Linux/Fixtures/ISOLayout.HC) checks 33 loader patches,
+all four block offsets, a tree of 66 subdirectories and the exception
+stacks from image creation, slot selection and `ATAMount`.
 
 The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offsets without inserting alignment padding. As a result, `CISODirEntry` occupies 34 bytes and `CISOPriDesc` occupies 2,044 bytes. Its `root_dir_record` starts at byte 152, `publisher_id` at byte 314, and `file_structure_version` at byte 877. C++ representations need packed fields and assertions for these sizes and offsets.
 
@@ -8656,6 +8667,14 @@ have storage. `Linux/Fixtures/DiskCacheWait.HC` checks collisions,
 removal and reinsertion in both queues, the disabled path, and task
 switches while waiting for the cache and compiler error location.
 
+`DskCacheInit` places unused blocks at the front of the LRU. Every
+insertion goes to the back. During drive replacement the reverse walk
+can therefore stop at the last untouched block until that block leaves
+the queue. Removing a device discards its drives in one walk. The
+HolyC entry `DskCacheInvalidate2` still visits the whole queue, including
+manually filled records and null drive keys. `DiskCacheKeys.HC` checks
+the order before and after filling the cache and invalidating a null key.
+
 `Kernel/BlkDev/DskAddDev.UCPP::BlkDevsInitAll` mounts drive B before the
 explicit boot device, following the device list in `DskAddDev.HC`.
 `Adam/ABlkDev/Mount.HC::Mount2` sets the RedSea offset to sector 88
@@ -9140,9 +9159,9 @@ memory and working storage. Persistent hardware I/O errors have no guaranteed
 transactional rollback.
 
 `Adam/Opt/Boot/DskISORedSea.UCPP` calculates the tree's extent, mounts
-the image, calls `CopyTree`, refreshes the descriptors, patches stage-one
-boot data in place and detaches the image. The builder retains padding
-for the shifted stage-two read. A direct call to `RedSeaISO9660` opens
+the image, calls `CopyTree`, refreshes the descriptors if the root moved,
+patches stage-one boot data in place and detaches the image. A direct
+call to `RedSeaISO9660` opens
 a separate output handle. The native writer preserves the mounted stream's
 block position under the device lock. Creating a writable image writes
 its descriptors. Reformatting the mounted volume leaves the prefix alone.
@@ -14188,12 +14207,13 @@ The [development milestones](Development.md) define completion in the required o
 
 The guest's `RedSeaISO` follows the sizing and directory-copy steps from
 `Adam/Opt/Boot/DskISORedSea.HC` and `Adam/ABlkDev/ADskA.HC`, using
-`BDT_ISO_FILE_WRITE` and the general `CopyTree` path. UnholyOS
-reserves a spare DVD sector when a stage-two file is supplied because the
-shifted read can extend beyond that file's last RedSea block. If the
-maximum cluster shift would exceed the BIOS load area, the builder uses
-the spare space to start the stage-two file on a DVD sector boundary.
-This keeps the load within the limit used by the host ISO builder.
+`BDT_ISO_FILE_WRITE` and the general `CopyTree` path. It rounds the boot
+area, bitmap and content up to a DVD sector. `BootDVD.HC` asks for an
+extra sector when the load starts partway through a sector. The file
+must fit in the volume, even when the final read extends past the end.
+An empty file copied into the tree has cluster zero and a zero load
+count. Only images that would exceed the BIOS load area at the maximum
+shift reserve another sector to align the kernel on a DVD boundary.
 The first 465 bytes of the template in `DskISORedSea.asm` reproduce
 `Adam/Opt/Boot/BootDVD.HC`. Through 285 sectors, `BDVD_MAIN` copies a
 full DVD sector on each shift iteration. The host and guest writers

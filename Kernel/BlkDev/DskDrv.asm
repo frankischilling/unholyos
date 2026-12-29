@@ -1,12 +1,33 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
+GLOBAL DrvMakeFreeSlotHC,DrvNextFreeLetHC
+EXTERN DrvMakeFreeSlotCpp,DrvNextFreeLetCpp
 GLOBAL DrvFATBlkAllocHC,DrvFATBlkCleanHC,DrvFATBlkSetHC
 EXTERN DrvFATBlkAllocCpp,DrvFATBlkCleanCpp,DrvFATBlkSetCpp
 EXTERN BlkWriteHC,RaiseHolyC
 
 SECTION .text
 BITS 64
+
+; Raise each error after releasing the locks and returning to the HolyC frame.
+DrvMakeFreeSlotHC:
+	HC_FRAME_SETUP 1
+	CALL	DrvMakeFreeSlotCpp
+	TEST	RAX,RAX
+	JNZ	HC_RETURN_1
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
+
+DrvNextFreeLetHC:
+	HC_FRAME_SETUP 1
+	CALL	DrvNextFreeLetCpp
+	TEST	RAX,RAX
+	JNZ	HC_RETURN_1
+	MOV	EDI,'Drv'
+	CALL	RaiseHolyC
+	UD2
 
 ; A drive error raised here belongs to the caller in DskDrv.HC.
 ; A nested block error already has this frame below BlkRead or BlkWrite.

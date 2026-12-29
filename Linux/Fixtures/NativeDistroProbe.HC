@@ -42,6 +42,8 @@ Bool NativeDistroDVD(U8 *keys,U8 *mount=NULL)
   return kernel_dvd!=NULL;
 }
 
+CBlkDev *native_debug_disk=NULL;
+
 // TOS_DVD_DBG_CFG with space for the native compiler and a filled heap.
 Bool EmbeddedDebugDVD(Bool iso9660)
 {
@@ -60,6 +62,7 @@ Bool EmbeddedDebugDVD(Bool iso9660)
     bd->max_blk=0x1FFFF;
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1 || !DirMk("A:/Dbg"))
       return FALSE;
+    native_debug_disk=bd;
     configure=entry->val;
     while (*keys)
       TaskMsg(Fs,NULL,MSG_KEY_DOWN,*keys++,0,0);
@@ -76,4 +79,28 @@ Bool EmbeddedDebugDVD(Bool iso9660)
   Free(kernel_dvd);
   kernel_dvd=FileRead(out,&kernel_dvd_size);
   return kernel_dvd!=NULL;
+}
+
+// A DVD can use its last block. Free the nested test image on the RAM
+// copy so Adam can create ~/Registry.HC.Z during the warm boot.
+Bool NativeRAMVolume()
+{
+  CBlkDev *bd=Let2BlkDev('A',FALSE);
+  U8 *old;
+  Bool ok;
+  if (!bd || bd!=native_debug_disk || bd->type!=BDT_RAM ||
+      !kernel_dvd || kernel_dvd_size<=88*BLK_SIZE || kernel_dvd_size%BLK_SIZE)
+    return FALSE;
+  old=bd->RAM_dsk;
+  BlkDevDel(bd);
+  native_debug_disk=NULL;
+  Free(old);
+  bd=BlkDevNextFreeSlot('A',BDT_RAM);
+  bd->RAM_dsk=kernel_dvd;
+  bd->drv_offset=88;
+  bd->max_blk=kernel_dvd_size/BLK_SIZE-1;
+  if (BlkDevAdd(bd,,FALSE,TRUE)!=1) return FALSE;
+  ok=Del("A:/Probe.ISO.C",,,FALSE)==1 && FileFind("A:/TOSCfg.HC");
+  BlkDevDel(bd);
+  return ok;
 }

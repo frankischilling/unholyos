@@ -239,17 +239,25 @@ extern "C" CATARep *ATAIDDrvsCpp(CATARep *head,CATARep **_ata_drv,
   return res;
 }
 
+extern "C" void BlkDevNextFreeSlotHC(),BlkDevAddHC();
+
 extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0,
-                               int64_t base1,int64_t unit)
+                                int64_t base1,int64_t unit,CExeFrame frame)
 {
   if (first_drv_let<'A' || first_drv_let>='A'+DRVS_NUM ||
       (type!=BDT_ATA && type!=BDT_ATAPI) || unit<0 || unit>1)
     return nullptr;
-  auto *res=BlkDevNextFreeSlotCpp(first_drv_let,type);
+  auto *res=frame.execute ? reinterpret_cast<CBlkDev *>(frame.Invoke(
+      reinterpret_cast<void *>(uintptr_t(first_drv_let)),BlkDevNextFreeSlotHC,type)) :
+      BlkDevNextFreeSlotCpp(first_drv_let,type);
+  if (!res)
+    RaiseHolyC(0x7665446B6C42); // BlkDev during native startup
   res->unit=unit;
   res->base0=base0;
   res->base1=base1;
-  return BlkDevAddCpp(res,INT64_MIN,false,false)?res:nullptr;
+  auto count=frame.execute ? frame.Invoke(res,BlkDevAddHC,INT64_MIN,false,false) :
+                             BlkDevAddCpp(res,INT64_MIN,false,false);
+  return count?res:nullptr;
 }
 
 // EFI can leave ICH8M IDE in PCI native mode. Compatibility channels

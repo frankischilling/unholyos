@@ -466,7 +466,7 @@ extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags);
 extern "C" CATARep *ATAIDDrvsCpp(CATARep *head,CATARep **_ata_drv,
                                 CATARep **_atapi_drv);
 extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0,
-                               int64_t base1,int64_t unit);
+                                int64_t base1,int64_t unit,CExeFrame frame={});
 bool ATAPIStartStop(CBlkDev &bd, bool start);
 extern "C" bool ATAPIStartStopCpp(CBlkDev *bd,uint64_t timeout,uint8_t start);
 extern "C" int64_t ATAProbeCpp(int64_t base0,int64_t base1,int64_t unit);

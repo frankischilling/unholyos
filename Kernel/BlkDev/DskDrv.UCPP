@@ -669,7 +669,7 @@ bool DrvDeleteReady(const CDrv *dv)
 void DrvDelete(CDrv &dv,bool discard_cache)
 {
   ISO1SetNameMode(dv,CISONameMode::None);
-  if (discard_cache) DskCacheInvalidate2Cpp(&dv);
+  if (discard_cache) DskCacheDiscardDrive(dv);
   DrvResidentClear(dv);
   // DrvMap points at the slot itself. Its aliases become valid again
   // when a later mount fills the same physical record.
@@ -727,19 +727,14 @@ extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
 {
   int64_t i=Let2LetCpp(drv_let)-'A';
   if (!(0<=i && i<static_cast<int64_t>(DRVS_NUM)))
-    RaiseHolyC(0x767244); // Drv
+    return nullptr;
   auto *res=&blkdev.drvs[i];
-  bool okay;
-  {
-    CMemLock mount(mount_flags);
-    CMemLock lock(disk_lock_flags);
-    okay=DrvDeleteReady(res);
-    if (okay) {
-      DrvDelete(*res);
-      res->drv_let='A'+i;
-    }
-  }
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  CMemLock mount(mount_flags);
+  CMemLock lock(disk_lock_flags);
+  if (!DrvDeleteReady(res))
+    return nullptr;
+  DrvDelete(*res);
+  res->drv_let='A'+i;
   return res;
 }
 
@@ -760,9 +755,7 @@ uint8_t DrvNextFreeLet(uint8_t first_drv_let)
 
 extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
 {
-  if (auto letter=DrvNextFreeLet(first_drv_let))
-    return letter;
-  RaiseHolyC(0x767244); // Drv
+  return DrvNextFreeLet(first_drv_let);
 }
 
 static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk,

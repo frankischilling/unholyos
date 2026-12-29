@@ -409,11 +409,13 @@ static int TestNativeKernelImage(int argc,char **argv)
              R"(LAYOUT_CACHE*(BIOSTotalMem()(U32)>LAYOUT_LIMIT)+BLK_SIZE*(Scale2Mem(-3,-3)/2+2)+(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE)\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
-    // Use the guest's complete RedSea image as the boot volume. Leave T
-    // out of the new configuration so startup has to read the compiler from A.
+    // Keep the captured DVD intact. The guest mounts its RAM copy and
+    // frees space for the registry. T stays out of the boot configuration.
     vm.Command(R"({"execute":"cont"})");
     vm.ResetDeadline(100s);
     test.cmd("DocClear(,1);");
+    test.cmd(R"("RAM volume %d DONE\n",NativeRAMVolume;)");
+    test.wait_text("RAM volume 1 DONE",1000);
     test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\nCeilU64(0x%X,BLK_SIZE)/(offset(CRedSeaBoot.signature2)+sizeof(CRedSeaBoot.signature2))\n\n0\n\n",kernel_dvd,kernel_dvd_size);)");
     test.cmd(R"("RAM config %d DONE\n",NativeKernelConfigProbe(ram_cfg);)");
     test.wait_text("RAM config 1 DONE",1000);
@@ -430,6 +432,8 @@ static int TestNativeKernelImage(int argc,char **argv)
     ram.cmd("WinMax;AutoComplete(0);DocClear(,1);");
     ram.cmd(R"("RAM boot %d %d %d DONE\n",sys_boot_src.u16[0],Let2BlkDev(':')->type,!Let2Drv('T',FALSE);)");
     ram.wait_text("RAM boot 2 1 1 DONE");
+    ram.cmd(R"("RAM registry %d %d DONE\n",!!FileFind("A:/Home/Registry.HC.Z"),!FileFind("A:/Probe.ISO.C");)");
+    ram.wait_text("RAM registry 1 1 DONE");
     CheckKernelConfigFile(vm,ram,second,':');
     ram.snapshot("ram-boot");
     vm.Quit();

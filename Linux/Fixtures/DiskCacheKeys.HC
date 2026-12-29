@@ -1,5 +1,72 @@
 // Cache-only calls from Terry A. Davis's Kernel/BlkDev/DskCache.HC.
 // None of the synthetic block numbers go to a device.
+// The native mount path discards stale blocks before reusing a drive slot.
+I64 DiskCacheDiscard(CDrv *dv,U8 *buf)
+{
+  U0 (*init)(I64 size);
+  U0 (*add)(CDrv *drive,U8 *data,I64 block,I64 count);
+  U0 (*invalidate)(CDrv *drive);
+  CCacheBlk *(*find)(CDrv *drive,I64 block);
+  CCacheBlk *base,*ctrl,*tail;
+  CDrv *slot;
+  I64 i,n,bits=0;
+  init=&DskCacheInit;
+  add=&DskCacheAdd;
+  invalidate=&DskCacheInvalidate2;
+  find=&DskCacheFind;
+  if (Let2Drv('Q',FALSE)) return 0;
+  slot=DrvMakeFreeSlot('Q');
+  (*init)(0x2000);
+  base=blkdev.cache_base;
+  ctrl=blkdev.cache_ctrl;
+  tail=ctrl->last_lru;
+  (*add)(slot,buf,73,1);
+  (*add)(dv,buf,73,1);
+  (*add)(slot,buf,73+DSK_CACHE_HASH_SIZE,1);
+  DrvMakeFreeSlot('Q');
+  if (!(*find)(slot,73) && !(*find)(slot,73+DSK_CACHE_HASH_SIZE) &&
+      (*find)(dv,73)==base+1 && ctrl->next_lru==base+3 &&
+      ctrl->last_lru==base && base->last_lru==base+2 &&
+      tail->next_lru==base+1) bits|=1;
+
+  // Consume the entire prefix, then replace its first block.
+  (*init)(0x2000);
+  base=blkdev.cache_base;
+  ctrl=blkdev.cache_ctrl;
+  tail=ctrl->last_lru;
+  n=blkdev.cache_size/BLK_SIZE;
+  for (i=0;i<n-1;i++) (*add)(dv,buf,i,1);
+  (*add)(slot,buf,n,1);
+  (*add)(slot,buf,n+1,1);
+  DrvMakeFreeSlot('Q');
+  if (!(*find)(slot,n) && !(*find)(slot,n+1) &&
+      (*find)(dv,1)==base+1 && ctrl->next_lru==base+1 &&
+      ctrl->last_lru==tail && tail->last_lru==base) bits|=2;
+
+  // A null key also selects every unused block and reverses their order.
+  (*init)(0x2000);
+  base=blkdev.cache_base;
+  ctrl=blkdev.cache_ctrl;
+  tail=ctrl->last_lru;
+  (*add)(dv,buf,41,1);
+  (*invalidate)(NULL);
+  (*add)(slot,buf,42,1);
+  (*add)(slot,buf,43,1);
+  DrvMakeFreeSlot('Q');
+  if (!(*find)(slot,42) && !(*find)(slot,43) &&
+      ctrl->next_lru==tail-1 && ctrl->last_lru==base &&
+      base->last_lru==tail) bits|=4;
+
+  (*init)(0x2000);
+  base=blkdev.cache_base;
+  ctrl=blkdev.cache_ctrl;
+  base[2].dv=dv;
+  base[2].blk=19;
+  (*invalidate)(dv);
+  if (!base[2].dv && !base[2].blk && ctrl->last_lru==base+2) bits|=8;
+  return bits;
+}
+
 U0 DiskCacheKeys()
 {
   U0 (*init)(I64 size);
@@ -56,6 +123,7 @@ U0 DiskCacheKeys()
     if (n==1 && c==42 && p==out && blkdev.cache_ctrl->next_lru==tail->last_lru->last_lru)
       bits|=128;
   }
+  bits|=DiskCacheDiscard(dv,buf)<<8;
   // Final probe in this VM. Drop the test cache before returning.
   (*init)(0);
   Free(out);
