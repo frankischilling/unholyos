@@ -276,7 +276,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     }
     if (ch == CH_CTRLR && !(doc->flags & (DOCF_FORM | DOCG_PLAIN))) {
       DocUnlock(*doc);
-      DocSpriteResourceCpp(doc);
+      DocSpriteResourceCpp(doc,frame);
       DocLock(*doc);
       return;
     }

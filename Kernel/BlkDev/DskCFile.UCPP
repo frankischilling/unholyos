@@ -1,6 +1,8 @@
 #include "../KernelB.UHPP"
 
 extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC(),FileFindHC(),DelHC(),DirNewHC();
+extern "C" void BlkReadHC(),BlkWriteHC(),Clus2BlkHC(),ClusNumNextHC(),ClusAllocHC();
+extern "C" void ClusBlkReadHC(),ClusBlkWriteHC(),ClusWriteHC(),FSetClusHC();
 
 extern "C" int64_t FSizeCpp(CFile *f)
 {
@@ -27,8 +29,8 @@ static bool FImageMounted(const CFile *f)
 {
   if (blkdev.blkdevs)
     for (size_t i=0;i<BLKDEVS_NUM;i++)
-      if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
-          blkdev.blkdevs[i].file_dsk==f)
+      if (blkdev.blkdevs[i].file_dsk==f &&
+          blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL)
         return true;
   return false;
 }
@@ -55,23 +57,35 @@ static bool ImageBackingDrive(const CDrv *dv)
          dv->dv_signature==DRV_SIGNATURE_VAL && BlkDevRegistered(dv->bd);
 }
 
+static bool ImageUsesDevice(const CBlkDev &image,const CBlkDev &parent)
+{
+  return (BlkDevRegistered(image.lock_fwding) &&
+          BlkDevSameBacking(*image.lock_fwding,parent)) ||
+         (image.file_dsk && ImageBackingDrive(image.file_dsk->dv) &&
+          BlkDevSameBacking(*image.file_dsk->dv->bd,parent));
+}
+
+static inline bool MountedImage(const CBlkDev &image)
+{
+  return image.bd_signature==BD_SIGNATURE_VAL && ImageType(image);
+}
+
 bool BlkDevImageDependsOn(const CBlkDev &image,const CBlkDev &parent)
 {
-  return image.bd_signature==BD_SIGNATURE_VAL && ImageType(image) &&
-         ((BlkDevRegistered(image.lock_fwding) &&
-           BlkDevSameBacking(*image.lock_fwding,parent)) ||
-          (image.file_dsk && ImageBackingDrive(image.file_dsk->dv) &&
-           BlkDevSameBacking(*image.file_dsk->dv->bd,parent)));
+  return MountedImage(image) && ImageUsesDevice(image,parent);
 }
 
 bool BlkDevImageBacking(const CBlkDev *bd)
 {
-  if (bd && blkdev.blkdevs)
-    for (size_t i=0;i<BLKDEVS_NUM;i++) {
-      const auto &image=blkdev.blkdevs[i];
-      if (BlkDevImageDependsOn(image,*bd))
-        return true;
-    }
+  const auto *images=blkdev.blkdevs;
+  if (!bd || !images) return false;
+  // HolyC can edit these records directly between writes.
+#pragma GCC unroll 4
+  for (size_t i=0;i<BLKDEVS_NUM;i++) {
+    const auto &image=images[i];
+    if (MountedImage(image) && ImageUsesDevice(image,*bd))
+      return true;
+  }
   return false;
 }
 
@@ -433,6 +447,7 @@ bool FImageReadBytes(CFile *f,uint8_t *buf,uint64_t pos,size_t bytes)
 }
 
 static constexpr int64_t FF_IMAGE_PREFIX=64;
+static_assert(FF_IMAGE_PREFIX==64 && FF_CONTIGUOUS==16 && FSG_TYPE_MASK==0x7FFF);
 
 // The DVD installer writes the loader to the open ISO after filling RedSea.
 // Match the live file extent under its backing lock before issuing that I/O.
@@ -652,19 +667,17 @@ static int64_t FClusBlocks(const CFile *f, int64_t index)
   return remaining < spc ? remaining : spc;
 }
 
-static bool FFlush(CFile *f,bool closing,bool guest)
+static bool FFlush(CFile *f,bool closing,CExeFrame frame)
 {
   if (!(f->flags & FF_BUF_DIRTY))
     return true;
   // FClose writes the entire cluster. FSetClus limits a change of clusters.
   const auto blocks = closing ? f->dv->spc : FClusBlocks(f, f->file_clus_num);
-  if (guest) {
+  if (frame.execute) {
     if (DrvHasImageDependents(*f->dv))
       RaiseHolyC(0x656C6946); // File
-    if (closing)
-      ClusWriteCpp(f->dv,f->clus_buf,f->clus,1);
-    else
-      ClusBlkWriteCpp(f->dv,f->clus_buf,f->clus,blocks);
+    frame.Invoke(f->dv,closing?ClusWriteHC:ClusBlkWriteHC,f->clus_buf,f->clus,
+                 closing?1:blocks);
   } else if (blocks<=0 || f->clus<0 ||
              !FAT32ClusWrite(*f->dv,f->clus,f->clus_buf,blocks))
     return false;
@@ -672,11 +685,11 @@ static bool FFlush(CFile *f,bool closing,bool guest)
   return true;
 }
 
-static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,bool guest)
+static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,CExeFrame frame)
 {
   if (f->clus == c)
     return 0;
-  if (!FFlush(f,false,guest))
+  if (!FFlush(f,false,frame))
     return 0x656C6946; // File
   f->clus = c;
   f->file_clus_num = blk / f->dv->spc;
@@ -684,8 +697,8 @@ static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,bool guest)
     return 0;
   // FSetClus leaves the previous buffer bytes past the finite block limit.
   const auto blocks = FClusBlocks(f, f->file_clus_num);
-  if (guest) {
-    c=ClusBlkReadCpp(f->dv,f->clus_buf,c,blocks);
+  if (frame.execute) {
+    c=frame.Invoke(f->dv,ClusBlkReadHC,f->clus_buf,c,blocks);
     return 0;
   }
   if (blocks <= 0)
@@ -693,7 +706,7 @@ static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,bool guest)
   return FAT32ClusRead(*f->dv, c, f->clus_buf, blocks);
 }
 
-extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
+extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read,CExeFrame frame)
 {
   if (f && f->clus==c)
     return c;
@@ -701,13 +714,15 @@ extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
       (!f->clus_buf && (read || (f->flags&FF_BUF_DIRTY))) ||
       (f->flags&FF_IMAGE_PREFIX) || FImageMounted(f))
     RaiseHolyC(0x656C6946); // File
-  if (auto error=FSetClus(f,c,blk,read,true))
+  if (auto error=FSetClus(f,c,blk,read,frame))
     RaiseHolyC(error);
   return c;
 }
 
-static uint64_t FClose2(CFile *f,bool guest,const CDiagnosticCaller &caller,bool owned=false)
+static uint64_t FClose2(CFile *f,CExeFrame frame,const CDiagnosticCaller &caller,
+                        bool owned=false)
 {
+  const bool guest=frame.execute!=nullptr;
   if (!f)
     return 0;
   if (FImageMounted(f))
@@ -722,7 +737,7 @@ static uint64_t FClose2(CFile *f,bool guest,const CDiagnosticCaller &caller,bool
       FDel(f);
     return 0x656C6946; // File
   }
-  bool okay=FFlush(f,true,guest);
+  bool okay=FFlush(f,true,frame);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
     CDirContext *dirc=nullptr;
     if (guest || (owned && FileWriteProtected(*f->dv))) {
@@ -763,22 +778,22 @@ static uint64_t FClose2(CFile *f,bool guest,const CDiagnosticCaller &caller,bool
 
 uint64_t FCloseOwned(CFile *f)
 {
-  return FClose2(f,false,{FCloseHC},true);
+  return FClose2(f,{},{FCloseHC},true);
 }
 
 extern "C" void FCloseCpp(CFile *f)
 {
-  if (auto error=FClose2(f,false,{FCloseHC}))
+  if (auto error=FClose2(f,{},{FCloseHC}))
     RaiseHolyC(error);
 }
 
-extern "C" void FCloseGuestCpp(CFile *f)
+extern "C" void FCloseGuestCpp(CFile *f,CExeFrame frame)
 {
-  if (auto error=FClose2(f,true,CDiagnosticCaller::Adapter(__builtin_frame_address(0))))
+  if (auto error=FClose2(f,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))))
     RaiseHolyC(error);
 }
 
-static bool FBlkRange(CFile *f, int64_t &blk, int64_t cnt)
+static bool FBlkRange(CFile *f,int64_t &blk,int64_t cnt,bool guest)
 {
   if (!f || !f->dv)
     return false;
@@ -787,23 +802,34 @@ static bool FBlkRange(CFile *f, int64_t &blk, int64_t cnt)
   // DskCFile.HC checks the signed I64 last block even for empty requests.
   if (cnt<=0)
     return int64_t(uint64_t(blk)+uint64_t(cnt)-1)<=f->max_blk;
-  return blk>=0 && __int128(blk)+cnt-1<=f->max_blk && ReadableFS(*f->dv);
+  if (blk<0 || f->max_blk<blk || cnt-1>f->max_blk-blk) return false;
+  // A disabled drive can still satisfy a buffer hit. A miss reaches the
+  // filesystem switch in Clus2Blk, ClusNumNext or ClusBlkRead.
+  const auto type=f->dv->fs_type&FSG_TYPE_MASK;
+  return (guest && (type==FSt_REDSEA || type==FSt_FAT32)) || ReadableFS(*f->dv);
 }
 
-static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,bool guest)
+static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,CExeFrame frame)
 {
   auto &dv=*f->dv;
+  const bool guest=frame.execute!=nullptr;
   if (!guest && !DrvChkCpp(&dv,false)) return false;
+  const int64_t start=guest?int64_t(frame.Invoke(&dv,Clus2BlkHC,f->de.clus)):
+                            Clus2BlkCpp(&dv,f->de.clus);
+  const auto end=uint64_t(blk)+cnt;
+  const auto last=__int128(start)+end;
+  if (start<dv.data_area || last>INT64_MAX) return false;
+  // BlkRead and BlkWrite check the visible drive size under the lock.
+  // FOpen's file limit stays fixed when the drive later shrinks.
+  const bool outside=last>__int128(dv.drv_offset)+dv.size;
+  if (!guest && outside) return false;
   if (dv.fs_type==FSt_FAT32) {
-    const uint64_t end=uint64_t(blk)+cnt;
-    if (!FAT32StreamExtent(*f,end,guest) || (!guest && !FAT32StreamEnsure(*f,end,false)))
+    if (f->de.clus<2 || f->de.clus>=0x0FFFFFF8 || dv.spc<=0 || dv.spc>128 ||
+        (!outside && !FAT32StreamExtent(*f,end,guest)) ||
+        (!guest && !FAT32StreamEnsure(*f,end,false)))
       return false;
   }
-  const auto start=Clus2BlkCpp(&dv,f->de.clus);
-  if (dv.fs_type!=FSt_FAT32 && (start<dv.data_area ||
-      __int128(start)+blk+cnt>__int128(dv.drv_offset)+dv.size))
-    return false;
-  blk=int64_t(uint64_t(start)+blk);
+  blk=start+blk;
   return true;
 }
 
@@ -818,17 +844,33 @@ static int64_t FStartClus(CFile *f,int64_t &index)
   return f->de.clus;
 }
 
-static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
-                              bool guest)
+// FStartClus and FSetClus leave a hit in the current cluster unchanged.
+// Compare its sector interval before dividing for a seek. The caller has
+// already checked the handle, buffer, file limit and sectors per cluster.
+static inline uint8_t *FBufferedRange(CFile *f,int64_t blk,int64_t cnt,int64_t spc)
 {
+  if (uint64_t(f->file_clus_num)>INT64_MAX/128) return nullptr;
+  const int64_t offset=blk-f->file_clus_num*spc;
+  if (offset<0 || cnt>spc-offset) return nullptr;
+  return f->clus_buf+offset*BLK_SIZE;
+}
+
+static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
+                              CExeFrame frame)
+{
+  const bool guest=frame.execute!=nullptr;
   const int64_t spc = f->dv->spc;
   if (spc <= 0 || spc > 128)
     return 0x767244; // Drv
   int64_t c;
   if (guest) {
+    if (auto *hit=FBufferedRange(f,blk,cnt,spc)) {
+      MemCpy(buf,hit,cnt*BLK_SIZE);
+      return 0;
+    }
     int64_t i=blk/spc;
     c=FStartClus(f,i);
-    if (i) c=ClusNumNextCpp(f->dv,c,i);
+    if (i) c=frame.Invoke(f->dv,ClusNumNextHC,c,i);
   } else if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
     return error;
   bool batch=f->dv->fs_type==FSt_FAT32;
@@ -856,7 +898,9 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
         f->clus = f->file_clus_num = INVALID_CLUS;
       }
     }
-    if (auto error=FSetClus(f,c,blk,true,guest))
+    if (guest) {
+      if (c!=f->clus) c=frame.Invoke(f,FSetClusHC,c,blk,1);
+    } else if (auto error=FSetClus(f,c,blk,true,{}))
       return error;
     const auto n = cnt < spc - offset ? cnt : spc - offset;
     MemCpy(buf, f->clus_buf + offset * BLK_SIZE, n * BLK_SIZE);
@@ -867,18 +911,10 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
   return 0;
 }
 
-static bool FBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,int64_t cnt)
+static uint64_t FBlkRead2(CFile *f,uint8_t *buf,int64_t blk,int64_t cnt,CExeFrame frame)
 {
-  uint64_t error;
-  const bool okay=BlkGuestTransfer(dv,dst,src,blk,cnt,error);
-  if (error) RaiseHolyC(error);
-  return okay;
-}
-
-static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
-                          bool guest)
-{
-  if (!FBlkRange(f, blk, cnt))
+  const bool guest=frame.execute!=nullptr;
+  if (!FBlkRange(f,blk,cnt,guest))
     return false;
   if (cnt <= 0)
     return true;
@@ -896,19 +932,20 @@ static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
     const auto end=__int128(blk)+cnt;
     // FOpen sets max_blk once. A later change to de.size doesn't move it.
     if (!f->clus_buf ||
-        (f->dv->fs_type!=FSt_REDSEA && end>(uint64_t(UINT32_MAX)+BLK_SIZE-1)/BLK_SIZE) ||
+        ((f->dv->fs_type&FSG_TYPE_MASK)!=FSt_REDSEA &&
+         end>(uint64_t(UINT32_MAX)+BLK_SIZE-1)/BLK_SIZE) ||
         (!guest && (f->de.size<0 ||
           (!(f->flags&FF_WRITE) && end>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE))))
       return false;
-    if (auto error = FReadBuffered(f, buf, blk, cnt, guest)) {
+    if (auto error=FReadBuffered(f,buf,blk,cnt,frame)) {
       if (guest)
         RaiseHolyC(error);
       return false;
     }
   } else {
     int64_t start=blk;
-    if (!FBlkExtent(f,start,cnt,guest) ||
-        !(guest ? FBlkTransfer(f->dv,buf,nullptr,start,cnt)
+    if (!FBlkExtent(f,start,cnt,frame) ||
+        !(guest ? frame.Invoke(f->dv,BlkReadHC,buf,start,cnt)
                 : BlkReadCpp(f->dv,buf,start,cnt))) return false;
   }
   f->fblk_num = blk + cnt;
@@ -918,22 +955,22 @@ static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
 extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk,
                                 int64_t cnt)
 {
-  return FBlkRead2(f, buf, blk, cnt, false);
+  return FBlkRead2(f,buf,blk,cnt,{});
 }
 
 extern "C" uint64_t FBlkReadGuestCpp(CFile *f, uint8_t *buf, int64_t blk,
-                                     int64_t cnt)
+                                     int64_t cnt,CExeFrame frame)
 {
-  return FBlkRead2(f, buf, blk, cnt, true);
+  return FBlkRead2(f,buf,blk,cnt,frame);
 }
 
-static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index)
+static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index,CExeFrame frame)
 {
   while (index>0) {
-    auto next=ClusNumNextCpp(dv,c,1);
+    int64_t next=frame.Invoke(dv,ClusNumNextHC,c,1);
     if (next==int64_t(INVALID_CLUS)) {
-      c=ClusAllocCpp(dv,c,index,false);
-      if (index>1) c=ClusNumNextCpp(dv,c,index-1);
+      c=frame.Invoke(dv,ClusAllocHC,c,index,0);
+      if (index>1) c=frame.Invoke(dv,ClusNumNextHC,c,index-1);
       break;
     }
     c=next;
@@ -943,14 +980,16 @@ static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index)
 }
 
 static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
-                          bool guest)
+                           CExeFrame frame)
 {
-  if (!FBlkRange(f,blk,cnt) || !(f->flags&FF_WRITE))
+  const bool guest=frame.execute!=nullptr;
+  if (!FBlkRange(f,blk,cnt,guest) || !(f->flags&FF_WRITE))
     return false;
   if (cnt <= 0)
     return true;
   if (!buf || (!(f->flags&FF_IMAGE_PREFIX) && DrvHasImageDependents(*f->dv)))
     return false;
+  const auto type=f->dv->fs_type&FSG_TYPE_MASK;
   if (f->flags&FF_IMAGE_PREFIX) {
     CDiskLock lock(*f->dv);
     auto *bd=FImagePrefixDevice(*f);
@@ -958,9 +997,9 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
         !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
       return false;
   } else if (!(f->flags&FF_CONTIGUOUS) &&
-             (f->dv->fs_type==FSt_FAT32 || (guest && f->dv->fs_type==FSt_REDSEA))) {
+             (type==FSt_FAT32 || (guest && type==FSt_REDSEA))) {
     auto *bd=f->dv->bd;
-    const bool fat=f->dv->fs_type==FSt_FAT32;
+    const bool fat=type==FSt_FAT32;
     int64_t spc=f->dv->spc,c=0;
     if (!bd || !f->clus_buf || spc<=0 || spc>128)
       return false;
@@ -968,7 +1007,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       if (!FAT32WriteDevice(*bd) || bd->flags&BDF_REMOVABLE ||
           __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
         return false;
-    } else if (spc!=1 || __int128(blk)+cnt>f->dv->size)
+    } else if (spc!=1 || uint64_t(blk)+cnt>INT64_MAX/BLK_SIZE)
       return false;
     // A guest can change the device flags after opening the file.
     // ClusBlkWrite checks BDF_READ_ONLY_OVERRIDE at the actual transfer.
@@ -979,26 +1018,35 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       if (!f->de.clus) {
         // The first allocation belongs to the existing buffer. A partial
         // write must leave the other bytes in that buffer alone.
-        f->de.clus=f->clus=ClusAllocCpp(f->dv,0,1,false);
+        f->de.clus=f->clus=frame.Invoke(f->dv,ClusAllocHC,0,1,0);
         f->file_clus_num=0;
         f->flags|=FF_NEEDS_WRITE|FF_NEW_FILE;
       }
+      if (auto *hit=FBufferedRange(f,blk,cnt,spc)) {
+        MemCpy(hit,buf,cnt*BLK_SIZE);
+        f->flags|=FF_BUF_DIRTY;
+        f->fblk_num=blk+cnt;
+        const auto size=f->fblk_num*int64_t(BLK_SIZE);
+        if (size>f->de.size) f->de.size=size;
+        return true;
+      }
       int64_t i=blk/spc;
       c=FStartClus(f,i);
-      c=FWriteClus(f->dv,c,i);
+      c=FWriteClus(f->dv,c,i,frame);
     }
     // FSetClus flushes the previous cluster before a change. Combining
     // clusters into one PIO command changes which sector sees a final
     // idle ERR and can replay data the drive already accepted.
-    bool batch=fat && !(guest && bd->type==BDT_ATA);
+    bool batch=f->dv->fs_type==FSt_FAT32 && !(guest && bd->type==BDT_ATA);
     for (int64_t pos=blk,left=cnt;left;) {
       int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
       if (!guest && FAT32StreamCluster(*f,pos/spc,c,false))
         return false;
       if (batch && !offset && left>=2*spc && c>=2 && c<=UINT32_MAX && f->clus!=c &&
-          !(bd->flags&BDF_READ_ONLY) && !(f->dv->fat_blk_dirty&1)) {
-        if (!FFlush(f,false,guest)) return false;
+          !(bd->flags&BDF_READ_ONLY) && !(f->dv->fat_blk_dirty&1) &&
+          !(guest && (f->flags&FF_BUF_DIRTY))) {
+        if (!FFlush(f,false,frame)) return false;
         const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left,guest);
         if (written<0) {
           if (!guest) return false;
@@ -1013,13 +1061,14 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       }
       // A partial load can return the following link. FBlkWrite advances
       // from the cluster it just changed, after the buffer becomes dirty.
-      auto current=c;
-      if (FSetClus(f,current,pos,n!=spc,guest))
+      if (guest) {
+        if (c!=f->clus) frame.Invoke(f,FSetClusHC,c,pos,n!=spc);
+      } else if (auto current=c; FSetClus(f,current,pos,n!=spc,{}))
         return false;
       MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
       f->flags|=FF_BUF_DIRTY;
       buf+=n*BLK_SIZE;pos+=n;left-=n;
-      if (guest && left) c=FWriteClus(f->dv,c,1);
+      if (guest && left) c=FWriteClus(f->dv,c,1,frame);
     }
     const int64_t size=(blk+cnt)*int64_t(BLK_SIZE);
     if (size>f->de.size) f->de.size=size;
@@ -1027,8 +1076,8 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
     int64_t start=blk;
     if (f->dv->fs_type==FSt_FAT32 && !guest &&
         (!WritableFS(*f->dv) || (f->dv->fat_blk_dirty&1))) return false;
-    if (!FBlkExtent(f,start,cnt,guest) ||
-        !(guest ? FBlkTransfer(f->dv,nullptr,buf,start,cnt)
+    if (!FBlkExtent(f,start,cnt,frame) ||
+        !(guest ? frame.Invoke(f->dv,BlkWriteHC,buf,start,cnt)
                 : BlkWriteCpp(f->dv,buf,start,cnt))) return false;
   }
   f->fblk_num = blk + cnt;
@@ -1037,10 +1086,11 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
 
 extern "C" uint64_t FBlkWriteCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt)
 {
-  return FBlkWrite2(f,buf,blk,cnt,false);
+  return FBlkWrite2(f,buf,blk,cnt,{});
 }
 
-extern "C" uint64_t FBlkWriteGuestCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt)
+extern "C" uint64_t FBlkWriteGuestCpp(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
+                                       CExeFrame frame)
 {
-  return FBlkWrite2(f,buf,blk,cnt,true);
+  return FBlkWrite2(f,buf,blk,cnt,frame);
 }

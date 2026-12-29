@@ -595,12 +595,17 @@ EXTERN %2
 	RET
 %endmacro
 
+%define HC_CALL_CHECK 4
 ; A command can return to HolyC while the parser is still running.
 ; As in HOLYC_CPP, %4 selects a byte result. Mode 1 in %5 lets a null
 ; target run Call(code). Private entries with extra arguments in the
 ; same object can share the public return site named by %6.
+; HC_CALL_CHECK runs %6 on the original stack before building the frame.
 %macro HOLYC_COMMAND 3-6 0,0
 %1:
+%if %0=6 && %5=HC_CALL_CHECK
+	%6
+%endif
 %if %3>6
 	HC_FRAME_SETUP 6
 %else
@@ -634,7 +639,7 @@ EXTERN %2
 	HC_FRAME_LEAVE
 	RET	%3*8
 %endif
-%if %0=6
+%if %0=6 && %5!=HC_CALL_CHECK
 .execute equ %6 %+ .execute
 %else
 	HC_COMMAND_EXECUTE %5

@@ -27,6 +27,13 @@ constexpr std::string_view open_failure_exceptions[]{
 constexpr std::string_view whole_full_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view stream_buffer_exceptions[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr auto stream_call_exceptions=[] {
+  std::array<std::string_view,40> errors;
+  errors.fill("Drv");
+  for (unsigned i : {4,6,8,10,11,13,19})
+    errors[i]=errors[i+20]="BlkDev";
+  return errors;
+}();
 constexpr std::string_view fat_private_exceptions[]{
     "Drv","Drv","BlkDev","BlkDev","Drv","BlkDev","Drv"};
 constexpr auto utility_file_exceptions=[] {
@@ -67,6 +74,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Open guards FF FF DONE\n", {}, true, nullptr, true},
     {"stream-buffer", "/StreamBuffer.HC", "", "Stream buffer ",
      "DONE", "Stream buffer FFFFFFFF FFFFFFFF DONE\n", stream_buffer_exceptions, true},
+    {"stream-calls", "/StreamCalls.HC", "", "Stream calls ",
+     "DONE", "Stream calls FFFFF FFFFF FFFFF FFFFF 3FF DONE\n", stream_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",

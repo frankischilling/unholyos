@@ -29,6 +29,7 @@ Free(vm_adam_line);
   start+="\n"+Source("EmbeddedCallers.HC");
   start+="\n"+Source("AsmFrames.HC");
   start+="\n"+Source("DocOutputFrames.HC");
+  start+="\n"+Source("SpriteWriteFrames.HC");
   start+="\n"+Source("KeyOutputFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
@@ -57,6 +58,7 @@ Free(vm_adam_line);
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
   start+="\n"+Source("StreamBuffer.HC");
+  start+="\n"+Source("StreamCalls.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("FatPrivate.HC");
@@ -363,6 +365,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Embedded callers ","3FFFFFFFF DONE"},
       {"Assembler frames ","7FFFFFFF DONE"},
       {"Doc output frames ","1FFFFF DONE"},
+      {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
@@ -383,6 +386,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
+      {"Stream calls ","FFFFF FFFFF FFFFF FFFFF 3FF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"Private FAT ","3FFFF FF DONE"},

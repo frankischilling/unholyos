@@ -988,8 +988,6 @@
       KERNEL_EXPORT("SpriteExtents", reinterpret_cast<uintptr_t>(SpriteExtentsHC))
       KERNEL_EXPORT("Sprite2DC", reinterpret_cast<uintptr_t>(Sprite2DCHC))
       KERNEL_EXPORT("SpriteInterpolate", reinterpret_cast<uintptr_t>(SpriteInterpolateHC))
-      KERNEL_EXPORT("SpriteElem2Code", reinterpret_cast<uintptr_t>(SpriteElem2CodeHC))
-      KERNEL_EXPORT("Sprite2Code", reinterpret_cast<uintptr_t>(Sprite2CodeHC))
       KERNEL_EXPORT("GrBlot3", reinterpret_cast<uintptr_t>(GrBlot3HC))
       KERNEL_EXPORT("__unholyos_holyc.GrBlot3Guest", reinterpret_cast<uintptr_t>(GrBlot3GuestHC))
       KERNEL_EXPORT("gr_blot3_source", reinterpret_cast<uintptr_t>(&gr_blot3_source))

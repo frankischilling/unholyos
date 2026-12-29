@@ -401,6 +401,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(native,name+"Cpp(");
     if (name=="BlkRead" || name=="BlkWrite")
       check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
+    else if (name=="FBlkRead" || name=="FBlkWrite" || name=="FClose")
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
     else
       check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
     if (name=="FilesFind")

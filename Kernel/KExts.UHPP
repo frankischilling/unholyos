@@ -38,7 +38,7 @@ struct CCompilerImports
   decltype(&::LexExceptReport) LexExceptReport;
   const CCmpGlbls *cmp;
   void (*EdCodeToolsCpp)(CDoc *doc);
-  void (*DocSpriteResourceCpp)(CDoc *doc);
+  void (*DocSpriteResourceCpp)(CDoc *doc,CExeFrame frame);
   void (*DocKeyCommandCpp)(int64_t ch, int64_t sc, uint64_t flags);
   void (*DocPlainToggleCpp)(CDoc *doc, bool entry);
   char *(*DocPickNameCpp)(bool directory);

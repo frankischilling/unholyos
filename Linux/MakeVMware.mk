@@ -192,12 +192,12 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers AdamOrder TaskTypes DocExecContext
-VMWARE_DOC_PROBES += CommandFrames StreamCallers InitCallers EmbeddedCallers AsmFrames DocOutputFrames KeyOutputFrames StreamFrames PrintFrames StreamDocProbe
+VMWARE_DOC_PROBES += CommandFrames StreamCallers InitCallers EmbeddedCallers AsmFrames DocOutputFrames SpriteWriteFrames KeyOutputFrames StreamFrames PrintFrames StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageErrors ImageTransferTime DiskLockTime
 VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddressProbe OpticalImageProbe
-VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer WholeFileFull RawSectorState FatPrivate RAMWriteRetry Fat32Time ACScanErrors ACScanTime
+VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls WholeFileFull RawSectorState FatPrivate RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers
 VMWARE_DOC_PROBES += FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDTransferErrors ATAPoll
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles DocTreeErrors DirectoryCallers DiskCallers

@@ -329,7 +329,6 @@
       KERNEL_EXPORT("F64ToI64", reinterpret_cast<uintptr_t>(F64ToI64))
       KERNEL_EXPORT("Str2ColorU32Cpp", reinterpret_cast<uintptr_t>(Str2ColorU32Cpp))
       KERNEL_EXPORT("PopUpPrintCpp", reinterpret_cast<uintptr_t>(PopUpPrintCpp))
-      KERNEL_EXPORT("Sprite2CodeCpp", reinterpret_cast<uintptr_t>(Sprite2CodeCpp))
       KERNEL_EXPORT("SpriteEditorImports", reinterpret_cast<uintptr_t>(SpriteEditorImports))
       KERNEL_EXPORT("SpriteElemSize", reinterpret_cast<uintptr_t>(SpriteElemSize))
       KERNEL_EXPORT("StrNew", reinterpret_cast<uintptr_t>(StrNew))

@@ -585,6 +585,8 @@ export MakeHome __unholyos_sysv.MakeHome
 export CtrlSliderGetHC CtrlSliderGet
 export TemplateCtrlSliderHC TemplateCtrlSlider
 export EdCodeToolsCpp __unholyos_sysv.EdCodeToolsCpp
+export SpriteElem2CodeHC SpriteElem2Code
+export Sprite2CodeHC Sprite2Code
 export Code2SpriteElemHC Code2SpriteElem
 export Code2SpriteHC Code2Sprite
 export Sprite2SpriteQueHC Sprite2SpriteQue
@@ -1047,7 +1049,6 @@ import native F64ToI64 __unholyos_sysv.F64ToI64
 import native StrOccCpp __unholyos_sysv.StrOccCpp
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
-import native Sprite2CodeCpp __unholyos_sysv.Sprite2CodeCpp
 import native SpriteEditorImports __unholyos_sysv.SpriteEditorImports
 import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
 import native StrPrintBuf __unholyos_sysv.StrPrintBuf

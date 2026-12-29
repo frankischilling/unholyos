@@ -31,9 +31,14 @@ HOLYC_CPP SMBitMapHC,SMBitMapCpp,16
 HOLYC_CPP SMMeshHC,SMMeshCpp,4
 HOLYC_CPP SMShiftableMeshHC,SMShiftableMeshCpp,8
 HOLYC_CPP SMTaskTitleSetHC,SMTaskTitleSetCpp,1
-HOLYC_CPP SpriteMainEdHC,SpriteMainEdCpp,1
-HOLYC_CPP EdSpriteInsHC,EdSpriteInsCpp,1
-HOLYC_CPP EdSpriteEdHC,EdSpriteEdCpp,1
+HOLYC_COMMAND SpriteMainEdHC,SpriteMainEdCpp,1
+HOLYC_COMMAND EdSpriteInsHC,EdSpriteInsCpp,1
+HOLYC_COMMAND EdSpriteEdHC,EdSpriteEdCpp,1
+
+; Native key dispatch can enter without a DocPutKey frame.
+GLOBAL SpriteResourceOpen:function (SpriteResourceOpen.end-SpriteResourceOpen)
+CALL_HOLYC_CALLBACK SpriteResourceOpen,1
+.end:
 
 SPRITE_DRAW_IMPORT SpriteDCRst,DCRstHC,1
 SPRITE_DRAW_IMPORT SpriteDCSymmetry3Set,DCSymmetry3SetHC,10
