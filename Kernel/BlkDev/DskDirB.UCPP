@@ -1,5 +1,17 @@
 #include "../KernelB.UHPP"
 
+extern "C" void _FREE(),DirNameAbsHC(),AStrNewHC(),DirCurHC(),MAllocIdentHC(),StrLastRemHC();
+extern "C" void PrintHC(),FilesFindHC(),PutFileLinkHC(),PutDirLinkHC(),PutCharsHC();
+extern "C" void Date2StructHC(),DirHC(),DirEntryDelHC();
+
+extern "C" void HomeSetGuestCpp(const char *dirname,CExeFrame frame)
+{
+  auto *abs=reinterpret_cast<char *>(frame.Invoke(dirname,DirNameAbsHC));
+  frame.Invoke(blkdev.home_dir,_FREE);
+  blkdev.home_dir=reinterpret_cast<char *>(frame.Invoke(abs,AStrNewHC));
+  frame.Invoke(abs,_FREE);
+}
+
 extern "C" void HomeSetCpp(const char *dirname)
 {
   uint64_t error;
@@ -339,91 +351,63 @@ extern "C" uint64_t IsDirGuestCpp(const char *name,CExeFrame frame)
   return IsDirChecked(name,nullptr,nullptr,&frame);
 }
 
-static int64_t DirChecked(const char *mask,uint8_t full,bool *bad_drive)
+extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full,CExeFrame frame)
 {
-  auto *entries = FilesFindChecked(mask,0,bad_drive);
-  if (bad_drive && *bad_drive)
-    return 0;
-  auto *cwd = DirCurCpp(nullptr, nullptr);
-  if (!cwd) {
-    PutS("Invalid Drive\n");
-    DirTreeDelCpp(entries);
+  auto *entry=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,FilesFindHC,0));
+  auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,DirCurHC,0));
+  if (!st) {
+    frame.Invoke("Invalid Drive\n",PrintErrHC,0);
     return 0;
   }
-  Free(cwd);
-  if (!entries) {
-    PutS("No matching entries\n");
-    return 0;
-  }
+  int64_t count=0;
+  if (entry) {
+    frame.Invoke(st,_FREE);
+    st=reinterpret_cast<char *>(frame.Invoke(entry->full_name,MAllocIdentHC,0));
+    frame.Invoke(st,StrLastRemHC,"/",0);
+    if (!st[2])
+      StrCpyCpp(st+2,"/");
 
-  uint64_t size = 0xFFFF, clus = 0xFFFF;
-  for (auto *entry = entries; entry; entry = entry->next) {
-    if (entry->size > int64_t(size))
-      size = entry->size;
-    if (entry->clus > int64_t(clus))
-      clus = entry->clus;
-  }
-  size = (63 - __builtin_clzll(size)) / 4 + 1;
-  clus = (63 - __builtin_clzll(clus)) / 4 + 1;
-  auto *name = entries->full_name;
-  auto *slash = name + 2;
-  for (auto *p = slash; *p; p++)
-    if (*p == '/')
-      slash = p;
-  auto *end = slash == name + 2 ? slash + 1 : slash;
-  char saved = *end;
-  *end = 0;
-  const uint64_t dir_args[]{reinterpret_cast<uintptr_t>(name)};
-  PrintCpp(IsRawCpp() ? " of %s\n"
-                      : "$MA,T=\"Directory\",LM=\"PopUpCd;Dir;\n\"$ of %s\n",
-           1, dir_args);
-  *end = saved;
-  const uint64_t heading[]{size, reinterpret_cast<uintptr_t>("SIZE"), clus,
-                           reinterpret_cast<uintptr_t>("BLK")};
-  PrintCpp(full ? "__DATE__ __TIME__ %*ts %*ts\n" : "DATE_ TIME_ %*ts\n",
-           full ? 4 : 2, heading);
-  int64_t count = 0;
-  while (entries) {
-    auto *entry = entries;
-    entries = entry->next;
-    if (full) {
-      uint64_t datetime;
-      MemCpy(&datetime, &entry->datetime, sizeof(datetime));
-      const uint64_t args[]{datetime, datetime,
-                            size,     uint64_t(entry->size),
-                            clus,     uint64_t(entry->clus)};
-      PrintCpp("%D %T %0*tX %0*tX ", 6, args);
-    } else {
-      CDateStruct ds;
-      Date2Struct(ds, DateFromBits(DateBits(entry->datetime) +
-                                   DateBits(local_time_offset)));
-      const uint64_t args[]{ds.mon, ds.day_of_mon, ds.hour,
-                            ds.min, size,          uint64_t(entry->size)};
-      PrintCpp("%02d/%02d %02d:%02d %0*tX ", 6, args);
+    int64_t size=0xFFFF,clus=0xFFFF;
+    for (auto *e=entry;e;e=e->next) {
+      if (e->size>size) size=e->size;
+      if (e->clus>clus) clus=e->clus;
     }
-    if (entry->attr & RS_ATTR_DIR)
-      PutDirLinkCpp(entry->name, entry->full_name);
+    size=(63-__builtin_clzll(size))/4+1;
+    clus=(63-__builtin_clzll(clus))/4+1;
+    frame.Invoke("$MA,T=\"Directory\",LM=\"PopUpCd;Dir;\n\"$ of %s\n",PrintHC,1,st);
+    if (full)
+      frame.Invoke("__DATE__ __TIME__ %*ts %*ts\n",PrintHC,4,size,"SIZE",clus,"BLK");
     else
-      PutFileLinkCpp(entry->name, entry->full_name, 0, false);
-    PutS("\n");
-    DirEntryDelCpp(entry);
-    count++;
-  }
+      frame.Invoke("DATE_ TIME_ %*ts\n",PrintHC,2,size,"SIZE");
+    while (entry) {
+      auto *next=entry->next;
+      count++;
+      auto date=DateBits(entry->datetime);
+      if (full)
+        frame.Invoke("%D %T %0*tX %0*tX ",PrintHC,6,date,date,size,entry->size,clus,entry->clus);
+      else {
+        CDateStruct ds;
+        frame.Invoke(&ds,Date2StructHC,date+DateBits(local_time_offset));
+        frame.Invoke("%02d/%02d %02d:%02d %0*tX ",PrintHC,6,ds.mon,ds.day_of_mon,
+                     ds.hour,ds.min,size,entry->size);
+      }
+      if (entry->attr&RS_ATTR_DIR)
+        frame.Invoke(entry->name,PutDirLinkHC,entry->full_name);
+      else
+        frame.Invoke(entry->name,PutFileLinkHC,entry->full_name,0,0);
+      frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
+      frame.Invoke(entry,DirEntryDelHC);
+      entry=next;
+    }
+  } else
+    frame.Invoke("No matching entries\n",PrintHC,0);
+  frame.Invoke(st,_FREE);
   return count;
 }
 
 extern "C" int64_t DirCpp(const char *mask,uint8_t full)
 {
-  return DirChecked(mask,full,nullptr);
-}
-
-extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full)
-{
-  bool bad_drive=false;
-  auto res=DirChecked(mask,full,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
-  return res;
+  return CallHolyC2(uintptr_t(DirHC),uintptr_t(mask),full);
 }
 
 static bool FsRawMkDirChecked(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
@@ -587,8 +571,7 @@ extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt,CExeFra
       if (!FileNameChk(dirc->mask))
         frame.Invoke("Invalid FileName: \"%s\".\n",PrintErrHC,1,dirc->mask);
       else {
-        uint64_t arg=reinterpret_cast<uintptr_t>(filename);
-        PrintCpp("Make Directory:%s\n",1,&arg);
+        frame.Invoke("Make Directory:%s\n",PrintHC,1,filename);
         call.name=PathTrim(dirc->mask,CurrentTask()->data_heap);
         auto *dv=dirc->dv;
         if (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)

@@ -2,6 +2,8 @@
 
 extern "C" void DirNewHC(),FAT32DirNewHC(),RedSeaDirNewHC(),DrvChkHC();
 extern "C" void ThrowHC(),ClusAllocHC();
+extern "C" void _FREE(),DirEntryDelHC(),DirEntryDel2HC(),DirTreeDelHC(),DirTreeDel2HC();
+extern "C" void PutFileLinkHC(),PutDirLinkHC(),FileNameAbsHC(),DirNameAbsHC(),PrintHC();
 
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain,CExeFrame frame)
@@ -82,44 +84,60 @@ uint64_t DirNew(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chai
   return 0;
 }
 
-extern "C" void DirEntryDelCpp(CDirEntry *entry)
+extern "C" void DirEntryDelCpp(CDirEntry *entry,CExeFrame frame)
 {
-  if (entry) {
+  if (!entry) return;
+  if (frame.execute) {
+    frame.Invoke(entry->full_name,_FREE);
+    frame.Invoke(entry,_FREE);
+  } else {
     Free(entry->full_name);
     Free(entry);
   }
 }
 
-extern "C" void DirEntryDel2Cpp(CDirEntry *entry)
+extern "C" void DirEntryDel2Cpp(CDirEntry *entry,CExeFrame frame)
 {
-  if (entry) {
+  if (!entry) return;
+  if (frame.execute) {
+    frame.Invoke(entry->full_name,_FREE);
+    frame.Invoke(reinterpret_cast<void *>(entry->user_data),_FREE);
+    frame.Invoke(entry,_FREE);
+  } else {
     Free(entry->full_name);
     Free(reinterpret_cast<void *>(entry->user_data));
     Free(entry);
   }
 }
 
-static void DirTreeDel(CDirEntry *entry, bool free_data)
+static void DirTreeDel(CDirEntry *entry,bool free_data,CExeFrame frame)
 {
   while (entry) {
-    auto *next = entry->next;
-    DirTreeDel(entry->sub, free_data);
-    if (free_data)
-      DirEntryDel2Cpp(entry);
-    else
-      DirEntryDelCpp(entry);
-    entry = next;
+    auto *next=entry->next;
+    if (frame.execute) {
+      if (entry->sub)
+        frame.Invoke(entry->sub,free_data?DirTreeDel2HC:DirTreeDelHC);
+      frame.Invoke(entry,free_data?DirEntryDel2HC:DirEntryDelHC);
+    } else {
+      if (entry->sub)
+        DirTreeDel(entry->sub,free_data,frame);
+      if (free_data)
+        DirEntryDel2Cpp(entry);
+      else
+        DirEntryDelCpp(entry);
+    }
+    entry=next;
   }
 }
 
-extern "C" void DirTreeDelCpp(CDirEntry *entry)
+extern "C" void DirTreeDelCpp(CDirEntry *entry,CExeFrame frame)
 {
-  DirTreeDel(entry, false);
+  DirTreeDel(entry,false,frame);
 }
 
-extern "C" void DirTreeDel2Cpp(CDirEntry *entry)
+extern "C" void DirTreeDel2Cpp(CDirEntry *entry,CExeFrame frame)
 {
-  DirTreeDel(entry, true);
+  DirTreeDel(entry,true,frame);
 }
 
 char *DirEntryFullName(const char *directory, const char *name)
@@ -260,61 +278,56 @@ void DirFilesFlatten(CDirEntry *&first, uint64_t flags)
   DirFilesFlattenCpp(first, &first, flags);
 }
 
-extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
-                               int64_t line, uint8_t plain_text)
+extern "C" void PutFileLinkGuestCpp(const char *filename,const char *full_name,
+                                    int64_t line,uint8_t plain_text,CExeFrame frame)
 {
-  if (!filename)
-    return;
-  uint64_t args[5];
-  args[0] = reinterpret_cast<uintptr_t>(filename);
+  if (!filename) return;
   if (IsRawCpp()) {
-    args[1] = line;
-    PrintCpp(line ? "%s,%04d" : "%s", line ? 2 : 1, args);
-    return;
+    if (line)
+      frame.Invoke("%s,%04d",PrintHC,2,filename,line);
+    else
+      frame.Invoke("%s",PrintHC,1,filename);
+  } else if (filename[0]=='A' && filename[1] && filename[2]==':') {
+    filename+=3;
+    if (line)
+      frame.Invoke("$LK,\"%s,%04d\",A=\"AL:%s,%d\"$",PrintHC,4,filename,line,filename,line);
+    else
+      frame.Invoke("$LK,\"%s\",A=\"AI:%s\"$",PrintHC,2,filename,filename);
+  } else {
+    const char *st=nullptr;
+    if (!full_name)
+      full_name=st=reinterpret_cast<char *>(frame.Invoke(filename,FileNameAbsHC,0));
+    if (line)
+      frame.Invoke(plain_text?"$LK,\"%s,%04d\",A=\"PL:%s,%d\"$":"$LK,\"%s,%04d\",A=\"FL:%s,%d\"$",
+                   PrintHC,4,filename,line,full_name,line);
+    else
+      frame.Invoke(plain_text?"$LK,\"%s\",A=\"PI:%s\"$":"$LK,\"%s\",A=\"FI:%s\"$",
+                   PrintHC,2,filename,full_name);
+    frame.Invoke(st,_FREE);
   }
-  bool address = filename[0] == 'A' && filename[1] && filename[2] == ':';
-  char *abs = nullptr;
-  if (address) {
-    filename += 3;
-    full_name = filename;
-  } else if (!full_name) {
-    uint64_t error;
-    abs=FileNameAbsChecked(filename,*CurrentTask(),0,error);
-    if (error)
-      RaiseHolyC(error);
-    full_name = abs;
-  }
-  const char *kind = address      ? (line ? "AL" : "AI")
-                     : plain_text ? (line ? "PL" : "PI")
-                                  : (line ? "FL" : "FI");
-  args[0] = reinterpret_cast<uintptr_t>(filename);
-  size_t n = 1;
-  if (line)
-    args[n++] = line;
-  args[n++] = reinterpret_cast<uintptr_t>(kind);
-  args[n++] = reinterpret_cast<uintptr_t>(full_name);
-  if (line)
-    args[n++] = line;
-  PrintCpp(line ? "$LK,\"%s,%04d\",A=\"%s:%s,%d\"$" : "$LK,\"%s\",A=\"%s:%s\"$",
-           n, args);
-  Free(abs);
 }
 
-extern "C" void PutDirLinkCpp(const char *name, const char *full_name)
+extern "C" void PutFileLinkCpp(const char *filename,const char *full_name,
+                               int64_t line,uint8_t plain_text)
 {
-  if (!name)
-    return;
-  if (IsRawCpp()) {
-    PutS(name);
-    return;
+  CallHolyC4(uintptr_t(PutFileLinkHC),uintptr_t(filename),uintptr_t(full_name),line,plain_text);
+}
+
+extern "C" void PutDirLinkGuestCpp(const char *name,const char *full_name,CExeFrame frame)
+{
+  if (!name) return;
+  if (IsRawCpp())
+    frame.Invoke("%s",PrintHC,1,name);
+  else {
+    const char *st=nullptr;
+    if (!full_name)
+      full_name=st=reinterpret_cast<char *>(frame.Invoke(name,DirNameAbsHC));
+    frame.Invoke("$MA,T=\"%s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$",PrintHC,2,name,full_name);
+    frame.Invoke(st,_FREE);
   }
-  uint64_t error=0;
-  char *abs=full_name ? nullptr : DirNameAbsChecked(name,*CurrentTask(),error);
-  if (error)
-    RaiseHolyC(error);
-  const uint64_t args[]{
-      reinterpret_cast<uintptr_t>(name),
-      reinterpret_cast<uintptr_t>(full_name ? full_name : abs)};
-  PrintCpp("$MA,T=\"%s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$", 2, args);
-  Free(abs);
+}
+
+extern "C" void PutDirLinkCpp(const char *name,const char *full_name)
+{
+  CallHolyC2(uintptr_t(PutDirLinkHC),uintptr_t(name),uintptr_t(full_name));
 }

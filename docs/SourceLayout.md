@@ -5615,6 +5615,22 @@ sorts the returned `CDirEntry` records by the reference keys and emits
 the `PutDirLink` macro. Flattened file-only lists clear parent pointers
 when the corresponding parent records are freed.
 
+`Dir` prints its Directory macro even in raw mode. It copies the first
+result's full name before stripping the last component. That keeps the
+original path intact during output. Both listings pass the column widths
+to `Print` and use `PutChars` for the newline. `PutFileLink` includes the
+link type in the format string, so a hook sees two arguments for a file
+and four for a file with a line number. Raw links pass just the name and
+optional line number. `DirectoryListing.HC` checks the text, argument
+counts and callers on RedSea and FAT32 RAM disks.
+
+The two `DirTreeDel` routines in `DskDirA.HC` free subdirectories before
+the parent. Only the second version frees user data. `DirectoryCleanup.HC`
+checks both orders with a heap hook. It also checks the destination heap
+of `DirCur` in `DskStrA.HC` and the order in which `HomeSet` in
+`DskDirB.HC` frees the old path, copies its replacement into Adam's heap
+and releases the temporary name.
+
 `Kernel/BlkDev/DskDirB.UCPP` follows `Dir`, `Cd`, and `IsDir` in
 `DskDirB.HC`. `KDate.UCPP` supplies the `Date2Struct` conversion used
 by the short listing. `Cd` visits each path component and retains the

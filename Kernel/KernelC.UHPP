@@ -351,7 +351,7 @@ extern "C" uint64_t DrvMapCpp(uint8_t drv_let,CDrv *dv);
 
 extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde,const char *abs_name);
 extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
-extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task);
+extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task,CExeFrame frame={});
 extern "C" char *DirFileCpp(const char *dirname,const char *name,
                             const char *extension);
 extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
@@ -441,10 +441,10 @@ bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
 extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv,const char *dirname);
 extern "C" void RedSeaFreeClusCpp(CDrv *dv,int64_t c,int64_t cnt);
 
-extern "C" void DirEntryDelCpp(CDirEntry *entry);
-extern "C" void DirEntryDel2Cpp(CDirEntry *entry);
-extern "C" void DirTreeDelCpp(CDirEntry *entry);
-extern "C" void DirTreeDel2Cpp(CDirEntry *entry);
+extern "C" void DirEntryDelCpp(CDirEntry *entry,CExeFrame frame={});
+extern "C" void DirEntryDel2Cpp(CDirEntry *entry,CExeFrame frame={});
+extern "C" void DirTreeDelCpp(CDirEntry *entry,CExeFrame frame={});
+extern "C" void DirTreeDel2Cpp(CDirEntry *entry,CExeFrame frame={});
 extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                 uint64_t flags);
 uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size,

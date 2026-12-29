@@ -162,6 +162,7 @@ struct CAssemblyLinks
     for (const std::string name:{"BlkDevInit","BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
                                  "DirContextDel","Name2DirClus","Name2ParentDirClus",
                                  "Drv","DrvSerialNum","DrvModelNum","DrvRep","DskCacheInvalidate","DskChg",
+                                 "PutFileLink","PutDirLink","HomeSet",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                  "FileWrite","FileFind","FilesFind","IsDir"}) {
@@ -176,6 +177,8 @@ struct CAssemblyLinks
                name=="BlkDevInit" || name=="Cd" || name=="Del" || name=="FileFind" ||
                name=="DirContextDel" || name=="Name2DirClus" || name=="Name2ParentDirClus" ||
                name=="FileRead" || name=="FileWrite" || name=="DirMk" ||
+               name=="Dir" || name=="DirCur" || name=="HomeSet" ||
+               name=="PutFileLink" || name=="PutDirLink" ||
                name=="FilesFind" || name=="DirContextNew" || name=="IsDir" ||
                name.starts_with("Drv") || name=="DskCacheInvalidate" || name=="DskChg")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
