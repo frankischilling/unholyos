@@ -532,7 +532,7 @@ static void PrintBootUsage(const char *program)
             << " --memory-report[-reference] qemu image.iso capture-dir [cpu-count]\n"
             << " --doc-list[-reference] qemu image.iso capture-dir\n"
             << " --doldoc-help[-reference] qemu image.iso capture-dir\n"
-            << " --doldoc-{search,manuals,manuals-1,manuals-2,files,guides,index,editor,sources} qemu image.iso capture-dir\n"
+            << " --doldoc-{search,manuals,manuals-1,manuals-2,files,files-1,files-2,guides,index,editor,sources} qemu image.iso capture-dir\n"
             << " --doldoc-{editor,guides,sources}-hd qemu disk.img capture-dir\n"
             << " --distro-hd-startup qemu disk.img capture-dir\n"
             << " --adam-help[-reference] qemu image.iso capture-dir\n"
