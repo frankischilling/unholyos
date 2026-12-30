@@ -42,8 +42,9 @@ static int TestStockOnce(int argc, char **argv)
           std::pair{CStockStartup::Install, "install"}}) {
       const auto run = dir / phase;
       fs::create_directories(run);
-      CMonitor vm(argv[2], argv[3], run, "pc", "512", false);
-      vm.Connect();
+      const auto *accel=std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2], argv[3], run, FrameMachine(accel), "512", false);
+      vm.Connect(accel);
       DriveCharacterGraphics(vm, run, vm.Boot(run / "serial.log"), false,
                              false, false, false, false, false, false,
                              false, false, {}, {}, 0x20000000, {}, stock);
@@ -68,8 +69,9 @@ static int TestStockDesktop(int argc, char **argv, bool reference, CDesktopTest 
   const fs::path dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     fs::create_directories(dir);
-    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
-    vm.Connect();
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+    CMonitor vm(argv[2], argv[3], dir, FrameMachine(accel), "512", false, {}, false, reference);
+    vm.Connect(accel);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
     DriveCharacterGraphics(vm, dir, boot, reference, false, false, false,
                            false, false, false, false, false, {}, {},
