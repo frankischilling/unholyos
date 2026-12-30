@@ -963,8 +963,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
              mode=="--predator-prey" || mode=="--flood-spans" ||
              mode=="--game-template")
       vm.ResetDeadline(90s);
-    vm.Connect();
-    VerifyFrameAccelerator(vm,accel);
+    vm.Connect(accel);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     if (mode=="--invalid-startup-global")

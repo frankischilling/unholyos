@@ -73,8 +73,9 @@ jobs:
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
           accelerated=$(build/Linux/TestPlan --kvm "${tests[@]}" < "$RUNNER_TEMP/make-db")
-          if [[ -n "$accelerated" && -c /dev/kvm && ! -w /dev/kvm ]]; then
-            sudo -n /usr/bin/setfacl -m "u:$(id -u):rw" /dev/kvm || echo "KVM unavailable. Using TCG."
+          if [[ -n "$accelerated" && -c /dev/kvm ]]; then
+            # RunQemu checks access before each accelerated boot.
+            export CI_KVM_ACL=1
           fi
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"

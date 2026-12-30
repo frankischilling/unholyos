@@ -628,8 +628,9 @@ int main(int argc, char **argv)
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                                   probe.source+1);
       }
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
-      vm.Connect();
+      const auto *accel=mode=="--source-map"?std::getenv("FRAME_ACCEL"):nullptr;
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
+      vm.Connect(accel);
       if (!reference && (debugger || unhandled)) {
         // Keep the initial 30-second display deadline. BootProbe still
         // has to run its compiler tests before Adam starts the terminal.
