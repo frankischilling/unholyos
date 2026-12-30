@@ -11,6 +11,9 @@ extern "C" int64_t FramePtrDelCpp(const char *name, CTask *task);
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                              CTask *task);
 extern "C" void DitherColorDrawItHC(CTask *task, CDC *dc);
+extern "C" int64_t DocGrCall1(uintptr_t entry,uintptr_t arg);
+
+CDocGrEdits doc_gr_edits;
 
 static void DocGrHeader(CDoc *doc, const char *header)
 {
@@ -23,6 +26,8 @@ static void DocGrHeader(CDoc *doc, const char *header)
 extern "C" int64_t PopUpColorCpp(const char *header, uint64_t allow_transparent,
                                  uint64_t allow_dft)
 {
+  if (auto entry=__atomic_load_n(&doc_gr_edits.color,__ATOMIC_ACQUIRE))
+    return CallHolyC3(entry,uintptr_t(header),allow_transparent,allow_dft);
   CDoc *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
@@ -42,6 +47,8 @@ extern "C" int64_t PopUpColorCpp(const char *header, uint64_t allow_transparent,
 
 extern "C" int64_t PopUpColorLightingCpp(const char *header)
 {
+  if (auto entry=__atomic_load_n(&doc_gr_edits.lighting,__ATOMIC_ACQUIRE))
+    return DocGrCall1(entry,uintptr_t(header));
   CDoc *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
@@ -89,6 +96,8 @@ static uint64_t TransformRadians(uint64_t d)
 
 extern "C" bool PopUpTransformCpp(int64_t *r)
 {
+  if (auto entry=__atomic_load_n(&doc_gr_edits.transform,__ATOMIC_ACQUIRE))
+    return uint8_t(DocGrCall1(entry,uintptr_t(r)));
   auto *tf = reinterpret_cast<CTransformForm *>(
       MAllocCpp(sizeof(CTransformForm), nullptr));
   if (!tf)
@@ -191,6 +200,8 @@ extern "C" int64_t DitherColor2Cpp(const char *header)
 
 extern "C" int64_t PopUpColorDitherCpp(const char *header)
 {
+  if (auto entry=__atomic_load_n(&doc_gr_edits.dither,__ATOMIC_ACQUIRE))
+    return DocGrCall1(entry,uintptr_t(header));
   const uint64_t arg = reinterpret_cast<uintptr_t>(header);
   return PopUpPrintCpp("DitherColor2(0x%X);", 1, &arg);
 }

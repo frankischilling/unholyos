@@ -29,6 +29,6 @@ bool CmpLoadHeaders(CHashTable *table,bool gr_source);
 bool CmpAdamRecords(CHashTable *table,CHashClass *task,bool gr_source);
 bool CmpAdamGlobals(CHashTable *table,bool links);
 bool CmpCodeToolsData(CHashTable *table);
-bool CmpAdamSourceLinks(CHashTable *table);
+bool CmpAdamSourceLinks(CHashTable *table,bool gr_source);
 bool CmpRuntimeHeaders(CHashTable *table);
 bool CmpLexData(CHashTable *table, CHashClass *task);

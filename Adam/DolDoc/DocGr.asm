@@ -8,6 +8,10 @@ EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
 SECTION .text
 BITS 64
 
+GLOBAL DocGrCall1:function (DocGrCall1.end-DocGrCall1)
+CALL_HOLYC_CALLBACK DocGrCall1,1
+.end:
+
 HOLYC_CPP PopUpColorHC,PopUpColorCpp,3
 HOLYC_CPP PopUpColorLightingHC,PopUpColorLightingCpp,1
 HOLYC_CPP PopUpTransformHC,PopUpTransformCpp,1,1

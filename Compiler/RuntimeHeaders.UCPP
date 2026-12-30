@@ -271,6 +271,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     bool published = true;
     bool resolved_extern = false;
     bool preserves_r9 = false;
+    bool doc_gr = false;
   } headers[]{
       {.name="Print", .result=U0, .flags=FF_DOT_DOT_DOT,
        .args={{"fmt", U8Ptr}}, .resolved_extern=true},
@@ -1205,18 +1206,18 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {.name="DocLinkFile", .result=U8Ptr, .flags=FF_RET1,
        .args={{"link_st", U8Ptr}, {"mem_task", TaskPtr, true}}, .resolved_extern=true},
       {.name="PopUpColor", .result=I64, .flags=FF_RET1,
-       .args={{"header",U8Ptr,true},{"allow_transparent",Bool,true,1},{"allow_dft",Bool,true,1}}, .resolved_extern=true},
+       .args={{"header",U8Ptr,true},{"allow_transparent",Bool,true,1},{"allow_dft",Bool,true,1}}, .resolved_extern=true, .doc_gr=true},
       {.name="PopUpColorLighting", .result=I64, .flags=FF_RET1,
-       .args={{"header",U8Ptr,true}}, .resolved_extern=true},
+       .args={{"header",U8Ptr,true}}, .resolved_extern=true, .doc_gr=true},
       {.name="PopUpTransform", .result=Bool, .flags=FF_RET1,
-       .args={{"r",I64Ptr}}, .resolved_extern=true},
+       .args={{"r",I64Ptr}}, .resolved_extern=true, .doc_gr=true},
       {.name="DrawIt", .result=U0, .flags=FF_RET1,
        .args={{"task",TaskPtr},{"dc",DCPtr}}, .import_name="DitherColorDrawIt",
-       .published=false, .resolved_extern=true},
+       .published=false, .resolved_extern=true, .doc_gr=true},
       {.name="DitherColor2", .result=I64, .flags=FF_RET1,
-       .args={{"header",U8Ptr,true}}, .published=false, .resolved_extern=true},
+       .args={{"header",U8Ptr,true}}, .published=false, .resolved_extern=true, .doc_gr=true},
       {.name="PopUpColorDither", .result=I64, .flags=FF_RET1,
-       .args={{"header",U8Ptr,true}}, .resolved_extern=true},
+       .args={{"header",U8Ptr,true}}, .resolved_extern=true, .doc_gr=true},
 #include "RuntimePopUp.inc"
       {.name="DirFileDoc", .result=U0, .flags=FF_RET1,
        .args={{"doc",DocPtr},{"tmpde",DirEntryPtr}}, .published=false, .resolved_extern=true},
@@ -1825,6 +1826,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
     // Gr.HH supplies the sprite and mesh records before the first
     // declaration that uses them. Leave these functions to MakeGr.
     if (!sprite) {
+      // AExts.HC declares the public pickers before MakeDoc loads DocGr.
+      if (header.doc_gr)
+        continue;
       bool graphics=header.result==SpritePtr;
       for (const auto &arg:header.args) {
         if (!arg.name)

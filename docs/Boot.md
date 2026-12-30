@@ -7561,7 +7561,9 @@ The standard DVD starts with Terry A. Davis's `Adam/AExts.HC`,
 `AMath.HC`, `Training.HC`, `AMem.HC`, `TaskRep.HC` and `AMathODE.HC`.
 The graphics includes follow in the order in
 [MakeGr.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/Gr/MakeGr.HC).
-The desktop boot check counted 329 original function definitions. It
+After the window manager declarations, Adam loads
+[`DolDoc/DocGr.HC`](../Adam/DolDoc/DocGr.HC).
+The desktop boot check counted 335 original function definitions. It
 checks their source links and the heap allocations for code, declarations
 and line tables. It also checks that the two `winmgr` declarations refer
 to the same storage.
@@ -7575,6 +7577,14 @@ guest memory and the compiler on the boot DVD. It checks surviving
 exports and their replacements separately. `SignI64` and `ToUpper` use
 internal opcodes. On an edited test DVD a replacement must come from
 an edited file and point to the start of its compiled body.
+
+`make test-compiler-failures-adam` substitutes a private copy of
+[`DocGrEdited.HC`](../Linux/Fixtures/DocGrEdited.HC) in the test DVD.
+[`DocGrCalls.HC`](../Linux/Fixtures/DocGrCalls.HC) calls the four native
+adapters with distinct arguments and checks the transform's output.
+The test also checks that the original `PopUpColor` declaration keeps
+its address. A separate malformed file checks the compiler's error
+location and startup rollback.
 
 `make test-directory-reports` checks the live table, address formatting
 and equal-address lookup order. On VMware Workstation the original DVD

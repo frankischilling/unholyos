@@ -418,6 +418,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   struct CResult { std::string_view prefix,expected; };
   const CResult results[]{
       {"Local spawn ","FF DONE"},{"Spawn callers ","7 1 DONE"},{"Adam definitions ","FF DONE"},
+      {"Adam picker ","FF DONE"},
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
       {"Command frames ","1FFF DONE"},
       {"Stream callers ","7FFFFF DONE"},

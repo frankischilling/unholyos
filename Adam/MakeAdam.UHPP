@@ -143,6 +143,8 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0,
                     CAdamSourceVersion *version=nullptr);
 bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code);
 bool WinRegistryInit(CHashTable *table);
+bool DocGrExterns(CHashTable *table);
+bool MakeDocGr(CHashTable *table,CExeCode **retained_code,CAdamSourceBinding (&bindings)[6]);
 bool MakeCtrlsHelp();
 bool MakeGodHelp();
 bool MakeGod();

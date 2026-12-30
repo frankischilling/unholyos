@@ -686,7 +686,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("public class CGodGlbls");
   test.key("shift-esc");
   verify_source("MN:HostChgDsk","Adam/Host.HC.Z");
-  verify_source("MN:DrawIt","Adam/DolDoc/DocGr.HC.Z");
+  verify_source("MN:DrawIt","Adam/DolDoc/DocGr.HC");
   test.enter_setup(R"(Ed("MN:DrawIt");)");
   test.wait_text("U0 DrawIt(CTask *task,CDC *dc)");
   test.key("shift-esc");
@@ -745,7 +745,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Adam/DolDoc/DocCodeTools.HC.Z");
   verify_source("MN:CRenum","Adam/DolDoc/DocCodeTools.HC.Z");
-  verify_source("MN:CTransformForm","Adam/DolDoc/DocGr.HC.Z");
+  verify_source("MN:CTransformForm","Adam/DolDoc/DocGr.HC");
   verify_source("FF:::/Adam/DolDoc/DocCodeTools.UHPP,struct CRenum","Adam/DolDoc/DocCodeTools.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocCodeToolsLex.UCPP,void EdRIExp(","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("FF:::/Adam/DolDoc/DocCodeTools.asm,EdRIExpHC:2","Adam/DolDoc/DocCodeTools.asm");

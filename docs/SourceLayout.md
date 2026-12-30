@@ -4806,10 +4806,11 @@ both paths and checks the stack and register results.
 
 Terry A. Davis's `Adam/MakeAdam.HC` loads `Gr/SpriteMesh.HC` before
 `DolDoc/DocGr.HC`. Both define a private `DrawIt`. The mesh editor keeps
-its original callback. After the graphics module loads, `DolDocHelpInit`
-puts the dither picker first in the hash table so a later `DrawIt` call
-and the `MN:DrawIt` link both select the picker. The native entry point
-is `Adam/DolDoc/DocGr.UCPP::DitherColorDrawItCpp`.
+its original callback. Adam loads the [original DocGr source](../Adam/DolDoc/DocGr.HC)
+after the graphics files. Its later declaration puts the dither picker
+first in the hash table. A later `DrawIt` call and the `MN:DrawIt` link
+both select the picker. Its native entry point is
+`Adam/DolDoc/DocGr.UCPP::DitherColorDrawItCpp`.
 
 `Compiler/AdamSourceLinks.inc` records the original definitions for the
 document buffers, clipboard, `DocEntryRun`, `HostChgDsk`, sprite editor
@@ -12414,8 +12415,21 @@ Its 37 four-byte entries retain their field order and offsets, including
 the module's `PopUpTransformCpp` entry. Kernel function pointers use
 `IET_IMM_U32` imports. The palette reads the low byte of each optional
 `Bool`, so 256 hides a choice and 258 shows it. The palettes keep their
-DolDoc options, return values, and lighting flags. The compiler registers
-the 72-byte `CTransformForm` with the original field names and formats.
+DolDoc options, return values, and lighting flags. Adam reads the
+72-byte `CTransformForm`, all nine field formats and `PU_SPACING`
+from the original source. Standalone compiler tables supply the same
+declarations from their native headers.
+
+`DocGrExterns` keeps the four public declarations in `AExts.HC` open
+through the graphics includes. `PrsFunJoin` reuses those records when
+the definitions arrive. `MakeDocGr` compares the source bytes with
+Terry A. Davis's [pinned file](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGr.HC)
+embedded by `MakeAdam.asm`. For an exact match it binds the six
+adapters and retains the HolyC line tables. An edit keeps the compiled
+functions active. The native sprite tools forward their calls to the
+four edited public functions. Failed startup restores the previous
+entry points before freeing the compiled code.
+
 `PopUpTransform` applies scale, Z/Y/X rotations, and translation to the
 32.32 matrix. Cancel leaves the caller's matrix intact. As in the reference,
 the form allocation stays on the caller's heap.
