@@ -198,7 +198,7 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
       "Symmetry.HC left strokes on VGA after Escape");
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text);
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch=false);
 
 static void DriveDigits(CMonitor &vm, const fs::path &dir,
                         const std::string &boot)

@@ -23,8 +23,8 @@ ifeq ($(CI_SHARD),1)
 # Run the original two billion iterations even on runners without KVM.
 test-fixed-point-lecture: private export FRAME_ACCEL ?= kvm:tcg
 # PredatorPrey keeps four CPUs busy finishing the queued plots after exit.
-# Keep that work out of the 30-second mount and dictionary boot windows.
-test-mount-whole test-mount-partition test-dictionary-install: | $(filter test-predator-prey-4,$(MAKECMDGOALS))
+# Protect the 30-second mount, dictionary and keyboard boot windows.
+test-mount-whole test-mount-partition test-dictionary-install test-keyboard-shortcuts: | $(filter test-predator-prey-4,$(MAKECMDGOALS))
 test-bling: | $(filter-out test-bling test-bling-include test-cpu-rep,$(MAKECMDGOALS))
 test-bling-include: | $(filter-out test-bling-include test-cpu-rep,$(MAKECMDGOALS))
 test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))

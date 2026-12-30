@@ -29,11 +29,9 @@ struct CDocLinkTarget {
 static void VerifySourceDestinations(CCharacterGraphicsTest &test,
     const std::vector<CDocLinkTarget> &sources)
 {
-  // Keep each probe below the transfer limit and check every intermediate
-  // result. A truncated batch cannot print the expected count.
-  constexpr size_t batch=256;
-  for (size_t first=0;first<sources.size();first+=batch) {
-    const auto last=std::min(first+batch,sources.size());
+  // Fill each 64 KiB transfer by byte count. Leave space for the last
+  // link and the report, which checks the running total after each upload.
+  for (size_t first=0,last;first<sources.size();first=last) {
     const auto id=std::to_string(first);
     const auto file=test.dir/("DocPaths"+id+".HC");
     std::ofstream out(file);
@@ -53,8 +51,8 @@ U0 DLS(U8 *link,U8 *expected,I64 line=0)
 }
 )";
     out<<"U0 CheckPaths"<<id<<"(){\n";
-    for (size_t i=first;i<last;i++) {
-      const auto &[link,path,line]=sources[i];
+    for (last=first;last<sources.size() && out.tellp()<60*1024;last++) {
+      const auto &[link,path,line]=sources[last];
       out<<"DLS("<<std::quoted(link)<<","<<std::quoted(":/"+path);
       if (line) out<<","<<line;
       out<<");\n";
@@ -125,6 +123,8 @@ static void VerifySymbolDestinations(CCharacterGraphicsTest &test,bool hard_driv
 static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,bool hard_drive)
 {
   if (!test.reference) {
+    test.prompt=hard_drive?"D:/Home>":"T:/Home>";
+    test.verify_editor_input=true;
     test.enter_setup(R"(Ed("MN:Tmp");)");
     test.wait_text("U0 Tmp()");
     test.wait_text("OnceExe;");
@@ -192,11 +192,9 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   if (test.reference)
     return mouse;
   test.key("shift-esc");
+  test.wait_text("DolDoc in memory");
   test.key("shift-esc");
   test.wait_text("/Home>");
-  // Closing a large source can still be drawing the terminal when the next keys arrive.
-  test.prompt=hard_drive?"D:/Home>":"T:/Home>";
-  test.verify_editor_input=true;
   test.upload(fs::absolute("Linux/Fixtures/DocIndexChanges.HC"),true,true,true);
   test.wait_text("Source index edits 3FFF FFF DONE");
   std::cout<<"Verified source links after archive edits, deletion and resident file changes\n";
@@ -1799,7 +1797,9 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   test.wait_text("public I64 Profanity(");
   test.snapshot("doldoc-history-link");
   test.key("shift-esc");
+  test.wait_text("Added chk for Profanity");
   test.key("shift-esc");
+  test.wait_text(test.prompt);
   test.verify_editor_input=false;
   std::cout<<"DolDoc opened native code, installed HolyC headers and the source archive\n";
 }

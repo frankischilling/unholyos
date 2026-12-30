@@ -491,7 +491,12 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 
 test: $(PREDATOR_PREY_TESTS)
 
-DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
+DOLDOC_HD_TESTS := test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
+ifeq ($(CI_SHARD),1)
+$(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS): private export FRAME_ACCEL ?= kvm:tcg
+endif
+
+DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup $(DOLDOC_HD_TESTS)
 .PHONY: test-distro-boot $(DISTRO_BOOT_TESTS)
 test-distro-boot: $(DISTRO_BOOT_TESTS)
 test-distro-dvd-boot: $(ISO) $(BOOT_TEST)
@@ -500,7 +505,7 @@ test-distro-dvd-boot: $(ISO) $(BOOT_TEST)
 test-distro-hd-startup: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --distro-hd-startup "$(QEMU)" $< $(BUILD)/distro-hd-boot
 
-test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd: test-%: $(HDD_IMAGE) $(BOOT_TEST)
+$(DOLDOC_HD_TESTS): test-%: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: $(DISTRO_BOOT_TESTS)
