@@ -301,6 +301,10 @@ of `serial.log`. Power off both machines and compare the logs.
 make test-vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc
 ```
 
+[AdamOrder.HC](../Linux/Fixtures/AdamOrder.HC) checks the six picker
+functions, the two `DrawIt` definitions in lookup order, and the layout
+of `CTransformForm`. Both systems should print `Adam picker FF DONE`.
+
 The directory probe creates a literal `Bad%s` directory on a RAM drive.
 It checks the exception, current directory and silent flag after each
 call. The macro probe compares null and empty strings for both mouse

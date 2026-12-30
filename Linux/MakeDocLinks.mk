@@ -29,7 +29,7 @@ DOC_LINK_ARGS := --compress-list $(DOC_LINK_LIST)
 $(HOLYC_PROJECT_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
 	@printf '%s\t%s\n' $(foreach file,$(HOLYC_PROJECTS),$(file).Z $(DOC_LINK_ROOT)$(file)) > $@
 
-$(ADAM_PROJECT_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
+$(ADAM_PROJECT_LIST): $(DOC_LINK_INPUTS) $(DOC_LINK_ADAM_SOURCES) Adam/MakeAdam.mk Linux/MakeDocLinks.mk
 	@printf '%s\t%s\n' $(foreach file,$(ADAM_PROJECTS),$(file).Z $(DOC_LINK_ROOT)$(file)) > $@
 
 # Keep the full distribution command below Linux's per-argument limit.

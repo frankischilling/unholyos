@@ -2,6 +2,14 @@
 
 #include "../../Kernel/KernelA.UHPP"
 
+// The native sprite tools call through the four AExts picker declarations.
+struct CDocGrEdits
+{
+  uintptr_t color,lighting,transform,dither;
+};
+
+extern CDocGrEdits doc_gr_edits;
+
 struct CTransformForm
 {
   uint64_t x_scale, y_scale, z_scale;

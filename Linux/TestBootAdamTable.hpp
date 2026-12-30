@@ -71,7 +71,12 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
               sound_class=true;
           } else if (!classes) {
             const auto link = ReadGuestName(vm, cls[3]);
-            if (name == "CGrGlbls") {
+            if (name=="CTransformForm") {
+              Check(uint32_t(cls[2])==HTT_CLASS && cls[8]==72 &&
+                        link.ends_with(":/Adam/DolDoc/DocGr.HC,54") &&
+                        cls[4] && ReadGuestName(vm,cls[4])=="Graphics/Input",
+                    "Invalid original CTransformForm declaration");
+            } else if (name == "CGrGlbls") {
               Check(!gr_class && cls[8] == sizeof(CGrGlbls) &&
                         uint32_t(cls[2]) == (HTT_CLASS | HTF_PUBLIC) &&
                         link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos,
@@ -180,7 +185,6 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
               FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Kernel/",input_symbols) ||
               FunctionBinding(name,fun,PopUpHeaders::editing,PopUpHeaders::root,popup_symbols) ||
               FunctionBinding(name,fun,PopUpHeaders::bindings,PopUpHeaders::root,popup_symbols) ||
-              PopUpHeaders::DrawIt(vm,*boot_symbols,name,fun,popup_symbols) ||
               MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
               MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
               ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))
@@ -299,7 +303,9 @@ inline void CAdamSourceAllocations::VerifyTable(uint64_t table,uint64_t dictiona
                         !(fun[2] & HTF_UNRESOLVED) && !fun[5] && fun[19] &&
                         image->functions.emplace(name, fun[19]).second,
                     ("Invalid Adam assembler function " + name).c_str());
-            } else if (link.find("/Adam/AExts.HC,") == std::string::npos)
+            } else if (link.find("/Adam/DolDoc/DocGr.HC,")!=std::string::npos)
+              DocGrFunction(name,link,fun);
+            else if (link.find("/Adam/AExts.HC,") == std::string::npos)
               SourceFunction(name, fun);
             else {
               const auto flags = uint16_t(fun[10] >> 48);

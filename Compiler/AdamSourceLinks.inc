@@ -27,7 +27,7 @@ bool CmpAdamGlobals(CHashTable *table,bool links)
   return true;
 }
 
-bool CmpAdamSourceLinks(CHashTable *table)
+bool CmpAdamSourceLinks(CHashTable *table,bool gr_source)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,WaveCtrl,WaveMath,SndFiles,
         Speaker,Capture,CaptureGlobal,Processor,DocDefines,Symbols,Depth,Help,Map,
@@ -1872,6 +1872,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
       return false;
   auto *u32=FindType("U32",table);
   for (const auto &entry:symbols) {
+    if (gr_source && (entry.section==DocGraphics || entry.section==DocTransform))
+      continue;
     // KernelC.HH declares the StrA.HC tables as public extern U32[16].
     if (entry.section==CharMaps) {
       auto *data=reinterpret_cast<void *>(CmpSysExport(entry.name));

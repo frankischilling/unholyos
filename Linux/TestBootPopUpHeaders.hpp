@@ -31,11 +31,6 @@ constexpr JobHeaders::CBinding editing[]{
     {"EdPopUpChSC","DocCodeTools.HC.Z,600","DolDoc/Misc",FF_RET1,2,false},
     {"EdChSC","DocCodeTools.HC.Z,610","DolDoc/Misc",FF_RET1,1,false},
     {"EdCodeTools","DocCodeTools.HC.Z,642","DolDoc/Misc",FF_RET1,1,false},
-    {"PopUpColor","DocGr.HC.Z,3","Graphics/Input",FF_RET1,3,true},
-    {"PopUpColorLighting","DocGr.HC.Z,21","Graphics/Input",FF_RET1,1,true},
-    {"PopUpTransform","DocGr.HC.Z,69","Graphics/Input;Graphics/Math/3D Transformation",FF_RET1,1,true},
-    {"DitherColor2","DocGr.HC.Z,127","Graphics/Input",FF_RET1,1,false},
-    {"PopUpColorDither","DocGr.HC.Z,158","Graphics/Input",FF_RET1,1,true},
     {"EdCurU8","DocChar.HC.Z,3","DolDoc/Editor",FF_RET1,1,true},
     {"EdCursorLeft","DocChar.HC.Z,21","DolDoc/Editor",FF_RET1,2,true},
     {"EdCursorRight","DocChar.HC.Z,93","DolDoc/Editor",FF_RET1,2,true},
@@ -210,7 +205,6 @@ constexpr struct CEditorDefine
     {"EF_RENUM_ASM","DocCodeTools.HC.Z,34","DolDoc/Misc","2"},
     {"EF_CTRL_SLIDER","DocCodeTools.HC.Z,35","DolDoc/Misc","3"},
     {"EF_CH_SC","DocCodeTools.HC.Z,36","DolDoc/Misc","4"},
-    {"PU_SPACING","DocGr.HC.Z,101","Graphics/Input","10"},
     {"BIBLE_FILENAME","MakeDoc.HC.Z,35","God","\"::/Misc/Bible.TXT.Z\""},
     {"LK_FILE","DocLink.HC.Z,29","DolDoc/Link","0"},
     {"LK_FILE_ANCHOR","DocLink.HC.Z,30","DolDoc/Link","1"},
@@ -245,18 +239,13 @@ inline bool EditorDefine(const std::array<uint64_t,11> &def,const std::string &n
     }
   return false;
 }
-static bool DrawIt(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
-                   const std::array<uint64_t,21> &fun,std::set<std::string> &found)
-{
-  if (name!="DrawIt" || !fun[3] ||
-      ReadGuestName(vm,fun[3])!="FL:::/Adam/DolDoc/DocGr.HC.Z,102")
-    return false;
-  Check(uint32_t(fun[2])==HTT_FUN && fun[4] && ReadGuestName(vm,fun[4])=="Graphics/Input" &&
-            !fun[5] && !fun[6] && (fun[10]>>48)==FF_RET1 && uint32_t(fun[17])==2 &&
-            fun[19]==symbols.exports.at("DitherColorDrawIt") && found.insert(name).second,
-        "Invalid dither picker DrawIt");
-  return true;
-}
+constexpr JobHeaders::CBinding graphics[]{
+    {"PopUpColor","DocGr.HC,3","Graphics/Input",FF_RET1,3,true},
+    {"PopUpColorLighting","DocGr.HC,21","Graphics/Input",FF_RET1,1,true},
+    {"PopUpTransform","DocGr.HC,69","Graphics/Input;Graphics/Math/3D Transformation",FF_RET1,1,true},
+    {"DrawIt","DocGr.HC,102","Graphics/Input",FF_RET1,2,false},
+    {"DitherColor2","DocGr.HC,127","Graphics/Input",FF_RET1,1,false},
+    {"PopUpColorDither","DocGr.HC,158","Graphics/Input",FF_RET1,1,true}};
 
-constexpr size_t binding_count=std::size(editing)+std::size(bindings)+std::size(editor_defines)+1;
+constexpr size_t binding_count=std::size(editing)+std::size(bindings)+std::size(editor_defines);
 }

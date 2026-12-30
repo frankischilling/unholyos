@@ -99,7 +99,6 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   declared["CTaskWallPaperData"]={"FL:::/Adam/WallPaper.HC.Z,11","Windows"};
   declared["CRILex"]={"FL:::/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
   declared["CRenum"]={"FL:::/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
-  declared["CTransformForm"]={"FL:::/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
   declared["CGodGlbls"]={"FL:::/Adam/God/GodExt.HC.Z,6","God"};
   declared["CDolDocGlbls"]={"FL:::/Adam/DolDoc/MakeDoc.HC.Z,21","DolDoc"};
   declared["CCtrlBttnState"]={"FL:::/Adam/Ctrls/CtrlsBttn.HC.Z,5","Ctrls"};
@@ -148,7 +147,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (!shared) {
             const auto source=ReadPhysical<1>(vm,address+offsetof(CHashSrcSym,src_link))[0];
             const auto link=source ? ReadGuestName(vm,source) : "";
-            if (source && !link.starts_with("FL:::/") &&
+            if (source && name!="CTransformForm" && !link.starts_with("FL:::/") &&
                 link.find("/Adam/Gr/Gr.HH,")==std::string::npos) {
               Check(ended && (type&HTG_TYPE_MASK)==HTT_CLASS,"Invalid Adam source class");
               address=entry[0];
@@ -253,7 +252,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name=="CRILex" || name=="CRenum")
             Check(block[8]==(name=="CRILex" ? 50 : 160),"Wrong Code Tools record size");
           if (name == "CTransformForm")
-            Check(block[8] == 72, "Startup transform form has the wrong size");
+            Check(block[8]==72 && block[3] && block[4] &&
+                      ReadGuestName(vm,block[3]).ends_with(":/Adam/DolDoc/DocGr.HC,54") &&
+                      ReadGuestName(vm,block[4])=="Graphics/Input",
+                  "Invalid transform form declaration");
           if (name == "CArcCompress")
             Check(block[8] == 17, "Startup archive header has the wrong size");
           if (name == "CFileBMP" || name == "CBGR24")

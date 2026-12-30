@@ -1321,6 +1321,10 @@ after each failed reload and restores the original dictionary.
   before Adam publishes the music, submenu and window manager globals.
   After graphics startup the test checks that the declaration and the
   public definition both point to the exported window manager.
+  Adam then loads the original `DolDoc/DocGr.HC`. Its six functions
+  keep their HolyC line tables. The VMware comparison checks the two
+  private `DrawIt` records, the four public picker declarations,
+  `DitherColor2`, the transform record and the dither cell spacing.
 
   `Adam/Gr/MakeGr.UCPP` owns the graphics startup sequence. Its first eight
   includes follow `Adam/Gr/MakeGr.HC` and supply the original
