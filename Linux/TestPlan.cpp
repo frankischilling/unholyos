@@ -9,6 +9,16 @@
 #include <utility>
 #include <vector>
 
+static constexpr unsigned default_seconds=20;
+
+static bool FourCPUs(std::string_view target)
+{
+  return target.ends_with("-4") || target=="test-mp-radix" ||
+         target=="test-multicore-load" || target=="test-ostest-multicore" ||
+         target=="test-ostest-disk" || target=="test-disk-cache-smp" ||
+         target=="test-kernel-mp" || target=="test-reboot" || target=="test-task-wait";
+}
+
 static unsigned Weight(std::string_view target)
 {
   // Use the median of 14 runs, rounded to five seconds. Keep the estimates
@@ -521,7 +531,7 @@ static unsigned Weight(std::string_view target)
   for (const auto &[name,seconds]:weights)
     if (target==name)
       return seconds;
-  return 20;
+  return default_seconds;
 }
 
 static unsigned PositiveNumber(std::string_view value)
@@ -601,11 +611,18 @@ int main(int argc,char **argv) try
   struct Shard
   {
     unsigned seconds=0;
+    unsigned multicore=0;
     std::string targets;
   };
   std::vector<Shard> shards(shard_count);
   for (const auto &target:tests) {
-    auto &shard=*std::ranges::min_element(shards,{},&Shard::seconds);
+    // Two four-CPU guests can delay a third guest past its boot deadline.
+    // Prefer splitting them when the load differs by less than one ordinary test.
+    const bool multicore=FourCPUs(target);
+    auto &shard=*std::ranges::min_element(shards,{},[multicore](const Shard &s) {
+      return s.seconds+(multicore ? s.multicore*default_seconds : 0);
+    });
+    shard.multicore+=multicore;
     if (!shard.targets.empty())
       shard.targets+=' ';
     shard.targets+=target;
