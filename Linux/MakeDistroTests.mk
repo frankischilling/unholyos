@@ -74,13 +74,15 @@ DISTRO_APP_TESTS += test-cartesian test-doc-list test-click-callback test-doc-di
 # Give each link scan its own guest. The combined TestBoot modes still run
 # the checks in one session for anyone tracing state between probes.
 DOLDOC_DVD_TESTS := test-doldoc-search test-doldoc-manuals-1 test-doldoc-manuals-2 \
-                    test-doldoc-files test-doldoc-index test-doldoc-editor \
+                    test-doldoc-files-1 test-doldoc-files-2 test-doldoc-index test-doldoc-editor \
                     test-doldoc-sources test-doldoc-guides
 DISTRO_APP_TESTS += $(DOLDOC_DVD_TESTS)
-.PHONY: test-doldoc-help test-doldoc-manuals
+.PHONY: test-doldoc-help test-doldoc-manuals test-doldoc-files
 test-doldoc-help: $(DOLDOC_DVD_TESTS)
 test-doldoc-manuals: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doldoc-manuals "$(QEMU)" $< $(BUILD)/doldoc-manuals
+test-doldoc-files: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doldoc-files "$(QEMU)" $< $(BUILD)/doldoc-files
 DISTRO_APP_TESTS += test-adam-help
 DISTRO_APP_TESTS += test-life-demo test-life-aot
 DISTRO_APP_TESTS += test-hanoi test-mouse-demo

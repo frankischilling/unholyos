@@ -198,6 +198,8 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
       "Symmetry.HC left strokes on VGA after Escape");
 }
 
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text);
+
 static void DriveDigits(CMonitor &vm, const fs::path &dir,
                         const std::string &boot)
 {
@@ -212,41 +214,7 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
     std::this_thread::sleep_for(65ms);
   };
   auto type_cmd = [&](std::string_view cmd) {
-    for (char ch : cmd) {
-      if (ch >= 'A' && ch <= 'Z')
-        key("shift-" + std::string(1, char(ch + 'a' - 'A')));
-      else {
-        switch (ch) {
-        case '(':
-          key("shift-9");
-          break;
-        case ')':
-          key("shift-0");
-          break;
-        case ':':
-          key("shift-semicolon");
-          break;
-        case ';':
-          key("semicolon");
-          break;
-        case '"':
-          key("shift-apostrophe");
-          break;
-        case '/':
-          key("slash");
-          break;
-        case '.':
-          key("dot");
-          break;
-        case ',':
-          key("comma");
-          break;
-        default:
-          key(std::string(1, ch));
-          break;
-        }
-      }
-    }
+    TypeTerminalCommand(vm,cmd);
     key("ret");
   };
   Bytes cells;

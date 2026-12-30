@@ -228,7 +228,8 @@ U0 ManualAt(U8 *link)
   std::cout<<"Ed opened "<<count<<" DVD manual destinations\n";
 }
 
-static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links,
+                            unsigned part=0)
 {
   // DocLinkChk accepts any line in an existing file. Use Ed with EDF_BAIL
   // to check DocGoToLine on the parsed document as well.
@@ -262,7 +263,11 @@ U0 LinkAt(U8 *link,Bool numbered)
         links.files.contains({"::/Doc/TimeDate.DD",""}) &&
         links.files.contains({"FL:::/Adam/Gr/SpriteEd.HC,789",""}),
         "Missing Home, relative or line link");
-  out<<R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");
+  // The first guest checks both registry spellings. The second
+  // follows native links after its share of the editor checks.
+  const size_t registry=part==2?0:2;
+  if (registry)
+    out<<R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");
 if (reg_target && *reg_target==blkdev.boot_drv_let &&
     !StrCmp(reg_target+1,":/Home/Registry.HC") &&
     !DocLinkChk(media_doc,"FI:~/Registry.HC") &&
@@ -271,21 +276,32 @@ Free(reg_target);
 )";
   std::map<std::string,std::vector<std::string>> by_source;
   std::set<std::string> lines;
-  for (const auto &[key,src]:links.files)
-    if (key.first!="~/Registry.HC" && key.first!="FI:~/Registry.HC")
+  size_t index=0,opened=0;
+  for (const auto &[key,src]:links.files) {
+    if (key.first=="~/Registry.HC" || key.first=="FI:~/Registry.HC")
+      continue;
+    const auto owner=index++%2+1;
+    if (!part || part==owner) {
       by_source[src].push_back(key.first);
+      opened++;
+    }
+    if (key.first.starts_with("FL:::/") || key.first.starts_with("FL:/") ||
+        key.first.starts_with("PL:::/") || key.first.starts_with("PL:/"))
+      lines.insert(key.first);
+  }
+  Check(index+2==links.files.size() &&
+        lines.contains("FL:/StartOS.HC,1") && lines.contains("FL:::/Adam/Gr/SpriteEd.HC,789"),
+        "Missing numbered links to installed and archived sources");
+  size_t numbered=0;
   for (const auto &[src,targets]:by_source) {
     out<<"StrCpy(media_doc->filename.name,"<<std::quoted("::/"+src)<<");\n";
     for (const auto &target:targets) {
-      const bool numbered=target.starts_with("FL:::/") || target.starts_with("FL:/") ||
-                          target.starts_with("PL:::/") || target.starts_with("PL:/");
-      if (numbered)
-        lines.insert(target);
-      out<<"LinkAt("<<std::quoted(target)<<","<<numbered<<");\n";
+      const bool line=lines.contains(target);
+      numbered+=line;
+      out<<"LinkAt("<<std::quoted(target)<<","<<line<<");\n";
     }
   }
-  Check(lines.contains("FL:/StartOS.HC,1") && lines.contains("FL:::/Adam/Gr/SpriteEd.HC,789"),
-        "Missing numbered links to installed and archived sources");
+  Check(opened==(part?(index+2-part)/2:index),"Incomplete file link partition");
   out<<R"(DocDel(media_doc);
 "Media links %d lines %d DONE\n",media_hits,media_lines;
 )";
@@ -295,11 +311,13 @@ Free(reg_target);
   test.upload(file,true,true,true);
   // The title bar can show part of the format string during compilation.
   // Wait for the rendered count and terminator from this probe.
-  test.wait_text("Media links "+std::to_string(links.files.size())+" lines "+
-                 std::to_string(lines.size())+" DONE",6000);
-  std::cout<<"Ed opened "<<links.files.size()-2<<" DVD file links, including "
-           <<lines.size()<<" numbered links\n";
-  std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
+  test.wait_text("Media links "+std::to_string(opened+registry)+" lines "+
+                 std::to_string(numbered)+" DONE",6000);
+  std::cout<<"Ed opened "<<opened<<" DVD file links, including "
+           <<numbered<<" numbered links\n";
+  std::cout<<"DocLinkChk checked "<<opened+registry<<" DVD file links\n";
+  if (part==1)
+    return;
   // EdLinkCvt executes AD expressions. Keep the literal in the fixture
   // and require a separate check for any new address on the DVD.
   Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
@@ -385,6 +403,8 @@ static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &me
     VerifyManualLinks(test,links,mode.back()-'0');
   if (full || mode=="--doldoc-files")
     VerifyFileLinks(test,links);
+  else if (mode=="--doldoc-files-1" || mode=="--doldoc-files-2")
+    VerifyFileLinks(test,links,mode.back()-'0');
   if (full || mode=="--doldoc-search") {
     VerifyHelpTopics(test,links);
     VerifyBibleLinks(test,links);

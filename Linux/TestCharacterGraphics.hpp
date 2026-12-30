@@ -552,7 +552,7 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
 {
-  GuestTextKeys(text,[&](const std::string &key) { TapGuestKey(vm,key,2ms,7ms); });
+  GuestTextKeys(text,[&](const std::string &key) { TapGuestKey(vm,key,1ms,3ms); });
 }
 
 // QMP can accept a second key before the guest has seen the first release.

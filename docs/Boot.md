@@ -311,10 +311,16 @@ uses the median rounded to five seconds for estimates that changed by
 at least 20 seconds. The two halves of the manual check took about
 85 and 35 seconds. The installer gets 190 seconds, including the
 two cold boots that now run together.
+The manual and file checks take alternate names from sorted lists of
+DVD links. Each guest checks its own links with the editor. The first
+file test also checks both registry spellings. The second opens the
+native code and address links. Run `make test-doldoc-manuals` or
+`make test-doldoc-files` for a whole list in one guest. Append `-1`
+or `-2` to run either half on its own.
 
-`test-doldoc-manuals-1` and `test-doldoc-manuals-2` take alternate names
-from the same sorted set of DVD links. Each test calls `EdLinkCvt`,
-`FileFind` and `Ed` in its own guest. Run `make test-doldoc-manuals` to
+The Digits test types its setup and launch commands through `TypeTerminalCommand`.
+The helper holds each key for 1 ms and waits 3 ms between taps. The
+test still uses the original delays for the game's controls.
 open the whole set in one session.
 
 The serial 512 MiB startup and guest-built DVD

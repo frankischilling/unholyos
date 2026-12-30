@@ -3,6 +3,7 @@
 static bool DolDocMediaMode(std::string_view mode)
 {
   return mode=="--doldoc-search" || mode=="--doldoc-files" || mode=="--doldoc-manuals" ||
+         mode=="--doldoc-files-1" || mode=="--doldoc-files-2" ||
          mode=="--doldoc-manuals-1" || mode=="--doldoc-manuals-2";
 }
 
