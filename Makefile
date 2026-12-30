@@ -315,6 +315,7 @@ RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
 DOC_TREE_AOT_PROBE := $(addprefix Linux/Fixtures/,DocTreeAOTProbe.HC DocTreeStateAOT.HC DocTreeLockAOT.HC DocTreeErrorsAOT.HC)
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 DOC_FIND_PROBE := Linux/Fixtures/DocFindProbe.HC Linux/Fixtures/DocFilterProbe.HC
+DOC_FIND_PROBE += Linux/Fixtures/DocInputSwitch.HC
 DOC_RENUM_ASM_PROBE := Linux/Fixtures/DocRenumAsmProbe.HC
 DOC_CODE_TOOLS_PROBE := Linux/Fixtures/DocCodeToolsProbe.HC Linux/Fixtures/CodeHelpersProbe.HC
 DOC_FIND_TEST_ISO := $(BUILD)/doc-find-test.iso

@@ -362,6 +362,11 @@ inline void CCharacterGraphicsTest::RunDocFind()
   else
     enter_setup(R"(ExeFile("::/DocFilterProbe.HC");)");
   wait_text("Filter API 7FF DONE");
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/DocInputSwitch.HC"),true);
+  else
+    enter_setup(R"(ExeFile("::/DocInputSwitch.HC");)");
+  wait_text("Input switch 7F DONE");
   cmd(R"("DFC %d\n",PopUpReplaceSkipAllCancel("Top %d\n","Bottom %s\n");)");
   wait_text("REPLACE");
   const auto menu=visible(wait_text("CANCEL"));

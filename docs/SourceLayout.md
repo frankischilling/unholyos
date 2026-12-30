@@ -4893,9 +4893,22 @@ frames. `DocRecalcLib.UCPP` supplies `DocBottom` and the hold-aware
 `Adam/DolDoc/DocTerm.UCPP` creates the put, display, and border documents
 from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
 `DocGet.UCPP` follows `DocScanLine` to read text from the edited document.
+`DocGetKey` recalculates the current output document after echoing the
+key. Escape clears an active filter and waits for another key. A document
+that receives output off screen keeps its scroll positions. One difference
+from `Adam/DolDoc/DocGet.HC::DocGetKey` remains for the displayed document.
+The native terminal keeps its cursor in view between window manager
+refreshes. Without that adjustment, long commands can leave the start of
+the next output line outside the window.
+
 `DocGetStr.UCPP` follows `DocGetStr2` in `Adam/DolDoc/DocGet.HC`. On Escape,
 it copies the selected entry, moves to the end of the document, and runs
-the copied entry's action. `Kernel/SerialDev/Message.UCPP` dispatches
+the copied entry's action. Prompt and color tags pass through `PutS`.
+The input loop reads `DocPut` again before scanning the line because a key
+handler can redirect output to another document.
+[DocInputSwitch.HC](../Linux/Fixtures/DocInputSwitch.HC) checks both
+documents after Enter and Shift+Escape, including the prompt callbacks.
+`Kernel/SerialDev/Message.UCPP` dispatches
 `GetStr` and `GetS` through DolDoc or the raw keyboard path.
 `PopUpViewDoc` and `PopUpViewPrint` in `Adam/DolDoc/DocPopUpGet.UCPP` follow
 `Adam/DolDoc/DocPopUp.HC`. A child task runs `DocEd` and exits when the
@@ -11448,7 +11461,11 @@ nested `SU` call. `FileOcc` runs silently.
 Davis's `Misc/Tour/Tour7.IN` through `Tour9.IN` from the tour menu. The
 DVD includes native and supplemental files, so the tests check the
 effect of narrowing the search and the filenames removed by the Print
-exclusion. The filter test checks the order of the Bible passages.
+exclusion. The filter test checks the order of the Bible passages and
+waits for the terminal's input filter to accept Escape. It verifies that
+the editor cleared the filter before confirming the final prompt.
+`Misc/Tour/Tour.IN::TourPut` draws the button before `TourPutTask` takes
+focus. The tests send Space once that task has selected the button.
 `FindMaskProbe.HC` checks drive errors, flag precedence and preservation
 of the working directory. `test-bmp-codecs` checks `GR2BMPLst` separately
 because stock TempleOS loads `FileBMP.HC` on demand.
