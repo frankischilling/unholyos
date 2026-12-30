@@ -1231,8 +1231,8 @@ after each failed reload and restores the original dictionary.
   their memory and arithmetic instructions. `OptPass6.UCPP` selects a single
   R9 temporary for compatible expression trees. `OptPass789A.UCPP` relaxes
   ordinary local branches during repeated layout. The instruction and
-  register comparisons cover the tested combinations. A direct
-  R9 temporary. The kernel and Adam frames save R9 before entering C++
+  register comparisons cover the tested combinations.
+  The kernel and Adam frames save R9 before entering C++
   so a direct call can keep its temporary there. The compiler module
   advertises R9 as scratch. HolyC uses eight-byte argument slots.
   [NativeR9Probe.HC](../Linux/Fixtures/NativeR9Probe.HC) checks 26

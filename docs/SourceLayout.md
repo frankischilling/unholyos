@@ -6916,7 +6916,16 @@ The probe covers fixed signatures, pointer-to-pointer and array access,
 floating-point arguments and results, and caller-pop and callee-pop
 calls. It also rebinds a pointer while evaluating an argument.
 Pointer arithmetic loses the callable signature, as in the pinned
-compiler. Relocatable initializers are still pending.
+compiler.
+
+[InitPointers.HC](../Linux/Fixtures/InitPointers.HC) runs one source file
+through `ExeFile2` and then through `Cmp` and `Load`. The JIT stores callable
+addresses in a global, a static local and two array slots. In the loaded
+module those same initializers retain offsets from the start of the code.
+The first function's offset is zero. The probe compares the offsets
+without calling them. The pointer to a data object resolves to its address
+in both runs. This distinction follows the constant and load-time cases in
+[`PrsVarInit`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/PrsVar.HC#L1-L121).
 
 `Compiler/PrsExpNative.UCPP` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
 postfix function-pointer casts. The cast parses an unnamed signature through
@@ -14148,12 +14157,22 @@ zero bytes, and the error after two joined strings.
 
 Between literals, `#exe` can run while `LexExtStr` still owns the partial
 string. The lexer keeps the caller's length pointer and `lex_next` flag on
-the HolyC stack. The first two literals reserve their exact combined
-length including one terminator. Later literals grow the same buffer.
-The lexer can read a plain separator or another literal directly. A
-directive runs with the original `Lex` and `LexExtStr` return addresses.
-If it throws, the parser frees the partial string and preserves the
-exception tag and callers.
+the HolyC stack. Each additional literal takes a new allocation with
+room for one terminator. The lexer copies both strings and frees the
+left buffer before the right, as in
+[`LexExtStr`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/LexLib.HC#L248-L275).
+For ordinary scans the parser can read separators and strings directly.
+It guards calls that can run a directive so it can release the partial
+string on a throw. With heap logging on, the lexer calls the HolyC entry
+directly to keep the extra exception record out of the trace.
+
+[LexHeap.HC](../Linux/Fixtures/LexHeap.HC) records the caller, size, token,
+length and quote flag at each allocation and release. Its seven token
+cases include an embedded zero, a continued string and a literal that
+spans three buffers. Ten more cases check compiler creation and teardown,
+include files, saved positions and copies of unequal list nodes.
+`make test-doc-tree` runs both lexer and initializer probes in the guest.
+`make run-vmware-doc` checks the same results against TempleOS.
 
 `LexInStr` reserves the last byte of each buffer and counts the terminator
 only in the final chunk. Ordinary bytes go straight into the buffer.

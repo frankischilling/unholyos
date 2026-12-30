@@ -7,21 +7,34 @@ static void *LinkedLstNext(const void *node)
   return next;
 }
 
-extern "C" void LinkedLstDelCpp(void *node)
+extern "C" void _FREE(),MAllocIdentHC();
+
+extern "C" void LinkedLstDelGuestCpp(void *node,CExeFrame frame)
 {
   while (node) {
     auto *next = LinkedLstNext(node);
-    Free(node);
+    if (frame.execute)
+      frame.Invoke(node,_FREE);
+    else
+      Free(node);
     node = next;
   }
 }
 
-extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task)
+extern "C" void LinkedLstDelCpp(void *node)
+{
+  LinkedLstDelGuestCpp(node,{});
+}
+
+extern "C" uint8_t *LinkedLstCopyGuestCpp(const void *node,CTask *mem_task,CExeFrame frame)
 {
   uint8_t *res=nullptr,*tmp;
   void *slot=&res;
   while (node) {
-    tmp=MAllocIdentCpp(node,mem_task);
+    if (frame.execute)
+      tmp=reinterpret_cast<uint8_t *>(frame.Invoke(node,MAllocIdentHC,mem_task));
+    else
+      tmp=MAllocIdentCpp(node,mem_task);
     // MAllocIdent throws before the next link is assigned. Earlier copies
     // remain on the destination heap, as in Kernel/KDataTypes.HC.
     if (!tmp)
@@ -31,6 +44,11 @@ extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task)
     node=LinkedLstNext(node);
   }
   return res;
+}
+
+extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task)
+{
+  return LinkedLstCopyGuestCpp(node,mem_task,{});
 }
 
 extern "C" int64_t LinkedLstCntCpp(const void *node)
