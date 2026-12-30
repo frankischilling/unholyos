@@ -417,15 +417,16 @@ static void OptForwardLabel(CIntermediateCodeABI &i)
   }
 }
 
-extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc)
+extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  return OptPass012Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return OptPass012Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller,
+                                      const CExeFrame *frame)
 {
   if (!cc.ps) {
-    cc.ps=reinterpret_cast<CPrsStkABI *>(MAlloc(sizeof(*cc.ps),CurrentTask()->data_heap));
+    cc.ps=reinterpret_cast<CPrsStkABI *>(CCmpHeap(frame).Alloc(sizeof(*cc.ps)));
     if (!cc.ps)
       RaiseHolyC(0x6D654D74754FULL);
   }

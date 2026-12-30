@@ -436,7 +436,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Initializer callers ","7FFFFFFFFF DONE"},
       {"Embedded callers ","3FFFFFFFF DONE"},
       {"Assembler frames ","7FFFFFFF DONE"},
-      {"Relocation callers ","3FF DONE"},
+      {"Relocation callers ","3FF 1FF DONE"},
       {"Doc output frames ","1FFFFF DONE"},
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF DONE"},

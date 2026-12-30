@@ -11,8 +11,9 @@ static bool OptDisp(int64_t d,uint16_t reg)
   return INT32_MIN<=d && d<=INT32_MAX && !(cmp.non_ptr_vars_mask&(1ULL<<(reg&63)));
 }
 
-extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
+extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i,CExeFrame frame={})
 {
+  const CCmpHeap heap(&frame);
   // Only a stack operand or a register dereference can fold here.
   if (i.base.ic_code<IC_IMM_I64 ||
       (!ICMode(i.arg1,MDF_STK) && !ICMode(i.arg2,MDF_STK) &&
@@ -30,7 +31,7 @@ extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
         i.ic_flags|=prev->ic_flags&ICG_NO_CVT_MASK;
         i.base.ic_code=IC_LEA;
         i.arg1={{i.arg1.type.raw_type,MDF_DISP>>8},reg,i.ic_data};
-        OptFreeCpp(prev);
+        heap.OptFree(prev);
         return true;
       }
       if (!mov && code==IC_SHL_CONST && INT32_MIN<=i.ic_data && i.ic_data<=INT32_MAX &&
@@ -39,7 +40,7 @@ extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
         i.base.ic_code=IC_LEA;
         i.arg1={{i.arg1.type.raw_type,MDF_SIB>>8},
                 uint16_t((reg<<8)|REG_NONE|OptScale(prev->ic_data)),i.ic_data};
-        OptFreeCpp(prev);
+        heap.OptFree(prev);
         return true;
       }
     }
@@ -67,7 +68,7 @@ extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
         i.base.ic_code=IC_MOV;
         i.arg1=prev->arg1;
         i.arg1.type.raw_type=i.arg1_type_pointed_to;
-        OptFreeCpp(prev);
+        heap.OptFree(prev);
         return true;
       }
     }
@@ -112,7 +113,7 @@ static bool OptAddReg(const CIntermediateCodeABI &i)
 }
 
 static void OptSib(CIntermediateCodeABI &i,CIntermediateCodeABI &a,CIntermediateCodeABI &b,
-                   const COptReg *regs)
+                   const COptReg *regs,const CCmpHeap &heap)
 {
   int64_t disp=0;
   if (!OptAddReg(a)) {
@@ -135,7 +136,7 @@ static void OptSib(CIntermediateCodeABI &i,CIntermediateCodeABI &a,CIntermediate
     return;
   i.ic_flags|=(a.ic_flags|b.ic_flags)&ICG_NO_CVT_MASK;
   OptSetNOP2Cpp(a);
-  OptFreeCpp(&b);
+  heap.OptFree(&b);
   i.base.ic_code=IC_LEA;
   i.arg1={{RT_I64,MDF_SIB>>8},uint16_t((base+(index<<8))|scale),disp};
   i.arg1_type_pointed_to=RT_I64;
@@ -173,7 +174,8 @@ static void OptAssignAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &addr,con
   }
 }
 
-static void OptBitAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &b)
+static void OptBitAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &b,
+                       const CCmpHeap &heap)
 {
   if (i.ic_flags&ICF_BY_VAL)
     return;
@@ -187,31 +189,35 @@ static void OptBitAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &b)
         if (ICMode(addr->arg1,MDF_IMM|MDF_REG|MDF_DISP|MDF_SIB|MDF_RIP_DISP32)) {
           i.ic_flags|=b.ic_flags|addr->ic_flags|ICF_BY_VAL;
           i.arg2=addr->arg1;
-          OptFreeCpp(&b);
-          OptFreeCpp(addr);
+          heap.OptFree(&b);
+          heap.OptFree(addr);
         }
         return;
       }
       if (!OptRipAddress(*addr))
         return;
       i.ic_flags|=b.ic_flags;
-      OptFreeCpp(&b);
+      heap.OptFree(&b);
     } else if (!OptImmediateAddress(b) || (b.ic_flags&ICF_NO_RIP))
       return;
   } else if (b.base.ic_code!=IC_MOV || !ICMode(b.res,MDF_STK) || !OptRipAddress(b))
     return;
   i.ic_flags|=addr->ic_flags|ICF_BY_VAL;
   OptRipArg(i.arg2,*addr,i.arg2.type.raw_type);
-  OptFreeCpp(addr);
+  heap.OptFree(addr);
 }
 
-extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type)
+extern "C" void OptIC4HC();
+
+extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type,CExeFrame frame)
 {
-  OptPass4Linked(cc,regs,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  OptPass4Linked(cc,regs,type,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller)
+void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller,
+                    const CExeFrame *context)
 {
+  const CCmpHeap heap(context);
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
   if (type)
@@ -228,7 +234,7 @@ void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCal
           --lb->use_cnt;
       } else if (code==IC_ASM)
         AOTDiscardAsm(*i);
-      OptFreeCpp(i);
+      heap.OptFree(i);
       continue;
     }
     auto *a=&cmp.ic_nop,*b=a;
@@ -263,13 +269,13 @@ void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCal
           i->ic_flags|=a->ic_flags;
           i->base.ic_code=IC_REG;
           OptStackReg(i->arg1,reg);
-          OptFreeCpp(a);
+          heap.OptFree(a);
         }
       } else if (OptRipAddress(*a)) {
         i->ic_flags|=a->ic_flags;
         i->base.ic_code=IC_MOV;
         OptRipArg(i->arg1,*a,i->arg1_type_pointed_to);
-        OptFreeCpp(a);
+        heap.OptFree(a);
       }
       break;
     case IC_BR_MM_ZERO: case IC_BR_MM_NOT_ZERO:
@@ -284,11 +290,11 @@ void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCal
       } else if (OptRipAddress(*a)) {
         i->ic_flags|=a->ic_flags|ICF_BY_VAL;
         OptRipArg(i->arg1,*a,i->arg1_type_pointed_to);
-        OptFreeCpp(a);
+        heap.OptFree(a);
       }
       break;
     case IC_ADD:
-      OptSib(*i,*a,*b,regs);
+      OptSib(*i,*a,*b,regs,heap);
       break;
     case IC_ASSIGN_PP: case IC_ASSIGN_MM: case IC_ASSIGN:
     case IC_SHL_EQU: case IC_SHR_EQU: case IC_MUL_EQU: case IC_DIV_EQU: case IC_MOD_EQU:
@@ -315,13 +321,13 @@ void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCal
         *type=i->ic_class->raw_type;
       break;
     case IC_NOP1:
-      OptFreeCpp(i);
+      heap.OptFree(i);
       continue;
     case IC_BR_BT: case IC_BR_BTS: case IC_BR_BTR: case IC_BR_BTC:
     case IC_BR_NOT_BT: case IC_BR_NOT_BTS: case IC_BR_NOT_BTR: case IC_BR_NOT_BTC:
     case IC_BT: case IC_BTS: case IC_BTR: case IC_BTC:
     case IC_LBTS: case IC_LBTR: case IC_LBTC:
-      OptBitAddr(*i,*b);
+      OptBitAddr(*i,*b,heap);
       break;
     case IC_BR_EQU_EQU: case IC_BR_NOT_EQU: case IC_BR_LESS:
     case IC_BR_GREATER_EQU: case IC_BR_GREATER: case IC_BR_LESS_EQU:
@@ -364,7 +370,7 @@ void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCal
 missing:
       OptMissingIC(cc,*i,caller);
     }
-    while (OptIC4Cpp(*i))
+    while (heap.frame ? heap.frame->Invoke(i,OptIC4HC) : OptIC4Cpp(*i))
       ;
     if (intermediate_code_table[i->base.ic_code].res_cnt)
       PrsPushCpp(ps,reinterpret_cast<int64_t>(i));

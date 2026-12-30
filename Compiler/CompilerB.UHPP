@@ -4,8 +4,10 @@
 #include "CompilerA.UHPP"
 
 // Guest callbacks can inspect the allocator's arguments and every caller.
-// Without heap logging the lexer and assembler can use native allocations.
+// With logging off the compiler can allocate directly.
 extern "C" void _MALLOC(),_FREE(),CAllocHC(),StrNewHC(),LinkedLstDelHC();
+extern "C" void OptFreeHC();
+extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i);
 
 struct CCmpHeap
 {
@@ -19,19 +21,20 @@ struct CCmpHeap
   explicit CCmpHeap(const CExeFrame *caller)
     :frame(caller && caller->execute && Active()?caller:nullptr) {}
 
-  char *Alloc(size_t size) const
+  char *Alloc(size_t size,CHeapCtrl *hc=nullptr) const
   {
     if (frame)
-      return reinterpret_cast<char *>(frame->Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
-    return reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
+      return reinterpret_cast<char *>(frame->Invoke(reinterpret_cast<void *>(size),_MALLOC,hc));
+    return reinterpret_cast<char *>(MAlloc(size,hc?hc:CurrentTask()->data_heap));
   }
 
   template<class T>
-  T *Zero() const
+  T *Zero(CHeapCtrl *hc=nullptr,size_t count=1) const
   {
+    const size_t size=count*sizeof(T);
     if (frame)
-      return reinterpret_cast<T *>(frame->Invoke(reinterpret_cast<void *>(sizeof(T)),CAllocHC,0));
-    return reinterpret_cast<T *>(CAlloc(sizeof(T),CurrentTask()->data_heap));
+      return reinterpret_cast<T *>(frame->Invoke(reinterpret_cast<void *>(size),CAllocHC,hc));
+    return reinterpret_cast<T *>(CAlloc(size,hc?hc:CurrentTask()->data_heap));
   }
 
   char *Copy(const char *s) const
@@ -47,6 +50,14 @@ struct CCmpHeap
       frame->Invoke(p,LinkedLstDelHC);
     else
       LinkedLstDelCpp(p);
+  }
+
+  void OptFree(CIntermediateCodeABI *i) const
+  {
+    if (frame)
+      frame->Invoke(i,OptFreeHC);
+    else
+      OptFreeCpp(i);
   }
 
   void Release(const void *p) const
@@ -156,17 +167,19 @@ extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps);
 extern "C" void PrsPopDerefCpp(CPrsStkABI &ps);
 extern "C" CHashClass *PrsClassNewCpp();
 extern "C" CHashFun *PrsFunNewCpp();
+extern "C" void ICAddHC(),COCPushHC(),COCPopHC(),COCAppendHC(),COCMiscNewHC(),COCCompileHC();
 extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
                                           CHashClass *c,int64_t flags=0);
 extern "C" void COCInitCpp(CCmpCtrl &cc);
-extern "C" void COCPushCpp(CCmpCtrl &cc);
-extern "C" void COCPopCpp(CCmpCtrl &cc);
-extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved);
+extern "C" void COCPushCpp(CCmpCtrl &cc,CExeFrame frame={});
+extern "C" void COCPopCpp(CCmpCtrl &cc,CExeFrame frame={});
+extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved,CExeFrame frame={});
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
 CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size);
-extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type);
+extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
+                                   CExeFrame frame={});
 uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
-                          const CCmpCaller &caller);
+                          const CCmpCaller &caller,const CExeFrame *frame=nullptr);
 extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *ps=nullptr,
                                     CExeFrame frame={});
 uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack,
@@ -238,6 +251,14 @@ struct CStmtCaller : CCmpCaller
   using CCmpCaller::CCmpCaller;
   CStmtCaller(const void *bp,CExeFrame frame)
     : CCmpCaller(CCmpCaller::Adapter(bp)),frame(frame) {}
+
+  CIntermediateCodeABI *ICAdd(CCmpCtrl &cc,int64_t op,int64_t arg,CHashClass *c,
+                              int64_t flags=0) const
+  {
+    if (frame.execute && CCmpHeap::Active())
+      return reinterpret_cast<CIntermediateCodeABI *>(frame.Call(cc,ICAddHC,op,arg,c,flags));
+    return ICAddCpp(cc,op,arg,c,flags);
+  }
 
   int64_t Lex(CCmpCtrl &cc) const
   {
@@ -315,7 +336,7 @@ extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val);
 extern "C" int64_t PrsPopCpp(CPrsStkABI &ps);
 extern "C" void OptSetNOP1Cpp(CIntermediateCodeABI &i);
 extern "C" void OptSetNOP2Cpp(CIntermediateCodeABI &i,int64_t stk_delta=1);
-extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i);
+
 extern "C" CIntermediateCodeABI *OptLagCpp(CIntermediateCodeABI *i);
 extern "C" CIntermediateCodeABI *OptLag1Cpp(CIntermediateCodeABI *i);
 extern "C" CIntermediateCodeABI *OptLag2Cpp(CIntermediateCodeABI *i);
@@ -571,23 +592,34 @@ extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits);
 extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
                          uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip);
 extern "C" void ICDerefCpp(CIntermediateCodeABI &i,int64_t rip);
-extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc);
-CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller);
-extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs);
-void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller);
-extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type);
-void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller);
+extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc,CExeFrame frame={});
+CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller,
+                                      const CExeFrame *frame=nullptr);
+extern "C" void OptPass012HC();
+inline CIntermediateCodeABI *OptPass012Call(CCmpCtrl &cc,const CCmpCaller &caller,
+                                            const CCmpHeap &heap)
+{
+  if (heap.frame)
+    return reinterpret_cast<CIntermediateCodeABI *>(heap.frame->Call(cc,OptPass012HC));
+  return OptPass012Linked(cc,caller);
+}
+extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs,CExeFrame frame={});
+void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller,
+                    const CExeFrame *frame=nullptr);
+extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type,CExeFrame frame={});
+void OptPass4Linked(CCmpCtrl &cc,const COptReg *regs,int64_t *type,const CCmpCaller &caller,
+                    const CExeFrame *frame=nullptr);
 extern "C" void OptPass5Cpp(CCmpCtrl &cc);
 void OptPass5Linked(CCmpCtrl &cc,const CCmpCaller &caller);
-extern "C" void OptPass6Cpp(CCmpCtrl &cc);
-void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller);
+extern "C" void OptPass6Cpp(CCmpCtrl &cc,CExeFrame frame={});
+void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller,const CExeFrame *frame=nullptr);
 extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 void AOTDiscardAsm(const CIntermediateCodeABI &i);
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
-extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
+extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc,CExeFrame frame={});
 void COCAbortParse(CCmpCtrl &cc,CCodeCtrlABI *stop);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
 extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);

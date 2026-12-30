@@ -255,8 +255,6 @@ I64 NativeKernelRows(U8 *name,U8 *base,Bool command=FALSE)
   if (command) {
     path=MStrPrint(":/Kernel/%s.asm",base);
     s=MStrPrint("HOLYC_COMMAND %sHC,",name);
-    // The one-argument command passes RBP and its execute entry first.
-    pc+=10;
   } else {
     path=StrNew(":/Kernel/KUtils.asm");
     s=MStrPrint("HOLYC_CPP %sHC,",name);
@@ -267,7 +265,8 @@ I64 NativeKernelRows(U8 *name,U8 *base,Bool command=FALSE)
   path=MStrPrint(":/Kernel/%s.UCPP",base);
   s=MStrPrint("%sCpp(",name);
   if (NativeLinkRow(link,path,s)) ok|=4;
-  if (pc[5]==0xE8) {
+  // HC_COMMAND_1 and the regular kernel prologue both take one CALL.
+  if (pc[0]==0xE8 && pc[5]==0xE8) {
     pc+=10+*(pc+6)(I32 *);
     file=SrcFileName(pc,1);
     if (file && !StrCmp(file+1,path) && SrcLineNum(pc,1)>0) ok|=8;
