@@ -1067,8 +1067,6 @@ int64_t FilesDelGuest(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                      bool del_dir,bool print_msg,CExeFrame frame);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
-int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
-                   uint8_t print_msg,const CDiagnosticCaller &caller);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst,CExeFrame frame);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2,CExeFrame frame);
 int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,

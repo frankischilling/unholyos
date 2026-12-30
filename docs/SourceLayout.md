@@ -6811,6 +6811,14 @@ a separate alignment argument to the native copy routine. The HolyC
 [File command checks](DrivePaths.md#adam-file-commands) cover these calls,
 the directory reports and their source links.
 
+`DelTreeDirs` and `DelTreeFiles` enter their HolyC frames at each
+level. They save the next pointer before releasing the current entry.
+A failed `Del` leaves that entry with its caller, as in
+`Adam/ABlkDev/ADskA.HC`. [DeleteCalls.HC](../Linux/Fixtures/DeleteCalls.HC)
+checks six protected deletes per filesystem, including three levels
+of wildcard traversal. It compares the saved callers, active directory,
+drive locks and surviving bytes on RedSea and FAT32 RAM disks.
+
 `Adam/ABlkDev/DskChk.UCPP` follows `DskChk.HC` for disk allocation checks,
 free-space queries, the drive allocation map, and the partition chart.
 `DskChk.asm` supplies the HolyC stack frames for all 13 functions.

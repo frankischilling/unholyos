@@ -2,7 +2,7 @@
 
 extern "C" void CopyHC(),CopyTreeHC(),CopyTree2HC(),CopySingleHC(),FilesFindHC(),DelHC();
 extern "C" void TouchFileHC(),FileFindHC(),DirNewHC(),DirMkHC();
-extern "C" void DelTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
+extern "C" void DelTreeDirsHC(),DelTreeFilesHC(),DirEntryDelHC();
 
 extern "C" void PrintHC(),PrintErrHC(),StrPrintFlagsHC(),_FREE(),DirTreeDelHC();
 extern "C" void _MALLOC(),DirContextNewHC(),DirContextDelHC(),FileNameAbsHC();
@@ -269,59 +269,48 @@ extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask,C
   });
 }
 
-static int64_t DelTreeDirs(CDirEntry *de,const CDiagnosticCaller &caller)
+extern "C" int64_t DelTreeDirsCpp(CDirEntry *tmpde1,CExeFrame frame)
 {
   int64_t res=0;
-  while (de) {
-    auto *next=de->next;
-    if (de->attr & RS_ATTR_DIR) {
-      res+=DelTreeDirs(de->sub,{DelTreeDirsHC,&caller});
-      res+=DelOrThrow(de->full_name,true,true,true,{DelHC,&caller});
+  while (tmpde1) {
+    auto *tmpde2=tmpde1->next;
+    if (tmpde1->attr&RS_ATTR_DIR) {
+      if (tmpde1->sub)
+        res+=frame.Invoke(tmpde1->sub,DelTreeDirsHC);
+      res+=frame.Invoke(tmpde1->full_name,DelHC,true,true,true);
     }
-    DirEntryDelCpp(de);
-    de=next;
+    frame.Invoke(tmpde1,DirEntryDelHC);
+    tmpde1=tmpde2;
   }
   return res;
 }
 
-extern "C" int64_t DelTreeDirsCpp(CDirEntry *de)
-{
-  return DelTreeDirs(de,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-static int64_t DelTreeFiles(CDirEntry *de,const CDiagnosticCaller &caller)
+extern "C" int64_t DelTreeFilesCpp(CDirEntry *tmpde1,CExeFrame frame)
 {
   int64_t res=0;
-  while (de) {
-    auto *next=de->next;
-    if (de->attr & RS_ATTR_DIR)
-      res+=DelTreeFiles(de->sub,{DelTreeFilesHC,&caller});
-    else
-      res+=DelOrThrow(de->full_name,false,true,true,{DelHC,&caller});
-    DirEntryDelCpp(de);
-    de=next;
+  while (tmpde1) {
+    auto *tmpde2=tmpde1->next;
+    if (tmpde1->attr&RS_ATTR_DIR) {
+      if (tmpde1->sub)
+        res+=frame.Invoke(tmpde1->sub,DelTreeFilesHC);
+    } else
+      res+=frame.Invoke(tmpde1->full_name,DelHC,false,true,true);
+    frame.Invoke(tmpde1,DirEntryDelHC);
+    tmpde1=tmpde2;
   }
   return res;
-}
-
-extern "C" int64_t DelTreeFilesCpp(CDirEntry *de)
-{
-  return DelTreeFiles(de,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto fuf_flags=FileUtilityFlags("+r",fu_flags,frame);
-  auto is_dir=frame.Invoke(mask,IsDirHC);
-  auto *de=FileUtilityList(frame,mask,fuf_flags);
-  if (!is_dir)
-    return DelTreeFiles(de,{DelTreeFilesHC,&caller});
-  int64_t res=DelTreeDirs(de,{DelTreeDirsHC,&caller});
-  const CDiagnosticCaller del{DelHC,&caller};
-  res+=DelOrThrow(mask,true,true,true,del);
-  res+=DelOrThrow(mask,false,true,true,del);
-  return res;
+  if (frame.Invoke(mask,IsDirHC)) {
+    int64_t res=frame.Invoke(FileUtilityList(frame,mask,fuf_flags),DelTreeDirsHC);
+    res+=frame.Invoke(mask,DelHC,true,true,true);
+    res+=frame.Invoke(mask,DelHC,false,true,true);
+    return res;
+  }
+  return frame.Invoke(FileUtilityList(frame,mask,fuf_flags),DelTreeFilesHC);
 }
 
 extern "C" void TouchFileCpp(const char *filename,const char *attr,uint64_t cdt,CExeFrame frame)

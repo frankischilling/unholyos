@@ -83,6 +83,7 @@ Free(vm_adam_line);
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
   start+="\n"+Source("CopyCalls.HC");
+  start+="\n"+Source("DeleteCalls.HC");
   start+="\n"+Source("CopyFailureProbe.HC");
   start+="\n"+Source("WholeReads.HC");
   start+="\n"+Source("DirectoryWalk.HC");
@@ -486,6 +487,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
       {"Tree calls ","FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF FFF DONE"},
+      {"Delete calls ","FFFFFFFFFFFF FFFFFFFFFFFF DONE"},
       {"Copy failure ",native ? "1FF DONE" : "16F DONE"},
       {"Whole reads ","3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF"},
       {"Read frames ","3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE"},

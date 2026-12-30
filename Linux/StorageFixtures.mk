@@ -15,7 +15,7 @@ STORAGE_IO_PROBES := $(addprefix Linux/Fixtures/, \
 	StreamOpenErrors.HC StreamOpenNative.HC StreamBuffer.HC StreamCalls.HC OpenCalls.HC \
 	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC \
 	LookupFrames.HC WriteFrames.HC PrivateImages.HC \
-	WholeFileFull.HC WholeCalls.HC CopyCalls.HC RawSectorState.HC FatPrivate.HC \
+	WholeFileFull.HC WholeCalls.HC CopyCalls.HC DeleteCalls.HC RawSectorState.HC FatPrivate.HC \
 	RAMWriteRetry.HC ACScanErrors.HC DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
 
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
