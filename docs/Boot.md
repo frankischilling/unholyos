@@ -335,6 +335,9 @@ need access to `/dev/kvm`. The list covers the DolDoc link checks, the
 fixed-point lecture, three startup memory sizes, the tour macros and
 the five-application suite. Each boot reports the accelerator QEMU used.
 The 512 MiB startup test checks it again when booting the rebuilt DVD.
+In runs 52802033207 and 52802033283 the second VM used TCG while the
+first VM was paused. The driver now checks the screen and both guest
+images, then waits for QEMU to exit before starting the second VM.
 
 Both KVM and TCG run the lecture's original billion-iteration integer
 and floating-point loops, check both sums and inspect the subinteger

@@ -73,6 +73,8 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
   auto original = VerifyMedia(source, kernel);
   VerifyCopiedTree(FileRead(source), original.root, FileRead(image), media.root);
   VerifyGuestDataISO(CaptureGuestFile(vm, dir, output, "GuestData.ISO.C"));
+  // A paused VM still holds KVM. Release it before booting the guest DVD.
+  vm.Quit();
   if (std::string_view(memory) == "512") {
     auto reboot = dir / "reboot";
     fs::create_directory(reboot);
@@ -871,8 +873,6 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                         fs::copy_options::overwrite_existing);
         }
       }
-      VerifyGuestISO(qemu, vm, dir, iso, kernel, memory, output);
-      vm.ResetDeadline(5s);
       if (std::string_view(memory) == "4608") {
         std::smatch address;
         Check(std::regex_search(output, address,
@@ -889,7 +889,10 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
                screen.string() + R"("}})");
     VerifyVGA(screen);
-    vm.Command(R"({"execute":"quit"})");
+    if (startup)
+      VerifyGuestISO(qemu, vm, dir, iso, kernel, memory, output);
+    else
+      vm.Quit();
     std::cout << "QEMU " << machine << " with " << memory << " MiB\n" << output;
     if (desktop)
       std::cout
