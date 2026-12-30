@@ -295,6 +295,16 @@ Native byte writes still retry a failed command and report a persistent
 failure to the filesystem. An error before the final data phase also
 remains eligible for a retry.
 
+A whole-file write to an ATA disk checks completion before publishing
+the new name. This differs from the final status check in
+`Kernel/BlkDev/DskATA.HC::ATAWriteBlks`. A normal return there can
+cause `Move` in `Adam/ABlkDev/ADskA.HC` to delete the only intact
+copy. The private file entries use the same transfer limit and
+cluster order as `BlkWrite` and `ClusBlkWrite`. They retry the failed
+command up to three times. A persistent idle ERR stops the transfer
+and the filesystem releases the new allocation. Direct calls and
+open streams keep the raw behavior above.
+
 `make test-ata-whole-device` uses a private 12,000-sector image. QEMU
 injects a persistent read error at sector 4000 on the first boot and
 a persistent write error at sector 4001 on the second. The host checks

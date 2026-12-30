@@ -5,6 +5,8 @@ extern "C" void DirContextNewHC(),CdHC(),ExpandBufHC(),ThrowHC();
 extern "C" void RedSeaFilesDelHC(),FAT32FilesDelHC(),ClusAllocHC();
 extern "C" void RedSeaDirNewHC(),FAT32DirNewHC(),DrvChkHC();
 extern "C" void ClusBlkWriteHC(),BlkWriteHC();
+extern "C" void ClusBlkWriteFileHC() asm("ClusBlkWriteHC.file");
+extern "C" void BlkWriteFileHC() asm("BlkWriteHC.file");
 extern "C" void FileNameAbsHC(),ToggleZorNotZHC(),DirContextDelHC(),FileAttrHC();
 extern "C" void _MALLOC(),_FREE();
 extern "C" void DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),BlkReadHC(),ClusBlkReadHC();
@@ -386,9 +388,13 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
   if (blocks) {
     de.clus=frame.Invoke(dv,ClusAllocHC,0,count,bool(de.attr&RS_ATTR_CONTIGUOUS));
     bool okay;
-    if (!(size%BLK_SIZE) || MAllocCovers(buf,blocks*BLK_SIZE))
-      okay=frame.Invoke(dv,fat?ClusBlkWriteHC:BlkWriteHC,buf,de.clus,blocks);
-    else {
+    if (!(size%BLK_SIZE) || MAllocCovers(buf,blocks*BLK_SIZE)) {
+      // Check the final ATA status before publishing a name. Move may
+      // remove the only other copy after this call succeeds.
+      auto write=fat?ClusBlkWriteHC:BlkWriteHC;
+      if (dv->bd->type==BDT_ATA) write=fat?ClusBlkWriteFileHC:BlkWriteFileHC;
+      okay=frame.Invoke(dv,write,buf,de.clus,blocks);
+    } else {
       // Copy only the short tail. Hold the drive through both pieces so
       // the caller sees one transfer and one release, even across clusters.
       CDrvInit io{dv,frame};

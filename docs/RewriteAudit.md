@@ -792,6 +792,13 @@ Linux/make_tosz
   throws, the task stays in the destination directory. The translation
   still releases its temporary allocations. [FileErrorStateProbe.HC](../Linux/Fixtures/FileErrorStateProbe.HC)
   checks both paths on a disposable RedSea volume.
+  [CopyCalls.HC](../Linux/Fixtures/CopyCalls.HC) compares eight protected
+  writes per filesystem. It checks the frames from `BlkWrite` through
+  the copy commands in `Adam/ABlkDev/ADskA.HC`. In three more cases it
+  changes the size of a one-block file beside a 132-block file. It
+  leaves a different FAT link in RAM and in the cache, then checks the
+  directory update with caching enabled, disabled and after invalidation.
+  The expected result is `Tree calls FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF FFF DONE`.
   `DskCache.UCPP` now supplies the block cache and drive and device
   locking use task ownership. The two VMware guests matched all 48
   checks in [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC).

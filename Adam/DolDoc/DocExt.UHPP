@@ -23,4 +23,4 @@ CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
 extern "C" uint8_t *DocSaveCpp(CDoc *doc,size_t *size);
 extern "C" int64_t EdLeftClickLinkCpp(CDoc *doc,CDocEntryBase *entry);
 extern "C" int64_t PopUpPickLstCpp(const char *list);
-extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *entry);
+extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame);

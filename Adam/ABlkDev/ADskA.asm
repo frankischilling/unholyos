@@ -15,10 +15,10 @@ FileUtilityGuard:
 	JMP	FileGuard
 .end:
 
-HOLYC_CPP CopyHC,CopyCpp,2
-HOLYC_CPP MoveHC,MoveCpp,2
-HOLYC_CPP CopyTree2HC,CopyTree2Cpp,4
-HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
+HOLYC_COMMAND CopyHC,CopyCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND MoveHC,MoveCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND CopyTree2HC,CopyTree2Cpp,4,0,HC_CALL_USER
+HOLYC_COMMAND CopyTreeHC,CopyTreeCpp,3,0,HC_CALL_USER
 HOLYC_CPP DelTreeDirsHC,DelTreeDirsCpp,1
 HOLYC_CPP DelTreeFilesHC,DelTreeFilesCpp,1
 HOLYC_COMMAND DelTreeHC,DelTreeCpp,2

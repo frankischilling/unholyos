@@ -9,6 +9,6 @@ BITS 64
 
 HOLYC_CPP DocBorderNewHC,DocBorderNewCpp,1
 HOLYC_CPP PopUpTermRightHC,PopUpTermRightCpp,1
-HOLYC_CPP TermRightClickLinkHC,TermRightClickLinkCpp,2
+HOLYC_COMMAND TermRightClickLinkHC,TermRightClickLinkCpp,2,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

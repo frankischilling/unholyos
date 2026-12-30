@@ -1063,6 +1063,15 @@ EXTERN SysTryHC,SysUntryHC,FileGuard.release
 	HC_FRAME_SETUP 4
 	XOR	R9D,R9D
 	JMP	%%transfer
+%ifidn %1,BlkWriteHC
+EXTERN BlkWriteFileCpp
+GLOBAL BlkWriteHC.file
+.file:
+	HC_FRAME_SETUP 4
+	MOV	R8,RBP
+	CALL	BlkWriteFileCpp
+	JMP	%%result
+%endif
 GLOBAL %1 %+ .execute
 	HC_COMMAND_EXECUTE HC_CALL_DISK
 %1 %+ .parent:
@@ -1072,6 +1081,7 @@ GLOBAL %1 %+ .execute
 %%transfer:
 	MOV	R8,RBP
 	CALL	%2
+%%result:
 	CMP	RAX,1
 	JBE	HC_RETURN_4
 	; DskBlk.HC checks the drive before calling DrvLock. Recover those

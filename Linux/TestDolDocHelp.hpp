@@ -1599,7 +1599,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("int64_t CopyTree2Cpp(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/ABlkDev/ADskA.asm,CopyTree2HC:2");)");
-  test.wait_text("HOLYC_CPP CopyTree2HC,CopyTree2Cpp,4");
+  test.wait_text("HOLYC_COMMAND CopyTree2HC,CopyTree2Cpp,4");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");

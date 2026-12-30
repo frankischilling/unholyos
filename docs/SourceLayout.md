@@ -5946,8 +5946,17 @@ block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
 lock. Each sector uses 128 doublewords, matching `RepOutU32` in
 `Kernel/BlkDev/DskATA.HC`. `BlkWrite` uses the live `max_writes`.
 The driver waits for the final BSY to clear without an extra FLUSH
-CACHE command. [The ATA probes](ATA.md#persistent-pio-errors) check
-the command counts, final ERR and cached data on a failed write.
+CACHE command. Guest writes yield after three unsuccessful status
+samples so the desktop and `ACProgressTask` can run. A native byte
+write can run before the scheduler starts and polls with PAUSE.
+
+[The ATA probes](ATA.md#persistent-pio-errors) check the command
+counts, final ERR and cached data on a failed write. Whole-file
+writes on ATA use private entries inside `ClusBlkWrite` and
+`BlkWrite`. They keep the guest frames and cluster order. They check
+the final status before `FAT32FileWrite` or `RedSeaFileWrite` adds
+the directory entry. A direct HolyC block or stream write keeps
+the original return on an idle ERR.
 Both drivers allow three retries during transfer. The native PIO
 loop restarts each failed batch from its original sector and buffer.
 If a failed command leaves the channel occupied, the driver resets it
@@ -6608,10 +6617,20 @@ message appears before `FClose` fails to publish its directory entry.
 The caller can still inspect the selected destination directory. A
 failed `Move` leaves the source intact.
 
-The current copy path checks block I/O return values that the reference
-ignores. It can leave a partially written destination on failure and does
-not guarantee transactional replacement. General error diagnostics and
-resident-cache coherence for raw stream writes remain pending.
+The terminal menu in `Adam/DolDoc/DocTerm.HC` uses the same `Copy`,
+`Move`, `Del` and `Type` entries as the command line. In `ADskA.HC`,
+`Move` calls `Copy` before deleting the source. Each directory adds a
+`CopyTree2` frame. Both copy paths reach the HolyC `CopySingle` entry
+and use the stream's current cluster on successive 64 KiB transfers.
+The ISO builder uses a separate checked path for boot file alignment.
+That path checks block I/O return values the original loop ignores.
+Either path can leave a partial destination after a failed write.
+
+[CopyCalls.HC](../Linux/Fixtures/CopyCalls.HC) checks the saved return
+addresses and frame chain on protected RedSea and FAT32 RAM disks.
+It includes a compressed destination, an existing file, nested directory
+copies, a wildcard and a move. The failed move keeps the source. The
+test also checks the destination bytes, active directory and disk locks.
 
 `Kernel/BlkDev/DskBlk.UCPP` exposes the HolyC `BlkRead` and `BlkWrite`
 exceptions from `DskBlk.HC`. A request outside the partition raises
@@ -8953,7 +8972,11 @@ the drive flags and filename.
 It reuses the parent chain length while holding the drive lock. Replacing
 and freeing a different chain requires a second scan to check its tail.
 `DrvFATInspect` reads these links without displacing the sector selected
-by the directory lookup. `OpenSectors` in the same fixture allocates files
+by the directory lookup. If the drive uses the read cache, it consults
+`RCache` for FAT1 after checking the selected sector. A miss reads the
+device without populating the cache. This keeps the lookup consistent
+with `DskBlk.HC::BlkRead` while leaving the cache order alone.
+`OpenSectors` in the same fixture allocates files
 across three FAT sectors. On both guests the root directory keeps sector
 zero selected through creation, replacement, update, close and readback.
 

@@ -8386,6 +8386,12 @@ UnholyOS. Both runs inject an IDE write error about 8.9 MB into
 the loaded word count. The recurring error run checks that the compressed
 input remains, the incomplete output stays out of the directory, and both
 FAT copies match the original allocation tables after shutdown.
+[The test](../Linux/TestDictionaryInstall.hpp) also reads QEMU's
+sector trace. The disk starts the file at sector 27,078 and reports
+a write error at 44,556. The first run must write the failed sector
+twice and continue through all 51,025 sectors. The second must stop
+after the fourth attempt at that sector. Each earlier sector gets
+exactly one write in both runs.
 
 ```sh
 make -j4 test-dictionary-recovery
