@@ -172,17 +172,18 @@ struct CFAT32CheckedChain
   bool linear=true;
 };
 
-static inline bool FAT32ChainSafe(const CDrv &dv,uint64_t c,uint32_t parent,CFAT32CheckedChain &chain)
+static inline bool FAT32ChainSafe(const CDrv &dv,uint64_t c,uint32_t parent,
+                                  CFAT32CheckedChain &chain,bool inspect=false)
 {
   chain={};
   if (!c || c>=FAT32_EOC) return true;
   uint32_t tail,dir_tail;
   uint64_t count;
-  if (!FAT32ChainLength(dv,c,chain.count,&tail,0,false,&chain.linear) ||
-      !FAT32ChainTail(dv,dv.root_clus,dir_tail,count) || !dir_tail || tail==dir_tail)
+  if (!FAT32ChainLength(dv,c,chain.count,&tail,0,false,&chain.linear,false,inspect) ||
+      !FAT32ChainTail(dv,dv.root_clus,dir_tail,count,inspect) || !dir_tail || tail==dir_tail)
     return false;
   return parent==dv.root_clus ||
-         (FAT32ChainTail(dv,parent,dir_tail,count) && dir_tail && tail!=dir_tail);
+         (FAT32ChainTail(dv,parent,dir_tail,count,inspect) && dir_tail && tail!=dir_tail);
 }
 
 // A contiguous run needs only its start, including during rollback.
@@ -301,8 +302,129 @@ struct CFAT32ReadLinks
   }
 };
 
-// Keep one sector walker for all directory operations. The caller owns
-// the callback and its captures until the walk returns.
+extern "C" void CAllocHC(),ClusReadHC(),ClusNumNextHC(),BlkWriteHC(),FAT32FreeClusHC();
+extern "C" void ClusAllocHC(),ClusWriteHC(),FAT32DirFillHC();
+
+// FAT32FilesDel and FAT32DirNew keep the previous cluster for long
+// names whose short slot starts in the next cluster.
+struct CFAT32DirIO
+{
+  CFileLookup *write;
+  uint64_t base=0,previous=0;
+
+  void Buffer(CDrv &dv)
+  {
+    if (dv.spc<=0 || dv.spc>128) write->io.Fail();
+    const size_t bytes=dv.spc*BLK_SIZE;
+    if (!write->buf) {
+      write->Alloc(bytes);
+      write->first=reinterpret_cast<uint8_t *>(write->io.frame.Invoke(
+          reinterpret_cast<void *>(bytes),CAllocHC,0));
+    } else {
+      auto *saved=write->first;
+      write->first=write->buf;
+      write->buf=saved;
+    }
+    previous=base;
+  }
+
+  void Read(CDrv &dv,uint32_t c)
+  {
+    Buffer(dv);
+    base=FAT32ClusPos(dv,c);
+    write->io.frame.Invoke(&dv,ClusReadHC,write->buf,c,1);
+  }
+
+  bool Next(CDrv &dv,uint32_t &c,CFAT32ReadLinks &links)
+  {
+    const int64_t next=write->io.frame.Invoke(&dv,ClusNumNextHC,c,1);
+    return next>0 && next<FAT32_EOC && links.Follow(c,next,c);
+  }
+
+  void Submit(CDrv &dv,uint64_t offset)
+  {
+    const auto blk=offset/BLK_SIZE;
+    write->io.frame.Invoke(&dv,BlkWriteHC,write->buf+blk*BLK_SIZE,base/BLK_SIZE+blk,1);
+  }
+
+  uint32_t Grow(CDrv &dv,uint32_t tail)
+  {
+    const auto c=write->io.frame.Invoke(&dv,ClusAllocHC,tail,1,0);
+    if (!FAT32ValidClus(dv,c)) write->io.Fail();
+    base=FAT32ClusPos(dv,c);
+    MemSet(write->buf,0,dv.spc*BLK_SIZE);
+    write->io.frame.Invoke(&dv,ClusWriteHC,write->buf,c,1);
+    return c;
+  }
+
+  // FileSysFAT.HC publishes the entries before it writes their terminator.
+  // A full volume can therefore retain the last name after ClusAlloc throws.
+  void Append(CDrv &dv,uint32_t c,uint64_t offset,const CFAT32DirEntry *de,unsigned bytes)
+  {
+    const uint64_t size=dv.spc*BLK_SIZE;
+    const auto left=BLK_SIZE-offset%BLK_SIZE;
+    if (left<bytes) {
+      for (size_t i=0;i<left;i+=sizeof(*de))
+        write->buf[offset+i]=0xE5;
+      Submit(dv,offset);
+      offset+=left;
+      if (offset==size) {
+        Buffer(dv);
+        c=Grow(dv,c);
+        offset=0;
+      }
+    }
+    MemCpy(write->buf+offset,de,bytes);
+    Submit(dv,offset);
+    offset+=bytes;
+    if (offset==size)
+      Grow(dv,c);
+    else {
+      MemSet(write->buf+offset,0,sizeof(*de));
+      Submit(dv,offset);
+    }
+  }
+
+  bool Remove(CDrv &dv,const CFATDirPos &pos)
+  {
+    const uint64_t bytes=dv.spc*BLK_SIZE;
+    unsigned n=pos.long_count;
+    uint64_t last=pos.short_pos;
+    // A damaged run may reach behind both buffers. Let the checked
+    // sector writer handle it before we change either cluster.
+    if (n && pos.long_pos[0]-base>=bytes &&
+        (!previous || pos.long_pos[0]-previous>=bytes))
+      return false;
+    for (;;) {
+      const bool current=last-base<bytes;
+      const auto start=current?base:previous;
+      auto *buf=current?write->buf:write->first;
+      buf[last-start]=0xE5;
+      const auto end=(last-start)/BLK_SIZE+1;
+      while (n && pos.long_pos[n-1]-start<bytes) {
+        last=pos.long_pos[--n];
+        buf[last-start]=0xE5;
+      }
+      const auto first=(last-start)/BLK_SIZE;
+      write->io.frame.Invoke(&dv,BlkWriteHC,buf+first*BLK_SIZE,
+                             start/BLK_SIZE+first,end-first);
+      if (!n) return true;
+      last=pos.long_pos[--n];
+    }
+  }
+};
+
+struct CFAT32DirPut : CFAT32DirIO
+{
+  CFAT32DirEntry de[3]{};
+  int64_t need=0;
+
+  bool Store(CDrv &dv,uint32_t dir,uint64_t count,const CFATDirPos &pos,
+             uint32_t release);
+};
+
+// A checked scan reads sectors directly. A guest writer supplies its
+// cluster buffers and keeps them live across each callback.
 struct CFATDirVisit
 {
   const void *context;

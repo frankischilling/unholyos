@@ -6051,9 +6051,9 @@ the subtraction in the available slot count. All 16 slots are available
 at a sector boundary. Deleted slots followed by the end marker can
 hold a longer name. An exact fit moves just the end marker into the next
 sector or a new cluster. A name too large for the remaining slots goes
-in the next sector, with the skipped slots marked deleted. UnholyOS
-prepares the following sector first so a failed allocation leaves the old
-end marker in place.
+in the next sector, with the skipped slots marked deleted. The guest
+writes those slots before it allocates the next cluster. The private
+image builder can roll back an allocation failure.
 [Fat32DirSlotProbe.HC](../Linux/Fixtures/Fat32DirSlotProbe.HC) compares
 whole clusters against records from `FAT32DirFill` and checks that the
 two case variants remain individually accessible.
@@ -8623,6 +8623,30 @@ copies and writes the file system information sector.
 `FAT32AllocContiguousClus` updates the copies separately and leaves that
 sector alone. The fixture reads the two tables directly from the RAM disk.
 
+The same fixture follows nine directory operations per filesystem.
+It records the pointer passed to each `Free`, including the two null
+arguments in a short `DskStrA.HC::FilesFindMatch` call. A text filter
+recurses with `FILEMASK_TXT`. The two copies of that mask round up to
+40 bytes on the 5.03 DVD and 72 here because the native source mask
+also covers compressed and plain `.UCPP` and `.UHPP` files.
+
+`FileSysRedSea.HC::RedSeaFilesDel` reads the first block to obtain
+the directory size, reads the whole directory and frees the first
+buffer. The FAT32 routines keep the current and preceding clusters.
+On a single-cluster directory, the overlap checks and the writer use
+the same buffer. A longer chain needs a separate validation pass so
+a bad link or a shared tail cannot leave half a replacement on disk.
+That pass reads the links without replacing the mounted FAT sector.
+The guest then visits the clusters in order through `ClusRead` and
+`ClusNumNext`. Deletion frees the current buffer first. Insertion
+frees it last.
+
+The kernel shares the argument setup in `KernelA.inc::HC_INVOKE_TABLE`.
+The setup code removes its own return address before pushing the HolyC
+arguments. The command still calls its target, `SysTry` and `SysUntry`
+at its own instruction addresses. Heap callbacks can therefore use
+`Caller` to distinguish the two filesystems and their nested calls.
+
 `Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
 `DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
 selects the current mapping with `Drv` and visits the saved path with
@@ -8852,9 +8876,8 @@ slots before finding the name it will replace. The directory scan
 records the first run of one, two and three slots within a sector.
 If a run fits, the writer moves the name there and marks the old
 records deleted. Otherwise `DirNew` updates just the short record.
-The writer keeps the sector containing the end marker while it holds
-the drive lock. When the entry and its new end marker fit, it writes
-that sector once. When the directory has to grow, the guest writes the
+The guest writes a new entry before its end marker, even when both
+fit in the same sector. When the directory has to grow, it writes the
 last sector before it calls `ClusAlloc`. At a cluster boundary
 `FileSysFAT.HC::FAT32DirNew` calls `ClusAlloc` even when the directory
 already has a preallocated successor. The new link replaces the old
@@ -13690,6 +13713,26 @@ expression and passes the result to `Kernel/FunSeg.HC::SrcEdLink`.
 The 5.03 DVD opens `Kernel/KHashB.HC`. The native instruction at that
 address changes as the kernel grows. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
 checks the loaded address and reads the line the editor opens.
+The assembly ranges for `FileGuard` and `FileCleanup` include the
+exception handlers at the ends of both routines. `FileGuard` is a
+kernel export and `FileCleanup` is private. Addresses in both routines
+open `Kernel/BlkDev/DskCFile.asm`.
+
+The adapter for `LexExcept` keeps the call to `RaiseHolyC` in its
+public range. The instruction after that call opens the `UD2` in
+`Compiler/CExcept.asm`. The next byte starts the private `LexBootDbg`.
+The same probe checks the final instructions in `BlkRead`, `BlkWrite`,
+`StrPrintJoin` and the idle loop before `SYS_IDLE_PT`. A leading
+`HC_FRAME_SETUP` can point to `Kernel/KernelA.inc` in the assembler's
+line table. For both public and private functions the map uses the
+entry label until the first instruction in the assembly file.
+
+Clang gives some local callbacks names such as
+`DocEntryRun::$_1::__invoke`. A dollar sign starts a DolDoc command.
+The private directory stores the containing function's name and the
+callback's own addresses and source lines. Clang also emits shared
+instruction sequences with no line number. Those have no single source
+location to put in the map.
 
 When Adam compiles a function such as `KeyMap`, `BindNativeEntry`
 redirects calls to the assembly adapter. `HashTablePurge` can then

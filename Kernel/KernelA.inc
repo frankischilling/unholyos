@@ -354,10 +354,14 @@ HC_ENTRY_%+%%argc:
 ; Keep the C++ call inside each named adapter for Caller and the source map.
 %macro HC_KERNEL_FRAMES 1
 %define HC_KERNEL_ARGS 12
+%define HC_SHARED_COMMANDS
 %ifidni %1,GLOBAL
 	HC_ENTRY_TABLE HC_KERNEL_ARGS
 	HC_RETURN_TABLE HC_KERNEL_ARGS
+	HC_INVOKE_TABLE
 %else
+	%1 HC_INVOKE,HC_INVOKE_USER,HC_INVOKE_PRINT
+	%1 HC_INVOKE_HEAP,HC_INVOKE_GUARD,HC_INVOKE_LEAVE
 %assign %%argc 0
 %rep HC_KERNEL_ARGS+1
 	%1 HC_ENTRY_%+%%argc,HC_RETURN_%+%%argc,HC_RETURN_U8_%+%%argc
@@ -557,14 +561,7 @@ EXTERN %2
 ; calls. A user heap hook can change RBX and the other saved registers.
 %define HC_CALL_PRINT_HEAP 5
 %define HC_CALL_DISK 6
-%macro HC_COMMAND_EXECUTE 0-1 0
-.execute:
-%if %1=1
-	TEST	RDX,RDX
-	JNZ	.nested
-	HC_CALL_CODE
-.nested:
-%endif
+%macro HC_INVOKE_SAVE_REGS 1
 	PUSH	RBP
 	MOV	RBP,RSI
 %if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
@@ -574,11 +571,99 @@ EXTERN %2
 	PUSH	R14
 	PUSH	R15
 %endif
+%endmacro
+
+%macro HC_INVOKE_PUSH 1
+%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+	MOV	RBX,RSP
+%elif %1=HC_CALL_PRINT
+	PUSH	RBX
+	MOV	RBX,RSP
+%endif
+	TEST	RCX,RCX
+	JZ	.single
+	JS	.invoke	; Invoke0 has no first argument.
+.push:
+	PUSH	QWORD [R8+RCX*8-8]
+	DEC	RCX
+	JNZ	.push
+.single:
+	PUSH	RDI
+.invoke:
+%endmacro
+
+%macro HC_INVOKE_POP 1
+%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+	CLD
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+%elif %1=HC_CALL_PRINT
+	MOV	RSP,RBX
+	POP	RBX
+%endif
+	POP	RBP
+	RET
+%endmacro
+
+; Remove the setup address before saving registers or pushing arguments.
+; Each command keeps its own call site for Caller, SysTry and heap hooks.
+%macro HC_INVOKE_ENTRY 2
+	HC_FRAME_RANGE %1
+%1:
+	POP	RAX
+	HC_INVOKE_SAVE_REGS %2
+%if %2!=HC_CALL_DISK
+	HC_INVOKE_PUSH %2
+%endif
+	PUSH	RAX
+%if %2=HC_CALL_PRINT_HEAP
+	; Pass ZF back to the caller. Only the variadic path needs RBX
+	; to recover RSP after the call. A heap hook may overwrite RBX.
+	LEA	RAX,[REL _FREE]
+	CMP	RDX,RAX
+	JE	.return
+	LEA	RAX,[REL _MALLOC]
+	CMP	RDX,RAX
+.return:
+%endif
+	RET
+.end:
+%endmacro
+
+%macro HC_INVOKE_TABLE 0
+	HC_INVOKE_ENTRY HC_INVOKE,0
+	HC_INVOKE_ENTRY HC_INVOKE_USER,HC_CALL_USER
+	HC_INVOKE_ENTRY HC_INVOKE_PRINT,HC_CALL_PRINT
+	HC_INVOKE_ENTRY HC_INVOKE_HEAP,HC_CALL_PRINT_HEAP
+	HC_INVOKE_ENTRY HC_INVOKE_GUARD,HC_CALL_DISK
+	HC_FRAME_RANGE HC_INVOKE_LEAVE
+HC_INVOKE_LEAVE:
+	HC_INVOKE_POP HC_CALL_USER
+.end:
+%endmacro
+
+%macro HC_COMMAND_EXECUTE 0-1 0
+.execute:
+%if %1=1
+	TEST	RDX,RDX
+	JNZ	.nested
+	HC_CALL_CODE
+.nested:
+%endif
+%ifndef HC_SHARED_COMMANDS
+	HC_INVOKE_SAVE_REGS %1
+%endif
 %if %1=HC_CALL_DISK
 	; A null entry runs a protected native body between this command's
 	; own SysTry and SysUntry sites. RDI points to CFileGuard.
 	TEST	RDX,RDX
 	JNZ	.dispatch
+%ifdef HC_SHARED_COMMANDS
+	CALL	HC_INVOKE_GUARD
+%endif
 	PUSH	RDI
 	MOV	RSI,[RDI+8]
 	MOV	RDI,[RDI]
@@ -601,28 +686,27 @@ EXTERN %2
 	JMP	.done
 .dispatch:
 %endif
+%ifdef HC_SHARED_COMMANDS
 %if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
-	MOV	RBX,RSP
+	CALL	HC_INVOKE_HEAP
 %elif %1=HC_CALL_PRINT
-	PUSH	RBX
-	MOV	RBX,RSP
+	CALL	HC_INVOKE_PRINT
+%elif %1=HC_CALL_USER
+	CALL	HC_INVOKE_USER
+%else
+	CALL	HC_INVOKE
 %endif
-	TEST	RCX,RCX
-	JZ	.single
-	JS	.invoke	; Invoke0 has no first argument.
-.push:
-	PUSH	QWORD [R8+RCX*8-8]
-	DEC	RCX
-	JNZ	.push
-.single:
-	PUSH	RDI
-.invoke:
+%else
+	HC_INVOKE_PUSH %1
+%endif
 %if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+%ifndef HC_SHARED_COMMANDS
 	LEA	RAX,[REL _FREE]
 	CMP	RDX,RAX
 	JE	.heap
 	LEA	RAX,[REL _MALLOC]
 	CMP	RDX,RAX
+%endif
 	JE	.heap
 	CALL	RDX
 	MOV	RSP,RBX
@@ -633,19 +717,13 @@ EXTERN %2
 %if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 .done:
 %endif
+%ifdef HC_SHARED_COMMANDS
 %if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
-	CLD
-	POP	R15
-	POP	R14
-	POP	R13
-	POP	R12
-	POP	RBX
-%elif %1=HC_CALL_PRINT
-	MOV	RSP,RBX
-	POP	RBX
+	JMP	HC_INVOKE_LEAVE
+%exitmacro
 %endif
-	POP	RBP
-	RET
+%endif
+	HC_INVOKE_POP %1
 %endmacro
 
 %define HC_CALL_CHECK 4

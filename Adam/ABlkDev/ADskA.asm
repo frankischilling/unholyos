@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL FileUtilityGuard
+GLOBAL FileUtilityGuard:function (FileUtilityGuard.end-FileUtilityGuard)
 EXTERN FileUtilitySearchCpp,FileGuard,_MALLOC,_FREE
 GLOBAL CopyHC,MoveHC,CopyTree2HC,CopyTreeHC,DelTreeDirsHC
 GLOBAL DelTreeFilesHC,DelTreeHC,TouchFileHC,TouchHC
@@ -13,6 +13,7 @@ BITS 64
 FileUtilityGuard:
 	LEA	RCX,[REL FileUtilitySearchCpp]
 	JMP	FileGuard
+.end:
 
 HOLYC_CPP CopyHC,CopyCpp,2
 HOLYC_CPP MoveHC,MoveCpp,2

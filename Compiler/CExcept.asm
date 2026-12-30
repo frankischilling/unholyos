@@ -2,7 +2,8 @@
 
 BITS 64
 SECTION .text
-GLOBAL UndefinedExternHC,LexExceptHC
+GLOBAL UndefinedExternHC
+GLOBAL LexExceptHC:function (LexBootDbg-LexExceptHC)
 GLOBAL LexPutTokenHC,LexPutLineHC,LexPutPosHC,LexWarnHC
 EXTERN UndefinedExternCpp,LexExceptEntryCpp
 EXTERN LexPutTokenCpp,LexPutLineCpp,LexPutPosCpp,LexWarnCpp
@@ -11,7 +12,11 @@ HOLYC_CPP LexPutTokenHC,LexPutTokenCpp,1
 HOLYC_CPP LexPutLineHC,LexPutLineCpp,2
 HOLYC_CPP LexPutPosHC,LexPutPosCpp,1
 HOLYC_CPP LexWarnHC,LexWarnCpp,2
-HOLYC_CPP LexExceptHC,LexExceptEntryCpp,2
+LexExceptHC:
+	HC_FRAME_SETUP 2
+	CALL	LexExceptEntryCpp
+	HC_FRAME_LEAVE
+	RET	16
 
 GLOBAL LexExceptHC.raise
 EXTERN RaiseHolyC
@@ -24,7 +29,7 @@ LexExceptHC.raise:
 	CALL	RaiseHolyC
 	UD2
 
-GLOBAL LexBootDbg
+GLOBAL LexBootDbg:function (LexBootDbg.end-LexBootDbg)
 EXTERN DbgHC
 
 ; Dbg takes the HolyC message and number and pops both on G.
@@ -33,6 +38,7 @@ LexBootDbg:
 	PUSH	RDI
 	CALL	DbgHC
 	RET
+.end:
 
 GLOBAL UnusedExternWarningHC
 EXTERN UnusedExternWarningCpp

@@ -45,8 +45,15 @@ extern "C" uint64_t IsDotCCpp(const char *filename)
   return IsDotExt(filename, 'C');
 }
 
+extern "C" void FilesFindMatchHC(),_MALLOC(),_FREE();
+
+static char *PathAlloc(size_t size,CExeFrame frame)
+{
+  return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+}
+
 static bool FilesFindMatchParts(const char *name,const char *basename,
-                                const char *mask,char *mask2,uint64_t flags)
+                                const char *mask,char *mask2,uint64_t flags,CExeFrame frame={})
 {
   static constexpr struct
   {
@@ -82,8 +89,8 @@ static bool FilesFindMatchParts(const char *name,const char *basename,
       if (flags)
         for (const auto &filter:filters)
           if (flags&filter.flag) {
-            bool match=mask2 ? FilesFindMatchCpp(name,filter.mask,0)
-                             : FilesFindMatch(name,filter.mask);
+            bool match=frame.execute ? frame.Invoke(name,FilesFindMatchHC,filter.mask,0)
+                                     : FilesFindMatch(name,filter.mask);
             if (!match)
               return false;
           }
@@ -107,7 +114,7 @@ bool FilesFindMatch(const char *name,const char *mask,uint64_t flags)
 }
 
 extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
-                                      uint64_t flags)
+                                      uint64_t flags,CExeFrame frame)
 {
   if (!name || !mask)
     return false;
@@ -117,23 +124,23 @@ extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
       base=tn_len+1;
     tn_len++;
   }
-  auto *mask1=reinterpret_cast<char *>(MAllocOrThrowCpp(mask_len+1));
-  auto *mask2=reinterpret_cast<char *>(MAllocOrThrowCpp(mask_len+1));
+  auto *mask1=PathAlloc(mask_len+1,frame);
+  auto *mask2=PathAlloc(mask_len+1,frame);
   MemCpy(mask1,mask,mask_len+1);
   char *test_name1=nullptr,*test_name2=nullptr;
   if (base) {
-    test_name1=reinterpret_cast<char *>(MAllocOrThrowCpp(tn_len+1));
-    test_name2=reinterpret_cast<char *>(MAllocOrThrowCpp(tn_len+1));
+    test_name1=PathAlloc(tn_len+1,frame);
+    test_name2=PathAlloc(tn_len+1,frame);
     MemCpy(test_name1,name,tn_len+1);
     // StrLastRem at the slash found while counting the name.
     MemCpy(test_name2,test_name1+base,tn_len+1-base);
     test_name1[base-1]=0;
   }
-  bool res=FilesFindMatchParts(name,base ? test_name2 : name,mask1,mask2,flags);
-  Free(test_name1);
-  Free(test_name2);
-  Free(mask1);
-  Free(mask2);
+  bool res=FilesFindMatchParts(name,base ? test_name2 : name,mask1,mask2,flags,frame);
+  frame.Invoke(test_name1,_FREE);
+  frame.Invoke(test_name2,_FREE);
+  frame.Invoke(mask1,_FREE);
+  frame.Invoke(mask2,_FREE);
   return res;
 }
 
@@ -475,7 +482,7 @@ char *ToggleZorNotZ(const char *name, CHeapCtrl *hc)
   return res;
 }
 
-extern "C" void _MALLOC(),_FREE(),StrNewHC(),MStrPrintHC(),MStrUtilHC(),CatPrintHC();
+extern "C" void StrNewHC(),MStrPrintHC(),MStrUtilHC(),CatPrintHC();
 extern "C" void Drv2LetHC(),DirCurHC(),DirNameAbsHC(),FileNameAbsHC(),DirFileHC();
 extern "C" void FileFindHC(),IsDirHC(),StrLastRemHC(),StrFirstRemHC();
 
@@ -518,11 +525,6 @@ extern "C" char *ExtDftCpp(const char *name, const char *ext)
 extern "C" char *ExtChgCpp(const char *name, const char *ext)
 {
   return ExtSet(name, ext, true);
-}
-
-static char *PathAlloc(size_t size,CExeFrame frame)
-{
-  return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
 }
 
 extern "C" char *ExtChgGuestCpp(const char *name,const char *ext,CExeFrame frame)

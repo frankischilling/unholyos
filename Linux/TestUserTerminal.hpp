@@ -916,10 +916,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   MouseButton(vm, "left", false);
   wait_shading([&] { return !ReadPhysical<1>(vm,mouse+mouse_lb,'b')[0]; },
                "Shading.HC did not receive the button release");
-  key("q");
-  // Shading.HC calls ViewAnglesDel after SettingsPop restores the directory
-  // and refreshes the window. Let the terminal finish the next command
-  // before inspecting the queue, as we do for CommonAncestor.HC.
+  CCommandInput(vm).Tap("q");
+  // SettingsPop changes directory before restoring draw_it. Each drive
+  // and device unlock can yield a full sphere redraw. Keep the scene
+  // deadline while the task finishes Cd, then check the terminal prompt.
+  while (ReadPhysical<1>(vm, left + offsetof(CTask,draw_it))[0] != shading_draw)
+    std::this_thread::sleep_for(15ms);
   wait_text("T:/Home>");
   type_cmd("54322;");
   wait_text("ans=0x0000D432=54322");

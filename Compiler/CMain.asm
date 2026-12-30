@@ -11,7 +11,9 @@ GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
 GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
 EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
-GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC,CmpJoinBufferHC,CmpJoinInlineHC
+GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
+GLOBAL CmpJoinBufferHC:function (CmpJoinInlineHC-CmpJoinBufferHC)
+GLOBAL CmpJoinInlineHC:function (CmpJoinHC-CmpJoinInlineHC)
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC

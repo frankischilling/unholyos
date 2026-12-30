@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL FileGuard,FileGuard.release
-GLOBAL FileCleanup,FileCleanup.accepted
+GLOBAL FileGuard:function (FileGuard.end-FileGuard)
+GLOBAL FileCleanup:function (FileCleanup.end-FileCleanup)
+GLOBAL FileGuard.release,FileCleanup.accepted
 EXTERN SysTryHC,SysUntryHC,SysTryCpp,SysUntryCpp,_SAVE_EXCEPT_REGS
 
 SECTION .text
@@ -40,6 +41,7 @@ FileGuard:
 	ADD	RSP,16
 	XOR	EBX,EBX
 	JMP	.done
+.end:
 
 ; A private owner has no matching try in the HolyC source. Link a
 ; stack record so a throw still releases its temporary objects without
@@ -75,5 +77,6 @@ FileCleanup:
 .accepted:
 	XOR	EBX,EBX
 	JMP	.done
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

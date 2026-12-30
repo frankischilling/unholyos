@@ -12,7 +12,7 @@ EXTERN Code2SpriteElemCpp,Code2SpriteCpp,Code2SpriteBodyCpp
 
 HOLYC_COMMAND Code2SpriteElemHC,Code2SpriteElemCpp,2
 ; A packed record uses the same (cc,type) frame and return sites.
-GLOBAL Code2SpritePartHC
+GLOBAL Code2SpritePartHC:function (Code2SpritePartHC.end-Code2SpritePartHC)
 EXTERN Code2SpritePartCpp
 Code2SpritePartHC:
 	HC_FRAME_SETUP 2
@@ -21,6 +21,7 @@ Code2SpritePartHC:
 	CALL	Code2SpritePartCpp
 	HC_FRAME_LEAVE
 	RET	16
+.end:
 
 HOLYC_COMMAND Code2SpriteHC,Code2SpriteCpp,2
 ; The editor also needs to know whether LexFilePop consumed the draft.

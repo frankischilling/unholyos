@@ -730,7 +730,7 @@ extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
 extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv);
 bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
-                    CRedSeaDirEntry &entry,uint64_t flags);
+                    CRedSeaDirEntry &entry,uint64_t flags,uint64_t *pos=nullptr);
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
@@ -783,28 +783,7 @@ bool FAT32ClusWrite(CDrv &dv, uint32_t clus, const uint8_t *buf, uint64_t blocks
 uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
                          size_t size,uint64_t date,uint16_t attr,uint64_t *error=nullptr);
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
-// The guest submits the first changed directory sector to BlkWrite even
-// on a read-only disk. Keep that sector live across the HolyC call.
-struct CDirWrite
-{
-  int64_t blk=-1;
-  uint64_t dir_clus=0;
-  uint8_t sector[BLK_SIZE];
 
-  bool Read(CDrv &dv,uint64_t pos);
-  void Submit(CDrv &dv,CExeFrame frame);
-};
-// DirNew can call ClusAlloc while the working directory is still in memory.
-// A HolyC throw skips C++ destructors, so keep the resources together.
-struct CDirGrow
-{
-  CExeFrame frame;
-  CDiskLock &lock;
-  void *path,*entries=nullptr;
-  bool *moving_root=nullptr;
-
-  uint64_t Alloc(CDrv &dv,int64_t tail,int64_t count,bool contiguous);
-};
 // A null buffer asks DrvFATBlkClean to write the selected FAT copy.
 void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk);
 
@@ -906,10 +885,25 @@ struct CFileLookup
   void Alloc(size_t bytes);
   void FreeBuf();
   static void Release(void *owner);
-  size_t RedSeaDirectory(int64_t dir);
+  size_t RedSeaDirectory(int64_t dir,bool dot=true);
   bool RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
   bool FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags,
                    CDirScan *scan=nullptr);
+  int64_t BeginWrite(const char *path,bool deleting);
+  bool Match(const char *name,const char *mask,uint64_t flags) const;
+  void PrintDelete(const char *name) const;
+
+  template<class Body>
+  uintptr_t Change(const char *path,bool deleting,Body body)
+  {
+    return FileGuardCall(io.frame,this,Release,[&]() -> uintptr_t {
+      const auto dir=BeginWrite(path,deleting);
+      const auto result=dir?body(dir):0;
+      if (deleting) FreeBuf();
+      Release(this);
+      return result;
+    });
+  }
 };
 
 // The raw searches build their lists in reverse disk order. The
@@ -932,7 +926,7 @@ struct CDirScan
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr,
-                      CDirWrite *write=nullptr);
+                      CFileLookup *write=nullptr,int64_t dir=0);
 enum class CISONameMode:uint8_t {None,Joliet,Primary};
 CISONameMode ISO1NameMode(const CDrv &dv);
 void ISO1SetNameMode(CDrv &dv,CISONameMode mode);
@@ -1066,7 +1060,7 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
 int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,
             uint64_t *error,const CDiagnosticCaller &caller);
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                        bool del_dir,bool print_msg,uint64_t *error,CDirWrite *write=nullptr);
+                        bool del_dir,bool print_msg,uint64_t *error);
 int64_t FilesDelGuest(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                      bool del_dir,bool print_msg,CExeFrame frame);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
@@ -1122,7 +1116,7 @@ inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt)
 }
 int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
                       uint64_t flags, bool del_dir, bool print_msg,uint64_t *error=nullptr,
-                      CDirWrite *write=nullptr);
+                      CFileLookup *write=nullptr,int64_t dir=0);
 void ResidentDriveClear(char letter);
 void DrvResidentClear(CDrv &dv);
 

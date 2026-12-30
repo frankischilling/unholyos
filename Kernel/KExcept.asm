@@ -102,7 +102,7 @@ ThrowHC:
 
 ; A declined catch returns on the throw stack. Free the old handler
 ; from the original HolyC frame before trying the next one.
-GLOBAL ThrowFree
+GLOBAL ThrowFree:function (ThrowFree.end-ThrowFree)
 ThrowFree:
 	PUSH	RBP
 	MOV	RBP,RDI
@@ -112,6 +112,7 @@ ThrowFree:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 RaiseHolyC:
 	PUSH	RBP

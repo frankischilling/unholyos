@@ -22,6 +22,11 @@ static std::string NativeBodyName(const std::string &symbol)
       constexpr std::string_view local="(anonymous namespace)::";
       if (name.starts_with(local))
         name.erase(0,local.size());
+      // Clang spells a lambda in an extern "C" function as
+      // Name::$_0::operator() or Name::$_0::__invoke. Keep the owner
+      // and the lambda's line table, as for a local in a C++ function.
+      if (const auto lambda=name.find("::$_");lambda!=name.npos)
+        name.resize(lambda);
       // A template can include a complete function signature in one of
       // its arguments. Keep the qualified name of the outer function.
       name.resize(std::min(name.size(),name.find_first_of("<(")));

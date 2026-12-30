@@ -892,25 +892,20 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
     if (exports[i].empty() && bodies[i].empty())
       continue;
     auto lines=SourceMapLines(input,elf.sections[i].name,addr2line,exports[i],bodies[i]);
-    for (const auto &entry:bodies[i]) {
+    auto wrapper=[&](const CSourceMapExport &entry) -> const CSourceMapLine * {
       const auto site=sites.find({i,entry.start});
-      map.AddBody(entry,lines,site!=sites.end() && !site->second->label?
-                              &site->second->location:nullptr);
-    }
-    for (const auto &entry : exports[i]) {
-      const auto site=sites.find({i,entry.start});
-      const CSourceMapLine *wrapper=nullptr;
-      if (site!=sites.end()) {
-        if (!site->second->label)
-          wrapper=&site->second->location;
-        else {
-          // NASM attributes a leading HC_FRAME_ENTER to the shared include.
-          // Keep the instruction rows that follow it in a hand-written adapter.
-          for (auto row=lines.lower_bound(entry.start);row!=lines.end() &&
-               row->first<entry.limit && row->second.file=="Kernel/KernelA.inc";++row)
-            row->second=site->second->location;
-        }
-      }
+      if (site==sites.end()) return nullptr;
+      if (!site->second->label) return &site->second->location;
+      // NASM attributes a leading HC_FRAME_ENTER to the shared include.
+      // A private entry needs its own label just as a public one does.
+      for (auto row=lines.lower_bound(entry.start);row!=lines.end() &&
+           row->first<entry.limit && row->second.file=="Kernel/KernelA.inc";++row)
+        row->second=site->second->location;
+      return nullptr;
+    };
+    for (const auto &entry:bodies[i])
+      map.AddBody(entry,lines,wrapper(entry));
+    for (const auto &entry:exports[i]) {
       // A label and its first instruction can have different source lines.
       // Match the name too, since the end of one routine can start another.
       const CSourceMapLine *definition=nullptr;
@@ -918,7 +913,7 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
         definition=&source->second;
       else if (const auto label=labels.find({i,entry.start,entry.name});label!=labels.end())
         definition=label->second;
-      map.Add(entry,lines,wrapper,definition);
+      map.Add(entry,lines,wrapper(entry),definition);
     }
   }
   return map.Save();
