@@ -1364,7 +1364,11 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:CFileLookup","Kernel/KernelB.UHPP");
   verify_source("MN:CDirScan","Kernel/KernelB.UHPP");
   verify_source("MN:CFileSearch","Kernel/BlkDev/DskFind.UCPP");
-  verify_source("MN:CCdPath","Kernel/BlkDev/DskDirB.UCPP");
+  verify_source("MN:CdGuestCpp","Kernel/BlkDev/DskDirB.UCPP");
+  verify_source("MN:IsDirGuestCpp","Kernel/BlkDev/DskDirB.UCPP");
+  verify_source("MN:DirContextNewGuestCpp","Kernel/BlkDev/DskDirContext.UCPP");
+  verify_source("MN:DirContextDelGuestCpp","Kernel/BlkDev/DskDirContext.UCPP");
+  verify_source("MN:DrvGuestCpp","Kernel/BlkDev/DskDrv.UCPP");
   verify_source("MN:FAT32FreeClus","Kernel/BlkDev/FileSysFAT.HC.Z");
   for (const char *name:{"CFAT32Chain","CFAT32StreamLinks","FAT32ChainLength",
                          "FAT32StreamNext","FAT32ValidClus","CFAT32CheckedChain",

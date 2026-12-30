@@ -5642,7 +5642,7 @@ both exist on RedSea and FAT32.
 `DirFile` copies the first candidate for its default result. The original
 leaves unsuccessful candidates allocated, even when a parent matches.
 The public call preserves that heap usage. The editor's private
-`DirFileChecked` helper frees those candidates. `PathFrames.HC` checks the buffer sizes,
+`DirFileChecked` helper frees those candidates. `PathFrames.HC` checks buffer sizes,
 callers and release order for path, extension and string operations,
 including the second copy that `MStrPrint` makes in `Kernel/StrPrint.HC`.
 
@@ -5657,7 +5657,18 @@ RAM, and mounted read-only FAT32 paths and restore the caller's working
 directory. The Directory link in `Dir` opens the File Manager picker
 through `PopUpCd`, following `Adam/DolDoc/DocPopUp.HC`. The native
 implementation lives with the picker functions in
-`Adam/DolDoc/DocPopUpGet.UCPP`. Full drive error reporting remains pending.
+`Adam/DolDoc/DocPopUpGet.UCPP`.
+
+The public directory commands call the HolyC allocator and string routines
+through their own frames. `Cd` and `Drv` free the previous path before
+installing its replacement. When the argument to `Cd` points into
+`Fs->cur_dir`, the native routine copies it first so it can still read
+the path after freeing that allocation. `DirContextNew` sizes its work
+buffers from the untrimmed input. Only the first pattern in a list
+selects a directory. `PathFrames.HC` checks 200 allocations and frees
+across ten calls, including both changes to the root directory during
+`IsDir("/")`. The private checked routines return errors to native
+callers that still hold files or locks.
 
 `FileNameForm` and `PopUpFileName` in `Adam/DolDoc/DocPopUpGet.UCPP`
 follow `Adam/DolDoc/DocPopUp.HC`. They use the `CEdFileName` form and

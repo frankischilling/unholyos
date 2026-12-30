@@ -430,7 +430,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Lookup calls ","FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE"},
       {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
       {"Directory cleanup ","7F 7F DONE"},
-      {"Path frames ","1FFF DONE"},
+      {"Path frames ","7FFFFF DONE"},
       {"Path lookup ","7FFF 7FFF 7FFF FFF FFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},

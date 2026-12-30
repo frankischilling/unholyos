@@ -1016,9 +1016,6 @@ void FileNameError(const char *name,const CDiagnosticCaller &caller=CDiagnosticC
 void FileNotFoundError(const char *name);
 void FileNotFoundError(const char *name,const CDiagnosticCaller &caller);
 void FileNotFoundError(const char *name,const uintptr_t *frame);
-CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
-                                   uint8_t no_mask,const CDiagnosticCaller &context,
-                                   const CExeFrame *frame=nullptr);
 uint64_t CdOrThrow(const char *name,uint8_t make_dirs,const CDiagnosticCaller &caller);
 void DirContextRemap();
 void DirContextDelChecked(CDirContext *dirc,uint8_t restore,const CDiagnosticCaller *caller=nullptr);
@@ -1071,8 +1068,7 @@ bool DrvChecked(uint8_t drv_let,const CDiagnosticCaller *caller);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr,
                    const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t IsDirGuestCpp(const char *name,CExeFrame frame);
-uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error=nullptr,
-                      const CExeFrame *frame=nullptr);
+uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error=nullptr);
 uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
                       const CDiagnosticCaller *caller=nullptr);
 CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
