@@ -196,16 +196,20 @@ static void DeviceFile(const std::array<uint64_t,11> &def,const std::string &lin
             seen.insert("PCI_DEV_FILE").second,"Invalid PCI device file definition");
 }
 
-static bool DeviceSource(CMonitor &vm,const auto &entry,uint64_t link,uint64_t index)
+static bool DeviceSource(CMonitor &vm,const CBootSymbols &symbols,unsigned flags,
+                         const auto &entry,uint64_t link,uint64_t index)
 {
-  return link && ReadGuestName(vm,link)=="FL:::/"+std::string(entry.file)+","+std::to_string(entry.line) &&
+  const auto path="FL:::/"+std::string(entry.file)+","+std::to_string(entry.line);
+  return link && ReadGuestName(vm,link)==symbols.HeaderLink(entry.name,flags,path) &&
          index && ReadGuestName(vm,index)==entry.index;
 }
 
-static bool Source(CMonitor &vm,unsigned line,CIndex section,uint64_t link,uint64_t index)
+static bool Source(CMonitor &vm,const CBootSymbols &symbols,unsigned flags,
+                   const auto &entry,uint64_t link,uint64_t index)
 {
-  return link && ReadGuestName(vm,link)=="FL:::/Kernel/KernelB.HH,"+std::to_string(line) &&
-         index && ReadGuestName(vm,index)==indexes[section];
+  const auto path="FL:::/Kernel/KernelB.HH,"+std::to_string(entry.line);
+  return link && ReadGuestName(vm,link)==symbols.HeaderLink(entry.name,flags,path) &&
+         index && ReadGuestName(vm,index)==indexes[entry.index];
 }
 
 static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
@@ -218,7 +222,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     const unsigned flags=(entry.argc ? FF_RET1 : 0)|(far ? FF__EXTERN : 0);
     Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) && !fun[5] &&
               !fun[6] &&
-              DeviceSource(vm,entry,fun[3],fun[4]) && (fun[10]>>48)==flags &&
+              DeviceSource(vm,symbols,flags,entry,fun[3],fun[4]) && (fun[10]>>48)==flags &&
               uint32_t(fun[17])==entry.argc && fun[19]==symbols.exports.at(name) &&
               seen.insert(name).second,("Invalid device function "+name).c_str());
     return true;
@@ -230,7 +234,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
                          (entry.variadic ? FF_DOT_DOT_DOT : entry.argc ? FF_RET1 : 0);
     const uint64_t address=entry.opcode ? entry.opcode : symbols.exports.at(entry.label);
     Check(uint32_t(fun[2])==(HTT_FUN|HTF_PUBLIC) && !fun[5] && !fun[6] &&
-              Source(vm,entry.line,entry.index,fun[3],fun[4]) && (fun[10]>>48)==flags &&
+              Source(vm,symbols,flags,entry,fun[3],fun[4]) && (fun[10]>>48)==flags &&
               uint32_t(fun[17])==entry.argc && fun[19]==address && seen.insert(name).second,
           ("Invalid processor declaration "+name).c_str());
     return true;
@@ -244,7 +248,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
   for (const auto &entry:registers) {
     if (name!=entry.name)
       continue;
-    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && DeviceSource(vm,entry,var[3],var[4]) &&
+    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && DeviceSource(vm,symbols,0,entry,var[3],var[4]) &&
               !var[5] && !var[6] && var[8]==4 && var[9]==GVF_ALIAS &&
               var[15]==symbols.exports.at(name) && seen.insert(name).second,
           ("Invalid PCI register alias "+name).c_str());
@@ -254,7 +258,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     if (name!=entry.name)
       continue;
     Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
-              Source(vm,entry.line,entry.index,var[3],var[4]) && !var[5] && !var[6] &&
+              Source(vm,symbols,0,entry,var[3],var[4]) && !var[5] && !var[6] &&
               var[9]==(GVF_ALIAS|(entry.count ? GVF_ARRAY : 0)|(name=="ext" ? GVF_FUN : 0)) &&
               bool(var[11])==(name=="ext") &&
               (!entry.count || (var[12] && ReadPhysical<3>(vm,var[12])[1]==entry.count)) &&

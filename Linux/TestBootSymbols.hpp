@@ -9,6 +9,15 @@ struct CBootSymbols
   std::map<std::string,uint64_t> published,source_links;
   std::set<std::string> kernel_names;
   std::map<std::string, std::vector<uint64_t>> imports,resolved;
+  const CBootMaps *maps=nullptr;
+  char drive=0;
+
+  std::string HeaderLink(const std::string &name,uint64_t flags,std::string path) const
+  {
+    if (maps && (flags&(FF__EXTERN|FF_INTERNAL)) && maps->tags.contains(name))
+      path[3]=drive;
+    return path;
+  }
 };
 
 static std::string ReadGuestName(CMonitor &vm, uint64_t address, size_t limit = 256)

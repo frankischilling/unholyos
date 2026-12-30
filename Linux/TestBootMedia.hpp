@@ -166,6 +166,7 @@ using CBootHelpFiles=std::set<std::array<std::string,3>>;
 struct CBootMaps
 {
   bool present[2]{};
+  std::set<std::string,std::less<>> tags;
   std::map<std::string,std::string,std::less<>> labels;
 };
 
@@ -1387,6 +1388,13 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
     const auto last=text.rfind(",BI=");
     const auto end=text.find('\n',last);
     Check(end!=text.npos,"Missing debugger links");
+    for (auto rows=text;!rows.empty();) {
+      const auto close=rows.find('"',5),nl=rows.find('\n');
+      Check(rows.starts_with("$LK,\"") && nl!=rows.npos && close>5 && close<nl,
+            "Missing source map tag");
+      native_maps.tags.emplace(rows.substr(5,close-5));
+      rows.remove_prefix(nl+1);
+    }
     MapLabels(text.substr(end+1),[&](std::string_view tag,std::string_view location) {
       Check(native_maps.labels.emplace(tag,location).second,"Duplicate boot data link");
     });

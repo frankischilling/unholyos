@@ -111,43 +111,41 @@ extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv, const char *dirname)
 }
 
 extern "C" void DrvChkHC(),PrintErrHC(),RedSeaFileFindHC(),FAT32FileFindHC(),ISO1FileFindHC();
+extern "C" void StrNewHC(),StrFirstRemHC(),_FREE();
 
 static uint64_t Name2DirClusGuest(CDrv *dv,const char *dirname,bool want_parent,CExeFrame frame)
 {
+  auto *buf=reinterpret_cast<char *>(frame.Invoke(dirname,StrNewHC,0));
+  auto *part=reinterpret_cast<char *>(frame.Invoke(dirname,StrNewHC,0));
   frame.Invoke(dv,DrvChkHC,1);
-  CFileLookup lookup{{dv,frame}};
-  auto clus=FileGuardCall(&lookup,CFileLookup::Release,[&]() -> uint64_t {
-    lookup.io.Lock();
+  CDrvInit io{dv,frame};
+  auto clus=FileGuardCall(frame,&io,CDrvInit::Release,[&]() {
+    io.Lock();
     uint64_t dir=dv->root_clus,parent=dir;
-    for (auto *p=dirname;p && *p;) {
+    while (*buf) {
       parent=dir;
-      auto *start=p;
-      while (*p && *p!='/') p++;
-      const auto len=size_t(p-start);
-      if (*p) p++;
-      if (!len) continue;
+      frame.Invoke(buf,StrFirstRemHC,"/",part);
+      if (!*part) continue;
       void (*find)();
       switch (dv->fs_type) {
         case FSt_REDSEA: find=RedSeaFileFindHC; break;
         case FSt_FAT32: find=FAT32FileFindHC; break;
         case FSt_ISO9660: find=ISO1FileFindHC; break;
-        default: lookup.io.Fail();
+        default: io.Fail();
       }
-      char part[CDIR_FILENAME_LEN];
-      if (len>=sizeof(part) && !lookup.buf) lookup.Alloc(StrLen(start)+1);
-      auto *name=lookup.buf?reinterpret_cast<char *>(lookup.buf):part;
-      MemCpy(name,start,len);
-      name[len]=0;
       CDirEntry de;
-      if (!frame.Invoke(dv,find,dir,name,&de,FUF_JUST_DIRS)) {
+      if (!frame.Invoke(dv,find,dir,part,&de,FUF_JUST_DIRS)) {
         frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,dirname);
-        return 0;
+        dir=parent=0;
+        break;
       }
       dir=de.clus;
     }
+    CDrvInit::Release(&io);
     return want_parent?parent:dir;
   });
-  CFileLookup::Release(&lookup);
+  frame.Invoke(buf,_FREE);
+  frame.Invoke(part,_FREE);
   return clus;
 }
 

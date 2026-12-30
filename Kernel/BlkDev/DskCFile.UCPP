@@ -767,7 +767,7 @@ extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t c
     const char *filename,*flags;
     int64_t cnt;
   } call{{frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))},filename,flags,cnt};
-  const auto result=FileGuard(static_cast<CFileCall *>(&call),FRelease,&call,[](void *p) {
+  const auto result=FileCleanup(static_cast<CFileCall *>(&call),FRelease,&call,[](void *p) {
     auto &c=*static_cast<COpen *>(p);
     return uintptr_t(FOpen2(c.filename,c.flags,c.cnt,false,c.error,true,c.caller,&c));
   });
@@ -920,7 +920,7 @@ extern "C" void FCloseGuestCpp(CFile *f,CExeFrame frame)
   uint64_t error;
   if (f->flags&FF_NEEDS_WRITE) {
     struct CClose : CFileCall { CFile *file; } call{{frame,caller},f};
-    error=FileGuard(static_cast<CFileCall *>(&call),FRelease,&call,[](void *p) {
+    error=FileCleanup(static_cast<CFileCall *>(&call),FRelease,&call,[](void *p) {
       auto &c=*static_cast<CClose *>(p);
       return FClose2(c.file,c.frame,c.caller,false,&c);
     });

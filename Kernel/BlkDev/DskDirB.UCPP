@@ -464,7 +464,7 @@ static bool FsRawMkDirChecked(CDrv *dv,const char *dir,const char *name,int64_t 
 }
 
 extern "C" void FileWriteHC(),BlkWriteHC(),ClusWriteHC(),FAT32DirFillHC();
-extern "C" void FAT32MkDirHC(),RedSeaMkDirHC();
+extern "C" void FAT32MkDirHC(),RedSeaMkDirHC(),CAllocHC();
 
 bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
                  int64_t fs_type,CExeFrame frame)
@@ -481,23 +481,21 @@ bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
   const uint64_t requested=(uint64_t(entry_cnt)+(fat?2:3))*width;
   const uint64_t bytes=(requested+unit-1)/unit*unit;
   if (!bytes || bytes/BLK_SIZE>uint64_t(dv->size)) return false;
+  auto *buf=reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(bytes),CAllocHC,0));
   struct CMake {
     uint8_t *buf;
-    bool unlock_break;
-    static void Release(void *owner)
-    {
-      auto &call=*static_cast<CMake *>(owner);
-      Free(call.buf);
-      if (call.unlock_break) BreakUnlockCpp(nullptr);
-    }
-  } call{CAlloc(bytes,CurrentTask()->data_heap),false};
-  if (!call.buf) frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
-  call.unlock_break=BreakLockCpp(nullptr);
-  const auto res=FileGuardCall(&call,CMake::Release,[&]() {
-    const auto c=frame.Invoke(name,FileWriteHC,call.buf,bytes,0,RS_ATTR_DIR);
-    if (!c || c==uint64_t(INVALID_CLUS) || (fat && c>=0x0FFFFFF8)) return false;
-    if (fat) {
-      auto *slots=reinterpret_cast<CFAT32DirEntry *>(call.buf);
+    bool unlock_break=false;
+  } make{buf};
+  return FileGuardCall(frame,&make,[](void *p) {
+    auto &tmp=*static_cast<CMake *>(p);
+    Free(tmp.buf);
+    if (tmp.unlock_break) BreakUnlockCpp(nullptr);
+  },[&]() {
+    make.unlock_break=BreakLockCpp(nullptr);
+    const auto c=frame.Invoke(name,FileWriteHC,buf,bytes,0,RS_ATTR_DIR);
+    const bool valid=c && c!=uint64_t(INVALID_CLUS) && (!fat || c<0x0FFFFFF8);
+    if (valid && fat) {
+      auto *slots=reinterpret_cast<CFAT32DirEntry *>(buf);
       CDirEntry de{};
       de.attr=RS_ATTR_DIR;
       de.name[0]='.';
@@ -508,9 +506,9 @@ bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
       de.clus=parent;
       de.datetime=DateFromBits(Now());
       frame.Invoke(slots+1,FAT32DirFillHC,&de,0,dv->fat32_local_time_offset);
-      frame.Invoke(dv,ClusWriteHC,call.buf,c,1);
-    } else {
-      auto *de=reinterpret_cast<CRedSeaDirEntry *>(call.buf);
+      frame.Invoke(dv,ClusWriteHC,buf,c,1);
+    } else if (valid) {
+      auto *de=reinterpret_cast<CRedSeaDirEntry *>(buf);
       de[0].attr=de[1].attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
       StrCpyCpp(de[0].name,name);
       de[0].clus=c;
@@ -519,12 +517,13 @@ bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
       StrCpyCpp(de[1].name,"..");
       de[1].clus=parent;
       de[1].datetime=Now();
-      frame.Invoke(dv,BlkWriteHC,call.buf,c,1);
+      frame.Invoke(dv,BlkWriteHC,buf,c,1);
     }
-    return true;
+    make.buf=nullptr;
+    frame.Invoke(buf,_FREE);
+    if (make.unlock_break) BreakUnlockCpp(nullptr);
+    return valid;
   });
-  CMake::Release(&call);
-  return res;
 }
 
 uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error,
@@ -574,14 +573,14 @@ extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt,CExeFra
     return false;
   auto *dirc=reinterpret_cast<CDirContext *>(frame.Invoke(filename,DirContextNewHC,0,0,0));
   if (!dirc) return false;
-  struct CMakePath {
+  struct CPath {
     CDirContext *dirc;
     char *name=nullptr;
-  } call{dirc};
-  return FileGuardCall(&call,[](void *p) {
-    auto &path=*static_cast<CMakePath *>(p);
-    Free(path.name);
-    DirContextDelChecked(path.dirc,false);
+  } path{dirc};
+  return FileCleanupCall(&path,[](void *p) {
+    auto &tmp=*static_cast<CPath *>(p);
+    Free(tmp.name);
+    DirContextDelChecked(tmp.dirc,false);
   },[&]() {
     bool res=false;
     if (*dirc->mask) {
@@ -589,18 +588,19 @@ extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt,CExeFra
         frame.Invoke("Invalid FileName: \"%s\".\n",PrintErrHC,1,dirc->mask);
       else {
         frame.Invoke("Make Directory:%s\n",PrintHC,1,filename);
-        call.name=PathTrim(dirc->mask,CurrentTask()->data_heap);
+        constexpr auto trim=SUF_REM_LEADING|SUF_REM_TRAILING|SUF_REM_CTRL_CHARS;
+        path.name=reinterpret_cast<char *>(frame.Invoke(dirc->mask,MStrUtilHC,trim,0));
         auto *dv=dirc->dv;
         if (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)
           res=frame.Invoke(dv,dv->fs_type==FSt_REDSEA?RedSeaMkDirHC:FAT32MkDirHC,
-                           CurrentTask()->cur_dir,call.name,entry_cnt);
+                           CurrentTask()->cur_dir,path.name,entry_cnt);
         else
           frame.Invoke("File System Not Supported\n",PrintErrHC,0);
-        Free(call.name);
-        call.name=nullptr;
+        frame.Invoke(path.name,_FREE);
+        path.name=nullptr;
       }
     }
-    frame.Invoke(dirc,DirContextDelHC,1);
+    frame.Invoke(dirc,DirContextDelHC,true);
     return res;
   });
 }
