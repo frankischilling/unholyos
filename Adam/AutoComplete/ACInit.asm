@@ -2,17 +2,17 @@
 
 %ifdef AC_KERNEL
 GLOBAL ACDWordsLoadHC,ACProgressTaskHC,ACInitHC,AutoCompleteSizeHC
-EXTERN ACDWordsLoadCpp,ACProgressTaskCpp,ACInitCpp,AutoCompleteSizeCpp
+EXTERN ACDWordsLoadCpp,ACProgressTaskCpp,ACInitGuestCpp,AutoCompleteSizeCpp
 GLOBAL ACScanFilesHC
 EXTERN ACScanFilesCpp
 
 SECTION .text
 BITS 64
 HC_KERNEL_FRAMES EXTERN
-HOLYC_CPP ACDWordsLoadHC,ACDWordsLoadCpp,0
+HOLYC_COMMAND ACDWordsLoadHC,ACDWordsLoadCpp,0,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP ACScanFilesHC,ACScanFilesCpp,1
 HOLYC_CPP ACProgressTaskHC,ACProgressTaskCpp,1
-HOLYC_CPP ACInitHC,ACInitCpp,1
+HOLYC_COMMAND ACInitHC,ACInitGuestCpp,1,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP AutoCompleteSizeHC,AutoCompleteSizeCpp,0
 %else
 GLOBAL ACHashAddHC,ACSingleFileAddHC,ACMainFileLstTraverseHC

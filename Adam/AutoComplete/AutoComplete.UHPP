@@ -32,8 +32,10 @@ extern "C" void ACPutChoicesCpp(CDoc &doc,CDocEntryBase *entry,CTask *task,uint8
 extern "C" void ACTaskNormalCpp(int64_t sc,int64_t last_sc,CTask *focus_task,CTask *original_focus_task);
 extern "C" void ACTaskCtrlCpp(int64_t sc,int64_t last_sc,CTask *focus_task,CTask *original_focus_task);
 extern "C" void ACTaskAltCpp(int64_t sc,int64_t last_sc,CTask *,CTask *original_focus_task);
+extern "C" void ACInitHC(),ACDWordsLoadHC();
 extern "C" void ACInitCpp(const char *mask);
-extern "C" void ACDWordsLoadCpp();
+extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame);
+extern "C" void ACDWordsLoadCpp(CExeFrame frame);
 extern "C" uint8_t *ACDWordPtAtCpp(const char *word);
 extern "C" char *ACDDefGetCpp(const char *word, int64_t def_num);
 extern "C" uint8_t *ACDDefsGetCpp(const char *word);

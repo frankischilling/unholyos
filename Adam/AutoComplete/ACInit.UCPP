@@ -5,6 +5,7 @@
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void ACScanFilesHC(), ACProgressTaskHC(), MoveHC();
 extern "C" void ACAllocHC(),AStrNewHC(),FilesFindHC(),FileReadHC(),PrintHC(),_FREE(),DirTreeDelHC();
+extern "C" void AMAllocHC(),MStrUtilHC(),FileFindHC(),HashTableDelHC(),HashTableNewHC();
 
 static bool ACHeapLog()
 {
@@ -19,30 +20,27 @@ void ACDInit()
                FileFindCpp(ACD_DEF_FILENAME_Z,nullptr,0);
 }
 
-extern "C" void ACDWordsLoadCpp()
+extern "C" void ACDWordsLoadCpp(CExeFrame frame)
 {
   acd.num_words=0;
   auto *table=ac.hash_table;
   if (!table)
     return;
   size_t size;
-  auto *data=FileReadGuestCpp(ACD_WORD_FILENAME,&size,nullptr);
+  auto *data=reinterpret_cast<uint8_t *>(frame.Invoke(ACD_WORD_FILENAME,FileReadHC,&size,0));
   if (!data)
     return;
   auto *heap=adam_task->data_heap;
-  Free(acd.word_lst);
-  auto *words=acd.word_lst=MAlloc(size,heap);
-  if (!words) {
-    acd.word_lst_size=0;
-    Free(data);
-    return;
-  }
+  frame.Invoke(acd.word_lst,_FREE);
+  auto *words=acd.word_lst=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(size),AMAllocHC));
   MemCpy(words,data,size);
-  Free(data);
   acd.word_lst_size=size;
 
   // A direct reload appends hash entries. Only ACInit replaces the table.
-  auto *in=words,*end=words+size;
+  const bool log=ACHeapLog();
+  // Keep the FileRead buffer live until the last dictionary entry is linked.
+  auto *in=data,*end=data+size;
   while (in<end) {
     if (*in==ACD_WORD_CHAR)
       in++;
@@ -54,13 +52,23 @@ extern "C" void ACDWordsLoadCpp()
     auto len=in-name;
     in++;
     if (len) {
-      auto *entry=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric)+len+1,heap));
-      if (!entry)
-        return;
-      auto *upper=reinterpret_cast<char *>(entry+1);
-      for (int64_t i=0;i<len;i++)
-        upper[i]=ACDUpper(name[i]);
-      entry->hash.str=upper;
+      const auto bytes=sizeof(CHashGeneric)+len+1;
+      CHashGeneric *entry;
+      if (log) {
+        auto *st2=reinterpret_cast<char *>(frame.Invoke(name,MStrUtilHC,SUF_TO_UPPER,0));
+        entry=reinterpret_cast<CHashGeneric *>(
+            frame.Invoke(reinterpret_cast<void *>(bytes),ACAllocHC));
+        MemCpy(entry+1,st2,len+1);
+        frame.Invoke(st2,_FREE);
+      } else {
+        entry=reinterpret_cast<CHashGeneric *>(CAlloc(bytes,heap));
+        if (!entry)
+          break;
+        auto *dst=reinterpret_cast<char *>(entry+1);
+        for (int64_t i=0;i<len;i++)
+          dst[i]=ACDUpper(name[i]);
+      }
+      entry->hash.str=reinterpret_cast<char *>(entry+1);
       entry->hash.use_cnt=1;
       entry->hash.type=HTT_DICT_WORD;
       entry->user_data0=in[0]|(uint16_t(in[1])<<8);
@@ -69,6 +77,7 @@ extern "C" void ACDWordsLoadCpp()
     }
     in+=2;
   }
+  frame.Invoke(data,_FREE);
 }
 
 // The public table has the 2,048 buckets and head insertion order of
@@ -325,7 +334,13 @@ static int64_t ACDDefBlocks()
   return arc.expanded_size / BLK_SIZE + (arc.expanded_size % BLK_SIZE != 0);
 }
 
+// HomeSys imports this native entry. HolyC callers enter ACInitHC directly.
 extern "C" void ACInitCpp(const char *mask)
+{
+  CallHolyC1(reinterpret_cast<uintptr_t>(ACInitHC),reinterpret_cast<uintptr_t>(mask));
+}
+
+extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
 {
   // ACInit.HC resolves the device before changing the active dictionary.
   auto *bd=Let2BlkDevCpp(0,true);
@@ -334,8 +349,8 @@ extern "C" void ACInitCpp(const char *mask)
   while (__atomic_fetch_or(&ac.flags, ACF_INIT_IN_PROGRESS, __ATOMIC_ACQUIRE) &
          ACF_INIT_IN_PROGRESS)
     _YIELD();
-  if (DrvIsWritableCpp(0,false) && FileFindCpp(ACD_DEF_FILENAME_Z, nullptr, FUF_JUST_FILES) &&
-      !FileFindCpp(ACD_DEF_FILENAME, nullptr, FUF_JUST_FILES)) {
+  if (DrvIsWritableCpp(0,false) && frame.Invoke(ACD_DEF_FILENAME_Z,FileFindHC,0,0) &&
+      !frame.Invoke(ACD_DEF_FILENAME,FileFindHC,0,0)) {
     CTask *task = nullptr;
     int64_t task_num = 0;
     if (bd->type != BDT_RAM) {
@@ -364,10 +379,14 @@ extern "C" void ACInitCpp(const char *mask)
     if (!returned)
       RethrowHolyC();
   }
-  HashTableDelCpp(ac.hash_table);
-  ac.hash_table = HashTableNew(2048, adam_task->data_heap);
+  if (ACHeapLog())
+    frame.Invoke(ac.hash_table,HashTableDelHC);
+  else
+    HashTableDelCpp(ac.hash_table);
+  ac.hash_table=reinterpret_cast<CHashTable *>(
+      frame.Invoke(reinterpret_cast<void *>(2048),HashTableNewHC,adam_task));
   ac.num_words = 0;
-  Free(ac.cur_word);
+  frame.Invoke(ac.cur_word,_FREE);
   ac.cur_word = nullptr;
   if (ac.hash_table) {
     if (mask) {
@@ -376,13 +395,13 @@ extern "C" void ACInitCpp(const char *mask)
       auto entry=HashFunAddr(HashFind("ACMainFileLstTraverse",adam_task->hash_table,
                                    HTT_FUN|HTT_EXPORT_SYS_SYM));
       if (entry)
-        ACMainFileLstTraverse(mask,{reinterpret_cast<void (*)()>(entry),&caller});
+        frame.Invoke(mask,reinterpret_cast<void (*)()>(entry));
       else
         ACMainFileLstTraverse(mask,caller);
     }
     // ACInit.HC reaches the flag changes only after ACDWordsLoad returns.
     // ACTask refreshes the old prefix and choices when it next sees a line.
-    ACDWordsLoadCpp();
+    frame.Invoke0(ACDWordsLoadHC);
   }
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
   if (ac.hash_table)

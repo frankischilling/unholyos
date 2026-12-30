@@ -202,8 +202,8 @@ extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
 extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc,void *mem_task,CExeFrame frame);
 
 extern "C" void ArcCompressBufCpp(CArcCtrl *c);
-extern "C" void ArcCtrlDelCpp(CArcCtrl *c);
-extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type);
+extern "C" void ArcCtrlDelCpp(CArcCtrl *c,CExeFrame frame);
+extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand,int64_t compression_type,CExeFrame frame);
 extern "C" void ArcExpandBufCpp(CArcCtrl *c);
 extern "C" bool ArcFinishCompressionCpp(CArcCtrl *c);
 

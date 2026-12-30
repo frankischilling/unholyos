@@ -1003,12 +1003,12 @@ HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_COMMAND CopySingleHC,CopySingleCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DelHC,DelGuestCpp,4
 HOLYC_CPP CompressBufHC,CompressBufFromHolyC,3
-HOLYC_COMMAND ExpandBufHC,ExpandBufCpp,2
+HOLYC_COMMAND ExpandBufHC,ExpandBufCpp,2,0,HC_CALL_USER
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
 HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
-HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
-HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
+HOLYC_COMMAND ArcCtrlNewHC,ArcCtrlNewCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND ArcCtrlDelHC,ArcCtrlDelCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DirMkHC,DirMkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
 HOLYC_CPP MacInfoHC,MacInfoCpp,2

@@ -915,14 +915,27 @@ Linux/make_tosz
   [expected results](Boot.md#holyc-operands-and-number-scanning).
   These checks leave the separate indexed emitter outside their scope.
 
-[ACWordFrames.HC](../Linux/Fixtures/ACWordFrames.HC) traces three calls
+[ACWordFrames.HC](../Linux/Fixtures/ACWordFrames.HC) traces allocations
 from Terry A. Davis's `Adam/AutoComplete/ACInit.HC`. It checks who owns
 each new word and string, which functions allocated them and how often
 the scan saw each spelling. It also checks that `ACMainFileLstTraverse`
 releases the file buffer, exception record and directory entries, and
-that a bad archive raises `Compress` inside the scan. Both guests printed
-`AC word frames F DONE` on VMware. The probe does not compare every
-allocation inside file lookup or printing.
+that a bad archive raises `Compress` inside the scan.
+
+The reload test reads a 16-byte dictionary, first with `ACDWordsLoad`
+and then through `ACInit`. It checks the old table and current word,
+the new 2,048 buckets, the uppercase strings, the two entries in
+Adam's heap and the lifetime of the original file buffer. The two
+loads use the same Apple and Pear records. A direct load appends
+entries. Initialization replaces the table and scans a text file first.
+
+When a heap hook is active, `Kernel/Compress.UCPP` follows the
+`ExpandBuf` allocation order in `Kernel/Compress.HC`. Only the result
+goes to the requested task. `ArcCtrlNew` allocates the controller and
+a separate 4,096-byte stack on the caller's heap. `ArcCtrlDel` frees
+the stack first. The test covers stored data and both compressed types.
+Both guests printed `AC word frames 1FF DONE` on VMware. These checks
+do not cover every allocation in file search or diagnostic printing.
 
 [ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
 populated tables on a RAM drive. The two passes produce
