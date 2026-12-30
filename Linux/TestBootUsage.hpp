@@ -293,7 +293,7 @@ static void PrintBootUsage(const char *program)
             << " --assembler-callers[-reference] qemu image.iso [capture-dir]\n"
             << " --label-callers[-reference] qemu image.iso [capture-dir]\n"
             << " --stock-once qemu image.iso [capture-dir]\n"
-            << " --boot-sources[-reference] qemu image.iso disk.img capture-dir\n"
+            << " --boot-sources[-reference|-rom-yes|-rom-no|-null] qemu image.iso disk.img capture-dir\n"
             << " --distro-tour qemu image.iso capture-dir\n"
             << " --distro-hd-tour qemu hard-drive.img capture-dir\n"
             << " --tour-help[-reference] qemu image.iso [capture-dir]\n"

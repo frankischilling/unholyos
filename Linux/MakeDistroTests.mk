@@ -513,14 +513,16 @@ test: test-distro-tour
 $(BUILD)/rom-home.img: Linux/Fixtures/ROMHomeOnce.HC $(FAT_TOOL) $(HDD_KERNEL) $(HDD_LOADERS)
 	$(FAT_TOOL) $@ boot C $(HDD_LOADERS) $(HDD_KERNEL) --dir Home --file-at Home/Once.HC $<
 
-.PHONY: test-boot-sources test-boot-sources-reference
-test-boot-sources: $(ISO) $(BUILD)/rom-home.img $(BOOT_TEST)
-	$(BOOT_TEST) --boot-sources "$(QEMU)" $(ISO) $(BUILD)/rom-home.img $(BUILD)/boot-sources
+BOOT_SOURCE_TESTS := test-boot-sources-rom-yes test-boot-sources-rom-no test-boot-sources-null
+.PHONY: test-boot-sources test-boot-sources-reference $(BOOT_SOURCE_TESTS)
+test-boot-sources: $(BOOT_SOURCE_TESTS)
+$(BOOT_SOURCE_TESTS): test-%: $(ISO) $(BUILD)/rom-home.img $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/rom-home.img $(BUILD)/boot-sources
 
 test-boot-sources-reference: $(BUILD)/rom-home.img $(BOOT_TEST)
 	$(BOOT_TEST) --boot-sources-reference "$(QEMU)" "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/rom-home.img $(BUILD)/boot-sources-reference
 
-test: test-boot-sources
+test: $(BOOT_SOURCE_TESTS)
 
 .PHONY: test-neofetch test-neofetch-reference
 test-neofetch: $(ISO) $(BOOT_TEST)

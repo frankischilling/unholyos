@@ -303,12 +303,14 @@ shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
 weights cover all four Make slots. New targets default to 20 seconds.
 
-The December 29 update uses four GCC and Clang runs of the same source
-tree (52570656225, 52570656172, 52571745834 and 52571745696). It rounds
-the median to five seconds and updates estimates that moved by at least
-ten seconds. For example, the installer ran for 101 to 214 seconds.
-Its weight rose from 80 to 155. The two storage tests each get ten
-seconds after the addition of the path and heap checks.
+The December 30 estimates use eight GCC and Clang runs of the two
+preceding changes. The four runs for #1563 were 52725353047,
+52725353051, 52726053901 and 52726053750. Those for #1564 were
+52729268041, 52729268094, 52730076135 and 52730076258. The planner
+uses the median rounded to five seconds for estimates that changed by
+at least 20 seconds. The two halves of the manual check took about
+85 and 35 seconds. The installer gets 190 seconds, including the
+two cold boots that now run together.
 
 `test-doldoc-manuals-1` and `test-doldoc-manuals-2` take alternate names
 from the same sorted set of DVD links. Each test calls `EdLinkCvt`,
@@ -7810,6 +7812,13 @@ operations.
 `make test-boot-sources` checks the low word of `sys_boot_src` with a
 512 MiB PC, a DVD and a FAT32 disk in snapshot mode. Run the same cases
 on TempleOS with `make test-boot-sources-reference TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO`.
+
+The native cases have separate Make targets so each can run in a free
+slot. They share a read-only base disk and save screenshots under
+`rom-yes`, `rom-no` and `null`. The test waits for `CmdLinePmt` and
+counts key presses and releases in `kbd.cnt`. The reference test keeps
+its original typing intervals.
+
 The test changes one byte in a private copy of the loader. It leaves the
 kernel, block shift and `Once.HC` intact. This tests the register handoff
 from the last far jump. It does not test a physical ROM.

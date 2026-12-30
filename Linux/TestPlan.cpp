@@ -11,9 +11,9 @@
 
 static unsigned Weight(std::string_view target)
 {
-  // TestBoot seconds per Make target, rounded to five seconds. Keep the
-  // previous estimates unless the median changed by at least ten seconds
-  // across runs 52570656225, 52570656172, 52571745834 and 52571745696.
+  // Use the median of the eight runs listed in docs/Boot.md, rounded to
+  // five seconds. Update weights that changed by at least 20 seconds.
+  // The installer now overlaps both cold boots.
   // Count every boot in the recipe and estimate host-only work locally.
   // Bling and CPURep run alone, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
@@ -47,7 +47,7 @@ static unsigned Weight(std::string_view target)
       {"test-asm-label-products", 50},
       {"test-asm-label-sums", 35},
       {"test-assembler-demos", 20},
-      {"test-assignment-address", 40},
+      {"test-assignment-address", 20},
       {"test-ata-partitions", 5},
       {"test-ata-recovery", 10},
       {"test-ata-report", 5},
@@ -78,7 +78,9 @@ static unsigned Weight(std::string_view target)
       {"test-boot-music", 65},
       {"test-boot-ram-dvd", 30},
       {"test-boot-ram-hd", 30},
-      {"test-boot-sources", 55},
+      {"test-boot-sources-null", 20},
+      {"test-boot-sources-rom-no", 20},
+      {"test-boot-sources-rom-yes", 25},
       {"test-boot-startup-3072", 30},
       {"test-boot-startup-4608", 30},
       {"test-boot-startup-512", 135},
@@ -171,9 +173,9 @@ static unsigned Weight(std::string_view target)
       {"test-doldoc-files", 65},
       {"test-doldoc-guides", 30},
       {"test-doldoc-guides-hd", 30},
-      {"test-doldoc-index", 20},
-      {"test-doldoc-manuals-1", 65},
-      {"test-doldoc-manuals-2", 65},
+      {"test-doldoc-index", 45},
+      {"test-doldoc-manuals-1", 85},
+      {"test-doldoc-manuals-2", 35},
       {"test-doldoc-search", 35},
       {"test-doldoc-sources", 95},
       {"test-doldoc-sources-hd", 100},
@@ -205,7 +207,7 @@ static unsigned Weight(std::string_view target)
       {"test-file-templates", 15},
       {"test-fill-tri", 15},
       {"test-fixed-array-init", 10},
-      {"test-fixed-point-lecture", 95},
+      {"test-fixed-point-lecture", 65},
       {"test-flap-bat", 20},
       {"test-float-branches", 20},
       {"test-float-equality", 15},
@@ -292,13 +294,13 @@ static unsigned Weight(std::string_view target)
       {"test-mouse-state", 20},
       {"test-mp-radix", 20},
       {"test-multicore-demos-1", 15},
-      {"test-multicore-demos-4", 20},
+      {"test-multicore-demos-4", 40},
       {"test-multicore-load", 20},
       {"test-multiproc-1", 10},
       {"test-multiproc-2", 20},
       {"test-multiproc-4", 25},
       {"test-native-imports", 5},
-      {"test-native-install-wizard", 155},
+      {"test-native-install-wizard", 190},
       {"test-native-kernel-image", 190},
       {"test-native-link", 10},
       {"test-native-raw-compiler", 30},
@@ -330,7 +332,7 @@ static unsigned Weight(std::string_view target)
       {"test-pole-zeros-4", 25},
       {"test-popup-menus", 15},
       {"test-post-install", 15},
-      {"test-predator-prey-1", 55},
+      {"test-predator-prey-1", 30},
       {"test-predator-prey-4", 75},
       {"test-primes-1", 15},
       {"test-primes-4", 10},

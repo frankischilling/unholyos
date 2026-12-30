@@ -588,13 +588,24 @@ struct CCommandInput
     vm.Hmp("sendkey "+name+" 5");
     count+=name.starts_with("shift-") ? 4 : 2;
     uint64_t seen;
-    for (unsigned i=0;i<80;i++) {
-      std::this_thread::sleep_for(i ? 20ms : 6ms);
+    // The break code often arrives just after the first poll.
+    const auto until=Clock::now()+1600ms;
+    std::this_thread::sleep_for(6ms);
+    for (auto delay=2ms;;delay=std::min(20ms,delay*2)) {
       seen=ReadPhysical<1>(vm,counter)[0];
       if (seen==count) return;
+      if (Clock::now()>=until) break;
+      std::this_thread::sleep_for(delay);
     }
     throw std::runtime_error("After "+name+" expected "+std::to_string(count)+
                              " keyboard events, saw "+std::to_string(seen));
+  }
+
+  void Command(std::string_view text)
+  {
+    Wait(true);
+    GuestTextKeys(text,[&](const std::string &key) { Tap(key); });
+    Tap("ret");
   }
 };
 

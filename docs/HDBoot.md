@@ -211,11 +211,14 @@ make -j4 test-native-install-wizard
 
 The test runs the unmodified wizard against a fresh 514,080-sector
 image. It checks the master record and both partition loaders, removes
-the DVD and boots both menu choices. Each guest must run HolyC and
-return 42. The media checker compares every copied file, including both
-supplemental layouts. It constructs the expected kernel bytes from the
-DVD and the three drive choices in `VMInstallDrv`, independently of
-the guest image writer. The test saves the disk path in
+the DVD and boots both menu choices in parallel. Each QEMU process
+uses a separate snapshot of the finished disk. One selects C and the
+other selects D. Each guest must run HolyC and return 42 before the
+runner saves the disk path. The media checker compares every copied
+file, including both supplemental layouts. It constructs the expected
+kernel bytes from the DVD and the three drive choices in
+`VMInstallDrv`, independently of the guest image writer. Look for the
+disk path in
 `build/native-install-wizard/installed-disk.txt`.
 
 ## Original installation wizard
