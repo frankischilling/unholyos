@@ -24,6 +24,7 @@ DriveDelete
 DriveCommands
 DirectoryLookup
 LookupFrames
+WriteFrames
 PrivateImages
 ISOCommands
 ISOLayout

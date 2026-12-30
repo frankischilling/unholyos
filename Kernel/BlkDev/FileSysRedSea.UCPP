@@ -387,13 +387,16 @@ struct CRedSeaBitmap
 // Search for the first different bit, stopping at the partition boundary
 // even when the last bitmap word has unused bits.
 static uint64_t RedSeaRunEnd(const CDrv &dv,CRedSeaBitmap &map,uint64_t c,
-                             uint64_t end,bool used)
+                             uint64_t end,bool used,bool select=false)
 {
   constexpr uint64_t bits=BLK_SIZE*8;
   while (c<end) {
     uint64_t bit=c-dv.data_area,index=bit/bits;
     if (map.index!=index) {
-      if (!DrvFATRead(dv,index,map.sector,0,sizeof(map.sector)))
+      // Only the free list builder selects sectors. Validation must leave
+      // the current sector in place for the guest's next DrvFATBlkSet.
+      if (!(select ? DrvFATRead(dv,index,map.sector,0,sizeof(map.sector)) :
+                     DrvFATInspect(dv,index,reinterpret_cast<uint32_t *>(map.sector))))
         return INVALID_CLUS;
       map.index=index;
     }
@@ -438,7 +441,7 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
   QueInit(dv.next_free,dv.last_free);
   CRedSeaBitmap map;
   for (uint64_t first=dv.data_area;first<end;) {
-    auto last=RedSeaRunEnd(dv,map,first,end,false);
+    auto last=RedSeaRunEnd(dv,map,first,end,false,true);
     if (last==INVALID_CLUS) {
       DrvFreeListClear(dv);
       return false;
@@ -454,7 +457,7 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
       QueIns(*p,*dv.last_free);
     }
     if (last==end) break;
-    first=RedSeaRunEnd(dv,map,last,end,true);
+    first=RedSeaRunEnd(dv,map,last,end,true,true);
     if (first==INVALID_CLUS) {
       DrvFreeListClear(dv);
       return false;
@@ -632,6 +635,52 @@ static CFreeLst *RedSeaBestFree(CDrv &dv,uint64_t blocks,uint64_t align_mask)
   return best;
 }
 
+// Clusters chosen from the mounted drive's free list belong to the
+// writer until the final bitmap sector has reached the disk.
+static uint64_t RedSeaAllocRun(CDrv &dv,uint64_t blocks,uint64_t align_mask,CExeFrame frame={})
+{
+  auto *best=RedSeaBestFree(dv,blocks,align_mask);
+  if (!best || best->start<=dv.data_area) return INVALID_CLUS;
+  const uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
+  if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
+  // A direct RAM edit can bypass invalidation. Only the run marked by
+  // a failed allocation is still available in spite of its set bits.
+  CRedSeaBitmap map;
+  const auto stop=RedSeaRunEnd(dv,map,start,start+blocks,false);
+  auto *state=DrvFATState(dv);
+  if (stop!=start+blocks && (stop!=start || !state || state->retry_first!=start ||
+      (state->retry_end<start+blocks &&
+       RedSeaRunEnd(dv,map,state->retry_end,start+blocks,false)!=start+blocks))) {
+    DrvFreeListClear(dv);
+    return INVALID_CLUS;
+  }
+  if (frame.execute) {
+    constexpr uint64_t bits=BLK_SIZE*8;
+    for (auto c=start;c<start+blocks;) {
+      if (DrvFATBlkSelect(dv,c,3,frame)) return INVALID_CLUS;
+      do {
+        LBts(dv.cur_fat_blk,(c-dv.data_area)&(bits-1));
+        ++c;
+      } while (c<start+blocks && ((c-dv.data_area)&(bits-1)));
+      LBts(&dv.fat_blk_dirty,0);
+    }
+    if (DrvFATBlkFlush(dv,3,frame)) return INVALID_CLUS;
+    if (uint64_t(best->size)==blocks) {
+      QueRem(*best);
+      frame.Invoke(best,_FREE);
+    } else {
+      best->start+=blocks;
+      best->size-=blocks;
+    }
+  } else if (!RedSeaMark(dv,start,blocks,true))
+    return INVALID_CLUS;
+  if (stop!=start+blocks) {
+    state->retry_first+=blocks;
+    if (state->retry_first>=state->retry_end) state->retry_first=state->retry_end=0;
+  }
+  return start;
+}
+
 uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
 {
   auto &dv = const_cast<CDrv &>(drive);
@@ -639,30 +688,8 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
   if (!blocks || !RedSeaNativeWriteReady(dv) || blocks > uint64_t(dv.size))
     return INVALID_CLUS;
   const uint64_t align_mask=dvd_align?DVD_BLK_SIZE/BLK_SIZE-1:0;
-  if (dv.dv_signature==DRV_SIGNATURE_VAL) {
-    auto *best=RedSeaBestFree(dv,blocks,align_mask);
-    if (!best || best->start<=dv.data_area) return INVALID_CLUS;
-    uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
-    if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
-    // A direct RAM edit can bypass invalidation. Only the run marked by
-    // a failed allocation is still available in spite of its set bits.
-    CRedSeaBitmap map;
-    auto stop=RedSeaRunEnd(dv,map,start,start+blocks,false);
-    if (stop!=start+blocks) {
-      auto *state=DrvFATState(dv);
-      if (stop!=start || !state || state->retry_first!=start ||
-          (state->retry_end<start+blocks &&
-           RedSeaRunEnd(dv,map,state->retry_end,start+blocks,false)!=start+blocks)) {
-        DrvFreeListClear(dv);
-        return INVALID_CLUS;
-      }
-      if (!RedSeaMark(dv,start,blocks,true)) return INVALID_CLUS;
-      state->retry_first+=blocks;
-      if (state->retry_first>=state->retry_end) state->retry_first=state->retry_end=0;
-      return start;
-    }
-    return RedSeaMark(dv,start,blocks,true)?start:INVALID_CLUS;
-  }
+  if (dv.dv_signature==DRV_SIGNATURE_VAL)
+    return RedSeaAllocRun(dv,blocks,align_mask);
   uint64_t end = uint64_t(dv.drv_offset) + dv.size;
   uint64_t best = INVALID_CLUS, best_size = UINT64_MAX;
   CRedSeaBitmap map;
@@ -821,19 +848,26 @@ uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt)
   return 0x7665446B6C42; // BlkDev
 }
 
-uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first)
+uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first,CExeFrame frame)
 {
   if (cnt<=0 || dv.fs_type!=FSt_REDSEA) return 0x767244; // Drv
   if (FileWriteProtected(dv))
     return RedSeaProtectedAlloc(dv,cnt);
-  CDiskLock lock(dv);
-  CRedSeaDirEntry root;
-  const auto *state=DrvFATState(dv);
-  if (cnt>dv.size || !RedSeaCleanBitmap(dv) || !RedSeaNativeWriteReady(dv) ||
-      (!(state && state->moving_root) &&
-       !RedSeaAllocatedDir(dv,{uint64_t(dv.root_clus),0},root)))
-    return 0x767244;
-  first=RedSeaAllocClus(dv,cnt);
+  {
+    CDiskLock lock(dv);
+    CRedSeaDirEntry root;
+    const auto *state=DrvFATState(dv);
+    if (cnt>dv.size || !RedSeaCleanBitmap(dv) || !RedSeaNativeWriteReady(dv) ||
+        (!(state && state->moving_root) &&
+         !RedSeaAllocatedDir(dv,{uint64_t(dv.root_clus),0},root)))
+      return 0x767244;
+    if (!frame.execute)
+      first=RedSeaAllocRun(dv,cnt,0);
+  }
+  // The guest owns the drive through CDrvInit::Update. Restore its
+  // interrupt flags before any HolyC call can throw.
+  if (frame.execute)
+    first=RedSeaAllocRun(dv,cnt,0,frame);
   return first==int64_t(INVALID_CLUS) ? 0x767244 : 0;
 }
 

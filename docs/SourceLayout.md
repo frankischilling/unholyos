@@ -8539,6 +8539,21 @@ time. Overlapping or unaligned ranges use the forward byte copy from
 `DskBlk.HC::BlkRead`. The fixture checks both paths against the same
 sectors, including destinations one and eight bytes into the source.
 
+[WriteFrames.HC](../Linux/Fixtures/WriteFrames.HC) follows ten calls to
+`DskClus.HC::ClusAlloc` on two disposable RAM volumes. It checks the
+selected sector, the owners of the drive and device, the break lock,
+the caller of each heap operation and the bytes written to disk.
+`FileSysRedSea.HC::RedSeaAllocClus` unlocks before leaving the try block.
+Both FAT32 allocators unlock afterward. A 4,097-cluster RedSea allocation
+crosses the bitmap boundary. The native range check reads ahead without
+evicting the sector that `DrvFATBlkSet` still needs.
+
+On FAT32, linking cluster 127 to 128 takes the reader back to sector
+zero to write the link. `FileSysFAT.HC::FAT32AllocClus` flushes both
+copies and writes the file system information sector.
+`FAT32AllocContiguousClus` updates the copies separately and leaves that
+sector alone. The fixture reads the two tables directly from the RAM disk.
+
 `Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
 `DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
 selects the current mapping with `Drv` and visits the saved path with
@@ -8638,6 +8653,17 @@ goes through `CopySingleZ`, `FileRead` and `FileWrite`. The C++ cleanup
 handler frees the private buffer and handles without accepting the
 exception. A caller that opened its own file keeps the handle when
 `FClose` throws.
+
+The private cleanup record in `DskCFile.asm::FileCleanup` lives on the
+native stack. It joins the task's exception queue while the owner is live.
+`KExcept.UCPP::SysUntryCpp` unlinks it without sending a stack address to
+`Free`. Only the original try blocks allocate exception records on the
+guest heap. [CopyFailureProbe.HC](../Linux/Fixtures/CopyFailureProbe.HC)
+removes a destination directory during a copy and write-protects a
+compressed destination. On the reference DVD the task retains heap
+storage after each failure (`16F`). UnholyOS releases the private
+storage (`1FF`). The exceptions, working directory, lock owners and
+subsequent copy agree.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the

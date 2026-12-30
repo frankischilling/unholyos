@@ -183,8 +183,8 @@ int64_t ClusAllocGuest(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,bool fat,C
   }
   return io.Update([&]() {
     int64_t first;
-    auto error=fat?FAT32AllocChecked(*dv,c,cnt,contiguous,first):
-                   RedSeaAllocChecked(*dv,cnt,first);
+    auto error=fat?FAT32AllocChecked(*dv,c,cnt,contiguous,first,frame):
+                   RedSeaAllocChecked(*dv,cnt,first,frame);
     if (error) {
       // Keep the selected sector and the lock until BlkWrite reports
       // write protection through DrvFATBlkClean.
@@ -193,7 +193,7 @@ int64_t ClusAllocGuest(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,bool fat,C
       io.Fail(error);
     }
     return first;
-  });
+  },fat);
 }
 
 extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,

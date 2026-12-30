@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL FileGuard,FileGuard.release
-EXTERN SysTryHC,SysUntryHC
+GLOBAL FileCleanup,FileCleanup.accepted
+EXTERN SysTryHC,SysUntryHC,SysTryCpp,SysUntryCpp,_SAVE_EXCEPT_REGS
 
 SECTION .text
 BITS 64
@@ -37,6 +38,41 @@ FileGuard:
 	RET
 .accepted:
 	ADD	RSP,16
+	XOR	EBX,EBX
+	JMP	.done
+
+; A private owner has no matching try in the HolyC source. Link a
+; stack record so a throw still releases its temporary objects without
+; allocating from the guest's heap. RSP points at the record itself.
+%define FILE_FRAME ((CExcept_SIZE+15) & -16)
+FileCleanup:
+	PUSH	RBX
+	PUSH	RCX
+	PUSH	RDX
+	SUB	RSP,FILE_FRAME
+	MOV	RAX,RSP
+	LEA	RCX,[REL FileGuard.release]
+	MOV	[RAX+CExcept_HNDLR_CATCH],RCX
+	LEA	RCX,[REL .accepted]
+	MOV	[RAX+CExcept_HNDLR_UNTRY],RCX
+	MOV	[RAX+CExcept_RSP],RSP
+	MOV	[RAX+CExcept_RBP],RBP
+	PUSHFQ
+	POP	QWORD [RAX+CExcept_RFLAGS]
+	PUSH	RAX
+	CALL	_SAVE_EXCEPT_REGS
+	MOV	RDI,RAX
+	CALL	SysTryCpp
+	MOV	RDI,[RSP+FILE_FRAME]
+	CALL	[RSP+FILE_FRAME+8]
+	MOV	RBX,RAX
+.done:
+	CALL	SysUntryCpp
+	MOV	RAX,RBX
+	ADD	RSP,FILE_FRAME+16
+	POP	RBX
+	RET
+.accepted:
 	XOR	EBX,EBX
 	JMP	.done
 

@@ -2,7 +2,7 @@
 #include "DskAHCI.UHPP"
 #include "DskAddDev.UHPP"
 
-extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),BlkReadHC(),BlkWriteHC();
+extern "C" void DrvChkHC(),DrvFATBlkAllocHC(),DrvFATBlkCleanHC(),DrvFATBlkSetHC(),BlkReadHC(),BlkWriteHC();
 extern "C" void DrvLockHC(),DrvUnlockHC(),RedSeaFreeFreeLstHC(),ThrowHC();
 extern "C" void Let2DrvHC(),Let2BlkDevHC(),Drv2LetHC(),BlkDevChkHC(),BlkDevInitHC();
 extern "C" void DskCacheInvalidateHC(),DrvTextAttrGetHC(),DrvModelNumHC(),DrvSerialNumHC();
@@ -396,9 +396,14 @@ bool DrvFATRetry(CDrv &dv)
   return state && state->alloc_failed && DrvFATClean(dv,3);
 }
 
-// The cluster caller owns the drive and releases it before throwing.
-uint64_t DrvFATBlkFlush(CDrv &dv,int64_t fat_sel)
+// A direct allocation keeps the public sector routine on the stack.
+// Checked callers return the error to the owner of the disk lock.
+uint64_t DrvFATBlkFlush(CDrv &dv,int64_t fat_sel,CExeFrame frame)
 {
+  if (frame.execute) {
+    frame.Invoke(&dv,DrvFATBlkCleanHC,fat_sel);
+    return 0;
+  }
   return DrvFATFlush(dv,fat_sel,true);
 }
 
@@ -851,9 +856,13 @@ static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel)
 }
 
 // Cluster walks retain their drive lock across the entire chain.
-uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel)
+uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel,CExeFrame frame)
 {
   if (c<0 || !BlkDevChkCpp(dv.bd,false)) return 0x767244;
+  if (frame.execute) {
+    frame.Invoke(&dv,DrvFATBlkSetHC,c,fat_sel);
+    return 0;
+  }
   CDiskLock lock(dv);
   return DrvFATSelectHeld(dv,c,fat_sel);
 }

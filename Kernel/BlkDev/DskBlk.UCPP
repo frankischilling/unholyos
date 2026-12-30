@@ -3,18 +3,15 @@
 
 extern "C" void BlkWriteHC(),DrvFATBlkCleanHC();
 
-// A protected write reaches BlkWrite with the changed sector still live.
+// The writer already holds both locks and its SysTry record. Flush
+// the selected sector through the same BlkWrite as a writable drive.
 void BlkWriteProtected(CDrv &dv,CExeFrame frame,const uint8_t *buf,int64_t blk)
 {
-  CDrvInit io{&dv,frame};
-  io.Update([&]() -> uint64_t {
-    if (FileWriteProtected(dv)) {
-      if (buf) return frame.Invoke(&dv,BlkWriteHC,buf,blk,1);
-      if (dv.fat_blk_dirty&1)
-        return frame.Invoke(&dv,DrvFATBlkCleanHC,blk);
-    }
-    return 0;
-  });
+  if (!FileWriteProtected(dv)) return;
+  if (buf)
+    frame.Invoke(&dv,BlkWriteHC,buf,blk,1);
+  else if (dv.fat_blk_dirty&1)
+    frame.Invoke(&dv,DrvFATBlkCleanHC,blk);
 }
 
 constexpr int64_t ZERO_BUF_SIZE=2048;

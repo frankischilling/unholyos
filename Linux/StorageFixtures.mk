@@ -11,7 +11,8 @@ STORAGE_IO_PROBES := $(addprefix Linux/Fixtures/, \
 	DirectoryPathErrorProbe.HC DocLoadStateProbe.HC FileErrorStateProbe.HC \
 	ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC RamDiskResetNative.HC Fat32RAM.HC \
 	StreamOpenErrors.HC StreamOpenNative.HC StreamBuffer.HC StreamCalls.HC OpenCalls.HC \
-	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC LookupFrames.HC PrivateImages.HC \
+	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC \
+	LookupFrames.HC WriteFrames.HC PrivateImages.HC \
 	WholeFileFull.HC WholeCalls.HC RawSectorState.HC FatPrivate.HC \
 	RAMWriteRetry.HC ACScanErrors.HC DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
 

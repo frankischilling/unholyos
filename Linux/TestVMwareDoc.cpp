@@ -69,12 +69,14 @@ Free(vm_adam_line);
   start+="\n"+Source("DriveCommands.HC");
   start+="\n"+Source("DirectoryLookup.HC");
   start+="\n"+Source("LookupFrames.HC");
+  start+="\n"+Source("WriteFrames.HC");
   start+="\n"+Source("DirectoryListing.HC");
   start+="\n"+Source("DirectoryCleanup.HC");
   start+="\n"+Source("PathFrames.HC");
   start+="\n"+Source("PathLookup.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
+  start+="\n"+Source("CopyFailureProbe.HC");
   start+="\n"+Source("WholeReads.HC");
   start+="\n"+Source("DirectoryWalk.HC");
   start+="\n"+Source("MakeDirectories.HC");
@@ -430,12 +432,14 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Directory lookup ","FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF"},
       {"Lookup calls ","FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE"},
       {"Lookup frames ","3FFF 3FFF FF DONE"},
+      {"Write frames ","1F 1F DONE"},
       {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
       {"Directory cleanup ","7F 7F DONE"},
       {"Path frames ","7FFFFF DONE"},
       {"Path lookup ","7FFF 7FFF 7FFF FFF FFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},
+      {"Copy failure ",native ? "1FF DONE" : "16F DONE"},
       {"Whole reads ","3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF 3FFFFFFFFFFF"},
       {"Read frames ","3FFFFFFFFFFF 3FFFFFFFFFFF 3F 3F DONE"},
       {"Directory walk ","7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF 7FFFFFFFFFFFF"},
