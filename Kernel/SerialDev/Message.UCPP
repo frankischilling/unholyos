@@ -107,7 +107,10 @@ extern "C" int64_t ScanCharCpp()
   return down;
 }
 
-extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo)
+extern "C" void PutKeyHC(),PutCharsHC(),PrintHC(),GetKeyHC(),GetCharHC(),GetStrHC(),GetSHC();
+extern "C" void _FREE(),StrNewHC();
+
+extern "C" uint64_t ScanKeyGuestCpp(int64_t *ch,int64_t *scan_code,uint8_t echo,CExeFrame frame)
 {
   int64_t c, sc;
   bool found = ScanMsgCpp(&c, &sc, 1 << MSG_KEY_DOWN, nullptr);
@@ -115,12 +118,22 @@ extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo)
     *ch = c;
   if (scan_code)
     *scan_code = sc;
-  if (found && echo)
-    PutKeyCpp(c, sc);
+  if (found && echo) {
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<void *>(c),PutKeyHC,sc);
+    else
+      PutKeyCpp(c,sc);
+  }
   return found;
 }
 
-extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_cursor)
+extern "C" uint64_t ScanKeyCpp(int64_t *ch,int64_t *scan_code,uint8_t echo)
+{
+  return ScanKeyGuestCpp(ch,scan_code,echo,{});
+}
+
+extern "C" int64_t GetKeyGuestCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor,
+                                   CExeFrame frame)
 {
   auto *task = CurrentTask();
   int64_t ch, sc;
@@ -129,7 +142,7 @@ extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curso
     if (raw_cursor && IsRawCpp() && cnts.time_stamp_freq) {
       bool cursor = (GetTSC() * 5 / uint64_t(cnts.time_stamp_freq)) & 1;
       if (cursor != cursor_on) {
-        PutKeyCpp(cursor ? 0xDB : CH_BACKSPACE, 0);
+        frame.Invoke(reinterpret_cast<void *>(cursor?0xDB:CH_BACKSPACE),PutCharsHC);
         cursor_on = cursor;
       }
     }
@@ -149,76 +162,93 @@ extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curso
     __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
   }
   if (cursor_on && raw_cursor && IsRawCpp())
-    PutKeyCpp(CH_BACKSPACE, 0);
+    frame.Invoke(reinterpret_cast<void *>(CH_BACKSPACE),PutCharsHC);
   if (echo)
-    PutKeyCpp(ch, sc);
+    frame.Invoke(reinterpret_cast<void *>(ch),PutKeyHC,sc);
   if (scan_code)
     *scan_code = sc;
   return ch;
 }
 
-extern "C" int64_t GetCharCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_cursor)
+extern "C" int64_t GetKeyCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor)
+{
+  return CallHolyC3(uintptr_t(GetKeyHC),uintptr_t(scan_code),echo,raw_cursor);
+}
+
+extern "C" int64_t GetCharGuestCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor,
+                                    CExeFrame frame)
 {
   int64_t ch;
   do
-    ch = GetKeyCpp(scan_code, false, raw_cursor);
+    ch=frame.Invoke(scan_code,GetKeyHC,0,raw_cursor);
   while (!ch);
-  if (echo) {
-    uint64_t arg=ch;
-    PrintCpp("$PT$%c$FG$",1,&arg);
-  }
+  if (echo)
+    frame.Invoke("$PT$%c$FG$",PrintHC,1,ch);
   return ch;
 }
 
-extern "C" int64_t GetSCpp(char *buf, int64_t size, uint8_t allow_ext)
+extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor)
+{
+  return CallHolyC3(uintptr_t(GetCharHC),uintptr_t(scan_code),echo,raw_cursor);
+}
+
+extern "C" char *GetStrGuestCpp(const char *msg,const char *dft,int64_t flags,CExeFrame frame)
+{
+  if (msg)
+    frame.Invoke(msg,PrintHC,1,dft);
+  const auto getstr2=reinterpret_cast<void (*)()>(fp_getstr2);
+  auto *st=getstr2 ? reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(flags),getstr2))
+                   : SysGetStr2Cpp(flags);
+  if (st && !*st) {
+    frame.Invoke(st,_FREE);
+    st=reinterpret_cast<char *>(frame.Invoke(dft?dft:"",StrNewHC,0));
+  }
+  return st;
+}
+
+extern "C" char *GetStrCpp(const char *msg,const char *dft,int64_t flags)
+{
+  return reinterpret_cast<char *>(CallHolyC3(uintptr_t(GetStrHC),uintptr_t(msg),uintptr_t(dft),flags));
+}
+
+extern "C" int64_t GetSGuestCpp(char *buf,int64_t size,uint8_t allow_ext,CExeFrame frame)
 {
   if (!buf || size <= 0)
     return 0;
   int64_t len = 0;
   if (allow_ext) {
-    auto *st = GetStrCpp(nullptr, nullptr, 0);
+    auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,0));
     if (st) {
       len = StrLen(st);
       if (len >= size)
         len = size - 1;
       MemCpy(buf, st, len);
-      Free(st);
+      buf[len]=0;
+      frame.Invoke(st,_FREE);
+      return len;
     }
   } else {
     while (true) {
-      const auto ch = GetCharCpp(nullptr, false, IsDbgModeCpp());
-      if (ch == '\n') {
-        PutCharsCpp(ch);
+      auto ch=frame.Invoke(nullptr,GetCharHC,0,IsDbgModeCpp());
+      if (ch==CH_BACKSPACE) {
+        if (!len)
+          continue;
+        --len;
+      } else if (ch!='\n') {
+        if (len>=size-1)
+          continue;
+        buf[len++]=ch;
+      }
+      frame.Invoke(reinterpret_cast<void *>(ch),PutCharsHC);
+      if (ch=='\n')
         break;
-      }
-      if (ch == CH_BACKSPACE) {
-        if (len) {
-          --len;
-          PutCharsCpp(ch);
-        }
-      } else if (len < size - 1) {
-        buf[len++] = ch;
-        PutCharsCpp(ch);
-      }
     }
   }
   buf[len] = 0;
   return len;
 }
 
-extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags)
+extern "C" int64_t GetSCpp(char *buf,int64_t size,uint8_t allow_ext)
 {
-  auto *task = CurrentTask();
-  if (msg) {
-    uint64_t arg = reinterpret_cast<uintptr_t>(dft);
-    PrintCpp(msg, 1, &arg);
-  }
-  const auto getstr2 = fp_getstr2;
-  auto *st = getstr2 ? reinterpret_cast<char *>(CallHolyC1(getstr2, flags))
-                    : SysGetStr2Cpp(flags);
-  if (st && !*st) {
-    Free(st);
-    st = StrNew(dft ? dft : "", task->data_heap);
-  }
-  return st;
+  return CallHolyC3(uintptr_t(GetSHC),uintptr_t(buf),size,allow_ext);
 }

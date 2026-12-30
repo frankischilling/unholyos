@@ -1,8 +1,6 @@
 #include "DolDoc.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-
 void EdUndoFilter(CDoc &doc)
 {
   CDocLock lock(doc);
@@ -11,16 +9,18 @@ void EdUndoFilter(CDoc &doc)
   doc.find_replace->filter_lines = 0;
 }
 
-extern "C" int64_t DocGetKeyCpp(int64_t *sc)
+extern "C" void GetKeyHC(),DocGetKeyHC(),_MALLOC();
+
+extern "C" int64_t DocGetKeyGuestCpp(int64_t *sc,CExeFrame frame)
 {
-  int64_t ch, scan_code;
+  int64_t ch,scan_code=0;
   auto *task = CurrentTask();
   for (;;) {
     const bool old_key_desc =
         __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED) &
         WIF_SELF_KEY_DESC;
     do {
-      ch = GetKeyCpp(&scan_code, true, false);
+      ch=frame.Invoke(&scan_code,GetKeyHC,1,0);
     } while (scan_code & SCF_KEY_DESC);
     if (old_key_desc)
       __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
@@ -51,8 +51,13 @@ extern "C" int64_t DocGetKeyCpp(int64_t *sc)
   return ch;
 }
 
-extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
-                                int64_t *cur_col, CDocEntryBase **end)
+extern "C" int64_t DocGetKeyCpp(int64_t *sc)
+{
+  return CallHolyC1(uintptr_t(DocGetKeyHC),uintptr_t(sc));
+}
+
+extern "C" char *DocScanLineGuestCpp(CDoc *doc,CDocEntryBase *entry,int64_t *cur_col,
+                                     CDocEntryBase **end,CExeFrame frame)
 {
   if (cur_col)
     *cur_col = -1;
@@ -71,7 +76,9 @@ extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
     else if (e->Type() == DOCT_SHIFTED_X || e->Type() == DOCT_SHIFTED_Y)
       count.len += 6 + (reinterpret_cast<CDocEntry *>(e)->attr < 0);
   }
-  auto *res = MAlloc(count.len + 1, CurrentTask()->data_heap);
+  auto *res=frame.execute ? reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(count.len+1),_MALLOC,0))
+                           : MAlloc(count.len+1,CurrentTask()->data_heap);
   if (!res)
     return nullptr;
   CDocOut out(res);
@@ -102,6 +109,12 @@ extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
   return reinterpret_cast<char *>(res);
 }
 
+extern "C" char *DocScanLineCpp(CDoc *doc,CDocEntryBase *entry,int64_t *cur_col,
+                                CDocEntryBase **end)
+{
+  return DocScanLineGuestCpp(doc,entry,cur_col,end,{});
+}
+
 static CExeResult PromptExpression(const char *fmt, const char *st)
 {
   uint64_t arg=reinterpret_cast<uintptr_t>(st);
@@ -113,24 +126,30 @@ static CExeResult PromptExpression(const char *fmt, const char *st)
   return res;
 }
 
-extern "C" int64_t GetI64Cpp(const char *msg,int64_t dft,int64_t lo,int64_t hi)
+extern "C" void GetI64HC(),GetStrHC(),PrintHC(),_FREE();
+
+extern "C" int64_t GetI64GuestCpp(const char *msg,int64_t dft,int64_t lo,int64_t hi,
+                                   CExeFrame frame)
 {
   for (;;) {
-    if (msg) {
-      uint64_t arg=dft;
-      PrintCpp(msg,1,&arg);
-    }
-    auto *st=GetStrCpp(nullptr,nullptr,0);
+    if (msg)
+      frame.Invoke(msg,PrintHC,1,dft);
+    auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,0));
     if (!st || !*st) {
-      Free(st);
+      frame.Invoke(st,_FREE);
       return dft;
     }
     auto ans=PromptExpression("ToI64(%s);",st);
-    Free(st);
+    frame.Invoke(st,_FREE);
     auto res=static_cast<int64_t>(ans.value);
     if (ans.okay && lo<=res && res<=hi)
       return res;
   }
+}
+
+extern "C" int64_t GetI64Cpp(const char *msg,int64_t dft,int64_t lo,int64_t hi)
+{
+  return CallHolyC4(uintptr_t(GetI64HC),uintptr_t(msg),dft,lo,hi);
 }
 
 // F64 parameters are passed as their 64-bit representation by HolyC.
@@ -146,39 +165,39 @@ static bool F64LE(uint64_t a,uint64_t b)
   return a&sign ? a>=b : a<=b;
 }
 
-extern "C" uint64_t GetF64Cpp(const char *msg,uint64_t dft,uint64_t lo,uint64_t hi)
+extern "C" uint64_t GetF64Cpp(const char *msg,uint64_t dft,uint64_t lo,uint64_t hi,
+                               CExeFrame frame)
 {
   for (;;) {
     if (msg)
-      PrintCpp(msg,1,&dft);
-    auto *st=GetStrCpp(nullptr,nullptr,0);
+      frame.Invoke(msg,PrintHC,1,dft);
+    auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,0));
     if (!st || !*st) {
-      Free(st);
+      frame.Invoke(st,_FREE);
       return dft;
     }
     auto ans=PromptExpression("ToF64(%s);",st);
-    Free(st);
+    frame.Invoke(st,_FREE);
     if (ans.okay && F64LE(lo,ans.value) && F64LE(ans.value,hi))
       return ans.value;
   }
 }
 
-extern "C" int64_t GetDateCpp(const char *msg,int64_t dft,int64_t lo,int64_t hi)
+extern "C" int64_t GetDateCpp(const char *msg,int64_t dft,int64_t lo,int64_t hi,
+                              CExeFrame frame)
 {
   if (dft==INT64_MIN)
     dft=Now();
   for (;;) {
-    if (msg) {
-      uint64_t args[]{uint64_t(dft),uint64_t(dft)};
-      PrintCpp(msg,2,args);
-    }
-    auto *st=GetStrCpp(nullptr,nullptr,0);
+    if (msg)
+      frame.Invoke(msg,PrintHC,2,dft,dft);
+    auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,0));
     if (!st || !*st) {
-      Free(st);
+      frame.Invoke(st,_FREE);
       return dft;
     }
     auto res=static_cast<int64_t>(Str2DateCpp(st));
-    Free(st);
+    frame.Invoke(st,_FREE);
     if (lo<=res && res<=hi)
       return res;
   }

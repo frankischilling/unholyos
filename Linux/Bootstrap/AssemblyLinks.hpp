@@ -110,9 +110,10 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(bodies.size()==30,
-                         "Expected 30 imports with C++ definitions, found "+std::to_string(bodies.size()));
-    RedSeaMedia::Require(sites.size()==185+labels.size()+3 &&
+    RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
+                         bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
+                         "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
+    RedSeaMedia::Require(sites.size()==184+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
@@ -136,6 +137,11 @@ struct CAssemblyLinks
       RedSeaMedia::Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
       check(target,name+"(");
     }
+    check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
+    check(destination("GetStrHC"),"GetStrHC:");
+    for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",
+                                 "DocScanLine","DocGetStr2","CmdLinePmt","GetI64","GetF64","GetDate"})
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
     for (const std::string name:{"RedSeaFileFind","FAT32FileFind","RedSeaFileRead","FAT32FileRead",
                                  "RedSeaFilesFind","FAT32FilesFind","FilesFind2",
                                  "RedSeaMkDir","FAT32MkDir"}) {

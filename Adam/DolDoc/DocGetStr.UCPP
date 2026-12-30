@@ -1,23 +1,24 @@
 #include "DolDoc.UHPP"
 
-extern "C" [[noreturn]] void DocGetExit();
+extern "C" void DocGetKeyHC(),DocScanLineHC(),DocBottomHC(),DocEntryCopyHC(),DocEntryDelHC();
+extern "C" void DocEntryRunHC(),ExitHC(),PrintHC(),MStrPrintHC(),StrNewHC(),_FREE();
 
-extern "C" char *DocGetStr2Cpp(int64_t flags)
+extern "C" char *DocGetStr2Cpp(int64_t flags,CExeFrame frame)
 {
   if (IsRawCpp() || !DocPut())
     return SysGetStr2Cpp(flags);
-  PutS("$PT$");
-  int64_t ch, sc;
+  frame.Invoke("$PT$",PrintHC,0);
+  int64_t ch,sc=0;
   do {
-    ch = DocGetKeyCpp(&sc);
+    ch=frame.Invoke(&sc,DocGetKeyHC);
     if (ch == CH_ESC) {
       if (auto *d = DocPut()) {
         DocLock(*d);
         if (d->doc_signature == DOC_SIGNATURE_VAL && d->cur_entry != &d->head) {
-          if (auto *entry = DocEntryCopy(*d, *d->cur_entry)) {
-            DocBottomCpp(d);
-            DocEntryRunCpp(d, entry, true, nullptr);
-            DocEntryDel(*d, *entry);
+          if (auto entry=frame.Invoke(d,DocEntryCopyHC,d->cur_entry)) {
+            frame.Invoke(d,DocBottomHC);
+            frame.Invoke(d,DocEntryRunHC,entry,1,0);
+            frame.Invoke(d,DocEntryDelHC,entry);
           }
         }
         DocUnlock(*d);
@@ -26,10 +27,12 @@ extern "C" char *DocGetStr2Cpp(int64_t flags)
         break;
     }
     if (ch == CH_SHIFT_ESC) {
-      if (flags & GSF_SHIFT_ESC_EXIT)
-        DocGetExit();
-      auto *res = StrNew("", CurrentTask()->data_heap);
-      PutS("$PT$$FG$$BG$");
+      if (flags & GSF_SHIFT_ESC_EXIT) {
+        frame.Invoke0(ExitHC);
+        __builtin_unreachable();
+      }
+      auto *res=reinterpret_cast<char *>(frame.Invoke("",StrNewHC,0));
+      frame.Invoke("$PT$$FG$$BG$",PrintHC,0);
       return res;
     }
   } while (ch != '\n' || (flags & GSF_WITH_NEW_LINE) ||
@@ -37,8 +40,8 @@ extern "C" char *DocGetStr2Cpp(int64_t flags)
 
   auto *doc = DocPut();
   if (!doc)
-    return StrNew("", CurrentTask()->data_heap);
-  const auto unlock = DocLock(*doc);
+    return reinterpret_cast<char *>(frame.Invoke("",StrNewHC,0));
+  DocLock(*doc);
   auto *entry = doc->cur_entry->last;
   while (entry != &doc->head && entry->Type() != DOCT_PMT &&
          ((flags & GSF_WITH_NEW_LINE) || entry->Type() != DOCT_NEW_LINE))
@@ -49,20 +52,21 @@ extern "C" char *DocGetStr2Cpp(int64_t flags)
            entry->Type() != DOCT_NEW_LINE)
       entry = entry->last;
   }
-  CDocEntryBase *end;
-  auto *res = DocScanLineCpp(doc, entry->next, nullptr, &end);
-  while (res && (flags & GSF_WITH_NEW_LINE) && end != &doc->head &&
-         end->Type() == DOCT_NEW_LINE) {
-    auto *next = DocScanLineCpp(doc, end->next, nullptr, &end);
-    uint64_t args[]{reinterpret_cast<uintptr_t>(res),
-                    reinterpret_cast<uintptr_t>(next)};
-    auto *joined = next ? MStrPrintCpp("%s\n%s", 2, args) : nullptr;
-    Free(next);
-    Free(res);
-    res = joined;
+  CDocEntryBase *end=nullptr;
+  auto *res=reinterpret_cast<char *>(
+      frame.Invoke(doc,DocScanLineHC,entry->next,0,flags&GSF_WITH_NEW_LINE ? &end : nullptr));
+  while (res && end && end!=&doc->head && end->Type()==DOCT_NEW_LINE) {
+    auto *joined=reinterpret_cast<char *>(frame.Invoke("%s\n",MStrPrintHC,1,res));
+    frame.Invoke(res,_FREE);
+    res=joined;
+    if (auto next=frame.Invoke(doc,DocScanLineHC,end->next,0,&end)) {
+      joined=reinterpret_cast<char *>(frame.Invoke("%s%s",MStrPrintHC,2,res,next));
+      frame.Invoke(reinterpret_cast<void *>(next),_FREE);
+      frame.Invoke(res,_FREE);
+      res=joined;
+    }
   }
-  if (unlock)
-    DocUnlock(*doc);
-  PutS("$PT$$FG$$BG$");
+  DocUnlock(*doc);
+  frame.Invoke("$PT$$FG$$BG$",PrintHC,0);
   return res;
 }

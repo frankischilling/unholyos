@@ -87,38 +87,40 @@ extern "C" uint64_t EchoCpp(uint8_t val)
   return OptionCpp(OPTf_ECHO,val);
 }
 
-extern "C" char *CmdLinePmt()
+extern "C" void CmdLinePmtHC(),GetStrHC(),PrintHC(),PutCharsHC(),DirCurHC(),RawDrHC();
+extern "C" void _MALLOC(),_FREE();
+
+extern "C" char *CmdLinePmtGuestCpp(CExeFrame frame)
 {
   auto *task = CurrentTask();
   if (task->new_answer) {
-    uint64_t args[3]{};
-    MemCpy(args, &task->answer_time, sizeof(task->answer_time));
-    args[1] = args[2] = task->answer;
+    uint64_t time;
+    MemCpy(&time,&task->answer_time,sizeof(time));
     if (task->answer_type == RT_F64)
-      PrintCpp("%8.6fs ansf=%15.7g\n", 2, args);
+      frame.Invoke("%8.6fs ansf=%15.7g\n",PrintHC,2,time,task->answer);
     else if ((task->answer_type & ~1) != (RT_U0 & ~1))
-      PrintCpp("%8.6fs ans=0x%08X=%d\n", 3, args);
+      frame.Invoke("%8.6fs ans=0x%08X=%d\n",PrintHC,3,time,task->answer,task->answer);
     else {
-      PrintCpp("%8.6fs\n", 1, args);
+      frame.Invoke("%8.6fs\n",PrintHC,1,time);
       task->answer = 0;
     }
     task->new_answer = false;
   }
-  if (auto *path=DirCurGuestCpp(nullptr,nullptr)) {
-    PutS(path);
-    Free(path);
+  if (auto *path=reinterpret_cast<char *>(frame.Invoke(nullptr,DirCurHC,0))) {
+    frame.Invoke("%s",PrintHC,1,path);
+    frame.Invoke(path,_FREE);
   }
-  PutS(">");
+  frame.Invoke(reinterpret_cast<void *>('>'),PutCharsHC);
   if (IsDbgModeCpp() && IsRawCpp())
-    RawDrCpp(task);
+    frame.Invoke(nullptr,RawDrHC);
 
   __atomic_fetch_or(&task->task_flags,TASKF_CMD_LINE_PMT,__ATOMIC_SEQ_CST);
-  auto *st = GetStrCpp(nullptr, nullptr, GSF_SHIFT_ESC_EXIT);
+  auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,GSF_SHIFT_ESC_EXIT));
   __atomic_fetch_and(&task->task_flags,~TASKF_CMD_LINE_PMT,__ATOMIC_SEQ_CST);
   if (!st)
     return nullptr;
   size_t len = StrLen(st);
-  auto *res = reinterpret_cast<char *>(MAlloc(len + 3, task->data_heap));
+  auto *res=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(len+3),_MALLOC,0));
   if (res) {
     MemCpy(res,st,len+1);
     while (len) {
@@ -132,8 +134,13 @@ extern "C" char *CmdLinePmt()
     res[len++] = '\n';
     res[len] = 0;
   }
-  Free(st);
+  frame.Invoke(st,_FREE);
   return res;
+}
+
+extern "C" char *CmdLinePmt()
+{
+  return reinterpret_cast<char *>(CallHolyC0(reinterpret_cast<const uint8_t *>(CmdLinePmtHC)));
 }
 
 extern "C" void StreamPrint(char *text,CExeFrame frame)
