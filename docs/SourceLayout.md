@@ -3518,7 +3518,12 @@ that the record's line table fits its allocation.
 `Kernel/QSort.asm` implements the HolyC partitions from Terry A. Davis's
 `Kernel/QSort.HC`. Each recursive call leaves its arguments on the
 HolyC stack so the comparator can inspect its callers. `QSortI64` passes
-values. `QSort2a` passes the address of a separate pivot in each frame.
+values. `QSort2a` passes the address of a separate pivot at `RBP-32`.
+The comparator can read its own address after its two arguments.
+The reference distances from the comparator frame to its caller are
+128 bytes for `QSortI64`, 120 for `QSort2a` and 136 for `QSort2b`.
+The HolyC entry to `QSort` calls each partition directly so the first
+partition also sees the original distance to the caller.
 A direct one-element call to `QSort2a` still compares twice.
 
 `QSort` allocates two records for other widths. `QSort2b` swaps through

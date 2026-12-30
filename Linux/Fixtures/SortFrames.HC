@@ -1,6 +1,7 @@
 // Kernel/QSort.HC by Terry A. Davis. Walk the actual comparator and heap
 // frames while their argument slots and scratch buffer are still live.
 I64 sf_mode,sf_width,sf_count,sf_depth,sf_allocs,sf_frees;
+I64 sf_gap[3],sf_target,sf_pivot_gap,sf_alloc_gap,sf_free_gap;
 I64 sf_stack[3][5],sf_return[3],sf_heap[2][3],sf_request;
 U8 *sf_base,*sf_tmp,*sf_first;
 CTask *sf_owner;
@@ -14,13 +15,20 @@ U0 SortAllocate(U8 *p)
   sf_heap[0][0]=Caller(1);
   sf_heap[0][1]=Caller(2);
   sf_heap[0][2]=Caller(3);
-  if (ChkPtr(*bp)) sf_request=(*bp)(I64 *)[2];
+  bp=*bp;
+  if (ChkPtr(bp)) {
+    sf_request=bp[2];
+    sf_alloc_gap=*bp-bp(U8 *);
+  }
 }
 
 U0 SortRelease(U8 *p)
 {
+  I64 *bp=GetRBP;
   if (Fs!=sf_owner || p!=sf_tmp) return;
   sf_frees++;
+  bp=*bp;
+  if (ChkPtr(bp)) sf_free_gap=*bp-bp(U8 *);
   sf_heap[1][0]=Caller(1);
   sf_heap[1][1]=Caller(2);
   sf_heap[1][2]=Caller(3);
@@ -34,7 +42,10 @@ I64 SortCompare(I64 a,I64 b)
     sf_first=b;
   if (sf_count==12) {
     sf_depth=0;
+    sf_target=bp[4];
+    sf_pivot_gap=*bp-b;
     for (i=0;i<=2;i++) {
+      sf_gap[i]=*bp-bp(U8 *);
       sf_return[i]=Caller(i+1);
       bp=*bp;
       if (!ChkPtr(bp)) break;
@@ -98,6 +109,12 @@ Bool SortFramesCase(I64 mode,I64 width)
         if (sf_base[width*i+j]!=i*17+j) return FALSE;
   }
   part="QSortI64";
+  if (sf_target!=fp) return FALSE;
+  if (!mode && (sf_gap[0]!=128 || sf_gap[1]!=128)) return FALSE;
+  if (mode==1 && (sf_gap[0]!=120 || sf_gap[1]!=120 ||
+      sf_gap[2]!=88 || sf_pivot_gap!=32)) return FALSE;
+  if (mode==2 && (sf_gap[0]!=136 || sf_gap[1]!=152 || sf_gap[2]!=104))
+    return FALSE;
   if (mode==1) part="QSort2a";
   if (mode==2) part="QSort2b";
   if (!SortSite(sf_return[0],part) || !SortSite(sf_return[1],part)) return FALSE;
@@ -115,6 +132,7 @@ Bool SortFramesCase(I64 mode,I64 width)
     return FALSE;
   if (mode==1) return !sf_allocs && !sf_frees;
   return sf_allocs==1 && sf_frees==1 && sf_request==2*width &&
+    sf_alloc_gap==80 && sf_free_gap==72 &&
     SortSite(sf_heap[0][0],"MAlloc") && SortSite(sf_heap[1][0],"Free") &&
     SortSite(sf_heap[0][1],"QSort") && SortSite(sf_heap[1][1],"QSort") &&
     SortSite(sf_heap[0][2],"SortFramesCase") && SortSite(sf_heap[1][2],"SortFramesCase");

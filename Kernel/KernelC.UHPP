@@ -715,8 +715,7 @@ extern "C" uint64_t EndianU16Cpp(uint16_t d);
 extern "C" uint64_t EndianU32Cpp(uint32_t d);
 void QSortNative(void *base, int64_t count, size_t width,
                  int64_t (*compare)(const void *, const void *));
-extern "C" void QSortCpp(uint8_t *base, int64_t count, size_t width,
-                         uintptr_t compare,CExeFrame frame);
+extern "C" void QSortHC();
 void QSortI64Native(int64_t *base, int64_t count,
                     int64_t (*compare)(int64_t, int64_t));
 extern "C" void QSortI64Cpp(int64_t *base,int64_t num,int64_t (*compare)(int64_t,int64_t));

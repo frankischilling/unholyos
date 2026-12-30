@@ -341,7 +341,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "InstEntryFind","KbdInit","KbdLEDsSet","LastDayOfMon","LastDayOfYear",
            "LexPutLine","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
            "MemPagTaskAlloc","MemberFind","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
-           "OptMVCompare","PopUpRangeF64","PrsBinFile","PrsDollarCmd","QSort","QSort2a","QSort2b",
+           "OptMVCompare","PopUpRangeF64","PrsBinFile","PrsDollarCmd",
            "TaskFocusNext","YearStartDate"}) {
     const auto body=destination(name),adapter=destination(name+"Cpp");
     Require(body!=adapter && body.substr(0,body.rfind(','))==adapter.substr(0,adapter.rfind(',')),
@@ -1844,7 +1844,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");
   for (const char *name:{"QSort","QSortI64","QSort2a","QSort2b"})
-    adapter_source(name,"Kernel/QSort");
+    adapter_source(name,"Kernel/QSort",std::string_view(name)!="QSortI64");
   for (const char *name:{"HasLower","HashFunSegFind","FunSegFind","FunSegCacheAdd",
                          "FunSegCacheFind","StrPrintFunSeg","SrcLineNum","SrcFileName",
                          "PutSrcLink","E","Man"})
