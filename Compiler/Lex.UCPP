@@ -12,6 +12,7 @@ uint32_t lex_zeros=0;
 
 extern "C" void CAllocHC(),LexFilePushHC(),LexFilePopHC(),FileNameAbsHC(),DocDelHC();
 extern "C" void LexIncludeStrHC(),LexGetCharHC(),LinkedLstDelHC();
+extern "C" void CmdLinePmtHC(),PutKeyHC();
 
 static void LexControl(CCmpCtrl &cc,int64_t flags,CHashTable *table)
 {
@@ -487,16 +488,19 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
           return cc.last_U16 = TK_EOF;
         auto *old=const_cast<char *>(file->buf);
         cc.cur_buf_ptr=file->buf_ptr=file->buf=file->line_start=nullptr;
-        Free(old);
-        auto *buf=CmdLinePmt();
+        CLexHeap heap(&frame);
+        heap.Release(old);
+        auto *buf=frame.execute ? reinterpret_cast<char *>(frame.Invoke0(CmdLinePmtHC))
+                                : CmdLinePmt();
         if (!buf) {
           cc.flags &= ~CCF_PMT;
           return cc.last_U16 = TK_EOF;
         }
-        if (*buf!='\n' && !cc.pmt_line++ && (cc.flags&CCF_QUESTION_HELP) &&
+        if ((*buf!='\n' || buf[1]) && !cc.pmt_line++ && (cc.flags&CCF_QUESTION_HELP) &&
             buf[0]=='?' && buf[1]=='\n' && !buf[2]) {
-          Free(buf);
-          buf=StrNew("Help;;\n",CurrentTask()->data_heap);
+          heap.Release(buf);
+          buf=frame.execute ? reinterpret_cast<char *>(frame.Invoke("Help;;\n",StrNewHC,0))
+                            : StrNew("Help;;\n",CurrentTask()->data_heap);
           if (!buf)
             RaiseHolyC(OUT_MEM);
         }
@@ -527,8 +531,12 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
     ch=' ';
   cc.last_U16=ch;
   if ((cc.opts&OPTF_ECHO) && uint64_t(ch)<256 &&
-      (char_bmp_printable[ch>>5] & (uint32_t{1}<<(ch&31))))
-    PutKeyCpp(ch,0);
+      (char_bmp_printable[ch>>5] & (uint32_t{1}<<(ch&31)))) {
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<void *>(ch),PutKeyHC,0);
+    else
+      PutKeyCpp(ch,0);
+  }
   return cc.last_U16;
 }
 
@@ -547,7 +555,8 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
       return cc.last_U16=ch;
     }
   }
-  if (lex && lex->execute && CLexHeap::Active())
+  if (lex && lex->execute &&
+      ((cc.flags&CCF_PMT) || (cc.opts&OPTF_ECHO) || CLexHeap::Active()))
     return lex->Call(cc,LexGetCharHC);
   return LexGetCharSlow(cc,frame);
 }

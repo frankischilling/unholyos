@@ -21,19 +21,37 @@ GLOBAL ScanCharHC
 EXTERN ScanCharCpp
 HOLYC_CPP ScanCharHC,ScanCharCpp,0
 GLOBAL ScanKeyHC
-EXTERN ScanKeyCpp
-HOLYC_CPP ScanKeyHC,ScanKeyCpp,3
+EXTERN ScanKeyGuestCpp
+HOLYC_COMMAND ScanKeyHC,ScanKeyGuestCpp,3,0,HC_CALL_USER
 GLOBAL GetKeyHC
-EXTERN GetKeyCpp
-HOLYC_CPP GetKeyHC,GetKeyCpp,3
+EXTERN GetKeyGuestCpp
+HOLYC_COMMAND GetKeyHC,GetKeyGuestCpp,3,0,HC_CALL_USER
 GLOBAL GetCharHC
-EXTERN GetCharCpp
-HOLYC_CPP GetCharHC,GetCharCpp,3
+EXTERN GetCharGuestCpp
+HOLYC_COMMAND GetCharHC,GetCharGuestCpp,3,0,HC_CALL_PRINT_HEAP
 GLOBAL GetStrHC
-EXTERN GetStrCpp
-HOLYC_CPP GetStrHC,GetStrCpp,3
+EXTERN GetStrGuestCpp,PrintHC
+GetStrHC:
+	HC_FRAME_SETUP 3
+	MOV	RCX,RBP
+	LEA	R8,[REL .execute]
+	CALL	GetStrGuestCpp
+	JMP	HC_RETURN_3
+.execute:
+	; Only Print leaves its arguments here. A replacement fp_getstr2
+	; can change RBX, so restore the stack through the callee's RET.
+	LEA	RAX,[REL PrintHC]
+	CMP	RDX,RAX
+	JE	.print
+	CALL	HC_INVOKE_USER
+	CALL	RDX
+	JMP	HC_INVOKE_LEAVE
+.print:
+	CALL	HC_INVOKE_PRINT
+	CALL	RDX
+	HC_INVOKE_POP HC_CALL_PRINT
 GLOBAL GetSHC
-EXTERN GetSCpp
-HOLYC_CPP GetSHC,GetSCpp,3
+EXTERN GetSGuestCpp
+HOLYC_COMMAND GetSHC,GetSGuestCpp,3,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

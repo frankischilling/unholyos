@@ -2395,8 +2395,16 @@ key with its scan code through `PutKey`. `GetChar` skips zero characters,
 then prints the character between the DolDoc `$PT$` and `$FG$` commands.
 Keyboard devices with a `put_s` handler receive the whole string.
 `Linux/Fixtures/CharEchoProbe.HC` exercises both callbacks, the default
-echo setting and silent input in `make test-task-output`. Key name formatting
-and the system hotkey callbacks remain pending.
+echo setting and silent input in `make test-task-output`.
+`Char2KeyName` and `ScanCode2KeyName` live in `Kernel/SerialDev/Keyboard.UCPP`.
+`Kernel/KeyDev.UCPP::KeyDevInit` registers the Ctrl+Alt callbacks.
+
+[`GetStr`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/SerialDev/Message.HC#L193-L207)
+calls the current `fp_getstr2` with the flags in its first argument.
+Only the variadic call to `Print` leaves its arguments on the stack.
+The input callback can change RBX. `GetS` writes the terminator before
+freeing the source string. Its unbuffered path echoes accepted characters,
+Backspace and Enter through `PutChars`.
 
 ## PS/2 mouse
 
@@ -4908,6 +4916,11 @@ The input loop reads `DocPut` again before scanning the line because a key
 handler can redirect output to another document.
 [DocInputSwitch.HC](../Linux/Fixtures/DocInputSwitch.HC) checks both
 documents after Enter and Shift+Escape, including the prompt callbacks.
+For multiline input, each line break goes through `MStrPrint` before
+`DocScanLine` reads the next line. An empty line still contributes a
+newline. As in [`DocGetStr2`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocGet.HC#L98-L168),
+the read releases the document lock even if this task held it on entry.
+Shift+Escape takes the early return and leaves that lock alone.
 `Kernel/SerialDev/Message.UCPP` dispatches
 `GetStr` and `GetS` through DolDoc or the raw keyboard path.
 `PopUpViewDoc` and `PopUpViewPrint` in `Adam/DolDoc/DocPopUpGet.UCPP` follow
@@ -4942,7 +4955,19 @@ the redundant declaration. The original `Adam/MakeAdam.HC` includes
 `Kernel/KTask.UCPP` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.UCPP` and `Compiler/Lex.UCPP`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer
-lookahead. Some of the reference's form actions remain pending.
+lookahead. It sends the directory through `Print` and the prompt character
+through `PutChars`. A device that handles strings and individual keys can
+tell those paths apart. A single newline leaves the first prompt line
+available for question-mark help. A longer reply starting with a newline
+counts as a line.
+
+[PromptInput.HC](../Linux/Fixtures/PromptInput.HC) checks the key, string
+and input callbacks for ordinary reads, numeric defaults and prompts
+entered through `Lex` and `LexGetChar`. It also checks seven document
+reads, including Ctrl+Shift+Enter, an empty middle line and three reads
+with the document already locked. Run `make test-doc-tree` in the guest
+test suite or `make run-vmware-doc` to compare both systems.
+
 `User` spawns `UserCmdLine`, waits for the task to become idle, and
 formats optional startup text before passing it to `XTalk`, as in
 `Kernel/KTask.HC`. `UserCmdLine` and `SrvCmdLine` call the named

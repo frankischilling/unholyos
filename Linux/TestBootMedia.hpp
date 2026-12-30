@@ -764,6 +764,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "Noise", "Beep", "Freq2Ona",
       "MAlloc", "CAlloc", "MAllocIdent", "Free", "LinkedLstDel", "DirEntryDel",
+      "GetStr", "PutKey", "RawDr", "DirCur",
       "MStrPrint", "PutFileLink", "StrNew", "StrLastRem",
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "DocPrint", "DocPutKey", "DocDel", "Print",
@@ -896,7 +897,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
       "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
       "FramePtrDelCpp", "MAllocCpp"};
-  Check(native_imports == 147 + std::size(editor_imports) +
+  Check(native_imports == 146 + std::size(editor_imports) +
             std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
@@ -987,7 +988,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.HashTableNew") &&
             import_names.contains("__unholyos_sysv.HashTableNewCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&
-            import_names.contains("__unholyos_sysv.RawDrCpp") &&
+            !import_names.contains("__unholyos_sysv.RawDrCpp") &&
             import_names.contains("__unholyos_sysv.IsDbgModeCpp") &&
             import_names.contains("__unholyos_sysv.DefineSubCpp") &&
             import_names.contains("__unholyos_sysv.DocBinFindNum") &&

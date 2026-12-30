@@ -308,7 +308,7 @@ EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp
-EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
+EXTERN GetI64GuestCpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
@@ -369,7 +369,7 @@ EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN NowDateTimeStructCpp,Bcd2BinCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
-EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp
+EXTERN DocTermNewCpp,DocGetKeyGuestCpp,DocScanLineGuestCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawPutChar,VGAFlush,PutFileLinkGuestCpp
@@ -1201,11 +1201,11 @@ HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
 HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
 HOLYC_COMMAND DocPutKeyHC,DocPutKey,3,0,HC_CALL_USER
 HOLYC_CPP DocTermNewHC,DocTermNewCpp,0
-HOLYC_CPP DocGetKeyHC,DocGetKeyCpp,1
-HOLYC_CPP DocScanLineHC,DocScanLineCpp,4
-HOLYC_CPP GetI64HC,GetI64Cpp,4
-HOLYC_CPP GetF64HC,GetF64Cpp,4
-HOLYC_CPP GetDateHC,GetDateCpp,4
+HOLYC_COMMAND DocGetKeyHC,DocGetKeyGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND DocScanLineHC,DocScanLineGuestCpp,4,0,HC_CALL_USER
+HOLYC_COMMAND GetI64HC,GetI64GuestCpp,4,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND GetF64HC,GetF64Cpp,4,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND GetDateHC,GetDateCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP DocCenterHC,DocCenterCpp,2
 HOLYC_CPP DocCollapseHC,DocCollapseCpp,2
 HOLYC_CPP DocBottomHC,DocBottomCpp,1
