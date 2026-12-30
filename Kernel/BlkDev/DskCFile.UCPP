@@ -997,6 +997,11 @@ static inline uint8_t *FBufferedRange(CFile *f,int64_t blk,int64_t cnt,int64_t s
   return f->clus_buf+offset*BLK_SIZE;
 }
 
+static inline bool FTraceClusters(bool guest)
+{
+  return guest && (__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1);
+}
+
 static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
                               CExeFrame frame)
 {
@@ -1015,7 +1020,8 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
     if (i) c=frame.Invoke(f->dv,ClusNumNextHC,c,i);
   } else if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
     return error;
-  bool batch=f->dv->fs_type==FSt_FAT32;
+  // A heap hook observes each FSetClus, including its exception frames.
+  bool batch=f->dv->fs_type==FSt_FAT32 && !FTraceClusters(guest);
   while (cnt) {
     // Native copies must fail on a short chain. The HolyC entry compares
     // even INVALID_CLUS against the previous cluster in FSetClus.
@@ -1180,7 +1186,8 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
     // FSetClus flushes the previous cluster before a change. Combining
     // clusters into one PIO command changes which sector sees a final
     // idle ERR and can replay data the drive already accepted.
-    bool batch=f->dv->fs_type==FSt_FAT32 && !(guest && bd->type==BDT_ATA);
+    bool batch=f->dv->fs_type==FSt_FAT32 && !(guest && bd->type==BDT_ATA) &&
+               !FTraceClusters(guest);
     for (int64_t pos=blk,left=cnt;left;) {
       int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;

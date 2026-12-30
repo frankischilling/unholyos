@@ -2,7 +2,7 @@
 
 extern "C" void DelHC(),FileFindHC(),CopySingleZHC(),FOpenHC();
 extern "C" void FileNameAbsHC(),_MALLOC(),_FREE();
-extern "C" void DirContextNewHC(),RedSeaFilesDelHC(),FAT32FilesDelHC();
+extern "C" void DirContextNewHC(),DirContextDelHC(),RedSeaFilesDelHC(),FAT32FilesDelHC();
 extern "C" void FBlkReadHC(),FBlkWriteHC(),FCloseHC(),FileReadHC(),FileWriteHC(),ThrowHC();
 
 struct CFileCopy
@@ -309,6 +309,6 @@ extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
     },&call,run);
   } else
     caller.Error("File System Not Supported\n",0,nullptr);
-  DirContextDelChecked(dirc,true,&caller);
+  frame.Invoke(dirc,DirContextDelHC,true);
   return res;
 }

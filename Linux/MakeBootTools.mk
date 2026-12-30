@@ -1,6 +1,7 @@
 COMPRESS_TEST := $(BUILD)/Linux/TestCompress
 STR_COMPARE_TEST := $(BUILD)/Linux/TestStrCompare
 DATE_TEST := $(BUILD)/Linux/TestKDate
+CMOS_TEST := $(BUILD)/Linux/TestCMOS
 TOSZ_COMMON := Linux/TOSZCommon.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP
 TOSZ_HEADERS := Linux/TOSZ.hpp Linux/TOSZNotes.inc Linux/BootMedia.hpp Kernel/Compress.UHPP
 TOSZ_TOOL := $(BUILD)/Linux/TOSZ
@@ -67,8 +68,15 @@ $(DATE_TEST): Linux/TestKDate.cpp $(BUILD)/Kernel/KDate.o $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ Linux/TestKDate.cpp $(BUILD)/Kernel/KDate.o
 
+$(CMOS_TEST): Linux/TestCMOS.cpp Kernel/KDate.UCPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -o $@ $<
+
+-include $(CMOS_TEST).d
+
 .PHONY: test-boot-tools
-test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(DATE_TEST)
+test-boot-tools: $(COMPRESS_TEST) $(STR_COMPARE_TEST) $(DATE_TEST) $(CMOS_TEST)
 	$(COMPRESS_TEST) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
 	$(STR_COMPARE_TEST)
 	$(DATE_TEST)
+	$(CMOS_TEST)

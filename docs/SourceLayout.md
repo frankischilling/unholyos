@@ -7303,7 +7303,12 @@ calendar expression syntax in `Kernel/StrScan.UCPP`.
 local calendar boundaries before subtracting the offset. Date/time
 formatting and directory listings add it back before displaying the
 date. `NowDateTimeStruct` reads the CMOS registers in reference order,
-under `SEMA_SYS_DATE`, and returns the local calendar record. `Bcd2Bin`
+under `SEMA_SYS_DATE`, and returns the local calendar record. As in
+`Kernel/KDate.HC`, it selects register A once before polling port
+`0x71`. If an update starts during the seven reads, the final check
+leaves A selected and the reader repeats the sample. The host test
+[checks the port sequence](../Linux/TestCMOS.cpp), including a tick
+at midnight and both binary and BCD dates. `Bcd2Bin`
 accumulates all sixteen nibbles of its input. Both routines have typed
 HolyC declarations in `Compiler/RuntimeHeaders.UCPP`.
 
@@ -8694,7 +8699,7 @@ second-cluster searches and retries after a failed read. Run
 `make test-storage-services` or the paired VMware document test.
 
 [LookupFrames.HC](../Linux/Fixtures/LookupFrames.HC) records each allocation
-and free during fourteen calls on each filesystem. It checks the rounded
+and free during eighteen calls on each filesystem. It checks the rounded
 size, the allocation that each free releases and the HolyC callers up to
 the test function. The two RedSea reads keep separate buffers until the
 second read returns. The FAT32 path passes through `ClusRead`,
@@ -8702,6 +8707,14 @@ second read returns. The FAT32 path passes through `ClusRead`,
 its own `CExcept` record. The assembly adapter in `Kernel/KernelA.inc`
 calls `SysTry` and `SysUntry` from the public function so the heap logger
 can identify it.
+
+When heap logging is active, `ClusBlkRead`, `FBlkRead` and `FBlkWrite`
+follow the per-cluster calls in `Kernel/BlkDev/DskClus.HC` and
+`DskCFile.HC`. The eight-block test checks the callers, the position
+and the bytes saved by the final flush. With logging off the reader
+can still combine adjacent clusters on a RAM disk. The `Del` check
+follows `DskCopy.HC` through `DirContextDel`, including the `Drv` and
+`Cd` calls and the release of the original directory and mask.
 
 `DskBlk.UCPP` copies aligned, disjoint RAM disk reads eight bytes at a
 time. Overlapping or unaligned ranges use the forward byte copy from
