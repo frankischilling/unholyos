@@ -401,6 +401,14 @@ compares every byte and deletes it. The comparator reports the median
 of nine samples each for 4 KiB and 64 KiB. These timings exclude
 formatting and data generation. They cover RAM storage only.
 
+[TSSAlloc.HC](../Linux/Fixtures/TSSAlloc.HC) gives a worker a private
+heap and runs out of space at each of the four allocations in
+`Kernel/MultiProc.HC::TSSNew`. It repeats the calls through
+`CPUStructInit`. The worker checks the exception callers, partial
+stack records, idle task, heap accounting and two untouched GDT entries.
+It releases the test heaps and idle tasks before exiting. Both guests
+should print `TSS allocation F F FF 0 DONE`.
+
 [SortTime.HC](../Linux/Fixtures/SortTime.HC) reports nine samples each for
 8,192 `QSortI64` values and `QSort` records of eight, four, seven and
 sixteen bytes. The first four paths start from the same 64 KiB buffer of

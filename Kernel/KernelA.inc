@@ -312,8 +312,7 @@ HC_RETURN_%+%%argc:
 %define HC_MAX_RETURN_ARGS %1
 %endmacro
 
-%macro HC_FRAME_ARGS 1
-	HC_FRAME_ENTER
+%macro HC_FRAME_REGS 1
 %if %1>=1
 	MOV	RDI,[RBP+16]
 %endif
@@ -332,6 +331,11 @@ HC_RETURN_%+%%argc:
 %if %1>=6
 	MOV	R9,[RBP+56]
 %endif
+%endmacro
+
+%macro HC_FRAME_ARGS 1
+	HC_FRAME_ENTER
+	HC_FRAME_REGS %1
 	HC_FRAME_ALIGN %1
 %endmacro
 
@@ -343,9 +347,23 @@ HC_RETURN_%+%%argc:
 	HC_FRAME_RANGE HC_ENTRY_%+%%argc
 HC_ENTRY_%+%%argc:
 	POP	RAX
+%if %%argc>=6
+	; Load the same six SysV registers after pushing any stack arguments.
+	HC_FRAME_ENTER
+	HC_FRAME_ALIGN %%argc
+%if %%argc>6
+	JMP	HC_ENTRY_6.registers
+%else
+.registers:
+	HC_FRAME_REGS 6
+	PUSH	RAX
+	RET
+%endif
+%else
 	HC_FRAME_ARGS %%argc
 	PUSH	RAX
 	RET
+%endif
 .end:
 %assign %%argc %%argc+1
 %endrep

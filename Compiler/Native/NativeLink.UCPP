@@ -1368,8 +1368,8 @@ static CNativeLinkError KernelLayout(CNativeLink &link,CKernelLink &kernel,uint6
         if (group && group<=KS_TASK_COUNT)
           kernel.definitions[KS_TASK_ENDS+group-1]=at;
       }
-    } else if (kind==KS_BSS) {
-      // Kernel.ld sorts the BSS inputs by decreasing alignment.
+    } else if (kind==KS_RODATA || kind==KS_DATA || kind==KS_BSS) {
+      // Kernel.ld packs each data section in decreasing alignment order.
       for (auto align=out.align;align;align>>=1)
         for (size_t i=1;i<link.header.shnum;i++) {
           auto &s=link.sections[i];

@@ -114,7 +114,7 @@ $(eval $(call probe_project,JobDispatchProbe,JobQueDel JobCtrlInit JobRunOne,$(P
 $(eval $(call probe_project,DefineEntryProbe,SysDefinesLoad UndefinedDefine,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,InterruptEntryProbe,IntFaultHndlrsNew IntCore0TimerHndlr Fault2 IntInit2,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MemInitProbe,Mem32DevInit Mem32DevIns BIOSTotalMem,$(PROCESSOR_TEST_ISO)))
-$(eval $(call probe_project,CPUInitProbe,CPUStructInit TaskDel,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,CPUInitProbe,TSSNew CPUStructInit TaskDel,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MainInitProbe,SysGlblsInit SysGrInit TimersInit KMain,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,LoadEntryProbe,LoadOneImport LoadPass1 LoadKernel,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,KernelLabelProbe,LoadKernel,$(PROCESSOR_TEST_ISO)))

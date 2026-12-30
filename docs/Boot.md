@@ -1870,7 +1870,10 @@ fields, links the dying queue and creates an idle task owned by the
 caller. The test inspects all 8,192 I/O bitmap bytes, the three stack
 tops and both TSS selectors. It saves the last unused descriptor pair
 before the call and restores it before freeing the test allocations.
-A successful run prints `CPU init 7F DONE`.
+The probe also gives `TSSNew` a private pool that holds just the task
+state segment. The first stack request must throw `OutMem` after the
+I/O bitmap is initialized and before either descriptor changes. Both
+the source and compiled module print `CPU init FF DONE`.
 
 `MemInitProbe.HC` compares `BIOSTotalMem` with the larger of the E801
 estimate and the sum of usable E820 ranges. With interrupts disabled
