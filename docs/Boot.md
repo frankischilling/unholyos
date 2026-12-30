@@ -359,10 +359,10 @@ Each boot that requests an accelerator reports the result of
 `query-kvm`. The 512 MiB startup test checks it again when booting
 the rebuilt DVD. In runs 52816349392 and 52816349394, the first QEMU
 used KVM and the second reported permission denied on `/dev/kvm`.
-That shard now uses the runner's own user ID with the `kvm` group
-for the test command when the group can access the device. Other
-runners still use a per-user ACL. On fallback the driver reports
-device access and prints the start of QEMU's diagnostic log.
+For accelerated shards the workflow sets `CI_KVM_ACL=1`. The CI
+launcher checks access before each `pc,accel=kvm:tcg` boot and
+requests a per-user ACL for the runner if needed. On fallback the
+driver reports device access and prints the start of QEMU's log.
 
 Both KVM and TCG run the lecture's original billion-iteration integer
 and floating-point loops, check both sums and inspect the subinteger
