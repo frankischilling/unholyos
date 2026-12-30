@@ -21,7 +21,7 @@ static void WidgetFooter(CDoc *doc)
   DocPrintCpp(doc,"%s",1,&text);
 }
 
-extern "C" int64_t PopUpLinkTypeCpp(bool include_anchor)
+extern "C" int64_t PopUpLinkTypeCpp(uint64_t include_anchor)
 {
   auto *doc=DocNewCpp(nullptr,nullptr);
   if (!doc)
@@ -39,7 +39,7 @@ extern "C" int64_t PopUpLinkTypeCpp(bool include_anchor)
       "$MU,\"To Dictionary Definition\",LE=LK_DEF$\n"
       "$MU,\"To Help Index\",LE=LK_HELP_INDEX$\n"
       "$MU,\"To Addr\",LE=LK_ADDR$\n",0,nullptr);
-  if (include_anchor)
+  if (uint8_t(include_anchor))
     DocPrintCpp(doc,"$MU,\"Place Anchor\",LE=LK_PLACE_ANCHOR$\n",0,nullptr);
   WidgetFooter(doc);
   const auto res=PopUpMenuCpp(doc,0);
@@ -47,8 +47,8 @@ extern "C" int64_t PopUpLinkTypeCpp(bool include_anchor)
   return res;
 }
 
-extern "C" bool GetLinkCpp(int64_t type,char **tag,char **link,bool *pop_up,
-                           bool *quote,char **html_link)
+extern "C" bool GetLinkCpp(int64_t type,char **tag,char **link,uint8_t *pop_up,
+                           uint8_t *quote,char **html_link)
 {
   constexpr const char *forms[]{
     "CEdFileLink", "CEdFileAnchorLink", "CEdFileFindLink", "CEdFileLineLink",
@@ -144,8 +144,8 @@ extern "C" bool GetLinkCpp(int64_t type,char **tag,char **link,bool *pop_up,
     *tag=label?label:StrNew(*e->tag?e->tag:dft_tag,heap);
   }
   *html_link=*e->html_link?StrNew(e->html_link,heap):nullptr;
-  *pop_up=e->pop_up;
-  *quote=e->quote;
+  *pop_up=e->pop_up!=0;
+  *quote=e->quote!=0;
   Free(e);
   return accepted;
 }
@@ -153,7 +153,7 @@ extern "C" bool GetLinkCpp(int64_t type,char **tag,char **link,bool *pop_up,
 static void EdInsLink(CDoc *doc)
 {
   char *tag=nullptr,*link=nullptr,*html_link=nullptr,*st=nullptr;
-  bool pop_up=false,quote=false;
+  uint8_t pop_up=false,quote=false;
   const auto type=PopUpLinkTypeCpp(true);
   if (type>=0 && GetLinkCpp(type,&tag,&link,&pop_up,&quote,&html_link)) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(pop_up?"+PU":""),
@@ -721,10 +721,10 @@ extern "C" int64_t PopUpSpriteTypeCpp()
   return res;
 }
 
-extern "C" char *EdSpriteLinkCpp(bool *pop_up,char **html_link)
+extern "C" char *EdSpriteLinkCpp(uint8_t *pop_up,char **html_link)
 {
   char *tag=nullptr,*link=nullptr,*res=nullptr;
-  bool quote=false;
+  uint8_t quote=false;
   const auto type=PopUpLinkTypeCpp(false);
   *html_link=nullptr;
   if (type>=0 && GetLinkCpp(type,&tag,&link,pop_up,&quote,html_link)) {
@@ -786,9 +786,9 @@ static char *EdSprite(int64_t bin_num,bool defer_num)
   }
   char flags[24],*tag=nullptr,*html_link=nullptr;
   if (type==EST_SPRITE_LINK) {
-    bool pop_up=false;
+    uint8_t pop_up=false;
     tag=EdSpriteLinkCpp(&pop_up,&html_link);
-    const CWidgetOption options[]{{true,"+L"},{pop_up,"+PU"}};
+    const CWidgetOption options[]{{true,"+L"},{pop_up!=0,"+PU"}};
     WidgetOptions(flags,options);
   } else if (type==EST_SPRITE_MACRO || type==EST_SPRITE_MENU) {
     auto *e=reinterpret_cast<CEdMacroSprite *>(CAlloc(sizeof(CEdMacroSprite),CurrentTask()->data_heap));

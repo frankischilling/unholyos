@@ -43,7 +43,7 @@ GLOBAL FifoU8NewHC,FifoU8DelHC,FifoU8InsHC,FifoU8RemHC
 GLOBAL FifoU8PeekHC,FifoU8FlushHC,FifoU8CntHC
 GLOBAL FifoI64NewHC,FifoI64DelHC,FifoI64InsHC,FifoI64RemHC
 GLOBAL FifoI64PeekHC,FifoI64FlushHC,FifoI64CntHC
-GLOBAL QSortHC,QSortI64HC,LstMatchHC
+GLOBAL LstMatchHC
 GLOBAL FileReadHC,FileNameAbsHC,DirNameAbsHC,DirCurHC,DirFileHC,ExtChgHC,ExtDftHC
 GLOBAL FileExtDotHC
 GLOBAL FileExtRemHC
@@ -147,7 +147,6 @@ GLOBAL MenuPushHC
 GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
 GLOBAL SettingsPushHC,SettingsPopHC
-GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
@@ -242,7 +241,7 @@ EXTERN FifoU8NewCpp,FifoU8DelCpp,FifoU8InsCpp,FifoU8RemCpp
 EXTERN FifoU8PeekCpp,FifoU8FlushCpp,FifoU8CntCpp
 EXTERN FifoI64NewCpp,FifoI64DelCpp,FifoI64InsCpp,FifoI64RemCpp
 EXTERN FifoI64PeekCpp,FifoI64FlushCpp,FifoI64CntCpp
-EXTERN QSortCpp,QSortI64Cpp,LstMatchCpp
+EXTERN LstMatchCpp
 EXTERN FileReadGuestCpp,FileNameAbsGuestCpp,DirNameAbsGuestCpp
 EXTERN DirCurGuestCpp,DirFileGuestCpp,ExtChgGuestCpp,ExtDftGuestCpp
 EXTERN FileExtDotCpp
@@ -365,7 +364,6 @@ EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
 EXTERN SettingsPushCpp,SettingsPop
-EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
@@ -523,8 +521,6 @@ HOLYC_CPP FifoI64RemHC,FifoI64RemCpp,2,1
 HOLYC_CPP FifoI64PeekHC,FifoI64PeekCpp,2,1
 HOLYC_CPP FifoI64FlushHC,FifoI64FlushCpp,1
 HOLYC_CPP FifoI64CntHC,FifoI64CntCpp,1
-HOLYC_CPP QSortHC,QSortCpp,4
-HOLYC_CPP QSortI64HC,QSortI64Cpp,3
 HOLYC_CPP LstMatchHC,LstMatchCpp,3
 HOLYC_COMMAND FileReadHC,FileReadGuestCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND FileNameAbsHC,FileNameAbsGuestCpp,2,0,HC_CALL_PRINT_HEAP
@@ -966,7 +962,7 @@ HOLYC_CPP WebCamReadHC,WebCamReadCpp,3
 HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
 HOLYC_CPP EFIStretchHC,EFIStretchCpp,1
 HOLYC_CPP EFIDimHC,EFIDimCpp,1
-HOLYC_CPP ScanFlagsHC,ScanFlagsCpp,3
+HOLYC_COMMAND ScanFlagsHC,ScanFlagsCpp,3,0,HC_CALL_USER
 BlkDevNextFreeSlotHC:
 	HC_FRAME_SETUP 2
 	TEST	DIL,DIL
@@ -1089,7 +1085,7 @@ BLK_TRANSFER BlkWriteHC,BlkWriteGuestCpp
 HOLYC_COMMAND BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP YorNHC,YorNCpp,0
-HOLYC_CPP StrPrintFlagsHC,StrPrintFlagsCpp,3
+HOLYC_COMMAND StrPrintFlagsHC,StrPrintFlagsCpp,3,0,HC_CALL_PRINT
 HOLYC_COMMAND GetOutOfDollarHC,GetOutOfDollar,0,0,HC_CALL_USER
 HOLYC_CPP AreYouSureHC,AreYouSureCpp,0
 ; Heap hooks run under the original MAlloc or Free frame. They may
@@ -1186,8 +1182,6 @@ HOLYC_COMMAND MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
 HOLYC_CPP SettingsPopHC,SettingsPop,2,0,{MOV RDX,R14}
-HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1
-HOLYC_CPP HostChgDskBodyHC,HostChgDskBodyCpp,1,1
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0
 HOLYC_CPP TextCharHC,TextCharCpp,5
 HOLYC_CPP TextLenStrHC,TextLenStrCpp,6

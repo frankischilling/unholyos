@@ -134,6 +134,7 @@ $(eval $(call probe_project,WildMatchProbe,WildMatch,$(STRINGS_TEST_ISO) $(START
 $(eval $(call probe_project,StringCompareProbe,StrICmp StrNCmp StrNICmp,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,PrintBufProbe,SPutChar OutStr MPrintQ MPrintq ArcDetermineCompressionType,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,SortEntryProbe,QSort2a QSort2b,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,SortFrames,QSort2b,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,SegEntryProbe,HasLower HashFunSegFind FunSegCacheAdd FunSegCacheFind StrPrintFunSeg,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,SegFields,HashFunSegFind,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 BOOT_PROBE_FILES += $(addprefix Linux/Fixtures/,LateImportDecls.HC ShortJumpForward.HC ShortJumpBackward.HC BinFileMissing.HC BinFileMalformed.HC)

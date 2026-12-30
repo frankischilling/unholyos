@@ -1732,6 +1732,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"ProfTimerInt","Prof","ProfCompare","ProfRep"})
     adapter_source(name,"Adam/Opt/Utils/Profiler");
   adapter_source("FindWiz","Adam/Opt/Utils/FindWiz");
+  adapter_source("HostChgDsk","Adam/Host");
   for (const char *name:{"TOSStaffIns","TOSStdIns"})
     adapter_source(name,"Adam/Opt/Utils/TOS");
   adapter_source("ToDolDoc","Adam/Opt/Utils/ToDolDoc");
@@ -1839,7 +1840,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");
-  for (const char *name:{"QSort2a","QSort2b"})
+  for (const char *name:{"QSort","QSortI64","QSort2a","QSort2b"})
     adapter_source(name,"Kernel/QSort");
   for (const char *name:{"HasLower","HashFunSegFind","FunSegFind","FunSegCacheAdd",
                          "FunSegCacheFind","StrPrintFunSeg","SrcLineNum","SrcFileName",

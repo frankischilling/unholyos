@@ -34,6 +34,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Key device frames FFFFFFFFFFF DONE\n",{},true},
     {"try-frames","/TryFrames.HC","","Try frames "," DONE",
      "Try frames 3 FFF FFF FF DONE\n",{},true},
+    {"control-bytes","/ControlBytes.HC","","Control bytes "," DONE",
+     "Control bytes FF DONE\n",{},true},
     {"stream-context","/StreamFrames.HC","","Stream context "," DONE",
      "Stream context 3FFFFFFFFFF DONE\n",{},true},
     {"print-frames","/PrintFrames.HC","","Print frames "," DONE",
