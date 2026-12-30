@@ -20,17 +20,15 @@ static void VerifyFormatRefusal(CMonitor &vm, const fs::path &dir,
 {
   auto test=TerminalProbe(vm,dir,boot,"format-text.bin");
   vm.ResetDeadline(45s);
-  test.cmd("WinMax;DocClear(,1);");
-  test.prompt_command("Let2Drv('C',0)->bd->flags|=BDF_READ_ONLY;");
-  test.prompt_command("Fmt('C',1,0);");
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.prompt_command("Let2Drv('C',0)->bd->flags|=BDF_READ_ONLY;Fmt('C',1,0);");
   test.wait_text("Drive Read Only");
   test.prompt_command("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");
-  test.prompt_command("Fmt('C',1);");
+  // Check the file before the terminal repaints after the confirmation.
+  test.prompt_command(R"(Fmt('C',1);"Format kept %d DONE\n",FileFind("C:/FormatDone.BIN");)");
   test.wait_text("ARE YOU SURE (y or n)?");
   test.key("n");
-  test.wait_text("NO");
-  test.prompt_command("FileFind(\"C:/FormatDone.BIN\");");
-  test.wait_text("=1");
+  test.wait_text_pair("ARE YOU SURE (y or n)? NO","Format kept 1 DONE");
 }
 
 static void DriveDataBase(CMonitor &vm, const fs::path &dir,
