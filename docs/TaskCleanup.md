@@ -34,6 +34,29 @@ keyboard and mouse driver until the window manager takes over.
 from `Kernel/KernelA.HH`. `Compiler/RuntimeMultiProc.inc` supplies the
 HolyC declarations from `Kernel/KernelC.HH`.
 
+## Ctrl-Alt-X
+
+In Terry A. Davis's `Kernel/Sched.HC`, `END_FOCUS_USER` saves the old
+focus and advances to the next window. With no previous focus the
+scheduler starts at Seth. Otherwise it switches FS to the old task.
+If `WIf_SELF_FOCUS` is set, the scheduler checks that task for readiness
+and leaves it alive. Otherwise it sets `TASKf_KILL_TASK` and enters
+`END_RSI_TASK` immediately. A pending Ctrl-Alt-C reaches the new focus
+after `TaskEnd` has handled the old one.
+
+`Kernel/Sched.asm` keeps the old pointer in R12 across the System V
+callback. The native task check also routes a stale pointer to Seth.
+The separate HolyC `Kill` function still checks the window manager and
+the Seth tasks.
+
+[FocusExit.HC](../Linux/Fixtures/FocusExit.HC) puts two child tasks in
+the queue. The first check observes which runs when the old focus has
+`WIf_SELF_FOCUS` set. The second queues both shortcuts and checks the old
+task's callback, wake time and flags while the new focus holds a break
+lock. The callback runs once. The original and native Workstation guests
+both print `Focus exit FF DONE`. Run `make run-vmware-doc` or the
+individual `test-task-cleanup-1` and `test-task-cleanup-2` targets.
+
 ## HolyC bindings
 
 `TaskStkNew`, `TaskInit`, `TaskDel` and `TaskEnd` are kernel exports.
