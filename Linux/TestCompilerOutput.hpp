@@ -1184,7 +1184,7 @@ constexpr CTextProbe adam_mem_probes[]{
     {"heap-entry","/HeapEntryProbe.HC","","Heap entries ","DONE",
      "Heap entries 3F DONE\n",{},true},
     {"heap-frames","/HeapFrames.HC","","Heap frames ","DONE",
-     "Heap frames 1FFF DONE\n",{},true}};
+     "Heap frames 7FFF DONE\n",{},true}};
 constexpr CTextProbe adam_mem_aot_probes[]{
     {"adam-mem-aot","/AdamMemAOTProbe.HC","","Adam memory AOT compile ","Adam memory AOT load ",
      "Adam memory AOT compile 0\nTask can't HeapRep on self.\nTask can't HeapRep on self.\nAdam memory 1FFF\nAdam memory AOT load 1\n",adam_mem_exceptions,true}};
