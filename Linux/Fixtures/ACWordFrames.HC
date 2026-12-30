@@ -1,14 +1,15 @@
 // Terry A. Davis's Adam/AutoComplete/ACInit.HC.
 // Observe the guest's allocations and releases on the caller's stack.
+#define ACF_MAX 2048
 CTask *acf_task;
-CTask *acf_owner[512];
-I64 acf_n,acf_req[512],acf_pc[512][9];
-U8 *acf_p[512];
+CTask *acf_owner[ACF_MAX];
+I64 acf_n,acf_req[ACF_MAX],acf_pc[ACF_MAX][9];
+U8 *acf_p[ACF_MAX];
 
 U0 AcfAlloc(U8 *p)
 {
   I64 i,j,*bp=GetRBP;
-  if (Fs==acf_task && acf_n<512) {
+  if (Fs==acf_task && acf_n<ACF_MAX) {
     j=acf_n++;
     acf_p[j]=p;
     bp=*bp;
@@ -26,7 +27,7 @@ U0 AcfAlloc(U8 *p)
 U0 AcfFree(U8 *p)
 {
   I64 i,j;
-  if (Fs==acf_task && acf_n<512) {
+  if (Fs==acf_task && acf_n<ACF_MAX) {
     j=acf_n++;
     acf_p[j]=p;
     acf_req[j]=-1;
@@ -102,7 +103,7 @@ Bool AcfRun(I64 mode)
   }
   POPFD
   acf_task=NULL;
-  if (GetRSP==sp && acf_n>0 && acf_n<512 && Fs->cur_dv==dv &&
+  if (GetRSP==sp && acf_n>0 && acf_n<ACF_MAX && Fs->cur_dv==dv &&
       !dv->owning_task && !dv->bd->owning_task) {
     if (!mode)
       ok=acf_n==4 && ac.num_words==2 && a==b && a==acf_p[0] &&
@@ -136,10 +137,132 @@ Bool AcfRun(I64 mode)
   return ok;
 }
 
+Bool AcfDictEntry(I64 i,U8 *name,I64 block,Bool init)
+{
+  CHashGeneric *w=HashFind(name,ac.hash_table,HTT_DICT_WORD);
+  I64 len=StrLen(name)+1;
+  if (!w || w->str!=w+1 || w->user_data0!=block ||
+      acf_req[i]!=len || acf_req[i+1]!=len || acf_req[i+2]!=-1 ||
+      acf_req[i+3]!=sizeof(CHashGeneric)+len || acf_req[i+4]!=-1 ||
+      acf_p[i]!=acf_p[i+2] || acf_p[i+1]!=acf_p[i+4] ||
+      acf_p[i+3]!=w || acf_owner[i+3]!=adam_task) return FALSE;
+  return AcfSite(i,2,"StrNew") && AcfSite(i,3,"MStrUtil") &&
+    AcfSite(i+1,3,"MStrUtil") && AcfSite(i+2,2,"MStrUtil") &&
+    AcfSite(i+3,2,"CAlloc") && AcfSite(i+3,3,"ACAlloc") &&
+    AcfSite(i+3,4,"ACDWordsLoad") && AcfSite(i+4,2,"ACDWordsLoad") &&
+    (!init || AcfSite(i+3,5,"ACInit")) && AcfSite(i+3,5+init,"AcfReload");
+}
+
+Bool AcfReload(Bool init,U8 *words)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  U8 *old=acd.word_lst,*cur=ac.cur_word;
+  I64 i,j,k,sp=GetRSP;
+  CHashTable *table=ac.hash_table;
+  CHashAC *one;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  acf_task=Fs;
+  acf_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&AcfAlloc;
+  ext[EXT_HEAPLOG_FREE]=&AcfFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  if (init) ACInit("/Words.TXT");
+  else ACDWordsLoad;
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  acf_task=NULL;
+  AutoComplete(OFF);
+  if (GetRSP!=sp || acf_n>=ACF_MAX || acd.num_words!=2 ||
+      acd.word_lst_size!=16 || MemCmp(acd.word_lst,words,16) ||
+      Fs->cur_dv->owning_task || Fs->cur_dv->bd->owning_task) return FALSE;
+  for (j=0;j<acf_n;j++)
+    if (acf_p[j]==old && acf_req[j]==-1 && AcfSite(j,2,"ACDWordsLoad")) break;
+  // The previous list is freed after FileRead and before AMAlloc.
+  if (j<8 || j+12>=acf_n || acf_p[j+1]!=acd.word_lst ||
+      acf_req[j+1]!=16 || acf_owner[j+1]!=adam_task ||
+      !AcfSite(j+1,2,"AMAlloc") || !AcfSite(j+1,3,"ACDWordsLoad") ||
+      !AcfDictEntry(j+2,"APPLE",0,init) || !AcfDictEntry(j+7,"PEAR",513,init))
+    return FALSE;
+  // ExpandBuf leaves the result live while FileRead frees three temporaries.
+  i=j-8;
+  if (acf_req[i]!=17 || acf_req[i+1]!=sizeof(CArcCtrl) ||
+      acf_req[i+2]!=(1<<ARC_BITS_MAX) || acf_req[i+3]!=-1 || acf_req[i+4]!=-1 ||
+      acf_p[i+2]!=acf_p[i+3] || acf_p[i+1]!=acf_p[i+4] ||
+      acf_p[i]!=acf_p[j+12] || acf_req[j+12]!=-1 ||
+      !AcfSite(i,2,"ExpandBuf") || !AcfSite(i,3,"FileRead") ||
+      !AcfSite(i,4,"ACDWordsLoad") || !AcfSite(i+1,2,"CAlloc") ||
+      !AcfSite(i+1,3,"ArcCtrlNew") || !AcfSite(i+2,2,"ArcCtrlNew") ||
+      !AcfSite(i+3,2,"ArcCtrlDel") || !AcfSite(i+4,2,"ArcCtrlDel") ||
+      !AcfSite(j+12,2,"ACDWordsLoad")) return FALSE;
+  if (!init) return acf_n==j+13 && ac.hash_table==table && ac.cur_word==cur;
+  for (k=0;k<j;k++)
+    if (acf_p[k]==cur && acf_req[k]==-1 && AcfSite(k,2,"ACInit")) break;
+  if (k<3 || k>=j || acf_p[k-3]!=table || !AcfSite(k-3,2,"HashTableDel") ||
+      !AcfSite(k-3,3,"ACInit") || acf_p[k-2]!=ac.hash_table ||
+      acf_req[k-2]!=sizeof(CHashTable) || acf_req[k-1]!=2048*8 ||
+      acf_owner[k-2]!=adam_task || acf_owner[k-1]!=adam_task ||
+      !AcfSite(k-2,3,"HashTableNew") || !AcfSite(k-1,4,"ACInit")) return FALSE;
+  one=HashFind("one",ac.hash_table,HTT_WORD);
+  for (k++;k<j;k++)
+    if (acf_p[k]==one && acf_req[k]==sizeof(CHashAC)) break;
+  return k<j && ac.num_words==4 && AcfSite(k,4,"ACHashAdd") &&
+    AcfSite(k,5,"ACSingleFileAdd") && AcfSite(k,6,"ACMainFileLstTraverse") &&
+    AcfSite(k,7,"ACInit") && AcfSite(k,8,"AcfReload");
+}
+
+// Exercise the ordinary, 7-bit and 8-bit archive paths from Compress.HC.
+// The longer inputs grow the code width to 12 bits and recycle entries.
+Bool AcfArchive(I64 type)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  I64 n=32768,mask=255,i,r=0x6254,sp=GetRSP;
+  U8 *src,*out;
+  CArcCompress *a;
+  Bool ok;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  if (type==CT_NONE) n=7;
+  if (type==CT_7_BIT) mask=127;
+  src=CAlloc(n);
+  for (i=0;i<n && i<12000;i++) {
+    r=(r*1664525+1013904223)&0xFFFFFFFF;
+    src[i]=(r>>24)&mask;
+  }
+  a=CompressBuf(src,n);
+  acf_task=Fs;
+  acf_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&AcfAlloc;
+  ext[EXT_HEAPLOG_FREE]=&AcfFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  out=ExpandBuf(a,adam_task);
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  acf_task=NULL;
+  ok=GetRSP==sp && a->compression_type==type && out && !out[n] &&
+     !MemCmp(src,out,n) && acf_req[0]==n+1 && acf_p[0]==out &&
+     acf_owner[0]==adam_task && AcfSite(0,1,"MAlloc") &&
+     AcfSite(0,2,"ExpandBuf") && AcfSite(0,3,"AcfArchive");
+  if (type==CT_NONE)
+    ok=ok && acf_n==1;
+  else
+    ok=ok && acf_n==5 && !acf_owner[1] && !acf_owner[2] &&
+       acf_req[1]==sizeof(CArcCtrl) && acf_req[2]==(1<<ARC_BITS_MAX) &&
+       acf_p[2]==acf_p[3] && acf_p[1]==acf_p[4] &&
+       AcfSite(1,3,"ArcCtrlNew") && AcfSite(1,4,"ExpandBuf") &&
+       AcfSite(2,2,"ArcCtrlNew") && AcfSite(2,3,"ExpandBuf") &&
+       AcfSite(3,2,"ArcCtrlDel") && AcfSite(4,2,"ArcCtrlDel");
+  Free(out);
+  Free(a);
+  Free(src);
+  return ok;
+}
+
 U0 ACWordFrames()
 {
   CAutoCompleteGlbls saved;
-  Bool on=AutoComplete(OFF);
+  CAutoCompleteDictGlbls dict;
+  Bool on=AutoComplete(OFF),enabled=Bt(&sys_run_level,RLf_AUTO_COMPLETE);
   I64 i,bits=0,letter=DrvNextFreeLet('A');
   CBlkDev *bd=BlkDevNextFreeSlot(letter,BDT_RAM);
   U8 *dir=DirCur,*disk=CAlloc(256*BLK_SIZE),buf[BLK_SIZE];
@@ -147,6 +270,7 @@ U0 ACWordFrames()
   I64 (*write)(CDrv *,U8 *,U8 *,U8 *,I64,CDate,I64);
   write=&RedSeaFileWrite;
   MemCpy(&saved,&ac,sizeof(CAutoCompleteGlbls));
+  MemCpy(&dict,&acd,sizeof(CAutoCompleteDictGlbls));
   bd->max_blk=255;
   bd->RAM_dsk=disk;
   if (BlkDevAdd(bd,,FALSE,TRUE)==1 && Drv(letter) && Fs->cur_dv->bd==bd) {
@@ -160,9 +284,31 @@ U0 ACWordFrames()
              RS_ATTR_COMPRESSED);
     for (i=0;i<4;i++)
       if (AcfRun(i)) Bts(&bits,i);
+    DirMk("Adam");
+    DirMk("Adam/AutoComplete");
+    MemSet(buf,0,16);
+    buf[0]=ACD_WORD_CHAR;
+    StrCpy(buf+1,"Apple");
+    StrCpy(buf+9,"Pear");
+    buf[14]=1;
+    buf[15]=2;
+    FileWrite(ACD_WORD_FILENAME,buf,16);
+    ac.hash_table=HashTableNew(16,adam_task);
+    ac.cur_word=AStrNew("prior");
+    acd.word_lst=AStrNew("old");
+    acd.word_lst_size=4;
+    if (AcfReload(FALSE,buf)) bits|=16;
+    if (AcfReload(TRUE,buf)) bits|=32;
+    for (i=CT_NONE;i<=CT_8_BIT;i++)
+      if (AcfArchive(i)) Bts(&bits,i+5);
+    HashTableDel(ac.hash_table);
+    Free(ac.cur_word);
+    Free(acd.word_lst);
     Cd(dir);
   }
   MemCpy(&ac,&saved,sizeof(CAutoCompleteGlbls));
+  MemCpy(&acd,&dict,sizeof(CAutoCompleteDictGlbls));
+  LBEqu(&sys_run_level,RLf_AUTO_COMPLETE,enabled);
   BlkDevDel(bd);
   Free(disk);
   Free(dir);

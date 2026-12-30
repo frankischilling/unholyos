@@ -404,6 +404,7 @@ HC_ENTRY_%+%%argc:
 	%1 HC_COMMAND_0,HC_COMMAND_1,HC_COMMAND_2,HC_COMMAND_3,HC_COMMAND_4
 	%1 HC_INVOKE,HC_INVOKE_USER,HC_INVOKE_PRINT
 	%1 HC_INVOKE_HEAP,HC_INVOKE_GUARD,HC_INVOKE_LEAVE
+	%1 HC_INVOKE_GUARD.body,HC_INVOKE_GUARD.result
 %assign %%argc 0
 %rep HC_KERNEL_ARGS+1
 	%1 HC_ENTRY_%+%%argc,HC_RETURN_%+%%argc,HC_RETURN_U8_%+%%argc
@@ -675,9 +676,7 @@ EXTERN %2
 %1:
 	POP	RAX
 	HC_INVOKE_SAVE_REGS %2
-%if %2!=HC_CALL_DISK
 	HC_INVOKE_PUSH %2
-%endif
 	PUSH	RAX
 %if %2=HC_CALL_PRINT_HEAP
 	; Pass ZF back to the caller. Only the variadic path needs RBX
@@ -693,12 +692,38 @@ EXTERN %2
 .end:
 %endmacro
 
+; Two near calls, MOV RBX,RAX and a short jump precede the catch.
+%define HC_GUARD_CATCH_OFFSET 15
 %macro HC_INVOKE_TABLE 0
 	HC_INVOKE_ENTRY HC_INVOKE,0
 	HC_INVOKE_ENTRY HC_INVOKE_USER,HC_CALL_USER
 	HC_INVOKE_ENTRY HC_INVOKE_PRINT,HC_CALL_PRINT
 	HC_INVOKE_ENTRY HC_INVOKE_HEAP,HC_CALL_PRINT_HEAP
-	HC_INVOKE_ENTRY HC_INVOKE_GUARD,HC_CALL_DISK
+	; Keep the SysTry and SysUntry return addresses in the disk command.
+	; RDI points to CFileGuard. SysTry saves the owner and release routine
+	; in RDI and RSI and leaves the guard on the stack for the body.
+	GLOBAL HC_INVOKE_GUARD.body,HC_INVOKE_GUARD.result
+	HC_FRAME_RANGE HC_INVOKE_GUARD
+HC_INVOKE_GUARD:
+	POP	RAX
+	HC_INVOKE_SAVE_REGS HC_CALL_DISK
+	PUSH	RDI
+	MOV	RSI,[RDI+8]
+	MOV	RDI,[RDI]
+	LEA	RCX,[RAX+HC_GUARD_CATCH_OFFSET]
+	PUSH	RCX
+	LEA	RCX,[REL FileGuard.release]
+	PUSH	RCX
+	PUSH	RAX
+	RET
+.body:
+	MOV	RAX,[RSP+8]
+	MOV	RDI,[RAX+16]
+	JMP	[RAX+24]
+.result:
+	MOV	RAX,RBX
+	ADD	RSP,8
+.end:
 	HC_FRAME_RANGE HC_INVOKE_LEAVE
 HC_INVOKE_LEAVE:
 	HC_INVOKE_POP HC_CALL_USER
@@ -718,33 +743,23 @@ HC_INVOKE_LEAVE:
 	HC_INVOKE_SAVE_REGS %%mode
 %endif
 %if %%mode=HC_CALL_DISK
-	; A null entry runs a protected native body between this command's
-	; own SysTry and SysUntry sites. RDI points to CFileGuard.
+	; A null entry runs a protected native body.
 	TEST	RDX,RDX
 	JNZ	.dispatch
-%ifdef HC_SHARED_COMMANDS
 	CALL	HC_INVOKE_GUARD
-%endif
-	PUSH	RDI
-	MOV	RSI,[RDI+8]
-	MOV	RDI,[RDI]
-	LEA	RAX,[REL .accepted]
-	PUSH	RAX
-	LEA	RAX,[REL FileGuard.release]
-	PUSH	RAX
+%%try:
 	CALL	SysTryHC
-	MOV	RAX,[RSP]
-	MOV	RDI,[RAX+16]
-	CALL	[RAX+24]
+	CALL	HC_INVOKE_GUARD.body
 	MOV	RBX,RAX
-	JMP	.untry
+	JMP	SHORT .untry
 .accepted:
+%if $-%%try!=HC_GUARD_CATCH_OFFSET
+	%error "Unexpected disk command catch offset"
+%endif
 	XOR	EBX,EBX
 .untry:
 	CALL	SysUntryHC
-	MOV	RAX,RBX
-	ADD	RSP,8
-	JMP	.done
+	JMP	HC_INVOKE_GUARD.result
 .dispatch:
 %endif
 %ifdef HC_SHARED_COMMANDS

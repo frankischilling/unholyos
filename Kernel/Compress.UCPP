@@ -298,7 +298,9 @@ extern "C" bool ArcFinishCompressionCpp(CArcCtrl *c)
   return true;
 }
 
-extern "C" void ArcExpandBufCpp(CArcCtrl *c)
+// A complete archive must finish on a code boundary. A stream can pause
+// halfway through a string and drain the rest into the next output buffer.
+static bool ArcExpand(CArcCtrl *c,uint8_t *assigned)
 {
   auto *dst = c->dst_buf + c->dst_pos;
   auto *limit = c->dst_buf + c->dst_size;
@@ -312,6 +314,8 @@ extern "C" void ArcExpandBufCpp(CArcCtrl *c)
     unsigned lastcode = c->saved_basecode;
     if (lastcode == UINT32_MAX && ArcCodeRead(c->src_buf, c->src_size, pos,
                                               c->next_bits_in_use, lastcode)) {
+      if (assigned && lastcode>=uint64_t(c->min_table_entry))
+        return false;
       *dst++ = lastcode;
       ArcEntryGetCpp(c);
       c->last_ch = lastcode;
@@ -327,8 +331,9 @@ extern "C" void ArcExpandBufCpp(CArcCtrl *c)
       }
       while (code >= uint64_t(c->min_table_entry)) {
         if (code >= ARC_TABLE_SIZE ||
-            c->stk_ptr == c->stk_base + ARC_TABLE_SIZE - 1)
-          RaiseHolyC(COMPRESS_ERROR);
+            c->stk_ptr == c->stk_base + ARC_TABLE_SIZE - 1 ||
+            (assigned && !(assigned[code>>3]&(1U<<(code&7)))))
+          return false;
         *c->stk_ptr++ = c->compress[code].ch;
         code = c->compress[code].basecode;
       }
@@ -337,6 +342,10 @@ extern "C" void ArcExpandBufCpp(CArcCtrl *c)
 
       c->entry_used = true;
       auto *tmp = c->cur_entry;
+      if (assigned) {
+        const auto i=tmp-c->compress;
+        assigned[i>>3]|=1U<<(i&7);
+      }
       tmp->basecode = lastcode;
       tmp->ch = c->last_ch;
       tmp->next = c->hash[lastcode];
@@ -349,20 +358,24 @@ extern "C" void ArcExpandBufCpp(CArcCtrl *c)
   }
   c->src_pos = pos;
   c->dst_pos = dst - c->dst_buf;
+  return !assigned || (dst==limit && c->stk_ptr==c->stk_base);
 }
 
-extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type)
+extern "C" void ArcExpandBufCpp(CArcCtrl *c)
 {
-  auto *hc = CurrentTask()->data_heap;
-  auto *c = reinterpret_cast<CArcCtrl *>(CAlloc(sizeof(CArcCtrl), hc));
-  if (!c)
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  if (!ArcExpand(c,nullptr))
+    RaiseHolyC(COMPRESS_ERROR);
+}
+
+extern "C" void _MALLOC(),_FREE(),CAllocHC(),ArcCtrlNewHC(),ArcCtrlDelHC();
+
+extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand,int64_t compression_type,CExeFrame frame)
+{
+  auto *c=reinterpret_cast<CArcCtrl *>(
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CArcCtrl)),CAllocHC,0));
   if (expand) {
-    c->stk_base = MAlloc(ARC_TABLE_SIZE, hc);
-    if (!c->stk_base) {
-      Free(c);
-      RaiseHolyC(0x6D654D74754FULL);
-    }
+    c->stk_base=reinterpret_cast<uint8_t *>(
+        frame.Invoke(reinterpret_cast<void *>(ARC_TABLE_SIZE),_MALLOC,0));
     c->stk_ptr = c->stk_base;
   }
   c->min_bits = compression_type == CT_7_BIT ? 7 : 8;
@@ -376,10 +389,10 @@ extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type)
   return c;
 }
 
-extern "C" void ArcCtrlDelCpp(CArcCtrl *c)
+extern "C" void ArcCtrlDelCpp(CArcCtrl *c,CExeFrame frame)
 {
-  Free(c->stk_base);
-  Free(c);
+  frame.Invoke(c->stk_base,_FREE);
+  frame.Invoke(c,_FREE);
 }
 
 static uint8_t *ExpandBufAlloc(const uint8_t *data,size_t size,size_t &expanded,
@@ -446,7 +459,37 @@ extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc,void *mem_task,CExeFram
 {
   if (BadArc(arc))
     frame.Invoke(reinterpret_cast<void *>(COMPRESS_ERROR),ThrowHC,0);
-  return ExpandBuf(arc,mem_task,SIZE_MAX);
+  if (!(__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1))
+    return ExpandBuf(arc,mem_task,SIZE_MAX);
+
+  // Compress.HC puts only the result on mem_task's heap. A heap hook
+  // also sees the full archive controller and its separate decode stack.
+  auto *src=reinterpret_cast<const uint8_t *>(arc);
+  CArcCompress header;
+  if (!ArcReadHeader(src,arc->compressed_size,header))
+    return nullptr;
+  auto *res=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(header.expanded_size+1),_MALLOC,mem_task));
+  res[header.expanded_size]=0;
+  if (header.compression_type==CT_NONE)
+    MemCpy(res,src+sizeof(header),header.expanded_size);
+  else {
+    auto *c=reinterpret_cast<CArcCtrl *>(
+        frame.Invoke(reinterpret_cast<void *>(1),ArcCtrlNewHC,header.compression_type));
+    c->src_size=header.compressed_size<<3;
+    c->src_pos=sizeof(header)<<3;
+    c->src_buf=src;
+    c->dst_size=header.expanded_size;
+    c->dst_buf=res;
+    uint8_t assigned[ARC_TABLE_SIZE/8]{};
+    const bool ok=ArcExpand(c,assigned);
+    frame.Invoke(c,ArcCtrlDelHC);
+    if (!ok) {
+      frame.Invoke(res,_FREE);
+      return nullptr;
+    }
+  }
+  return res;
 }
 
 extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
