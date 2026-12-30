@@ -1,5 +1,7 @@
 #include "DolDoc.UHPP"
 #include "DocLinkIndex.UHPP"
+#include "DocGr.UHPP"
+#include "../MakeAdam.UHPP"
 
 bool DocHelpRegister(const char *index,const char *file,const char *source,
                      uint64_t line)
@@ -75,24 +77,52 @@ static bool DocHelpFiles()
 
 bool DolDocHelpInit()
 {
-  // MakeGr loaded SpriteMesh.HC after the native headers. DocGr.HC
-  // comes later in MakeAdam.HC and its private DrawIt takes precedence.
-  auto *table=CurrentTask()->hash_table;
-  auto *picker=reinterpret_cast<CHashExport *>(
-      HashFind("DitherColorDrawIt",table,HTT_EXPORT_SYS_SYM));
-  auto *first=reinterpret_cast<CHashFun *>(HashSingleTableFind("DrawIt",table,HTT_FUN));
-  auto *second=reinterpret_cast<CHashFun *>(HashSingleTableFind("DrawIt",table,HTT_FUN,2));
-  if (!picker || !first || !second || first->exe_addr==second->exe_addr)
-    return false;
-  if (reinterpret_cast<uintptr_t>(first->exe_addr)!=picker->val) {
-    if (reinterpret_cast<uintptr_t>(second->exe_addr)!=picker->val)
-      return false;
-    HashRemove(&second->cls.sym.hash,table);
-    HashAdd(&second->cls.sym.hash,table);
-  }
   return DocHelpFiles() &&
          DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
                          "/Adam/DolDoc/MakeDoc.HC.Z",5);
+}
+
+extern "C" {
+extern const uint8_t doc_gr_source[];
+extern const size_t doc_gr_size;
+void UndefinedExternHC();
+void PopUpColorHC(),PopUpColorLightingHC(),PopUpTransformHC();
+void DitherColorDrawItHC(),DitherColor2HC(),PopUpColorDitherHC();
+}
+
+bool DocGrExterns(CHashTable *table)
+{
+  // The loader already knows the four native adapters. TempleOS has only
+  // the AExts declarations here. Keep their slots for PrsFunJoin so earlier
+  // graphics calls follow the definitions that MakeDoc loads later.
+  static constexpr const char *names[]{
+      "PopUpColor","PopUpColorLighting","PopUpTransform","PopUpColorDither"};
+  for (auto *name:names) {
+    auto *fun=reinterpret_cast<CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
+    if (!fun || fun->cls.sym.dbg_info || !fun->cls.sym.src_link ||
+        reinterpret_cast<uintptr_t>(fun->exe_addr)!=CmpSysExport(name))
+      return false;
+    fun->exe_addr=reinterpret_cast<uint8_t *>(UndefinedExternHC);
+    fun->cls.flags=(fun->cls.flags&~FF__EXTERN)|CF_EXTERN;
+  }
+  return true;
+}
+
+bool MakeDocGr(CHashTable *table,CExeCode **retained_code,CAdamSourceBinding (&bindings)[6])
+{
+  // SpriteMesh has already captured its own DrawIt. DocGr defines the
+  // second private function under the same name for the dither picker.
+  CAdamSourceVersion source{doc_gr_source,doc_gr_size};
+  if (!AdamSourceLoad("/Adam/DolDoc/DocGr.HC",retained_code,0,&source))
+    return false;
+  const CAdamAdapter adapters[]{
+      {"PopUpColor",3,PopUpColorHC,source.matched ? nullptr : &doc_gr_edits.color},
+      {"PopUpColorLighting",1,PopUpColorLightingHC,source.matched ? nullptr : &doc_gr_edits.lighting},
+      {"PopUpTransform",1,PopUpTransformHC,source.matched ? nullptr : &doc_gr_edits.transform},
+      {"DrawIt",2,DitherColorDrawItHC},
+      {"DitherColor2",1,DitherColor2HC},
+      {"PopUpColorDither",1,PopUpColorDitherHC,source.matched ? nullptr : &doc_gr_edits.dither}};
+  return AdamStageSources(table,bindings,adapters,source.matched);
 }
 
 static bool DocPathPrefix(const char *path,const char *prefix)

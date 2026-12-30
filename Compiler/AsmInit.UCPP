@@ -477,6 +477,7 @@ static bool CmpFillHash(CHashTable *table,bool gr_source)
     const char *name, *data;
   } gr_defines[]{
       {"GR_SCALE","(1<<32)"},
+      {"PU_SPACING","10"},
       {"SPG_TYPE_MASK","0x7F"},
       {"SPF_SEL","0x80"},
       {"SPf_SEL","7"},
@@ -531,7 +532,6 @@ static bool CmpFillHash(CHashTable *table,bool gr_source)
       {"EF_RENUM_ASM", "2"},
       {"EF_CTRL_SLIDER", "3"},
       {"EF_CH_SC", "4"},
-      {"PU_SPACING","10"},
       {"SK_NAME", "0"},
       {"SK_CLUS", "1"},
       {"RR_UNREGISTER", "-1"},
@@ -670,7 +670,7 @@ static bool CmpFillHash(CHashTable *table,bool gr_source)
   for (const auto &v:compiler_defines)
     if (!CmpDefine(table,v.name,v.data,v.line,v.index,"Compiler/CompilerA.HH"))
       return false;
-  // MakeGr reads these declarations from Gr.HH and GrDC.HC.
+  // MakeGr and MakeDoc read these declarations from the graphics sources.
   // Standalone compiler tables still need their translated forms.
   if (!gr_source)
     for (const auto &v:gr_defines)
@@ -713,7 +713,7 @@ bool CmpLoadHeaders(CHashTable *table,bool gr_source)
   auto *asm_hash=CmpHeaderTable(gr_source,true);
   if (!asm_hash)
     return false;
-  if (!CmpAdamSourceLinks(asm_hash)) {
+  if (!CmpAdamSourceLinks(asm_hash,gr_source)) {
     HashTableDelCpp(asm_hash);
     return false;
   }

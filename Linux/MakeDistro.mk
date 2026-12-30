@@ -293,13 +293,14 @@ $(TEST_ISO): Linux/Fixtures/UtilityCommands.HC
 $(TEST_ISO): Linux/Fixtures/DocBinCommands.HC
 $(TEST_ISO): Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/MenuCommands.HC Linux/Fixtures/MenuArgProbe.HC
 $(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC Linux/Fixtures/DVDInstallerFresh.HC $(WIN_MOUSE_PROBES)
+$(TEST_ISO): Linux/Fixtures/DocGrCalls.HC
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
 $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/FileMgrTreeProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
 	--file Linux/Fixtures/DVDInstallerFresh.HC --file Linux/Fixtures/ACCallbacks.HC \
-	--file Linux/Fixtures/UtilityCommands.HC \
+	--file Linux/Fixtures/UtilityCommands.HC --file Linux/Fixtures/DocGrCalls.HC \
 	--file Linux/Fixtures/DocBinCommands.HC \
 	--file Linux/Fixtures/MenuCommands.HC --file Linux/Fixtures/MenuArgProbe.HC $(addprefix --file ,$(WIN_MOUSE_PROBES))
 $(DISTRO_DVDS) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk

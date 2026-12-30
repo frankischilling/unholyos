@@ -273,9 +273,9 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                               "Adam/AMem.HC","Adam/TaskRep.HC"})
     Require(!dvd.contains(file) && Expand(file+".Z",FindFile(dvd,file+".Z"))==FileRead(file),
             "Wrong debug Adam source: "+file);
-  for (const std::string path:{"Adam/Gr/Gr.HH","Adam/Gr/GrExt.HC"})
+  for (const std::string path:{"Adam/Gr/Gr.HH","Adam/Gr/GrExt.HC","Adam/DolDoc/DocGr.HC"})
     Require(!dvd.contains(path+".Z") && FindFile(dvd,path)==FileRead(path),
-            "Wrong graphics header: "+path);
+            "Wrong graphics source: "+path);
   size_t adam_sources=0;
   for (const auto &entry:fs::recursive_directory_iterator(root/"Adam")) {
     const auto ext=entry.path().extension();

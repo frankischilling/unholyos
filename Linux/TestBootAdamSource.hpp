@@ -421,7 +421,8 @@ public:
         "ScrnZoomTablesSize","TaskStkSize","TaskQueSize","BlkDevsSize","DrvsSize",
         "MemRepTask","MemRep"};
     Check(mesh_functions.size() == 44 &&
-              sources.size() == 271 + mesh_functions.size() + (heap_log ? 5 : 0) +
+              sources.size() == 271 + mesh_functions.size() + std::size(PopUpHeaders::graphics) +
+                                (heap_log ? 5 : 0) +
                                 (mem_rep ? std::size(mem_rep_functions) : 0),
           "Missing original Adam startup functions");
     for (const auto *name : mem_rep_functions)
@@ -440,7 +441,7 @@ public:
               mesh_defines.size() == 9 && bitmap_defines.size() == 27 &&
               edit_class && edit_defines.size() == 18 &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 30 + std::size(adam_defines) + std::size(adam_doc_defines) +
+              startup_defines.size() == 31 + std::size(adam_defines) + std::size(adam_doc_defines) +
                                         (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
@@ -931,6 +932,26 @@ private:
     }
   }
 
+  void DocGrFunction(const std::string &name,const std::string &link,
+                     const std::array<uint64_t,21> &fun)
+  {
+    for (const auto &entry:PopUpHeaders::graphics)
+      if (name==entry.name) {
+        const auto key=name=="DrawIt" ? "DitherColorDrawIt" : name;
+        Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
+                  link.starts_with("FL:") && link.ends_with(":/Adam/DolDoc/"+std::string(entry.source)) &&
+                  fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[6] &&
+                  (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
+                  sources.insert(key).second && (name!="DrawIt" || !sources.contains("DrawIt")),
+              ("Invalid DocGr definition "+name+" at "+link+" type "+std::to_string(uint32_t(fun[2]))+
+               " flags "+std::to_string(fun[10]>>48)+" arguments "+std::to_string(uint32_t(fun[17]))).c_str());
+        CheckBindingArguments(vm,name,fun[11]);
+        SourceCode(key,fun,boot_symbols->exports.at(key));
+        return;
+      }
+    throw std::runtime_error("Unexpected DocGr function "+name);
+  }
+
   void SourceFunction(const std::string &name,
                       const std::array<uint64_t, 21> &fun)
   {
@@ -1156,6 +1177,12 @@ private:
               !(uint16_t(fun[10] >> 48) & 0x3001) &&
               bool(fun[2] & 0x01000000) == is_public,
           "Adam function did not retain its original source and definition");
+    auto native=native_entries.find(name);
+    SourceCode(name,fun,native==native_entries.end() ? 0 : native->second);
+  }
+
+  void SourceCode(const std::string &name,const std::array<uint64_t,21> &fun,uint64_t native)
+  {
     const auto map = fun[5];
     Check(map, "Adam function has no source line table");
     const auto range = Read<1>(map)[0];
@@ -1168,9 +1195,7 @@ private:
       return uint32_t(pair >> ((index % 2) * 32));
     };
     const uint64_t first = address(0), end = address(lines);
-    auto entry = first;
-    if (auto native=native_entries.find(name); native!=native_entries.end())
-      entry=native->second;
+    const auto entry=native ? native : first;
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
@@ -1266,6 +1291,12 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
+    if (name=="PU_SPACING") {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+                link.ends_with(":/Adam/DolDoc/DocGr.HC,101") && idx=="Graphics/Input" && value=="10",
+            "Invalid original dither cell spacing");
+      return;
+    }
     if (name == "HL_CALLER_DEPTH" || name == "HL_HASH_SIZE") {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
                 !def[9] && HeapLogSource(link) && idx == "Debugging/Heap;Memory/Debugging" &&

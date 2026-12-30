@@ -1072,9 +1072,26 @@ Free(edit_dc);
   std::cout<<"GrLine honored an edit to Line in GrMath.HC\n";
 }
 
-static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
-                                  Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
+static size_t AdamSourceEntry(const Bytes &image,uint64_t dir,std::string_view path)
 {
+  const auto slash=path.find('/');
+  if (slash!=path.npos) {
+    dir=ReadLE(image,FindRedSeaEntry(image,dir,path.substr(0,slash))+40,8);
+    path.remove_prefix(slash+1);
+  }
+  return FindRedSeaEntry(image,dir,path);
+}
+
+static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
+                                  Bytes image,uint64_t root,uint64_t adam_dir,CCompilerFailureDVD &dvd)
+{
+  auto replace=[&](size_t entry,const auto &bytes) {
+    Check(!bytes.empty() && bytes.size()<=ReadLE(image,entry+48,8),"Edited file exceeds its extent");
+    std::copy(bytes.begin(),bytes.end(),image.begin()+ReadLE(image,entry+40,8)*512);
+    WriteLE(image,entry+48,bytes.size(),8);
+  };
+  replace(AdamSourceEntry(image,adam_dir,"DolDoc/DocGr.HC"),FileRead("Linux/Fixtures/DocGrEdited.HC"));
+  replace(AdamSourceEntry(image,root,"Linux/ProbeFiles.LST"),"DocGrCalls\n"sv);
   struct CSourceEdit {
     const char *file,*name;
     std::string_view from,to;
@@ -1110,7 +1127,8 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
           "\nI64 edit_early=HashFind(\"music\",Fs->hash_table,HTT_GLBL_VAR)"
           "|HashFind(\"sys_cur_submenu_entry\",Fs->hash_table,HTT_GLBL_VAR)"
           "|HashFind(\"winmgr\",Fs->hash_table,HTT_GLBL_VAR,2);\n"
-          "CHash *edit_win=HashFind(\"winmgr\",Fs->hash_table,HTT_GLBL_VAR);\n";
+          "CHash *edit_win=HashFind(\"winmgr\",Fs->hash_table,HTT_GLBL_VAR);\n"
+          "CHash *edit_popup=HashFind(\"PopUpColor\",Fs->hash_table,HTT_FUN);\n";
       Check(size+globals.size()<=CeilDiv(size,512)*512,"ODE test exceeds its extent");
       std::copy(globals.begin(),globals.end(),end);
       WriteLE(image,entry+48,size+globals.size(),8);
@@ -1159,7 +1177,7 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
   // Check that phase independently of the edited graphics startup.
   vm.WaitSerial(serial,"UnholyOS: editor menu ");
   vm.ResetDeadline(60s);
-  vm.Boot(serial);
+  CheckProgramOutput(vm.Boot(serial),"/DocGrCalls.HC","Edited pickers F DONE\n",'1');
   vm.Hmp("stop");
   vm.ResetDeadline(60s);
   CacheBootRAM(vm,dir);
@@ -1181,7 +1199,7 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
           ("Native binding replaced edited "+std::string(name)).c_str());
     return fun[19];
   };
-  std::set<std::string> files;
+  std::set<std::string> files{"/Adam/DolDoc/DocGr.HC"};
   for (const auto &edit:sources)
     files.insert(std::string("/Adam/")+edit.file);
   for (const auto &edit:graphics)
@@ -1202,6 +1220,11 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
   Check(value("edit_math")==16 && value("edit_mem")==909,
         "A later Adam include did not call both edited functions");
   Check(!value("edit_doc"),"TaskRep saw DolDoc before MakeDoc");
+  Check(value("edit_spacing")==11 && value("edit_popup")==find("PopUpColor",HTT_FUN),
+        "DocGr lost the edited spacing or replaced the AExts function record");
+  for (const auto *name:{"PopUpColor","PopUpColorLighting","PopUpTransform","DrawIt",
+                         "DitherColor2","PopUpColorDither"})
+    check_body(name);
   const auto decl=value("edit_win"),def=find("winmgr",HTT_GLBL_VAR);
   Check(!value("edit_early") && decl && decl!=def &&
         ReadPhysical<1>(vm,decl+offsetof(CHashGlblVar,data_addr))[0]==symbols.exports.at("winmgr") &&
@@ -1226,7 +1249,7 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
     check_body(edit.other);
   }
   vm.Quit();
-  std::cout<<"Adam kept edited math, training, memory, task, ODE and graphics sources\n";
+  std::cout<<"Adam kept edited math, training, memory, task, ODE, graphics and picker sources\n";
 }
 
 static void TestCompilerFailures(const char *qemu, const fs::path &iso,
@@ -1281,6 +1304,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-sprite-sidebar", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteSideBar.HC"},
       {"malformed-sprite-edit", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteEd.HC"},
       {"malformed-sprite-main", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteMain.HC"},
+      {"malformed-doc-graphics", "adam", CBootPhase::AdamSourceFailed, "DolDoc/DocGr.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
   Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
     return test.group == group;
@@ -1292,7 +1316,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
     CCompilerFailureDVD dvd(dir, original);
     if (group.empty() || group == "adam") {
       TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
-      TestEditedAdamSources(qemu,dir,original,adam_dir,dvd);
+      TestEditedAdamSources(qemu,dir,original,media.root,adam_dir,dvd);
       TestEditedLine(qemu,dir,original,adam_dir,dvd);
     }
     for (const auto &test : cases) {
@@ -1387,10 +1411,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           // Preserve the extent and the earlier successful source files.
           constexpr std::string_view malformed = "U0 AdamBad( {";
           auto start = taskrep_start;
-          if (test.adam_source.starts_with("Gr/")) {
-            const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
-            const auto entry = FindRedSeaEntry(original, ReadLE(original, gr + 40, 8),
-                                               test.adam_source.substr(3));
+          if (test.adam_source.find('/')!=std::string_view::npos) {
+            const auto entry=AdamSourceEntry(original,adam_dir,test.adam_source);
             start = ReadLE(original, entry + 40, 8) * 512;
           }
           std::copy(malformed.begin(), malformed.end(), image.begin() + start);
@@ -1417,7 +1439,8 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
                 false, test.phase, &image, test.adam_source,
                 std::string_view(test.name)=="malformed-adam-source" ?
-                  "FL:T:/Adam/TaskRep.HC,2" : "");
+                  "FL:T:/Adam/TaskRep.HC,2" : test.adam_source=="DolDoc/DocGr.HC" ?
+                  "FL:T:/Adam/DolDoc/DocGr.HC,2" : "");
     }
     dvd.Report();
   } catch (...) {

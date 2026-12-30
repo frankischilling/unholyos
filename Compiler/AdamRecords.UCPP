@@ -1601,7 +1601,7 @@ bool CmpAdamRecords(CHashTable *table,CHashClass *task,bool gr_source)
          CmpFileSNDData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
-         CmpCtrlData(table, task) && CmpTransformFormData(table) &&
+         CmpCtrlData(table, task) && (gr_source || CmpTransformFormData(table)) &&
          CmpInsRegData(table) && CmpElTorito(table) &&
          CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
          CmpReportAndDriveData(table) && CmpClassReportData(table, *task);
