@@ -72,6 +72,9 @@ jobs:
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
+          if [[ " $targets " == *" test-fixed-point-lecture "* && -c /dev/kvm && ! -w /dev/kvm ]]; then
+            sudo -n /usr/bin/setfacl -m "u:$(id -u):rw" /dev/kvm || echo "KVM unavailable. Using TCG."
+          fi
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"
           if (( ${#files[@]} )); then

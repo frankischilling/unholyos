@@ -303,14 +303,23 @@ shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
 weights cover all four Make slots. New targets default to 20 seconds.
 
-The December 30 estimates use eight GCC and Clang runs of the two
-preceding changes. The four runs for #1563 were 52725353047,
-52725353051, 52726053901 and 52726053750. Those for #1564 were
-52729268041, 52729268094, 52730076135 and 52730076258. The planner
-uses the median rounded to five seconds for estimates that changed by
-at least 20 seconds. The two halves of the manual check took about
-85 and 35 seconds. The installer gets 190 seconds, including the
-two cold boots that now run together.
+The December 30 estimates use 14 runs of the GCC and Clang workflows.
+They cover the PRs for #1568 through #1572 and the main builds of #1569
+and #1570. Each run had 500 targets and 565 TestBoot commands. We
+rounded the median for each test to five seconds and changed estimates
+that moved by at least 20 seconds. The installer and the packed kernel
+each keep 190 seconds because their child boots overlap. The planner
+budgets 150 seconds for the fixed-point lecture so a runner using
+software emulation starts it early.
+
+Only the shard that runs `test-fixed-point-lecture` requests access
+to `/dev/kvm` for the runner user. That target tries KVM and falls back
+to TCG. The log reports the accelerator that QEMU confirmed. Both paths
+run the original billion-iteration integer and floating-point loops,
+check both sums and inspect the subinteger fields. To compare the two
+locally, run `make test-fixed-point-lecture FRAME_ACCEL=tcg` and repeat
+with `FRAME_ACCEL=kvm` on a KVM host.
+
 The manual and file checks take alternate names from sorted lists of
 DVD links. Each guest checks its own links with the editor. The first
 file test also checks both registry spellings. The second opens the

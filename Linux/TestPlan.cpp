@@ -11,9 +11,9 @@
 
 static unsigned Weight(std::string_view target)
 {
-  // Use the median of the eight runs listed in docs/Boot.md, rounded to
-  // five seconds. Update weights that changed by at least 20 seconds.
-  // The installer now overlaps both cold boots.
+  // Use the median of 14 runs, rounded to five seconds. Keep the estimates
+  // for the two parallel boot groups and budget for TCG on every runner.
+  // See docs/Boot.md for the measurements and 20-second threshold.
   // Count every boot in the recipe and estimate host-only work locally.
   // Bling and CPURep run alone, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
@@ -31,7 +31,7 @@ static unsigned Weight(std::string_view target)
       {"test-aot-asm-import-expr", 20},
       {"test-aot-asm-label-distances", 35},
       {"test-aot-data-heap", 30},
-      {"test-aot-import-calls", 45},
+      {"test-aot-import-calls", 25},
       {"test-aot-import-data", 20},
       {"test-aot-import-power", 35},
       {"test-aot-module-order", 40},
@@ -146,7 +146,7 @@ static unsigned Weight(std::string_view target)
       {"test-doc-bin-commands", 10},
       {"test-doc-border-labels", 15},
       {"test-doc-border-title", 25},
-      {"test-doc-callbacks", 55},
+      {"test-doc-callbacks", 35},
       {"test-doc-clipboard", 85},
       {"test-doc-display", 15},
       {"test-doc-find", 75},
@@ -168,17 +168,17 @@ static unsigned Weight(std::string_view target)
       {"test-doc-widget-controls", 55},
       {"test-doldoc-conversion", 15},
       {"test-doldoc-demos", 15},
-      {"test-doldoc-editor", 95},
-      {"test-doldoc-editor-hd", 95},
-      {"test-doldoc-files-1", 35},
+      {"test-doldoc-editor", 70},
+      {"test-doldoc-editor-hd", 75},
+      {"test-doldoc-files-1", 55},
       {"test-doldoc-files-2", 40},
       {"test-doldoc-guides", 30},
       {"test-doldoc-guides-hd", 30},
       {"test-doldoc-index", 45},
-      {"test-doldoc-manuals-1", 85},
+      {"test-doldoc-manuals-1", 50},
       {"test-doldoc-manuals-2", 35},
       {"test-doldoc-search", 35},
-      {"test-doldoc-sources", 95},
+      {"test-doldoc-sources", 75},
       {"test-doldoc-sources-hd", 100},
       {"test-doldoc-sprite-menu", 25},
       {"test-dont-probe", 5},
@@ -208,7 +208,7 @@ static unsigned Weight(std::string_view target)
       {"test-file-templates", 15},
       {"test-fill-tri", 15},
       {"test-fixed-array-init", 10},
-      {"test-fixed-point-lecture", 65},
+      {"test-fixed-point-lecture", 150},
       {"test-flap-bat", 20},
       {"test-float-branches", 20},
       {"test-float-equality", 15},
@@ -283,7 +283,7 @@ static unsigned Weight(std::string_view target)
       {"test-math-audio-demo", 10},
       {"test-matrix-native", 10},
       {"test-memory-dump", 5},
-      {"test-memory-report", 25},
+      {"test-memory-report", 55},
       {"test-menu-diagnostic", 40},
       {"test-mesh-native", 20},
       {"test-mini-compiler", 10},
@@ -295,7 +295,7 @@ static unsigned Weight(std::string_view target)
       {"test-mouse-state", 20},
       {"test-mp-radix", 20},
       {"test-multicore-demos-1", 15},
-      {"test-multicore-demos-4", 40},
+      {"test-multicore-demos-4", 20},
       {"test-multicore-load", 20},
       {"test-multiproc-1", 10},
       {"test-multiproc-2", 20},
@@ -337,7 +337,7 @@ static unsigned Weight(std::string_view target)
       {"test-predator-prey-4", 75},
       {"test-primes-1", 15},
       {"test-primes-4", 10},
-      {"test-processor-services", 55},
+      {"test-processor-services", 90},
       {"test-progress", 40},
       {"test-prompt-path", 5},
       {"test-psalmody", 20},
@@ -347,7 +347,7 @@ static unsigned Weight(std::string_view target)
       {"test-raw-graphics-demos", 15},
       {"test-raw-reports", 5},
       {"test-raw-vga", 10},
-      {"test-reboot", 85},
+      {"test-reboot", 50},
       {"test-redsea-format", 10},
       {"test-register-allocation", 25},
       {"test-register-arithmetic", 20},
@@ -367,7 +367,7 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 10},
       {"test-sound-effects", 5},
       {"test-source-directives", 10},
-      {"test-source-map", 95},
+      {"test-source-map", 70},
       {"test-span", 15},
       {"test-speedline-demo", 15},
       {"test-sprite-bitmap", 45},
@@ -476,7 +476,7 @@ static unsigned Weight(std::string_view target)
       {"test-tour-suite", 15},
       {"test-tour-type", 15},
       {"test-training-native", 15},
-      {"test-transform-demo", 30},
+      {"test-transform-demo", 60},
       {"test-tree-checkers", 15},
       {"test-uasm-aot", 5},
       {"test-uasm-funrep", 5},
