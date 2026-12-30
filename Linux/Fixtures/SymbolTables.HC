@@ -115,6 +115,32 @@ U0 TableProbeArgs(U8 *key,CHashFun *f)
   }
 }
 
+// A native entry can omit HolyC locals. Identify it from the executable
+// address, since the manual link can still lead to a HolyC declaration.
+U0 TableProbeFrame(CHashFun *f)
+{
+  CMemberLst *m=f->member_lst_and_root;
+  U8 *file,*regs;
+  I64 i,n;
+  Bool adapter=FALSE;
+  if (f->exe_addr && !Bt(&f->flags,Ff_INTERNAL)) {
+    file=SrcFileName(f->exe_addr,64);
+    if (file) {
+      n=StrLen(file);
+      if (n>=4 && !StrCmp(file+n-4,".asm")) adapter=TRUE;
+      Free(file);
+    }
+  }
+  regs=CAlloc(6*f->arg_cnt+1);
+  for (i=0;i<f->arg_cnt;i++,m=m->next) {
+    if (!m) throw('Args');
+    CatPrint(regs," %d",m->reg);
+  }
+  TableProbeWrite(MStrPrint("Table FRM %s %d %d %d %d%s\n",f->str,adapter,
+      f->member_cnt,f->size,f->neg_offset,regs));
+  Free(regs);
+}
+
 U0 TableProbeFun(CHashFun *f)
 {
   CHashClass *r=f->return_class;
@@ -128,6 +154,7 @@ U0 TableProbeFun(CHashFun *f)
       f->str,f->used_reg_mask,f->clobbered_reg_mask,f->flags,f->arg_cnt,op,
       TableProbeType(r),stars,f->type,TableProbePointers(f),
       TableProbeName(f->import_name),TableProbeName(f->idx)));
+  TableProbeFrame(f);
   TableProbeArgs(f->str,f);
 }
 

@@ -7826,12 +7826,13 @@ compiler exposes the existing `CDocEntry.define_str` and `my_fmt_data`
 members with offset assertions. Native pointer and metadata validation
 still restrict invalid document entries.
 
-The compiler also exposes the existing `MSize` and `MSize2` allocator
-entry points, `CTask.code_heap` and `data_heap`, and the signature,
-locking, accounting, and owner fields of `CHeapCtrl`. These declarations
-use the original HolyC types and the existing `_MSIZE` and `_MSIZE2`
-adapters. Assertions pin the shared record size and offsets; the rest
-of the heap-control record's metadata remains incomplete.
+The compiler exposes `MSize` and `MSize2` through the `_MSIZE` and
+`_MSIZE2` adapters. It declares `CTask.code_heap`, `CTask.data_heap` and
+all 14 fields of `CHeapCtrl` from `Kernel/KernelA.HH`. The declarations
+in `Compiler/KernelRecords.UCPP` include the block lists, the unused
+allocation list and the 128 pointers in `heap_hash`. The VMware symbol
+comparison checks their names, types, offsets and array dimensions
+against the live TempleOS records.
 
 `Kernel/KernelC.HH` declares the 17 character bitmaps in Terry A. Davis's
 `Kernel/StrA.HC` as public arrays of 16 unsigned 32-bit words. Each
