@@ -1,8 +1,5 @@
-%include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
-
 GLOBAL QSortI64HC,QSort2aHC,QSort2bHC,QSortHC
-EXTERN QSortCpp
+EXTERN _MALLOC,_FREE
 
 SECTION .text
 BITS 64
@@ -10,9 +7,10 @@ BITS 64
 ; Keep one HolyC frame per partition, including the two recursive calls.
 ; The comparator can inspect the original argument slots or throw through
 ; the sort. R10 and R11 are preserved by HolyC callees.
-%macro SORT_ENTER 0
+%macro SORT_ENTER 1
 	PUSH	RBP
 	MOV	RBP,RSP
+	SUB	RSP,%1
 	PUSH	R9
 	PUSH	R10
 	PUSH	R11
@@ -32,6 +30,7 @@ BITS 64
 	POP	R11
 	POP	R10
 	POP	R9
+	MOV	RSP,RBP
 	POP	RBP
 	RET	%1*8
 %endmacro
@@ -56,8 +55,15 @@ BITS 64
 %%skip:
 %endmacro
 
-; R14 holds fp_compare and R15 holds the pivot or its address.
+; The callback sees the indirect target above its two arguments.
+; R15 holds the pivot or its address.
 %macro SORT_COMPARE 2
+%ifidni %1,reference
+	; QSort2a reserves this slot once. Refresh it before each callback.
+	MOV	[RBP-88],R14
+%else
+	PUSH	R14
+%endif
 	PUSH	R15
 %ifidni %1,value
 	PUSH	QWORD [%2]
@@ -65,6 +71,9 @@ BITS 64
 	PUSH	%2
 %endif
 	CALL	R14
+%ifnidni %1,reference
+	ADD	RSP,8
+%endif
 	TEST	RAX,RAX
 %endmacro
 
@@ -75,21 +84,27 @@ BITS 64
 	CMP	QWORD [RSP+16],0
 %endif
 	JLE	.empty
-	SORT_ENTER
+%ifidni %1,value
+	SORT_ENTER 48
+%else
+	SORT_ENTER 40
+%endif
 	LEA	R11,[R10+R11*8]	; right
 	MOV	R14,[RBP+32]
 %ifidni %1,value
 	MOV	R15,[R10+RAX*8]
 %else
-	PUSH	QWORD [R10+RAX*8]
-	MOV	R15,RSP
+	MOV	RDX,[R10+RAX*8]
+	LEA	R15,[RBP-32]
+	MOV	[R15],RDX
+	PUSH	R14
 %endif
 	JMP	.left
+.prev:	SUB	R11,8
+	JMP	.right
 .next:	ADD	R10,8
 .left:	SORT_COMPARE %1,R10
 	JS	.next
-	JMP	.right
-.prev:	SUB	R11,8
 .right:	SORT_COMPARE %1,R11
 	JG	.prev
 	CMP	R10,R11
@@ -103,7 +118,7 @@ BITS 64
 	CMP	R10,R11
 	JBE	.left
 .done:
-%ifnidni %1,value
+%ifidni %1,reference
 	ADD	RSP,8
 %endif
 	LEA	RAX,[R11+8]
@@ -139,7 +154,7 @@ QSort2bHC:
 	JLE	.empty
 	CMP	QWORD [RSP+24],0
 	JLE	.empty
-	SORT_ENTER
+	SORT_ENTER 24
 	PUSH	RSI
 	PUSH	RDI
 	PUSH	R12
@@ -169,11 +184,11 @@ QSort2bHC:
 .copy:	SORT_COPY R15,RAX
 	JMP	.left
 .next:	ADD	R10,R12
-.left:	SORT_COMPARE reference,R10
+.left:	SORT_COMPARE record,R10
 	JS	.next
 	JMP	.right
 .prev:	SUB	R11,R12
-.right:	SORT_COMPARE reference,R11
+.right:	SORT_COMPARE record,R11
 	JG	.prev
 	CMP	R10,R11
 	JA	.done
@@ -227,6 +242,41 @@ QSort2bHC:
 	SORT_LEAVE 5
 .empty:	RET	40
 
-HOLYC_COMMAND QSortHC,QSortCpp,4,0,HC_CALL_USER
+; Keep the 48-byte local area of Kernel/QSort.HC between the public
+; frame and both partitions. A heap callback can walk the same stack.
+QSortHC:
+	MOV	RAX,[RSP+24]
+	TEST	RAX,RAX
+	JLE	.empty
+	CMP	QWORD [RSP+16],1
+	JLE	.empty
+	PUSH	RBP
+	MOV	RBP,RSP
+	SUB	RSP,48
+	CMP	RAX,8
+	JNE	.records
+	PUSH	QWORD [RBP+40]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	QSort2aHC
+	JMP	.done
+.records:
+	ADD	RAX,RAX
+	PUSH	0
+	PUSH	RAX
+	CALL	_MALLOC
+	MOV	[RBP-8],RAX
+	PUSH	RAX
+	PUSH	QWORD [RBP+40]
+	PUSH	QWORD [RBP+32]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	QSort2bHC
+	PUSH	QWORD [RBP-8]
+	CALL	_FREE
+.done:	CLD
+	MOV	RSP,RBP
+	POP	RBP
+.empty:	RET	32
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

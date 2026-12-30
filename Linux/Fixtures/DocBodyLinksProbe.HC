@@ -1,12 +1,16 @@
-// Compare the indexed translation with the C++ adapter on the boot DVD.
-Bool NativeLinkPair(U8 *name)
+// Read the native body and its C++ adapter or HolyC assembly entry from disk.
+Bool NativeLinkPair(U8 *name,Bool assembly=FALSE)
 {
   CHashSrcSym *sym=HashFind(name,Fs->hash_table,HTG_SRC_SYM);
   U8 *save,*body=NULL,*adapter=NULL,*text,*needle;
-  U8 *link=MStrPrint("MN:%s",name),*cpp=MStrPrint("MN:%sCpp",name);
+  U8 *link=MStrPrint("MN:%s",name),*entry;
   I64 kind,row=0,other=0;
   Bool ok=FALSE;
 
+  if (assembly)
+    entry=MStrPrint("MN:%sHC",name);
+  else
+    entry=MStrPrint("MN:%sCpp",name);
   if (sym) {
     save=sym->src_link;
     sym->src_link=NULL;
@@ -15,8 +19,9 @@ Bool NativeLinkPair(U8 *name)
   if (sym)
     sym->src_link=save;
   if (kind==LK_FILE_LINE && body && StrMatch(".UCPP",body) &&
-      EdLinkCvt(cpp,&adapter,,&other,EDF_BAIL)==LK_FILE_LINE &&
-      adapter && !StrCmp(body,adapter) && row!=other) {
+      EdLinkCvt(entry,&adapter,,&other,EDF_BAIL)==LK_FILE_LINE && adapter &&
+      (assembly && StrMatch("Kernel/QSort.asm",adapter) ||
+       !assembly && !StrCmp(body,adapter) && row!=other)) {
     text=DocLineRead(body,row);
     needle=MStrPrint("%s(",name);
     if (text && StrMatch(needle,text))
@@ -24,7 +29,10 @@ Bool NativeLinkPair(U8 *name)
     Free(text);
     Free(needle);
     text=DocLineRead(adapter,other);
-    needle=MStrPrint("%sCpp(",name);
+    if (assembly)
+      needle=MStrPrint("%sHC:",name);
+    else
+      needle=MStrPrint("%sCpp(",name);
     if (!text || !StrMatch(needle,text))
       ok=FALSE;
     Free(text);
@@ -35,7 +43,7 @@ Bool NativeLinkPair(U8 *name)
   Free(body);
   Free(adapter);
   Free(link);
-  Free(cpp);
+  Free(entry);
   return ok;
 }
 
@@ -59,9 +67,9 @@ U0 DocBodyLinksProbe()
   n+=NativeLinkPair("LastDayOfYear");
   n+=NativeLinkPair("LexPutLine");
   n+=NativeLinkPair("MemberFind");
-  n+=NativeLinkPair("QSort");
-  n+=NativeLinkPair("QSort2a");
-  n+=NativeLinkPair("QSort2b");
+  n+=NativeLinkPair("QSort",TRUE);
+  n+=NativeLinkPair("QSort2a",TRUE);
+  n+=NativeLinkPair("QSort2b",TRUE);
   n+=NativeLinkPair("YearStartDate");
   "Native link pairs %d DONE\n",n;
 }
