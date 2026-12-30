@@ -303,6 +303,16 @@ shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
 weights cover all four Make slots. New targets default to 20 seconds.
 
+For a test that boots four CPUs, the planner counts an extra 20 seconds
+for each other four-CPU test already on a shard. Single-CPU tests use the
+original duration estimates. This keeps the first two large multicore
+guests from sharing a runner when another has about the same workload.
+In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
+suite started together. The partition test reached the editor menu
+but missed the 30-second kernel deadline. With the same 500 targets,
+the planner puts the 15 four-CPU tests on separate runners. The range
+of estimated work per shard stays at 525 to 530 seconds.
+
 The December 30 estimates use 14 runs of the GCC and Clang workflows.
 They cover the PRs for #1568 through #1572 and the main builds of #1569
 and #1570. Each run had 500 targets and 565 TestBoot commands. We
