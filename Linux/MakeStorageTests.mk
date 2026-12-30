@@ -41,7 +41,8 @@ test-tree-errors: $(TREE_ERRORS_TEST_ISO) $(BOOT_TEST)
 .PHONY: test-disk-cache test-disk-cache-single test-disk-cache-smp
 test-disk-cache: test-disk-cache-single test-disk-cache-smp
 
-test-disk-cache-single: $(DISK_CACHE_TEST_ISO) $(BOOT_TEST)
+test-disk-cache-single: $(DISK_CACHE_TEST_ISO) $(BOOT_TEST) $(BUILD)/Linux/TestDiskForwarding
+	$(BUILD)/Linux/TestDiskForwarding
 	$(BOOT_TEST) --disk-cache "$(QEMU)" $<
 
 test-disk-cache-smp: $(DISK_CACHE_TEST_ISO) $(BOOT_TEST)
