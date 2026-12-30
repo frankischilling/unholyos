@@ -98,7 +98,8 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     const uint64_t address=entry.opcode ? entry.opcode :
                            symbols.exports.at(entry.label ? entry.label : entry.name);
     Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
-              fun[3] && ReadGuestName(vm,fun[3])==link+std::to_string(entry.line) &&
+              fun[3] && ReadGuestName(vm,fun[3])==
+                symbols.HeaderLink(name,flags,link+std::to_string(entry.line)) &&
               fun[4] && ReadGuestName(vm,fun[4])==index && !fun[5] && !fun[6] &&
               (fun[10]>>48)==flags && uint32_t(fun[17])==entry.argc &&
               fun[19]==address && seen.insert(name).second,

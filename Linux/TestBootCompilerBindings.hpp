@@ -72,7 +72,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     if (name==entry.name) {
       const auto source=std::string("FL:::/Compiler/")+entry.source;
       Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
-                fun[3] && ReadGuestName(vm,fun[3])==source &&
+                fun[3] && ReadGuestName(vm,fun[3])==symbols.HeaderLink(name,entry.flags,source) &&
                 fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] &&
                 !fun[6] &&
                 (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&

@@ -411,19 +411,26 @@ static void MapFileLoad(const char *filename,CHashTable *table,const void *frame
     // Keep an installed HolyC declaration for MN: even when its native
     // instructions have a separate line table for AD:.
     const bool declared=native && sym->src_link && !(sym->hash.type&HTT_EXPORT_SYS_SYM);
-    if (tagged && !declared) {
-      Free(const_cast<char *>(sym->src_link));
-      sym->src_link = link;
-      doc_e->aux_str = nullptr;
-      if (link && StrLen(link) >= 4 && link[2] == ':') {
-        if (link[3] == ':')
-          link[3] = blkdev.boot_drv_let;
-        else if (link[3] == '~')
-          link[3] = *blkdev.home_dir;
+    const bool header=declared && (sym->hash.type&HTT_FUN) &&
+                      (reinterpret_cast<CHashFun *>(sym)->cls.flags&(FF__EXTERN|FF_INTERNAL));
+    if (tagged && (!declared || header)) {
+      // An _extern or _internal declaration has no instruction table of
+      // its own. Resolve the drive on its HolyC link when loading the map.
+      if (header)
+        link=const_cast<char *>(sym->src_link);
+      else {
+        Free(const_cast<char *>(sym->src_link));
+        sym->src_link=link;
+        doc_e->aux_str=nullptr;
+      }
+      if (link && link[0] && link[1] && link[2]==':') {
+        if (link[3]==':')
+          link[3]=blkdev.boot_drv_let;
+        else if (link[3]=='~')
+          link[3]=*blkdev.home_dir;
       }
     }
-    if (declared && (sym->hash.type&HTT_FUN) &&
-        (reinterpret_cast<CHashFun *>(sym)->cls.flags&(FF__EXTERN|FF_INTERNAL)))
+    if (header)
       continue;
     auto *bin = entry->de_flags & DOCEF_HAS_BIN ? doc_e->bin_data : nullptr;
     if (!(sym->hash.type & (HTT_FUN | HTT_EXPORT_SYS_SYM)) || sym->dbg_info ||

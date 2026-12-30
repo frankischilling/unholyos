@@ -1715,7 +1715,7 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   const auto pairs=test.visible(test.wait_text("Native link pairs "));
   if (pairs.find("Native link pairs 21 DONE")==pairs.npos)
     throw std::runtime_error("Wrong native source link\n"+pairs);
-  std::cout<<"Verified 21 translated bodies and their C++ adapters\n";
+  std::cout<<"Verified 21 translated bodies, 18 C++ adapters and three assembly entries\n";
   test.cmd(R"("Doc read and movement %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom");)");
   test.wait_text("Doc read and movement 3");
   test.cmd(R"("Settings body %d\n",NativeLinkPair("SettingsPop");)");

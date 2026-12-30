@@ -1843,8 +1843,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");
-  for (const char *name:{"QSort","QSortI64","QSort2a","QSort2b"})
-    adapter_source(name,"Kernel/QSort",std::string_view(name)!="QSortI64");
+  adapter_source("QSortI64","Kernel/QSort");
+  for (const std::string name:{"QSort","QSort2a","QSort2b"}) {
+    adapter_source(name,"Kernel/QSort",true);
+    check(destination(name),name+"(");
+    check(destination(name+"HC"),name+"HC:");
+  }
   for (const char *name:{"HasLower","HashFunSegFind","FunSegFind","FunSegCacheAdd",
                          "FunSegCacheFind","StrPrintFunSeg","SrcLineNum","SrcFileName",
                          "PutSrcLink","E","Man"})

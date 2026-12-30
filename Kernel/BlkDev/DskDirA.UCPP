@@ -41,7 +41,7 @@ uint64_t CDirGrow::Alloc(CDrv &dv,int64_t tail,int64_t count,bool contiguous)
     int64_t tail,count;
     bool contiguous;
   } request{*this,dv,tail,count,contiguous};
-  return FileGuard(this,[](void *owner) {
+  return FileCleanup(this,[](void *owner) {
     auto &g=*static_cast<CDirGrow *>(owner);
     if (g.moving_root) *g.moving_root=false;
     g.lock.Release();

@@ -3,6 +3,7 @@
 extern "C" void TestExcept(const CExcept *entry);
 extern "C" void ThrowFree(const uintptr_t *rbp,CExcept *entry);
 extern "C" [[noreturn]] void SysHlt();
+extern "C" void FileCleanupAccepted() asm("FileCleanup.accepted");
 
 static CExcept *ExceptQueue(CTask &task)
 {
@@ -34,6 +35,10 @@ extern "C" CExcept *SysUntryCpp()
     task.next_except = head;
   else
     entry->last->next = head;
+  // FileCleanup owns its CExcept on the native stack. Only a record
+  // allocated by SysTry should pass through the HolyC Free entry.
+  if (entry->rsp==uintptr_t(entry) && entry->hndlr_untry==uintptr_t(FileCleanupAccepted))
+    return nullptr;
   return entry;
 }
 
@@ -75,6 +80,7 @@ static void DispatchException(const uintptr_t *frame=nullptr)
     TestExcept(task.last_except);
     // KExcept.HC removes a declined handler in throw itself.
     auto *entry=SysUntryCpp();
+    if (!entry) continue;
     if (frame)
       ThrowFree(frame,entry);
     else

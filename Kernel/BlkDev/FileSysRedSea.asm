@@ -1,5 +1,6 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
+EXTERN SysTryHC,SysUntryHC,FileGuard.release,_MALLOC,_FREE
 
 GLOBAL RedSeaInitHC,RedSeaValidateHC
 EXTERN RedSeaInitCpp,RedSeaValidateCpp
@@ -14,15 +15,15 @@ SECTION .text
 BITS 64
 HOLYC_COMMAND RedSeaInitHC,RedSeaInitCpp,1
 HOLYC_COMMAND RedSeaValidateHC,RedSeaValidateCpp,1
-HOLYC_COMMAND RedSeaFileFindHC,RedSeaFileFindCpp,5,0,HC_CALL_PRINT
-HOLYC_COMMAND RedSeaFileReadHC,RedSeaFileReadCpp,5,0,HC_CALL_PRINT
+HOLYC_COMMAND RedSeaFileFindHC,RedSeaFileFindCpp,5,0,HC_CALL_DISK
+HOLYC_COMMAND RedSeaFileReadHC,RedSeaFileReadCpp,5,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaCdHC,RedSeaCdCpp,2,1,HC_CALL_PRINT
-HOLYC_COMMAND RedSeaFilesDelHC,RedSeaFilesDelCpp,6
+HOLYC_COMMAND RedSeaFilesDelHC,RedSeaFilesDelCpp,6,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaFileWriteHC,RedSeaFileWriteCpp,7,0,HC_CALL_PRINT
 GLOBAL RedSeaFilesFindSubHC
 EXTERN FilesFindSubCpp
-HOLYC_COMMAND RedSeaFilesFindHC,RedSeaFilesFindCpp,3
+HOLYC_COMMAND RedSeaFilesFindHC,RedSeaFilesFindCpp,3,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaFilesFindSubHC,FilesFindSubCpp,5,0,0,RedSeaFilesFindHC
-HOLYC_COMMAND RedSeaMkDirHC,RedSeaMkDirCpp,4,1
+HOLYC_COMMAND RedSeaMkDirHC,RedSeaMkDirCpp,4,1,HC_CALL_DISK
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -1,23 +1,28 @@
 TREE_ERROR_PROBES := $(addprefix Linux/Fixtures/,TreeErrorProbe.HC DirectoryCallers.HC DirTreeFrames.HC DirCommandFrames.HC FileMgrChain.HC DiskCallers.HC)
+STORAGE_ISO_PROBES := $(addprefix Linux/Fixtures/,ISOCommands.HC ISOLayout.HC)
 STORAGE_TOOL_PROBES := $(addprefix Linux/Fixtures/, \
 	DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC \
 	DirectoryListing.HC DirectoryCleanup.HC PathFrames.HC PathLookup.HC \
-	ISOCommands.HC ISOLayout.HC \
+	$(notdir $(STORAGE_ISO_PROBES)) \
 	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkUserStart.HC LinkChkProbe.HC \
 	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
 	DocUtilsProbe.HC StrUtilsProbe.HC UtilityFiles.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
 	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC DocEntryLockProbe.HC) $(TREE_ERROR_PROBES)
+STORAGE_FILE_PROBES := $(filter-out $(STORAGE_ISO_PROBES),$(STORAGE_TOOL_PROBES))
 STORAGE_IO_PROBES := $(addprefix Linux/Fixtures/, \
 	DirectoryPathErrorProbe.HC DocLoadStateProbe.HC FileErrorStateProbe.HC \
 	ResidentFallback.HC RamDiskLifetime.HC RamDiskReset.HC RamDiskResetNative.HC Fat32RAM.HC \
 	StreamOpenErrors.HC StreamOpenNative.HC StreamBuffer.HC StreamCalls.HC OpenCalls.HC \
-	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC PrivateImages.HC \
+	FatDriveCalls.HC InitCalls.HC DriveDelete.HC DriveCommands.HC DirectoryLookup.HC \
+	LookupFrames.HC WriteFrames.HC PrivateImages.HC \
 	WholeFileFull.HC WholeCalls.HC RawSectorState.HC FatPrivate.HC \
 	RAMWriteRetry.HC ACScanErrors.HC DictionaryErrors.HC PCIReportErrors.HC KCfgSizes.HC KCfgCasts.HC)
 
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 STORAGE_IO_TEST_ISO := $(BUILD)/storage-io-test.iso
 STORAGE_TOOLS_TEST_ISO := $(BUILD)/storage-tools-test.iso
+STORAGE_ISO_TEST_ISO := $(BUILD)/storage-iso-test.iso
+STORAGE_FILES_TEST_ISO := $(BUILD)/storage-files-test.iso
 TREE_ERRORS_TEST_ISO := $(BUILD)/tree-errors-test.iso
 
 DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/, \

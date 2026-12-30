@@ -263,7 +263,10 @@ test-ac-word: $(BUILD)/Linux/TestACWord $(AC_WORDS) $(BUILD)/Linux/ACWords.DATA
 
 test-dictionary-marker: test-ac-word
 
+# Keep the host check and its guest in one Make job. A separate phony
+# prerequisite can leave a long scan waiting behind the rest of the shard.
 $(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-ostest-games-fresh: test-%: $(ISO) $(BOOT_TEST)
+	$(filter $(BUILD)/Linux/TestDocSourceState $(BUILD)/Linux/TestSpriteBounds,$^)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: test-debug-distro test-digital-logic $(DISTRO_APP_TESTS)
@@ -276,7 +279,7 @@ $(BUILD)/Linux/TestSpriteBounds: Linux/Fixtures/SpriteBounds.cpp $(BUILD)/Adam/G
 test-sprite-bounds: $(BUILD)/Linux/TestSpriteBounds
 	$<
 
-test-sprite-records: test-sprite-bounds
+test-sprite-records: $(BUILD)/Linux/TestSpriteBounds
 
 $(BUILD)/Linux/TestDocSourceState: Linux/Fixtures/DocSourceState.cpp $(BUILD)/Adam/DolDoc/DocSource.o Adam/DolDoc/DocSource.UHPP Adam/DolDoc/DolDoc.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -286,7 +289,7 @@ $(BUILD)/Linux/TestDocSourceState: Linux/Fixtures/DocSourceState.cpp $(BUILD)/Ad
 test-doc-source-state: $(BUILD)/Linux/TestDocSourceState
 	$<
 
-test-doldoc-sources: test-doc-source-state
+test-doldoc-sources: $(BUILD)/Linux/TestDocSourceState
 
 .PHONY: test-thin-line3
 test-thin-line3: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
@@ -619,8 +622,6 @@ test-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
 .PHONY: time-disk-forwarding
 time-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
 	$< --timing
-
-test-disk-cache: test-disk-forwarding
 
 $(BUILD)/Linux/TestFAT32Reads: Linux/TestFAT32Reads.cpp Kernel/BlkDev/FileSysFAT.UHPP \
 		Kernel/KernelB.UHPP $(KERNEL_A_HEADERS) Linux/MakeDistroTests.mk

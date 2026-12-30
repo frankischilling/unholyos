@@ -8580,6 +8580,36 @@ lock ownership and saved stack frames on errors. It also checks
 second-cluster searches and retries after a failed read. Run
 `make test-storage-services` or the paired VMware document test.
 
+[LookupFrames.HC](../Linux/Fixtures/LookupFrames.HC) records each allocation
+and free during fourteen calls on each filesystem. It checks the rounded
+size, the allocation that each free releases and the HolyC callers up to
+the test function. The two RedSea reads keep separate buffers until the
+second read returns. The FAT32 path passes through `ClusRead`,
+`ClusBlkRead` and `ClusNumNext`. Each `try` in the disk routines makes
+its own `CExcept` record. The assembly adapter in `Kernel/KernelA.inc`
+calls `SysTry` and `SysUntry` from the public function so the heap logger
+can identify it.
+
+`DskBlk.UCPP` copies aligned, disjoint RAM disk reads eight bytes at a
+time. Overlapping or unaligned ranges use the forward byte copy from
+`DskBlk.HC::BlkRead`. The fixture checks both paths against the same
+sectors, including destinations one and eight bytes into the source.
+
+[WriteFrames.HC](../Linux/Fixtures/WriteFrames.HC) follows ten calls to
+`DskClus.HC::ClusAlloc` on two disposable RAM volumes. It checks the
+selected sector, the owners of the drive and device, the break lock,
+the caller of each heap operation and the bytes written to disk.
+`FileSysRedSea.HC::RedSeaAllocClus` unlocks before leaving the try block.
+Both FAT32 allocators unlock afterward. A 4,097-cluster RedSea allocation
+crosses the bitmap boundary. The native range check reads ahead without
+evicting the sector that `DrvFATBlkSet` still needs.
+
+On FAT32, linking cluster 127 to 128 takes the reader back to sector
+zero to write the link. `FileSysFAT.HC::FAT32AllocClus` flushes both
+copies and writes the file system information sector.
+`FAT32AllocContiguousClus` updates the copies separately and leaves that
+sector alone. The fixture reads the two tables directly from the RAM disk.
+
 `Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
 `DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
 selects the current mapping with `Drv` and visits the saved path with
@@ -8679,6 +8709,17 @@ goes through `CopySingleZ`, `FileRead` and `FileWrite`. The C++ cleanup
 handler frees the private buffer and handles without accepting the
 exception. A caller that opened its own file keeps the handle when
 `FClose` throws.
+
+The private cleanup record in `DskCFile.asm::FileCleanup` lives on the
+native stack. It joins the task's exception queue while the owner is live.
+`KExcept.UCPP::SysUntryCpp` unlinks it without sending a stack address to
+`Free`. Only the original try blocks allocate exception records on the
+guest heap. [CopyFailureProbe.HC](../Linux/Fixtures/CopyFailureProbe.HC)
+removes a destination directory during a copy and write-protects a
+compressed destination. On the reference DVD the task retains heap
+storage after each failure (`16F`). UnholyOS releases the private
+storage (`1FF`). The exceptions, working directory, lock owners and
+subsequent copy agree.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
@@ -13399,6 +13440,16 @@ that repeat the source directory, the map builder resolves the path
 against the project root. Native rows use the export address as their
 origin because `MapFileLoad` leaves the zero offset at `SYS_KERNEL`
 unchanged.
+
+Terry A. Davis's `Adam/AHash.HC::MapFileLoad` replaces the drive in a
+tagged source link. When the native map supplies an assembly entry for
+an existing `_extern` or `_internal` declaration, the loader resolves
+the drive in the HolyC link it keeps. The assembly label retains its own
+source. In both guests, `&MAlloc` and offsets 1 and 0x100 name line 387
+of `Kernel/Mem/MAllocFree.HC.Z`. The line for `MemSetI64` in
+`Kernel/KernelB.HH` is the end of its two-line declaration.
+[DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC) checks the
+installed link, the address lookup and the text that the editor opens.
 
 `SrcEdLink` resolves the filename and line with one `FunSegFind` search.
 The two queries have different bounds in Terry A. Davis's `Kernel/FunSeg.HC`.

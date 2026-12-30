@@ -112,10 +112,12 @@ constexpr CAlias aliases[]{
     {"mem_physical_space","MEM_PHYSICAL_SPACE",197,MemoryInfo,false},
 };
 
-static bool Source(CMonitor &vm,CSource source,unsigned line,uint64_t link,uint64_t index)
+static bool Source(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
+                   unsigned flags,CSource source,unsigned line,uint64_t link,uint64_t index)
 {
   const auto &location=locations[source];
-  return link && ReadGuestName(vm,link)==location.path+std::to_string(line) &&
+  const auto path=symbols.HeaderLink(name,flags,location.path+std::to_string(line));
+  return link && ReadGuestName(vm,link)==path &&
          index && ReadGuestName(vm,index)==location.index;
 }
 
@@ -127,7 +129,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
       continue;
     const unsigned flags=FF_RET1|(entry.label ? FF__EXTERN : 0);
     Check(uint32_t(fun[2])==(HTT_FUN|HTF_PUBLIC) && !fun[5] && !fun[6] &&
-              Source(vm,entry.source,entry.line,fun[3],fun[4]) &&
+              Source(vm,symbols,name,flags,entry.source,entry.line,fun[3],fun[4]) &&
               (fun[10]>>48)==flags && uint32_t(fun[17])==entry.argc &&
               fun[19]==symbols.exports.at(entry.label ? entry.label : entry.name) &&
               seen.insert(name).second,
@@ -144,7 +146,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     if (name!=entry.name)
       continue;
     Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
-              Source(vm,entry.source,entry.line,var[3],var[4]) && !var[5] && !var[6] &&
+              Source(vm,symbols,name,0,entry.source,entry.line,var[3],var[4]) && !var[5] && !var[6] &&
               var[9]==GVF_ALIAS && var[15]==symbols.exports.at(entry.label) &&
               seen.insert(name).second,
           ("Invalid memory alias "+name).c_str());

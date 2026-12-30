@@ -58,7 +58,12 @@ BITS 64
 ; The callback sees the indirect target above its two arguments.
 ; R15 holds the pivot or its address.
 %macro SORT_COMPARE 2
+%ifidni %1,reference
+	; QSort2a reserves this slot once. Refresh it before each callback.
+	MOV	[RBP-88],R14
+%else
 	PUSH	R14
+%endif
 	PUSH	R15
 %ifidni %1,value
 	PUSH	QWORD [%2]
@@ -66,7 +71,9 @@ BITS 64
 	PUSH	%2
 %endif
 	CALL	R14
+%ifnidni %1,reference
 	ADD	RSP,8
+%endif
 	TEST	RAX,RAX
 %endmacro
 
@@ -90,6 +97,7 @@ BITS 64
 	MOV	RDX,[R10+RAX*8]
 	LEA	R15,[RBP-32]
 	MOV	[R15],RDX
+	PUSH	R14
 %endif
 	JMP	.left
 .prev:	SUB	R11,8
@@ -109,7 +117,11 @@ BITS 64
 	SUB	R11,8
 	CMP	R10,R11
 	JBE	.left
-.done:	LEA	RAX,[R11+8]
+.done:
+%ifidni %1,reference
+	ADD	RSP,8
+%endif
+	LEA	RAX,[R11+8]
 	SUB	RAX,[RBP+16]
 	SAR	RAX,3
 	SORT_RECURSE %2,3,QWORD [RBP+16]
@@ -172,11 +184,11 @@ QSort2bHC:
 .copy:	SORT_COPY R15,RAX
 	JMP	.left
 .next:	ADD	R10,R12
-.left:	SORT_COMPARE reference,R10
+.left:	SORT_COMPARE record,R10
 	JS	.next
 	JMP	.right
 .prev:	SUB	R11,R12
-.right:	SORT_COMPARE reference,R11
+.right:	SORT_COMPARE record,R11
 	JG	.prev
 	CMP	R10,R11
 	JA	.done

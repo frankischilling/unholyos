@@ -305,6 +305,7 @@ Free(reg_target);
   Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
   test.wait_text("Native link rows 3FFF DONE",3000);
+  test.wait_text("External rows 3F DONE",3000);
   test.wait_text("Kernel label rows FF DONE",3000);
   test.wait_text("Training rows 7 DONE",3000);
   test.wait_text("God entry rows F DONE",3000);

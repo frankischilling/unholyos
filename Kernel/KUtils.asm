@@ -555,8 +555,8 @@ HOLYC_CPP FileNameChkHC,FileNameChkCpp,1
 HOLYC_COMMAND ToggleZorNotZHC,ToggleZorNotZCpp,1,0,HC_CALL_PRINT
 HOLYC_COMMAND FileNameTmpTxtHC,FileNameTmpTxtCpp,0,0,HC_CALL_PRINT
 HOLYC_CPP CFileNameToHC,CFileNameToCpp,2
-HOLYC_COMMAND Name2DirClusHC,Name2DirClusGuestCpp,2,0,HC_CALL_PRINT
-HOLYC_COMMAND Name2ParentDirClusHC,Name2ParentDirClusGuestCpp,2,0,HC_CALL_PRINT
+HOLYC_COMMAND Name2DirClusHC,Name2DirClusGuestCpp,2,0,HC_CALL_DISK
+HOLYC_COMMAND Name2ParentDirClusHC,Name2ParentDirClusGuestCpp,2,0,HC_CALL_DISK
 HOLYC_CPP Cd2DirEntryHC,Cd2DirEntryCpp,2
 HOLYC_CPP DirEntryCompareNameHC,DirEntryCompareNameCpp,2
 HOLYC_CPP DirEntryCompareClusHC,DirEntryCompareClusCpp,2
@@ -785,16 +785,16 @@ HOLYC_CPP Clus2BlkHC,Clus2BlkCpp,2,0,CLUS2BLK_CHECK
 HOLYC_COMMAND ClusReadHC,ClusReadCpp,4
 HOLYC_COMMAND ClusWriteHC,ClusWriteCpp,4
 HOLYC_COMMAND ClusAllocHC,ClusAllocCpp,4
-HOLYC_COMMAND FAT32AllocClusHC,FAT32AllocClusCpp,3
-HOLYC_COMMAND FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2
+HOLYC_COMMAND FAT32AllocClusHC,FAT32AllocClusCpp,3,0,HC_CALL_DISK
+HOLYC_COMMAND FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2,0,HC_CALL_DISK
 HOLYC_CPP FAT32FreeClusHC,FAT32FreeClusCpp,2
-HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2
+HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2,0,HC_CALL_DISK
 HOLYC_CPP RedSeaFreeClusHC,RedSeaFreeClusCpp,3
 HOLYC_COMMAND RedSeaFreeFreeLstHC,RedSeaFreeFreeLstGuestCpp,1
 HOLYC_CPP RedSeaFreeLstBuildHC,RedSeaFreeLstBuildCpp,1
 HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
-HOLYC_COMMAND FAT32DirNewHC,FAT32DirNewCpp,4
-HOLYC_COMMAND RedSeaDirNewHC,RedSeaDirNewCpp,4
+HOLYC_COMMAND FAT32DirNewHC,FAT32DirNewCpp,4,0,HC_CALL_DISK
+HOLYC_COMMAND RedSeaDirNewHC,RedSeaDirNewCpp,4,0,HC_CALL_DISK
 HOLYC_COMMAND DirNewHC,DirNewCpp,4
 HOLYC_COMMAND DirEntryDel2HC,DirEntryDel2Cpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DirTreeDelHC,DirTreeDelCpp,1
@@ -819,7 +819,7 @@ HOLYC_CPP EdCursorRightHC,EdCursorRightCpp,2
 HOLYC_CPP ViewHC,ViewCpp,0
 HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
-HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5,0,HC_CALL_USER
+HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1,0,HC_CALL_USER
@@ -965,7 +965,7 @@ HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
-HOLYC_COMMAND DirMkHC,DirMkGuestCpp,2,0,HC_CALL_PRINT
+HOLYC_COMMAND DirMkHC,DirMkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
 HOLYC_CPP MacInfoHC,MacInfoCpp,2
 HOLYC_CPP WebCamPreviewHC,WebCamPreviewCpp,1
@@ -1011,7 +1011,7 @@ Let2DrvHC:
 .null:
 	XOR	EAX,EAX
 	JMP	HC_RETURN_2
-EXTERN SysTryHC,SysUntryHC
+EXTERN SysTryHC,SysUntryHC,FileGuard.release
 ; DskBlk.HC keeps the public block call on the stack through FBlkRead
 ; or FBlkWrite and releases the drive in its catch on a nested throw.
 %macro BLK_TRANSFER 2
@@ -1020,7 +1020,7 @@ EXTERN SysTryHC,SysUntryHC
 	XOR	R9D,R9D
 	JMP	%%transfer
 GLOBAL %1 %+ .execute
-	HC_COMMAND_EXECUTE
+	HC_COMMAND_EXECUTE HC_CALL_DISK
 %1 %+ .parent:
 	HC_FRAME_SETUP 4
 	MOV	R9,[RBP]
@@ -1051,44 +1051,20 @@ GLOBAL %1 %+ .execute
 	MOV	RDI,RAX
 	CALL	RaiseHolyC
 	UD2
-; SysV entry from BlkImageTransfer with a CBlkFrame and the stream
-; request. SysTry preserves R12 and R13 while its catch runs.
+; The public transfer's handler covers nested image I/O too.
+; FBlkRead and FBlkWrite take the mapped block number in R13.
 GLOBAL %1 %+ .image
 %1 %+ .image:
 	PUSH	RBP
-	PUSH	R12
 	PUSH	R13
-	MOV	RBP,[RDI]
-	MOVZX	R12D,BYTE [RDI+8]
+	MOV	RBP,RDI
 	MOV	R13,R9
 	PUSH	R8
 	PUSH	RCX
 	PUSH	RDX
 	PUSH	RSI
-	LEA	RAX,[REL %%accepted]
-	PUSH	RAX
-	LEA	RAX,[REL %%catch]
-	PUSH	RAX
-	CALL	SysTryHC
 	CALL	F %+ %1 %+ .mounted
-	MOV	R13,RAX
-	JMP	%%cleanup
-%%catch:
-	TEST	R12D,R12D
-	JZ	%%pass
-	PUSH	BYTE 0
-	PUSH	QWORD [RBP+16]
-	CALL	DrvUnlockHC
-%%pass:
-	RET
-%%accepted:
-	ADD	RSP,32
-	XOR	R13D,R13D
-%%cleanup:
-	CALL	SysUntryHC
-	MOV	RAX,R13
 	POP	R13
-	POP	R12
 	POP	RBP
 	RET
 %endmacro

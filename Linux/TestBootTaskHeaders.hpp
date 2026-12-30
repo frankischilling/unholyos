@@ -40,9 +40,9 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,std::set<std::string>
 {
   for (const auto &binding:task_bindings)
     if (name==binding.name && type==binding.type) {
-      const std::string root=std::string_view(binding.source).starts_with("KernelB.")
-                                 ? "FL:::/Kernel/" : "FL:::/Kernel/";
-      Check(source && ReadGuestName(vm,source)==root+binding.source &&
+      auto path=symbols.HeaderLink(name,binding.type==HTT_FUN?binding.flags:0,
+                                   std::string("FL:::/Kernel/")+binding.source);
+      Check(source && ReadGuestName(vm,source)==path &&
                 address==symbols.exports.at(binding.symbol) &&
                 flags==binding.flags && !import_name && found.insert(name).second,
             ("Invalid task binding "+name).c_str());

@@ -556,6 +556,7 @@ EXTERN %2
 ; Directory and path commands mix variadic output with direct heap
 ; calls. A user heap hook can change RBX and the other saved registers.
 %define HC_CALL_PRINT_HEAP 5
+%define HC_CALL_DISK 6
 %macro HC_COMMAND_EXECUTE 0-1 0
 .execute:
 %if %1=1
@@ -566,14 +567,41 @@ EXTERN %2
 %endif
 	PUSH	RBP
 	MOV	RBP,RSI
-%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP
+%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 	PUSH	RBX
 	PUSH	R12
 	PUSH	R13
 	PUSH	R14
 	PUSH	R15
 %endif
-%if %1=HC_CALL_PRINT_HEAP
+%if %1=HC_CALL_DISK
+	; A null entry runs a protected native body between this command's
+	; own SysTry and SysUntry sites. RDI points to CFileGuard.
+	TEST	RDX,RDX
+	JNZ	.dispatch
+	PUSH	RDI
+	MOV	RSI,[RDI+8]
+	MOV	RDI,[RDI]
+	LEA	RAX,[REL .accepted]
+	PUSH	RAX
+	LEA	RAX,[REL FileGuard.release]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RAX,[RSP]
+	MOV	RDI,[RAX+16]
+	CALL	[RAX+24]
+	MOV	RBX,RAX
+	JMP	.untry
+.accepted:
+	XOR	EBX,EBX
+.untry:
+	CALL	SysUntryHC
+	MOV	RAX,RBX
+	ADD	RSP,8
+	JMP	.done
+.dispatch:
+%endif
+%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 	MOV	RBX,RSP
 %elif %1=HC_CALL_PRINT
 	PUSH	RBX
@@ -589,7 +617,7 @@ EXTERN %2
 .single:
 	PUSH	RDI
 .invoke:
-%if %1=HC_CALL_PRINT_HEAP
+%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 	LEA	RAX,[REL _FREE]
 	CMP	RDX,RAX
 	JE	.heap
@@ -602,10 +630,10 @@ EXTERN %2
 .heap:
 %endif
 	CALL	RDX
-%if %1=HC_CALL_PRINT_HEAP
+%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 .done:
 %endif
-%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP
+%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
 	CLD
 	POP	R15
 	POP	R14

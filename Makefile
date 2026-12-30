@@ -1267,7 +1267,7 @@ test-list-utilities: $(LIST_UTILITIES_TEST_ISO) $(BOOT_TEST)
 test-strings: $(STRINGS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --strings "$(QEMU)" $(STRINGS_TEST_ISO)
 
-test: test-list-utilities test-storage-io test-storage-tools test-strings
+test: test-list-utilities test-storage-io test-storage-files test-storage-iso test-strings
 
 .PHONY: test-file-bmp
 test-file-bmp: $(FILE_BMP_TEST_ISO) $(BOOT_TEST)
@@ -1310,12 +1310,7 @@ test-disk-check: $(DISK_CHECK_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
 
 test: test-disk-check
 
-.PHONY: test-disk-cache
-test-disk-cache: $(DISK_CACHE_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --disk-cache "$(QEMU)" $(DISK_CACHE_TEST_ISO)
-	$(BOOT_TEST) --disk-cache-smp "$(QEMU)" $(DISK_CACHE_TEST_ISO)
-
-test: test-disk-cache
+test: test-disk-cache-single test-disk-cache-smp
 
 .PHONY: test-fat-sector-cache
 test-fat-sector-cache: $(FAT_SECTOR_CACHE_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)

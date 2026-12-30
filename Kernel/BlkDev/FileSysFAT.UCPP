@@ -137,7 +137,7 @@ extern "C" void FAT32InitCpp(CDrv *dv,CExeFrame frame)
   });
 }
 
-static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail);
+static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail,CExeFrame frame={});
 
 bool FAT32Fmt(CDrv &dv,bool quick)
 {
@@ -322,39 +322,45 @@ static bool FAT32InfoWrite(CDrv &dv,uint32_t recent)
   return true;
 }
 
+extern "C" void BlkWriteHC();
+
 // Direct HolyC calls edit the selected FAT sector. A failed BlkWrite
 // leaves that sector and its dirty bit available to DrvFATBlkClean.
-static uint64_t FAT32GuestContiguous(CDrv &dv,uint32_t first,uint64_t count)
+static uint64_t FAT32GuestContiguous(CDrv &dv,uint32_t first,uint64_t count,CExeFrame frame)
 {
   constexpr uint32_t slots=BLK_SIZE/sizeof(uint32_t);
   const auto end=first+count;
   for (int64_t copy=0;copy<2;copy++) {
     for (uint32_t c=first;c<end;) {
-      if (auto error=DrvFATBlkSelect(dv,c,copy)) return error;
+      if (auto error=DrvFATBlkSelect(dv,c,copy,frame)) return error;
       do {
         dv.cur_fat_blk[c%slots]=c+1==end ? 0x0FFFFFFF : c+1;
         ++c;
       } while (c<end && c%slots);
       dv.fat_blk_dirty|=1;
     }
-    if (auto error=DrvFATBlkFlush(dv,copy)) return error;
+    if (auto error=DrvFATBlkFlush(dv,copy,frame)) return error;
   }
   return 0;
 }
 
-static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail)
+static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail,CExeFrame frame)
 {
-  if (auto error=DrvFATBlkSelect(dv,tail,3)) return error;
+  if (auto error=DrvFATBlkSelect(dv,tail,3,frame)) return error;
   dv.cur_fat_blk[tail%(BLK_SIZE/4)]=0x0FFFFFFF;
   dv.fat_blk_dirty|=1;
-  if (auto error=DrvFATBlkFlush(dv,3)) return error;
+  if (auto error=DrvFATBlkFlush(dv,3,frame)) return error;
   if (dv.fis && dv.file_system_info_sect) {
     dv.fis->most_recently_alloced=tail;
     dv.fis->free_clus=UINT32_MAX;
-    uint64_t error;
     auto *data=reinterpret_cast<const uint8_t *>(dv.fis);
-    if (!BlkGuestTransfer(&dv,nullptr,data,dv.file_system_info_sect,1,error))
-      return error ? error : 0x767244;
+    if (frame.execute)
+      frame.Invoke(&dv,BlkWriteHC,data,dv.file_system_info_sect,1);
+    else {
+      uint64_t error;
+      if (!BlkGuestTransfer(&dv,nullptr,data,dv.file_system_info_sect,1,error))
+        return error ? error : 0x767244;
+    }
   }
   return 0;
 }
@@ -362,7 +368,7 @@ static uint64_t FAT32GuestFinish(CDrv &dv,uint32_t tail)
 // Native file operations keep the chosen chain for rollback. HolyC links
 // each previous cluster as soon as it finds the next free slot.
 static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous,
-                               uint64_t *guest_error=nullptr)
+                               uint64_t *guest_error=nullptr,CExeFrame frame={})
 {
   if (!guest_error && (dv.fat_blk_dirty&1)) return 0;
   uint64_t limit=FAT32ClusLimit(dv);
@@ -406,7 +412,7 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
     uint64_t block=c/(BLK_SIZE/4);
     if (block!=cached) {
       if (guest_error) {
-        *guest_error=DrvFATBlkSelect(dv,c,3);
+        *guest_error=DrvFATBlkSelect(dv,c,3,frame);
         if (*guest_error) break;
       } else if (!DrvFATRead(dv,block,table,0,BLK_SIZE))
         break;
@@ -422,7 +428,7 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
       if (guest_error && !contiguous) {
         if (tail) {
           if (cached!=tail/(BLK_SIZE/4)) {
-            if ((*guest_error=DrvFATBlkSelect(dv,tail,3))) return 0;
+            if ((*guest_error=DrvFATBlkSelect(dv,tail,3,frame))) return 0;
             cached=tail/(BLK_SIZE/4);
           }
           dv.cur_fat_blk[tail%(BLK_SIZE/4)]=c;
@@ -437,9 +443,9 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
   if (guest_error) {
     if (found!=count) return 0;
     if (!contiguous)
-      *guest_error=FAT32GuestFinish(dv,tail);
-    else if (!(*guest_error=DrvFATBlkFlush(dv,3)))
-      *guest_error=FAT32GuestContiguous(dv,chosen.start,count);
+      *guest_error=FAT32GuestFinish(dv,tail,frame);
+    else if (!(*guest_error=DrvFATBlkFlush(dv,3,frame)))
+      *guest_error=FAT32GuestContiguous(dv,chosen.start,count,frame);
     return *guest_error ? 0 : chosen.start;
   }
   uint64_t linked=0;
@@ -545,14 +551,18 @@ static uint64_t FAT32ClusUpdate(CDrv &dv,Operation operation)
   return error;
 }
 
-uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_t &first)
+uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_t &first,
+                           CExeFrame frame)
 {
   first=0x0FFFFFFF;
   if (cnt<=0) return 0;
   return FAT32ClusUpdate(dv,[&](uint64_t &error) {
     const bool append=0<c && c<FAT32_EOC;
     if (append && !FAT32ValidClus(dv,c)) return false;
-    first=FAT32AllocClus(dv,append ? c : 0,cnt,contiguous,&error);
+    // Keep the candidate links available to the caller when the drive
+    // rejects the first flush. ClusAllocGuest then submits that sector.
+    if (FileWriteProtected(dv)) frame={};
+    first=FAT32AllocClus(dv,append ? c : 0,cnt,contiguous,&error,frame);
     if (error==0x7665446B6C42 && (dv.fat_blk_dirty&1)) DrvFATAllocFailed(dv);
     return first!=0;
   });

@@ -67,7 +67,7 @@ static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error,
 extern "C" bool CopySingleZCpp(const char *f1,const char *f2,CExeFrame frame)
 {
   CFileCopy copy{f1,f2,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))};
-  return FileGuard(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
+  return FileCleanup(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
     auto &c=*static_cast<CFileCopy *>(context);
     return CopySingleZ(c.src,c.dst,c.error,c.caller,&c);
   });
@@ -180,7 +180,7 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame)
 {
   CFileCopy copy{f1,f2,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))};
-  auto res=FileGuard(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
+  auto res=FileCleanup(&copy,CopyRelease,&copy,[](void *context) -> uintptr_t {
     auto &c=*static_cast<CFileCopy *>(context);
     return CopySingle(c.src,c.dst,false,c.error,c.caller,&c);
   });
@@ -290,7 +290,7 @@ extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
       return c.frame.Invoke(drive,drive->fs_type==FSt_REDSEA?RedSeaFilesDelHC:FAT32FilesDelHC,
                             CurrentTask()->cur_dir,c.dirc->mask,0,c.del_dir,c.print_msg);
     };
-    res=FileGuard(dirc,[](void *owner) {
+    res=FileCleanup(dirc,[](void *owner) {
       DirContextDelChecked(static_cast<CDirContext *>(owner),false);
     },&call,run);
   } else
