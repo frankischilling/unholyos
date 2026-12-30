@@ -1,6 +1,8 @@
 #include "CompilerB.UHPP"
 
 extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),PrsBinFileHC(),AOTLocalsResolveHC();
+extern "C" void AsmUnresolvedAddHC(),HashSrcFileSetHC();
+extern "C" void AOTStoreCodeU8HC(),AOTStoreCodeU32HC(),AOTStoreCodeU64HC();
 
 unsigned AsmKeyword(const char *name)
 {
@@ -23,7 +25,7 @@ static bool AsmReadNum(CCmpCtrl &cc,CAsmNumABI &num,const CStmtCaller &caller)
   cc.asm_undef_hash=nullptr;
   if (!(cc.flags&CCF_UNRESOLVED)) {
     num.i=caller.Run(num.machine_code);
-    Free(num.machine_code);
+    CCmpHeap(&caller.frame).Release(num.machine_code);
     num.machine_code=nullptr;
   }
   return true;
@@ -190,8 +192,17 @@ extern "C" int64_t AsmMakeArgMaskCpp(CCmpCtrl &cc,CAsmArgABI &arg)
   }
 }
 
+static void AsmBytes(CCmpCtrl &cc,const uint8_t *src,size_t count,const CStmtCaller &caller)
+{
+  if (CCmpHeap(&caller.frame).frame) {
+    for (size_t i=0;i<count;i++)
+      caller.frame.Call(cc,AOTStoreCodeU8HC,src[i]);
+  } else
+    AOTStoreBytes(cc,src,count);
+}
+
 static bool AsmStoreNum(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail,
-                        const CCmpCaller &caller)
+                        const CStmtCaller &caller)
 {
   auto &num=num2.num;
   auto &ctrl=*cc.aotc;
@@ -202,20 +213,26 @@ static bool AsmStoreNum(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail
     return true;
   const unsigned index=width==1 ? 0 : width==2 ? 1 : width==4 ? 2 : 3;
   const bool deferred=num.local_asm_undef_hash || num.glbl_asm_undef_hash;
-  if (cnt>1 && num2.imm_flag && !ctrl.lst && !deferred && !(num.abs_cnts.abs_addres&1)) {
+  CCmpHeap heap(&caller.frame);
+  if (cnt>1 && num2.imm_flag && !ctrl.lst && !heap.frame && !deferred &&
+      !(num.abs_cnts.abs_addres&1)) {
     AOTRepeat(ctrl,num.i,width,cnt);
     return true;
   }
   for (int64_t i=0;i<cnt;++i) {
-    if (deferred)
-      AsmUnresolvedAddCpp(cc,num.machine_code,IET_REL_I8+2*index+num2.imm_flag,
-                          ctrl.rip,num2.rel,num.local_asm_undef_hash,
-                          num.glbl_asm_undef_hash,cc.lex_include_stk->line_num,U8_avail);
-    else if (!num2.imm_flag && !AsmBranchFits(num.i,width))
+    if (deferred) {
+      auto type=IET_REL_I8+2*index+num2.imm_flag;
+      auto line=cc.lex_include_stk->line_num;
+      if (heap.frame)
+        heap.frame->Call(cc,AsmUnresolvedAddHC,num.machine_code,type,ctrl.rip,num2.rel,
+                         num.local_asm_undef_hash,num.glbl_asm_undef_hash,line,U8_avail);
+      else
+        AsmUnresolvedAddCpp(cc,num.machine_code,type,ctrl.rip,num2.rel,num.local_asm_undef_hash,
+                            num.glbl_asm_undef_hash,line,U8_avail);
+    } else if (!num2.imm_flag && !AsmBranchFits(num.i,width))
       caller.Except(cc,"Branch out of range at ");
     if ((num2.imm_flag ? num.abs_cnts.abs_addres : num.abs_cnts.c_addres)&1) {
-      auto *addr=reinterpret_cast<CAOTAbsAddrABI *>(
-          CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap));
+      auto *addr=heap.Zero<CAOTAbsAddrABI>();
       if (!addr)
         RaiseHolyC(0x6D654D74754FULL);
       addr->next=ctrl.abss;
@@ -223,7 +240,17 @@ static bool AsmStoreNum(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail
       addr->rip=ctrl.rip;
       addr->type=2*index+!num2.imm_flag;
     }
-    if (width<=2) {
+    if (heap.frame) {
+      if (width<=2) {
+        heap.frame->Call(cc,AOTStoreCodeU8HC,uint8_t(num.i));
+        if (width==1)
+          continue;
+        heap.frame->Call(cc,AOTStoreCodeU8HC,uint8_t(num.i>>8));
+      } else if (width==4)
+        heap.frame->Call(cc,AOTStoreCodeU32HC,uint32_t(num.i));
+      else
+        heap.frame->Call(cc,AOTStoreCodeU64HC,num.i);
+    } else if (width<=2) {
       AOTStoreCodeU8Cpp(cc,num.i);
       if (width==1)
         continue;
@@ -240,9 +267,18 @@ static bool AsmStoreNum(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail
   return true;
 }
 
-extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail)
+extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail,
+                                CExeFrame frame)
 {
-  return AsmStoreNum(cc,num2,cnt,U8_avail,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return AsmStoreNum(cc,num2,cnt,U8_avail,{__builtin_frame_address(0),frame});
+}
+
+static bool AsmEmit(CCmpCtrl &cc,CAsmNum2 &num,int64_t cnt,uint8_t U8_avail,
+                    const CStmtCaller &caller)
+{
+  if (caller.frame.execute && CCmpHeap::Active())
+    return caller.frame.Call(cc,AsmStoreNumHC,&num,cnt,U8_avail);
+  return AsmStoreNum(cc,num,cnt,U8_avail,{AsmStoreNumHC,&caller});
 }
 
 extern "C" {
@@ -353,7 +389,7 @@ static void AsmInstImm(CAsmIns &cur,const CAsmArgABI &arg,unsigned type)
     cur.REX|=8;
 }
 
-static bool PrsAsmInst(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt,const CCmpCaller &caller)
+static bool PrsAsmInst(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt,const CStmtCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   auto &a=ctrl.arg1,&b=ctrl.arg2;
@@ -473,25 +509,27 @@ static bool PrsAsmInst(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt,const CCmpCal
     bytes[n++]=best.ModrM;
   if (best.has_SIB)
     bytes[n++]=best.SIB;
-  AOTStoreBytes(cc,bytes,n);
+  AsmBytes(cc,bytes,n,caller);
   if (best.disp.U8_cnt) {
     best.disp.rel=ctrl.rip+best.disp.U8_cnt+best.imm.U8_cnt;
-    if (!AsmStoreNum(cc,best.disp,1,U8_avail,{AsmStoreNumHC,&caller}))
+    if (!AsmEmit(cc,best.disp,1,U8_avail,caller))
       return false;
   }
   if (best.imm.U8_cnt) {
     best.imm.rel=ctrl.rip+best.imm.U8_cnt;
-    if (!AsmStoreNum(cc,best.imm,1,U8_avail,{AsmStoreNumHC,&caller}))
+    if (!AsmEmit(cc,best.imm,1,U8_avail,caller))
       return false;
   }
-  if (ins.flags&IEF_ENDING_ZERO)
-    AOTStoreCodeU8Cpp(cc,0);
+  if (ins.flags&IEF_ENDING_ZERO) {
+    uint8_t zero=0;
+    AsmBytes(cc,&zero,1,caller);
+  }
   return true;
 }
 
-extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt)
+extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt,CExeFrame frame)
 {
-  return PrsAsmInst(cc,op,argcnt,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return PrsAsmInst(cc,op,argcnt,{__builtin_frame_address(0),frame});
 }
 
 static void PrsAsmDefine(CCmpCtrl &cc,int64_t U8_cnt,const CStmtCaller &caller)
@@ -499,7 +537,7 @@ static void PrsAsmDefine(CCmpCtrl &cc,int64_t U8_cnt,const CStmtCaller &caller)
   while (cc.token>TK_EOF && cc.token!=';') {
     if (cc.token==TK_STR) {
       if (cc.cur_str_len>1)
-        AOTStoreBytes(cc,reinterpret_cast<const uint8_t *>(cc.cur_str),cc.cur_str_len-1);
+        AsmBytes(cc,reinterpret_cast<const uint8_t *>(cc.cur_str),cc.cur_str_len-1,caller);
       caller.Lex(cc);
     } else {
       CAsmNum2 n{};
@@ -530,7 +568,7 @@ static void PrsAsmDefine(CCmpCtrl &cc,int64_t U8_cnt,const CStmtCaller &caller)
           caller.Except(cc,"Undefined DUP cnt at ");
       }
       n.num.abs_cnts=cc.abs_cnts;
-      AsmStoreNum(cc,n,cnt,false,{AsmStoreNumHC,&caller});
+      AsmEmit(cc,n,cnt,false,caller);
     }
     if (cc.token==',')
       caller.Lex(cc);
@@ -569,8 +607,8 @@ static void PrsBinFile(CCmpCtrl &cc,const CStmtCaller &caller)
   if (error)
     RaiseHolyC(error);
   if (buf)
-    AOTStoreBytes(cc,buf,size);
-  Free(buf);
+    AsmBytes(cc,buf,size,caller);
+  CCmpHeap(&caller.frame).Release(buf);
   if (caller.Lex(cc)!=';')
     caller.Except(cc,"Missing ';' at");
   caller.Lex(cc);
@@ -582,9 +620,9 @@ extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
 extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
                                          CHashClass *c,int64_t flags);
 
-static CHashExport *AsmNewSym(CCmpCtrl &cc)
+static CHashExport *AsmNewSym(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  auto *sym=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),CurrentTask()->data_heap));
+  auto *sym=CCmpHeap(&caller.frame).Zero<CHashExport>();
   if (!sym)
     RaiseHolyC(0x6D654D74754FULL);
   sym->sym.hash.str=cc.cur_str;
@@ -598,7 +636,7 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CStmtCaller &caller)
   auto &ctrl=*cc.aotc;
   const bool fresh=!sym;
   if (fresh)
-    sym=AsmNewSym(cc);
+    sym=AsmNewSym(cc,caller);
   auto &h=sym->sym.hash;
   if (!fresh && !(h.type&HTF_UNRESOLVED)) {
     if (sym->val!=ctrl.rip)
@@ -630,7 +668,7 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CStmtCaller &caller)
       auto *lb=COCGoToLabelFindCpp(cc,h.str);
       if (!lb) {
         lb=COCMiscNewCpp(cc,CMT_ASM_LABEL);
-        lb->str=StrNew(h.str,CurrentTask()->data_heap);
+        lb->str=CCmpHeap(&caller.frame).Copy(h.str);
         if (!lb->str)
           RaiseHolyC(0x6D654D74754FULL);
       } else if (lb->flags&CMF_DEFINED)
@@ -644,7 +682,10 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CStmtCaller &caller)
   }
   if (cc.token==TK_DBL_COLON) {
     h.type|=HTF_EXPORT;
-    HashSrcFileSetCpp(&cc,&sym->sym,0);
+    if (caller.frame.execute && CCmpHeap::Active())
+      caller.frame.Call(cc,HashSrcFileSetHC,&sym->sym,0);
+    else
+      HashSrcFileSetCpp(&cc,&sym->sym,0);
     caller.Parse(cc,AOTLocalsResolveHC,AOTLocalsResolveLinked);
     ctrl.last_label=h.str;
   }
@@ -665,7 +706,7 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key,const CStmtCaller &caller)
     while (cc.token && cc.token!=';') {
       if (cc.token!=TK_IDENT)
         caller.Except(cc,"Expecting identifier at ");
-      auto &h=AsmNewSym(cc)->sym.hash;
+      auto &h=AsmNewSym(cc,caller)->sym.hash;
       h.type|=HTF_UNRESOLVED;
       HashAdd(&h,cc.htc.glbl_hash_table);
       h.type|=HTF_IMPORT;
@@ -701,7 +742,10 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key,const CStmtCaller &caller)
       caller.Except(cc,"Expecting ',' at ");
     caller.Lex(cc);
     auto value=caller.Parse(cc,AsmLexExpressionHC,AsmLexExpressionLinked);
-    if (!ctrl.lst && end>ctrl.rip)
+    if (caller.frame.execute && CCmpHeap::Active()) {
+      while (ctrl.rip<end)
+        caller.frame.Call(cc,AOTStoreCodeU8HC,uint8_t(value));
+    } else if (!ctrl.lst && end>ctrl.rip)
       AOTRepeat(ctrl,value,1,end-ctrl.rip);
     else
       while (ctrl.rip<end)
@@ -755,7 +799,10 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CStmtCaller &caller)
             caller.Parse(cc,PrsAsmArgHC,PrsAsmArg,ctrl.arg2,AsmRel(op.ins[0].arg2));
           }
         }
-        PrsAsmInst(cc,op,argcnt,{PrsAsmInstHC,&caller});
+        if (caller.frame.execute && CCmpHeap::Active())
+          caller.frame.Call(cc,PrsAsmInstHC,&op,argcnt);
+        else
+          PrsAsmInst(cc,op,argcnt,{PrsAsmInstHC,&caller});
       } else
         caller.Except(cc,"Syntax error at ");
     } else if (cc.token==';')

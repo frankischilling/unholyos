@@ -1481,6 +1481,22 @@ and as a loaded module. The corresponding stock DVD runs use
 emits each block. `AOTGlblsResolve` handles references to later blocks.
 JIT assembly publishes its labels after resolving the block.
 
+The assembler shares `CCmpHeap` with the lexer. When a HolyC program
+logs allocations, the assembler calls the heap through the current
+HolyC frame. The log can distinguish a fixup in a data directive from
+one in an instruction. In `Compiler/AsmLib.HC` a four- or eight-byte
+write that reaches a block boundary goes through `AOTStoreCodeU8`.
+The assembler keeps that call visible when it allocates another block.
+Without a heap log it can still copy consecutive bytes together.
+
+`AsmUnresolvedAdd` copies an import name separately from the name in
+the patch list. As in Terry A. Davis's `Compiler/AsmResolve.HC`, a caller
+that supplies a standalone controller can keep that string after
+`AOTGlblsResolve` frees the site. The caller must save the pointer
+before resolution and free the string when finished. For blocks that
+`CmpJoin` owns, the rewrite releases its private copy during resolution
+or when it discards the block.
+
 `Compiler/CMain.UCPP` exposes `CmpJoin` and `CmpBuf` from
 `Compiler/CMain.HC`. The assembly calls in `Compiler/PrsStmt.HC` can
 start on the `asm` keyword or the first opcode. The guest receives a
@@ -8474,8 +8490,10 @@ the target task's hash table. A lookup follows the table chain.
 requested task's table, so deleting an inherited entry leaves it
 available from the parent.
 
-The HolyC calls in `Kernel/KHashB.HC` also appear in heap logs.
-`FramePtrAdd` goes through `HashGenericAdd` for the record and name.
+The HolyC entries in `Kernel/KUtils.asm` keep the calls in
+`Kernel/KHashB.HC` on the guest stack. `FramePtrAdd` pushes the six
+arguments to `HashGenericAdd` directly. `FramePtrDel` saves the first
+table and the value across `HashRemDel`. Both calls appear in heap logs.
 `HashTablePurge` passes the older entry to `HashRemDel`, which only
 removes the matching instance. `HashPublic` uses `HashSrcFileSet` to
 replace the source link and help index. The formatting call leaves its

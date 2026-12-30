@@ -65,7 +65,7 @@ extern "C" void LexPopRestoreGuestCpp(CCmpCtrl &cc,CExeFrame frame)
   auto *tmpf=cc.lex_prs_stk;
   LexRestorePosition(cc,*tmpf);
   cc.lex_prs_stk=tmpf->next;
-  CLexHeap(&frame).Release(tmpf);
+  CCmpHeap(&frame).Release(tmpf);
 }
 
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
@@ -77,7 +77,7 @@ extern "C" void LexPopNoRestoreGuestCpp(CCmpCtrl &cc,CExeFrame frame)
 {
   auto *tmpf=cc.lex_prs_stk;
   cc.lex_prs_stk=tmpf->next;
-  CLexHeap(&frame).Release(tmpf);
+  CCmpHeap(&frame).Release(tmpf);
 }
 
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc)
@@ -107,7 +107,7 @@ extern "C" int64_t LexExtStrNextCpp(CCmpCtrl &cc,const CExeFrame &frame)
 static int64_t LexExtStrNext(CCmpState &state,bool lex_next,CExeFrame frame)
 {
   auto &cc=state.cc;
-  const bool logged=frame.execute && CLexHeap::Active();
+  const bool logged=frame.execute && CCmpHeap::Active();
   if (!lex_next) {
     auto ch=logged ? frame.Call(cc,LexGetCharHC) : LexGetChar(cc);
     if (ch!='\\') {
@@ -137,7 +137,7 @@ char *LexExtStr(CCmpState &state,size_t &size,bool lex_next,CExeFrame frame)
   while (cc.token==TK_STR) {
     auto token=LexExtStrNext(state,lex_next,frame);
     if (token==TK_ERROR) {
-      CLexHeap(&frame).Release(st);
+      CCmpHeap(&frame).Release(st);
       return nullptr;
     }
     if (token!=TK_STR)
@@ -145,7 +145,7 @@ char *LexExtStr(CCmpState &state,size_t &size,bool lex_next,CExeFrame frame)
     auto *next=cc.cur_str;
     auto n=cc.cur_str_len;
     cc.cur_str=nullptr;
-    CLexHeap heap(&frame);
+    CCmpHeap heap(&frame);
     char *joined=nullptr;
     if (size && n>0 && uint64_t(n)<=SIZE_MAX-(size-1)) {
       joined=heap.Alloc(size-1+n);

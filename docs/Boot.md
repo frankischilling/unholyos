@@ -7101,6 +7101,21 @@ The compiler loader contract now includes `Ui`, `U` and `Un` among its
 twelve public HolyC entry points. Operand families and source-link
 formatting beyond the fixtures remain unverified.
 
+## Assembler relocations
+
+`make test-doc-tree` and `make run-vmware-doc` run
+[`AsmRelocations.HC`](../Linux/Fixtures/AsmRelocations.HC). The fixture
+checks ten cases against Terry A. Davis's `Compiler/Asm.HC`,
+`Compiler/AsmLib.HC` and `Compiler/AsmResolve.HC`. It expects
+`Relocation callers 3FF DONE`.
+
+The first four cases inspect local labels, import aliases, absolute
+addresses and exports. Five more check block allocation, including a
+write beyond a gap and a patch that crosses a 64 KiB boundary. The last
+case checks the two references to a forward label from `DU16` and
+`MOV`. It checks who created and released those sites. It does not
+check the entire expression compiler's allocation trace.
+
 ## Directives inside assembly
 
 TempleOS resolves assembly symbols as it reads a block. Its

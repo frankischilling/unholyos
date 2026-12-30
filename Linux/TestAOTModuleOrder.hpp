@@ -978,7 +978,7 @@ static void VerifyAsmLabelLayout(CCharacterGraphicsTest &test)
   test.enter_setup(R"(CatPrint(pad,"ALIGN (Pd1-Pd0)*4,Pd1-Pd0+0x40\n");)");
   test.enter_setup(R"(CatPrint(pad,"PadTail::\nDU8 0x77;\n}\n");)");
   test.enter_setup(R"(FileWrite("PAD.HC",pad,StrLen(pad));)");
-  test.enter_setup(R"("Layout compile %d\n",Cmp("PAD.HC",,"PAD.BIN");)");
+  test.enter_setup(R"("\n     Layout compile %d\n",Cmp("PAD.HC",,"PAD.BIN");)");
   test.wait_text("Layout compile 0");
   const auto bytes=CaptureAOTModule(test,"PAD.BIN","PAD ",64,64);
   constexpr uint8_t patch[]={16,16,0,0,0,'P','a','d','T','a','i','l',0,0};
@@ -988,15 +988,16 @@ static void VerifyAsmLabelLayout(CCharacterGraphicsTest &test)
         std::equal(std::begin(patch),std::end(patch),bytes.begin()+49),
         "PAD.BIN differs from the pinned layout or export");
 
+  test.enter_setup("DocClear(,1);");
   test.enter_setup(R"(StrCpy(pad,"asm {DU8 (PdForward-PdBase) DUP (0x55);\n");)");
   test.enter_setup(R"(CatPrint(pad,"PdBase:\nDU8 1;\nPdForward:\nDU8 2;}\n");)");
   test.enter_setup(R"(FileWrite("PADLATE.HC",pad,StrLen(pad));)");
-  test.enter_setup(R"("Forward count %d\n",Cmp("PADLATE.HC",,"PADLATE.BIN");)");
+  test.enter_setup(R"("\n     Forward count %d\n",Cmp("PADLATE.HC",,"PADLATE.BIN");)");
   test.wait_text("Forward count 1");
   test.enter_setup(R"(StrCpy(pad,"asm {DU64 2 DUP(DupAhead);\n");)");
   test.enter_setup(R"(CatPrint(pad,"DupAhead:\nDU64 37;}\n");)");
   test.enter_setup(R"(FileWrite("PADVALUE.HC",pad,StrLen(pad));)");
-  test.enter_setup(R"("Forward value %d\n",Cmp("PADVALUE.HC",,"PADVALUE.BIN");)");
+  test.enter_setup(R"("\n     Forward value %d\n",Cmp("PADVALUE.HC",,"PADVALUE.BIN");)");
   test.wait_text("Forward value 1");
   std::cout<<"Label expressions in DUP and ALIGN matched TempleOS\n";
 }

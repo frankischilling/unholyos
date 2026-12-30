@@ -27,7 +27,7 @@ GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC
 GLOBAL DocCenterHC,DocCollapseHC
 GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
-EXTERN SYS_HASH_FIND
+EXTERN SYS_HASH_FIND,SYS_HASH_FIND1,_HASH_REM_DEL
 GLOBAL HashValHC,HashDelHC,HashTableDelHC,HashSrcFileSetHC,SysSymImportsResolveHC
 GLOBAL HashPublicHC
 GLOBAL HashTablePurgeHC
@@ -231,7 +231,7 @@ EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilGuestCpp
 EXTERN ext
 EXTERN HashValCpp,HashDelCpp,HashTableDelGuestCpp,HashSrcFileSetGuestCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
-EXTERN HashGenericAddGuestCpp,FramePtrCpp,FramePtrAddHolyC,FramePtrSetCpp,FramePtrDelGuestCpp
+EXTERN HashGenericAddGuestCpp,FramePtrCpp,FramePtrSetCpp
 EXTERN HashLstAddCpp,HashDefineLstAddHolyC
 EXTERN HashTablePurgeCpp
 EXTERN HashTableNewGuestCpp,HashTypeNumCpp
@@ -510,9 +510,49 @@ HOLYC_COMMAND HashGenericAddHC,HashGenericAddGuestCpp,6,0,HC_CALL_USER
 HOLYC_COMMAND HashLstAddHC,HashLstAddCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND HashDefineLstAddHC,HashDefineLstAddHolyC,3,0,HC_CALL_USER
 HOLYC_CPP FramePtrHC,FramePtrCpp,2
-HOLYC_COMMAND FramePtrAddHC,FramePtrAddHolyC,3,0,HC_CALL_USER
+; KHashB.HC keeps the caller's task argument, including a null default.
+FramePtrAddHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [RBP+32]
+	PUSH	BYTE 0
+	PUSH	BYTE 0
+	PUSH	QWORD [RBP+24]
+	PUSH	HTT_FRAME_PTR
+	PUSH	QWORD [RBP+16]
+	CALL	HashGenericAddHC
+	POP	RBP
+	RET	24
 HOLYC_CPP FramePtrSetHC,FramePtrSetCpp,3
-HOLYC_COMMAND FramePtrDelHC,FramePtrDelGuestCpp,2,0,HC_CALL_USER
+FramePtrDelHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	RBX
+	MOV	RDI,[RBP+24]
+	TEST	RDI,RDI
+	JNZ	.task
+	MOV	RDI,[FS:0]
+.task:
+	MOV	RDI,[RDI+CTask_HASH_TABLE]
+	MOV	RSI,[RBP+16]
+	MOV	EBX,HTT_FRAME_PTR
+	CALL	SYS_HASH_FIND1
+	JZ	.done
+	; A parent entry supplies the result. Only the first table can lose it.
+	PUSH	QWORD [RAX+CHashGeneric_USER_DATA0]
+	PUSH	BYTE 1
+	PUSH	RDI
+	PUSH	RAX
+	CALL	_HASH_REM_DEL
+	POP	RAX
+.done:
+	POP	RBX
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET	16
 HOLYC_CPP SysSymImportsResolveHC,SysSymImportsResolveCpp,2
 HOLYC_COMMAND HashTableNewHC,HashTableNewGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP HashTypeNumHC,HashTypeNumCpp,1

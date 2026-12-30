@@ -71,7 +71,7 @@ extern "C" CLexFile *LexFilePopCpp(CCmpCtrl &cc,CExeFrame frame={})
   auto *file = cc.lex_include_stk;
   if (!file)
     return nullptr;
-  CLexHeap heap(&frame);
+  CCmpHeap heap(&frame);
   cc.lex_include_stk=file->next;
   if (file->next || !(cc.flags&CCF_DONT_FREE_BUF)) {
     if (file->flags&LFSF_DOC) {
@@ -488,7 +488,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
           return cc.last_U16 = TK_EOF;
         auto *old=const_cast<char *>(file->buf);
         cc.cur_buf_ptr=file->buf_ptr=file->buf=file->line_start=nullptr;
-        CLexHeap heap(&frame);
+        CCmpHeap heap(&frame);
         heap.Release(old);
         auto *buf=frame.execute ? reinterpret_cast<char *>(frame.Invoke0(CmdLinePmtHC))
                                 : CmdLinePmt();
@@ -556,7 +556,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
     }
   }
   if (lex && lex->execute &&
-      ((cc.flags&CCF_PMT) || (cc.opts&OPTF_ECHO) || CLexHeap::Active()))
+      ((cc.flags&CCF_PMT) || (cc.opts&OPTF_ECHO) || CCmpHeap::Active()))
     return lex->Call(cc,LexGetCharHC);
   return LexGetCharSlow(cc,frame);
 }
@@ -821,7 +821,7 @@ extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done
   return i;
 }
 
-static bool LexSetString(CCmpCtrl &cc,const char *src,size_t size,const CLexHeap &heap,
+static bool LexSetString(CCmpCtrl &cc,const char *src,size_t size,const CCmpHeap &heap,
                          bool ident=false)
 {
   // The previous token's block is available to this allocation.
@@ -843,7 +843,7 @@ static bool LexSetString(CCmpCtrl &cc,const char *src,size_t size,const CLexHeap
 
 static int64_t LexString(CCmpCtrl &cc,const CExeFrame *frame)
 {
-  CLexHeap heap(frame);
+  CCmpHeap heap(frame);
   cc.flags|=CCF_IN_QUOTES;
   char buf[STR_LEN];
   uint8_t done;
@@ -960,7 +960,7 @@ static int64_t LexIdent(CCmpCtrl &cc,int64_t ch,bool raw,const CCmpCaller *calle
     if (entry && (entry->type & HTT_DEFINE_STR) &&
         !(cc.flags & CCF_NO_DEFINES)) {
       auto *define = reinterpret_cast<const CHashDefineStr *>(entry);
-      if (frame && frame->execute && CLexHeap::Active()) {
+      if (frame && frame->execute && CCmpHeap::Active()) {
         auto src=frame->Invoke(define->data,StrNewHC,0);
         frame->Call(cc,LexIncludeStrHC,entry->str,src,0);
         cc.lex_include_stk->flags|=LFSF_DEFINE;
@@ -975,7 +975,7 @@ static int64_t LexIdent(CCmpCtrl &cc,int64_t ch,bool raw,const CCmpCaller *calle
     }
     cc.hash_entry = entry;
   }
-  if (!LexSetString(cc,buf,size,CLexHeap(frame),true))
+  if (!LexSetString(cc,buf,size,CCmpHeap(frame),true))
     return cc.token = TK_ERROR;
   cc.cur_str_len=size;
   return LexEnd(cc, TK_IDENT);

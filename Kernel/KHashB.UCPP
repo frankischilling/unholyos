@@ -3,7 +3,7 @@
 
 extern "C" void CAllocHC(),StrNewHC(),HashLstAddHC();
 extern "C" void _FREE(),LinkedLstDelHC(),HashDelHC(),_HASH_REM_DEL();
-extern "C" void HashGenericAddHC(),HashSrcFileSetHC(),MStrPrintHC();
+extern "C" void HashSrcFileSetHC(),MStrPrintHC();
 
 static CHashTable *HashTableAlloc(size_t size,CHeapCtrl *hc,bool holyc)
 {
@@ -422,23 +422,14 @@ extern "C" int64_t FramePtrCpp(const char *name,CTask *task)
     return 0;
 }
 
-static CHashGeneric *FramePtrAdd(const char *name,int64_t val,CTask *task,CExeFrame frame)
+static CHashGeneric *FramePtrAdd(const char *name,int64_t val,CTask *task)
 {
-  if (frame.execute)
-    return reinterpret_cast<CHashGeneric *>(frame.Invoke(
-        name,HashGenericAddHC,HTT_FRAME_PTR,val,0,0,task));
   return HashGenericAdd(name,HTT_FRAME_PTR,val,0,0,task,false);
 }
 
 extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task)
 {
-  return FramePtrAdd(name,val,task,{});
-}
-
-extern "C" CHashGeneric *FramePtrAddHolyC(const char *name,int64_t val,CTask *task,
-                                          CExeFrame frame)
-{
-  return FramePtrAdd(name,val,task,frame);
+  return FramePtrAdd(name,val,task);
 }
 
 extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task)
@@ -452,7 +443,7 @@ extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task)
     return 0;
 }
 
-static int64_t FramePtrDel(const char *name,CTask *task,CExeFrame frame)
+static int64_t FramePtrDel(const char *name,CTask *task)
 {
   int64_t res=0;
   if (!task) task=CurrentTask();
@@ -460,20 +451,12 @@ static int64_t FramePtrDel(const char *name,CTask *task,CExeFrame frame)
       HashFind(name,task->hash_table,HTT_FRAME_PTR));
   if (tmph) {
     res=__atomic_load_n(&tmph->user_data0,__ATOMIC_RELAXED);
-    if (frame.execute)
-      frame.Invoke(tmph,_HASH_REM_DEL,task->hash_table,1);
-    else
-      HashRemDelCpp(&tmph->hash,task->hash_table,1);
+    HashRemDelCpp(&tmph->hash,task->hash_table,1);
   }
   return res;
 }
 
 extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task)
 {
-  return FramePtrDel(name,task,{});
-}
-
-extern "C" int64_t FramePtrDelGuestCpp(const char *name,CTask *task,CExeFrame frame)
-{
-  return FramePtrDel(name,task,frame);
+  return FramePtrDel(name,task);
 }
