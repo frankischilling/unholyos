@@ -397,6 +397,19 @@ compares every byte and deletes it. The comparator reports the median
 of nine samples each for 4 KiB and 64 KiB. These timings exclude
 formatting and data generation. They cover RAM storage only.
 
+[SortTime.HC](../Linux/Fixtures/SortTime.HC) reports nine samples each for
+8,192 `QSortI64` values and `QSort` records of eight, four and seven bytes.
+All four paths start from the same 64 KiB buffer of `i*757%541` I64 values.
+The eight-byte paths compare complete signed values. The other two compare
+the first byte of each record. Each sample copies that input before reading
+the timestamp counter and times only the sort call.
+After timing, the probe checks sorted order, the exact multiset of complete
+records and untouched bytes after the sorted range. The record check uses
+full keys and occurrence counts, so equal sort keys can exchange positions.
+For the first sample of each path, it also verifies that duplicating a
+record fails validation while preserving order. The final line is
+`Sort timing DONE`. The comparator reports four separate median tick counts.
+
 The AutoComplete probes check a damaged source archive, two failed
 dictionary loads, the cursor bit in the character map and the order
 of text from nested input filters. The comparator expects

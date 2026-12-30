@@ -1,0 +1,107 @@
+// Nine samples of the four sort paths in Terry A. Davis's Kernel/QSort.HC.
+// Copying input and checking order and complete records stay outside GetTSC.
+I64 SortTimeCompareValue(I64 a,I64 b) {return a-b;}
+I64 SortTimeCompareWord(I64 *a,I64 *b) {return *a-*b;}
+I64 SortTimeCompareSmall(U8 *a,U8 *b) {return *a-*b;}
+
+U64 SortTimeKey(U8 *record,I64 width)
+{
+  U64 key=0;
+  MemCpy(&key,record,width);
+  return key;
+}
+
+I64 SortTimeSlot(U64 key)
+{
+  return (key*0x9E3779B97F4A7C15)(U64)>>50;
+}
+
+I64 SortTimeCompare(U8 *a,U8 *b,I64 mode)
+{
+  if (mode<2)
+    return SortTimeCompareWord(a,b);
+  return SortTimeCompareSmall(a,b);
+}
+
+Bool SortTimeCheck(U8 *a,U8 *b,I64 mode,I64 width,
+                  U64 *keys,I64 *initial,I64 *remaining)
+{
+  I64 i,slot;
+  U64 key;
+  if (MemCmp(a+8192*width,b+8192*width,65536-8192*width))
+    return FALSE;
+  MemCpy(remaining,initial,16384*sizeof(I64));
+  for (i=0;i<8192;i++) {
+    if (i && SortTimeCompare(b+(i-1)*width,b+i*width,mode)>0)
+      return FALSE;
+    key=SortTimeKey(b+i*width,width);
+    slot=SortTimeSlot(key);
+    while (initial[slot] && keys[slot]!=key)
+      slot=(slot+1)&16383;
+    // Every output consumes one original record, including its payload bytes.
+    if (!initial[slot] || !remaining[slot])
+      return FALSE;
+    remaining[slot]--;
+  }
+  return TRUE;
+}
+
+U0 SortTime()
+{
+  I64 i,j,mode,width,t,slot;
+  U64 key,saved;
+  I64 *a=MAlloc(65536);
+  U8 *b=MAlloc(65536);
+  U64 *keys=MAlloc(16384*sizeof(U64));
+  I64 *initial=MAlloc(16384*sizeof(I64)),*remaining=MAlloc(16384*sizeof(I64));
+  for (i=0;i<8192;i++)
+    a[i]=i*757%541;
+  for (mode=0;mode<4;mode++) {
+    width=8;
+    if (mode==2) width=4;
+    if (mode==3) width=7;
+    MemSet(initial,0,16384*sizeof(I64));
+    for (i=0;i<8192;i++) {
+      key=SortTimeKey(a(U8 *)+i*width,width);
+      slot=SortTimeSlot(key);
+      while (initial[slot] && keys[slot]!=key)
+        slot=(slot+1)&16383;
+      keys[slot]=key;
+      initial[slot]++;
+    }
+    for (j=0;j<9;j++) {
+      MemCpy(b,a,65536);
+      t=GetTSC;
+      switch (mode) {
+        case 0: QSortI64(b,8192,&SortTimeCompareValue); break;
+        case 1: QSort(b,8192,8,&SortTimeCompareWord); break;
+        case 2: QSort(b,8192,4,&SortTimeCompareSmall); break;
+        case 3: QSort(b,8192,7,&SortTimeCompareSmall); break;
+      }
+      t=GetTSC-t;
+      if (!SortTimeCheck(a,b,mode,width,keys,initial,remaining))
+        throw('Sort');
+      if (!j) {
+        // Duplicating the first higher key keeps order but changes the multiset.
+        i=1;
+        while (i<8192 && !SortTimeCompare(b+(i-1)*width,b+i*width,mode))
+          i++;
+        if (i==8192)
+          throw('Sort');
+        saved=SortTimeKey(b+(i-1)*width,width);
+        MemCpy(b+(i-1)*width,b+i*width,width);
+        if (SortTimeCheck(a,b,mode,width,keys,initial,remaining))
+          throw('Sort');
+        MemCpy(b+(i-1)*width,&saved,width);
+      }
+      "Sort clocks %d %d %d\n",mode,j,t;
+    }
+  }
+  Free(remaining);
+  Free(initial);
+  Free(keys);
+  Free(b);
+  Free(a);
+  "Sort timing DONE\n";
+}
+SortTime;

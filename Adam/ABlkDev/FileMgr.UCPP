@@ -517,14 +517,13 @@ char *fm_ms_str;
 uintptr_t fp_old_final_scrn_update;
 }
 
-extern "C" void FMFinalScrnUpdateCpp(CDC *dc)
+extern "C" void FMFinalScrnUpdateCpp(CDC *dc,CExeFrame frame)
 {
   if (auto *text=fm_ms_str) {
     dc->color = {{LTRED, 0}, {}};
     SpriteGrPrint(dc,ms.pos.x,ms.pos.y,"%s",text);
   }
-  if (auto old = fp_old_final_scrn_update)
-    CallHolyC1Checked(old, reinterpret_cast<uintptr_t>(dc));
+  frame.Invoke(dc,reinterpret_cast<void (*)()>(fp_old_final_scrn_update));
 }
 
 static void FMDragStart(CTask *task, const CDocEntryBase &entry)

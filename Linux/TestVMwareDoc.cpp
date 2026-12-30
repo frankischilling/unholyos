@@ -125,6 +125,9 @@ Free(vm_adam_line);
   start+="\n"+Source("FlagCallers.HC");
   start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("DirectoryCallers.HC");
+  start+="\n"+Source("DirTreeFrames.HC");
+  start+="\n"+Source("DirCommandFrames.HC");
+  start+="\n"+Source("FileMgrChain.HC");
   start+="\n"+Source("DiskCallers.HC");
   start+="\n"+Source("GrLayoutProbe.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
@@ -133,6 +136,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
   start+="\n"+Source("SortFrames.HC");
+  start+="\n"+Source("SortTime.HC");
   start+="\n"+Source("ScanFlagFrames.HC");
   start+="\n"+Source("ControlBytes.HC");
   start+="\n"+Source("HeaderLayout.HC");
@@ -223,7 +227,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,21> samples{{
+  std::array<CSamples,25> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -242,6 +246,10 @@ struct CTimings
     {"Segment clocks 3 ","64 formatted FF pointers,"},
     {"AC clocks ","65,536 AutoComplete words"},
     {"Heap clocks ","100,000 heap pairs"},
+    {"Sort clocks 0 ","8,192 QSortI64 values"},
+    {"Sort clocks 1 ","8,192 eight-byte QSort records"},
+    {"Sort clocks 2 ","8,192 four-byte QSort records"},
+    {"Sort clocks 3 ","8,192 seven-byte QSort records"},
     {"Compiler clocks ","96 HolyC functions"},
     {"Lex clocks ","4,096 numeric tokens"},
     {"Line clocks ","512 DocPutLine calls"}
@@ -345,6 +353,8 @@ static void TestTimings()
   reject([&]{ time.Finish(); });
   reject([&]{ time.Read("Heap clocks 1 1200",startup); });
   reject([&]{ time.Read("Heap clocks 0 1200x",startup); });
+  reject([&]{ time.Read("Sort clocks 0 1 1200",startup); });
+  reject([&]{ time.Read("Sort clocks 0 0 1200x",startup); });
   for (auto &sample:time.samples) {
     for (int i=0;i<9;i++)
       time.Read(std::string(sample.prefix)+std::to_string(i)+" "+std::to_string(6000-i),startup);
@@ -353,8 +363,9 @@ static void TestTimings()
   time.Finish();
   Check(time.adam==0xF020 && time.clock.issue.empty(),"Rejected a complete timing run");
   reject([&]{ time.Read("Heap clocks 9 1200",startup); });
+  reject([&]{ time.Read("Sort clocks 3 9 1200",startup); });
   for (const char *line:{"MakeAdam 0x56","Heap clocks 0 1","Line clocks 0 0",
-                         "Compiler clocks 0 96","RAM clocks 4096 0 -5"}) {
+                         "Compiler clocks 0 96","RAM clocks 4096 0 -5","Sort clocks 2 0 1"}) {
     CTimings stalled;
     stalled.Read(line,startup);
     Check(!stalled.clock.issue.empty(),"Accepted a stalled counter");
@@ -481,6 +492,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Flag names ","FFFF DONE"},
       {"Tree file errors ","FFFFFFFF DONE"},
       {"Directory callers ","7FF 7FF DONE"},
+      {"Tree frames ","7FF DONE"},
+      {"Directory releases ","17733 DONE"},
+      {"File manager chain ","F DONE"},
       {"Disk callers ","F F 1 0 35 81C74348EDAA081B DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},
       {"Layout pan ","1DEBE63AD54F378E 206EF33A5E523F"},
@@ -492,6 +506,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","1FFF DONE"},
       {"Sort frames ","3FFF DONE"},
+      {"Sort timing ","DONE"},
       {"Scan flag frames ","3FF DONE"},
       {"Control bytes ","FF DONE"},
       {"Header layout ","FFF DONE"},
