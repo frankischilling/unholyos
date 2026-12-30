@@ -48,6 +48,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
                                   CStockStartup::None,
                                   CDesktopTest::RebootPrompt};
       test.RunDesktop();
+      test.verify_editor_input=!reference;
       vm.ResetDeadline(reference ? 300s : 180s);
 
       auto select = [&](const char *letter, const char *device, bool ata) {
@@ -95,10 +96,10 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to skip.");
         test.key("s");
         test.wait_text("I/O Port Base0:");
-        test.type("0x1f0");
+        test.type_command("0x1f0");
         test.key("ret");
         test.wait_text("I/O Port Base1:");
-        test.type("0x3f4");
+        test.type_command("0x3f4");
         test.key("ret");
         test.wait_text("Unit:");
         test.key("0");
@@ -130,7 +131,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to exit):");
         test.key("q");
         test.wait_text("Blks of 512 bytes:");
-        test.type("1024");
+        test.type_command("1024");
         test.key("ret");
         finish_mount("write 00 DONE");
         test.cmd(
@@ -141,7 +142,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to exit):");
         test.key("m");
         test.wait_text("File Name:");
-        test.type("C:/DrvQ.ISO.C");
+        test.type_command("C:/DrvQ.ISO.C");
         test.key("ret");
         finish_mount("read 00 DONE");
         test.cmd(
@@ -153,7 +154,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to exit):");
         test.key("n");
         test.wait_text("File Name:");
-        test.type("C:/Missing.ISO.C");
+        test.type_command("C:/Missing.ISO.C");
         test.key("ret");
         test.wait_text("missing 00 DONE");
         test.cmd(R"("Mount missing drive %d DONE\n",Let2Drv('N',FALSE)==NULL;)");
@@ -164,10 +165,10 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to exit):");
         test.key("b");
         test.wait_text("Addr of RAM disk");
-        test.type("mount_ram");
+        test.type_command("mount_ram");
         test.key("ret");
         test.wait_text("Blks of 512 bytes:");
-        test.type("1024");
+        test.type_command("1024");
         test.key("ret");
         finish_mount("RAM 00 DONE");
         test.cmd(R"("Mount RAM fs %d DONE\n",Let2Drv('B')->fs_type;)");
@@ -179,7 +180,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.wait_text("to exit):");
         test.key("q");
         test.wait_text("Blks of 512 bytes:");
-        test.type("1024");
+        test.type_command("1024");
         test.key("ret");
         finish_mount("config 00 DONE");
         test.cmd(
@@ -196,7 +197,7 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.key("n");
         // The stock terminal can scroll the start of the prompt off screen.
         test.wait_text(" Name:");
-        test.type("C:/Bad%s.ISO.C");
+        test.type_command("C:/Bad%s.ISO.C");
         test.key("ret");
         test.cmd(R"("Mount error %d DONE\n",merr=='StrPrint';)");
         test.wait_text("error 1 DONE");

@@ -37,6 +37,7 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
                                   false,false,false,{}, {},0x20000000,{},
                                   CStockStartup::None,CDesktopTest::None};
       test.base=std::stoull(match[1].str(),nullptr,16);
+      test.verify_editor_input=true;
       Check(test.in_memory(test.base,19200),"Invalid installer desktop text address");
       test.wait([&](const auto &cells) {
         return test.visible(cells).find("T:/Home>")!=std::string::npos;

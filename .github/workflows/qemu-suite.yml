@@ -77,7 +77,8 @@ jobs:
             # RunQemu checks access before each accelerated boot.
             export CI_KVM_ACL=1
           fi
-          inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")
+          # Prepare two rounds so a long disk test can start when the first guest exits.
+          inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs*2}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"
           if (( ${#files[@]} )); then
             "${build[@]}" "${files[@]}"

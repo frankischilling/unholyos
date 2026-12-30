@@ -647,8 +647,6 @@ $(BUILD)/Linux/TestFAT32Reads: Linux/TestFAT32Reads.cpp Kernel/BlkDev/FileSysFAT
 test-fat32-reads: $(BUILD)/Linux/TestFAT32Reads $(FAT_DISK)
 	$< $(FAT_DISK)
 
-test-boot-storage: test-fat32-reads
-
 .PHONY: test-menu-diagnostic
 test-menu-diagnostic: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --menu-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/menu-commands
