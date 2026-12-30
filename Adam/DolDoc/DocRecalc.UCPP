@@ -30,10 +30,13 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
   return entry.tag && (entry.de_flags & DOCEF_TAG) ? DocReadTagLen(entry.tag) : 0;
 }
 
+extern "C" void DocEntryDelHC(),DocWordWrapDelHC(),FilesFindMatchHC(),StrNewHC();
+
 [[gnu::noinline]]
 static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
                               int64_t limit, bool same_win,
-                              CDocEntryBase *&best_entry, int64_t &best_col)
+                              CDocEntryBase *&best_entry, int64_t &best_col,
+                              CExeFrame frame)
 {
   while (entry.next != &doc.head) {
     auto *next = entry.next;
@@ -52,12 +55,12 @@ static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
         break;
       const auto extra = DocReadTagLen(next->tag);
       auto *both = reinterpret_cast<char *>(
-          MAlloc(len + extra + 1, MemTaskHeap(doc.mem_task)));
+          DocEntryAlloc(doc,len+extra+1,frame));
       if (!both)
         break;
       MemCpy(both, entry.tag, len);
       MemCpy(both + len, next->tag, extra + 1);
-      Free(entry.tag);
+      DocEntryFree(entry.tag,frame);
       entry.tag = both;
       if (doc.cur_entry == next) {
         doc.cur_entry = &entry;
@@ -69,7 +72,7 @@ static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
       best_entry = best_replacement;
       best_col = 0;
     }
-    DocEntryDel(doc, *next);
+    frame.Invoke(&doc,DocEntryDelHC,next);
     if (!remove_wrap && len > limit)
       break;
   }
@@ -79,12 +82,13 @@ static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
 extern "C" int64_t DocWordWrapDelCpp(CDoc &doc,CDocEntryBase &entry,
                                     uint8_t full_refresh,uint8_t same_win,
                                     int64_t left_margin,int64_t right_margin,
-                                    CDocEntryBase **best_entry,int64_t *best_col)
+                                    CDocEntryBase **best_entry,int64_t *best_col,
+                                    CExeFrame frame)
 {
   auto len=DocTagLength(entry);
   if (full_refresh)
     len=DocWordWrapDel(doc,entry,len,int64_t(2*(uint64_t(right_margin)-left_margin+1)),
-                       same_win,*best_entry,*best_col);
+                       same_win,*best_entry,*best_col,frame);
   if (entry.de_flags&DOCEF_SCROLLING_X)
     return reinterpret_cast<CDocEntry &>(entry).scroll_len;
   return len;
@@ -369,8 +373,7 @@ extern "C" void DocRecalcXYCpp(CDoc &doc,const CDocEntryBase &entry,int64_t len,
                                            CTask *mem_task,CExeFrame frame)
 {
   auto &full = reinterpret_cast<CDocEntry &>(entry);
-  auto *heap=MemTaskHeap(mem_task);
-  Free(entry.tag);
+  frame.Invoke(entry.tag,_FREE);
   // DocRecalc.HC leaves the old tag address in the record until the
   // callback returns. The callback may compare it, but the text is gone.
   if (entry.de_flags & DOCEF_TAG_CB) {
@@ -378,16 +381,19 @@ extern "C" void DocRecalcXYCpp(CDoc &doc,const CDocEntryBase &entry,int64_t len,
       entry.tag=reinterpret_cast<char *>(
           frame.Invoke(&doc,reinterpret_cast<void (*)()>(full.tag_cb),&entry,mem_task));
     else
-      entry.tag=StrNew("",heap);
+      entry.tag=nullptr;
+    if (!entry.tag)
+      entry.tag=reinterpret_cast<char *>(frame.Invoke("",StrNewHC,mem_task));
   } else {
-    entry.tag=nullptr;
-    if (full.define_str && doc.win_task) {
-      if (auto *value=HashFind(full.define_str,doc.win_task->hash_table,HTT_DEFINE_STR))
-        entry.tag=StrNew(reinterpret_cast<CHashDefineStr *>(value)->data,heap);
-    }
+    auto *value=full.define_str && doc.win_task
+        ? HashFind(full.define_str,doc.win_task->hash_table,HTT_DEFINE_STR):nullptr;
+    if (value)
+      entry.tag=reinterpret_cast<char *>(frame.Invoke(
+          reinterpret_cast<CHashDefineStr *>(value)->data,StrNewHC,mem_task));
+    else
+      entry.tag=reinterpret_cast<char *>(
+          frame.Invoke(reinterpret_cast<void *>(1),CAllocHC,mem_task));
   }
-  if (!entry.tag)
-    entry.tag = StrNew("", heap);
   entry.max_col = entry.tag ? DocReadTagLen(entry.tag) : 0;
   if (doc.cur_entry == &entry && doc.cur_col >= int64_t(entry.max_col))
     doc.cur_col = entry.max_col ? entry.max_col - 1 : 0;
@@ -467,7 +473,8 @@ static uint32_t DocMaxCol(const CDocEntryBase &entry, uint8_t type,
 
 [[gnu::cold, gnu::noinline]]
 static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
-                              CDocEntryBase *&best_entry, int64_t &best_col)
+                              CDocEntryBase *&best_entry, int64_t &best_col,
+                              CExeFrame frame)
 {
   constexpr auto keep_empty = DOCEF_HOLD | DOCEF_TREE | DOCEF_LST |
                               DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
@@ -488,7 +495,7 @@ static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
       best_col = next->min_col;
     }
   }
-  DocEntryDel(doc, entry);
+  frame.Invoke(&doc,DocEntryDelHC,&entry);
 }
 
 static inline void DocCopySettings(CDocEntryBase &entry,const CDocSettings &settings)
@@ -727,8 +734,10 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     const auto *first=entry!=&head && entry->Type()==DOCT_TEXT ? entry->tag : nullptr;
     source=first && (*first==';' || *first=='%') ? DocSource::Nasm : DocSource::UnholyCPP;
   }
+  // DocSourceMode already covers the extra suffixes in SOURCE_MASK.
   if (source!=DocSource::Default ||
-      (!(doc.flags & DOCG_PLAIN) && FilesFindMatch(doc.filename.name, FILEMASK_SRC)))
+      (!(doc.flags & DOCG_PLAIN) &&
+       frame.Invoke(doc.filename.name,FilesFindMatchHC,HOLYC_SOURCE_MASK,0)))
     doc.flags |= DOCF_HIGHLIGHT;
   else
     doc.flags &= ~DOCF_HIGHLIGHT;
@@ -740,8 +749,11 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
   const bool offscreen = screen && !find_cursor && y_plot_top > 0 &&
                          y_plot_bottom >= y_plot_top;
   const bool native_source=source!=DocSource::Default;
+  // The ordinary layout loop omits Free(NULL) after an uncolored tag.
+  // A heap hook observes that call even when the tag has no highlight.
+  const bool log=__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1;
   for (; entry != &head;) {
-    if ((recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
+    if (!log && (recalc_flags==RECALCt_NORMAL || (offscreen && y<y_plot_top)) &&
         !(doc.flags&DOCG_BL_IV_UL) && (native_source || !(doc.flags&DOCF_HIGHLIGHT)) &&
         !(entry->de_flags&skip_flags) && entry->Type()<=DOCT_DFT_BACKGROUND) {
       CDocLayoutRun run{entry,0,x,y,page_line,cur_u8_attr};
@@ -796,7 +808,7 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
       }
       auto *next = entry->next;
       if (full_refresh && entry != added_cursor)
-        DocEntryDel(doc, *entry);
+        frame.Invoke(&doc,DocEntryDelHC,entry);
       else if (entry->y > y_plot_bottom)
         break;
       entry = next;
@@ -817,14 +829,18 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
       settings = entry->settings;
       type = entry->Type();
     }
-    auto tag_len = DocTagLength(*entry);
+    int64_t tag_len;
     if (full_refresh &&
         ((type == DOCT_TEXT && entry->type == entry->next->type) ||
-         (!same_win && entry->next->Type() == DOCT_SOFT_NEW_LINE)))
-      tag_len = DocWordWrapDel(
-          doc, *entry, tag_len,
-          int64_t(2 * (uint64_t(right_margin) - left_margin + 1)), same_win,
-          best_entry, best_col);
+         (!same_win && entry->next->Type() == DOCT_SOFT_NEW_LINE))) {
+      tag_len=frame.Invoke(&doc,DocWordWrapDelHC,entry,full_refresh,same_win,
+                           win_left+left_margin,win_left+right_margin,&best_entry,&best_col);
+      // DocWordWrapDel returns the display width of a scrolling tag.
+      // DocRecalc.HC reads its string length separately, even when empty.
+      if (entry->de_flags&DOCEF_SCROLLING_X)
+        tag_len=DocTagLength(*entry);
+    } else
+      tag_len=DocTagLength(*entry);
     if ((entry->de_flags & DOCEF_REFRESH_DATA) &&
         (type == DOCT_DATA || type == DOCT_CHECK_BOX ||
          (entry->de_flags & DOCEF_LST))) {
@@ -1046,8 +1062,9 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
                       static_cast<uint8_t>(attr >> 8),
                       (entry->de_flags & DOCEF_SOLID_BORDER) != 0);
     }
-    if (hl && hl!=source_colors)
-      Free(hl);
+    if (hl!=source_colors && (hl || (log && (entry->de_flags&DOCEF_TAG) &&
+                                      !scrolling_x && !border)))
+      frame.Invoke(hl,_FREE);
     uint32_t cols = len;
     if (newline) {
       if ((entry->de_flags & DOCEF_HIGHLIGHT) && settings.state == DOCSS_CPP_Z_COMMENT)
@@ -1202,7 +1219,7 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
       }
       if (type == DOCT_TEXT && !len) {
         auto *next = entry->next;
-        DocPruneEmptyText(doc, *entry, best_entry, best_col);
+        DocPruneEmptyText(doc,*entry,best_entry,best_col,frame);
         entry = next;
         continue;
       }
@@ -1214,7 +1231,7 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     __atomic_fetch_or(&task->task_flags, TASKF_HAS_SONG, __ATOMIC_RELAXED);
   if (sprite_dc)
     DCDelCpp(sprite_dc);
-  Free(depth_buf);
+  frame.Invoke(depth_buf,_FREE);
   if (full_refresh) {
     if (clear_entry) {
       DocDelToEntry(doc, clear_entry,

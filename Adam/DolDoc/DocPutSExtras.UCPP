@@ -42,7 +42,7 @@ static bool DocInsertTextRun(CDoc &doc,char *first,char *last,CExeFrame frame)
   return true;
 }
 
-extern "C" void DocPrintHC(),DocPutKeyHC(),StrPrintJoinHC();
+extern "C" void DocPrintHC(),DocPutKeyHC(),StrPrintJoinHC(),DocRecalcHC();
 
 static void DocPrintPartialBuffer(CDoc &doc,char *buf,CExeFrame frame={})
 {
@@ -118,15 +118,17 @@ extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
   const bool unlock=DocLock(*doc);
   const auto flags=doc->flags;
   doc->flags|=DOCF_NO_CURSOR;
-  if (frame.execute)
+  if (frame.execute) {
     frame.Invoke(doc,DocPrintHC,"%s",1,buf);
-  else
+    frame.Invoke(doc,DocRecalcHC,RECALCt_NORMAL);
+  } else {
     DocPutS(*doc,buf,StrLen(buf));
-  DocRecalc(*doc);
+    DocRecalc(*doc);
+  }
   doc->flags=flags;
   if (unlock)
     DocUnlock(*doc);
-  Free(buf);
+  DocEntryFree(buf,frame);
 }
 
 

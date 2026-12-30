@@ -284,7 +284,10 @@ Bool NativeAdamRow(U8 *name,U8 *base,Bool command=FALSE,Bool doc=FALSE,
   pc=f->exe_addr;
   if (doc) {
     dir="DolDoc";
-    adapter=":/Adam/DolDoc/DocRecalc.asm";
+    if (!StrCmp(base,"DocNew"))
+      adapter=":/Adam/DolDoc/DocNew.asm";
+    else
+      adapter=":/Adam/DolDoc/DocRecalc.asm";
   }
   path=MStrPrint(":/Adam/%s/%s.HC",dir,base);
   sig=MStrPrint("%s(",name);
@@ -358,13 +361,14 @@ U0 DocNativeLinks()
   "God entry rows %X DONE\n",bits;
   bits=0;
   if (NativeAdamRow("DocHighlight","DocHighlight",,TRUE,FALSE)) bits|=1;
-  if (NativeAdamRow("DocWordWrapDel","DocRecalc",,TRUE,FALSE)) bits|=2;
+  if (NativeAdamRow("DocWordWrapDel","DocRecalc",TRUE,TRUE,FALSE)) bits|=2;
   if (NativeAdamRow("DocRecalcXY","DocRecalc",,TRUE)) bits|=4;
   if (NativeAdamRow("DocSplitTag","DocRecalc",,TRUE)) bits|=8;
   if (NativeAdamRow("DocWordWrapAdd","DocRecalc",,TRUE)) bits|=16;
   if (NativeAdamRow("DocTmpAttr","DocRecalc",,TRUE)) bits|=32;
   if (NativeAdamRow("DocRecalc","DocRecalc",TRUE,TRUE,FALSE)) bits|=64;
   if (NativeAdamRow("DocEntryRun","DocRun",TRUE,TRUE,FALSE)) bits|=128;
+  if (NativeAdamRow("DocEntryDel","DocNew",TRUE,TRUE)) bits|=256;
   "Layout rows %X DONE\n",bits;
 }
 

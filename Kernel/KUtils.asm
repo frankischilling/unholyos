@@ -1339,7 +1339,7 @@ DOC_TREE_PRINT DocTreeAppendHC,DocTreeAppendCpp,4
 DOC_TREE_PRINT DocTreeFWriteHC,DocTreeFWriteCpp,3
 DOC_TREE_PRINT DocTreeFAppendHC,DocTreeFAppendCpp,3
 HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
-HOLYC_PRINT DocPrintHC,DocPrint,2,HC_PRINT_FRAME
+HOLYC_PRINT DocPrintHC,DocPrint,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP RawPutCharHC,RawPutChar,1
 HOLYC_CPP VGAFlushHC,VGAFlush,0
 HOLYC_CPP WallPaperHC,WallPaper,1
@@ -1921,8 +1921,8 @@ HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
 HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
 HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
 %undef HC_SHARED_RETURNS
-HOLYC_COMMAND DocPutSHC,DocPutSCpp,2
-HOLYC_COMMAND DocPutSBoundedHC,DocPutSBoundedCpp,4,0,0,DocPutSHC
+HOLYC_COMMAND DocPutSHC,DocPutSCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DocPutSBoundedHC,DocPutSBoundedCpp,4,0,HC_CALL_USER,DocPutSHC
 %define HC_SHARED_RETURNS
 EXTERN SettingsPop2,TermBttnNew,WallPaperInitCpp
 GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC

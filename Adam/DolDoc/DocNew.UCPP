@@ -138,13 +138,14 @@ CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *t
   return DocEntryNewTagCpp(doc,entry,tag,{});
 }
 
-static size_t DocEntryPayload(CDocEntryBase &base, bool discard)
+static size_t DocEntryPayload(CDocEntryBase &base,bool discard,
+                              CDoc *doc=nullptr,CExeFrame frame={})
 {
   const auto *entry = reinterpret_cast<CDocEntry *>(&base);
   size_t bytes = 0;
   auto payload = [&](void *ptr) {
     if (discard)
-      Free(ptr);
+      DocEntryFree(ptr,frame);
     else
       bytes += MSize2(ptr);
   };
@@ -162,6 +163,8 @@ static size_t DocEntryPayload(CDocEntryBase &base, bool discard)
     payload(entry->right_macro);
   if (base.de_flags & DOCEF_BIN_PTR_LINK)
     payload(entry->bin_ptr_link);
+  if (doc && (base.de_flags & DOCEF_HAS_BIN))
+    DocBinDel(doc,entry->bin_data);
   if (base.de_flags & DOCEF_REMALLOC_DATA)
     payload(entry->data);
   return bytes;
@@ -247,7 +250,7 @@ void DocEntryError(CDocEntry &entry)
   entry.base.de_flags = 0;
 }
 
-void DocEntryDel(CDoc &doc, CDocEntryBase &entry)
+extern "C" void DocEntryDelCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame)
 {
   if (&entry == &doc.head)
     return;
@@ -255,10 +258,13 @@ void DocEntryDel(CDoc &doc, CDocEntryBase &entry)
     doc.cur_entry = entry.next;
   entry.last->next = entry.next;
   entry.next->last = entry.last;
-  DocEntryPayload(entry, true);
-  if (entry.de_flags & DOCEF_HAS_BIN)
-    DocBinDel(&doc, reinterpret_cast<CDocEntry *>(&entry)->bin_data);
-  Free(&entry);
+  DocEntryPayload(entry,true,&doc,frame);
+  DocEntryFree(&entry,frame);
+}
+
+void DocEntryDel(CDoc &doc,CDocEntryBase &entry)
+{
+  DocEntryDelCpp(doc,entry,{});
 }
 
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before)

@@ -323,7 +323,8 @@ constexpr uint64_t FUG_FILES_FIND =
 constexpr uint64_t FUG_FILE_FIND =
     FUF_JUST_DIRS | FUF_JUST_FILES | FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS;
 #define UNHOLYCPP_MASK "*.UCPP;*.UHPP;*.UCPP.Z;*.UHPP.Z"
-#define SOURCE_MASK "*.HC*;*.HH*;*.IN*;*.PRJ*;" UNHOLYCPP_MASK
+#define HOLYC_SOURCE_MASK "*.HC*;*.HH*;*.IN*;*.PRJ*"
+#define SOURCE_MASK HOLYC_SOURCE_MASK ";" UNHOLYCPP_MASK
 static constexpr auto &FILEMASK_JIT="*.HC*;*.HH*";
 static constexpr auto &FILEMASK_AOT="*.HC*;*.HH*;*.PRJ*";
 static constexpr auto &FILEMASK_SRC=SOURCE_MASK;

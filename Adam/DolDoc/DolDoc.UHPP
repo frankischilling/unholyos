@@ -196,6 +196,7 @@ inline CDocEntryBase *DocEntryTagCall(CDoc &doc,const CDocEntryBase &entry,
 }
 
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
+extern "C" void DocEntryDelCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);
 

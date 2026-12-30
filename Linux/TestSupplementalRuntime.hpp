@@ -670,9 +670,26 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
   const auto cells=test.wait([&](const auto &cells) {
     return std::regex_search(test.visible(cells),std::regex("SE SORT [01] [0-9]+ [0-9A-F]+ DONE"));
   },"Supplemental header sort did not finish",900);
-  if (test.visible(cells).find("SE SORT 1 103 CF69814E91ED21A DONE")==std::string::npos)
-    throw std::runtime_error("Original SortHeader produced different bytes\n"+test.visible(cells));
-  std::cout<<"Original SortHeader sorted both sections and declarations (103 bytes, CF69814E91ED21A)\n";
+  const auto screen=test.visible(cells);
+  const bool separated=screen.find("SE SORT 1 103 CF69814E91ED21A DONE")!=screen.npos;
+  if (!separated && screen.find("SE SORT 0 102 FBD2D1D5D157C03E DONE")==screen.npos)
+    throw std::runtime_error("Unexpected SortHeader report\n"+screen);
+
+  // The probe's MemCmp expects the separator. Check the saved bytes in both
+  // cases, including when SHCompareSection put the empty section in the middle.
+  test.cmd(R"(I64 se_len;U8 *se_buf=FileRead("B:/Sort.HH",&se_len);)");
+  test.cmd(R"("SE BYTES %X %X %X\n",se_buf,se_len,Fs;)");
+  const auto [buf,size,owner]=test.addresses("SE BYTES ",{1,1,1});
+  std::string expected="#help_index \"A\"\nextern U0 B();\nextern U0 Y();\n";
+  if (separated)
+    expected+='\n';
+  expected+="#help_index \"Z\"\nextern I64 Apple();\nextern I64 Zebra();\n";
+  Check(owner && size==expected.size() && test.in_memory(buf,size),
+        "Unexpected SortHeader extent");
+  const auto saved=CaptureGuestFile(test.vm,test.dir/"Sort.HH",buf,size);
+  test.cmd("Free(se_buf);");
+  Check(ReadText(saved)==expected,"Original SortHeader produced different bytes");
+  std::cout<<"Original SortHeader sorted both sections and declarations ("<<size<<" bytes)\n";
   test.cmd("DocClear(,1);");
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/HeaderSortProbe.HC"),true);

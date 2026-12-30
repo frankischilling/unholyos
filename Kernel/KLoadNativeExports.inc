@@ -236,6 +236,7 @@
       KERNEL_EXPORT("ToFileLine", reinterpret_cast<uintptr_t>(ToFileLine))
       KERNEL_EXPORT("DocEntryCopy", reinterpret_cast<uintptr_t>(DocEntryCopy))
       KERNEL_EXPORT("DocEntryDel", reinterpret_cast<uintptr_t>(DocEntryDel))
+      KERNEL_EXPORT("DocEntryDelCpp", reinterpret_cast<uintptr_t>(DocEntryDelCpp))
       KERNEL_EXPORT("DocInsEntry", reinterpret_cast<uintptr_t>(DocInsEntry))
       KERNEL_EXPORT("DocBinFindTag", reinterpret_cast<uintptr_t>(DocBinFindTag))
       KERNEL_EXPORT("DocBinDel", reinterpret_cast<uintptr_t>(DocBinDel))

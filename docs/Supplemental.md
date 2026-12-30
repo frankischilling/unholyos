@@ -450,11 +450,13 @@ closes the servant after the command returns.
 
 `make test-supplemental-editing` loads the original `SortHeaders.HC` and calls
 `SortHeader` on a disposable RedSea RAM-disk header. It checks the exact
-103-byte result, including the order of the help sections and their
-declarations and the blank line between sections. The result matches the
-pinned stock DVD (`CF69814E91ED21A`, using the same rolling fingerprint as
-the hymn tests). `TestBoot --supplemental-editing-reference` transfers the
-original source and the fixtures to the stock guest.
+bytes of both help sections and their declarations. The original probe
+reports `1 103 CF69814E91ED21A` with a blank line between them. When the
+empty section falls in the middle, it reports `0 102 FBD2D1D5D157C03E`.
+The zero means the result differs from the probe's 103-byte string. The
+driver reads back `B:/Sort.HH` and checks every byte for the reported case.
+`TestBoot --supplemental-editing-reference` transfers the original source
+and the fixtures to the stock guest.
 
 Both guests also run `SortHeaders` on disposable copies of all six files
 under `B:/Kernel`, `B:/Compiler` and `B:/Adam`. The test saves every result

@@ -1,5 +1,6 @@
 // Check the live calls in Terry A. Davis's Adam/DolDoc/DocPutS.HC,
-// DocPutKey.HC, DocChar.HC, DocPlain.HC and DocFile.HC.
+// DocPutKey.HC, DocChar.HC, DocPlain.HC, DocFile.HC, DocRecalc.HC
+// and DocNew.HC.
 I64 dof_bits,dof_file_mode;
 CDoc *dof_doc;
 U8 *dof_src;
@@ -263,6 +264,76 @@ Bool DohPartial(I64 first,I64 last)
     DohSite(last,2,"DocPrintPartial") && DohSite(last,3,"DohProbe");
 }
 
+// DocPutS.HC calls DocPrint and DocRecalc under the same lock.
+// DocRecalc.HC joins "G" and "Hi" and discards the second entry.
+U0 DohAtomic(CDoc *doc)
+{
+  I64 i,flags=doc->flags,sp=GetRSP;
+  CDocEntry *last=doc->head.last;
+  U8 *tag=last->tag;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+
+  doh_task=Fs;
+  doh_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+  ext[EXT_HEAPLOG_FREE]=&DohFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  DocPrintAtomic(doc,"Hi");
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  if (sp!=GetRSP || flags!=doc->flags || doc->head.last!=last ||
+      !last->tag || StrCmp(last->tag,"GHi") || doh_n!=23) return;
+  for (i=0;i<23;i++)
+    if (doh_req[i]==-1) {
+      if (!DohSite(i,1,"Free")) break;
+    } else {
+      if (!DohSite(i,1,"MAlloc")) break;
+      if (i==2 || i==4 || i==16) {
+        if (doh_owner[i]!=doc->mem_task) break;
+      } else if (doh_owner[i]) break;
+    }
+  if (i==23) Bts(&dof_bits,26);
+  if (doh_req[0]==144 && doh_req[1]==144 && doh_p[0]==doh_p[22] &&
+      doh_p[1]==doh_p[6] && DohSite(0,2,"StrPrintJoin") &&
+      DohSite(0,3,"DocPrintAtomic") && DohSite(1,2,"StrPrintJoin") &&
+      DohSite(1,3,"DocPrint") && DohSite(1,4,"DocPrintAtomic") &&
+      DohSite(6,2,"DocPrint") && DohSite(6,3,"DocPrintAtomic") &&
+      DohSite(22,2,"DocPrintAtomic") && DohSite(22,3,"DohAtomic"))
+    Bts(&dof_bits,27);
+  for (i=3;i<=5;i++)
+    if (!DohSite(i,2,"DocPutS") || !DohSite(i,3,"DocPrint") ||
+        !DohSite(i,4,"DocPrintAtomic")) break;
+  if (i==6 && doh_req[2]==sizeof(CDocEntryBase) &&
+      DohSite(2,2,"CAlloc") && DohSite(2,3,"DocEntryNewBase") &&
+      DohSite(2,4,"DocPutS") && DohSite(2,5,"DocPrint") &&
+      DohSite(2,6,"DocPrintAtomic") && DohSite(2,7,"DohAtomic") &&
+      doh_req[3]==3 && doh_req[4]==3 && doh_p[3]==doh_p[5])
+    Bts(&dof_bits,28);
+  for (i=7;i<=14;i++)
+    if (!DohSite(i,2,"FilesFindMatch") || !DohSite(i,3,"DocRecalc") ||
+        !DohSite(i,4,"DocPrintAtomic")) break;
+  if (i==15 && doh_req[7]==StrLen("*.HC*;*.HH*;*.IN*;*.PRJ*")+1 &&
+      doh_req[8]==doh_req[7] && doh_req[9]==StrLen(doc->filename.name)+1 &&
+      doh_req[10]==doh_req[9] && doh_p[9]==doh_p[11] &&
+      doh_p[10]==doh_p[12] && doh_p[7]==doh_p[13] && doh_p[8]==doh_p[14])
+    Bts(&dof_bits,29);
+  for (i=16;i<=17;i++)
+    if (!DohSite(i,2,"DocWordWrapDel") || !DohSite(i,3,"DocRecalc") ||
+        !DohSite(i,4,"DocPrintAtomic")) break;
+  if (i==18 && doh_req[16]==4 && doh_p[16]==last->tag &&
+      doh_p[17]==tag && doh_p[18]==doh_p[4] && doh_p[19]==doh_p[2] &&
+      DohSite(18,2,"DocEntryDel") && DohSite(19,2,"DocEntryDel") &&
+      DohSite(18,3,"DocWordWrapDel") && DohSite(19,3,"DocWordWrapDel") &&
+      DohSite(18,4,"DocRecalc") && DohSite(19,5,"DocPrintAtomic"))
+    Bts(&dof_bits,30);
+  if (!doh_p[15] && !doh_p[20] && !doh_p[21] &&
+      DohSite(15,2,"DocRecalc") && DohSite(20,2,"DocRecalc") &&
+      DohSite(21,2,"DocRecalc") && DohSite(21,3,"DocPrintAtomic"))
+    Bts(&dof_bits,31);
+}
+
 U0 DohProbe()
 {
   CDoc *doc,*other;
@@ -336,8 +407,65 @@ U0 DohProbe()
         doh_req[23]==entry->len+2 && !StrCmp(entry->tag,"12X34"))
       Bts(&dof_bits,25);
   }
+  DohAtomic(doc);
   DocDel(other);
   DocDel(doc);
 }
 DohProbe;
+
+U0 DohTags()
+{
+  CDoc *doc;
+  CDocEntry *gone,*nil,*miss;
+  I64 sp=GetRSP;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  U8 *tag,*old_nil,*old_miss;
+
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return;
+  doc=DocNew;
+  doc->flags|=DOCF_DONT_SWAP_OUT;
+  DocPrint(doc,"drop\n");
+  gone=doc->head.next;
+  tag=gone->tag;
+  *tag=0;
+  nil=DocPrint(doc,"$$TX+TC,\"nil\"$$");
+  nil->tag_cb=NULL;
+  old_nil=nil->tag;
+  miss=DocPrint(doc,"$$TX+TC,\"miss\"$$");
+  miss->de_flags&=~DOCEF_TAG_CB;
+  miss->de_flags|=DOCEF_DEFINE;
+  miss->define_str=StrNew("DOH_UNDEFINED_TAG",doc->mem_task);
+  old_miss=miss->tag;
+  doc->flags|=DOCF_PLAIN_TEXT;
+  doh_task=Fs;
+  doh_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+  ext[EXT_HEAPLOG_FREE]=&DohFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  DocRecalc(doc);
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  if (doh_n==10 && GetRSP==sp) {
+    if (doc->head.next!=gone && !doh_p[0] &&
+        doh_p[1]==tag && doh_p[2]==gone &&
+        DohSite(1,1,"Free") && DohSite(2,1,"Free") &&
+        DohSite(1,2,"DocEntryDel") && DohSite(2,2,"DocEntryDel") &&
+        DohSite(1,3,"DocRecalc") && DohSite(2,4,"DohTags"))
+      Bts(&dof_bits,32);
+    if (doh_p[3]==old_nil && DohSite(3,2,"DocRecalc") &&
+        doh_p[4]==nil->tag && !*nil->tag && doh_owner[4]==doc->mem_task &&
+        doh_req[4]==1 && DohSite(4,2,"StrNew") &&
+        DohSite(4,3,"DocRecalc") && !doh_p[5])
+      Bts(&dof_bits,33);
+    if (doh_p[6]==old_miss && DohSite(6,2,"DocRecalc") &&
+        doh_p[7]==miss->tag && !*miss->tag && doh_owner[7]==doc->mem_task &&
+        doh_req[7]==1 && DohSite(7,2,"CAlloc") &&
+        DohSite(7,3,"DocRecalc") && !doh_p[8] && !doh_p[9])
+      Bts(&dof_bits,34);
+  }
+  DocDel(doc);
+}
+DohTags;
 "Doc output frames %X DONE\n",dof_bits;
