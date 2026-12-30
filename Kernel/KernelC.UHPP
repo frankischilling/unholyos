@@ -385,7 +385,7 @@ bool FileNameChk(const char *name);
 extern "C" uint64_t FileNameChkCpp(const char *filename);
 bool FilesFindMatch(const char *name, const char *mask, uint64_t flags = 0);
 extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
-                                      uint64_t flags);
+                                      uint64_t flags,CExeFrame frame);
 extern "C" uint64_t IsDirCpp(const char *name);
 extern "C" uint64_t IsDotCCpp(const char *filename);
 extern "C" uint64_t IsDotZCpp(const char *filename);
@@ -441,7 +441,7 @@ extern "C" uint64_t DrvTextAttrGetCpp(uint8_t drv_let);
 extern "C" uint64_t DrvUnlockCpp(CDrv *dv,uint8_t rst);
 void DrvsRelease(bool can_yield);
 extern "C" void DrvsReleaseCpp();
-extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c);
+extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c,CExeFrame frame={});
 extern "C" CBlkDev *Let2BlkDevCpp(uint8_t drv_let,uint8_t except);
 extern "C" int64_t Let2BlkDevTypeCpp(uint8_t drv_let);
 extern "C" CDrv *Let2DrvCpp(uint8_t letter, uint8_t except);
@@ -453,7 +453,7 @@ extern "C" uint64_t Name2DirClusCpp(CDrv *dv,const char *dirname);
 bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
                         uint64_t &parent);
 extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv,const char *dirname);
-extern "C" void RedSeaFreeClusCpp(CDrv *dv,int64_t c,int64_t cnt);
+extern "C" void RedSeaFreeClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame={});
 
 extern "C" void DirEntryDelCpp(CDirEntry *entry,CExeFrame frame={});
 extern "C" void DirEntryDel2Cpp(CDirEntry *entry,CExeFrame frame={});

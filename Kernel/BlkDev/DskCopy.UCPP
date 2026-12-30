@@ -190,7 +190,7 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame)
 }
 
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                        bool del_dir,bool print_msg,uint64_t *error,CDirWrite *write)
+                        bool del_dir,bool print_msg,uint64_t *error)
 {
   if (dv.fs_type!=FSt_REDSEA && dv.fs_type!=FSt_FAT32)
     return 0;
@@ -199,30 +199,44 @@ int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags
   bool unlock_break=error && BreakLockCpp(nullptr);
   if (error) DrvLockCpp(&dv);
   auto res=dv.fs_type==FSt_REDSEA?
-    RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,error,write):
-    FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,error,write);
+    RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,error):
+    FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,error);
   if (error) DrvUnlockCpp(&dv,false);
   if (unlock_break) BreakUnlockCpp(nullptr);
   return res;
 }
 
-extern "C" void Name2DirClusHC();
+extern "C" void Name2DirClusHC(),FilesFindMatchHC(),PrintHC();
+
+int64_t CFileLookup::BeginWrite(const char *path,bool deleting)
+{
+  io.unlock_break=BreakLockCpp(nullptr);
+  io.Lock();
+  // Both FilesDel routines release even a caller's lock. DirNew
+  // leaves a lock acquired by its caller in place.
+  if (deleting) io.unlock=true;
+  return io.frame.Invoke(io.dv,Name2DirClusHC,path);
+}
+
+bool CFileLookup::Match(const char *name,const char *mask,uint64_t flags) const
+{
+  return io.frame.Invoke(name,FilesFindMatchHC,mask,flags);
+}
+
+void CFileLookup::PrintDelete(const char *name) const
+{
+  io.frame.Invoke("Del %s\n",PrintHC,1,name);
+}
 
 int64_t FilesDelGuest(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                       bool del_dir,bool print_msg,CExeFrame frame)
 {
-  CDrvInit io{&dv,frame};
-  return io.Update([&]() -> int64_t {
-    io.unlock=true; // FilesDel also releases a caller's lock.
-    CDirWrite write;
-    write.dir_clus=frame.Invoke(&dv,Name2DirClusHC,dir);
-    if (!write.dir_clus) return 0;
+  CFileLookup write{{&dv,frame}};
+  return write.Change(dir,true,[&](int64_t cluster) {
     uint64_t error=0;
-    auto count=dv.fs_type==FSt_REDSEA?
-      RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write):
-      FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write);
-    if (error) write.Submit(dv,frame);
-    return count;
+    return dv.fs_type==FSt_REDSEA?
+      RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write,cluster):
+      FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,&error,&write,cluster);
   });
 }
 

@@ -164,7 +164,7 @@ constexpr CTextProbe storage_services_probes[]{
     {"lookup-frames", "/LookupFrames.HC", "", "Lookup frames ", "DONE",
      "Lookup frames 3FFF 3FFF FF DONE\n", {}, true},
     {"write-frames", "/WriteFrames.HC", "", "Write frames ", "DONE",
-     "Write frames 1F 1F DONE\n", {}, true},
+     "Write frames 1F 1F\nDirectory frames 1FF 1FF DONE\n", {}, true},
     {"private-images", "/PrivateImages.HC", "", "Private images ", "DONE",
      "Private images FFFFFFFFF FFFFFFFFF 2FF DONE\n", private_image_exceptions, true},
     {"fat-private", "/FatPrivate.HC", "", "Private FAT ",

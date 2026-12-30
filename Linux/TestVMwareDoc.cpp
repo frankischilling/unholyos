@@ -449,7 +449,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Directory lookup ","FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF"},
       {"Lookup calls ","FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE"},
       {"Lookup frames ","3FFF 3FFF FF DONE"},
-      {"Write frames ","1F 1F DONE"},
+      {"Write frames ","1F 1F"},{"Directory frames ","1FF 1FF DONE"},
       {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
       {"Directory cleanup ","7F 7F DONE"},
       {"Path frames ","7FFFFF DONE"},

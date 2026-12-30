@@ -3,7 +3,8 @@
 GLOBAL SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
 GLOBAL _MEMCPY,_MEMSET,_MEMSET_U16,_MEMSET_U32,_MEMSET_I64,_MEMCMP,_BEQU,_CALL,_CLAMP_I64
 GLOBAL _LBEQU
-GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR,CallExtStr0,CallExtStr2
+GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR,CallExtStr0
+GLOBAL CallExtStr2:function (CallExtStr2.end-CallExtStr2)
 GLOBAL _REP_IN_U32,_REP_IN_U16,_REP_IN_U8,_REP_OUT_U32,_REP_OUT_U16,_REP_OUT_U8
 GLOBAL _CLAMP_U64
 GLOBAL _CPUID,_SET_MSR,_SYS_HLT,SysHlt
@@ -100,7 +101,9 @@ GLOBAL FAT32DirNewHC
 GLOBAL RedSeaDirNewHC
 GLOBAL DirNewHC
 GLOBAL DirContextNewHC,DirContextDelHC
-GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWriteHC,BlkWriteZeroHC
+GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkWriteZeroHC
+GLOBAL BlkReadHC:function (BlkReadHC.end-BlkReadHC)
+GLOBAL BlkWriteHC:function (BlkWriteHC.end-BlkWriteHC)
 GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
@@ -108,7 +111,8 @@ GLOBAL DelHC,DirMkHC,ScanFlagsHC
 GLOBAL CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
 GLOBAL YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
-GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
+GLOBAL StrPrintJoinHC:function (StrPrintJoinHC.end-StrPrintJoinHC)
+GLOBAL StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
@@ -751,7 +755,7 @@ HOLYC_COMMAND DirHC,DirGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND PutDirLinkHC,PutDirLinkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
 HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT_HEAP
-HOLYC_CPP FilesFindMatchHC,FilesFindMatchCpp,3
+HOLYC_COMMAND FilesFindMatchHC,FilesFindMatchCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DirEntryDelHC,DirEntryDelCpp,1,0,HC_CALL_USER
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
 ; frames when a disabled filesystem or a bad drive stops FBlkRead.
@@ -787,9 +791,9 @@ HOLYC_COMMAND ClusWriteHC,ClusWriteCpp,4
 HOLYC_COMMAND ClusAllocHC,ClusAllocCpp,4
 HOLYC_COMMAND FAT32AllocClusHC,FAT32AllocClusCpp,3,0,HC_CALL_DISK
 HOLYC_COMMAND FAT32AllocContiguousClusHC,FAT32AllocContiguousClusCpp,2,0,HC_CALL_DISK
-HOLYC_CPP FAT32FreeClusHC,FAT32FreeClusCpp,2
+HOLYC_COMMAND FAT32FreeClusHC,FAT32FreeClusCpp,2,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaAllocClusHC,RedSeaAllocClusCpp,2,0,HC_CALL_DISK
-HOLYC_CPP RedSeaFreeClusHC,RedSeaFreeClusCpp,3
+HOLYC_COMMAND RedSeaFreeClusHC,RedSeaFreeClusCpp,3,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaFreeFreeLstHC,RedSeaFreeFreeLstGuestCpp,1
 HOLYC_CPP RedSeaFreeLstBuildHC,RedSeaFreeLstBuildCpp,1
 HOLYC_CPP RedSeaFmtHC,RedSeaFmtCpp,2
@@ -1067,6 +1071,7 @@ GLOBAL %1 %+ .image
 	POP	R13
 	POP	RBP
 	RET
+%1 %+ .end:
 %endmacro
 BLK_TRANSFER BlkReadHC,BlkReadGuestCpp
 BLK_TRANSFER BlkWriteHC,BlkWriteGuestCpp
@@ -1132,6 +1137,7 @@ GLOBAL StrPrintJoinHC.definition
 	CALL	DefineSubHC
 	POP	RBP
 	RET
+.end:
 
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
@@ -1681,6 +1687,7 @@ CallExtStr2:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 _BIT_FIELD_OR_U32:
 	PUSH	RBP

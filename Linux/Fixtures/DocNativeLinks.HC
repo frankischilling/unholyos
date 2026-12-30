@@ -129,6 +129,30 @@ Bool NativeAddressRow()
   return ok;
 }
 
+Bool NativeCodeRow(U8 *pc,I64 offset,U8 byte,U8 *path,U8 *signature)
+{
+  U8 *link=MStrPrint("AD:0x%X",pc+offset);
+  Bool ok=pc[offset]==byte && NativeLinkRow(link,path,signature);
+  Free(link);
+  return ok;
+}
+
+// Check both sides of the boundary between the public adapter and LexBootDbg.
+Bool NativeAssemblyRows()
+{
+  CHashExport *idle=HashFind("SYS_IDLE_PT",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  U8 *utils=":/Kernel/KUtils.asm",*ex=":/Compiler/CExcept.asm";
+  return idle && NativeCodeRow(idle->val,-1,0xF4,":/Kernel/Sched.asm","HLT") &&
+    NativeCodeRow(&BlkWrite,-1,0xC3,utils,"BLK_TRANSFER BlkReadHC,") &&
+    NativeCodeRow(&BlkWriteZero,-1,0xC3,utils,"BLK_TRANSFER BlkWriteHC,") &&
+    NativeCodeRow(&StrPrint,-24,0x55,utils,"PUSH") &&
+    NativeCodeRow(&StrPrint,-1,0xC3,utils,"RET") &&
+    NativeCodeRow(&LexExcept,41,0x55,ex,"PUSH") &&
+    NativeCodeRow(&LexExcept,51,0x0B,ex,"UD2") &&
+    NativeCodeRow(&LexExcept,52,0x6A,ex,"PUSH") &&
+    NativeCodeRow(&LexExcept,60,0xC3,ex,"RET");
+}
+
 // KExcept records the jump after the C++ call. The whole E9 instruction
 // belongs to the adapter even though its return label is public.
 Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature)
@@ -311,6 +335,7 @@ U0 DocNativeLinks()
     bits|=2048;
   if (NativePartitionLink) bits|=4096;
   if (NativeTextLinks) bits|=8192;
+  if (NativeAssemblyRows) bits|=16384;
   "Native link rows %X DONE\n",bits;
   NativeExternRows;
   bits=0;

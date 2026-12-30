@@ -20,7 +20,7 @@ HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER
 
 ; Both handler addresses and the saved RBP belong to DocEntryRun.
 ; RDI is its original frame, RSI the action state and RDX the body.
-GLOBAL DocEntryTry
+GLOBAL DocEntryTry:function (DocEntryTry.end-DocEntryTry)
 EXTERN SysTryHC,SysUntryHC,DocBottomHC
 DocEntryTry:
 	PUSH	RBP
@@ -49,6 +49,7 @@ DocEntryTry:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 ; RDI points to a NUL-terminated DolDoc tag in RAM.
 DocTagLen:

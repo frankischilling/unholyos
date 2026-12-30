@@ -2,6 +2,7 @@
 #include "../../Kernel/NativeSourceMap.UHPP"
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "MapLinks.hpp"
+#include "NativeBodyName.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -86,7 +87,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/Mem/PageTables.asm",{"SYS_NO_BOOT_MEMORY"});
     group("Kernel/SerialDev/SerialBoot.asm",{"SYS_SERIAL_INIT","SYS_SERIAL_PUTS"});
     group("Kernel/KStart64.asm",{"KMain"});
-    group("Kernel/KUtils.asm",{"memcpy","memset","CPUId"});
+    group("Kernel/KUtils.asm",{"memcpy","memset","CPUId","CallExtStr2"});
     group("Kernel/KHashA.asm",{"HashStrCpp","HashFindCpp",
         "HashSingleTableFindCpp","HashAddCpp","HashRemDelCpp"});
     group("Kernel/KMathA.asm",{"Pow10Bits","F64Log10Bits","F64Log2Bits"});
@@ -95,12 +96,15 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/KInts.asm",{"IntSpurious"});
     group("Kernel/KMisc.asm",{"Freq2OnaTrunc","SleepUntilCpp"});
     group("Kernel/KDbg.asm",{"DbgCpp","PanicCpp"});
-    group("Kernel/KExcept.asm",{"TestExcept","TakeExcept"});
+    group("Kernel/KExcept.asm",{"TestExcept","TakeExcept","ThrowFree"});
     group("Kernel/Sched.asm",{"TASK_CONTEXT_RESTORE","END_RSI_TASK","TaskExit",
+        "RESTORE_RSI_TASK",
         "RESTORE_SETH_TASK_IF_READY","HANDLE_SYSF_KEY_EVENT","BREAK_FOCUS_USER",
         "END_FOCUS_USER","RESTORE_FS_TASK"});
     group("Kernel/KTask.asm",{"Exit"});
     group("Kernel/MultiProc.asm",{"COREAP_START"});
+    group("Kernel/BlkDev/DskCFile.asm",{"FileCleanup"});
+    group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});
     group("Kernel/PCIBIOS.asm",{"FarCall32"});
     group("Kernel/Mem/MemPhysical.asm",{"Scale2Mem"});
     group("Kernel/SerialDev/Mouse.asm",{"MsScalePos","MsUnscalePos","MsSnapPos","MsHardScale",
@@ -123,11 +127,16 @@ static auto ExpectedAssembly(bool kernel)
         "GrPlaneNormal","GrSqrtI64","GrBezierCoords","GrBezierPoints"});
     group("Adam/Gr/GrTextBase.asm",{"TextLenClip"});
     group("Kernel/KExts.asm",{"ExePutS","MakeAdam","MenuParseCpp","CompilerImportMissing"});
+    group("Kernel/KernelA.inc",{"HC_INVOKE","HC_INVOKE_USER","HC_INVOKE_PRINT",
+        "HC_INVOKE_HEAP","HC_INVOKE_GUARD","HC_INVOKE_LEAVE"});
     for (const char *prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
       for (int i=0;i<=12;i++)
         expected.emplace(prefix+std::to_string(i),"Kernel/KernelA.inc");
   } else {
-    group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen"});
+    group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen","DocEntryTry"});
+    group("Adam/Gr/SpriteCode.asm",{"Code2SpritePartHC"});
+    group("Compiler/CExcept.asm",{"LexBootDbg"});
+    group("Compiler/CMain.asm",{"CmpJoinBufferHC","CmpJoinInlineHC"});
     group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
     group("Adam/God/MakeGod.asm",{"GodCallHolyC1","GodCallHolyC2"});
@@ -263,19 +272,24 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   std::vector<uint32_t> exports,storage;
   AdapterRanges ranges;
   bool kernel=false,doc_write=false;
+  std::map<std::string_view,std::pair<uint32_t,uint32_t>> public_ranges;
   std::map<std::string_view,std::string_view> document_entries;
   const bool kernel_map=text.find("$LK,\""s+NATIVE_KERNEL_MAP+"\",")!=text.npos;
   if (kernel_map) {
     for (auto name:{"__unholyos_sysv.F64ArgBits","__unholyos_sysv.F64SqrtBits"})
       document_entries.emplace(name,"Kernel/KMathA.asm");
+    document_entries.emplace("__unholyos_sysv.FileGuard","Kernel/BlkDev/DskCFile.asm");
     document_entries.emplace("__unholyos_sysv.DocPutCpp","Adam/DolDoc/DocDblBuf.UCPP");
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    for (auto name:{"BlkRead","BlkWrite","StrPrintJoin"})
+      document_entries.emplace(name,"Kernel/KUtils.asm");
     for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
       document_entries.emplace(name,"Kernel/Mem/MAllocFree.asm");
     for (auto name:{"__unholyos_sysv.TextLenStrCpp","__unholyos_sysv.TextLenAttrStrCpp",
                     "__unholyos_sysv.TextLenAttrCpp"})
       document_entries.emplace(name,"Adam/Gr/GrTextBase.asm");
   } else {
+    document_entries.emplace("LexExcept","Compiler/CExcept.asm");
     for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
                     "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
       document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");
@@ -320,6 +334,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     const auto *footer=NativeSourceFooter(*rows);
     CheckRows(sources,*rows,limit-start,rows->size-(footer?footer->size:0),link);
     const auto name=link.substr(5,link.find('"',5)-5);
+    public_ranges.emplace(name,std::pair{start,limit});
     if (auto it=document_entries.find(name);it!=document_entries.end()) {
       auto path_at=[&](uint32_t offset) -> std::string_view {
         const auto *row=NativeSourceRowAt(*rows,offset);
@@ -366,13 +381,34 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
                  labels.contains("__unholyos_compiler.CInitStatus"),
         "Missing or misplaced data links");
   std::cout<<path<<" verified "<<labels.size()<<" plain source links\n";
-  CheckBodies(sources,*NativeSourceRows(storage.data(),storage.size()*4),
+  const auto &module=*NativeSourceRows(storage.data(),storage.size()*4);
+  // The execute and image labels in BlkRead and BlkWrite, and the
+  // Define/DefineSub path in StrPrintJoin, belong to the public call.
+  if (kernel_map) {
+    auto contiguous=[&](const char *name,const char *next) {
+      Check(public_ranges.at(name).second==public_ranges.at(next).first,
+            "Truncated assembly range for "s+name);
+    };
+    contiguous("BlkRead","BlkWrite");
+    contiguous("BlkWrite","BlkWriteZero");
+    contiguous("StrPrintJoin","StrPrint");
+  } else {
+    CNativeBodyMatch body{};
+    constexpr uintptr_t load=0x23456000;
+    Check(NativeSourceBodyFind(module,load+anchor,load+public_ranges.at("LexExcept").second,body) &&
+          !body.offset && std::string_view(body.name)=="LexBootDbg",
+          "LexExcept lost the call to RaiseHolyC");
+  }
+  CheckBodies(sources,module,
               anchor,exports,ranges,path);
 }
 
 int main(int argc,char **argv)
 try {
   Check(argc>3,"TestNativeBodies native.list Symbols.TXT file.MAP ...");
+  Check(NativeBodyName("_ZZ6TSSNewENK3$_0clER9CGDTEntrym")=="TSSNew" &&
+        NativeBodyName("_ZZ11DocEntryRunEN3$_18__invokeEPv")=="DocEntryRun" &&
+        NativeBodyName("Bad$Name").empty(),"Wrong owner for a local function");
   const auto sources=ReadSources(argv[1]);
   const auto symbols=FileRead(argv[2]);
   for (int i=3;i<argc;i++)

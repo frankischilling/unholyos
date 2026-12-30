@@ -25,7 +25,7 @@ test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
 
 NATIVE_BODY_TEST := $(BUILD)/Linux/Bootstrap/TestNativeBodies
 $(NATIVE_BODY_TEST): Linux/Bootstrap/TestNativeBodies.cpp Kernel/NativeSourceMap.UHPP Linux/BootMedia.hpp \
-                     Linux/Bootstrap/MapLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP
+                     Linux/Bootstrap/NativeBodyName.hpp Linux/Bootstrap/MapLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
