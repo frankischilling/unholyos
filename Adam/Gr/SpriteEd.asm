@@ -56,7 +56,7 @@ HOLYC_CPP SpriteSelUnselShiftPtsHC,SpriteSelUnselShiftPtsCpp,5,1
 HOLYC_COMMAND SpriteEdHC,SpriteEdCpp,6
 HOLYC_CPP SpriteTransformHC,SpriteTransformCpp,2
 
-GLOBAL SpriteEditorImports
+GLOBAL SpriteEditorImports:function (SpriteEditorImports.end-SpriteEditorImports)
 EXTERN SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
 EXTERN DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
 EXTERN DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp.kernel
@@ -69,6 +69,7 @@ EXTERN SpriteRecordStep,SpriteElemQuedBaseSize
 SpriteEditorImports:
 		LEA	RAX,[REL SpriteEditorServiceTable]
 		RET
+.end:
 
 SECTION .rodata ALIGN=4
 SpriteEditorServiceTable:
