@@ -934,8 +934,19 @@ When a heap hook is active, `Kernel/Compress.UCPP` follows the
 goes to the requested task. `ArcCtrlNew` allocates the controller and
 a separate 4,096-byte stack on the caller's heap. `ArcCtrlDel` frees
 the stack first. The test covers stored data and both compressed types.
-Both guests printed `AC word frames 1FF DONE` on VMware. These checks
-do not cover every allocation in file search or diagnostic printing.
+The same fixture follows `FilesFind` through directory sorting, flattening
+and cluster ordering in `Kernel/BlkDev/DskFind.HC` and `DskDirA.HC`.
+It checks the order of three files, the sort buffers, the directory
+releases and both outcomes of a single-file lookup. A cleanup handler
+on the stack keeps the native search from adding a heap record.
+
+In `Kernel/StrPrint.HC`, `Silent` suppresses output after `PrintErr` and
+`PrintWarn` format the message and four caller addresses. The fixture
+checks 28 heap events per diagnostic, including the names that
+`StrPrintFunSeg` formats for `%p` and `%P`. Both guests printed
+`AC word frames 3FFF DONE` on VMware. These checks cover the listed
+callers. They leave the task that starts after the scan for a separate
+comparison.
 
 [ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
 populated tables on a RAM drive. The two passes produce

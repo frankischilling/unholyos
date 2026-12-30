@@ -604,8 +604,8 @@ HOLYC_COMMAND Name2ParentDirClusHC,Name2ParentDirClusGuestCpp,2,0,HC_CALL_DISK
 HOLYC_CPP Cd2DirEntryHC,Cd2DirEntryCpp,2
 HOLYC_CPP DirEntryCompareNameHC,DirEntryCompareNameCpp,2
 HOLYC_CPP DirEntryCompareClusHC,DirEntryCompareClusCpp,2
-HOLYC_CPP DirFilesSortHC,DirFilesSortCpp,2
-HOLYC_CPP DirFilesFlattenHC,DirFilesFlattenCpp,3
+HOLYC_COMMAND DirFilesSortHC,DirFilesSortCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DirFilesFlattenHC,DirFilesFlattenCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND FilesFind2HC,FilesFind2Cpp,2,0,HC_CALL_PRINT
 
 %macro DISK_DRIVE_CHECK 2
@@ -1161,6 +1161,20 @@ StrPrintJoinHC:
 	CALL	StrPrintJoinGuest
 	JMP	HC_RETURN_4
 
+; %p and %P format an address in StrPrintJoin's bounded temporary.
+EXTERN StrPrintFunSegHC.temp
+GLOBAL StrPrintJoinHC.pointer
+.pointer:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	R8
+	PUSH	RCX
+	PUSH	RDX
+	PUSH	RSI
+	CALL	StrPrintFunSegHC.temp
+	POP	RBP
+	RET
+
 ; %S and %Z call the named lookup with StrPrintJoin's HolyC frame.
 GLOBAL StrPrintJoinHC.definition
 .definition:
@@ -1184,8 +1198,8 @@ HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT MStrPrintHC,StrNewHC,1,HC_JOIN
 HOLYC_PRINT PrintHC,PutSHC,1,HC_JOIN
-HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN,HC_CALL_PRINT
-HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN,HC_CALL_PRINT
+HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN,HC_CALL_PRINT_HEAP
+HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN,HC_CALL_PRINT_HEAP
 %define HC_SHARED_RETURNS
 HOLYC_CPP PutHexHC,PutHexCpp,2
 HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3

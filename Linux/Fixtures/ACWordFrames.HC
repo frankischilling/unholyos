@@ -258,6 +258,102 @@ Bool AcfArchive(I64 type)
   return ok;
 }
 
+U0 AcfDiag(I64 depth,Bool warning)
+{
+  if (depth) AcfDiag(depth-1,warning);
+  else if (warning) PrintWarn("%p %P",&AcfDiag,&AcfDiag);
+  else PrintErr("%p %P",&AcfDiag,&AcfDiag);
+}
+
+Bool AcfFiles(I64 mode)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  I64 i,j,sp=GetRSP;
+  U8 *name;
+  Bool was=Silent,ok;
+  CDirEntry *de=NULL,*p;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    Silent(was);
+    return FALSE;
+  }
+  acf_task=Fs;
+  acf_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&AcfAlloc;
+  ext[EXT_HEAPLOG_FREE]=&AcfFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  switch (mode) {
+    case 0: case 1: AcfDiag(5,mode);break;
+    case 2: de=FilesFind("/*.TXT",FUF_RECURSE|FUF_JUST_FILES|FUF_CLUS_ORDER);break;
+    case 3: de=FilesFind("Words.TXT",FUF_SINGLE);break;
+    case 4: de=FilesFind("Missing.TXT",FUF_SINGLE);break;
+  }
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  acf_task=NULL;
+  Silent(was);
+  ok=GetRSP==sp && acf_n>0 && acf_n<ACF_MAX &&
+     !Fs->cur_dv->owning_task && !Fs->cur_dv->bd->owning_task;
+  if (mode<2) {
+    if (mode) name="PrintWarn";
+    else name="PrintErr";
+    if (!ok || acf_n!=28 || acf_req[0]!=144 || acf_req[9]!=144 ||
+        acf_p[0]!=acf_p[27] || acf_p[9]!=acf_p[26] ||
+        !AcfSite(0,2,"StrPrintJoin") || !AcfSite(0,3,name) ||
+        !AcfSite(9,3,"Print") || !AcfSite(9,4,name) ||
+        !AcfSite(26,2,"Print") || !AcfSite(27,2,name)) return FALSE;
+    // Two pointer arguments, then four caller addresses in the diagnostic.
+    for (i=0;i<6;i++) {
+      j=1+i*4+(i>=2);
+      if (acf_req[j]!=144 || acf_req[j+1]!=StrLen("&AcfDiag")+1 ||
+          acf_req[j+2]!=-1 || acf_req[j+3]!=-1 ||
+          acf_p[j]!=acf_p[j+2] || acf_p[j+1]!=acf_p[j+3] ||
+          !AcfSite(j,3,"MStrPrint") || !AcfSite(j,4,"StrPrintFunSeg") ||
+          !AcfSite(j,5,"StrPrintJoin") || !AcfSite(j,6+(i>=2),name) ||
+          !AcfSite(j+1,2,"StrNew") || !AcfSite(j+2,2,"MStrPrint") ||
+          !AcfSite(j+3,2,"StrPrintFunSeg")) return FALSE;
+    }
+    return TRUE;
+  }
+  for (i=0;i<acf_n;i++)
+    if (AcfSite(i,3,"FilesFind") && (AcfSite(i,2,"SysTry") ||
+                                    AcfSite(i,2,"SysUntry"))) ok=FALSE;
+  if (mode==2) {
+    p=de;
+    ok=ok && p && !StrCmp(p->name,"Words.TXT") && !p->sub;
+    if (p) p=p->next;
+    ok=ok && p && !StrCmp(p->name,"Z.TXT") && !p->sub;
+    if (p) p=p->next;
+    ok=ok && p && !StrCmp(p->name,"A.TXT") && !p->sub && !p->next;
+    for (j=0;j<acf_n;j++)
+      if (AcfSite(j,2,"DirFilesSort")) break;
+    if (j+7>=acf_n) ok=FALSE;
+    else {
+      ok=ok && acf_req[j]==16 && acf_req[j+2]==16 && acf_req[j+6]==24 &&
+         AcfSite(j,3,"FilesFind2") && AcfSite(j+2,3,"DirFilesSort") &&
+         AcfSite(j+2,4,"FilesFind2") && AcfSite(j+6,3,"FilesFind2");
+      for (i=j;i<j+8;i+=2)
+        if (i==j+4) {
+          if (!AcfSite(i,2,"DirEntryDel") || !AcfSite(i,3,"DirFilesFlatten") ||
+              !AcfSite(i+1,2,"DirEntryDel") || !AcfSite(i+1,4,"FilesFind2"))
+            ok=FALSE;
+        } else if (acf_p[i]!=acf_p[i+1] || acf_req[i+1]!=-1 ||
+                   !AcfSite(i+1,2,"DirFilesSort")) ok=FALSE;
+    }
+    DirTreeDel(de);
+  } else {
+    ok=ok && acf_req[0]==sizeof(CDirEntry) && AcfSite(0,2,"FilesFind") &&
+       AcfSite(0,3,"AcfFiles");
+    if (mode==3)
+      ok=ok && de && de==acf_p[0] && !StrCmp(de->name,"Words.TXT");
+    else
+      ok=ok && !de && acf_n>1 && acf_req[acf_n-1]==-1 &&
+         acf_p[0]==acf_p[acf_n-1] && AcfSite(acf_n-1,2,"FilesFind");
+    DirEntryDel(de);
+  }
+  return ok;
+}
+
 U0 ACWordFrames()
 {
   CAutoCompleteGlbls saved;
@@ -285,6 +381,10 @@ U0 ACWordFrames()
     for (i=0;i<4;i++)
       if (AcfRun(i)) Bts(&bits,i);
     DirMk("Adam");
+    FileWrite("Adam/Z.TXT","Z",1);
+    FileWrite("Adam/A.TXT","A",1);
+    for (i=0;i<5;i++)
+      if (AcfFiles(i)) Bts(&bits,i+9);
     DirMk("Adam/AutoComplete");
     MemSet(buf,0,16);
     buf[0]=ACD_WORD_CHAR;

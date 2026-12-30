@@ -2,6 +2,9 @@
 
 extern "C" const char *JoinDefinition(uintptr_t rbp,const char *name,uint64_t index,
                                        bool sub) asm("StrPrintJoinHC.definition");
+extern "C" char *JoinPointer(uintptr_t rbp,char *buf,uintptr_t addr,int64_t width,
+                              uint64_t flags) asm("StrPrintJoinHC.pointer");
+extern "C" void _FREE();
 extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64DivBits(uint64_t a, uint64_t b);
@@ -747,11 +750,19 @@ static void OutChars(CPrintOut &out, uint64_t value, CPrintFmt fmt, bool upper)
     OutStr(out, text, fmt);
 }
 
+extern "C" char *StrPrintFunSegTemp(char *buf,uintptr_t addr,int64_t field_len,int64_t flags,
+                                     CExeFrame frame)
+{
+  return StrPrintFunSegBuf(buf,TMP_BUF_LEN,addr,field_len,flags,&frame);
+}
+
 static __attribute__((noinline)) void OutPointer(CPrintOut &out,uint64_t addr,
-                                                 CPrintFmt fmt,bool link)
+                                                 CPrintFmt fmt,bool link,const uintptr_t *frame)
 {
   char tmp_buf[TMP_BUF_LEN],tmp_buf2[TMP_BUF_LEN*2];
-  auto *name=StrPrintFunSegBuf(tmp_buf,sizeof(tmp_buf),addr,fmt.width,fmt.flags);
+  auto *name=frame && (__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1)
+      ? JoinPointer(*frame,tmp_buf,addr,fmt.width,fmt.flags)
+      : StrPrintFunSegBuf(tmp_buf,sizeof(tmp_buf),addr,fmt.width,fmt.flags);
   auto *text=name;
   if (link) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(name),addr};
@@ -800,7 +811,8 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   }
   case 'p':
   case 'P':
-    OutPointer(out,args.Take(),fmt,kind=='P' && (buffer || !IsRawCpp()));
+    OutPointer(out,args.Take(),fmt,kind=='P' && (buffer || !IsRawCpp()),
+               args.guest?args.frame:nullptr);
     return;
   case 'q':
   case 'Q': {
@@ -1042,7 +1054,9 @@ static void PrintDiagnostic(const char *fmt,CExeFrame frame,char *buf)
   if (!frame.execute)
     GetOutOfDollarCpp();
   const auto &task = *CurrentTask();
-  if (!(task.display_flags & DISPLAYF_SILENT)) {
+  // Silent suppresses PutS. A heap hook still sees both Print calls.
+  if (!(task.display_flags&DISPLAYF_SILENT) || (frame.execute &&
+      (__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1))) {
     // Caller(1) in StrPrint.HC starts at the adapter's return address.
     uint64_t args[5];
     for (int i=0;i<4;i++)
@@ -1053,7 +1067,10 @@ static void PrintDiagnostic(const char *fmt,CExeFrame frame,char *buf)
     else
       PrintCpp(fmt,5,args);
   }
-  Free(buf);
+  if (frame.execute)
+    frame.Invoke(buf,_FREE);
+  else
+    Free(buf);
 }
 
 extern "C" void PrintErrBuf(char *buf,CExeFrame frame)

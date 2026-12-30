@@ -313,8 +313,10 @@ static const CNativeBodyMatch *NativeMatch(uintptr_t addr,CNativeBodyMatch &body
   return NativeBodyFind(addr,body)?&body:nullptr;
 }
 
+extern "C" void MStrPrintHC(),_FREE();
+
 static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t field_len,
-                                unsigned flags,const CFunSegMatch *match)
+                                unsigned flags,const CFunSegMatch *match,CExeFrame *frame=nullptr)
 {
   if (!(flags&PRTF_TRUNCATE))
     field_len=0;
@@ -360,7 +362,8 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
   char *fun_name=nullptr;
   if (is_fun) {
     const uint64_t arg=reinterpret_cast<uintptr_t>(str);
-    fun_name=MStrPrintCpp("&%s",1,&arg);
+    fun_name=frame ? reinterpret_cast<char *>(frame->Invoke("&%s",MStrPrintHC,1,arg))
+                   : MStrPrintCpp("&%s",1,&arg);
     if (!fun_name)
       RaiseHolyC(0x6D654D74754FULL); // OutMem
     str=fun_name;
@@ -370,23 +373,29 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
   if ((flags&PRTF_LEFT_JUSTIFY) && field_len>0 &&
       StrLen(str)<uint64_t(field_len))
     field_len=0;
-  if (short_name && !field_len && buf && (size==SIZE_MAX || StrLen(str)<size)) {
+  auto *result=buf;
+  if (short_name && !field_len && buf && (size==SIZE_MAX || StrLen(str)<size))
     StrCpyCpp(buf,str);
-    Free(fun_name);
-    return buf;
+  else {
+    const uint64_t args[]{uint64_t(field_len),reinterpret_cast<uintptr_t>(str),
+                          offset>0xFFFF?0xFFFF:offset};
+    const char *fmt=short_name?(field_len?"%*ts":"%s")
+                              :(field_len?"%*ts+0x%04X":"%s+0x%04X");
+    result=StrPrintBuf(buf,size,fmt,(short_name?1:2)+bool(field_len),args+!field_len);
   }
-  const uint64_t args[]{uint64_t(field_len),reinterpret_cast<uintptr_t>(str),
-                        offset>0xFFFF?0xFFFF:offset};
-  const char *fmt=short_name?(field_len?"%*ts":"%s")
-                            :(field_len?"%*ts+0x%04X":"%s+0x%04X");
-  auto *result=StrPrintBuf(buf,size,fmt,(short_name?1:2)+bool(field_len),args+!field_len);
-  Free(fun_name);
+  if (fun_name) {
+    if (frame)
+      frame->Invoke(fun_name,_FREE);
+    else
+      Free(fun_name);
+  }
   return result;
 }
 
-char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags)
+char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags,
+                         CExeFrame *frame)
 {
-  return StrPrintFunSegMatch(buf,size,addr,field_len,flags,nullptr);
+  return StrPrintFunSegMatch(buf,size,addr,field_len,flags,nullptr,frame);
 }
 
 // The profiler's native import returns an owned string.
@@ -395,9 +404,10 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
   return StrPrintFunSegBuf(nullptr,0,addr,field_len,flags);
 }
 
-extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int64_t flags)
+extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int64_t flags,
+                                   CExeFrame frame)
 {
-  StrPrintFunSegBuf(buf,SIZE_MAX,addr,field_len,flags);
+  StrPrintFunSegMatch(buf,SIZE_MAX,addr,field_len,flags,nullptr,&frame);
 }
 
 extern "C" int64_t SrcLineEstimate(int64_t delta,int64_t lines,int64_t span);

@@ -78,7 +78,7 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
     test.upload(fs::absolute("Linux/Fixtures/ACWordFrames.HC"),true);
   else
     test.cmd(R"(ExeFile2("::/Linux/Fixtures/ACWordFrames.HC");)");
-  result("AC word frames 1FF ");
+  result("AC word frames 3FFF ");
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/ACLargeScan.HC"),true);
   else

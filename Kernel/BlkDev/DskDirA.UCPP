@@ -160,16 +160,21 @@ static int64_t DirEntryCompareClusI64(int64_t a, int64_t b)
                                 reinterpret_cast<const CDirEntry *>(b));
 }
 
-enum { SK_NAME, SK_CLUS };
+extern "C" void _MALLOC(),DirFilesSortHC(),DirFilesFlattenHC();
 
-static bool DirFilesSortKey(CDirEntry *&first, int64_t key)
+enum { SK_NAME, SK_CLUS };
+static_assert(SK_NAME==0 && SK_CLUS==1); // FilesFind2 passes these keys on the HolyC stack.
+
+static bool DirFilesSortKey(CDirEntry *&first,int64_t key,CExeFrame frame)
 {
   int64_t count = 0;
   for (auto *entry = first; entry; entry = entry->next)
     count++;
   if (count > 1) {
-    auto *buf = reinterpret_cast<int64_t *>(
-        MAlloc(count * sizeof(int64_t), CurrentTask()->data_heap));
+    const auto bytes=count*sizeof(int64_t);
+    auto *buf=frame.execute
+        ? reinterpret_cast<int64_t *>(frame.Invoke(reinterpret_cast<void *>(bytes),_MALLOC,0))
+        : reinterpret_cast<int64_t *>(MAlloc(bytes,CurrentTask()->data_heap));
     if (!buf)
       return false;
     int64_t i = 0;
@@ -189,55 +194,65 @@ static bool DirFilesSortKey(CDirEntry *&first, int64_t key)
       link = &(*link)->next;
     }
     *link = nullptr;
-    Free(buf);
+    if (frame.execute)
+      frame.Invoke(buf,_FREE);
+    else
+      Free(buf);
   }
-  for (auto *entry = first; entry; entry = entry->next)
-    if (!DirFilesSortKey(entry->sub, key))
-      return false;
+  for (auto *entry=first;entry;entry=entry->next)
+    if (entry->sub) {
+      if (frame.execute)
+        frame.Invoke(&entry->sub,DirFilesSortHC,key);
+      else if (!DirFilesSortKey(entry->sub,key,frame))
+        return false;
+    }
   return true;
 }
 
 bool DirFilesSort(CDirEntry *&first, bool by_cluster)
 {
-  return DirFilesSortKey(first, by_cluster ? SK_CLUS : SK_NAME);
+  return DirFilesSortKey(first,by_cluster?SK_CLUS:SK_NAME,{});
 }
 
-extern "C" void DirFilesSortCpp(CDirEntry **first, int64_t key)
+extern "C" void DirFilesSortCpp(CDirEntry **first,int64_t key,CExeFrame frame)
 {
-  DirFilesSortKey(*first, key);
+  DirFilesSortKey(*first,key,frame);
 }
 
-static CDirEntry **DirFilesFlatten(CDirEntry **tail, CDirEntry *entry,
-                                   uint64_t flags)
+extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry,CDirEntry **res,
+                                         uint64_t flags,CExeFrame frame)
 {
   while (entry) {
-    auto *next = entry->next;
-    if ((flags & FUF_JUST_FILES) && (entry->attr & RS_ATTR_DIR)) {
-      tail = DirFilesFlatten(tail, entry->sub, flags);
-      DirEntryDelCpp(entry);
-    } else {
-      *tail = entry;
-      tail = &entry->next;
-      tail = DirFilesFlatten(tail, entry->sub, flags);
-      entry->sub = nullptr;
+    auto *next=entry->next;
+    const bool del=(flags&FUF_JUST_FILES) && (entry->attr&RS_ATTR_DIR);
+    if (!del) {
+      *res=entry;
+      res=&entry->next;
     }
-    entry = next;
+    if (entry->sub) {
+      if (frame.execute)
+        res=reinterpret_cast<CDirEntry **>(frame.Invoke(entry->sub,DirFilesFlattenHC,res,flags));
+      else
+        res=reinterpret_cast<CDirEntry **>(DirFilesFlattenCpp(entry->sub,res,flags,frame));
+      entry->sub=nullptr;
+    }
+    if (del) {
+      if (frame.execute)
+        frame.Invoke(entry,DirEntryDelHC);
+      else
+        DirEntryDelCpp(entry);
+    }
+    entry=next;
   }
-  return tail;
+  *res=nullptr;
+  // HolyC returns the final link slot.
+  static_assert(offsetof(CDirEntry,next)==0);
+  return reinterpret_cast<CDirEntry *>(res);
 }
 
-extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry, CDirEntry **res,
-                                         uint64_t flags)
+void DirFilesFlatten(CDirEntry *&first,uint64_t flags)
 {
-  auto **tail = DirFilesFlatten(res, entry, flags);
-  *tail = nullptr;
-  // CDirEntry.next is the first member; HolyC returns the final link slot.
-  return reinterpret_cast<CDirEntry *>(tail);
-}
-
-void DirFilesFlatten(CDirEntry *&first, uint64_t flags)
-{
-  DirFilesFlattenCpp(first, &first, flags);
+  DirFilesFlattenCpp(first,&first,flags,{});
 }
 
 extern "C" void PutFileLinkGuestCpp(const char *filename,const char *full_name,
