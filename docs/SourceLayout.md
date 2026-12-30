@@ -13420,6 +13420,16 @@ against the project root. Native rows use the export address as their
 origin because `MapFileLoad` leaves the zero offset at `SYS_KERNEL`
 unchanged.
 
+Terry A. Davis's `Adam/AHash.HC::MapFileLoad` replaces the drive in a
+tagged source link. When the native map supplies an assembly entry for
+an existing `_extern` or `_internal` declaration, the loader resolves
+the drive in the HolyC link it keeps. The assembly label retains its own
+source. In both guests, `&MAlloc` and offsets 1 and 0x100 name line 387
+of `Kernel/Mem/MAllocFree.HC.Z`. The line for `MemSetI64` in
+`Kernel/KernelB.HH` is the end of its two-line declaration.
+[DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC) checks the
+installed link, the address lookup and the text that the editor opens.
+
 `SrcEdLink` resolves the filename and line with one `FunSegFind` search.
 The two queries have different bounds in Terry A. Davis's `Kernel/FunSeg.HC`.
 `SrcFileName` needs a mapped address at or below the requested byte within

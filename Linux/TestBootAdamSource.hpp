@@ -511,7 +511,8 @@ private:
     for (const auto &entry:bindings)
       if (name==entry.name) {
         Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
-                  fun[3] && ReadGuestName(vm,fun[3])==root+std::string(entry.source) &&
+                  fun[3] && ReadGuestName(vm,fun[3])==
+                    boot_symbols->HeaderLink(name,entry.flags,root+std::string(entry.source)) &&
                   fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] && !fun[6] &&
                   (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
                   fun[19]==boot_symbols->exports.at(name) && found.insert(name).second,

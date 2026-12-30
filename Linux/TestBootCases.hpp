@@ -302,7 +302,12 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     const auto pml2=VerifyNativeBootStorage(output);
     CacheBootRAM(vm,dir);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
-    const auto symbols=ReadBootSymbols(vm,&media.compiler);
+    auto symbols=ReadBootSymbols(vm,&media.compiler);
+    if (desktop) {
+      symbols.maps=&media.native_maps;
+      symbols.drive=char(ReadPhysical<1>(vm,symbols.exports.at("blkdev")+
+                                        offsetof(CBlkDevGlbls,boot_drv_let))[0]);
+    }
     if (desktop && !startup && std::string_view(memory)=="3072") {
       for (const auto &[name,value]:symbols.exports)
         if (ReadBootExport(vm,name)!=(symbols.published.contains(name) ?

@@ -74,6 +74,41 @@ Bool NativeTrainingRow(U8 *name)
   return ok;
 }
 
+// An address inside an _extern still names its HolyC declaration.
+Bool NativeExternRow(U8 *name,U8 *path,I64 row,I64 offset,U8 *signature)
+{
+  CHashFun *fun=HashFind(name,Fs->hash_table,HTT_FUN);
+  U8 *file,*link,*src,*pc;
+  Bool ok;
+  if (!fun || !fun->src_link || fun->dbg_info || !(fun->flags&(1<<Ff__EXTERN)))
+    return FALSE;
+  pc=fun->exe_addr+offset;
+  file=SrcFileName(pc,1);
+  link=SrcEdLink(pc,1);
+  src=MStrPrint("FL:%c%s,%d",blkdev.boot_drv_let,path,row);
+  ok=file && link && *file==blkdev.boot_drv_let && !StrCmp(file+1,path) &&
+     !StrCmp(link,src) && !StrCmp(fun->src_link,src) && SrcLineNum(pc,1)==row &&
+     NativeLinkRow(link,path,signature);
+  Free(file);Free(link);Free(src);
+  link=MStrPrint("AD:0x%X",pc);
+  if (!NativeLinkRow(link,path,signature)) ok=FALSE;
+  Free(link);
+  return ok;
+}
+
+U0 NativeExternRows()
+{
+  U8 *path=":/Kernel/Mem/MAllocFree.HC.Z";
+  I64 bits=0;
+  if (NativeExternRow("MAlloc",path,387,0,"MAlloc(")) bits|=1;
+  if (NativeExternRow("MAlloc",path,387,1,"MAlloc(")) bits|=2;
+  if (NativeExternRow("MAlloc",path,387,0x100,"MAlloc(")) bits|=4;
+  if (NativeExternRow("Free",path,383,1,"Free(")) bits|=8;
+  if (NativeExternRow("MSize",path,384,1,"MSize(")) bits|=16;
+  if (NativeExternRow("MemSetI64",":/Kernel/KernelB.HH",173,1,"I64cnt")) bits|=32;
+  "External rows %X DONE\n",bits;
+}
+
 // DolDocOverview.DD supplies an address in the loaded kernel. Its
 // instruction can change when the code before it changes size.
 Bool NativeAddressRow()
@@ -277,6 +312,7 @@ U0 DocNativeLinks()
   if (NativePartitionLink) bits|=4096;
   if (NativeTextLinks) bits|=8192;
   "Native link rows %X DONE\n",bits;
+  NativeExternRows;
   bits=0;
   if (NativeKernelRows("Bcd2Bin","KDate")==15) bits|=1;
   if (NativeKernelRows("NowDateTimeStruct","KDate")==15) bits|=2;
