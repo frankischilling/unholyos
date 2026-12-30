@@ -1,4 +1,4 @@
-TREE_ERROR_PROBES := $(addprefix Linux/Fixtures/,TreeErrorProbe.HC DirectoryCallers.HC DiskCallers.HC)
+TREE_ERROR_PROBES := $(addprefix Linux/Fixtures/,TreeErrorProbe.HC DirectoryCallers.HC DirTreeFrames.HC DirCommandFrames.HC FileMgrChain.HC DiskCallers.HC)
 STORAGE_TOOL_PROBES := $(addprefix Linux/Fixtures/, \
 	DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC \
 	DirectoryListing.HC DirectoryCleanup.HC PathFrames.HC PathLookup.HC \

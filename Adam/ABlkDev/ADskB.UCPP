@@ -1,6 +1,8 @@
 #include "ADskB.UHPP"
 #include "../../Kernel/Compress.UHPP"
 
+extern "C" void DirTreeDelHC(),PutFileLinkHC(),PutCharsHC(),MStrPrintHC();
+extern "C" void StrNewHC(),StrLastRemHC(),_FREE();
 extern "C" void MoveHC(),Size1HC(),Let2DrvHC(),Clus2BlkHC(),BlkReadHC();
 
 constexpr size_t CDIR_START = offsetof(CDirEntry, attr);
@@ -35,61 +37,64 @@ extern "C" size_t DirTreeSerializeFillCpp(const CDirEntry *tmpde, uint8_t *dst)
   return dst - start;
 }
 
-extern "C" uint8_t *DirTreeSerializeCpp(const CDirEntry *tmpde, int64_t *_size)
+extern "C" void _MALLOC(),CAllocHC(),DirEntryDelHC(),DirTreeUnserialize2HC(),FOFlattenHC();
+
+extern "C" uint8_t *DirTreeSerializeCpp(const CDirEntry *tmpde,int64_t *_size,CExeFrame frame)
 {
-  size_t size = DirTreeSerializeSizeCpp(tmpde);
-  auto *buf = MAlloc(size, CurrentTask()->data_heap);
-  if (!buf)
-    return nullptr;
-  DirTreeSerializeFillCpp(tmpde, buf);
-  if (_size)
-    *_size = size;
+  size_t size=DirTreeSerializeSizeCpp(tmpde);
+  auto *buf=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+  DirTreeSerializeFillCpp(tmpde,buf);
+  if (_size) *_size=size;
   return buf;
 }
 
-extern "C" const uint8_t *DirTreeUnserialize2Cpp(const uint8_t *src,
-                                                 CDirEntry **tmpde)
+// The adapter calls the next sibling after releasing the native stack.
+struct CDirTreeStep
 {
-  while (*src++) {
-    auto *tmpde1 = reinterpret_cast<CDirEntry *>(
-        CAlloc(sizeof(CDirEntry), CurrentTask()->data_heap));
-    if (!tmpde1)
-      return nullptr;
-    *tmpde = tmpde1;
-    MemCpy(reinterpret_cast<uint8_t *>(tmpde1) + CDIR_START, src, CDIR_SIZE);
-    src += CDIR_SIZE;
-    if (tmpde1->attr & RS_ATTR_DIR) {
-      src = DirTreeUnserialize2Cpp(src, &tmpde1->sub);
-      if (!src)
-        return nullptr;
-    }
-    tmpde = &tmpde1->next;
+  const uint8_t *src;
+  CDirEntry **next;
+};
+static_assert(sizeof(CDirTreeStep)==16 && offsetof(CDirTreeStep,next)==8);
+
+extern "C" CDirTreeStep DirTreeUnserialize2Cpp(const uint8_t *src,CDirEntry **tmpde,
+                                               CExeFrame frame)
+{
+  if (*src++) {
+    auto *tmpde1=reinterpret_cast<CDirEntry *>(
+        frame.Invoke(reinterpret_cast<void *>(sizeof(CDirEntry)),CAllocHC,0));
+    *tmpde=tmpde1;
+    MemCpy(reinterpret_cast<uint8_t *>(tmpde1)+CDIR_START,src,CDIR_SIZE);
+    src+=CDIR_SIZE;
+    if (tmpde1->attr & RS_ATTR_DIR)
+      src=reinterpret_cast<const uint8_t *>(
+          frame.Invoke(src,DirTreeUnserialize2HC,&tmpde1->sub));
+    return {src,&tmpde1->next};
   }
-  *tmpde = nullptr;
-  return src;
+  *tmpde=nullptr;
+  return {src,nullptr};
 }
 
-extern "C" CDirEntry *DirTreeUnserializeCpp(const uint8_t *src)
+extern "C" CDirEntry *DirTreeUnserializeCpp(const uint8_t *src,CExeFrame frame)
 {
-  CDirEntry *tmpde = nullptr;
-  if (src && DirTreeUnserialize2Cpp(src, &tmpde))
-    return tmpde;
-  DirTreeDelCpp(tmpde);
-  return nullptr;
+  CDirEntry *tmpde=nullptr;
+  if (src)
+    frame.Invoke(src,DirTreeUnserialize2HC,&tmpde);
+  return tmpde;
 }
 
-extern "C" void FOFlattenCpp(CDirEntry *tmpde, CDirEntry **a, int64_t *i)
+extern "C" void FOFlattenCpp(CDirEntry *tmpde,CDirEntry **a,int64_t *i,CExeFrame frame)
 {
   while (tmpde) {
-    auto *tmpde1 = tmpde->next;
+    auto *tmpde1=tmpde->next;
     if (tmpde->attr & RS_ATTR_DIR) {
-      FOFlattenCpp(tmpde->sub, a, i);
-      DirEntryDelCpp(tmpde);
+      frame.Invoke(tmpde->sub,FOFlattenHC,a,i);
+      frame.Invoke(tmpde,DirEntryDelHC);
     } else {
-      a[*i] = tmpde;
+      a[*i]=tmpde;
       (*i)++;
     }
-    tmpde = tmpde1;
+    tmpde=tmpde1;
   }
 }
 
@@ -133,7 +138,8 @@ extern "C" uint64_t SizeCpp(const char *files_find_mask, const char *fu_flags,
   auto *tmpde = FileUtilityList(frame,files_find_mask,flags & FUG_FILES_FIND);
   flags &= FUF_EXPAND;
   auto res=tmpde ? frame.Invoke(tmpde,Size1HC,&flags,round_to) : 0;
-  DirTreeDelCpp(tmpde);
+  if (tmpde)
+    frame.Invoke(tmpde,DirTreeDelHC);
   return res;
 }
 
@@ -151,11 +157,11 @@ extern "C" uint64_t FFCpp(const char *files_find_mask,const char *fu_flags,CExeF
       FileUtilityList(frame,files_find_mask,FileUtilityFlags("+r+f+F",fu_flags,frame));
   uint64_t cnt = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
-    PutFileLinkCpp(tmpde->full_name, nullptr, 0, false);
-    PutS("\n");
+    frame.Invoke(tmpde->full_name,PutFileLinkHC,0,0,0);
+    frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
     cnt++;
   }
-  DirTreeDelCpp(tmpde1);
+  frame.Invoke(tmpde1,DirTreeDelHC);
   return cnt;
 }
 
@@ -166,13 +172,11 @@ extern "C" uint64_t ZipCpp(const char *files_find_mask,const char *fu_flags,CExe
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (!IsDotZCpp(tmpde->full_name)) {
-      uint64_t arg = reinterpret_cast<uintptr_t>(tmpde->full_name);
-      if (auto *st = StrPrintJoin(nullptr, "%s.Z", 1, &arg)) {
-        res+=frame.Invoke(tmpde->full_name,MoveHC,st);
-        Free(st);
-      }
+      auto *st=reinterpret_cast<char *>(frame.Invoke("%s.Z",MStrPrintHC,1,tmpde->full_name));
+      res+=frame.Invoke(tmpde->full_name,MoveHC,st);
+      frame.Invoke(st,_FREE);
     }
-  DirTreeDelCpp(tmpde1);
+  frame.Invoke(tmpde1,DirTreeDelHC);
   return res;
 }
 
@@ -183,12 +187,11 @@ extern "C" uint64_t UnzipCpp(const char *files_find_mask,const char *fu_flags,CE
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (IsDotZCpp(tmpde->full_name)) {
-      if (auto *st = StrNew(tmpde->full_name, CurrentTask()->data_heap)) {
-        StrLastRemCpp(st, reinterpret_cast<const uint8_t *>("."), nullptr);
-        res+=frame.Invoke(tmpde->full_name,MoveHC,st);
-        Free(st);
-      }
+      auto *st=reinterpret_cast<char *>(frame.Invoke(tmpde->full_name,StrNewHC,0));
+      frame.Invoke(st,StrLastRemHC,".",0);
+      res+=frame.Invoke(tmpde->full_name,MoveHC,st);
+      frame.Invoke(st,_FREE);
     }
-  DirTreeDelCpp(tmpde1);
+  frame.Invoke(tmpde1,DirTreeDelHC);
   return res;
 }

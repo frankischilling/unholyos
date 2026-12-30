@@ -71,6 +71,9 @@ PhotoDefaults
 ScaleIndentAllocationProbe
 TreeErrorProbe
 DirectoryCallers
+DirTreeFrames
+DirCommandFrames
+FileMgrChain
 DiskCallers
 PartitionDeclProbe
 DskChkDeclProbe
