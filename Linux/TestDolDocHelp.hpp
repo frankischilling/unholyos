@@ -976,7 +976,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("void HashSrcFileSetCpp(const CCmpCtrl *cc");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:HashSrcFileSetHC");)");
-  test.wait_text("HOLYC_CPP HashSrcFileSetHC,HashSrcFileSetCpp,3");
+  test.wait_text("HOLYC_COMMAND HashSrcFileSetHC,HashSrcFileSetGuestCpp,3,0,HC_CALL_PRINT_HEAP");
   test.key("shift-esc");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");

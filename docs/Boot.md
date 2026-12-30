@@ -318,10 +318,12 @@ native code and address links. Run `make test-doldoc-manuals` or
 `make test-doldoc-files` for a whole list in one guest. Append `-1`
 or `-2` to run either half on its own.
 
-The Digits test types its setup and launch commands through `TypeTerminalCommand`.
-The helper holds each key for 1 ms and waits 3 ms between taps. The
-test still uses the original delays for the game's controls.
-open the whole set in one session.
+`TypeTerminalCommand` holds each key for 1 ms and waits 2 ms between
+taps. After eight or more scan codes and again at the end of a command,
+it checks that `IRQKbd` has put the expected bytes in `kbd.fifo2`.
+This keeps the controller from dropping keys when several VMs run at
+once. The Digits test uses this helper for setup and launch commands.
+It keeps the original delays for the game's controls.
 
 The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
@@ -1795,6 +1797,15 @@ arguments, prior values on update and removal, and name ownership.
 A spawned task looks up an inherited value, updates it, creates a
 local entry with the same name, and removes the local entry. The
 parent verifies the value left in its own table.
+
+Run `make test-doc-tree` or `make run-vmware-doc` for
+[`HashFrames.HC`](../Linux/Fixtures/HashFrames.HC). It records the
+allocation sizes, freed addresses and callers in 13 cases. The checks
+include a one-bucket collision, a line offset below one, deletion of a
+class with a string default, and function pointers on members and globals.
+They also cover a file entry that owns its data, a dictionary entry that
+borrows its name and an alias that borrows its storage. The expected
+result is `Hash frames 1FFF DONE`.
 
 GCC 13.3.0, Clang 20.1.2, and pinned TempleOS reported
 `Frame pointers 3FF` in QEMU 8.2.2 with PC, `qemu64`, one vCPU,

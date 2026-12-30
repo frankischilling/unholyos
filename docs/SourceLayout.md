@@ -8464,6 +8464,21 @@ the target task's hash table. A lookup follows the table chain.
 requested task's table, so deleting an inherited entry leaves it
 available from the parent.
 
+The HolyC calls in `Kernel/KHashB.HC` also appear in heap logs.
+`FramePtrAdd` goes through `HashGenericAdd` for the record and name.
+`HashTablePurge` passes the older entry to `HashRemDel`, which only
+removes the matching instance. `HashPublic` uses `HashSrcFileSet` to
+replace the source link and help index. The formatting call leaves its
+arguments on the caller's stack, so the adapter restores the stack after
+`MStrPrint` and saves the registers that a heap hook can change.
+
+For a function or class, `HashDel` calls the compiler's
+`ClassMemberLstDel` entry in `Compiler/LexLib.HC`. The native bodies in
+`LexLib.UCPP` release each member's dimensions, default string, function
+type and metadata before freeing the member. A function pointer can
+refer to a record partway through its allocation. Both member and global
+cleanup subtract `ptr_stars_cnt` before calling `HashDel` again.
+
 ## Linked lists and queues
 
 `Kernel/KDataTypes.UCPP` follows the order of Terry A. Davis's

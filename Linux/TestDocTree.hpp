@@ -40,6 +40,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Prompt input 3FFF FF 7F DONE\n",{},true},
     {"define-links","/DefineLinks.HC","","Define links "," DONE",
      "Define links 3FF 5 3F DONE\n",{},true},
+    {"hash-frames","/HashFrames.HC","","Hash frames "," DONE",
+     "Hash frames 1FFF DONE\n",{},true},
     {"try-frames","/TryFrames.HC","","Try frames "," DONE",
      "Try frames 3 FFF FFF FF DONE\n",{},true},
     {"control-bytes","/ControlBytes.HC","","Control bytes "," DONE",
