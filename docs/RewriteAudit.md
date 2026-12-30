@@ -1141,9 +1141,15 @@ after each failed reload and restores the original dictionary.
   commands from file reads, printing, partial input and the two key
   device hooks through the live HolyC stack. It reads the original
   string during parsing, checks the restored delimiter and exercises
-  cursor removal inside an expression. Run `make test-doc-tree` or
-  `make run-vmware-doc` for both probes. The expected results are
-  `Assembler frames 7FFFFFFF DONE` and `Doc output frames 1FFFFF DONE`.
+  cursor removal inside an expression. The heap hook checks 24 calls
+  while the editor writes two text runs, inserts characters, a newline
+  and a tab, and grows a data field. In Terry A. Davis's
+  `Adam/DolDoc/DocChar.HC`, `EdCharIns` replaces the tag before it
+  frees the previous data buffer and allocates its replacement.
+  The hook checks both pointers and the caller of each operation.
+  Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
+  The expected results are `Assembler frames 7FFFFFFF DONE` and
+  `Doc output frames 3FFFFFF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

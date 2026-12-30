@@ -7,15 +7,15 @@ BITS 64
 GLOBAL DocLockHC,DocUnlockHC,IsEditableTextHC,DocEntryNewBaseHC,DocEntryNewTagHC
 GLOBAL DocEntrySizeHC,DocRemSoftNewLinesHC,DocRstHC,DocDelHC,DocSizeHC,DocNewHC
 EXTERN DocLockCpp,DocUnlockCpp,IsEditableTextCpp
-EXTERN _Z15DocEntryNewBaseR4CDocjmiii,_Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc
+EXTERN DocEntryNewBaseCpp,DocEntryNewTagCpp
 EXTERN DocEntrySizeCpp,DocRemSoftNewLinesCpp,DocRstCpp,DocDelCpp,DocSizeCpp,DocNewCpp
 
 HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocLockHC,DocLockCpp,1
 HOLYC_CPP DocUnlockHC,DocUnlockCpp,1
 HOLYC_CPP IsEditableTextHC,IsEditableTextCpp,1,1
-HOLYC_CPP DocEntryNewBaseHC,_Z15DocEntryNewBaseR4CDocjmiii,6
-HOLYC_CPP DocEntryNewTagHC,_Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc,3
+HOLYC_COMMAND DocEntryNewBaseHC,DocEntryNewBaseCpp,6,0,HC_CALL_USER
+HOLYC_COMMAND DocEntryNewTagHC,DocEntryNewTagCpp,3,0,HC_CALL_USER
 HOLYC_CPP DocEntrySizeHC,DocEntrySizeCpp,2
 HOLYC_CPP DocRemSoftNewLinesHC,DocRemSoftNewLinesCpp,2
 HOLYC_CPP DocRstHC,DocRstCpp,2

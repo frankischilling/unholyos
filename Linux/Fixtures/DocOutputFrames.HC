@@ -191,4 +191,153 @@ U0 DofCheck()
     Bts(&dof_bits,19);
 }
 DofCheck;
+
+CDoc *DohDataDoc()
+{
+  CDoc *doc=DocNew;
+  CDocEntry *entry;
+  doc->flags|=DOCF_NO_CURSOR;
+  entry=DocPrint(doc,"%s","$$DA-TRM,A=\"Value:%5d\"$$");
+  Free(entry->tag);
+  entry->tag=CAlloc(16,doc->mem_task);
+  StrCpy(entry->tag,"1234");
+  entry->min_col=0;
+  entry->max_col=entry->len=4;
+  doc->cur_entry=entry;
+  doc->cur_col=2;
+  return doc;
+}
+
+// Terry A. Davis's Adam/DolDoc/DocPutS.HC.
+// Observe the guest's allocations and releases on the caller's stack.
+CTask *doh_task;
+CTask *doh_owner[32];
+I64 doh_n,doh_req[32],doh_pc[32][8];
+U8 *doh_p[32];
+
+U0 DohAlloc(U8 *p)
+{
+  I64 i,j,*bp=GetRBP;
+  if (Fs==doh_task && doh_n<32) {
+    j=doh_n++;
+    doh_p[j]=p;
+    bp=*bp;
+    if (ChkPtr(bp+3)) {
+      doh_req[j]=bp[2];
+      doh_owner[j]=bp[3];
+    } else {
+      doh_req[j]=0;
+      doh_owner[j]=NULL;
+    }
+    for (i=0;i<8;i++) doh_pc[j][i]=Caller(i);
+  }
+}
+
+U0 DohFree(U8 *p)
+{
+  I64 i,j;
+  if (Fs==doh_task && doh_n<32) {
+    j=doh_n++;
+    doh_p[j]=p;
+    doh_req[j]=-1;
+    for (i=0;i<8;i++) doh_pc[j][i]=Caller(i);
+  }
+}
+
+U8 *DohName(I64 j,I64 i)
+{
+  I64 off;
+  CHash *h=FunSegFind(doh_pc[j][i],&off);
+  if (h && h->str && off>0) return h->str;
+  return "?";
+}
+
+Bool DohSite(I64 j,I64 depth,U8 *name)
+{
+  return j>=0 && j<doh_n && !StrCmp(DohName(j,depth),name);
+}
+Bool DohPartial(I64 first,I64 last)
+{
+  return DohSite(first,2,"StrPrintJoin") && DohSite(first,3,"DocPrintPartial") &&
+    DohSite(first,4,"DohProbe") && doh_p[first]==doh_p[last] &&
+    DohSite(last,2,"DocPrintPartial") && DohSite(last,3,"DohProbe");
+}
+
+U0 DohProbe()
+{
+  CDoc *doc,*other;
+  CDocEntry *entry;
+  I64 i,sp=GetRSP;
+  U8 *tag,*data;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return;
+  doc=DocNew;
+  other=DohDataDoc;
+  entry=other->cur_entry;
+  doc->flags|=DOCF_DONT_SWAP_OUT;
+  entry->de_flags|=DOCEF_REMALLOC_DATA|DOCEF_DEREF_DATA;
+  data=entry->data=StrNew("1234",other->mem_task);
+  tag=entry->tag;
+  doh_task=Fs;
+  doh_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+  ext[EXT_HEAPLOG_FREE]=&DohFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  DocPrintPartial(doc,"%s","Aa");
+  DocPrintPartial(doc,"bc");
+  EdCharIns('E',0,doc);
+  DocPutKey(doc,'F');
+  DocPrintPartial(doc,"\n");
+  DocPrintPartial(doc,"\t");
+  EdCharIns('G',0,doc);
+  DocPutKey(other,'X',0);
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  if (doh_n==24 && sp==GetRSP) {
+    for (i=0;i<24;i++) {
+      if (doh_req[i]==-1) {
+        if (!DohSite(i,1,"Free")) break;
+      } else {
+        if (!DohSite(i,1,"MAlloc")) break;
+        if (i==0 || i==4 || i==12 || i==15) {
+          if (doh_req[i]!=144 || doh_owner[i]) break;
+        } else if (doh_owner[i]!=doc->mem_task) break;
+      }
+    }
+    if (i==24) Bts(&dof_bits,21);
+    if (DohPartial(0,3) && doh_req[1]==sizeof(CDocEntryBase) &&
+        DohSite(1,2,"CAlloc") && DohSite(1,3,"DocEntryNewBase") &&
+        DohSite(1,4,"DocEntryNewTag") && DohSite(1,5,"DocPrintPartial") &&
+        doh_req[2]==3 && DohSite(2,2,"DocEntryNewTag") &&
+        DohSite(2,3,"DocPrintPartial") && DohPartial(4,7) &&
+        doh_req[5]==5 && doh_p[2]==doh_p[6] &&
+        DohSite(5,2,"DocPrintPartial") && DohSite(6,2,"DocPrintPartial"))
+      Bts(&dof_bits,22);
+    if (doh_req[8]==6 && doh_req[10]==7 && doh_p[5]==doh_p[9] &&
+        doh_p[8]==doh_p[11] && DohSite(8,2,"EdCharIns") &&
+        DohSite(9,2,"EdCharIns") && DohSite(10,3,"DocPutKey") &&
+        DohSite(11,3,"DocPutKey") && doh_req[18]==sizeof(CDocEntryBase) &&
+        doh_req[19]==2 && DohSite(18,3,"DocEntryNewBase") &&
+        DohSite(18,4,"DocEntryNewTag") && DohSite(18,5,"EdCharIns") &&
+        DohSite(19,2,"DocEntryNewTag") && DohSite(19,3,"EdCharIns"))
+      Bts(&dof_bits,23);
+    for (i=13;i<=16;i+=3)
+      if (!DohPartial(i-1,i+1) || doh_req[i]!=sizeof(CDocEntryBase) ||
+          !DohSite(i,2,"CAlloc") || !DohSite(i,3,"DocEntryNewBase") ||
+          !DohSite(i,4,"EdCharIns") || !DohSite(i,5,"DocPutKey") ||
+          !DohSite(i,6,"DocPrintPartial") || !DohSite(i,7,"DohProbe")) break;
+    if (i==19) Bts(&dof_bits,24);
+    for (i=20;i<24;i++)
+      if (!DohSite(i,2,"EdCharIns") || !DohSite(i,3,"DocPutKey")) break;
+    if (i==24 && doh_req[20]==12 && doh_p[20]==entry->tag &&
+        doh_p[21]==tag && doh_p[22]==data && doh_p[23]==entry->data &&
+        doh_req[23]==entry->len+2 && !StrCmp(entry->tag,"12X34"))
+      Bts(&dof_bits,25);
+  }
+  DocDel(other);
+  DocDel(doc);
+}
+DohProbe;
 "Doc output frames %X DONE\n",dof_bits;

@@ -5,7 +5,7 @@ static bool DocSafeDollar(uint8_t ch)
   return char_bmp_safe_dollar[ch>>5] & (uint32_t{1}<<(ch&31));
 }
 
-static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
+static bool DocInsertTextRun(CDoc &doc,char *first,char *last,CExeFrame frame)
 {
   auto *entry=doc.cur_entry;
   const size_t size=last-first;
@@ -15,20 +15,20 @@ static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
     if (col<0 || uint64_t(col)>len || size>UINT32_MAX-entry->max_col)
       return false;
     const size_t cols=len>entry->max_col ? len : entry->max_col;
-    auto *tag=reinterpret_cast<char *>(MAlloc(cols+size+1,MemTaskHeap(doc.mem_task)));
+    auto *tag=reinterpret_cast<char *>(DocEntryAlloc(doc,cols+size+1,frame));
     if (!tag)
       return false;
     MemCpy(tag,entry->tag,col);
     MemCpy(tag+col,first,size);
     MemCpy(tag+col+size,entry->tag+col,len-col+1);
-    Free(entry->tag);
+    DocEntryFree(entry->tag,frame);
     entry->tag=tag;
     entry->max_col+=size;
     doc.cur_col+=size;
   } else {
     const auto ch=*last;
     *last=0;
-    auto *inserted=DocEntryNewTag(doc,*entry,first);
+    auto *inserted=DocEntryTagCall(doc,*entry,first,frame);
     *last=ch;
     if (!inserted)
       return false;
@@ -67,7 +67,7 @@ static void DocPrintPartialBuffer(CDoc &doc,char *buf,CExeFrame frame={})
       auto *first=ptr++;
       while (*ptr && DocSafeDollar(*ptr))
         ptr++;
-      if (!DocInsertTextRun(doc,first,ptr))
+      if (!DocInsertTextRun(doc,first,ptr,frame))
         break;
     }
   }
@@ -101,7 +101,7 @@ extern "C" void DocPrintPartialCpp(CDoc *doc,const char *fmt,int64_t argc,
     return;
   if (auto *buf=DocPrintBuffer(fmt,argc,argv,frame)) {
     DocPrintPartialBuffer(*doc,buf,frame);
-    Free(buf);
+    DocEntryFree(buf,frame);
   }
 }
 

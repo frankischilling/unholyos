@@ -169,6 +169,32 @@ extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len);
 CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags=0,
                                int32_t x=0,int32_t y=0,int32_t page_line_num=0);
 CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag);
+extern "C" void _MALLOC(),_FREE(),CAllocHC(),DocEntryNewBaseHC(),DocEntryNewTagHC();
+
+inline uint8_t *DocEntryAlloc(CDoc &doc,size_t size,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<uint8_t *>(frame.Invoke(
+        reinterpret_cast<void *>(size),_MALLOC,doc.mem_task));
+  return MAlloc(size,MemTaskHeap(doc.mem_task));
+}
+
+inline void DocEntryFree(void *p,CExeFrame frame)
+{
+  if (frame.execute)
+    frame.Invoke(p,_FREE);
+  else
+    Free(p);
+}
+
+inline CDocEntryBase *DocEntryTagCall(CDoc &doc,const CDocEntryBase &entry,
+                                      const char *tag,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<CDocEntryBase *>(frame.Invoke(&doc,DocEntryNewTagHC,&entry,tag));
+  return DocEntryNewTag(doc,entry,tag);
+}
+
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);

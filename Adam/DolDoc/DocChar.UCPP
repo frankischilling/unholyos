@@ -388,7 +388,7 @@ extern "C" bool ChkDollarBufSize(CDoc &doc)
   return true;
 }
 
-static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch)
+static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch,CExeFrame frame)
 {
   auto &base=entry.base;
   if (!base.tag || doc.cur_col<0 || entry.len<0)
@@ -428,27 +428,28 @@ static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch)
   if (max>=limit+term) {
     if (!remalloc)
       return;
-    auto *heap=MemTaskHeap(doc.mem_task);
-    auto *tag=reinterpret_cast<char *>(MAlloc(max+8,heap));
+    auto *tag=reinterpret_cast<char *>(DocEntryAlloc(doc,max+8,frame));
     if (!tag)
       return;
     const auto new_capacity=MSize(tag);
     if (new_capacity<=size_t(base.min_col)+2 || col>=new_capacity) {
-      Free(tag);
+      DocEntryFree(tag,frame);
       return;
     }
     const auto len=new_capacity-base.min_col-2;
-    auto *data=MAlloc(len+2,heap);
-    if (!data) {
+    // Native callers can return on allocation failure. The HolyC entry
+    // throws and leaves the new tag installed before growing the data.
+    auto *data=frame.execute?nullptr:DocEntryAlloc(doc,len+2,frame);
+    if (!frame.execute && !data) {
       Free(tag);
       return;
     }
     MemCpy(tag,base.tag,max+1);
-    Free(base.tag);
-    Free(entry.data);
+    DocEntryFree(base.tag,frame);
     base.tag=tag;
-    entry.data=data;
     entry.len=len;
+    DocEntryFree(entry.data,frame);
+    entry.data=frame.execute?DocEntryAlloc(doc,len+2,frame):data;
     capacity=new_capacity;
   }
   if (max+1>=capacity)
@@ -459,7 +460,7 @@ static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch)
   doc.cur_col++;
 }
 
-static void EdTextIns(CDoc &doc,int64_t ch)
+static void EdTextIns(CDoc &doc,int64_t ch,CExeFrame frame)
 {
   auto *entry=doc.cur_entry;
   const bool overstrike=doc.flags&DOCF_OVERSTRIKE;
@@ -471,7 +472,7 @@ static void EdTextIns(CDoc &doc,int64_t ch)
     }
   }
   if (entry->Type()==DOCT_DATA) {
-    EdDataIns(doc,*reinterpret_cast<CDocEntry *>(entry),ch);
+    EdDataIns(doc,*reinterpret_cast<CDocEntry *>(entry),ch,frame);
     return;
   }
   if (entry->tag && IsEditableText(*entry)) {
@@ -489,13 +490,13 @@ static void EdTextIns(CDoc &doc,int64_t ch)
       if (size_t(col)>len || entry->max_col==UINT32_MAX)
         return;
       const auto size=(len>entry->max_col ? len : entry->max_col)+2;
-      auto *tag=reinterpret_cast<char *>(MAlloc(size,MemTaskHeap(doc.mem_task)));
+      auto *tag=reinterpret_cast<char *>(DocEntryAlloc(doc,size,frame));
       if (!tag)
         return;
       MemCpy(tag,entry->tag,col);
       tag[col]=ch;
       MemCpy(tag+col+1,entry->tag+col,len-col+1);
-      Free(entry->tag);
+      DocEntryFree(entry->tag,frame);
       entry->tag=tag;
       entry->max_col++;
       doc.cur_col++;
@@ -503,7 +504,7 @@ static void EdTextIns(CDoc &doc,int64_t ch)
     }
   }
   // DocChar.HC passes &ch for a new tag. The displayable map spans 512 bits.
-  if (auto *inserted=DocEntryNewTag(doc,*entry,reinterpret_cast<const char *>(&ch))) {
+  if (auto *inserted=DocEntryTagCall(doc,*entry,reinterpret_cast<const char *>(&ch),frame)) {
     inserted->type=DOCT_TEXT | doc.settings_head.dft_text_attr<<8;
     inserted->de_flags=DocEntryFlags(DOCT_TEXT);
     if (!overstrike)
@@ -587,13 +588,15 @@ ic_cont:
       if (ch=='\n')
         type=(sc&(SCF_CTRL|SCF_SHIFT))==SCF_CTRL
             ? DOCT_PAGE_BREAK : DOCT_NEW_LINE;
-      auto *inserted=DocEntryNewBase(doc,type|(doc.settings_head.dft_text_attr<<8));
+      const auto attr=type|(doc.settings_head.dft_text_attr<<8);
+      auto *inserted=frame.execute?reinterpret_cast<CDocEntryBase *>(
+          frame.Invoke(&doc,DocEntryNewBaseHC,attr,0,0,0,0)):DocEntryNewBase(doc,attr);
       if (inserted && !DocInsEntry(doc,*inserted))
-        Free(inserted);
+        DocEntryFree(inserted,frame);
     }
   } else if (uint64_t(ch)<sizeof(char_bmp_displayable)*8 &&
              (char_bmp_displayable[ch/32]&(1U<<(ch%32))))
-    EdTextIns(doc,ch);
+    EdTextIns(doc,ch,frame);
   EdCharInsDone(doc);
 }
 
