@@ -206,7 +206,7 @@ VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout FormatProgress BootRead
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DirTreeFrames DirCommandFrames FileMgrChain DiskCallers
 VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
-VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
+VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
 VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/DocLinkSources/HomeWrappers.HC
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_PAINTINGS := $(addprefix Home/Supplemental/Sup1Blog/,Paintings1.HC Paintings2.HC)
@@ -245,7 +245,7 @@ $(BUILD)/vmware-doc.iso: $(BUILD)/vmware-optical.iso $(KCFG_FILES) Linux/Fixture
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) $(TEST_NATIVE_MAP_FILES) Linux/MakeVMware.mk
-	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors RunGodDict GodDictProbe SupplementalMemory PaintingsProbe RezipProbe > $(BUILD)/VMwareDoc.LST
+	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors RunGodDict GodDictProbe SupplementalMemory PaintingsProbe RezipProbe > $(BUILD)/VMwareDoc.LST
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
 		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
 		--file-at Embedded.ISO.C $(BUILD)/vmware-optical.iso \

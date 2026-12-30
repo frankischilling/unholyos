@@ -156,6 +156,7 @@ Free(vm_adam_line);
   start+="\n"+Source("GodDictSetup.HC");
   start+="\n"+Source("MapFileErrors.HC");
   start+="\n"+Source("DocLineOutput.HC");
+  start+="\n"+Source("DocInputSwitch.HC");
   start+="\n"+Source("DocFileErrors.HC");
   // The stock DVD has the dictionary data. Copy the supplemental source
   // to the scratch RAM disk, including its original bitmap spelling.
@@ -534,6 +535,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},
       {"Line output ","3F 4608 4608 589824 DONE"},
+      {"Input switch ","7F DONE"},
       {"Doc file errors ","1FF 7F F FFFF DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Paintings ","FF DONE"},

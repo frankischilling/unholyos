@@ -191,6 +191,32 @@ static int TourChapter(std::string_view mode)
   return 0;
 }
 
+// TourPut prints Okay before TourPutTask takes focus. Space only
+// confirms the prompt when its document has selected the button.
+inline void CCharacterGraphicsTest::TourOkay(uint64_t focus,std::string_view line,
+                                             unsigned attempts)
+{
+  const auto message="TourPut did not focus its Okay button for "+std::string(line);
+  wait([&](const Cells &cells) {
+    const auto view=visible(cells);
+    if (view.find(line)==view.npos || view.find("Okay")==view.npos)
+      return false;
+    const auto task=ReadPhysical<1>(vm,focus)[0];
+    if (!in_memory(task,sizeof(CTask)) ||
+        std::bit_cast<std::array<char,8>>(
+            ReadPhysical<1>(vm,task+offsetof(CTask,task_name))[0])!=
+            std::array<char,8>{'T','o','u','r','P','u','t','\0'})
+      return false;
+    const auto doc=ReadPhysical<1>(vm,task+offsetof(CTask,put_doc))[0];
+    if (!in_memory(doc,sizeof(CDoc)))
+      return false;
+    const auto entry=ReadPhysical<1>(vm,doc+offsetof(CDoc,cur_entry))[0];
+    return entry!=doc && in_memory(entry,sizeof(CDocEntryBase)) &&
+           ReadPhysical<1>(vm,entry+offsetof(CDocEntryBase,type),'b')[0]==DOCT_BTTN;
+  },message.c_str(),attempts);
+  key("spc");
+}
+
 inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
 {
   vm.ResetDeadline(210s);
@@ -203,9 +229,9 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
 
   std::array<uint64_t,3> progress{};
   std::vector<uint64_t> initial;
-  if (chapter==9) {
-    cmd(R"("TPED %X %X %X\n",Fs->task_title,&Fs->title_src,&Fs->put_doc;)");
-    progress=addresses("TPED ",{48,1,8});
+  if (chapter==7 || chapter==8 || chapter==9 || chapter==11) {
+    cmd(R"("TPED %X %X %X\n",Fs,&sys_focus_task,&Fs->put_doc;)");
+    progress=addresses("TPED ",{sizeof(CTask),8,8});
   }
   if (chapter==12) {
     cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
@@ -242,11 +268,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     std::cout<<"TourC.IN launched OSTestSuite and the BlackDiamond drawing task\n";
     return;
   }
-  auto okay=[&](std::string_view line) {
-    wait_text(line);
-    wait_text("Okay");
-    key("spc");
-  };
+  const auto focus=progress[1];
 
   // TourPut runs in a separate task. Its next instruction can appear
   // while the terminal is still listing results for the previous one.
@@ -278,21 +300,21 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
   };
 
   if (chapter==7) {
-    okay("wrapper around Find");
+    TourOkay(focus,"wrapper around Find");
     auto search=[&](const char *name) {
       wait_text("Press <ENTER>");
       wait_text("F(\"RED\"");
       key("ret");
       wait_text("number of matches",500);
       result(name);
-      key("spc");
+      TourOkay(focus,"number of matches");
     };
     search("tour-substring");
-    okay("whole labels");
+    TourOkay(focus,"whole labels");
     search("tour-label");
-    okay("+l-i");
+    TourOkay(focus,"+l-i");
     search("tour-exact");
-    okay("wrapper function");
+    TourOkay(focus,"wrapper function");
     wait_text("Ed(\"~/HomeWrappers");
     key("ret");
     wait_text("to abort");
@@ -305,7 +327,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     wait_text("whole label just");
     wait_text("s ans=0x00000000=0");
     snapshot("tour-inherited");
-    key("spc");
+    TourOkay(focus,"whole label just");
   } else if (chapter==8) {
     wait_text("Let's list files");
     wait_text("FF(\"/Kernel/*\");");
@@ -337,7 +359,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
       Check((both.find(file)!=both.npos)==(!reference || file=="StrPrint.HC.Z"sv) &&
             files.find(file)==files.npos,"The Print exclusion changed the wrong files");
     Check(count-last==(reference?1U:3U),"Unexpected file mask count difference");
-    key("spc");
+    TourOkay(focus,"no way to include");
   } else if (chapter==9) {
     // The book and TourPut are drawn by different tasks. Wait for both
     // to finish opening before checking DocEd's title and sending Ctrl-F.
@@ -346,10 +368,12 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
       return view.find("to find.")!=view.npos &&
              view.find("The Project Gutenberg Etext of The King James Bible")!=view.npos;
     },"Tour9 did not display its Find prompt over the Bible",900);
-    const auto title=std::bit_cast<std::array<char,48>>(ReadPhysical<6>(vm,progress[0]));
+    const auto term=progress[0],doc=ReadPhysical<1>(vm,progress[2])[0];
+    const auto title=std::bit_cast<std::array<char,48>>(
+        ReadPhysical<6>(vm,term+offsetof(CTask,task_title)));
     Check(std::string_view(title.data(),title.size()).find("Bible.TXT")!=std::string_view::npos &&
-          ReadPhysical<1>(vm,progress[1],'b')[0]==TTS_ED_FILENAME &&
-          in_memory(ReadPhysical<1>(vm,progress[2])[0],sizeof(CDoc)),
+          ReadPhysical<1>(vm,term+offsetof(CTask,title_src),'b')[0]==TTS_ED_FILENAME &&
+          in_memory(doc,sizeof(CDoc)),
           "DocEd did not open Bible.TXT in the tour terminal");
     key("ctrl-f");
     wait_text("Cursor down 8 times",500);
@@ -376,8 +400,27 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
       return true;
     },"The filtered Bible rows differ from TempleOS",900);
     snapshot("tour-filter");
+    // Escape in TourPutTask kills the tour's parent. InUntilChar must
+    // receive the key through the terminal's input filter.
+    const auto find=ReadPhysical<1>(vm,doc+offsetof(CDoc,find_replace))[0];
+    Check(in_memory(find,sizeof(CEdFindText)),"Missing Bible search settings");
+    const auto lines=find+offsetof(CEdFindText,filter_lines);
+    wait([&](const Cells &) {
+      const auto filter=ReadPhysical<1>(vm,term+offsetof(CTask,next_input_filter_task))[0];
+      const auto active=ReadPhysical<1>(vm,focus)[0];
+      constexpr auto waiting=TASKF_INPUT_FILTER_TASK|TASKF_AWAITING_MSG;
+      return in_memory(filter,sizeof(CTask)) && (active==filter || active==term) &&
+             ReadPhysical<1>(vm,filter+offsetof(CTask,parent_task))[0]==term &&
+             (ReadPhysical<1>(vm,filter+offsetof(CTask,task_flags))[0]&waiting)==waiting &&
+             ReadPhysical<1>(vm,term+offsetof(CTask,display_doc))[0]==doc &&
+             ReadPhysical<1>(vm,progress[2])[0]==doc &&
+             ReadPhysical<1>(vm,lines)[0]==2;
+    },"The filtered Bible did not regain keyboard focus",900);
     key("esc");
-    okay("combine filters");
+    wait([&](const Cells &) {
+      return ReadPhysical<1>(vm,progress[2])[0]==doc && !ReadPhysical<1>(vm,lines)[0];
+    },"Escape did not clear the Bible filter",900);
+    TourOkay(focus,"combine filters",900);
   } else if (chapter==10) {
     wait_text("HI:Debugging");
     key("ret");
@@ -438,7 +481,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     wait_text("Directory of T:/Misc/Tour");
     wait_text("TourB.IN");
     snapshot("tour-listing");
-    okay("can also be used");
+    TourOkay(focus,"can also be used");
   }
   wait_text(menu);
   key("shift-esc");
@@ -469,27 +512,7 @@ inline void CCharacterGraphicsTest::RunTourSource()
   wait_text("AutoComplete words 3FF DONE");
   cmd(R"("  TCA %X %X %X\n",Fs,&sys_focus_task,&ac;)");
   const auto [term,focus,ac_base]=addresses("TCA ");
-  // TourPut prints Okay before TourPutTask takes focus. Space only
-  // confirms the prompt when its document has selected the button.
-  const auto okay=[&] {
-    wait([&](const Cells &cells) {
-      if (visible(cells).find("Okay")==std::string::npos)
-        return false;
-      const auto task=ReadPhysical<1>(vm,focus)[0];
-      if (!in_memory(task,sizeof(CTask)) ||
-          std::bit_cast<std::array<char,8>>(
-              ReadPhysical<1>(vm,task+offsetof(CTask,task_name))[0])!=
-              std::array<char,8>{'T','o','u','r','P','u','t','\0'})
-        return false;
-      const auto doc=ReadPhysical<1>(vm,task+offsetof(CTask,put_doc))[0];
-      if (!in_memory(doc,sizeof(CDoc)))
-        return false;
-      const auto entry=ReadPhysical<1>(vm,doc+offsetof(CDoc,cur_entry))[0];
-      return entry!=doc && in_memory(entry,sizeof(CDocEntryBase)) &&
-             ReadPhysical<1>(vm,entry+offsetof(CDocEntryBase,type),'b')[0]==DOCT_BTTN;
-    },"TourPut did not focus its Okay button");
-    key("spc");
-  };
+  const auto okay=[&] { TourOkay(focus); };
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
   constexpr std::string_view chapter="Part  6: AutoComplete";
   wait_text(chapter);

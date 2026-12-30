@@ -519,7 +519,7 @@ int main(int argc, char **argv)
     try {
       fs::create_directories(dir);
       if (!reference && doc_find) {
-        for (const char *name:{"DocFindProbe.HC","DocFilterProbe.HC"})
+        for (const char *name:{"DocFindProbe.HC","DocFilterProbe.HC","DocInputSwitch.HC"})
           VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);
       } else if (!reference && find_wizard) {
         VerifyHostModuleMedia(argv[3], "Adam/AExts.HC", "AExts.HC", "Adam");

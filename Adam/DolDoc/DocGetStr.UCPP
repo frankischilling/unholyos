@@ -4,17 +4,16 @@ extern "C" [[noreturn]] void DocGetExit();
 
 extern "C" char *DocGetStr2Cpp(int64_t flags)
 {
-  auto *doc = DocPut();
-  if (IsRawCpp() || !doc)
+  if (IsRawCpp() || !DocPut())
     return SysGetStr2Cpp(flags);
-  DocPutS(*doc, "$PT$", 4);
+  PutS("$PT$");
   int64_t ch, sc;
   do {
     ch = DocGetKeyCpp(&sc);
     if (ch == CH_ESC) {
       if (auto *d = DocPut()) {
         DocLock(*d);
-        if (d->cur_entry != &d->head) {
+        if (d->doc_signature == DOC_SIGNATURE_VAL && d->cur_entry != &d->head) {
           if (auto *entry = DocEntryCopy(*d, *d->cur_entry)) {
             DocBottomCpp(d);
             DocEntryRunCpp(d, entry, true, nullptr);
@@ -29,12 +28,16 @@ extern "C" char *DocGetStr2Cpp(int64_t flags)
     if (ch == CH_SHIFT_ESC) {
       if (flags & GSF_SHIFT_ESC_EXIT)
         DocGetExit();
-      DocPutS(*doc, "$PT$$FG$$BG$", 12);
-      return StrNew("", CurrentTask()->data_heap);
+      auto *res = StrNew("", CurrentTask()->data_heap);
+      PutS("$PT$$FG$$BG$");
+      return res;
     }
   } while (ch != '\n' || (flags & GSF_WITH_NEW_LINE) ||
            (sc & (SCF_CTRL | SCF_SHIFT)) == (SCF_CTRL | SCF_SHIFT));
 
+  auto *doc = DocPut();
+  if (!doc)
+    return StrNew("", CurrentTask()->data_heap);
   const auto unlock = DocLock(*doc);
   auto *entry = doc->cur_entry->last;
   while (entry != &doc->head && entry->Type() != DOCT_PMT &&
@@ -58,8 +61,8 @@ extern "C" char *DocGetStr2Cpp(int64_t flags)
     Free(res);
     res = joined;
   }
-  DocPutS(*doc, "$PT$$FG$$BG$", 12);
   if (unlock)
     DocUnlock(*doc);
+  PutS("$PT$$FG$$BG$");
   return res;
 }

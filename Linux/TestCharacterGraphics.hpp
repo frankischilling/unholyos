@@ -1252,6 +1252,7 @@ struct CCharacterGraphicsTest
   void PrepareTourPrograms();
   void RunTourPrograms(bool macros);
   void RunTourSource();
+  void TourOkay(uint64_t focus,std::string_view line={},unsigned attempts=180);
   void RunTourChapter(int chapter);
   void RunTourLinks();
   void StartDocWidgetTest();
