@@ -307,6 +307,12 @@ extern "C" void VGAFlush();
 extern "C" void DbgCpp(const char *msg, int64_t msg_num);
 extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
 
+// Each pair supplies one call in HC_DEFINE_LISTS.
+struct CDefineListInit {
+  const char *name,*list;
+};
+static_assert(sizeof(CDefineListInit)==16 && offsetof(CDefineListInit,list)==8);
+
 extern "C" const char *DefineCpp(const char *name);
 extern "C" CHashDefineStr *DefineLoadCpp(const char *name, const char *text,
                                          const uintptr_t *frame);
@@ -553,12 +559,13 @@ inline uintptr_t HashFunAddr(const CHash *entry)
 
 extern "C" void SysSymImportsResolveCpp(const char *name, int64_t);
 
-extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table);
+extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table,
+                                 CExeFrame frame);
 
 extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
                                        CHashTable *table);
 extern "C" int64_t HashDefineLstAddHolyC(const char *dname,int64_t type,
-                                         CHashTable *table);
+                                         CHashTable *table,CExeFrame frame={});
 
 extern "C" void HelpCpp();
 

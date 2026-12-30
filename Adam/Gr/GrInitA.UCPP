@@ -3,32 +3,33 @@
 
 // DefineLstLoad copies the bytes for Define but keeps the original
 // writable strings for DefineSub, even across repeated calls.
-[[gnu::noinline]] bool GrInit1Cpp()
-{
-  static char types[]=
-    "End\0Color\0Dither Color\0"
-    "Thick\0Planar Symmetry\0Transform On\0Transform Off\0Shift\0"
-    "Point\0PolyPoint\0Line\0PolyLine\0Rect\0Rotated Rect\0"
-    "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2 Closed\0"
-    "BSpline3\0BSpline3 Closed\0"
-    "Flood Fill\0Flood Fill Not Color\0BitMap\0Mesh\0Shiftable Mesh\0"
-    "Arrow\0Text\0Text Box\0Text Diamond\0";
-  static char codes[]=
-    "End\0Color\0Color\0"
-    "Thick\0PlanarSymmetry\0Transform\0Transform\0Shift\0"
-    "Pt\0PolyPt\0Line\0PolyLine\0Rect\0Rect\0"
-    "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2\0BSpline3\0BSpline3\0"
-    "FloodFill\0FloodFill\0BitMap\0Mesh\0Mesh\0"
-    "Arrow\0Text\0TextBox\0TextDiamond\0";
-  if (!DefineLstLoadCpp("ST_SPRITE_ELEM_TYPES",types,nullptr))
-    return false;
-  return DefineLstLoadCpp("ST_SPRITE_ELEM_CODES",codes,nullptr)!=nullptr;
-}
+static char sprite_types[]=
+  "End\0Color\0Dither Color\0"
+  "Thick\0Planar Symmetry\0Transform On\0Transform Off\0Shift\0"
+  "Point\0PolyPoint\0Line\0PolyLine\0Rect\0Rotated Rect\0"
+  "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2 Closed\0"
+  "BSpline3\0BSpline3 Closed\0"
+  "Flood Fill\0Flood Fill Not Color\0BitMap\0Mesh\0Shiftable Mesh\0"
+  "Arrow\0Text\0Text Box\0Text Diamond\0";
+static char sprite_codes[]=
+  "End\0Color\0Color\0"
+  "Thick\0PlanarSymmetry\0Transform\0Transform\0Shift\0"
+  "Pt\0PolyPt\0Line\0PolyLine\0Rect\0Rect\0"
+  "Circle\0Ellipse\0Polygon\0BSpline2\0BSpline2\0BSpline3\0BSpline3\0"
+  "FloodFill\0FloodFill\0BitMap\0Mesh\0Mesh\0"
+  "Arrow\0Text\0TextBox\0TextDiamond\0";
+extern "C" const CDefineListInit gr_init1_lists[]{
+  CDefineListInit{"ST_SPRITE_ELEM_TYPES",sprite_types},
+  CDefineListInit{"ST_SPRITE_ELEM_CODES",sprite_codes}
+};
+static_assert(sizeof(gr_init1_lists)==2*sizeof(CDefineListInit));
 
-extern "C" void GrInit1HolyC()
+extern "C" void GrInit1GuestHC();
+
+bool GrInit1Cpp()
 {
-  if (!GrInit1Cpp())
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  uint64_t ignored;
+  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(GrInit1GuestHC),&ignored);
 }
 
 bool GrInitListsReady(CHashTable *table)

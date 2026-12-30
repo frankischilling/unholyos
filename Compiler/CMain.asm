@@ -18,7 +18,7 @@ EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
-EXTERN CInitBootCpp,CInitCpp
+EXTERN CInitBootCpp,CInitCpp,CmpLoadDefinesHC
 
 HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3
 
@@ -143,6 +143,10 @@ HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2
 HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
 HOLYC_CPP CInitBootHC,CInitBootCpp,0
 ; CompilerB.HH passes Bool first. CMain.HC leaves that word on the stack.
-HOLYC_CPP CInitHC,CInitCpp,0
+CInitHC:
+	HC_FRAME_ENTER
+	CALL	CmpLoadDefinesHC
+	HC_FRAME_LEAVE
+HOLYC_CPP CInitHC.tables,CInitCpp,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

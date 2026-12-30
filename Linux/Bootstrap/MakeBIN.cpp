@@ -859,10 +859,38 @@ NativeBodies(const CElfFile &elf,std::span<const std::vector<CSourceMapExport>> 
   return result;
 }
 
+// The four top-level DefineLstLoad statements have no named HolyC
+// initializer. The host can put the following instruction on a closing
+// brace or the next condition. Keep the line of the call for its saved PC.
+static void MapListReturns(const CElfFile &elf,const CElfSection &section,
+                           uint64_t loader,std::span<const CImportPatch> imports,
+                           std::map<uint64_t,CSourceMapLine> &lines)
+{
+  const auto &sh=section.header;
+  if (sh.sh_type!=SHT_PROGBITS || (!loader && imports.empty()))
+    return;
+  for (uint64_t pc=5;pc<sh.sh_size;pc++) {
+    const auto op=sh.sh_offset+pc-5;
+    if (elf.bytes[op]!=0xE8)
+      continue;
+    // The kernel is linked. Compiler.BIN still has a relative import.
+    if (loader) {
+      if (sh.sh_addr+pc+int32_t(ReadLE(elf.bytes,op+1,4))!=loader)
+        continue;
+    } else if (std::none_of(imports.begin(),imports.end(),[&](const auto &p) {
+                 return p.type==IET_REL_I32 && p.offset==section.offset+pc-4;
+               }))
+      continue;
+    auto call=lines.find(pc-5),next=lines.find(pc);
+    if (call!=lines.end() && next!=lines.end() && call->second.file.ends_with(".UCPP"))
+      next->second=call->second;
+  }
+}
+
 static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
                      const char *addr2line,CSourceMap &map,
                      std::span<const std::vector<CSourceMapExport>> exports,
-                     uint64_t base=0)
+                     uint64_t base=0,std::span<const CImportPatch> list_imports={})
 {
   const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
@@ -874,10 +902,25 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
     if (symbol.name.ends_with(suffix))
       imports.insert(std::string_view(symbol.name).substr(0,symbol.name.size()-suffix.size()));
   CAssemblySites sites;
+  uint64_t list_loader=0;
+  std::map<size_t,std::map<uint64_t,CSourceMapLine>> list_sites;
   std::map<std::tuple<size_t,uint64_t,std::string_view>,const CSourceMapLine *> labels;
   for (const auto &symbol:elf.symbols) {
     const auto section=symbol.header.st_shndx;
     const auto site=wrappers.find(symbol.name);
+    if (symbol.name=="DefineLstLoadCpp" && section!=SHN_UNDEF)
+      list_loader=symbol.header.st_value;
+    if (symbol.name.starts_with(list_site_prefix)) {
+      if (section>=elf.sections.size() || site==wrappers.end())
+        throw std::runtime_error("Missing list initializer for "+symbol.name);
+      const auto &sh=elf.sections[section].header;
+      const auto pc=symbol.header.st_value-sh.sh_addr;
+      if (sh.sh_type!=SHT_PROGBITS || !(sh.sh_flags&SHF_EXECINSTR) ||
+          pc<5 || pc>=sh.sh_size || elf.bytes[sh.sh_offset+pc-5]!=0xE8 ||
+          !list_sites[section].emplace(pc,site->second.location).second)
+        throw std::runtime_error("Invalid list return address for "+symbol.name);
+      continue;
+    }
     if (section>=elf.sections.size() || site==wrappers.end() ||
         (site->second.imported && !imports.contains(symbol.name)) ||
         site->second.location.file.empty() || ELF64_ST_BIND(symbol.header.st_info)==STB_LOCAL)
@@ -892,6 +935,12 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
     if (exports[i].empty() && bodies[i].empty())
       continue;
     auto lines=SourceMapLines(input,elf.sections[i].name,addr2line,exports[i],bodies[i]);
+    MapListReturns(elf,elf.sections[i],list_loader,list_imports,lines);
+    // Keep the public entry at its assembly label. A direct CALL and
+    // the return address saved by DefineLstLoad name the list itself.
+    for (const auto &[pc,location]:list_sites[i])
+      for (auto addr=pc-5;addr<=pc;addr++)
+        lines.insert_or_assign(addr,location);
     auto wrapper=[&](const CSourceMapExport &entry) -> const CSourceMapLine * {
       const auto site=sites.find({i,entry.start});
       if (site==sites.end()) return nullptr;
@@ -1053,7 +1102,11 @@ static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
   CSourceMap links(symbols);
   auto elf = ReadElf(input);
   auto bindings = ReadBindings(manifest);
-  MakeLayout(elf, bindings);
+  const auto image=MakeLayout(elf, bindings);
+  std::span<const CImportPatch> list_imports;
+  for (size_t i=0;i<bindings.imports.size();i++)
+    if (bindings.imports[i].symbol_name=="DefineLstLoadCpp")
+      list_imports=image.imports[i];
   std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
   for (const auto &binding : bindings.exports) {
     const auto &s = elf.symbols[binding.symbol].header;
@@ -1067,7 +1120,7 @@ static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
          SourceMapLimit(elf, s.st_shndx, s.st_value),
          SymbolOffset(elf, binding.symbol, BindingName(binding))});
   }
-  return MakeMap(elf,input,addr2line,links,map);
+  return MakeMap(elf,input,addr2line,links,map,0,list_imports);
 }
 
 static uint64_t KernelCompileTime()

@@ -1102,21 +1102,18 @@ stopping points and a complete reload. It also limits the data heap
 during the header, bucket and opcode buffer allocations. These checks
 use a scratch directory on the RAM disk.
 
-`Compiler/CInit.UCPP` retains `Compiler/CInit.HC::CmpLoadDefines` in its
-reference subsystem and preserves all 14 list names, entries, and call
-order. `CInitCpp` invokes it before `AsmHashLoad`, following the first
-step of pinned `Compiler/CMain.HC::CInit`. The function's boolean failure
-return is a native adaptation for the existing initialization status.
+Terry A. Davis's `Compiler/CInit.HC::CmpLoadDefines` registers 14 lists.
+`Compiler/CInit.UCPP` keeps the names and strings in that order.
+`CInitBootCpp` calls the checked initializer before `AsmHashLoad`.
+The public `CInit` in `Compiler/CMain.asm` calls `CmpLoadDefines`
+directly so a HolyC exception reaches its caller.
 
-An explicit private native binding calls the three-argument
-`Kernel/KDefine.UCPP::DefineLstLoadCpp`. Its records, names, copied data,
-indices, and source links belong to Adam's data heap, while the indexed
-strings remain in the resident compiler module. Each list records its
-own return address in `CmpLoadDefines`, including when HolyC invokes the
-initializer. Registration failure leaves completed lists in place.
-A later opcode failure retains
-all 14. [Host modules](HostModules.md#compiler-definition-lists) records
-the list counts, ownership, initialization order, and remaining steps.
+Each call in `Compiler/CInit.asm` passes the name and literal to the
+kernel's `DefineLstLoad`. Adam owns the records, names, copied data,
+indices and source links. The indices point into the resident compiler
+module. An exception leaves earlier lists in place. A later opcode
+failure retains all 14. [Host modules](HostModules.md#compiler-definition-lists)
+records the counts and initialization order.
 `Compiler/RuntimeHeaders.UCPP` supplies the missing typed `DefineMatch`
 declaration from `Kernel/KernelC.HH`; its existing public adapter and
 runtime implementation retain their three-argument ABI.
@@ -7911,9 +7908,10 @@ In the installed source index, `Define`, `DefineSub`, `DefineCnt` and
 `DefineMatch` lead to the HolyC entries in `Kernel/KDefine.asm`. Names
 ending in `Cpp` lead to the C++ functions in `Kernel/KDefine.UCPP`.
 
-When an allocation fails, native initializers free the unpublished
-definition and return null. The HolyC entry points for `DefineLoad`,
-`DefineLstLoad` and `DefinePrint` raise `OutMem` at the failed allocation.
+Direct C++ callers can release an unpublished definition and return
+null. The startup list initializers call the same HolyC entries as
+guest programs. `DefineLoad`, `DefineLstLoad` and `DefinePrint` raise
+`OutMem` at the failed allocation.
 Earlier allocations stay on the caller's heap. In `Kernel/KDefine.HC`,
 Terry A. Davis copies a list's name and creates its source link before
 allocating the list data and then its index. The native loader now
@@ -7970,9 +7968,9 @@ list belong to Adam's data heap; the index pointers retain the original
 strings in the kernel image.
 
 `Kernel/KDefine.asm` exposes `SysDefinesLoad` as a zero-argument HolyC
-procedure. Native startup checks its Boolean result for allocation
-failure. `UndefinedDefine` takes one name, prints the diagnostic and
-throws `UndefDef`. `DefineEntryProbe.HC` loads two sets of lists into
+procedure. Native startup catches a failed call with `CallHolyC0Checked`.
+`UndefinedDefine` takes one name, prints the diagnostic and throws
+`UndefDef`. `DefineEntryProbe.HC` loads two sets of lists into
 a temporary task hash table, checks lookup order and source addresses,
 then restores the original table before exercising the exception.
 
@@ -8017,13 +8015,14 @@ their shared `AD:` address in `DefinePrint`. For Adam's original entry,
 in a user task keeps its own live source link. `DocIndexProbe.HC`
 checks this for both a direct definition and a formatted one.
 
-The ten system lists use 50 native allocations totaling 4,376 bytes.
-Each source link occupies a 32-byte heap block and names the return
-address of a separate call in `SysDefinesLoad`. Compiler failure
-checks distinguish these kernel-owned literals from the compiler's
-literals and Adam's later definitions. The common fixture, phase checks,
-and remaining evidence limits are recorded in
-[Boot.md](Boot.md#kernel-system-definitions).
+The kernel retains 50 allocations totaling 4,376 bytes for its ten
+lists. Each source link occupies a 32-byte heap block. The
+`DefineLinks.HC` heap callbacks see 70 events, including a temporary
+allocation and a release for each link. The same fixture checks 98
+events for the compiler and 28 for `GrInit1`, `GrInit3` and `GrInit4`.
+It compares the copies, pointers into the original lists and caller
+addresses with the definitions made at boot. See
+[Boot.md](Boot.md#kernel-system-definitions) for the failure checks.
 
 ## Color conversion
 
@@ -11744,9 +11743,10 @@ machine code. Guest calls use the original HolyC stack conventions. The
 native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.UCPP` for its optimized
 packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
 arrays and the signatures for the native DAC routines. `GrPaletteInit`
-loads the ten rainbow names from writable kernel data. Like `GrInit3Cpp`
-and `GrInit4Cpp`, it calls `DefineLstLoadCpp` with the original double
-terminator. The define keeps a copy of the text and indexes the literal.
+loads the ten rainbow names from writable kernel data through
+`DefineLstLoadCpp`. The sprite menu initializers in `SpriteEd.asm`
+and `SpriteBitMap.asm` call `DefineLstLoad` on the guest stack.
+All three keep the double terminator and index the original literal.
 For each of these three files Adam compares the installed source with
 the bytes in `Compiler.BIN`. A change leaves the top-level statements
 and all function bodies in that file under HolyC control.
@@ -11820,13 +11820,20 @@ to build its sprite hash table.
 `Adam/DolDoc/DocInit.UCPP` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
 `ST_LINK_TYPES` in Adam's symbol table in the order and byte encoding of
 `Adam/DolDoc/DocInit.HC`. Child tasks inherit the definitions.
-The native initializer builds the color hash from the calling task's
-`ST_COLORS` list, including aliases. The native path in
-`Kernel/KHashB.UCPP::HashLstAdd` returns -1 for an incomplete allocation
-so a short color list can succeed. The HolyC entry still raises `OutMem`.
-If setup fails, `DocHashDel` clears the DolDoc type bits before releasing
-each generic hash entry. The system hash destructor otherwise treats a
-command as an export and a color as a string definition.
+`DocInit` stores the result of `HashTableNew(512)` in `doldoc.hash`
+before it inserts the first command. The three calls to `HashDefineLstAdd`
+add the command names, flags and the calling task's `ST_COLORS` list.
+Aliases retain the previous index. Each entry reaches `CAlloc` and
+`StrNew` from `HashLstAdd` on the guest stack. The initializer clears
+both default flag arrays after adding the colors. If the command or flag
+count is wrong, `DocHashDel` clears the DolDoc type bits before cleanup.
+The system destructor would treat a command as an export and a color
+as a string definition.
+
+With the stock lists, `DefineLinks.HC` checks 391 allocation and free
+events during a second `DocInit`. It observes which table and text
+flags the callbacks see, follows all 121 hash entries and checks who
+reads each of the 58 identifiers and frees the compiler state.
 
 `DocInit` parses the 17 commands in `doc_defaults` with `Lex` and
 `PrsDocFlags` through their HolyC entry points. It turns off macro
@@ -13457,6 +13464,15 @@ the index uses the line containing the literal first argument, even
 when the name starts on the next line. A generated name still needs
 the caller address recorded by `Kernel/KDefine.HC`.
 
+`Kernel/KernelA.inc::HC_DEFINE_LISTS` emits one call per
+`CDefineListInit` row. A local label at the return address lets
+`Linux/Bootstrap/MakeBIN.cpp` map the call and its return address to
+that row in the corresponding `.UCPP` file. The four top-level
+calls in `GrPalette.UCPP`, `InsReg.UCPP` and `GodSong.UCPP` keep the
+line of the direct `DefineLstLoadCpp` call at the saved address.
+`DocIndexProbe.HC` opens all 37 lists through both `MN:` and the
+stored `AD:` link. Both must reach the same file and line.
+
 `Adam/InsReg.HC` writes the registration definitions into the registry
 and runs them from a document. If the temporary source is missing,
 `MN:INS_REG_MACHINE_NUM` and `MN:INS_REG_PERSONAL_INITIALS` open the
@@ -13787,6 +13803,13 @@ macros. Its optional `NSA1` prefix precedes the private functions.
 The lookup checks the live entry address against the start of the
 range. A zero line marks a gap. The compiled function keeps its
 original `CDbgInfo` allocation and line numbers.
+
+An adapter with a different export name can survive the purge.
+`Kernel/FunSeg.UCPP` retains that export while applying the tie rules
+from `Kernel/FunSeg.HC::HashFunSegFind`. A lookup inside the adapter
+can then read its instruction rows without searching the tables again.
+The addresses of `GrInit1`, `GrInit3` and `GrInit4` still open the HolyC
+definitions. The calls inside them open the individual sprite lists.
 
 `make test-native-bodies` checks these ranges against the individual
 export maps after relocation. The guest test follows every interior

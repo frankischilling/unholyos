@@ -919,11 +919,11 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TEXT_ROWS\tAdam/Gr/GrGlbls.HC,52",
                            "TEXT_COLS\tAdam/Gr/GrGlbls.HC,54",
                            "ST_RAINBOW_10\tAdam/Gr/GrPalette.UCPP,14",
-                           "ST_OFF_ON\tKernel/KDefine.UCPP,206",
-                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,217",
-                           "ST_ARG_TYPES\tCompiler/CInit.UCPP,807",
-                           "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,35",
-                           "BibleInit\tAdam/God/GodBible.UCPP,12",
+                           "ST_OFF_ON\tKernel/KDefine.UCPP,205",
+                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,211",
+                           "ST_ARG_TYPES\tCompiler/CInit.UCPP,778",
+                           "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,32",
+                           "BibleInit\tAdam/God/GodBible.UCPP,15",
                            "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
                            "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
                            "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",
@@ -975,7 +975,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   const auto sprite_list=[&](const std::string &name,const std::string &file) {
     const auto target=destination(name);
     Require(target.starts_with("Adam/Gr/"+file+".UCPP,"),"Wrong source for "+name);
-    check(target,"DefineLstLoadCpp(\""+name+"\",");
+    check(target,"CDefineListInit{\""+name+"\",");
   };
   sprite_list("ST_SPRITE_ED_MENU","SpriteEd");
   sprite_list("ST_SPRITE_BITMAP_MENU","SpriteBitMap");

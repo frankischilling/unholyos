@@ -31,6 +31,21 @@ Bool IndexShadow(U8 *name,Bool printed=FALSE)
   return ok && HashFind(name,Fs->hash_table,HTT_DEFINE_STR)==orig;
 }
 
+// Check the raw address as well as MN. The name index can resolve a
+// definition even if the return address lands in an assembly adapter.
+I64 index_lists;
+Bool IndexListAddress(CHashSrcSym *sym,U8 *file,I64 line)
+{
+  U8 *path=NULL;
+  I64 row=0;
+  Bool match=sym && sym->type&HTT_DEFINE_STR && sym->src_link &&
+      !StrNCmp(sym->src_link,"AD:0x",5) &&
+      EdLinkCvt(sym->src_link,&path,,&row,EDF_BAIL)==LK_FILE_LINE &&
+      path && !StrCmp(path,file) && row==line;
+  Free(path);
+  return match;
+}
+
 I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
 {
   U8 *link=MStrPrint("MN:%s",name),*path=MStrPrint("FL:::/%s",target);
@@ -67,6 +82,11 @@ I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
       }
     }
     Free(found);
+  }
+  if (res && !StrNCmp(name,"ST_",3) && StrMatch(".UCPP,",target) &&
+      StrCmp(name,"ST_BIBLE_LINES")) {
+    if (res==1 && IndexListAddress(sym,file,line)) index_lists++;
+    else res=0;
   }
   if (!res)
     "Bad name %s %s\nOpened %s,%d\n",name,target,file,line;
@@ -106,6 +126,7 @@ U0 DocIndexProbe()
   U8 *table=FileRead("::/Doc/Source/Symbols.TXT.Z",&size),*p=table,*tab,*end;
   Bool writable=DrvIsWritable(blkdev.boot_drv_let)!=NULL;
   CHashSrcSym *sym;
+  index_lists=0;
   while (p && *p && checked-matched-live<5) {
     tab=StrFirstOcc(p,"\t");
     end=StrFirstOcc(p,"\n");
@@ -128,7 +149,7 @@ U0 DocIndexProbe()
     total++;
     p=end;
   }
-  if (!table || p!=table+size || checked!=matched+live ||
+  if (!table || p!=table+size || checked!=matched+live || index_lists!=37 ||
       !HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR) ||
       !IndexShadow("DD_TEMPLEOS_LOC") ||
       !IndexShadow("DD_TEMPLEOS_LOC",TRUE) ||

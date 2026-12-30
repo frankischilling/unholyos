@@ -5438,7 +5438,7 @@ The missing and malformed opcode cases stop before Adam initialization;
 loading and binding failures stop before entry and retain no lists.
 Each `AD:0x` link identifies a distinct return address in the compiler
 module. The host decodes the call immediately before that address and
-checks its target against the loaded `DefineLstLoadCpp` export.
+checks its target against the loaded `DefineLstLoad` export.
 In both GCC and Clang boots the two opcode failures retain 14 definitions
 in 70 allocations using 5,472 heap bytes. The five earlier failures retain none.
 These comparisons do not inject allocation failures.

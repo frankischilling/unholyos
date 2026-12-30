@@ -234,7 +234,7 @@ EXTERN HashPublicCpp
 EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddHolyC,FramePtrSetCpp,FramePtrDelCpp
 EXTERN HashLstAddCpp,HashDefineLstAddHolyC
 EXTERN HashTablePurgeCpp
-EXTERN HashTableNewCpp,HashTypeNumCpp
+EXTERN HashTableNewGuestCpp,HashTypeNumCpp
 EXTERN HashEntrySizeCpp
 EXTERN LinkedLstDelGuestCpp,LinkedLstCopyGuestCpp,LinkedLstCntCpp,LinkedLstSizeCpp
 EXTERN QueDelCpp,QueCopyCpp,QueCntCpp,QueSizeCpp
@@ -507,14 +507,14 @@ HOLYC_CPP HashTablePurgeHC,HashTablePurgeCpp,1
 HOLYC_CPP HashSrcFileSetHC,HashSrcFileSetCpp,3
 HOLYC_CPP HashPublicHC,HashPublicCpp,3
 HOLYC_CPP HashGenericAddHC,HashGenericAddCpp,6
-HOLYC_CPP HashLstAddHC,HashLstAddCpp,3
-HOLYC_CPP HashDefineLstAddHC,HashDefineLstAddHolyC,3
+HOLYC_COMMAND HashLstAddHC,HashLstAddCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND HashDefineLstAddHC,HashDefineLstAddHolyC,3,0,HC_CALL_USER
 HOLYC_CPP FramePtrHC,FramePtrCpp,2
 HOLYC_CPP FramePtrAddHC,FramePtrAddHolyC,3
 HOLYC_CPP FramePtrSetHC,FramePtrSetCpp,3
 HOLYC_CPP FramePtrDelHC,FramePtrDelCpp,2
 HOLYC_CPP SysSymImportsResolveHC,SysSymImportsResolveCpp,2
-HOLYC_CPP HashTableNewHC,HashTableNewCpp,2
+HOLYC_COMMAND HashTableNewHC,HashTableNewGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP HashTypeNumHC,HashTypeNumCpp,1
 HOLYC_CPP HashEntrySizeHC,HashEntrySizeCpp,1
 HOLYC_COMMAND LinkedLstDelHC,LinkedLstDelGuestCpp,1,0,HC_CALL_USER

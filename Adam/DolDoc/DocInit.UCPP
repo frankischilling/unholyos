@@ -27,48 +27,56 @@ static void DocHashDel(CHashTable *hash)
   HashTableDelCpp(hash);
 }
 
+extern "C" const CDefineListInit doc_define_lists[]{
+  CDefineListInit{"ST_DOC_CMDS",doc_commands},
+  CDefineListInit{"ST_DOC_FLAGS",doc_flags},
+  CDefineListInit{"ST_LINK_TYPES","FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0"}
+};
+static_assert(sizeof(doc_define_lists)==3*sizeof(CDefineListInit));
+
+extern "C" void DocInitHC(),HashTableNewHC(),HashDefineLstAddHC();
+
 bool DocInit()
 {
-  constexpr const char *links =
-      "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0";
-  if (!DefineLstLoadCpp("ST_DOC_CMDS", doc_commands, nullptr) ||
-      !DefineLstLoadCpp("ST_DOC_FLAGS", doc_flags, nullptr) ||
-      !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr))
-    return false;
-  auto *hash=HashTableNew(512,CurrentTask()->data_heap);
-  if (!hash)
-    return false;
-  if (HashDefineLstAddCpp("ST_DOC_CMDS",DHT_DOC_CMD,hash)!=DOCT_TYPES_NUM ||
-      HashDefineLstAddCpp("ST_DOC_FLAGS",DHT_DOC_FLAG,hash)!=62 ||
-      HashDefineLstAddCpp("ST_COLORS",DHT_COLOR,hash)<0) {
-    DocHashDel(hash);
-    return false;
-  }
-  auto *cc=CmpCtrlNew(doc_defaults,CCF_DONT_FREE_BUF);
-  if (!cc) {
-    DocHashDel(hash);
-    return false;
-  }
+  uint64_t ready;
+  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(DocInitHC),&ready) && ready;
+}
+
+extern "C" bool DocInitTables(CExeFrame frame)
+{
+  auto *hash=reinterpret_cast<CHashTable *>(frame.Invoke(
+      reinterpret_cast<void *>(512),HashTableNewHC,0));
   doldoc.hash=hash;
+  auto add=[&](const char *name,int64_t type) {
+    return int64_t(frame.Invoke(name,HashDefineLstAddHC,type,hash));
+  };
+  if (add("ST_DOC_CMDS",DHT_DOC_CMD)!=DOCT_TYPES_NUM || add("ST_DOC_FLAGS",DHT_DOC_FLAG)!=62 ||
+      add("ST_COLORS",DHT_COLOR)<0) {
+    doldoc.hash=nullptr;
+    DocHashDel(hash);
+    return false;
+  }
   MemSet(doldoc.dft_de_flags,0,sizeof(doldoc.dft_de_flags));
   MemSet(doldoc.dft_type_flags,0,sizeof(doldoc.dft_type_flags));
+  auto *cc=reinterpret_cast<CCmpCtrl *>(frame.Invoke(doc_defaults,
+      reinterpret_cast<void (*)()>(doc_imports.CmpCtrlNew),CCF_DONT_FREE_BUF,0));
   cc->htc.hash_table_lst=nullptr;
-  const auto ctrl=reinterpret_cast<uintptr_t>(cc);
-  CallHolyC1(doc_imports.Lex,ctrl);
+  auto lex=[&] { frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.Lex)); };
+  lex();
   while (cc->token==TK_IDENT) {
     auto *cmd=reinterpret_cast<CHashGeneric *>(HashFind(cc->cur_str,hash,DHT_DOC_CMD));
     if (!cmd || cmd->user_data0>=DOCT_TYPES_NUM)
       break;
     auto i=cmd->user_data0;
-    CallHolyC1(doc_imports.Lex,ctrl);
-    CallHolyC3(doc_imports.PrsDocFlags,ctrl,
-               reinterpret_cast<uintptr_t>(&doldoc.dft_de_flags[i]),
-               reinterpret_cast<uintptr_t>(&doldoc.dft_type_flags[i]));
+    lex();
+    frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.PrsDocFlags),
+                 reinterpret_cast<uintptr_t>(&doldoc.dft_de_flags[i]),
+                 reinterpret_cast<uintptr_t>(&doldoc.dft_type_flags[i]));
     if (cc->token==';')
-      CallHolyC1(doc_imports.Lex,ctrl);
+      lex();
   }
   bool complete=cc->token==TK_EOF;
-  CmpCtrlDelCpp(cc);
+  frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.CmpCtrlDel));
   if (!complete) {
     doldoc.hash=nullptr;
     DocHashDel(hash);

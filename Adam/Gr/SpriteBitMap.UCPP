@@ -53,21 +53,23 @@ constexpr uint32_t bm_border_color =
     ROPF_DITHER | (uint32_t(WHITE) << 16) | BLACK;
 constexpr int64_t bm_draw = 2;
 
-[[gnu::noinline]] bool GrInit4Cpp()
-{
-  static char menu[]=
-    "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
-    "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"
-    "Flood Fill Not Color\0PolyLine\0PolyPoint\0Copy\0Delete\0Paste\0"
-    "Paste Transparent\0Find and Replace\0Trim to Extents\0Add Outline\0"
-    "Etch\0Undo\0Save GR\0";
-  return DefineLstLoadCpp("ST_SPRITE_BITMAP_MENU",menu,nullptr)!=nullptr;
-}
+static char sprite_bitmap_menu[]=
+  "Exit\0Main Menu\0Color\0Dither Color\0Width\0Point\0Line\0Arrow\0"
+  "Rect\0Circle\0Text\0Text Box\0Text Diamond\0Flood Fill\0"
+  "Flood Fill Not Color\0PolyLine\0PolyPoint\0Copy\0Delete\0Paste\0"
+  "Paste Transparent\0Find and Replace\0Trim to Extents\0Add Outline\0"
+  "Etch\0Undo\0Save GR\0";
+extern "C" const CDefineListInit gr_init4_lists[]{
+  CDefineListInit{"ST_SPRITE_BITMAP_MENU",sprite_bitmap_menu}
+};
+static_assert(sizeof(gr_init4_lists)==1*sizeof(CDefineListInit));
 
-extern "C" void GrInit4HolyC()
+extern "C" void GrInit4GuestHC();
+
+bool GrInit4Cpp()
 {
-  if (!GrInit4Cpp())
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  uint64_t ignored;
+  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(GrInit4GuestHC),&ignored);
 }
 
 extern "C" int64_t PopUpSpriteBitMapCpp(uint32_t color, int64_t width)

@@ -487,26 +487,23 @@ empty strings:
 | `ST_SEG_REGS` | 6 |
 | `ST_FSTK_REGS` | 8 |
 
-The compiler imports the actual three-argument System V
-`DefineLstLoadCpp(name,list,frame)` through
-`__unholyos_sysv.DefineLstLoadCpp`. The existing kernel implementation
-allocates the definition record, name, copied list, index array, and
-source link in the current Adam data heap. Each index points into the
-original list literal, matching `Kernel/KDefine.HC::DefineLstLoad`.
-Those literals therefore remain in the resident compiler module.
+The compiler imports `DefineLstLoad` with its two HolyC arguments.
+`HC_DEFINE_LISTS` in `Kernel/KernelA.inc` emits a separate call for
+each row of `cmp_define_lists`. The kernel allocates the record, name,
+copied list, index array and source link in Adam's data heap. Each
+index points into the original literal in the resident compiler module,
+as in `Kernel/KDefine.HC::DefineLstLoad`.
 
 `Compiler/RuntimeHeaders.UCPP` also supplies the existing public `DefineMatch`
 function's typed declaration from `Kernel/KernelC.HH`, including its
 default flags value of zero. Ordinary HolyC calls use the existing
 three-argument stack adapter.
 
-For each list, `DefineLstLoadCpp` records the native return address in
-`CmpLoadDefines`. The HolyC entry passes its caller's frame instead.
-The C++ function returns false on the first failed
-registration and leaves earlier entries in place. `CInitBootCpp` then
-retains status `-1` and skips opcode loading. When all lists register
-but opcode loading fails, all 14 lists remain registered with that
-same failure status. Successful initialization requires both stages.
+The source links record 14 distinct return addresses in `CmpLoadDefines`.
+Startup catches a failed call and leaves earlier entries in place.
+`CInitBootCpp` retains status `-1` and skips opcode loading in that
+case. If opcode loading fails, all 14 lists remain registered and the
+status stays at `-1`. A direct HolyC call propagates the exception.
 
 `make test-compiler-defines` runs the same HolyC program in native GCC
 and Clang builds that was compared with the pinned guest. Its matching

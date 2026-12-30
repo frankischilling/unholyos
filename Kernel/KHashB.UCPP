@@ -1,5 +1,7 @@
 #include "KernelB.UHPP"
 
+extern "C" void CAllocHC(),StrNewHC(),HashLstAddHC();
+
 static CHashTable *HashTableAlloc(size_t size,CHeapCtrl *hc,bool holyc)
 {
   if (size > SIZE_MAX / sizeof(CHash *))
@@ -28,6 +30,17 @@ extern "C" CHashTable *HashTableNewCpp(size_t size, void *mem_task)
   auto *table=HashTableAlloc(size,MemTaskHeap(mem_task),true);
   if (!table)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return table;
+}
+
+extern "C" CHashTable *HashTableNewGuestCpp(size_t size,void *mem_task,CExeFrame frame)
+{
+  auto alloc=[&](size_t bytes) {
+    return frame.Invoke(reinterpret_cast<void *>(bytes),CAllocHC,mem_task);
+  };
+  auto *table=reinterpret_cast<CHashTable *>(alloc(sizeof(CHashTable)));
+  table->body=reinterpret_cast<CHash **>(alloc(size<<3));
+  table->mask=size-1;
   return table;
 }
 
@@ -271,21 +284,25 @@ extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
 }
 
 
-static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool holyc)
+static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool holyc,
+                          CExeFrame frame={})
 {
   int64_t count=0;
   auto *heap=CurrentTask()->data_heap;
   while (lst && *lst) {
     bool alias=*lst=='@';
     lst+=alias;
-    auto *entry=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),heap));
+    auto *entry=frame.execute ? reinterpret_cast<CHashGeneric *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CHashGeneric)),CAllocHC,0)) :
+        reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),heap));
     if (!entry) {
       if (holyc)
         RaiseHolyC(0x6D654D74754FULL);
       return -1;
     }
     entry->user_data0=count-alias;
-    entry->hash.str=StrNew(lst,heap);
+    entry->hash.str=frame.execute ? reinterpret_cast<char *>(frame.Invoke(lst,StrNewHC,0)) :
+                                    StrNew(lst,heap);
     if (!entry->hash.str) {
       if (holyc)
         RaiseHolyC(0x6D654D74754FULL);
@@ -300,17 +317,21 @@ static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool ho
   return count;
 }
 
-extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
+extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table,
+                                 CExeFrame frame)
 {
-  return HashLstAdd(lst,type,table,true);
+  return HashLstAdd(lst,type,table,true,frame);
 }
 
 static int64_t HashDefineLstAdd(const char *dname,int64_t type,CHashTable *table,
-                                bool holyc)
+                                bool holyc,CExeFrame frame={})
 {
   auto *entry=reinterpret_cast<CHashDefineStr *>(
       HashFind(dname,CurrentTask()->hash_table,HTT_DEFINE_STR));
-  return entry ? HashLstAdd(entry->data,type,table,holyc) : 0;
+  if (!entry) return 0;
+  if (frame.execute)
+    return frame.Invoke(entry->data,HashLstAddHC,type,table);
+  return HashLstAdd(entry->data,type,table,holyc);
 }
 
 extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
@@ -320,9 +341,9 @@ extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
 }
 
 extern "C" int64_t HashDefineLstAddHolyC(const char *dname,int64_t type,
-                                         CHashTable *table)
+                                         CHashTable *table,CExeFrame frame)
 {
-  return HashDefineLstAdd(dname,type,table,true);
+  return HashDefineLstAdd(dname,type,table,true,frame);
 }
 
 extern "C" int64_t FramePtrCpp(const char *name,CTask *task)

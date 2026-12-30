@@ -796,20 +796,22 @@ extern "C" uint8_t *SpriteTransformCpp(const uint8_t *elems, int64_t *r)
   return result;
 }
 
-[[gnu::noinline]] bool GrInit3Cpp()
-{
-  static char menu[]=
-    "Select/Unselect All\0 \0Select\0"
-    "Select Rects\0Unselect\0Unselect Rects\0Shift Points\0Shift Rects\0"
-    "Shift Selected\0Transform Selected\0Set Origin\0"
-    "Insert Shift SubOrigin\0Edit as Text\0Insert Clip\0Main Menu\0";
-  return DefineLstLoadCpp("ST_SPRITE_ED_MENU",menu,nullptr)!=nullptr;
-}
+static char sprite_ed_menu[]=
+  "Select/Unselect All\0 \0Select\0"
+  "Select Rects\0Unselect\0Unselect Rects\0Shift Points\0Shift Rects\0"
+  "Shift Selected\0Transform Selected\0Set Origin\0"
+  "Insert Shift SubOrigin\0Edit as Text\0Insert Clip\0Main Menu\0";
+extern "C" const CDefineListInit gr_init3_lists[]{
+  CDefineListInit{"ST_SPRITE_ED_MENU",sprite_ed_menu}
+};
+static_assert(sizeof(gr_init3_lists)==1*sizeof(CDefineListInit));
 
-extern "C" void GrInit3HolyC()
+extern "C" void GrInit3GuestHC();
+
+bool GrInit3Cpp()
 {
-  if (!GrInit3Cpp())
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  uint64_t ignored;
+  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(GrInit3GuestHC),&ignored);
 }
 
 extern "C" int64_t PopUpSpriteEd(CSprite **_head, int64_t *_cur_elem_num)

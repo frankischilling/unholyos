@@ -3,8 +3,10 @@ BITS 64
 SECTION .text
 
 GLOBAL GrInit1GuestHC
-EXTERN GrInit1HolyC
-HOLYC_CPP GrInit1GuestHC,GrInit1HolyC,0
+EXTERN DefineLstLoadHC
+GrInit1GuestHC:
+	HC_DEFINE_LISTS gr_init1_lists,2
+	RET
 
 SECTION .rodata
 GLOBAL gr_lists_source,gr_lists_size

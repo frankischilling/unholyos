@@ -110,6 +110,7 @@ struct CDocImports
   uintptr_t DocGoToLine,DocFind,DocAnchorFind,EdFindNext,EdFindPaired,EdFindReplace,EdGoToLine;
   // GodExt.HC declares these calls before DolDoc loads.
   uintptr_t GodBiblePassage,GodBitsIns,GodDoodle,GodSong,GodWord;
+  uintptr_t CmpCtrlNew,CmpCtrlDel;
 };
 
 extern CDocImports doc_imports;
