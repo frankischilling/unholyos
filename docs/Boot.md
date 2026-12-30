@@ -322,13 +322,13 @@ each keep 190 seconds because their child boots overlap. The planner
 budgets 150 seconds for the fixed-point lecture so a runner using
 software emulation starts it early.
 
-Only the shard that runs `test-fixed-point-lecture` requests access
-to `/dev/kvm` for the runner user. That target tries KVM and falls back
-to TCG. The log reports the accelerator that QEMU confirmed. Both paths
-run the original billion-iteration integer and floating-point loops,
-check both sums and inspect the subinteger fields. To compare the two
-locally, run `make test-fixed-point-lecture FRAME_ACCEL=tcg` and repeat
-with `FRAME_ACCEL=kvm` on a KVM host.
+Shards that run the fixed-point lecture or the DolDoc link checks request
+access to `/dev/kvm` for the runner user. Only those targets try KVM with
+a TCG fallback. QEMU reports the active accelerator in the log. Both
+paths run the original billion-iteration integer and floating-point loops,
+check both sums and inspect the subinteger fields. To compare locally, run
+`make test-fixed-point-lecture test-doldoc-sources FRAME_ACCEL=tcg` and
+repeat with `FRAME_ACCEL=kvm` on a KVM host.
 
 The manual and file checks take alternate names from sorted lists of
 DVD links. Each guest checks its own links with the editor. The first
@@ -337,12 +337,18 @@ native code and address links. Run `make test-doldoc-manuals` or
 `make test-doldoc-files` for a whole list in one guest. Append `-1`
 or `-2` to run either half on its own.
 
-`TypeTerminalCommand` holds each key for 1 ms and waits 2 ms between
-taps. After eight or more scan codes and again at the end of a command,
-it checks that `IRQKbd` has put the expected bytes in `kbd.fifo2`.
-This keeps the controller from dropping keys when several VMs run at
-once. The Digits test uses this helper for setup and launch commands.
-It keeps the original delays for the game's controls.
+`TypeTerminalCommand` normally holds each key for 1 ms and waits 2 ms
+between taps. After eight or more scan codes and at the end of the
+command it checks that `IRQKbd` put the expected bytes in `kbd.fifo2`.
+The Digits test uses this helper for setup and launch commands. It keeps
+the original delays for the game's controls.
+
+The editor, source and guide checks send up to eight scan codes per QMP
+request. A shifted character includes both Shift events in the same
+request. Each batch waits for the keyboard interrupt. The probes check
+the command echo and read the document or prompt after an editor switch.
+The source checks fill each transfer to about 60 KiB and compare the
+running total of correct paths and line numbers after each batch.
 
 The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,

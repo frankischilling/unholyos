@@ -550,10 +550,29 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
   });
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
+// Emit a complete press and release, including Shift, in the same QMP request.
+static void AppendTerminalKey(std::string &events,std::string_view key)
 {
-  // IRQKbd writes each make and break code to fifo2. Wait on that
-  // producer instead of racing the controller or waiting for a redraw.
+  const bool shift=key.starts_with("shift-");
+  auto event=[&](std::string_view name,bool down) {
+    if (!events.empty())
+      events+=',';
+    events+=KeyboardEvent(name,down);
+  };
+  if (shift) {
+    key.remove_prefix(6);
+    event("shift",true);
+  }
+  event(key,true);
+  event(key,false);
+  if (shift)
+    event("shift",false);
+}
+
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
+{
+  // IRQKbd puts every make and break code in fifo2. Keep each editor
+  // request at eight scan codes or less, including the Shift events.
   const auto kbd=ReadBootExport(vm,"kbd");
   const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
   Check(fifo,"Missing keyboard FIFO");
@@ -561,7 +580,12 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
   const auto counter=fifo+offsetof(CFifoU8,in_ptr);
   uint64_t seen=initial;
   unsigned pending=0;
+  std::string events;
   auto drain=[&] {
+    if (batch) {
+      KeyboardEvents(vm,events);
+      events.clear();
+    }
     const auto until=Clock::now()+1600ms;
     for (auto delay=1ms;;delay=std::min(20ms,delay*2)) {
       const auto next=ReadPhysical<1>(vm,counter)[0];
@@ -576,9 +600,15 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
     }
   };
   GuestTextKeys(text,[&](const std::string &key) {
-    TapGuestKey(vm,key,1ms,2ms);
-    pending+=key.starts_with("shift-") ? 4 : 2;
-    if (pending>=8)
+    const auto count=key.starts_with("shift-") ? 4U : 2U;
+    if (batch) {
+      if (pending+count>8)
+        drain();
+      AppendTerminalKey(events,key);
+    } else
+      TapGuestKey(vm,key,1ms,2ms);
+    pending+=count;
+    if (!batch && pending>=8)
       drain();
   });
   if (pending)
@@ -682,7 +712,14 @@ struct CCharacterGraphicsTest
   void key(std::string name, std::chrono::milliseconds hold = 35ms,
            std::chrono::milliseconds interval = 65ms)
   {
-    TapGuestKey(vm, name, hold, interval);
+    // Each editor probe checks the terminal echo or the resulting document.
+    if (verify_editor_input && !reference && quick_commands &&
+        (name=="ret" || name=="shift-esc") && hold==35ms && interval==65ms) {
+      std::string events;
+      AppendTerminalKey(events,name);
+      KeyboardEvents(vm,events);
+    } else
+      TapGuestKey(vm,name,hold,interval);
   }
 
   void type(std::string_view text, bool command = false)
@@ -692,10 +729,9 @@ struct CCharacterGraphicsTest
 
   void type_command(std::string_view text)
   {
-    // Keep terminal input on one sendkey queue. Desktop tests mix
-    // commands with held keys and shortcuts and need the longer interval.
+    // Desktop tests mix commands with held keys and shortcuts on the sendkey queue.
     if (!reference && quick_commands && desktop == CDesktopTest::None)
-      TypeTerminalCommand(vm,text);
+      TypeTerminalCommand(vm,text,verify_editor_input);
     else
       type(text, true);
   }
