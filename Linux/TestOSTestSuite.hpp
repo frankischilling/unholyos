@@ -112,6 +112,11 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   const auto tasks=[&] {return OSTestTasks(test,progress[2]);};
   const auto initial_tasks=tasks();
   Check(initial_tasks.size()>1,"Missing OSTestSuite scheduler task chain");
+  uint64_t winmgr=0,strut=0;
+  if (mode=="--ostest-apps") {
+    test.cmd(R"("TSWIN %X %X %X\n",sys_winmgr_task,Fs,adam_task;)");
+    winmgr=test.addresses("TSWIN ",{sizeof(CTask),1,1})[0];
+  }
   test.vm.ResetDeadline(600s);
   if (split) {
     if (games && !mode.starts_with("--ostest-games-fresh")) {
@@ -148,7 +153,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   std::vector<bool> started(names.size());
   uint64_t last=UINT64_MAX;
   std::string last_desc;
-  auto changed=Clock::now();
+  auto changed=Clock::now(),inspect=changed;
   while (Clock::now()-changed<120s) {
     // TS increments ts_i before calling each app. DrawIt in TTFDraw.HC
     // resets the progress bars every frame, including the suite's label.
@@ -207,9 +212,19 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
           continue;
         if (split && ReadPhysical<1>(test.vm,progress[0])[0]!=counter)
           break;
+        if (winmgr && stage==17)
+          strut=task;
         started[index]=true;
         std::cout<<"OSTestSuite entered "<<names[index]<<std::endl;
         break;
+      }
+    }
+    if (strut && stage==17 && Clock::now()-changed>5s && Clock::now()>=inspect) {
+      inspect=Clock::now()+1s;
+      if (std::all_of(started.begin(),started.end(),[](bool b){return b;}) &&
+          OSTestStrutExit(test,strut,winmgr)) {
+        test.snapshot("ostest-strut-exit");
+        throw CStrutExit{};
       }
     }
     if (mp && test.visible(cells).find("TS calls 34 DONE")!=std::string::npos) {

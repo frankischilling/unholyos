@@ -20,8 +20,6 @@ $(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.UCPP Linux/MakeTestBoot.mk
 # ProfilerProbe needs an idle interrupt during its 60 ms sleep. Run these
 # after the other guests, in this order if they ever share a shard.
 ifeq ($(CI_SHARD),1)
-# Run the original two billion iterations even on runners without KVM.
-test-fixed-point-lecture: private export FRAME_ACCEL ?= kvm:tcg
 # PredatorPrey keeps four CPUs busy finishing the queued plots after exit.
 # Protect the 30-second mount, dictionary and keyboard boot windows.
 test-mount-whole test-mount-partition test-dictionary-install test-keyboard-shortcuts: | $(filter test-predator-prey-4,$(MAKECMDGOALS))

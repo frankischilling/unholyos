@@ -92,14 +92,10 @@ inline void CCharacterGraphicsTest::RunTourPrograms(bool macros)
       key("down");
     wait_text("Press <SPACE>.");
     key("spc");
-    wait_text("visible tag");
-    wait_text("Okay");
-    key("spc");
+    TourOkay(focus,"visible tag");
     for (bool popup:{false,true}) {
       if (popup) {
-        wait_text("fancier macro");
-        wait_text("Okay");
-        key("spc");
+        TourOkay(focus,"fancier macro");
         wait_text("check-box",850);
         key("down");
         key("down");
@@ -114,13 +110,22 @@ inline void CCharacterGraphicsTest::RunTourPrograms(bool macros)
       key("ctrl-shift-ret");
       wait_text("to test it");
       wait_text(popup?"Pop-up version":"Click Here");
+      // Tour4 queues Ctrl-Up before printing the instruction to press Space.
+      // The menu task still has to select the new macro.
+      wait([&](const Cells &) {
+        const auto doc=read(term+offsetof(CTask,put_doc));
+        if (!in_memory(doc,sizeof(CDoc)))
+          return false;
+        const auto entry=read(doc+offsetof(CDoc,cur_entry));
+        return entry!=doc && in_memory(entry,sizeof(CDocEntryBase)) &&
+               ReadPhysical<1>(vm,entry+offsetof(CDocEntryBase,type),'b')[0]==DOCT_MACRO &&
+               bool(read(entry+offsetof(CDocEntryBase,de_flags))&DOCEF_POPUP)==popup;
+      },"PersonalMenu did not select the expected macro");
       snapshot(popup?"popup-entry":"macro-entry");
       key("spc");
       play(popup,popup?"popup-game":"macro-game");
     }
-    wait_text("to save your");
-    wait_text("Okay");
-    key("spc");
+    TourOkay(focus,"to save your");
     wait_text(menu);
     key("shift-esc");
     wait_text("Directory of T:/Home");

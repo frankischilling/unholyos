@@ -72,8 +72,8 @@ jobs:
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
-          accel='(^| )test-(fixed-point-lecture|doldoc-(editor|files|guides|index|manuals|search|sources))(-[12]|-hd)?( |$)'
-          if [[ "$targets" =~ $accel && -c /dev/kvm && ! -w /dev/kvm ]]; then
+          accelerated=$(build/Linux/TestPlan --kvm "${tests[@]}" < "$RUNNER_TEMP/make-db")
+          if [[ -n "$accelerated" && -c /dev/kvm && ! -w /dev/kvm ]]; then
             sudo -n /usr/bin/setfacl -m "u:$(id -u):rw" /dev/kvm || echo "KVM unavailable. Using TCG."
           fi
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")

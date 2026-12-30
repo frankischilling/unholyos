@@ -104,6 +104,24 @@ come from the original compressed archives. The test compares those
 archives byte for byte and checks that they expand. It compares the
 four sources compressed at build time after expansion.
 
+An occasional stall on exit also occurs on the stock DVD. In
+`Apps/Strut/Strut.HC`, `CleanUp` clears `ode` before `SettingsPop`.
+`Adam/TaskSettings.HC` unlinks the saved settings and calls `Cd` before
+restoring `draw_it`. Releasing the drive lock can yield to WinMgr in
+that interval. On a stock VMware boot with one CPU and 1 GiB of RAM,
+WinMgr stopped at 0x2DE3D867, 0x3F bytes into `DrawIt`. The Shift-Esc
+release was still queued. On a rewrite boot under QEMU the addresses
+were 0x15234867 and 0x15234828. The first mass read uses a null `ode`.
+
+After five seconds without progress at stage 17 the driver checks for
+that instruction offset, the pending release, an empty settings stack
+and a null `ode`. It resolves `DrawIt`, `Strut` and `ode` in the task's
+own hash table. If all five applications started and these checks match,
+it saves the screen and reports the addresses. A CI shard boots once
+more in a separate directory and must pass the entire five-application
+test. A second occurrence, or any occurrence outside CI, fails the test.
+Other stalls keep their original timeout.
+
 ## RawHide through TreeCheckers
 
 `make test-ostest-games` runs stages 18 through 24 separately. The driver

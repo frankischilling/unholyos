@@ -492,8 +492,11 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 test: $(PREDATOR_PREY_TESTS)
 
 DOLDOC_HD_TESTS := test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
+# TestPlan reads this same list from the Make database for shard placement.
+CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
+                test-fixed-point-lecture test-ostest-apps test-tour-macros
 ifeq ($(CI_SHARD),1)
-$(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS): private export FRAME_ACCEL ?= kvm:tcg
+$(CI_KVM_TESTS): private export FRAME_ACCEL ?= kvm:tcg
 endif
 
 DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup $(DOLDOC_HD_TESTS)

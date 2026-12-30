@@ -492,7 +492,7 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
                           std::string_view mode, const char *cpus="1",
-                          const char *catalog=nullptr)
+                          const char *catalog=nullptr,bool first_boot=true)
 {
   try {
     const int chapter=TourChapter(mode);
@@ -886,15 +886,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     const bool supplemental_install=mode=="--supplemental-install";
     const bool supplemental_raw=mode.starts_with("--supplemental-raw");
-    const char *machine = "pc";
-    const auto *accel = catalog ? "kvm" : std::getenv("FRAME_ACCEL");
-    const std::string_view backend=accel?accel:"";
-    if (backend=="kvm:tcg")
-      machine="pc,accel=kvm:tcg";
-    else if (accel) {
-      Check(backend=="tcg" || backend=="kvm","FRAME_ACCEL must be tcg, kvm or kvm:tcg");
-      machine=backend=="kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
-    }
+    const auto *accel=catalog?"kvm":std::getenv("FRAME_ACCEL");
+    const char *machine=FrameMachine(accel);
     const bool suite_disk=mode=="--ostest-disk";
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, suite_disk?"1024":"512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
@@ -971,15 +964,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
              mode=="--game-template")
       vm.ResetDeadline(90s);
     vm.Connect();
-    if (accel) {
-      const auto reply = vm.Command(R"({"execute":"query-kvm"})");
-      const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
-      const auto *active=kvm?"kvm":"tcg";
-      Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
-            (backend=="kvm:tcg" || backend==active),
-            "QEMU did not confirm the requested frame accelerator");
-      std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
-    }
+    VerifyFrameAccelerator(vm,accel);
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     if (mode=="--invalid-startup-global")
@@ -1978,6 +1963,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
               << (hard_drive ? "hard drive" : "DVD")
               << " boot opened AutoComplete and reached the HolyC prompt (42)\n";
     return 0;
+  } catch (const CStrutExit &) {
+    std::cerr<<"Evidence: "<<dir<<'\n';
+    const auto *ci=std::getenv("CI_SHARD");
+    if (!first_boot || mode!="--ostest-apps" || !ci || std::string_view(ci)!="1")
+      return 1;
+    std::cerr<<"Repeating all five applications on a fresh DVD boot\n";
+    return TestDistroBoot(qemu,media,dir/"repeat",hard_drive,reference,mode,cpus,catalog,false);
   } catch (const std::exception &error) {
     std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
     return 1;

@@ -77,8 +77,10 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     auto reboot = dir / "reboot";
     fs::create_directory(reboot);
     fs::path serial = reboot / "serial.log";
-    CMonitor rebuilt(qemu, image, reboot, "pc", memory, false);
+    const auto *accel=std::getenv("FRAME_ACCEL");
+    CMonitor rebuilt(qemu,image,reboot,FrameMachine(accel),memory,false);
     rebuilt.Connect();
+    VerifyFrameAccelerator(rebuilt,accel);
     DriveStartupInput(rebuilt, serial);
     auto boot = rebuilt.Boot(serial);
     CheckProgramOutput(boot, "/DCProbe.HC", dc_output, '1');
@@ -232,8 +234,10 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   Check(mkdtemp(path), "Cannot create a temporary QEMU directory");
   fs::path dir = path, serial = dir / "serial.log", screen = dir / "screen.ppm";
   try {
-    CMonitor vm(qemu, iso, dir, machine, memory, secondary_slave);
+    const auto *accel=startup ? std::getenv("FRAME_ACCEL") : nullptr;
+    CMonitor vm(qemu,iso,dir,accel?FrameMachine(accel):machine,memory,secondary_slave);
     vm.Connect();
+    VerifyFrameAccelerator(vm,accel);
     // An empty master gets two seven-second reads before probing the slave.
     if (secondary_slave) vm.ResetDeadline(44s);
     if (std::string_view(machine)=="q35") {

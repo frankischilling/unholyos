@@ -451,6 +451,30 @@ private:
   int sock;
 };
 
+// Only tests that opt in select a PC accelerator. Keep a missing variable
+// distinct from an explicit request for software emulation.
+static const char *FrameMachine(const char *accel)
+{
+  if (!accel) return "pc";
+  const std::string_view choice=accel;
+  if (choice=="kvm:tcg") return "pc,accel=kvm:tcg";
+  Check(choice=="tcg" || choice=="kvm","FRAME_ACCEL must be tcg, kvm or kvm:tcg");
+  return choice=="kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
+}
+
+static void VerifyFrameAccelerator(CMonitor &vm,const char *accel)
+{
+  if (!accel) return;
+  const auto reply=vm.Command(R"({"execute":"query-kvm"})");
+  const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
+  const auto *active=kvm?"kvm":"tcg";
+  const std::string_view choice=accel;
+  Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
+        (choice=="kvm:tcg" || choice==active),
+        "QEMU did not confirm the requested frame accelerator");
+  std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
+}
+
 template <size_t Count>
 static std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
                                                 char width = 'g')

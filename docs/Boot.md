@@ -310,11 +310,11 @@ guests from sharing a runner when another has about the same workload.
 In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
 but missed the 30-second kernel deadline. With the same 500 targets,
-the planner puts the 15 four-CPU tests on separate runners. The range
-of estimated work per shard stays at 525 to 530 seconds.
+the planner puts the 15 four-CPU tests on separate runners. Estimated
+work totals 510 to 515 seconds per shard across the four Make slots.
 
-The December 30 estimates use 14 runs of the GCC and Clang workflows.
-They cover the PRs for #1568 through #1572 and the main builds of #1569
+The first December 30 estimates came from 14 GCC and Clang runs.
+They covered the PRs for #1568 through #1572 and the main builds of #1569
 and #1570. Each run had 500 targets and 565 TestBoot commands. We
 rounded the median for each test to five seconds and changed estimates
 that moved by at least 20 seconds. The installer and the packed kernel
@@ -322,13 +322,25 @@ each keep 190 seconds because their child boots overlap. The planner
 budgets 150 seconds for the fixed-point lecture so a runner using
 software emulation starts it early.
 
-Shards that run the fixed-point lecture or the DolDoc link checks request
-access to `/dev/kvm` for the runner user. Only those targets try KVM with
-a TCG fallback. QEMU reports the active accelerator in the log. Both
-paths run the original billion-iteration integer and floating-point loops,
-check both sums and inspect the subinteger fields. To compare locally, run
-`make test-fixed-point-lecture test-doldoc-sources FRAME_ACCEL=tcg` and
-repeat with `FRAME_ACCEL=kvm` on a KVM host.
+After the editor input changes in #1580, six runs of #1580 and #1582
+showed a drop of at least 20 seconds in seven DolDoc medians. The planner
+uses the new times for both editors, both file and manual groups and the
+hard-drive source check. In each run, two or three tests fell back to
+software emulation. Each shared a runner with another KVM test.
+
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists the 18 targets that
+try KVM on CI shards. `TestPlan` reads this list from Make to put each
+on a separate runner. Its `--kvm` option tells the workflow which shards
+need access to `/dev/kvm`. The list covers the DolDoc link checks, the
+fixed-point lecture, three startup memory sizes, the tour macros and
+the five-application suite. Each boot reports the accelerator QEMU used.
+The 512 MiB startup test checks it again when booting the rebuilt DVD.
+
+Both KVM and TCG run the lecture's original billion-iteration integer
+and floating-point loops, check both sums and inspect the subinteger
+fields. To compare locally, run `make test-fixed-point-lecture
+test-boot-startup-512 FRAME_ACCEL=tcg` and repeat with `FRAME_ACCEL=kvm`
+on a KVM host.
 
 The manual and file checks take alternate names from sorted lists of
 DVD links. Each guest checks its own links with the editor. The first
@@ -343,10 +355,11 @@ command it checks that `IRQKbd` put the expected bytes in `kbd.fifo2`.
 The Digits test uses this helper for setup and launch commands. It keeps
 the original delays for the game's controls.
 
-The editor, source and guide checks send up to eight scan codes per QMP
-request. A shifted character includes both Shift events in the same
-request. Each batch waits for the keyboard interrupt. The probes check
-the command echo and read the document or prompt after an editor switch.
+The editor, source, guide and startup command checks send up to eight
+scan codes per QMP request. A shifted character includes both Shift
+events in the same request. Each batch waits for the keyboard interrupt.
+The editor probes check the command echo and read the document or
+prompt after an editor switch.
 The source checks fill each transfer to about 60 KiB and compare the
 running total of correct paths and line numbers after each batch.
 
