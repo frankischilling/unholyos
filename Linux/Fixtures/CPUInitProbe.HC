@@ -1,4 +1,38 @@
 // Use an unused descriptor pair for Terry A. Davis's MultiProc.HC helpers.
+Bool TSSFirstStack(I64 n)
+{
+  CTSS *(*make)(I64),*t;
+  CBlkPool *bp=CAlloc(sizeof(CBlkPool));
+  CHeapCtrl *hc=HeapCtrlInit(,Fs,bp),*data=Fs->data_heap;
+  U8 *arena=MAllocAligned(32*MEM_PAG_SIZE,MEM_PAG_SIZE);
+  I64 noreg flags=GetRFlags;
+  Bool noreg caught=FALSE;
+  Bool good=FALSE;
+  make=&TSSNew;
+  // Room for CTSS but no interrupt stack.
+  BlkPoolAdd(bp,arena,32);
+  CLI
+  try {
+    Fs->data_heap=hc;
+    (*make)(n);
+    Fs->data_heap=data;
+  } catch {
+    Fs->data_heap=data;
+    caught=Fs->except_ch=='OutMem';
+    Fs->catch_except=TRUE;
+  }
+  SetRFlags(flags);
+  if (caught && hc->used_u8s>=sizeof(CTSS) && hc->next_mem_blk==hc->last_mem_blk) {
+    t=hc->next_mem_blk(U8 *)+sizeof(CMemBlk)+offset(CMemUsed.start);
+    good=t->io_map_offset==104 && t->io_map[8191]==0xFF &&
+      !t->st0 && !t->rsp0 && !t->tr && !t->tr_ring3;
+  }
+  HeapCtrlDel(hc);
+  Free(bp);
+  Free(arena);
+  return good;
+}
+
 U0 CPUInitProbe()
 {
   CCPU c,*(*init)(I64,CCPU *,CTask *),*old=cpu_structs,*res;
@@ -11,6 +45,8 @@ U0 CPUInitProbe()
   del=&TaskDel;
   MemCpy(save,p+tr,16);
   MemCpy(save+16,p+tr+0x800,16);
+  if (TSSFirstStack(n) && !MemCmp(save,p+tr,16) &&
+      !MemCmp(save+16,p+tr+0x800,16)) bits|=128;
   MemSet(&c,0xA5,sizeof(CCPU));
   res=(*init)(n,&c,Fs);
   if (!res) {

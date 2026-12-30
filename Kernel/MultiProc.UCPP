@@ -19,6 +19,7 @@ uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
 uint32_t mp_admission_closed;
 CCPU *mp_start_limit;
 void CoreAPSethInitHC(), CoreAPSethTaskHC();
+void CAllocHC(),_MALLOC(),SpawnHC(),TSSNewHC();
 [[noreturn]] void SysHlt();
 }
 
@@ -102,34 +103,49 @@ static void TSSDel(CTSS *tss)
   Free(tss);
 }
 
-extern "C" CTSS *TSSNew(int64_t cpu_num)
+extern "C" CTSS *TSSNew(int64_t cpu_num,CExeFrame frame={})
 {
   auto *hc = CurrentTask()->data_heap;
-  auto *tss = reinterpret_cast<CTSS *>(CAlloc(sizeof(CTSS), hc));
+  auto *tss=frame.execute ? reinterpret_cast<CTSS *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CTSS)),CAllocHC,0)) :
+      reinterpret_cast<CTSS *>(CAlloc(sizeof(CTSS),hc));
   if (!tss)
     return nullptr;
   tss->io_map_offset = offsetof(CTSS, io_map);
   MemSet(tss->io_map, 0xFF, sizeof(tss->io_map));
-  tss->st0 = MAlloc(MEM_INTERRUPT_STK, hc);
-  tss->st1 = MAlloc(MEM_INTERRUPT_STK, hc);
-  tss->st2 = MAlloc(MEM_INTERRUPT_STK, hc);
-  if (!tss->st0 || !tss->st1 || !tss->st2) {
-    TSSDel(tss);
+  // Each HolyC allocation can throw. Finish the preceding stack first.
+  // Native startup alone owns the rollback on a null return.
+  auto stack=[&]() {
+    if (frame.execute)
+      return reinterpret_cast<uint8_t *>(frame.Invoke(
+          reinterpret_cast<void *>(MEM_INTERRUPT_STK),_MALLOC,0));
+    return MAlloc(MEM_INTERRUPT_STK,hc);
+  };
+  tss->st0=stack();
+  if (!tss->st0) {
+    Free(tss);
     return nullptr;
   }
   tss->rsp0 = reinterpret_cast<uintptr_t>(tss->st0) + MSize(tss->st0);
+  tss->st1=stack();
+  if (!tss->st1) {
+    TSSDel(tss);
+    return nullptr;
+  }
   tss->rsp1 = reinterpret_cast<uintptr_t>(tss->st1) + MSize(tss->st1);
+  tss->st2=stack();
+  if (!tss->st2) {
+    TSSDel(tss);
+    return nullptr;
+  }
   tss->rsp2 = reinterpret_cast<uintptr_t>(tss->st2) + MSize(tss->st2);
   tss->tr = offsetof(CGDT,tr) + cpu_num * sizeof(CGDTEntry);
   tss->tr_ring3 = offsetof(CGDT,tr_ring3) + cpu_num * sizeof(CGDTEntry);
-  auto address = reinterpret_cast<uintptr_t>(tss);
-  auto write_descriptor = [&](CGDTEntry &entry, uint64_t mask) {
-    entry.lo = mask | ((address & 0x00FFFFFF) << 16) |
-               ((address & 0xFF000000) << 32);
-    entry.hi = address >> 32;
-  };
-  write_descriptor(SYS_GDT.tr[cpu_num], 0x008F89000000FFFF);
-  write_descriptor(SYS_GDT.tr_ring3[cpu_num], 0x008FE9000000FFFF);
+  const auto address=reinterpret_cast<uintptr_t>(tss);
+  const auto lo=0x008F89000000FFFFULL | ((address&0x00FFFFFF)<<16) |
+                ((address&0xFF000000)<<32);
+  SYS_GDT.tr[cpu_num]={lo,address>>32};
+  SYS_GDT.tr_ring3[cpu_num]={lo|0x0000600000000000ULL,address>>32};
   return tss;
 }
 
@@ -151,7 +167,7 @@ extern "C" void MPAPICInit()
   }
 }
 
-static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task)
+static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task,CExeFrame frame={})
 {
   cpu->addr = cpu;
   cpu->num = num;
@@ -160,11 +176,16 @@ static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task)
   cpu->next_dying = cpu->last_dying =
       reinterpret_cast<CTaskDying *>(&cpu->next_dying);
   if (SYS_RUN_LEVEL&RLF_16MEG_ADAM_HEAP_CTRL) {
-    cpu->idle_task=SpawnCpp(0,nullptr,"Idle Task",-1,CurrentTask(),0,0);
+    // Spawn copies the full TASK_NAME_LEN field from a HolyC caller.
+    static constexpr char idle[TASK_NAME_LEN]="Idle Task";
+    cpu->idle_task=frame.execute ? reinterpret_cast<CTask *>(frame.Invoke(
+        nullptr,SpawnHC,0,idle,-1,CurrentTask(),0,0)) :
+        SpawnCpp(0,nullptr,idle,-1,CurrentTask(),0,0);
     if (!cpu->idle_task)
       return nullptr;
-    cpu->idle_task->task_flags|=TASKF_IDLE;
-    cpu->tss=TSSNew(num);
+    __atomic_fetch_or(&cpu->idle_task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);
+    cpu->tss=frame.execute ? reinterpret_cast<CTSS *>(frame.Invoke(
+        reinterpret_cast<void *>(num),TSSNewHC)) : TSSNew(num);
     if (!cpu->tss) {
       TaskDel(cpu->idle_task);
       cpu->idle_task=nullptr;
@@ -176,10 +197,11 @@ static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task)
   return cpu;
 }
 
-extern "C" CCPU *CPUStructInitCpp(int64_t num,CCPU *cpu,CTask *seth_task)
+extern "C" CCPU *CPUStructInitCpp(int64_t num,CCPU *cpu,CTask *seth_task,
+                                 CExeFrame frame={})
 {
   MemSet(cpu,0,sizeof(CCPU));
-  return CPUStructFill(num,cpu,seth_task);
+  return CPUStructFill(num,cpu,seth_task,frame);
 }
 
 extern "C" [[noreturn]] void CoreAPSethTaskCpp()

@@ -630,6 +630,7 @@ constexpr char register_immediate_output[]=
     "IR neg32 354334801920\nIR flags 107 DONE\n";
 // Keyboard.HC uses a bare throw when the controller times out.
 constexpr std::string_view keyboard_command_exceptions[]{""};
+constexpr std::string_view cpu_init_exceptions[]{"OutMem"};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
 constexpr std::string_view lex_path_exceptions[]{
@@ -684,7 +685,7 @@ constexpr CTextProbe processor_services_probes[]{
     {"interrupt-entries", "/InterruptEntryProbe.HC", "/InterruptEntryProbe.BIN.Z",
      "Interrupt entries ", "DONE", "Interrupt entries 1FF DONE\n"},
     {"cpu-init", "/CPUInitProbe.HC", "/CPUInitProbe.BIN.Z",
-     "CPU init ", "DONE", "CPU init 7F DONE\n"},
+     "CPU init ", "DONE", "CPU init FF DONE\n",cpu_init_exceptions},
     {"main-init", "/MainInitProbe.HC", "/MainInitProbe.BIN.Z",
      "Main init ", "DONE", "Main init 7F DONE\n"},
     {"load-entries", "/LoadEntryProbe.HC", "/LoadEntryProbe.BIN.Z",
@@ -848,7 +849,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"interrupt-entries", "/InterruptEntryProbe.HC", "",
      "Interrupt entries ", "DONE", "Interrupt entries 1FF DONE\n"},
     {"cpu-init", "/CPUInitProbe.HC", "",
-     "CPU init ", "DONE", "CPU init 7F DONE\n"},
+     "CPU init ", "DONE", "CPU init FF DONE\n"},
     {"main-init", "/MainInitProbe.HC", "",
      "Main init ", "DONE", "Main init 7F DONE\n"},
     {"load-entries", "/LoadEntryProbe.HC", "",

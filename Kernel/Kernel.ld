@@ -22,8 +22,9 @@ SECTIONS
     *(.text.ExeCmdLineRetainedCpp) __exe_cmd_line_end = .;
     *(.text.*)
   }
-  .rodata : { *(.rodata .rodata.*) }
-  .data : { *(.data .data.*) } :data
+  /* Pack the most aligned constants first. Leave each input section intact. */
+  .rodata : { *(SORT_BY_ALIGNMENT(.rodata*)) }
+  .data : { *(SORT_BY_ALIGNMENT(.data*)) } :data
   /* MakeBIN writes the boot image's patch table at this address. */
   .kernel_exports ALIGN(16) : {
     SYS_KERNEL_END = .;

@@ -2018,9 +2018,13 @@ the idle directory alone. Tasks created after the mount get both the
 configured drive and directory.
 
 `TSSNew` allocates the task state segment and all three interrupt stacks
-from the calling task's data heap. It fills the I/O bitmap with ones
-and writes the two descriptors to `SYS_GDT`. The native allocation
-checks free partial stacks and the idle task on failure.
+from the calling task's data heap. It fills the I/O bitmap with ones,
+sets each stack top before requesting the next stack and writes the two
+descriptors to `SYS_GDT` only after the third allocation succeeds.
+As in `Kernel/MultiProc.HC`, HolyC calls go through `CAlloc`, `MAlloc`
+and `Spawn`. On `OutMem`, the caller can inspect the completed stacks
+and the idle task. The Seth pointer stays clear. Native boot code frees
+partial stacks and the idle task if it cannot bring a processor online.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
@@ -14630,7 +14634,14 @@ starts PML2 at the next page boundary and clears the fixed records and
 page tables separately. This changes the addresses of native BSS symbols,
 the page tables and the initial free heap. The boot image still stores
 only the loadable kernel bytes. The host linker discards unreferenced
-sections and groups BSS inputs by alignment to reduce padding.
+sections and groups constants, initialized data and BSS inputs by
+alignment to reduce padding. The existing kernel linker in
+`Compiler/Native/NativeLink.UCPP` follows the same order for data
+sections. This keeps each input section intact.
+The kernel adapters in `Kernel/KernelA.inc::HC_ENTRY_TABLE` also share
+the six register loads for calls with six through twelve arguments.
+Each wider entry pushes its remaining arguments first and jumps to
+`HC_ENTRY_6.registers` with the original frame pointer and return address.
 [TempleOS memory map](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/MemOverview.DD)
 
 `Kernel/KStart32.HC::SYS_SEMAS` keeps its
