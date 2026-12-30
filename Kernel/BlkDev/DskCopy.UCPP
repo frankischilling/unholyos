@@ -273,16 +273,6 @@ extern "C" int64_t DelCpp(const char *mask,uint8_t make_mask,
   return DelChecked(mask,make_mask,del_dir,print_msg,nullptr);
 }
 
-int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
-                   uint8_t print_msg,const CDiagnosticCaller &caller)
-{
-  uint64_t error;
-  auto res=Del(mask,make_mask,del_dir,print_msg,&error,caller);
-  if (error)
-    RaiseHolyC(error);
-  return res;
-}
-
 extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
                                 uint8_t del_dir,uint8_t print_msg,CExeFrame frame)
 {

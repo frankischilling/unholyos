@@ -31,6 +31,7 @@ ISOLayout
 WholeFileFull
 WholeCalls
 CopyCalls
+DeleteCalls
 RawSectorState
 FatPrivate
 RAMWriteRetry
