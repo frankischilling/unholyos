@@ -915,6 +915,15 @@ Linux/make_tosz
   [expected results](Boot.md#holyc-operands-and-number-scanning).
   These checks leave the separate indexed emitter outside their scope.
 
+[ACWordFrames.HC](../Linux/Fixtures/ACWordFrames.HC) traces three calls
+from Terry A. Davis's `Adam/AutoComplete/ACInit.HC`. It checks who owns
+each new word and string, which functions allocated them and how often
+the scan saw each spelling. It also checks that `ACMainFileLstTraverse`
+releases the file buffer, exception record and directory entries, and
+that a bad archive raises `Compress` inside the scan. Both guests printed
+`AC word frames F DONE` on VMware. The probe does not compare every
+allocation inside file lookup or printing.
+
 [ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
 populated tables on a RAM drive. The two passes produce
 `A6A3667174FB61B4` and `EEB10E464D4F8F5C` on TempleOS. Run

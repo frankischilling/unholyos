@@ -97,6 +97,7 @@ Free(vm_adam_line);
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
   start+="\n"+Source("ACScanErrors.HC");
+  start+="\n"+Source("ACWordFrames.HC");
   start+="\n"+Source("ACScanTime.HC");
   start+="\n"+Source("ACLargeScan.HC");
   start+="\n"+Source("ACQueueProbe.HC");
@@ -501,7 +502,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"Private FAT ","3FFFF FF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
-      {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
+      {"AC scan errors ","FFFF F DONE"},{"AC word frames ","F DONE"},
+      {"AC timing ","DONE"},
       {"AC large 0 ","65537 A6A3667174FB61B4 DONE"},
       {"AC large 1 ","65537 EEB10E464D4F8F5C DONE"},
       {"AC queue ","3F DONE"},{"Frame dates ","3FFFFFFF DONE"},

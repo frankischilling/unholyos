@@ -4,6 +4,12 @@
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void ACScanFilesHC(), ACProgressTaskHC(), MoveHC();
+extern "C" void ACAllocHC(),AStrNewHC(),FilesFindHC(),FileReadHC(),PrintHC(),_FREE(),DirTreeDelHC();
+
+static bool ACHeapLog()
+{
+  return __atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1;
+}
 
 // ACInit.HC checks for both files when MakeAC loads, before ACInit runs.
 void ACDInit()
@@ -105,7 +111,8 @@ static void ACScanGrow(CACScanIndex &index)
   index.size=slots ? size : 0;
 }
 
-static CHashAC *ACHashAdd(const char *word,CACScanIndex *index,uint32_t hash=0)
+static CHashAC *ACHashAdd(const char *word,CACScanIndex *index,uint32_t hash=0,
+                          const CExeFrame *frame=nullptr)
 {
   CHashAC **slot=nullptr;
   if (index && index->slots && index->table==ac.hash_table) {
@@ -128,9 +135,16 @@ static CHashAC *ACHashAdd(const char *word,CACScanIndex *index,uint32_t hash=0)
     entry->hits++;
   else {
     auto *heap=adam_task->data_heap;
-    entry=reinterpret_cast<CHashAC *>(CAlloc(sizeof(CHashAC),heap));
-    if (entry)
-      entry->hash.str=StrNew(word,heap);
+    if (frame) {
+      entry=reinterpret_cast<CHashAC *>(frame->Invoke(
+          reinterpret_cast<void *>(sizeof(CHashAC)),ACAllocHC));
+      if (entry)
+        entry->hash.str=reinterpret_cast<char *>(frame->Invoke(word,AStrNewHC));
+    } else {
+      entry=reinterpret_cast<CHashAC *>(CAlloc(sizeof(CHashAC),heap));
+      if (entry)
+        entry->hash.str=StrNew(word,heap);
+    }
     if (!entry || !entry->hash.str) {
       Free(entry);
       if (!slot)
@@ -154,12 +168,13 @@ static CHashAC *ACHashAdd(const char *word,CACScanIndex *index,uint32_t hash=0)
   return entry;
 }
 
-extern "C" CHashAC *ACHashAddCpp(const char *word)
+extern "C" CHashAC *ACHashAddCpp(const char *word,CExeFrame frame)
 {
-  return ACHashAdd(word,nullptr);
+  return ACHashAdd(word,nullptr,0,&frame);
 }
 
-static void ACSingleFileAdd(uint8_t *ptr,CACScanIndex *index)
+static void ACSingleFileAdd(uint8_t *ptr,CACScanIndex *index,
+                            const CExeFrame *frame=nullptr,void (*add)()=nullptr)
 {
   while (*ptr) {
     while (*ptr && !ACWordChar(*ptr))
@@ -184,13 +199,16 @@ static void ACSingleFileAdd(uint8_t *ptr,CACScanIndex *index)
     if (*ptr)
       ptr++;
     *end=0;
-    ACHashAdd(reinterpret_cast<char *>(word),index,hash);
+    if (frame)
+      frame->Invoke(word,add);
+    else
+      ACHashAdd(reinterpret_cast<char *>(word),index,hash);
   }
 }
 
-extern "C" void ACSingleFileAddCpp(uint8_t *buf)
+extern "C" void ACSingleFileAddCpp(uint8_t *buf,CExeFrame frame,void (*add)())
 {
-  ACSingleFileAdd(buf,nullptr);
+  ACSingleFileAdd(buf,nullptr,ACHeapLog()?&frame:nullptr,add);
 }
 
 struct CACFileScan
@@ -200,12 +218,31 @@ struct CACFileScan
   CACScanIndex index;
   uint8_t *buf;
   CDiagnosticCaller caller;
+  CExeFrame frame{};
+  void (*single_file)()=nullptr;
 };
 
 extern "C" void ACScanFilesCpp(CACFileScan &scan)
 {
-  scan.files=FilesFindGuestCpp(scan.mask,FUF_RECURSE|FUF_JUST_TXT|
-                                         FUF_JUST_FILES|FUF_CLUS_ORDER,scan.caller);
+  constexpr auto flags=FUF_RECURSE|FUF_JUST_TXT|FUF_JUST_FILES|FUF_CLUS_ORDER;
+  if (scan.frame.execute) {
+    // A heap hook can see the full call chain and every temporary allocation.
+    // Use the ordinary HashFind path and the original file calls here.
+    auto &frame=scan.frame;
+    scan.files=reinterpret_cast<CDirEntry *>(frame.Invoke(scan.mask,FilesFindHC,flags));
+    for (auto *entry=scan.files;entry;entry=entry->next) {
+      frame.Invoke("%s\n",PrintHC,1,entry->full_name);
+      scan.buf=reinterpret_cast<uint8_t *>(frame.Invoke(entry->full_name,FileReadHC,0,0));
+      if (scan.buf) {
+        frame.Invoke(scan.buf,scan.single_file);
+        auto *buf=scan.buf;
+        scan.buf=nullptr;
+        frame.Invoke(buf,_FREE);
+      }
+    }
+    return;
+  }
+  scan.files=FilesFindGuestCpp(scan.mask,flags,scan.caller);
   if (!scan.files)
     return;
   if (auto *table=ac.hash_table) {
@@ -239,9 +276,17 @@ static void ACMainFileLstTraverse(const char *mask,const CDiagnosticCaller &call
   Free(scan.index.slots);
 }
 
-extern "C" void ACMainFileLstTraverseCpp(const char *mask)
+extern "C" void ACMainFileLstTraverseCpp(const char *mask,CExeFrame frame,
+                                         void (*single_file)(),CACScanTry run)
 {
-  ACMainFileLstTraverse(mask,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  if (ACHeapLog()) {
+    CACFileScan scan{mask,nullptr,{},nullptr,caller,frame,single_file};
+    run(&scan,frame.rbp,ACScanFilesCpp);
+    frame.Invoke(scan.files,DirTreeDelHC);
+    if (scan.buf) frame.Invoke(scan.buf,_FREE);
+  } else
+    ACMainFileLstTraverse(mask,caller);
 }
 
 static int64_t ACDDefBlocks();

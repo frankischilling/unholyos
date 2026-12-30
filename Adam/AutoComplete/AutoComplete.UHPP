@@ -15,9 +15,14 @@ constexpr uint8_t ACDUpper(uint8_t ch)
 }
 
 void ACDInit();
-extern "C" CHashAC *ACHashAddCpp(const char *word);
-extern "C" void ACSingleFileAddCpp(uint8_t *buf);
-extern "C" void ACMainFileLstTraverseCpp(const char *mask);
+struct CACFileScan;
+using CACScanBody=void (*)(CACFileScan &);
+using CACScanTry=void (*)(CACFileScan *,const uintptr_t *,CACScanBody);
+
+extern "C" CHashAC *ACHashAddCpp(const char *word,CExeFrame frame);
+extern "C" void ACSingleFileAddCpp(uint8_t *buf,CExeFrame frame,void (*add)());
+extern "C" void ACMainFileLstTraverseCpp(const char *mask,CExeFrame frame,
+                                         void (*single_file)(),CACScanTry run);
 extern "C" void ACDDictWordsAddCpp(const char *word);
 extern "C" void ACDocRstCpp(int64_t left,int64_t top);
 extern "C" int64_t ACSkipCrapCpp(const char *src,int64_t len);
