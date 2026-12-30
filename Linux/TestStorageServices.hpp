@@ -162,7 +162,7 @@ constexpr CTextProbe storage_services_probes[]{
      "Directory lookup FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF FFFFFFFFFFF\n"
      "Lookup calls FFFFFFFFFFF FFFFFFFFFFF 3F 3F DONE\n", directory_lookup_exceptions, true},
     {"lookup-frames", "/LookupFrames.HC", "", "Lookup frames ", "DONE",
-     "Lookup frames 3FFF 3FFF FF DONE\n", {}, true},
+     "Lookup frames 3FFFF 3FFFF FF DONE\n", {}, true},
     {"write-frames", "/WriteFrames.HC", "", "Write frames ", "DONE",
      "Write frames 1F 1F\nDirectory frames 1FF 1FF DONE\n", {}, true},
     {"private-images", "/PrivateImages.HC", "", "Private images ", "DONE",

@@ -118,7 +118,10 @@ static CClusResult ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
         // Look ahead only within the FAT sector already selected under
         // DrvLock. ClusNumNext still sees the last cluster of each run.
         constexpr int64_t links=BLK_SIZE/sizeof(uint32_t);
+        // A heap hook must see the SysTry and SysUntry for each
+        // BlkRead and ClusNumNext in DskClus.HC.
         if (dst && i<blks && i<=128 && dv->bd->type==BDT_RAM &&
+            !(__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1) &&
             DrvFATBlkCached(*dv,c/links)) {
           int64_t last=c,n=i;
           while (n<blks && n+dv->spc<=128 && (last+1)/links==c/links &&

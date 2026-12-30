@@ -149,9 +149,10 @@ void NowDateTimeStruct(CDateStruct &ds)
   {
     CMemLock lock(sys_semas[SEMA_SYS_DATE].flags);
     auto *b = reinterpret_cast<uint8_t *>(&ds);
-    // Preserve the reference CMOS register order and the day-of-week byte.
+    // The update check at the end leaves register A selected for a retry.
+    OutU8(0x70, 0x0A);
     do {
-      while (CMOSRead(0x0A) & 0x80)
+      while (InU8(0x71) & 0x80)
         asm volatile("pause");
       constexpr uint8_t regs[]{0, 2, 4, 6, 7, 8, 9};
       for (size_t i = 0; i < sizeof(regs); i++)

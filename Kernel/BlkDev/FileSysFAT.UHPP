@@ -40,8 +40,10 @@ static inline bool FAT32InfoValid(const CFAT32FileInfoSect &fis)
 
 static uint64_t FAT32ClusLimit(const CDrv &dv)
 {
+  // FAT32Init reads sectors per cluster from one byte. Check the full
+  // drive field first, then test the power of two in the on-disk width.
   if (!dv.bd || dv.bd->max_blk<0 || dv.drv_offset<0 || dv.size<=0 ||
-      dv.spc<=0 || dv.spc>128 || (dv.spc & (dv.spc-1)) ||
+      dv.spc<=0 || dv.spc>128 || ((dv.spc-1) & uint8_t(dv.spc)) ||
       dv.data_area<dv.drv_offset || dv.fat1<=dv.drv_offset ||
       dv.fat2<dv.fat1)
     return 0;

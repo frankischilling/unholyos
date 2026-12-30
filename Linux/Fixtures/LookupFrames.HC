@@ -1,4 +1,5 @@
 CTask *lf_owner;
+CFile *lf_file;
 I64 lf_n,lf_size[96],lf_pc[96][12];
 U8 *lf_p[96];
 Bool lf_add[96];
@@ -68,6 +69,15 @@ I64 LfCall(CDrv *dv,I64 i,Bool fat,U8 *buf)
       }
       return result;
     case 13:return IsDir("Alpha");
+    case 14:
+      if (p=(*read)(dv,"/","Long.BIN",&size,&attr)) {
+        result=size==4096 && !MemCmp(p,buf,size) && !p[size];
+        Free(p);
+      }
+      return result;
+    case 15:return FBlkRead(lf_file,buf,0,8);
+    case 16:return FBlkWrite(lf_file,buf,0,8);
+    case 17:return Del("Long.BIN",,,FALSE)==1 && !StrCmp(Fs->cur_dir,"/");
   }
   return 0;
 }
@@ -117,17 +127,19 @@ U0 LfUntry(I64 frame)
   lf_depth--;
 }
 
-U0 LfBlock()
+U0 LfBlock(I64 blocks=1)
 {
   I64 c,b;
   if (lf_fat) c=LfTry("ClusBlkRead");
-  b=LfTry("BlkRead");
-  LfUntry(b);
-  if (lf_fat) {
-    b=LfTry("ClusNumNext");
+  do {
+    b=LfTry("BlkRead");
     LfUntry(b);
-    LfUntry(c);
-  }
+    if (lf_fat) {
+      b=LfTry("ClusNumNext");
+      LfUntry(b);
+    }
+  } while (lf_fat && --blocks);
+  if (lf_fat) LfUntry(c);
 }
 
 U0 LfFind()
@@ -173,16 +185,17 @@ U0 LfName(I64 depth)
   lf_depth--;
 }
 
-I64 LfRead()
+I64 LfRead(I64 blocks=1)
 {
   I64 c,data;
   if (lf_fat) c=LfTry("FAT32FileRead");
   else c=LfTry("RedSeaFileRead");
   LfName(0);
   LfFind;
-  LfEvent(520);
+  if (blocks==1) LfEvent(520);
+  else LfEvent(9*MEM_PAG_SIZE-sizeof(CMemBlk)-offset(CMemUsed.start));
   data=-lf_event;
-  LfBlock;
+  LfBlock(blocks);
   LfUntry(c);
   return data;
 }
@@ -274,6 +287,21 @@ I64 LfAbs()
   return -20;
 }
 
+U0 LfRestore(I64 ctx,I64 prev)
+{
+  lf_stack[lf_depth++]="DirContextDel";
+  lf_stack[lf_depth++]="Drv";
+  LfEvent(prev);
+  LfEvent(8,"StrNew");
+  prev=-lf_event;
+  lf_depth--;
+  LfCd(prev,FALSE);
+  LfEvent(ctx-1);
+  LfEvent(ctx-6);
+  LfEvent(ctx);
+  lf_depth--;
+}
+
 U0 LfLookup(I64 i)
 {
   I64 absname,altname,trim,ctx,n=8,prev=0,buf;
@@ -311,21 +339,38 @@ U0 LfLookup(I64 i)
     buf=LfPrint(16,FALSE);
   } else if (i==12)
     buf=LfRead;
-  lf_stack[lf_depth++]="DirContextDel";
-  lf_stack[lf_depth++]="Drv";
-  LfEvent(prev);
-  LfEvent(8,"StrNew");
-  prev=-lf_event;
-  lf_depth--;
-  LfCd(prev,FALSE);
-  LfEvent(ctx-1);
-  LfEvent(ctx-6);
-  LfEvent(ctx);
-  lf_depth--;
+  LfRestore(ctx,prev);
   if (i==12) LfEvent(absname);
   LfEvent(altname);
   lf_depth--;
   if (i!=13) LfEvent(buf);
+}
+
+U0 LfStream(Bool write)
+{
+  I64 j,c;
+  if (write) lf_stack[lf_depth++]="FBlkWrite";
+  else lf_stack[lf_depth++]="FBlkRead";
+  if (!lf_fat) {
+    if (write) LfUntry(LfTry("BlkWrite"));
+    else LfBlock;
+  } else if (write) {
+    // The last cluster stays dirty until FClose.
+    for (j=1;j<8;j++) {
+      LfUntry(LfTry("ClusNumNext"));
+      lf_stack[lf_depth++]="FSetClus";
+      c=LfTry("ClusBlkWrite");
+      LfUntry(LfTry("BlkWrite"));
+      LfUntry(LfTry("ClusNumNext"));
+      LfUntry(c);
+      lf_depth--;
+    }
+  } else {
+    lf_stack[lf_depth++]="FSetClus";
+    for (j=0;j<8;j++) LfBlock;
+    lf_depth--;
+  }
+  lf_depth--;
 }
 
 Bool LfCheck(I64 i,Bool fat)
@@ -343,6 +388,21 @@ Bool LfCheck(I64 i,Bool fat)
     case 6...8:LfName(i-6);break;
     case 9:LfCd(0,TRUE);break;
     case 10:LfEvent(LfRead);break;
+    case 14:LfEvent(LfRead(8));break;
+    case 15:LfStream(FALSE);break;
+    case 16:LfStream(TRUE);break;
+    case 17:
+      lf_stack[lf_depth++]="Del";
+      lf_stack[lf_depth++]="DirContextNew";
+      LfEvent(sizeof(CDirContext),"CAlloc");
+      LfEvent(8,"StrNew");
+      lf_depth--;
+      // FilesDel visits each directory entry. Check the restore after it.
+      if (lf_n<26 || lf_n==96) return FALSE;
+      lf_event=lf_n-17;
+      LfRestore(-1,0);
+      lf_depth--;
+      break;
     default:LfLookup(i);
   }
   return lf_ok && !lf_depth && lf_event==lf_n;
@@ -375,10 +435,10 @@ U0 LookupFrames()
 {
   CBlkDev *bd;
   CDrv *dv;
-  U8 *saved=DirCur,*data=CAlloc(2048*BLK_SIZE),buf[BLK_SIZE];
+  U8 *saved=DirCur,*data=CAlloc(2048*BLK_SIZE),buf[4096],*check;
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
   U0 (*fmt)(U8,Bool);
-  I64 i,l,bits[2],blocks=0;
+  I64 i,j,l,n,bits[2],blocks=0;
   Bool okay;
   U8 *sp=GetRSP;
   Bool old=Silent(TRUE);
@@ -396,8 +456,20 @@ U0 LookupFrames()
     DirMk("Alpha/Beta");
     FileWrite("Root.TXT","Root",4);
     Cd("Alpha");Cd("/");
-    for (i=0;i<14;i++) {
+    for (i=0;i<18;i++) {
       Cd("/");
+      if (i==14) {
+        for (j=0;j<4096;j++) buf[j]=j*73+(j>>7);
+        if (!FileWrite("Long.BIN",buf,4096)) throw('File');
+      } else if (i==15) {
+        MemSet(buf,0,sizeof(buf));
+        lf_file=FOpen("Long.BIN","r");
+        if (!lf_file) throw('File');
+      } else if (i==16) {
+        for (j=0;j<4096;j++) buf[j]^=0xA5;
+        lf_file=FOpen("Long.BIN","w+",8);
+        if (!lf_file) throw('File');
+      }
       lf_prev=Fs->cur_dir;
       lf_n=0;
       lf_owner=Fs;
@@ -415,6 +487,19 @@ U0 LookupFrames()
       }
       POPFD
       lf_owner=NULL;
+      if (i==15 || i==16) {
+        okay=okay && lf_file->fblk_num==8;
+        FClose(lf_file);
+        lf_file=NULL;
+        if (i==15) {
+          for (j=0;j<4096;j++)
+            if (buf[j]!=((j*73+(j>>7))&255)) okay=FALSE;
+        } else {
+          check=FileRead("Long.BIN",&n);
+          if (!check || n!=4096 || MemCmp(check,buf,n)) okay=FALSE;
+          Free(check);
+        }
+      }
       if (okay && sp==GetRSP && LfCheck(i,l)) Bts(&bits[l],i);
     }
     blocks|=LfBlocks(dv)<<(l*4);
