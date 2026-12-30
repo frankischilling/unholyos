@@ -1,77 +1,36 @@
 #pragma once
 
+static CCharacterGraphicsTest TerminalProbe(CMonitor &vm,const fs::path &dir,
+                                            const std::string &boot,
+                                            const char *layer,bool reference=false)
+{
+  CCharacterGraphicsTest test{.vm=vm,.dir=dir,.boot=boot,.reference=reference,
+      .tic=false,.breaks=false,.screen_capture=false,.spline=false,
+      .flood_fill=false,.blot=false,.sprite_flood=false,.music_demo=false,
+      .text_probes={},.module_files={},.memory_limit=0x20000000,
+      .startup_output={},.stock=CStockStartup::None,.desktop=CDesktopTest::None,
+      .path=dir/layer};
+  test.verify_editor_input=!reference;
+  test.WaitDesktop("T:/Home>");
+  return test;
+}
+
 static void VerifyFormatRefusal(CMonitor &vm, const fs::path &dir,
                                 const std::string &boot)
 {
+  auto test=TerminalProbe(vm,dir,boot,"format-text.bin");
   vm.ResetDeadline(45s);
-  std::smatch match;
-  Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
-        "Missing format text layer address");
-  auto addr=std::stoull(match[1].str(),nullptr,16);
-  auto path=dir/"format-text.bin";
-  auto wait=[&](std::string_view wanted) {
-    std::string visible;
-    for (unsigned i=0;i<180;i++) {
-      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
-                 std::to_string(addr)+R"(,"size":19200,"filename":")"+
-                 path.string()+R"("}})");
-      auto data=FileRead(path);
-      Check(data.size()==19200,"Incomplete format text layer");
-      visible.clear();
-      for (size_t y=0;y<60;y++) {
-        for (size_t x=0;x<80;x++) {
-          auto c=data[(y*80+x)*4];
-          visible+=c>=32 && c<127?char(c):' ';
-        }
-        visible+='\n';
-      }
-      if (visible.find(wanted)!=std::string::npos) return;
-      std::this_thread::sleep_for(30ms);
-    }
-    throw std::runtime_error("Format missing "+std::string(wanted)+"\n"+visible);
-  };
-  auto key=[&](std::string name) {
-    vm.Hmp("sendkey "+name+" 35");
-    std::this_thread::sleep_for(65ms);
-  };
-  auto cmd=[&](std::string_view command) {
-    for (char c:command) {
-      if (c>='A' && c<='Z') key("shift-"+std::string(1,char(c-'A'+'a')));
-      else switch (c) {
-        case '(': key("shift-9"); break;
-        case ')': key("shift-0"); break;
-        case '\'': key("apostrophe"); break;
-        case '"': key("shift-apostrophe"); break;
-        case ';': key("semicolon"); break;
-        case ':': key("shift-semicolon"); break;
-        case '/': key("slash"); break;
-        case '.': key("dot"); break;
-        case ',': key("comma"); break;
-        case '-': key("minus"); break;
-        case '>': key("shift-dot"); break;
-        case '&': key("shift-7"); break;
-        case '|': key("shift-backslash"); break;
-        case '=': key("equal"); break;
-        case '~': key("shift-grave_accent"); break;
-        case '_': key("shift-minus"); break;
-        case ' ': key("spc"); break;
-        default: key(std::string(1,c)); break;
-      }
-    }
-    key("ret");
-  };
-  wait("T:/Home>");
-  cmd("WinMax;DocClear(,1);");
-  cmd("Let2Drv('C',0)->bd->flags|=BDF_READ_ONLY;");
-  cmd("Fmt('C',1,0);");
-  wait("Drive Read Only");
-  cmd("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");
-  cmd("Fmt('C',1);");
-  wait("ARE YOU SURE (y or n)?");
-  key("n");
-  wait("NO");
-  cmd("FileFind(\"C:/FormatDone.BIN\");");
-  wait("=1");
+  test.cmd("WinMax;DocClear(,1);");
+  test.prompt_command("Let2Drv('C',0)->bd->flags|=BDF_READ_ONLY;");
+  test.prompt_command("Fmt('C',1,0);");
+  test.wait_text("Drive Read Only");
+  test.prompt_command("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");
+  test.prompt_command("Fmt('C',1);");
+  test.wait_text("ARE YOU SURE (y or n)?");
+  test.key("n");
+  test.wait_text("NO");
+  test.prompt_command("FileFind(\"C:/FormatDone.BIN\");");
+  test.wait_text("=1");
 }
 
 static void DriveDataBase(CMonitor &vm, const fs::path &dir,
@@ -79,112 +38,29 @@ static void DriveDataBase(CMonitor &vm, const fs::path &dir,
                           bool form_only = false, bool persistent = false,
                           bool reboot = false)
 {
-  vm.ResetDeadline(150s);
-  uint64_t addr = 0;
-  auto path = dir / "database-text.bin";
-  auto key = [&](std::string name) {
-    vm.Hmp("sendkey " + name + " 35");
-    std::this_thread::sleep_for(65ms);
+  auto test=TerminalProbe(vm,dir,boot,"database-text.bin",reference);
+  auto key=[&](const std::string &name) { TapGuestKey(vm,name,35ms,65ms); };
+  auto type=[&](std::string_view text) { test.type_command(text); };
+  auto cmd=[&](const std::string &text) {
+    if (reference)
+      test.cmd(text);
+    else
+      test.prompt_command(text);
   };
-  auto type = [&](std::string_view text) {
-    for (char ch : text) {
-      if (ch >= 'A' && ch <= 'Z')
-        key("shift-" + std::string(1, char(ch + 'a' - 'A')));
-      else {
-        switch (ch) {
-        case '(': key("shift-9"); break;
-        case ')': key("shift-0"); break;
-        case ':': key("shift-semicolon"); break;
-        case ';': key("semicolon"); break;
-        case '"': key("shift-apostrophe"); break;
-        case '\'': key("apostrophe"); break;
-        case '\\': key("backslash"); break;
-        case '%': key("shift-5"); break;
-        case '<': key("shift-comma"); break;
-        case '[': key("bracket_left"); break;
-        case ']': key("bracket_right"); break;
-        case '/': key("slash"); break;
-        case '.': key("dot"); break;
-        case ',': key("comma"); break;
-        case '=': key("equal"); break;
-        case '+': key("shift-equal"); break;
-        case '&': key("shift-7"); break;
-        case '|': key("shift-backslash"); break;
-        case '*': key("shift-8"); break;
-        case ' ': key("spc"); break;
-        case '-': key("minus"); break;
-        case '>': key("shift-dot"); break;
-        case '_': key("shift-minus"); break;
-        case '~': key("shift-grave_accent"); break;
-        default: key(std::string(1, ch)); break;
-        }
-      }
-    }
-  };
-  auto cmd = [&](std::string_view text) { type(text); key("ret"); };
-  if (reference) {
-    std::this_thread::sleep_for(12s);
-    key("n");
-    std::this_thread::sleep_for(2s);
-    key("n");
-    std::this_thread::sleep_for(2s);
-    cmd("I64 dbtext=gr.text_base;");
-    cmd("I64 dbi;for(dbi=0;dbi<8;dbi++)OutU8(0xE9,dbtext.u8[dbi]);");
-    auto debug = dir / "debugcon.bin";
-    for (unsigned i = 0; i < 100; i++) {
-      if (fs::exists(debug) && fs::file_size(debug) >= 8) {
-        auto bytes = FileRead(debug);
-        addr = ReadLE(bytes, bytes.size() - 8, 8);
-        break;
-      }
-      std::this_thread::sleep_for(50ms);
-    }
-    if (!addr || addr > 0x20000000) {
-      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
-                 (dir / "reference-screen.ppm").string() + R"("}})");
-      throw std::runtime_error("Pinned guest did not report the text layer address");
-    }
-  } else {
-    std::smatch match;
-    Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
-          "Missing database text layer address");
-    addr = std::stoull(match[1].str(), nullptr, 16);
-  }
-  auto capture = [&] {
-    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
-               std::to_string(addr) + R"(,"size":19200,"filename":")" +
-               path.string() + R"("}})");
-    auto cells = FileRead(path);
-    Check(cells.size() == 80 * 60 * 4, "Incomplete database text layer");
-    std::string visible;
-    for (size_t y = 0; y < 60; y++) {
-      for (size_t x = 0; x < 80; x++) {
-        auto ch = cells[(y * 80 + x) * 4];
-        visible += ch >= 32 && ch < 127 ? char(ch) : ' ';
-      }
-      visible += '\n';
-    }
-    return visible;
-  };
-  auto wait = [&](std::string_view wanted, std::string_view also = {}) {
-    std::string visible;
-    for (unsigned i = 0; i < 180; i++) {
-      visible = capture();
-      if (visible.find(wanted) != std::string::npos &&
-          (also.empty() || visible.find(also) != std::string::npos))
-        return;
-      std::this_thread::sleep_for(30ms);
-    }
-    throw std::runtime_error("Database missing " + std::string(wanted) +
-                             "\n" + visible);
+  auto wait=[&](std::string_view wanted,std::string_view also={}) {
+    if (also.empty())
+      test.wait_text(wanted);
+    else
+      test.wait_text_pair(wanted,also);
   };
   auto snap = [&](const char *phase) {
-    fs::copy_file(path, dir / (std::string("database-") + phase + ".bin"),
+    fs::copy_file(test.path, dir / (std::string("database-") + phase + ".bin"),
                   fs::copy_options::overwrite_existing);
   };
-  wait("T:/Home>");
-  cmd("WinMax;DocClear(,1);");
-  std::this_thread::sleep_for(250ms);
+  // Both panes have prompts until WinMax finishes.
+  test.cmd("WinMax;DocClear(,1);");
+  if (reference)
+    std::this_thread::sleep_for(250ms);
   if (!form_only) {
   if (persistent) {
     if (reference)

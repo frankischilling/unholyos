@@ -67,11 +67,12 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
                                     false,false,false,{}, {},0x20000000,{},
                                     CStockStartup::None,CDesktopTest::None};
         test.base=std::stoull(match[1].str(),nullptr,16);
+        test.verify_editor_input=true;
         test.wait_text("T:/Home>");
         test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-        test.cmd("Unmount('C');ATAMount('D',BDT_ATA,0x1F0,0x3F4,0);");
-        test.cmd("Let2BlkDev('D')->flags&=~BDF_READ_ONLY;");
-        test.cmd(R"(ExeFile2("::/HDInstallProbe.HC");)");
+        test.prompt_command("Unmount('C');ATAMount('D',BDT_ATA,0x1F0,0x3F4,0);",true);
+        test.prompt_command("Let2BlkDev('D')->flags&=~BDF_READ_ONLY;",true);
+        test.prompt_command(R"(ExeFile2("::/HDInstallProbe.HC");)",true);
         auto step=[&](const char *command,const char *expected) {
           test.enter_setup(command);
           auto text=test.visible(test.wait_text(expected));

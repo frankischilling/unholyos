@@ -216,12 +216,14 @@ controller, the kernel cannot mount the DVD. Select Clang with
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
 The GCC and Clang workflows each start 20 shards in parallel. Each shard
-asks `TestPlan --inputs` for the build prerequisites of its first four tests
-and builds them together. This gives the longest tests first use of the
-four Make slots even when their disk images take longer to build than the
-smaller fixtures. On a cache miss, APT downloads
-the packages missing from the runner image. Each job unpacks them under
-`$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
+asks `TestPlan --inputs` for the build prerequisites of its first eight
+tests. Make prepares these files together so the next long test can
+start as soon as one of the four slots opens. In runs 52836475276 and
+52836475230, the partition installer and FAT32 tests finished last on
+their runners. The storage target now lists the FAT32 reader as a direct
+input and runs its checks before starting the guests. On a cache miss,
+APT downloads the packages missing from the runner image. Each job
+unpacks them under `$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
 and a hash of the package inventory. Runners with the same image version
 can have different QEMU libraries installed. Ubuntu's QEMU
 looks for firmware under absolute system paths, so `Linux/RunQemu.cpp`
@@ -353,6 +355,12 @@ medians. The 512 MiB startup test used KVM for both boots in every
 run and took about 80 seconds. The planner allows 85 seconds for it.
 It starts the fixed-point lecture, processor services and four-CPU
 PredatorPrey early in case the runner needs software emulation.
+
+The two PR runs and two main runs for #1591 put the median for the
+single- and four-CPU reboot pair at 77 seconds. The planner allows 75.
+The database, mount and storage weights use local runs with batched
+keyboard input. The cold database test still boots twice and compares
+both saved records with their expected contents.
 
 `CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 28 targets.
 `TestPlan` assigns one to each runner before placing a second.
@@ -3843,6 +3851,15 @@ pinned TempleOS checkout:
   `1376f33b605dc2933eae1c75bfe5a358cc8048c50116a19677b4d5149203d2fa`.
 - [Demo/DolDoc/Form.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/DolDoc/Form.HC), SHA-256
   `8b070762a26b102c76781dc401bd5ded5fec1db9bf438c46db23822f59b7cf1f`.
+
+The native driver sends at most eight scan codes at once and waits for
+the guest keyboard FIFO to receive each batch. Once WinMax fills the
+screen, the driver checks the terminal echo before submitting each
+command. Form fields and mount responses use the same keyboard path.
+On the stock DVD, `WaitDesktop` answers the startup questions when they
+appear and waits for the terminal to regain focus after autocomplete
+starts. It still uses timed keypresses for text. The format refusal test
+also checks each command before pressing Enter.
 
 The interactive regression mounts a temporary 2,048-block RedSea RAM drive
 as `B:`, sets the home directory to `B:/`, and runs the original database
