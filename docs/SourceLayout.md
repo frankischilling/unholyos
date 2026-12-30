@@ -8067,6 +8067,15 @@ valid across sleeps while the renderer can replace or free the
 global copy. The task sleeps briefly when a score has no notes so
 the cooperative scheduler can continue refreshing the desktop.
 
+## HolyC control arguments
+
+The click callbacks in `Adam/Ctrls/CtrlsA.HC` and `CtrlsBttn.HC` read
+`Bool` from the low byte of a HolyC stack slot. The adapters pass the
+whole slot into C++ so both GCC and Clang narrow the value before
+testing it. The same rule applies to form navigation, document flags
+and the link type prompt. `Linux/Fixtures/ControlBytes.HC` exercises
+nonzero bytes, 256, 257 and the two adjacent output bytes of `GetLink`.
+
 ## Changing the host disc
 
 `Adam/Host.UCPP` ports `HostChgDsk` from Terry A. Davis's `Adam/Host.HC`.

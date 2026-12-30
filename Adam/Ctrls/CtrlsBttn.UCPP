@@ -27,10 +27,10 @@ extern "C" void DrawCtrlBttnCpp(CDC *dc, CCtrl *c)
              (c->top + c->bottom + 1 - FONT_HEIGHT) >> 1, "%s", 1, &arg);
 }
 
-extern "C" void LeftClickCtrlBttnCpp(CCtrl *c, int64_t, int64_t, uint8_t down)
+extern "C" void LeftClickCtrlBttnCpp(CCtrl *c, int64_t, int64_t, uint64_t down)
 {
   auto *s = static_cast<CCtrlBttnState *>(c->state);
-  if (down) {
+  if (uint8_t(down)) {
     s->state++;
     if (s->state == s->num_states)
       s->state = 0;

@@ -21,7 +21,7 @@ static void WidgetFooter(CDoc *doc)
   DocPrintCpp(doc,"%s",1,&text);
 }
 
-extern "C" int64_t PopUpLinkTypeCpp(uint8_t include_anchor)
+extern "C" int64_t PopUpLinkTypeCpp(uint64_t include_anchor)
 {
   auto *doc=DocNewCpp(nullptr,nullptr);
   if (!doc)
@@ -39,7 +39,7 @@ extern "C" int64_t PopUpLinkTypeCpp(uint8_t include_anchor)
       "$MU,\"To Dictionary Definition\",LE=LK_DEF$\n"
       "$MU,\"To Help Index\",LE=LK_HELP_INDEX$\n"
       "$MU,\"To Addr\",LE=LK_ADDR$\n",0,nullptr);
-  if (include_anchor)
+  if (uint8_t(include_anchor))
     DocPrintCpp(doc,"$MU,\"Place Anchor\",LE=LK_PLACE_ANCHOR$\n",0,nullptr);
   WidgetFooter(doc);
   const auto res=PopUpMenuCpp(doc,0);

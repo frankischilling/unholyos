@@ -180,20 +180,20 @@ static void LeftClickWinScroll(CCtrl *c, int64_t pos, int64_t range, bool down)
     CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
-extern "C" void LeftClickHWinScrollCpp(CCtrl *c, int64_t x, int64_t, uint8_t down)
+extern "C" void LeftClickHWinScrollCpp(CCtrl *c, int64_t x, int64_t, uint64_t down)
 {
   LeftClickWinScroll(c, x,
                      c->win_task->pix_width + 2 * WIN_SCROLL_BORDER_BONUS -
                          WIN_SCROLL_SIZE,
-                     down);
+                     uint8_t(down)!=0);
 }
 
-extern "C" void LeftClickVWinScrollCpp(CCtrl *c, int64_t, int64_t y, uint8_t down)
+extern "C" void LeftClickVWinScrollCpp(CCtrl *c, int64_t, int64_t y, uint64_t down)
 {
   LeftClickWinScroll(c, y,
                      c->win_task->pix_height + 2 * WIN_SCROLL_BORDER_BONUS -
                          WIN_SCROLL_SIZE,
-                     down);
+                     uint8_t(down)!=0);
 }
 
 extern "C" void WheelChangeWinScrollCpp(CCtrl *c, int64_t delta)
@@ -304,7 +304,7 @@ extern "C" void UpdateDerivedViewAnglesCtrlCpp(CCtrl *c)
   s->az = angle(s->sz);
 }
 
-extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, uint8_t)
+extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, uint64_t)
 {
   auto *s = static_cast<CViewAngles *>(c->state);
   int64_t i = VIEWANGLES_RANGE - 1 - (y - (c->top + VIEWANGLES_SPACING));
