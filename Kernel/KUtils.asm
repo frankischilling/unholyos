@@ -236,7 +236,7 @@ EXTERN HashLstAddCpp,HashDefineLstAddHolyC
 EXTERN HashTablePurgeCpp
 EXTERN HashTableNewCpp,HashTypeNumCpp
 EXTERN HashEntrySizeCpp
-EXTERN LinkedLstDelCpp,LinkedLstCopyCpp,LinkedLstCntCpp,LinkedLstSizeCpp
+EXTERN LinkedLstDelGuestCpp,LinkedLstCopyGuestCpp,LinkedLstCntCpp,LinkedLstSizeCpp
 EXTERN QueDelCpp,QueCopyCpp,QueCntCpp,QueSizeCpp
 EXTERN QueVectU8NewCpp,QueVectU8PutCpp,QueVectU8GetCpp,QueVectU8DelCpp
 EXTERN FifoU8NewCpp,FifoU8DelCpp,FifoU8InsCpp,FifoU8RemCpp
@@ -517,8 +517,8 @@ HOLYC_CPP SysSymImportsResolveHC,SysSymImportsResolveCpp,2
 HOLYC_CPP HashTableNewHC,HashTableNewCpp,2
 HOLYC_CPP HashTypeNumHC,HashTypeNumCpp,1
 HOLYC_CPP HashEntrySizeHC,HashEntrySizeCpp,1
-HOLYC_CPP LinkedLstDelHC,LinkedLstDelCpp,1
-HOLYC_CPP LinkedLstCopyHC,LinkedLstCopyCpp,2
+HOLYC_COMMAND LinkedLstDelHC,LinkedLstDelGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND LinkedLstCopyHC,LinkedLstCopyGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP LinkedLstCntHC,LinkedLstCntCpp,1
 HOLYC_CPP LinkedLstSizeHC,LinkedLstSizeCpp,1
 HOLYC_CPP QueDelHC,QueDelCpp,2

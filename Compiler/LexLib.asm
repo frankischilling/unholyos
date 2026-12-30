@@ -5,7 +5,7 @@ SECTION .text
 GLOBAL LexBackupLastCharHC
 EXTERN LexBackupLastChar
 GLOBAL LexPushHC,LexPopRestoreHC,LexPopNoRestoreHC
-EXTERN LexPushCpp,LexPopRestoreCpp,LexPopNoRestoreCpp
+EXTERN LexPushGuestCpp,LexPopRestoreGuestCpp,LexPopNoRestoreGuestCpp
 GLOBAL MemberMetaDataHC,MemberMetaFindHC,MemberFindHC
 EXTERN MemberMetaDataCpp,MemberMetaFindCpp,MemberFindCpp
 GLOBAL MemberClassBaseFindHC,MemberAddHC,MemberLstNewHC,MemberLstCmpHC
@@ -16,13 +16,13 @@ GLOBAL LexExtStrHC
 EXTERN LexExtStrCpp
 
 HOLYC_CPP LexBackupLastCharHC,LexBackupLastChar,1
-HOLYC_CPP LexPushHC,LexPushCpp,1
-HOLYC_CPP LexPopRestoreHC,LexPopRestoreCpp,1
-HOLYC_CPP LexPopNoRestoreHC,LexPopNoRestoreCpp,1
+HOLYC_COMMAND LexPushHC,LexPushGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND LexPopRestoreHC,LexPopRestoreGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND LexPopNoRestoreHC,LexPopNoRestoreGuestCpp,1,0,HC_CALL_USER
 GLOBAL LexExtStrNextHC
 EXTERN LexExtStrNextCpp
 HOLYC_CPP LexExtStrNextHC,LexExtStrNextCpp,2
-HOLYC_COMMAND LexExtStrHC,LexExtStrCpp,3
+HOLYC_COMMAND LexExtStrHC,LexExtStrCpp,3,0,HC_CALL_USER
 HOLYC_CPP MemberMetaDataHC,MemberMetaDataCpp,2
 HOLYC_CPP MemberMetaFindHC,MemberMetaFindCpp,2
 HOLYC_CPP MemberFindHC,MemberFindCpp,2

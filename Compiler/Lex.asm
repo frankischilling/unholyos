@@ -3,23 +3,23 @@
 BITS 64
 SECTION .text
 GLOBAL LexFilePushHC,LexFilePopHC,LexDollarHC,LexIncludeStrHC,LexDocReadHC,LexInStrHC
-EXTERN LexFilePushCpp,LexFilePopCpp,LexDollarCpp,LexIncludeStrCpp,LexInStrCpp
+EXTERN LexFilePushCpp,LexFilePopCpp,LexDollarCpp,LexIncludeStrGuestCpp,LexInStrCpp
 EXTERN LexDocNewCpp,LexDocLoadCpp,FileReadHC
 GLOBAL CmpCtrlNewHC,CmpCtrlDelHC,CmpCtrlSizeHC,LexHC,LexGetCharHC,LexFirstRemHC,LexAttachDocHC
 GLOBAL PrsKeyWordHC,LexSkipEolHC
-EXTERN CmpCtrlNewCpp,CmpCtrlDelCpp,CmpCtrlSizeCpp,LexEntryCpp,_Z10LexGetCharR8CCmpCtrl,LexFirstRemCpp,LexAttachDocCpp
+EXTERN CmpCtrlNewGuestCpp,CmpCtrlDelGuestCpp,CmpCtrlSizeCpp,LexEntryCpp,LexGetCharGuestCpp,LexFirstRemCpp,LexAttachDocCpp
 EXTERN PrsKeyWordCpp,LexSkipEolCpp
 
-HOLYC_CPP LexFilePushHC,LexFilePushCpp,1
-HOLYC_CPP LexFilePopHC,LexFilePopCpp,1
-HOLYC_CPP CmpCtrlNewHC,CmpCtrlNewCpp,3
-HOLYC_CPP CmpCtrlDelHC,CmpCtrlDelCpp,1
+HOLYC_COMMAND LexFilePushHC,LexFilePushCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND LexFilePopHC,LexFilePopCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND CmpCtrlNewHC,CmpCtrlNewGuestCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND CmpCtrlDelHC,CmpCtrlDelGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP CmpCtrlSizeHC,CmpCtrlSizeCpp,1
 HOLYC_CPP LexDollarHC,LexDollarCpp,3
-HOLYC_CPP LexGetCharHC,_Z10LexGetCharR8CCmpCtrl,1
+HOLYC_COMMAND LexGetCharHC,LexGetCharGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP LexSkipEolHC,LexSkipEolCpp,1
 HOLYC_CPP LexFirstRemHC,LexFirstRemCpp,3
-HOLYC_CPP LexIncludeStrHC,LexIncludeStrCpp,4
+HOLYC_COMMAND LexIncludeStrHC,LexIncludeStrGuestCpp,4,0,HC_CALL_USER
 ; FileRead's diagnostics walk the HolyC frames of both document calls.
 LexDocReadHC:
 	HC_FRAME_SETUP 2
@@ -66,7 +66,7 @@ LexAttachDocHC:
 	RET	48
 
 HOLYC_CPP LexInStrHC,LexInStrCpp,4
-HOLYC_COMMAND LexHC,LexEntryCpp,1
+HOLYC_COMMAND LexHC,LexEntryCpp,1,0,HC_CALL_USER
 HOLYC_CPP PrsKeyWordHC,PrsKeyWordCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

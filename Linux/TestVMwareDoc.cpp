@@ -152,6 +152,8 @@ Free(vm_adam_line);
   start+="\n"+Source("CompilerOperands.HC");
   start+="\n"+Source("CompilerBuiltins.HC");
   start+="\n"+Source("LexNumbers.HC");
+  start+="\n"+Source("LexHeap.HC");
+  start+="\n"+Source("InitPointers.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
   start+="\n"+Source("MapFileErrors.HC");
@@ -532,6 +534,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Intrinsic aliases 1 ","60 FFFFFFFFFFFFFFF"},
       {"Intrinsic bytes 1 ","1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
+      {"Lex heap ","7F 3FF DONE"},{"Init pointers ","F F DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},
       {"Line output ","3F 4608 4608 589824 DONE"},

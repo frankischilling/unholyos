@@ -17,18 +17,29 @@ void LexSavePosition(CCmpCtrl &cc,CLexFile &saved)
   saved.next=cc.lex_include_stk;
 }
 
-extern "C" void LexPushCpp(CCmpCtrl &cc)
+extern "C" void MAllocIdentHC();
+
+extern "C" void LexPushGuestCpp(CCmpCtrl &cc,CExeFrame frame)
 {
   LexBackupLastChar(cc);
   if (cc.lex_include_stk->last_U16)
     cc.flags|=CCF_USE_LAST_U16;
-  auto *tmpf=reinterpret_cast<CLexFile *>(
-      MAlloc(sizeof(CLexFile),CurrentTask()->data_heap));
-  if (!tmpf)
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
-  MemCpy(tmpf,cc.lex_include_stk,sizeof(CLexFile));
+  CLexFile *tmpf;
+  if (frame.execute)
+    tmpf=reinterpret_cast<CLexFile *>(frame.Invoke(cc.lex_include_stk,MAllocIdentHC,0));
+  else {
+    tmpf=reinterpret_cast<CLexFile *>(MAlloc(sizeof(CLexFile),CurrentTask()->data_heap));
+    if (!tmpf)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    MemCpy(tmpf,cc.lex_include_stk,sizeof(CLexFile));
+  }
   tmpf->next=cc.lex_prs_stk;
   cc.lex_prs_stk=tmpf;
+}
+
+extern "C" void LexPushCpp(CCmpCtrl &cc)
+{
+  LexPushGuestCpp(cc,{});
 }
 
 void LexRestorePosition(CCmpCtrl &cc,const CLexFile &saved)
@@ -49,35 +60,45 @@ void LexRestorePosition(CCmpCtrl &cc,const CLexFile &saved)
     __builtin_memcpy(dst+i,src+i,sizeof(uint64_t));
 }
 
-extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
+extern "C" void LexPopRestoreGuestCpp(CCmpCtrl &cc,CExeFrame frame)
 {
   auto *tmpf=cc.lex_prs_stk;
   LexRestorePosition(cc,*tmpf);
   cc.lex_prs_stk=tmpf->next;
-  Free(tmpf);
+  CLexHeap(&frame).Release(tmpf);
+}
+
+extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
+{
+  LexPopRestoreGuestCpp(cc,{});
+}
+
+extern "C" void LexPopNoRestoreGuestCpp(CCmpCtrl &cc,CExeFrame frame)
+{
+  auto *tmpf=cc.lex_prs_stk;
+  cc.lex_prs_stk=tmpf->next;
+  CLexHeap(&frame).Release(tmpf);
 }
 
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc)
 {
-  auto *tmpf=cc.lex_prs_stk;
-  cc.lex_prs_stk=tmpf->next;
-  Free(tmpf);
+  LexPopNoRestoreGuestCpp(cc,{});
 }
 
-// Inside a plain buffer these tokens finish without entering a directive,
-// expanding a macro or reporting a token limit. Lex still consumes them.
+// Only bypass the linked Lex entry for punctuation and quoted text.
+// An identifier can expand to a directive even when it fits in the buffer.
 static bool LexSimpleToken(const CCmpCtrl &cc)
 {
   auto *p=cc.cur_buf_ptr;
   if (!p || (cc.opts&OPTF_ECHO))
     return false;
   int64_t ch=cc.flags&CCF_USE_LAST_U16 ? cc.last_U16 : *p++;
-  while (ch==' ' || ch=='\t')
+  while (ch==' ' || ch=='\t' || (ch=='\n' && !(cc.flags&CCF_KEEP_NEW_LINES)))
     ch=*p++;
   return ch=='"' || ch==';' || ch==',' || ch==')' || ch==']' || ch=='}';
 }
 
-extern "C" void LexExtStrNextHC();
+extern "C" void LexExtStrNextHC(),LexGetCharHC();
 extern "C" int64_t LexExtStrNextCpp(CCmpCtrl &cc,const CExeFrame &frame)
 {
   return frame.Call(cc,LexHC);
@@ -86,10 +107,17 @@ extern "C" int64_t LexExtStrNextCpp(CCmpCtrl &cc,const CExeFrame &frame)
 static int64_t LexExtStrNext(CCmpState &state,bool lex_next,CExeFrame frame)
 {
   auto &cc=state.cc;
-  if (!lex_next && LexGetChar(cc)!='\\') {
-    cc.flags|=CCF_USE_LAST_U16;
-    return TK_EOF;
+  const bool logged=frame.execute && CLexHeap::Active();
+  if (!lex_next) {
+    auto ch=logged ? frame.Call(cc,LexGetCharHC) : LexGetChar(cc);
+    if (ch!='\\') {
+      cc.flags|=CCF_USE_LAST_U16;
+      return TK_EOF;
+    }
   }
+  // Heap callbacks see the original call chain without a SysTry allocation.
+  if (logged)
+    return frame.Call(cc,LexHC);
   if (!frame.execute || LexSimpleToken(cc))
     return Lex(state);
   // On a throw, release the partial string before continuing the unwind.
@@ -103,38 +131,38 @@ static int64_t LexExtStrNext(CCmpState &state,bool lex_next,CExeFrame frame)
 char *LexExtStr(CCmpState &state,size_t &size,bool lex_next,CExeFrame frame)
 {
   auto &cc=state.cc;
-  auto *first = const_cast<char *>(cc.cur_str);
-  size = cc.cur_str_len;
-  cc.cur_str = nullptr;
-  if (cc.token != TK_STR)
-    return first;
-  auto token=LexExtStrNext(state,lex_next,frame);
-  if (token == TK_ERROR) {
-    Free(first);
-    return nullptr;
-  }
-  if (token != TK_STR)
-    return first;
-
-  // Reserve the exact joined size. A third literal grows the buffer as usual.
-  CLexBuffer text;
-  bool copied=size && cc.cur_str_len>0 && uint64_t(cc.cur_str_len)<=SIZE_MAX-(size-1) &&
-              text.Reserve(size-1+cc.cur_str_len) && text.Append(first,size-1);
-  Free(first);
-  if (!copied)
-    return nullptr;
-  while (token == TK_STR) {
-    if (!text.Append(cc.cur_str, cc.cur_str_len - 1))
+  auto *st=const_cast<char *>(cc.cur_str);
+  size=cc.cur_str_len;
+  cc.cur_str=nullptr;
+  while (cc.token==TK_STR) {
+    auto token=LexExtStrNext(state,lex_next,frame);
+    if (token==TK_ERROR) {
+      CLexHeap(&frame).Release(st);
       return nullptr;
-    Free(const_cast<char *>(cc.cur_str));
-    cc.cur_str = nullptr;
-    if ((token=LexExtStrNext(state,lex_next,frame)) == TK_ERROR)
+    }
+    if (token!=TK_STR)
+      break;
+    auto *next=cc.cur_str;
+    auto n=cc.cur_str_len;
+    cc.cur_str=nullptr;
+    CLexHeap heap(&frame);
+    char *joined=nullptr;
+    if (size && n>0 && uint64_t(n)<=SIZE_MAX-(size-1)) {
+      joined=heap.Alloc(size-1+n);
+      if (joined) {
+        if (size>1)
+          MemCpy(joined,st,size-1);
+        MemCpy(joined+size-1,next,n);
+      }
+    }
+    heap.Release(st);
+    heap.Release(next);
+    if (!joined)
       return nullptr;
+    size+=n-1;
+    st=joined;
   }
-  if (!text.Put(0))
-    return nullptr;
-  size = text.Size();
-  return text.TakeString();
+  return st;
 }
 
 char *LexExtStr(CCmpCtrl &cc,size_t &size,bool lex_next)
