@@ -142,7 +142,7 @@ constexpr char ST_BIBLE_BOOK_LINES[] = "297\0"
                                        "98684\0"
                                        "100111\0";
 
-extern "C" bool BibleInit();
+extern "C" void BibleInitHC();
 bool MakeGodBible();
 extern "C" char *BibleLine2VerseCpp(int64_t line, int64_t separate_ch);
 void BiblePrintPassage(int64_t start, int64_t lines);

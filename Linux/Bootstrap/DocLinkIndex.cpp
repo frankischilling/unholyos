@@ -197,7 +197,7 @@ static void DefineCall(CNames &names,const std::string &path,unsigned line,
 {
   if (!continued && row.find("Define")==row.npos)
     return;
-  static const std::regex cpp(R"(^\s*(?:if \(!|return |!)?Define(?:Load|LstLoad|Print)Cpp\(\s*)");
+  static const std::regex cpp(R"(^\s*(?:if \(!|return |!)?Define(?:Load|LstLoad|Print)(?:Cpp)?\(\s*)");
   static const std::regex hc(R"(^\s*Define(?:LstLoad|Print)\(\s*)");
   static const std::regex literal(R"def(^\s*"([A-Za-z_]\w*)"\s*,)def");
   std::smatch match;

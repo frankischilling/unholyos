@@ -184,10 +184,28 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
   return same;
 }
 
+// DefinePrint records its own call to DefineLoad. Only Adam's original
+// entry can use the indexed line where startup supplied the format.
+static bool DocPrintedDefine(const CHashSrcSym &sym)
+{
+  if (!adam_task || !sym.src_link || StrNCmpCpp(sym.src_link,"AD:0x",5))
+    return false;
+  const char *name=sym.hash.str;
+  if (HashFind(name,adam_task->hash_table,HTT_DEFINE_STR)!=&sym.hash ||
+      HashFind(name,adam_task->hash_table,HTT_DEFINE_STR,2))
+    return false;
+  uint64_t off;
+  const auto *caller=FunSegFind(Str2I64Cpp(sym.src_link+5,16,nullptr),off);
+  return caller && off && caller->str && !StrNCmpCpp(caller->str,"DefinePrint",sizeof("DefinePrint"));
+}
+
 static char *DocManualSource(const char *name,const char *file,const CHash *entry)
 {
-  // A return PC can land on the next DefineLoad. An export's first
-  // instruction can be inside a shared macro or past a C++ declaration.
+  if (entry && (entry->type&HTT_DEFINE_STR) &&
+      DocPrintedDefine(*reinterpret_cast<const CHashSrcSym *>(entry)))
+    file=nullptr;
+  // A return PC can land on the next definition. An export can begin
+  // inside a shared macro or past a C++ declaration.
   // Only prefer the indexed line in the very same source file.
   bool same_file=false;
   if (entry && file && *file==blkdev.boot_drv_let &&
@@ -224,6 +242,8 @@ static char *DocManualSource(const char *name,const char *file,const CHash *entr
 char *DocDefineSource(const CHashSrcSym &sym)
 {
   const auto *link=sym.src_link;
+  if (doc_imports.DocLinkSymbol && DocPrintedDefine(sym))
+    return DocManualSource(sym.hash.str,nullptr,&sym.hash);
   constexpr size_t len=sizeof(DFT_TMP_FILENAME)-1;
   if (!doc_imports.DocLinkSymbol || !link || StrNCmpCpp(link,"FL:",3) ||
       StrNCmpCpp(link+3,DFT_TMP_FILENAME,len) || link[3+len]!=',')

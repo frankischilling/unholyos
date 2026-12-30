@@ -771,6 +771,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "Move", "CopyTree",
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
+      "DefineLstLoad", "DefinePrint", "Str2Date",
       "DrvNextFreeLet", "DrvMakeFreeSlot", "BlkDevNextFreeSlot", "BlkDevDel",
       "Msg", "DskChg", "BlkDevAdd", "Let2BlkDev", "Fmt", "DirNameAbs", "FileFind", "IsDir",
       "Let2BlkDevType", "Drv", "FileNameAbs", "PutExcept",
@@ -897,7 +898,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
       "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
       "FramePtrDelCpp", "MAllocCpp"};
-  Check(native_imports == 146 + std::size(editor_imports) +
+  Check(native_imports == 145 + std::size(editor_imports) +
             std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
@@ -974,8 +975,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.ATAPIReadBytes") &&
             import_names.contains("__unholyos_sysv.AdamErrCpp") &&
             import_names.contains("__unholyos_sysv.DefineLstLoadCpp") &&
-            import_names.contains("__unholyos_sysv.DefineLoadCpp") &&
-            import_names.contains("__unholyos_sysv.Str2DateCpp") &&
+            import_names.contains("__unholyos_sysv.CallHolyC0Checked") &&
             import_names.contains("__unholyos_sysv.Now") &&
             import_names.contains("MEM_BOOT_BASE") &&
             import_names.contains("SYS_RAM_REBOOT") &&

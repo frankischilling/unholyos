@@ -144,12 +144,19 @@ a2f_end:
   return d ^ (neg ? uint64_t{1} << 63 : 0);
 }
 
-extern "C" uint64_t Str2DateCpp(const char *_src)
+extern "C" void _MALLOC(),_FREE(),MStrUtilHC(),StrNewHC(),Str2DateHC();
+
+extern "C" uint64_t Str2DateGuestCpp(const char *_src,CExeFrame frame)
 {
   CDate res{};
   CDateStruct ds, ds_now;
-  char *src = MStrUtilCpp(_src, SUF_REM_SPACES | SUF_TO_UPPER, 0),
-       *v = StrNew(src, CurrentTask()->data_heap), *ptr = src;
+  constexpr auto flags=SUF_REM_SPACES|SUF_TO_UPPER;
+  auto *src=frame.execute ?
+      reinterpret_cast<char *>(frame.Invoke(_src,MStrUtilHC,flags,0)) :
+      MStrUtilCpp(_src,flags,0);
+  auto *v=frame.execute ? reinterpret_cast<char *>(frame.Invoke(src,StrNewHC,0)) :
+                          StrNew(src,CurrentTask()->data_heap);
+  char *ptr=src;
   bool start_mon = false, end_mon = false, start_year = false, end_year = false;
   const char *end;
   if (!v)
@@ -210,9 +217,19 @@ extern "C" uint64_t Str2DateCpp(const char *_src)
 
   if (*ptr == '+' || *ptr == '-')
     res.date = uint32_t(res.date) + uint32_t(Str2I64Cpp(ptr, 10, nullptr));
-  Free(src);
-  Free(v);
+  if (frame.execute) {
+    frame.Invoke(src,_FREE);
+    frame.Invoke(v,_FREE);
+  } else {
+    Free(src);
+    Free(v);
+  }
   return DateBits(res) - DateBits(local_time_offset);
+}
+
+extern "C" uint64_t Str2DateCpp(const char *src)
+{
+  return Str2DateGuestCpp(src,{});
 }
 
 extern "C" void DefineMatchHC();
@@ -269,8 +286,10 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
             ch = uint8_t(*fmt++);
           }
         }
-        buf = reinterpret_cast<char *>(
-            MAlloc(uint64_t(len) + 1, CurrentTask()->data_heap));
+        const auto bytes=uint64_t(len)+1;
+        buf=frame.execute ? reinterpret_cast<char *>(
+                frame.Invoke(reinterpret_cast<void *>(bytes),_MALLOC,0)) :
+            reinterpret_cast<char *>(MAlloc(bytes,CurrentTask()->data_heap));
         if (!buf)
           RaiseHolyC(0x6D654D74754FULL); // OutMem from the reference MAlloc.
         if (len>=16) {
@@ -346,11 +365,14 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
           if (cur_arg >= argc)
             goto fail;
           out = reinterpret_cast<void *>(argv[cur_arg++]);
-          value = Str2DateCpp(buf);
+          value=frame.execute ? frame.Invoke(buf,Str2DateHC) : Str2DateCpp(buf);
           __builtin_memcpy(out,&value,sizeof(value));
           break;
         }
-        Free(buf);
+        if (frame.execute)
+          frame.Invoke(buf,_FREE);
+        else
+          Free(buf);
       }
     } else
       src++;

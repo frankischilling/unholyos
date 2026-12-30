@@ -307,15 +307,15 @@ static void VerifyDocLinks(const CFiles &dvd)
           "DD_PHYSICAL_SPACE_END","DD_MAPPED_SPACE_END","DD_JIFFY_HZ"}) {
     const auto row=destination(name);
     Require(row.starts_with("Adam/ADefine.UCPP,"),"Wrong document definition for "+name);
-    check(row,"DefineLoadCpp(\""+name+"\"");
+    check(row,"DefinePrint(\""+name+"\"");
   }
   for (const std::string name:{"DD_BOOT_HIGH_LOC_DVD","DD_BOOT_HIGH_LOC_DVD_END",
           "DD_BOOT_HIGH_LOC_HD","DD_BOOT_HIGH_LOC_MHD","DD_BOOT_HIGH_LOC_MHD2"}) {
     const auto row=destination(name);
     Require(row.starts_with("Adam/Opt/Boot/MakeBoot.UCPP,"),"Wrong boot location for "+name);
-    check(row,"DefineLoadCpp(\""+name+"\"");
+    check(row,"DefinePrint(\""+name+"\"");
   }
-  check(destination("ST_BIBLE_LINES"),"DefineLoadCpp(\"ST_BIBLE_LINES\"");
+  check(destination("ST_BIBLE_LINES"),"DefinePrint(\"ST_BIBLE_LINES\"");
   for (const std::string name:{"INS_REG_MACHINE_NUM","INS_REG_PERSONAL_INITIALS"}) {
     const auto row=destination(name);
     Require(row.starts_with("Adam/InsReg.UCPP,"),"Wrong registration definition for "+name);
@@ -919,11 +919,11 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TEXT_ROWS\tAdam/Gr/GrGlbls.HC,52",
                            "TEXT_COLS\tAdam/Gr/GrGlbls.HC,54",
                            "ST_RAINBOW_10\tAdam/Gr/GrPalette.UCPP,14",
-                           "ST_OFF_ON\tKernel/KDefine.UCPP,172",
-                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,183",
+                           "ST_OFF_ON\tKernel/KDefine.UCPP,206",
+                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,217",
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,807",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,35",
-                           "BibleInit\tAdam/God/GodBible.UCPP,9",
+                           "BibleInit\tAdam/God/GodBible.UCPP,12",
                            "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
                            "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
                            "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",

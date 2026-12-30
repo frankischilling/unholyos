@@ -48,6 +48,9 @@ public:
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     kernel_payload=KernelPayloadBounds(vm);
     define_loader=symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp");
+    define_list=symbols.exports.at("DefineLstLoad");
+    define_print=symbols.exports.at("DefinePrint");
+    define_print_end=symbols.exports.at("SysDefinesLoad");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
                     {"GrFloodFill",symbols.exports.at("GrFloodFill")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
@@ -568,7 +571,7 @@ private:
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
   std::set<uint64_t> sprite_list_callers;
-  uint64_t define_loader=0;
+  uint64_t define_loader=0,define_list=0,define_print=0,define_print_end=0,print_caller=0;
   std::pair<uint64_t,uint64_t> kernel_payload{};
   std::set<uint64_t> native_list_callers;
   uint64_t doldoc_used=0;
@@ -1191,6 +1194,17 @@ private:
     }
   }
 
+  bool PrintedDefinition(const std::string &link)
+  {
+    const auto pc=DefineAddress(link,define_print,define_print_end);
+    if (!print_caller) {
+      // DefinePrintHC calls DefineLoad through the frame dispatcher.
+      Check((ReadPhysical<1>(vm,pc-2)[0]&0xFFFF)==0xD2FF,"Expected CALL RDX in DefinePrint");
+      print_caller=pc;
+    }
+    return pc==print_caller;
+  }
+
   void StartupDefine(const std::array<uint64_t, 11> &def,uint64_t before)
   {
     String(def[3]);
@@ -1214,7 +1228,8 @@ private:
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
                 link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
-      const auto pc=DefineListCaller(vm,link,payload.first,payload.second,define_loader);
+      const auto loader=name.starts_with("ST_BIBLE_") ? define_list : define_loader;
+      const auto pc=DefineListCaller(vm,link,payload.first,payload.second,loader);
       if (sprite)
         sprite_list_callers.insert(pc);
       else
@@ -1260,7 +1275,7 @@ private:
     if (std::ranges::find(adam_doc_defines, name) != std::end(adam_doc_defines)) {
       Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
                 idx.empty() && DocDefineValue(name,value) && link.starts_with("AD:0x") &&
-                Contains(compiler_payload, std::stoull(link.substr(5), nullptr, 16), 1),
+                PrintedDefinition(link),
             ("Invalid native DolDoc definition "+name+" = "+value).c_str());
       return;
     }
@@ -1367,7 +1382,7 @@ private:
     if (name == "ST_BIBLE_LINES") {
       Check(uint32_t(def[2]) == 4 && def[10] == UINT64_MAX && !def[9] &&
                 !def[4] && link.starts_with("AD:0x") && value == "100110" &&
-                Contains(compiler_payload,std::stoull(link.substr(5),nullptr,16),1),
+                PrintedDefinition(link),
             "Invalid Bible line count");
       return;
     }

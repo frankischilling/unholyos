@@ -6,6 +6,7 @@
 #include "../../../HomeSys.UHPP"
 #include "../../../Kernel/KStart16.UHPP"
 #include "../../../Kernel/KernelB.UHPP"
+#include "../../MakeAdam.UHPP"
 
 extern "C" void _HI_CALL();
 extern "C" void _HI_MEMCPY();
@@ -152,23 +153,23 @@ static bool BootDefinitions(CHashTable *table)
          CmpDefine(table,"BOOT_DIR_OLDMBR_BIN_C","BOOT_DIR \"/OldMBR.BIN.C\"",13,"Install",mhd);
 }
 
-bool MakeBoot()
+extern "C" void BootDefinesHC();
+
+extern "C" void BootDefines(CExeFrame frame)
 {
   // BootDVD, BootHD, BootMHD and BootMHD2 run DefinePrint when included.
   constexpr uint64_t top=BOOT_RAM_LIMIT-BOOT_STK_SIZE;
-  char buf[9];
-  auto address=[&buf](uint64_t value) {
-    return StrPrintJoin(buf,"%08X",1,&value);
-  };
-  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_DVD",address(BOOT_DVD_RELOC_BASE),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_DVD_END",address(BOOT_RAM_LIMIT-1),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_HD",address(top-BLK_SIZE),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_MHD",address(top-BLK_SIZE),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_MHD2",address(top-2*BLK_SIZE),nullptr))
+  DefinePrint("DD_BOOT_HIGH_LOC_DVD",frame,"%08X",BOOT_DVD_RELOC_BASE);
+  DefinePrint("DD_BOOT_HIGH_LOC_DVD_END",frame,"%08X",BOOT_RAM_LIMIT-1);
+  DefinePrint("DD_BOOT_HIGH_LOC_HD",frame,"%08X",top-BLK_SIZE);
+  DefinePrint("DD_BOOT_HIGH_LOC_MHD",frame,"%08X",top-BLK_SIZE);
+  DefinePrint("DD_BOOT_HIGH_LOC_MHD2",frame,"%08X",top-2*BLK_SIZE);
+}
+
+bool MakeBoot()
+{
+  uint64_t ignored;
+  if (!CallHolyC0Checked(reinterpret_cast<const uint8_t *>(BootDefinesHC),&ignored))
     return false;
 
   // A Home override can include BootRAM.HC and define both labels itself.
