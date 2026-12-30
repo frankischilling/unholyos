@@ -12249,7 +12249,13 @@ and `PopUpCancelOk` from `Adam/DolDoc/DocPopUp.HC`. The buttons and
 optional header and footer are placed in a document passed to `PopUpMenu`.
 
 `Adam/DolDoc/DocGr.UCPP` ports Terry A. Davis's palette, lighting, transform,
-and dither dialogs from `Adam/DolDoc/DocGr.HC`. The palettes keep their
+and dither dialogs from `Adam/DolDoc/DocGr.HC`. The implementation and six
+HolyC adapters in `DocGr.asm` load with the compiler module. The sprite
+editor's System V service table and accessor live in `Adam/Gr/SpriteEd.asm`.
+Its 37 four-byte entries retain their field order and offsets, including
+the module's `PopUpTransformCpp` entry. Kernel function pointers use
+`IET_IMM_U32` imports. The palette reads the low byte of each optional
+`Bool`, so 256 hides a choice and 258 shows it. The palettes keep their
 DolDoc options, return values, and lighting flags. The compiler registers
 the 72-byte `CTransformForm` with the original field names and formats.
 `PopUpTransform` applies scale, Z/Y/X rotations, and translation to the

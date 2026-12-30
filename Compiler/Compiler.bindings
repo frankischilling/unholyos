@@ -28,6 +28,13 @@ export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
 export HostChgDskHC HostChgDsk
+export PopUpColorHC PopUpColor
+export PopUpColorLightingHC PopUpColorLighting
+export PopUpTransformHC PopUpTransform
+export DitherColorDrawItHC DitherColorDrawIt
+export DitherColor2HC DitherColor2
+export PopUpColorDitherHC PopUpColorDither
+export SpriteEditorImports __unholyos_sysv.SpriteEditorImports
 export MPCPURepEntry MPCPURep
 export CPURepHC CPURep
 export R2PGuestHC __unholyos_holyc.R2PGuest
@@ -1177,7 +1184,26 @@ import native F64ToI64 __unholyos_sysv.F64ToI64
 import native StrOccCpp __unholyos_sysv.StrOccCpp
 import native Str2ColorU32Cpp __unholyos_sysv.Str2ColorU32Cpp
 import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
-import native SpriteEditorImports __unholyos_sysv.SpriteEditorImports
+import native RefreshCpp __unholyos_sysv.RefreshCpp
+import native DocDataFmtCpp __unholyos_sysv.DocDataFmtCpp
+import native SpriteElem2SummaryCpp __unholyos_sysv.SpriteElem2SummaryCpp
+import native DocHighlightCursorCpp __unholyos_sysv.DocHighlightCursorCpp
+import native DocPutCpp.kernel __unholyos_sysv.DocPutCpp
+import native BlinkCpp __unholyos_sysv.BlinkCpp
+import native ScanMsgCpp __unholyos_sysv.ScanMsgCpp
+import native Mat4x4MulXYZCpp __unholyos_sysv.Mat4x4MulXYZCpp
+import native Mat4x4NormSqr65536Cpp __unholyos_sysv.Mat4x4NormSqr65536Cpp
+import native DCMat4x4SetCpp __unholyos_sysv.DCMat4x4SetCpp
+import native GrBlot3Cpp __unholyos_sysv.GrBlot3Cpp
+import native F64SqrtBits __unholyos_sysv.F64SqrtBits
+import native F64ArgBits __unholyos_sysv.F64ArgBits
+import native Line __unholyos_sysv.Line
+import native SpriteRecordStep __unholyos_sysv.SpriteRecordStep
+import native SpriteElemQuedBaseSize __unholyos_sysv.SpriteElemQuedBaseSize
+import native FramePtrCpp __unholyos_sysv.FramePtrCpp
+import native FramePtrAddCpp __unholyos_sysv.FramePtrAddCpp
+import native FramePtrDelCpp __unholyos_sysv.FramePtrDelCpp
+import native MAllocCpp __unholyos_sysv.MAllocCpp
 import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
 import native StrPrintBuf __unholyos_sysv.StrPrintBuf
 import native _Z14StrPrintFunSegmlj __unholyos_sysv.StrPrintFunSeg
@@ -1325,10 +1351,8 @@ import holyc GrRect3HC GrRect3
 import holyc GrCircle3HC GrCircle3
 import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
-import holyc PopUpColorHC PopUpColor
 import holyc DefineHC Define
 import holyc PopUpOkHC PopUpOk
-import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture
 import holyc DCExtHC DCExt
 import holyc DCColorChgHC DCColorChg
@@ -1375,7 +1399,6 @@ import holyc ViewAnglesNewHC ViewAnglesNew
 import holyc ViewAnglesDelHC ViewAnglesDel
 import holyc WinBorderHC WinBorder
 import holyc PopUp2HC PopUp2
-import holyc PopUpColorLightingHC PopUpColorLighting
 import holyc NoiseHC Noise
 import holyc BeepHC Beep
 import holyc Freq2OnaHC Freq2Ona

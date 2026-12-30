@@ -89,7 +89,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/KUtils.asm",{"memcpy","memset","CPUId"});
     group("Kernel/KHashA.asm",{"HashStrCpp","HashFindCpp",
         "HashSingleTableFindCpp","HashAddCpp","HashRemDelCpp"});
-    group("Kernel/KMathA.asm",{"Pow10Bits","F64ArgBits","F64Log10Bits","F64Log2Bits"});
+    group("Kernel/KMathA.asm",{"Pow10Bits","F64Log10Bits","F64Log2Bits"});
     group("Kernel/StrA.asm",{"StrNICmpCpp"});
     group("Kernel/Compress.asm",{"ArcEntryGetCpp"});
     group("Kernel/KInts.asm",{"IntSpurious"});
@@ -123,7 +123,6 @@ static auto ExpectedAssembly(bool kernel)
         "GrPlaneNormal","GrSqrtI64","GrBezierCoords","GrBezierPoints"});
     group("Adam/Gr/GrTextBase.asm",{"TextLenClip"});
     group("Kernel/KExts.asm",{"ExePutS","MakeAdam","MenuParseCpp","CompilerImportMissing"});
-    group("Adam/DolDoc/DocDblBuf.UCPP",{"DocPutCpp"});
     for (const char *prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
       for (int i=0;i<=12;i++)
         expected.emplace(prefix+std::to_string(i),"Kernel/KernelA.inc");
@@ -267,6 +266,9 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   std::map<std::string_view,std::string_view> document_entries;
   const bool kernel_map=text.find("$LK,\""s+NATIVE_KERNEL_MAP+"\",")!=text.npos;
   if (kernel_map) {
+    for (auto name:{"__unholyos_sysv.F64ArgBits","__unholyos_sysv.F64SqrtBits"})
+      document_entries.emplace(name,"Kernel/KMathA.asm");
+    document_entries.emplace("__unholyos_sysv.DocPutCpp","Adam/DolDoc/DocDblBuf.UCPP");
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
     for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
       document_entries.emplace(name,"Kernel/Mem/MAllocFree.asm");
@@ -277,6 +279,10 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
                     "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
       document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");
+    document_entries.emplace("__unholyos_sysv.SpriteEditorImports","Adam/Gr/SpriteEd.asm");
+    for (auto name:{"PopUpColor","PopUpColorLighting","PopUpTransform",
+                    "DitherColorDrawIt","DitherColor2","PopUpColorDither"})
+      document_entries.emplace(name,"Adam/DolDoc/DocGr.asm");
     document_entries.emplace("__unholyos_sysv.DocRecalc","Adam/DolDoc/DocRecalc.UCPP");
     document_entries.emplace("__unholyos_sysv.DocEntryRunCpp","Adam/DolDoc/DocRun.UCPP");
   }

@@ -873,12 +873,18 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
         std::string(options) + ");0;");
     const auto screen = visible(wait_text(label));
     Check(screen.find(test) != std::string::npos, "Missing palette header");
+    if (test=="Palette bytes")
+      Check(screen.find("TRANSPARENT")==std::string::npos &&
+                screen.find("DEFAULT")==std::string::npos,
+            "Palette options used bits above the low byte");
     click_cell(screen.find(label), mouse);
     result(value);
   };
   palette("Palette color", ",0,0", "__RED", 4);
   palette("Palette transparent", ",1,0", "TRANSPARENT", 255);
   palette("Palette default", ",0,1", "DEFAULT", INT32_MIN);
+  palette("Palette bytes", ",256,512", "__RED", 4);
+  palette("Palette high byte", ",258,256", "TRANSPARENT", 255);
   cmd(R"(DocClear(,1);dgr=PopUpColor;0;)");
   wait_text("__LTGREEN");
   key("shift-esc");

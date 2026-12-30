@@ -56,4 +56,30 @@ HOLYC_CPP SpriteSelUnselShiftPtsHC,SpriteSelUnselShiftPtsCpp,5,1
 HOLYC_COMMAND SpriteEdHC,SpriteEdCpp,6
 HOLYC_CPP SpriteTransformHC,SpriteTransformCpp,2
 
+GLOBAL SpriteEditorImports:function (SpriteEditorImports.end-SpriteEditorImports)
+EXTERN SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
+EXTERN DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
+EXTERN DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp.kernel
+EXTERN DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
+EXTERN PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp
+EXTERN DCMat4x4SetCpp,GrBlot3Cpp,DC2SpriteCpp,F64SqrtBits,F64SinBits,F64CosBits
+EXTERN F64ArgBits,F64AddBits,F64DivBits,Line
+EXTERN SpriteRecordStep,SpriteElemQuedBaseSize
+
+SpriteEditorImports:
+		LEA	RAX,[REL SpriteEditorServiceTable]
+		RET
+.end:
+
+SECTION .rodata ALIGN=4
+SpriteEditorServiceTable:
+		DD	SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
+		DD	DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
+		DD	DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp.kernel
+		DD	DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
+		DD	PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp
+		DD	DCMat4x4SetCpp,GrBlot3Cpp,DC2SpriteCpp,F64SqrtBits,F64SinBits,F64CosBits
+		DD	F64ArgBits,F64AddBits,F64DivBits,Line
+		DD	SpriteRecordStep,SpriteElemQuedBaseSize
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

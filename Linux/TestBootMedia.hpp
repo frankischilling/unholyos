@@ -475,8 +475,8 @@ static std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
                            std::string(image.begin() + name_begin,
                                        image.begin() + at), {}};
     ++at;
-    if (type == 8 || type == 11) {
-      const size_t width = type == 8 ? 4 : 8;
+    if (type == 8 || type == 9 || type == 11) {
+      const size_t width = type == 11 ? 8 : 4;
       Check((!record.name.empty() || importing) && value <= payload &&
                 width <= payload - value,
             "Invalid compiler import patch");
@@ -601,7 +601,7 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
           continue;
         image[record.name_offset+std::string_view("__unholyos_sysv.DocN").size()]='o';
       } else if (phase == CBootPhase::CompilerUnresolvedImport) {
-        if ((record.type != 8 && record.type != 11) || record.name.empty())
+        if ((record.type != 8 && record.type != 9 && record.type != 11) || record.name.empty())
           continue;
         image[record.name_offset] = '!';
       } else {
@@ -751,7 +751,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view holyc_import_names[]{
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
-      "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
+      "GrEllipse3", "GrRegPoly3",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
       "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteExtents",
       "GrBlot", "GrPlot", "GrPlot3B", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
@@ -761,7 +761,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobQue", "TaskDerivedValsUpdate", "GridInit", "Yield", "GrLine",
       "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
-      "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
+      "PopUp2", "Noise", "Beep", "Freq2Ona",
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "DocPrint", "DocPutKey", "Print",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
@@ -779,7 +779,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
-    if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
+    if ((record.type == 8 || record.type == 9 || record.type == 11) && !record.name.empty()) {
       Check(import_names.insert(record.name).second,
             "Duplicate compiler import group");
       if (record.name.starts_with("__unholyos_sysv."))
@@ -887,7 +887,14 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view report_imports[]{
       "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
       "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
-  Check(native_imports == 148 + std::size(span_imports) + std::size(mount_imports) +
+  constexpr std::string_view editor_imports[]{
+      "RefreshCpp", "DocDataFmtCpp", "SpriteElem2SummaryCpp", "DocHighlightCursorCpp",
+      "DocPutCpp", "BlinkCpp", "ScanMsgCpp", "Mat4x4MulXYZCpp", "Mat4x4NormSqr65536Cpp",
+      "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
+      "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
+      "FramePtrDelCpp", "MAllocCpp"};
+  Check(native_imports == 147 + std::size(editor_imports) +
+            std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
@@ -1033,7 +1040,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
             !import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&
             import_names.contains("__unholyos_sysv.SpriteElemSize") &&
-            import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
+            !import_names.contains("__unholyos_sysv.SpriteEditorImports") &&
+            std::ranges::all_of(editor_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
             import_names.contains("sys_clip_doc") &&
             import_names.contains("ode_alloced_factor_ptr") &&
             import_names.contains("dbg") && import_names.contains("sys_semas") &&
@@ -1080,6 +1090,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "EdInsCheckBox", "EdInsLst", "EdInsHexEd",
                                          "EdInsBin", "EdInsTree", "EdInsWidgetWiz",
                                          "PopUpSpriteType", "EdSpriteLink",
+                                         "PopUpColor", "PopUpColorLighting", "PopUpTransform",
+                                         "DitherColorDrawIt", "DitherColor2", "PopUpColorDither",
+                                         "__unholyos_sysv.SpriteEditorImports",
                                          "__unholyos_sysv.DocRecalc",
                                          "__unholyos_sysv.DocEntryRunCpp",
                                          "__unholyos_sysv.EdHexInsCpp",
