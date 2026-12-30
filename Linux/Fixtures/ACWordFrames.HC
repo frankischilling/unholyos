@@ -241,6 +241,49 @@ Bool AcfTaskDel()
   return TRUE;
 }
 
+// KTask.HC assigns the parent's GS before it creates the child's heaps.
+// Both tasks stay detached so the CPU record can live on this stack.
+CTask *acf_parent,*acf_child;
+I64 acf_seen,acf_inherited;
+
+U0 AcfParentAlloc(U8 *p)
+{
+  if (Fs!=acf_task) return;
+  if (!acf_seen++)
+    acf_child=p;
+  else if (acf_child->parent_task==acf_parent && acf_child->gs==acf_parent->gs)
+    acf_inherited++;
+}
+
+Bool AcfParent()
+{
+  CCPU local;
+  U0 (*drop)(CTask *);
+  U8 *m=ext[EXT_HEAPLOG_MALLOC];
+  CTask *task;
+  I64 sp=GetRSP;
+  Bool ok;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  drop=&TaskDel;
+  acf_parent=Spawn(NULL,NULL,"Parent",-1,Fs,0,0);
+  if (!acf_parent) return FALSE;
+  acf_parent->gs=&local;
+  acf_task=Fs;
+  acf_seen=acf_inherited=0;
+  ext[EXT_HEAPLOG_MALLOC]=&AcfParentAlloc;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  task=Spawn(NULL,NULL,"Child",-1,acf_parent,0,0);
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  acf_task=NULL;
+  ok=task && task==acf_child && task->gs==&local &&
+     task->hash_table->next==acf_parent->hash_table &&
+     acf_seen==7+(sys_data_bp!=NULL) && acf_inherited==acf_seen-1;
+  if (task) (*drop)(task);
+  (*drop)(acf_parent);
+  return ok && GetRSP==sp;
+}
+
 Bool AcfReload(Bool init,U8 *words)
 {
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
@@ -489,6 +532,7 @@ U0 ACWordFrames()
     if (AcfReload(TRUE,buf)) bits|=32;
     if (AcfSpawn) bits|=0x4000;
     if (AcfTaskDel) bits|=0x8000;
+    if (AcfParent) bits|=0x10000;
     for (i=CT_NONE;i<=CT_8_BIT;i++)
       if (AcfArchive(i)) Bts(&bits,i+5);
     HashTableDel(ac.hash_table);

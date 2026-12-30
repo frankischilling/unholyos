@@ -97,7 +97,7 @@ struct CHeapCall
   const uintptr_t *rbp;
   uint8_t *(*execute)(uintptr_t,void *,const uintptr_t *);
 
-  uint8_t *Invoke(uintptr_t request,void *mem_task) const
+  [[gnu::always_inline]] uint8_t *Invoke(uintptr_t request,void *mem_task) const
   {
     return execute(request,mem_task,rbp);
   }

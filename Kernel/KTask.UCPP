@@ -630,7 +630,7 @@ CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
   }
   task->task_signature = TASK_SIGNATURE_VAL;
   task->parent_task = parent;
-  task->gs = cpu;
+  task->gs = parent->gs;
   auto heap=[&](CBlkPool *bp) {
     return frame.execute?reinterpret_cast<CHeapCtrl *>(frame.Invoke(nullptr,
         HeapCtrlInitHC,task,bp)):HeapCtrlInit(task,bp);
@@ -673,7 +673,6 @@ CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
     CMemLock lock(task_tree_flags);
     attached = TaskCanParent(parent);
     if (attached) {
-      task->gs = parent->gs;
       task->hash_table->next = parent->hash_table;
       if (flags&JOBF_ADD_TO_QUE) {
         TaskQueInsChildCpp(task);

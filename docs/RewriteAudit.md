@@ -945,15 +945,26 @@ In `Kernel/StrPrint.HC`, `Silent` suppresses output after `PrintErr` and
 checks 28 heap events per diagnostic, including the names that
 `StrPrintFunSeg` formats for `%p` and `%P`.
 
-The last two checks follow the local task calls in `Kernel/KTask.HC`
-and `Kernel/Mem/HeapCtrl.HC`. When `ACInit` turns autocomplete back on,
-`Spawn` allocates the task on Adam's code heap. The heap controls belong
-to Adam. The FPU state, hash table, stack and directory string belong to
-the child. A separate test releases a detached child and checks the
-callers of `Free` for each heap control and the task itself. TempleOS
-and both UnholyOS builds printed `AC word frames FFFF DONE` on VMware.
-These checks cover local creation and direct deletion. They do not
-trace the work queue on another CPU.
+The local task checks follow `Kernel/KTask.HC` and `Kernel/Mem/HeapCtrl.HC`.
+When `ACInit` turns autocomplete back on, `Spawn` allocates the task on
+Adam's code heap. The heap controls belong to Adam. The FPU state, hash
+table, stack and directory string belong to the child. A separate test
+releases a detached child and checks the callers of `Free` for each heap
+control and the task itself.
+
+In `Spawn`, the first allocation gives the hook a pointer to the child.
+At each subsequent allocation, the hook checks that `parent_task` and
+`gs` already point to the parent and its CPU record. The test gives the
+detached parent a private record so it can distinguish inheritance from
+a read of the current CPU. The VMware guests printed
+`AC word frames 1FFFF DONE`. This test covers local creation and direct
+deletion. It does not dispatch work to another CPU.
+
+[HeapFrames.HC](../Linux/Fixtures/HeapFrames.HC) fills each allocation
+for `CAlloc(55,Fs)` and `ACAlloc(63)` in the heap hook. The allocator
+in `Kernel/Mem/MAllocFree.HC` can then apply the system heap fill byte.
+Both calls must clear exactly the requested bytes and leave the fill
+byte in the padding. The VMware guests printed `Heap frames 7FFF DONE`.
 
 [ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
 populated tables on a RAM drive. The two passes produce

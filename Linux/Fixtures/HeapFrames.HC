@@ -10,6 +10,7 @@ U0 HeapFrameLog(U8 *p)
   if (Fs!=heap_frame_owner || heap_frame_n>=16) return;
   j=heap_frame_n++;
   heap_frame_base[j]=p;
+  if (j==1 || j==2) MemSet(p,0x5A,MSize(p));
   for (i=0;i<6;i++) heap_frame_pc[j][i]=Caller(i);
   bp=*bp;
   if (ChkPtr(bp) && ChkPtr(*bp)) {
@@ -42,6 +43,17 @@ Bool HeapFrameRow(I64 j,U8 *p,I64 size,CTask *task,U8 *name,I64 arg,U8 *outer=NU
   if (outer)
     return HeapFrameSite(j,3,outer) && HeapFrameSite(j,4,"HeapFrames");
   return HeapFrameSite(j,3,"HeapFrames");
+}
+
+// The hook fills the whole chunk before CAlloc clears the requested bytes.
+Bool HeapFrameCleared(U8 *p,I64 len)
+{
+  I64 i,fill=0x5A;
+  if (Bt(&sys_heap_init_flag,0)) fill=sys_heap_init_val;
+  if (!p || MSize(p)<=len) return FALSE;
+  for (i=0;i<len;i++) if (p[i]) return FALSE;
+  for (;i<MSize(p);i++) if (p[i]!=fill) return FALSE;
+  return TRUE;
 }
 
 U0 HeapFrames()
@@ -92,6 +104,8 @@ U0 HeapFrames()
   if (HeapFrameRow(8,p[8],11,adam_task,"StrNew",src,"AStrNew")) bits|=1024;
   if (HeapFrameRow(9,p[9],1,NULL,"StrNew",NULL) && !*p[9]) bits|=2048;
   if (HeapFrameRow(10,p[10],1,adam_task,"StrNew",NULL,"AStrNew") && !*p[10]) bits|=4096;
+  if (HeapFrameCleared(p[1],55)) bits|=0x2000;
+  if (HeapFrameCleared(p[2],63)) bits|=0x4000;
   for (i=0;i<11;i++) Free(p[i]);
   Free(src);
   "Heap frames %X DONE\n",bits;
