@@ -30,6 +30,7 @@ ISOCommands
 ISOLayout
 WholeFileFull
 WholeCalls
+CopyCalls
 RawSectorState
 FatPrivate
 RAMWriteRetry

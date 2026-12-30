@@ -1068,14 +1068,12 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
 int64_t DelOrThrow(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,const CDiagnosticCaller &caller);
-uint64_t Copy(const char *src,const char *dst,const CDiagnosticCaller &caller);
-uint64_t Move(const char *f1,const char *f2,const CDiagnosticCaller &caller);
-extern "C" uint64_t CopyCpp(const char *src, const char *dst);
-extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
+extern "C" uint64_t CopyCpp(const char *src, const char *dst,CExeFrame frame);
+extern "C" uint64_t MoveCpp(const char *f1, const char *f2,CExeFrame frame);
 int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
                  const char *dvd_aligned);
 extern "C" int64_t CopyTreeCpp(const char *src, const char *dst,
-                                uint8_t no_mask);
+                                uint8_t no_mask,CExeFrame frame);
 extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags,CExeFrame frame);
 inline constexpr uint64_t SCAN_FLAG_EXCEPTION=0x67616C466E616353ULL; // ScanFlag
 int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);

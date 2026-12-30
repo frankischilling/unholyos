@@ -5,6 +5,8 @@ extern "C" void TouchFileHC(),FileFindHC(),DirNewHC(),DirMkHC();
 extern "C" void DelTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 
 extern "C" void PrintHC(),PrintErrHC(),StrPrintFlagsHC(),_FREE(),DirTreeDelHC();
+extern "C" void _MALLOC(),DirContextNewHC(),DirContextDelHC(),FileNameAbsHC();
+extern "C" void DirNameAbsHC(),DirCurHC(),LinkedLstCntHC();
 extern "C" void StrFirstRemHC(),StrLastRemHC(),NowHC();
 
 extern "C" void DefineHC(),ScanFlagsHC(),ThrowHC(),Let2DrvHC(),StrNewHC(),IsDirHC();
@@ -26,7 +28,6 @@ struct CFileUtilitySearch
   const char *mask;
   uint64_t flags;
   CExeFrame frame;
-  const CDiagnosticCaller *caller;
 };
 
 extern "C" CDirEntry *FileUtilityGuard(void *owner,CFileCleanup release,
@@ -34,67 +35,87 @@ extern "C" CDirEntry *FileUtilityGuard(void *owner,CFileCleanup release,
 
 extern "C" CDirEntry *FileUtilitySearchCpp(const CFileUtilitySearch &search)
 {
-  if (search.caller)
-    return FilesFindGuestCpp(search.mask,search.flags,*search.caller);
   return FileUtilityList(search.frame,search.mask,search.flags);
 }
 
 extern "C" CDirEntry *FileUtilityFind(const char *mask,uint64_t flags,CExeFrame frame,
                                       void *owner,CFileCleanup release)
 {
-  return FileUtilityGuard(owner,release,{mask,flags,frame,nullptr});
+  return FileUtilityGuard(owner,release,{mask,flags,frame});
 }
 
-uint64_t Copy(const char *src,const char *dst,const CDiagnosticCaller &caller)
+struct CCopyCommand
 {
-  auto *first=FilesFindGuestCpp(src,FUF_CLUS_ORDER,caller);
-  if (!first)
-    return false;
-  bool bad_drive=false;
-  if (!IsDirChecked(dst,&bad_drive)) {
-    DirTreeDelCpp(first);
-    if (bad_drive)
-      RaiseHolyC(0x767244); // Drv
-    uint64_t error=0;
-    auto res=CopySingleChecked(src,dst,false,error,{CopySingleHC,&caller});
-    if (error)
-      RaiseHolyC(error);
+  CExeFrame frame;
+  CDirContext *dirc=nullptr;
+  CDirEntry *tree=nullptr;
+  char *st1=nullptr,*st2=nullptr;
+
+  static void Release(void *owner)
+  {
+    auto &cmd=*static_cast<CCopyCommand *>(owner);
+    // Leave the failed copy's directory current, as in ADskA.HC.
+    DirContextDelChecked(cmd.dirc,false);
+    DirTreeDelCpp(cmd.tree);
+    Free(cmd.st2);
+    Free(cmd.st1);
+  }
+
+  void Restore()
+  {
+    frame.Invoke(dirc,DirContextDelHC,true);
+    dirc=nullptr;
+  }
+
+  void Drop(char *&name)
+  {
+    auto *st=name;
+    name=nullptr;
+    frame.Invoke(st,_FREE);
+  }
+
+  void DropTree()
+  {
+    auto *first=tree;
+    tree=nullptr;
+    frame.Invoke(first,DirTreeDelHC);
+  }
+};
+
+extern "C" uint64_t CopyCpp(const char *src,const char *dst,CExeFrame frame)
+{
+  CCopyCommand cmd{frame};
+  return FileCleanupCall(&cmd,CCopyCommand::Release,[&] {
+    cmd.tree=FileUtilityList(frame,src,FUF_CLUS_ORDER);
+    if (!cmd.tree)
+      return false;
+    if (!frame.Invoke(dst,IsDirHC)) {
+      cmd.DropTree();
+      return bool(frame.Invoke(src,CopySingleHC,dst));
+    }
+    bool res=true;
+    cmd.dirc=reinterpret_cast<CDirContext *>(frame.Invoke(dst,DirContextNewHC,true,0,0));
+    if (cmd.dirc) {
+      for (auto *de=cmd.tree;de;de=de->next)
+        if (!(de->attr&RS_ATTR_DIR)) {
+          cmd.st1=reinterpret_cast<char *>(frame.Invoke(de->name,FileNameAbsHC,0));
+          if (!frame.Invoke(de->full_name,CopySingleHC,cmd.st1))
+            res=false;
+          cmd.Drop(cmd.st1);
+        }
+      cmd.Restore();
+    }
+    cmd.DropTree();
     return res;
-  }
-  bool res=true;
-  uint64_t error=0;
-  if (auto *dirc=DirContextNewChecked(dst,true,false,false,nullptr,nullptr,&caller)) {
-    for (auto *de=first;de && !error;de=de->next)
-      if (!(de->attr & RS_ATTR_DIR)) {
-        auto *st=FileNameAbsChecked(de->name,*CurrentTask(),0,error);
-        if (!st || !CopySingleChecked(de->full_name,st,false,error,{CopySingleHC,&caller}))
-          res=false;
-        Free(st);
-      }
-    DirContextDelChecked(dirc,!error,&caller);
-  }
-  DirTreeDelCpp(first);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  });
 }
 
-extern "C" uint64_t CopyCpp(const char *src,const char *dst)
+extern "C" uint64_t MoveCpp(const char *f1,const char *f2,CExeFrame frame)
 {
-  return Copy(src,dst,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-uint64_t Move(const char *f1,const char *f2,const CDiagnosticCaller &caller)
-{
-  if (!Copy(f1,f2,{CopyHC,&caller}))
+  if (!frame.Invoke(f1,CopyHC,f2))
     return false;
-  DelOrThrow(f1,false,false,true,{DelHC,&caller});
+  frame.Invoke(f1,DelHC,0,0,true);
   return true;
-}
-
-extern "C" uint64_t MoveCpp(const char *f1,const char *f2)
-{
-  return Move(f1,f2,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
@@ -133,25 +154,41 @@ static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
 }
 
 extern "C" int64_t CopyTree2Cpp(CDirEntry *tmpde,int64_t src_dir_len,
-                                 int64_t dst_dir_len,const char *dst_dir)
+                                 int64_t dst_dir_len,const char *dst_dir,CExeFrame frame)
 {
-  uint64_t error=0;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto res=CopyTree2(tmpde,src_dir_len,dst_dir_len,dst_dir,nullptr,error,caller);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  char *st=nullptr;
+  return FileCleanupCall(&st,[](void *p) { Free(*static_cast<char **>(p)); },[&] {
+    int64_t res=1;
+    for (auto *de=tmpde;de;de=de->next) {
+      auto len=StrLen(de->full_name);
+      if (len<uint64_t(src_dir_len) || dst_dir_len<0)
+        continue;
+      st=reinterpret_cast<char *>(frame.Invoke(
+          reinterpret_cast<void *>(len+dst_dir_len+2),_MALLOC,0));
+      if (!st)
+        continue;
+      MemCpy(st,dst_dir,dst_dir_len);
+      MemCpy(st+dst_dir_len,de->full_name+src_dir_len,len-src_dir_len+1);
+      if (de->attr&RS_ATTR_DIR) {
+        frame.Invoke(st,DirMkHC,frame.Invoke(de->sub,LinkedLstCntHC));
+        res+=frame.Invoke(de->sub,CopyTree2HC,src_dir_len,dst_dir_len,dst_dir);
+      } else if (frame.Invoke(de->full_name,CopySingleHC,st))
+        res++;
+      auto *path=st;
+      st=nullptr;
+      frame.Invoke(path,_FREE);
+    }
+    return res;
+  });
 }
 
 static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
-                               const char *dvd_aligned,uint64_t &error,bool guest,
+                               const char *dvd_aligned,uint64_t &error,
                                const CDiagnosticCaller &caller)
 {
   auto &task=*CurrentTask();
   auto *st1=DirNameAbsChecked(src,task,error);
   auto *st2=st1 ? DirNameAbsChecked(dst,task,error) : nullptr;
-  // ADskA.HC checks the absolute masks before DirContextNew splits
-  // off a wildcard. The source list is complete before creating dst.
   size_t i1=st1?StrLen(st1):0;
   const bool valid=st2 && (StrNCmpCpp(st1,st2,i1) || (st2[i1]!='/' && st2[i1]));
   Free(st1);
@@ -160,31 +197,25 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
     return 0;
 
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive,guest?&error:nullptr,&caller);
+  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive,nullptr,&caller);
   if (!dirc) {
     if (bad_drive)
       error=0x767244; // Drv
     return 0;
   }
-  CDirEntry *de;
-  if (guest)
-    de=FileUtilityGuard(dirc,[](void *p) {
-      DirContextDelChecked(static_cast<CDirContext *>(p),false);
-    },{dirc->mask,FUF_RECURSE,{},&caller});
-  else
-    de=FilesFindCpp(dirc->mask,FUF_RECURSE);
+  auto *de=FilesFindCpp(dirc->mask,FUF_RECURSE);
   st1=DirCurCpp(nullptr,nullptr);
   DirContextDelChecked(dirc,true,&caller);
   int64_t res=0;
   if (st1 && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive,
-                                       guest?&error:nullptr,&caller))) {
+                                       nullptr,&caller))) {
     st2=DirCurCpp(nullptr,nullptr);
-    if (st2 && (guest || WritableFS(*dirc->dv))) {
+    if (st2 && WritableFS(*dirc->dv)) {
       i1=StrLen(st1);
       size_t i2=StrLen(st2);
       res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned,error,{CopyTree2HC,&caller});
     }
-    DirContextDelChecked(dirc,!guest || !error,&caller);
+    DirContextDelChecked(dirc,true,&caller);
     Free(st2);
   }
   DirTreeDelCpp(de);
@@ -198,18 +229,44 @@ int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
                  const char *dvd_aligned)
 {
   uint64_t error=0;
-  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error,false,{CopyTreeHC});
+  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error,{CopyTreeHC});
   return error ? 0 : res;
 }
 
-extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
+extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask,CExeFrame frame)
 {
-  uint64_t error=0;
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto res=CopyTreeChecked(src,dst,no_mask,nullptr,error,true,caller);
-  if (error)
-    RaiseHolyC(error);
-  return res;
+  CCopyCommand cmd{frame};
+  return FileCleanupCall(&cmd,CCopyCommand::Release,[&]() -> int64_t {
+    // Compare absolute masks before opening the source or making the destination.
+    cmd.st1=reinterpret_cast<char *>(frame.Invoke(src,DirNameAbsHC));
+    cmd.st2=reinterpret_cast<char *>(frame.Invoke(dst,DirNameAbsHC));
+    size_t i1=StrLen(cmd.st1);
+    const bool inside=!StrNCmpCpp(cmd.st1,cmd.st2,i1) &&
+                      (cmd.st2[i1]=='/' || !cmd.st2[i1]);
+    cmd.Drop(cmd.st1);
+    cmd.Drop(cmd.st2);
+    if (inside)
+      return 0;
+    cmd.dirc=reinterpret_cast<CDirContext *>(frame.Invoke(src,DirContextNewHC,true,0,no_mask));
+    if (!cmd.dirc)
+      return 0;
+    cmd.tree=FileUtilityList(frame,cmd.dirc->mask,FUF_RECURSE);
+    cmd.st1=reinterpret_cast<char *>(frame.Invoke(nullptr,DirCurHC,0));
+    cmd.Restore();
+    i1=StrLen(cmd.st1);
+    int64_t res=0;
+    cmd.dirc=reinterpret_cast<CDirContext *>(frame.Invoke(dst,DirContextNewHC,true,true,0));
+    if (cmd.dirc) {
+      cmd.st2=reinterpret_cast<char *>(frame.Invoke(nullptr,DirCurHC,0));
+      auto i2=StrLen(cmd.st2);
+      res=frame.Invoke(cmd.tree,CopyTree2HC,i1==3?2:i1,i2==3?2:i2,cmd.st2);
+      cmd.Restore();
+      cmd.Drop(cmd.st2);
+    }
+    cmd.DropTree();
+    cmd.Drop(cmd.st1);
+    return res;
+  });
 }
 
 static int64_t DelTreeDirs(CDirEntry *de,const CDiagnosticCaller &caller)
