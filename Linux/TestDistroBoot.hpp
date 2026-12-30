@@ -888,10 +888,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool supplemental_raw=mode.starts_with("--supplemental-raw");
     const char *machine = "pc";
     const auto *accel = catalog ? "kvm" : std::getenv("FRAME_ACCEL");
-    if (accel) {
-      Check(std::string_view(accel) == "tcg" || std::string_view(accel) == "kvm",
-            "FRAME_ACCEL must be tcg or kvm");
-      machine = std::string_view(accel) == "kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
+    const std::string_view backend=accel?accel:"";
+    if (backend=="kvm:tcg")
+      machine="pc,accel=kvm:tcg";
+    else if (accel) {
+      Check(backend=="tcg" || backend=="kvm","FRAME_ACCEL must be tcg, kvm or kvm:tcg");
+      machine=backend=="kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
     }
     const bool suite_disk=mode=="--ostest-disk";
     CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, suite_disk?"1024":"512", false,
@@ -971,11 +973,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     vm.Connect();
     if (accel) {
       const auto reply = vm.Command(R"({"execute":"query-kvm"})");
-      const bool kvm = std::string_view(accel) == "kvm";
-      Check(reply.find(kvm ? R"("enabled": true)" : R"("enabled": false)") !=
-                std::string::npos,
+      const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
+      const auto *active=kvm?"kvm":"tcg";
+      Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
+            (backend=="kvm:tcg" || backend==active),
             "QEMU did not confirm the requested frame accelerator");
-      std::cout << "Frame accelerator " << accel << " confirmed by QEMU\n";
+      std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
     }
     if (hard_drive)
       ChooseHDBoot(vm, dir);

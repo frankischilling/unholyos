@@ -20,6 +20,8 @@ $(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.UCPP Linux/MakeTestBoot.mk
 # ProfilerProbe needs an idle interrupt during its 60 ms sleep. Run these
 # after the other guests, in this order if they ever share a shard.
 ifeq ($(CI_SHARD),1)
+# Run the original two billion iterations even on runners without KVM.
+test-fixed-point-lecture: private export FRAME_ACCEL ?= kvm:tcg
 test-bling: | $(filter-out test-bling test-bling-include test-cpu-rep,$(MAKECMDGOALS))
 test-bling-include: | $(filter-out test-bling-include test-cpu-rep,$(MAKECMDGOALS))
 test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))

@@ -892,7 +892,8 @@ inline void CCharacterGraphicsTest::RunDocGraphics()
 
   vm.ResetDeadline(80s);
   cmd(R"(DocClear(,1);dgr=PopUpColorLighting("Lighting colors\n");0;)");
-  const auto lighting = visible(wait_text("__WHITE"));
+  // The first swatch can appear while the second column is still drawing.
+  const auto lighting = visible(wait_text("__WHITE              __ __WHITE              __"));
   Check(lighting.find("Single-Sided Full-Range") != std::string::npos &&
             lighting.find("Double-Sided Half-Range") != std::string::npos,
         "Missing lighting choices");
