@@ -50,6 +50,7 @@
 #include "TestWindowDrag.hpp"
 #include "TestKernelMP.hpp"
 #include "TestStaffMode.hpp"
+#include "TestDictionaryInstall.hpp"
 #include <cstdlib>
 int main(int argc, char **argv)
 {
@@ -978,59 +979,8 @@ int main(int argc, char **argv)
   }
   if ((argc == 5 || argc == 6) &&
       (mode == "--dictionary-install" || mode == "--dictionary-install-reference" ||
-       mode == "--dictionary-retry" || mode == "--dictionary-write-failure")) {
-    const bool reference = mode.ends_with("-reference");
-    const bool write_failure = mode == "--dictionary-write-failure";
-    char path[] = "/tmp/unholyos-dictionary-install-XXXXXX";
-    if (argc == 5 && !mkdtemp(path))
-      return 1;
-    const auto dir = argc == 6 ? fs::absolute(argv[5]) : fs::path(path);
-    try {
-      fs::create_directories(dir);
-      const auto original = FileRead(argv[4]);
-      const auto disk = dir / "owned.img";
-      fs::copy_file(argv[4], disk);
-      fs::path fault;
-      if (write_failure || mode == "--dictionary-retry") {
-        // This fixture puts ACDefs.DATA at LBA 27078. Fail 8.9 MB into its write.
-        constexpr uint64_t definitions_lba = 27078, written_sectors = 8948736 / 512;
-        fault = dir / "ata-error.conf";
-        WriteQemuDiskFault(fault, "write_aio", definitions_lba + written_sectors,
-                           !write_failure);
-      }
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, disk, true, reference,
-                  false, fault);
-      vm.Connect();
-      DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
-                             reference, false, false, false, false, false,
-                             false, false, false, {}, {}, 0x20000000, {},
-                             CStockStartup::None, write_failure
-                                 ? CDesktopTest::DictionaryWriteFailure
-                                 : CDesktopTest::DictionaryInstall);
-      vm.Quit();
-      const auto written = FileRead(disk);
-      constexpr size_t fat1 = 2080 * 512, fat2 = 2593 * 512, fat_bytes = 513 * 512;
-      Check(written.size() == original.size() && written != original,
-            "The dictionary did not reach the scratch disk");
-      Check(written.size() >= fat2 + fat_bytes &&
-                std::equal(written.begin() + fat1, written.begin() + fat2,
-                           written.begin() + fat2),
-            "The dictionary disk FAT mirrors differ");
-      if (write_failure) {
-        Check(std::equal(written.begin() + fat1, written.begin() + fat2 + fat_bytes,
-                         original.begin() + fat1),
-              "The failed dictionary write left allocated clusters");
-        std::cout << "Both FAT copies match the original after the failed dictionary write\n";
-      }
-      Check(FileRead(argv[4]) == original, "The dictionary disk fixture was modified");
-      if (argc == 5)
-        fs::remove_all(dir);
-      return 0;
-    } catch (const std::exception &error) {
-      std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
-      return 1;
-    }
-  }
+       mode == "--dictionary-retry" || mode == "--dictionary-write-failure"))
+    return TestDictionaryInstall(argc,argv,mode);
   if ((argc == 5 || argc == 6) &&
       (mode == "--dictionary-generator" || mode == "--dictionary-generator-check" ||
        mode == "--dictionary-generator-reference" || mode == "--dictionary-generator-reference-check" ||

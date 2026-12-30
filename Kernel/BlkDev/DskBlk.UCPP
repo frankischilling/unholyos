@@ -142,7 +142,7 @@ static CBlkResult BlkDevWriteBytesHeld(CBlkDev &bd,const uint8_t *buf,uint64_t p
   bool image=bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE;
   // Byte writes validate the complete extent up front. HolyC enters
   // the parent through BlkImageTransfer after checking the source file.
-  const bool guest=mode==CBlkWrite::Guest;
+  const bool guest=mode==CBlkWrite::Guest || mode==CBlkWrite::File;
   if (!guest && (image || image_origin) && !BlkDevImageChain(bd,true))
     return CBlkResult::Rejected;
   if (bd.flags&BDF_READ_ONLY && !(bd.flags&BDF_READ_ONLY_OVERRIDE))
@@ -279,9 +279,10 @@ static CBlkResult BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool wr
 }
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                                  int64_t blk,int64_t count,bool guest,
+                                  int64_t blk,int64_t count,CBlkWrite mode,
                                   const CFile *image_origin=nullptr,const uintptr_t *frame=nullptr)
 {
+  const bool guest=mode!=CBlkWrite::Bytes;
   auto *bd=dv->bd;
   if (!dst && !src) return CBlkResult::Rejected;
   auto result=BlkReadyRange(dv,blk,count,guest && src,guest);
@@ -301,8 +302,7 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
     if (!ATAWBlks(*dv,const_cast<uint8_t *>(src),blk,count))
       return CBlkResult::ATAError;
   } else if (src)
-    result=BlkDevWriteBytesHeld(*bd,src,pos,bytes,guest?dv:nullptr,image_origin,
-                                guest ? CBlkWrite::Guest : CBlkWrite::Bytes,frame);
+    result=BlkDevWriteBytesHeld(*bd,src,pos,bytes,guest?dv:nullptr,image_origin,mode,frame);
   else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
     if (!ATARBlks(*dv,dst,blk,count))
       return bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
@@ -348,7 +348,7 @@ static CBlkResult BlkImageTransfer(CBlkDev &image,uint8_t *dst,const uint8_t *sr
   } else {
     if (dv->fs_type&~FSG_TYPE_MASK) return CBlkResult::DriveError;
     const bool unlock=DrvLockCpp(dv);
-    result=BlkTransferHeld(dv,dst,src,at,count,true,f);
+    result=BlkTransferHeld(dv,dst,src,at,count,CBlkWrite::Guest,f);
     if (unlock) DrvUnlockCpp(dv,false);
   }
   if (result==CBlkResult::Done || result==CBlkResult::ATAIdleError)
@@ -363,7 +363,7 @@ static CBlkResult BlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
   if ((!dst && !src) || !BlkRange(dv,blk,count))
     return CBlkResult::Rejected;
   CDiskLock lock(*dv);
-  return BlkTransferHeld(dv,dst,src,blk,count,guest);
+  return BlkTransferHeld(dv,dst,src,blk,count,guest?CBlkWrite::Guest:CBlkWrite::Bytes);
 }
 
 extern "C" uint64_t BlkReadCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t count)
@@ -399,7 +399,7 @@ static bool BlkGuestResult(CDrv *dv,const uint8_t *src,int64_t blk,int64_t cnt,
 
 static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
                          int64_t cnt,uint64_t &error,const uintptr_t *rbp,const CFile *origin,
-                         bool *idle_error=nullptr)
+                         bool *idle_error=nullptr,CBlkWrite mode=CBlkWrite::Guest)
 {
   error=0;
   if (cnt<=0) return true;
@@ -415,7 +415,7 @@ static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
     // A cold drive or a missing first letter can throw inside BlkDevInit.
     if (rbp && (!(bd->flags&BDF_INITIALIZED) || !Let2DrvCpp(bd->first_drv_let,false)))
       io.frame.Invoke(bd,BlkDevInitHC);
-    auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true,origin,rbp);
+    auto result=BlkTransferHeld(dv,dst,src,blk,cnt,mode,origin,rbp);
     if (idle_error) *idle_error=result==CBlkResult::ATAIdleError;
     const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
     if (io.unlock) DrvUnlockCpp(dv,false);
@@ -482,6 +482,14 @@ extern "C" CBlkWriteResult BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t 
   bool idle=false;
   bool okay=BlkGuestCall(dv,nullptr,buf,blk,cnt,error,rbp,origin,&idle);
   return {error?error:uint64_t(okay),idle};
+}
+
+extern "C" uint64_t BlkWriteFileCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt,
+                                    const uintptr_t *rbp)
+{
+  uint64_t error;
+  bool okay=BlkGuestCall(dv,nullptr,buf,blk,cnt,error,rbp,nullptr,nullptr,CBlkWrite::File);
+  return error?error:uint64_t(okay);
 }
 
 bool BlkWriteZeroStart(CDrv *dv,int64_t cnt)

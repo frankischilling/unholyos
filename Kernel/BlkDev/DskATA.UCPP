@@ -158,7 +158,7 @@ extern "C" void ATACmdCpp(CBlkDev &bd,uint8_t cmd)
   PortNop();
 }
 
-static int ATAWait(const CBlkDev &bd, uint64_t deadline, uint8_t mask)
+static int ATAWait(const CBlkDev &bd,uint64_t deadline,uint8_t mask,bool yield=false)
 {
   // With IF clear the PIT may stall during early mount. A zero HolyC timeout
   // (UINT64_MAX here) still waits without a time or poll limit.
@@ -172,7 +172,11 @@ static int ATAWait(const CBlkDev &bd, uint64_t deadline, uint8_t mask)
           (!mask || (status & (mask | ATAS_ERR | ATAS_DF))))
         return status;
     }
-    asm volatile("pause");
+    // Let the desktop and progress workers run while the channel is busy.
+    if (yield)
+      _YIELD();
+    else
+      asm volatile("pause");
   } while (deadline==UINT64_MAX ||
            ((cnts.HPET_freq || ++polls<0x200000) && ATANow()<=deadline));
   return -1;
@@ -664,7 +668,7 @@ static CBlkResult ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,u
   bd.flags|=BDF_LAST_WAS_WRITE;
   uint16_t port=bd.base0+ATAR0_DATA;
   for (unsigned i=0;i<cnt;i++) {
-    const int status=ATAWait(bd,ATADeadline(1000),ATAS_DRQ);
+    const int status=ATAWait(bd,ATADeadline(1000),ATAS_DRQ,mode!=CBlkWrite::Bytes);
     constexpr auto ready=ATAS_DRDY|ATAS_DRQ;
     if (status<0 || (status&(ready|ATAS_ERR|ATAS_DF))!=ready)
       return CBlkResult::ATAError;
@@ -680,10 +684,11 @@ static CBlkResult ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,u
   }
   // DskATA.HC has no deadline on the final ATAWaitNotBUSY. ATAWBlks
   // counts the command even when ERR appears after the last data word.
-  int status=ATAWait(bd,mode==CBlkWrite::Bytes?ATADeadline(1000):UINT64_MAX,0);
+  int status=ATAWait(bd,mode==CBlkWrite::Bytes?ATADeadline(1000):UINT64_MAX,0,
+                     mode!=CBlkWrite::Bytes);
   if (status<=0 || (status&(ATAS_DRQ|ATAS_DF)))
     return CBlkResult::ATAError;
-  if (mode==CBlkWrite::Guest || (mode==CBlkWrite::Bytes && !(status&ATAS_ERR)))
+  if (mode==CBlkWrite::Guest || (mode!=CBlkWrite::ATA && !(status&ATAS_ERR)))
     __atomic_add_fetch(&blkdev.write_cnt,cnt,__ATOMIC_RELAXED);
   return status&ATAS_ERR?CBlkResult::ATAIdleError:CBlkResult::Done;
 }
@@ -702,7 +707,7 @@ static CBlkResult ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint64_t lba,uint8
   for (unsigned retry=0;;retry++) {
     auto result=ATAWriteBlksOnce(bd,buf,lba,cnt,mode,retry);
     if (result==CBlkResult::Done ||
-        (result==CBlkResult::ATAIdleError && mode!=CBlkWrite::Bytes))
+        (result==CBlkResult::ATAIdleError && (mode==CBlkWrite::Guest || mode==CBlkWrite::ATA)))
       return result;
     if (!ATARecoverPIO(bd))
       return CBlkResult::ATAError;
@@ -738,7 +743,7 @@ CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t byte
   // Direct ATAWriteBlks calls bypass it. Native byte writes use full
   // batches and still require a successful final controller status.
   size_t batch=128;
-  if (mode==CBlkWrite::Guest) {
+  if (mode==CBlkWrite::Guest || mode==CBlkWrite::File) {
     if (bd.max_writes<=0) return CBlkResult::Rejected;
     if (bd.max_writes<128) batch=bd.max_writes;
   }
@@ -751,6 +756,9 @@ CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t byte
       auto cnt=bytes/BLK_SIZE>batch?batch:bytes/BLK_SIZE;
       take=cnt*BLK_SIZE;
       auto result=ATAWriteBlks(bd,buf,pos/BLK_SIZE,cnt,mode);
+      // Never publish a whole file after an unrecoverable sector error.
+      if (mode==CBlkWrite::File && result==CBlkResult::ATAIdleError)
+        return CBlkResult::Rejected;
       if (result==CBlkResult::ATAIdleError && mode!=CBlkWrite::Bytes)
         idle_error=true;
       else if (result!=CBlkResult::Done)

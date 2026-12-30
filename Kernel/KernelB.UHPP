@@ -538,7 +538,8 @@ bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);
 enum class CBlkResult : uint8_t {Rejected,Done,ATAError,ATAIdleError,DriveError,DeviceError};
-enum class CBlkWrite : uint8_t {Bytes,ATA,Guest};
+// Whole-file writes follow BlkWrite's limits but check the last ATA status.
+enum class CBlkWrite : uint8_t {Bytes,ATA,Guest,File};
 CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                          CBlkWrite mode);
 bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent);

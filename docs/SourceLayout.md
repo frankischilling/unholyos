@@ -5946,8 +5946,17 @@ block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
 lock. Each sector uses 128 doublewords, matching `RepOutU32` in
 `Kernel/BlkDev/DskATA.HC`. `BlkWrite` uses the live `max_writes`.
 The driver waits for the final BSY to clear without an extra FLUSH
-CACHE command. [The ATA probes](ATA.md#persistent-pio-errors) check
-the command counts, final ERR and cached data on a failed write.
+CACHE command. Guest writes yield after three unsuccessful status
+samples so the desktop and `ACProgressTask` can run. A native byte
+write can run before the scheduler starts and polls with PAUSE.
+
+[The ATA probes](ATA.md#persistent-pio-errors) check the command
+counts, final ERR and cached data on a failed write. Whole-file
+writes on ATA use private entries inside `ClusBlkWrite` and
+`BlkWrite`. They keep the guest frames and cluster order. They check
+the final status before `FAT32FileWrite` or `RedSeaFileWrite` adds
+the directory entry. A direct HolyC block or stream write keeps
+the original return on an idle ERR.
 Both drivers allow three retries during transfer. The native PIO
 loop restarts each failed batch from its original sector and buffer.
 If a failed command leaves the channel occupied, the driver resets it
