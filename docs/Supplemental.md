@@ -210,7 +210,10 @@ and [Paintings2.HC](../Home/Supplemental/Sup1Blog/Paintings2.HC).
 It loads the first script with `CCF_JUST_LOAD`, calls `Main` with a missing
 HTML file and checks the message. It supplies three title and ID pairs
 in the saved editor format for the second script. The test compares the
-input, two-line sort and generated links byte for byte. Both guests print
+input, two-line sort and generated links byte for byte. A second input
+has eight records with repeated headings. Two runs must keep each ID
+with its title and produce the order D, G, F, B, C, H, A, E from the
+original sort. Both guests print `Equal paintings 3F DONE` and
 `Paintings FF DONE`.
 
 ## Circuit layout

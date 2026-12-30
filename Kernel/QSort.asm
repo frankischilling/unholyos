@@ -24,7 +24,6 @@ BITS 64
 %endmacro
 
 %macro SORT_LEAVE 1
-	CLD
 	POP	R15
 	POP	R14
 	POP	R11
@@ -58,12 +57,8 @@ BITS 64
 ; The callback sees the indirect target above its two arguments.
 ; R15 holds the pivot or its address.
 %macro SORT_COMPARE 2
-%ifidni %1,reference
-	; QSort2a reserves this slot once. Refresh it before each callback.
-	MOV	[RBP-88],R14
-%else
-	PUSH	R14
-%endif
+	; Refresh the HolyC indirect call slot, even when a callback wrote to it.
+	MOV	[RSP],R14
 	PUSH	R15
 %ifidni %1,value
 	PUSH	QWORD [%2]
@@ -71,9 +66,6 @@ BITS 64
 	PUSH	%2
 %endif
 	CALL	R14
-%ifnidni %1,reference
-	ADD	RSP,8
-%endif
 	TEST	RAX,RAX
 %endmacro
 
@@ -97,14 +89,14 @@ BITS 64
 	MOV	RDX,[R10+RAX*8]
 	LEA	R15,[RBP-32]
 	MOV	[R15],RDX
-	PUSH	R14
 %endif
+	SUB	RSP,8			; callback target
 	JMP	.left
-.prev:	SUB	R11,8
-	JMP	.right
 .next:	ADD	R10,8
 .left:	SORT_COMPARE %1,R10
 	JS	.next
+	JMP	.right
+.prev:	SUB	R11,8
 .right:	SORT_COMPARE %1,R11
 	JG	.prev
 	CMP	R10,R11
@@ -118,9 +110,7 @@ BITS 64
 	CMP	R10,R11
 	JBE	.left
 .done:
-%ifidni %1,reference
 	ADD	RSP,8
-%endif
 	LEA	RAX,[R11+8]
 	SUB	RAX,[RBP+16]
 	SAR	RAX,3
@@ -141,7 +131,8 @@ QSort2aHC:
 	SORT_WORDS reference,QSort2aHC
 
 ; Reuse both halves of tmp across the recursive calls. For widths 5 to 8
-; the first and last dwords cover the record without crossing its ends.
+; use the first and last dwords. For 9 to 16 use the first and last qwords.
+; Load both ends before storing so overlapping bytes agree.
 %macro SORT_COPY 2
 	MOV	RDI,%1
 	MOV	RSI,%2
@@ -159,6 +150,7 @@ QSort2bHC:
 	PUSH	RDI
 	PUSH	R12
 	PUSH	R13
+	SUB	RSP,8			; callback target
 	MOV	R12,[RBP+32]	; width
 	MOV	R14,[RBP+40]
 	MOV	R13,[RBP+48]	; tmp
@@ -175,11 +167,18 @@ QSort2bHC:
 	MOV	[R15],EAX
 	JMP	.left
 .wide:	CMP	R12,8
-	JA	.copy
+	JA	.wider
 	MOV	EDX,[RAX]
 	MOV	EAX,[RAX+R12-4]
 	MOV	[R15],EDX
 	MOV	[R15+R12-4],EAX
+	JMP	.left
+.wider:	CMP	R12,16
+	JA	.copy
+	MOV	RDX,[RAX]
+	MOV	RAX,[RAX+R12-8]
+	MOV	[R15],RDX
+	MOV	[R15+R12-8],RAX
 	JMP	.left
 .copy:	SORT_COPY R15,RAX
 	JMP	.left
@@ -193,6 +192,7 @@ QSort2bHC:
 	CMP	R10,R11
 	JA	.done
 	JE	.step
+	CLD				; first MemCpy of the swap
 	CMP	R12,4
 	JA	.pair
 	JB	.swap
@@ -203,7 +203,7 @@ QSort2bHC:
 	MOV	[R10],EAX
 	JMP	.step
 .pair:	CMP	R12,8
-	JA	.swap
+	JA	.qwords
 	MOV	EAX,[R11]
 	MOV	EDX,[R11+R12-4]
 	MOV	[R13],EAX
@@ -215,15 +215,29 @@ QSort2bHC:
 	MOV	[R10],EAX
 	MOV	[R10+R12-4],EDX
 	JMP	.step
-.swap:	CLD
-	SORT_COPY R13,R11
+.qwords:
+	CMP	R12,16
+	JA	.swap
+	MOV	RAX,[R11]
+	MOV	RDX,[R11+R12-8]
+	MOV	[R13],RAX
+	MOV	[R13+R12-8],RDX
+	MOV	RCX,[R10]
+	MOV	R8,[R10+R12-8]
+	MOV	[R11],RCX
+	MOV	[R11+R12-8],R8
+	MOV	[R10],RAX
+	MOV	[R10+R12-8],RDX
+	JMP	.step
+.swap:	SORT_COPY R13,R11
 	SORT_COPY R11,R10
 	SORT_COPY R10,R13
 .step:	ADD	R10,R12
 	SUB	R11,R12
 	CMP	R10,R11
 	JBE	.left
-.done:	MOV	RAX,R11
+.done:	ADD	RSP,8
+	MOV	RAX,R11
 	SUB	RAX,[RBP+16]
 	CQO
 	IDIV	R12
@@ -243,7 +257,7 @@ QSort2bHC:
 .empty:	RET	40
 
 ; Keep the 48-byte local area of Kernel/QSort.HC between the public
-; frame and both partitions. A heap callback can walk the same stack.
+; frame and both partitions. The scalar word path leaves DF alone.
 QSortHC:
 	MOV	RAX,[RSP+24]
 	TEST	RAX,RAX
@@ -274,8 +288,7 @@ QSortHC:
 	CALL	QSort2bHC
 	PUSH	QWORD [RBP-8]
 	CALL	_FREE
-.done:	CLD
-	MOV	RSP,RBP
+.done:	MOV	RSP,RBP
 	POP	RBP
 .empty:	RET	32
 
