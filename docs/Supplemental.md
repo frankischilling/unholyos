@@ -499,6 +499,10 @@ filenames. Two GR files with equal record timestamps but filenames 9,942
 ticks apart produce three BMP frames at 10 fps. The test checks the final
 640-by-480 composite, both source deletions and the absence of a fourth
 frame. The reference mode uses the verified supplemental disc.
+The [Workstation comparison](VMware.md) also runs the original
+supplemental utility with fractional frame intervals. It deliberately
+writes different timestamps into the GR headers so that using the
+wrong date source changes the results.
 
 `make test-supplemental-bmp-view` runs Terry A. Davis's original
 `Sup1Graphics/VanGogh/BMPView.HC` with its relative include of

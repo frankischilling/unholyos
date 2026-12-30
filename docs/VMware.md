@@ -401,6 +401,17 @@ compares every byte and deletes it. The comparator reports the median
 of nine samples each for 4 KiB and 64 KiB. These timings exclude
 formatting and data generation. They cover RAM storage only.
 
+[FrameDates.HC](../Linux/Fixtures/FrameDates.HC) checks GR conversion
+at five pairs of signed dates. The core utility reads the GR headers.
+[SupplementalFrames.HC](../Linux/Fixtures/SupplementalFrames.HC) loads
+the original disc 1 utility in a separate task and compiles the same
+probe against it. This time only the filenames contain the input dates.
+The expected frame counts are 3, 4, 4, 2 and 3. Each case reads back
+the two GR timestamps and the red and green pixels, checks the black
+background and verifies that conversion stopped at the expected frame.
+The results are `Frame dates 3FFFFFFF DONE` and
+`Supplemental frames 3FFFFFFF DONE`.
+
 [TSSAlloc.HC](../Linux/Fixtures/TSSAlloc.HC) gives a worker a private
 heap and runs out of space at each of the four allocations in
 `Kernel/MultiProc.HC::TSSNew`. It repeats the calls through

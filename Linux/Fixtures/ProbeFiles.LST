@@ -68,6 +68,7 @@ StrUtilsProbe
 UtilityFiles
 TouchProbe
 FileBMPProbe
+FrameDates
 MediaReadErrors
 FileReadCallers
 MediaDefaults
