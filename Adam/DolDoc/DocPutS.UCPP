@@ -13,25 +13,51 @@ static bool DocSkipChar(uint8_t ch,uint32_t skip)
   return ch<CH_SHIFT_SPACE && (skip & (uint32_t{1}<<ch));
 }
 
-static bool PutBase(CDoc &doc,uint8_t type,const char *text=nullptr,
+extern "C" void StrNewHC();
+
+static char *DocPutSAlloc(size_t size,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+  return reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
+}
+
+static bool PutBase(CDoc &doc,CExeFrame frame,uint8_t type,const char *text=nullptr,
                     size_t size=0,uint32_t skip=0,uint32_t columns=0)
 {
-  auto *entry =
-      DocEntryNewBase(doc, type | (doc.settings_head.dft_text_attr << 8));
+  const auto attr=type|(doc.settings_head.dft_text_attr<<8);
+  auto *entry=frame.execute?reinterpret_cast<CDocEntryBase *>(
+      frame.Invoke(&doc,DocEntryNewBaseHC,attr,0,0,0,0)):DocEntryNewBase(doc,attr);
   if (!entry)
     return false;
-  if (text) {
+  char *src=nullptr;
+  if (text && columns && frame.execute) {
+    entry->max_col=columns;
+    entry->tag=reinterpret_cast<char *>(
+        frame.Invoke(text,StrNewHC,doc.mem_task));
+  } else if (text) {
     size_t len=size;
-    if (skip)
+    if (frame.execute && (doc.flags&DOCF_NO_CURSOR)) {
+      src=DocPutSAlloc(size+1,frame);
+      if (skip) {
+        len=0;
+        for (size_t i=0;i<size;i++)
+          if (!DocSkipChar(text[i],skip))
+            src[len++]=text[i];
+      } else
+        MemCpy(src,text,size);
+      src[len]=0;
+      text=src;
+    } else if (skip)
       for (size_t i=0;i<size;i++)
         len-=DocSkipChar(text[i],skip);
-    auto *tag=reinterpret_cast<char *>(MAlloc(len+1,MemTaskHeap(doc.mem_task)));
+    auto *tag=reinterpret_cast<char *>(DocEntryAlloc(doc,len+1,frame));
     if (!tag) {
-      Free(entry);
+      DocEntryFree(entry,frame);
       return false;
     }
-    if (len==size)
-      MemCpy(tag,text,size);
+    if (src || len==size)
+      MemCpy(tag,text,len);
     else {
       auto *dst=tag;
       for (size_t i=0;i<size;i++)
@@ -42,12 +68,14 @@ static bool PutBase(CDoc &doc,uint8_t type,const char *text=nullptr,
     entry->tag=tag;
     entry->max_col=columns ? columns : len;
   }
-  if (!DocInsEntry(doc, *entry)) {
-    Free(entry->tag);
-    Free(entry);
-    return false;
+  const bool inserted=DocInsEntry(doc,*entry);
+  if (src)
+    DocEntryFree(src,frame);
+  if (!inserted) {
+    DocEntryFree(entry->tag,frame);
+    DocEntryFree(entry,frame);
   }
-  return true;
+  return inserted;
 }
 
 bool DocPutPlainText(CDoc &doc,const char *src,size_t size)
@@ -57,15 +85,36 @@ bool DocPutPlainText(CDoc &doc,const char *src,size_t size)
     const auto *first=src;
     while (src!=end && *src!='\n' && *src!='\t')
       src++;
-    if (src!=first && !PutBase(doc,DOCT_TEXT,first,src-first))
+    if (src!=first && !PutBase(doc,{},DOCT_TEXT,first,src-first))
       return false;
-    if (src!=end && !PutBase(doc,*src++=='\n' ? DOCT_NEW_LINE : DOCT_TAB))
+    if (src!=end && !PutBase(doc,{},*src++=='\n' ? DOCT_NEW_LINE : DOCT_TAB))
       return false;
   }
   return true;
 }
 
 extern "C" void PrsDollarCmdHC(),PrsDollarCmdReadHC(),DocPutSHC(),StrPrintJoinHC();
+
+// DocPutS.HC temporarily terminates each run and command in the caller's
+// buffer. A callback can inspect it through GetRBP until the entry is in place.
+struct CDocDelimiter
+{
+  char *ptr;
+  char saved;
+
+  explicit CDocDelimiter(const char *p)
+    : ptr(const_cast<char *>(p)),saved(p?*p:0)
+  {
+    if (ptr)
+      *ptr=0;
+  }
+
+  ~CDocDelimiter()
+  {
+    if (ptr)
+      *ptr=saved;
+  }
+};
 
 static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
                               const CDocReadContext *context,CExeFrame frame)
@@ -98,13 +147,16 @@ static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
     uint32_t skip=0;
     if (controls && (doc.flags&DOCF_NO_CURSOR))
       skip=final ? ~char_bmp_white_space[0] : uint32_t{1}<<CH_CURSOR;
-    if (src!=first && !PutBase(doc,DOCT_TEXT,first,src-first,skip))
-      break;
+    if (src!=first) {
+      CDocDelimiter delimiter(frame.execute && !final?src:nullptr);
+      if (!PutBase(doc,frame,DOCT_TEXT,first,src-first,skip))
+        break;
+    }
     if (final)
       break;
     char ch = *src++;
     if (ch == CH_CURSOR || ch == '\t') {
-      if (!PutBase(doc, ch == CH_CURSOR ? DOCT_CURSOR : DOCT_TAB))
+      if (!PutBase(doc,frame,ch == CH_CURSOR ? DOCT_CURSOR : DOCT_TAB))
         break;
     } else if (ch == '$') {
       const char *body = src;
@@ -114,28 +166,29 @@ static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
       if (src == end || !*src)
         break;
       const char *closing = src++;
+      CDocDelimiter delimiter(frame.execute?closing:nullptr);
       if (closing==body+1 && *body==CH_CURSOR) {
-        if (!PutBase(doc,DOCT_CURSOR))
+        if (!PutBase(doc,frame,DOCT_CURSOR))
           break;
         ++body;
       }
       if (closing == body) {
-        if (!PutBase(doc, DOCT_TEXT, "$$", doc.flags & DOCF_DBL_DOLLARS ? 2 : 1,
-                     0, 1))
+        const bool dbl=doc.flags&DOCF_DBL_DOLLARS;
+        if (!PutBase(doc,frame,DOCT_TEXT,dbl?"$$":"$",dbl?2:1,0,1))
           break;
         continue;
       }
       char *clean = nullptr;
       // PrsDollarCmd takes a separate, terminated string in its HolyC frame.
       if (cursors || frame.execute) {
-        clean=reinterpret_cast<char *>(MAlloc(closing-body+1,CurrentTask()->data_heap));
+        clean=DocPutSAlloc(closing-body+1,frame);
         if (!clean)
           break;
         char *write = clean;
         if (cursors) {
           for (auto *p=body;p<closing;p++)
             if (*p==CH_CURSOR)
-              PutBase(doc,DOCT_CURSOR);
+              PutBase(doc,frame,DOCT_CURSOR);
             else
               *write++=*p;
         } else {
@@ -148,26 +201,22 @@ static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
       }
       static constexpr CDiagnosticCaller put{DocPutSHC},parse{PrsDollarCmdHC,&put};
       CDocEntry *entry;
-      if (frame.execute) {
-        // DocPutS.HC zeros the closing dollar in the caller's writable
-        // buffer. A command can inspect that buffer through GetRBP.
-        auto *delimiter=const_cast<char *>(src-1);
-        *delimiter=0;
+      if (frame.execute)
         entry=reinterpret_cast<CDocEntry *>(frame.Invoke(&doc,PrsDollarCmdReadHC,body,context));
-        *delimiter='$';
-      } else
+      else
         entry=PrsDollarCmd(doc,body,closing,context,parse);
-      Free(clean);
+      const bool inserted=entry && DocInsEntry(doc,entry->base);
+      DocEntryFree(clean,frame);
       if (!entry)
         break;
-      if (!DocInsEntry(doc, entry->base)) {
+      if (!inserted) {
         entry->base.next = entry->base.last = &entry->base;
         DocEntryDel(doc, entry->base);
         break;
       }
       last_command = &entry->base;
     } else {
-      if (!PutBase(doc, DOCT_NEW_LINE))
+      if (!PutBase(doc,frame,DOCT_NEW_LINE))
         break;
       if (ch == '\r') {
         while (src < end && *src == '\r')
@@ -217,7 +266,7 @@ extern "C" CDocEntryBase *DocPrint(CDoc *doc,const char *fmt,int64_t argc,
 {
   auto *text=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
   auto *entry=reinterpret_cast<CDocEntryBase *>(frame.Invoke(doc,DocPutSHC,text));
-  Free(text);
+  frame.Invoke(text,_FREE);
   return entry;
 }
 

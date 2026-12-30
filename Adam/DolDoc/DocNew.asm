@@ -27,11 +27,11 @@ HOLYC_CPP DocNewHC,DocNewCpp,2
 GLOBAL DocEntryDelHC,DocEntryCopyHC,DocInsEntryHC
 GLOBAL DocUndoDelHC,DocUndoCntSetHC
 EXTERN _Z10DocUndoDelP8CDocUndo,_Z13DocUndoCntSetR4CDoc
-EXTERN _Z11DocEntryDelR4CDocR13CDocEntryBase
+EXTERN DocEntryDelCpp
 EXTERN _Z12DocEntryCopyR4CDocRK13CDocEntryBase
 EXTERN _Z11DocInsEntryR4CDocR13CDocEntryBase
 
-HOLYC_CPP DocEntryDelHC,_Z11DocEntryDelR4CDocR13CDocEntryBase,2
+HOLYC_COMMAND DocEntryDelHC,DocEntryDelCpp,2,0,HC_CALL_USER
 DocUndoDelHC:
 	HC_FRAME_ENTER
 	MOV	RDI,[RBP+24]	; DocNew.HC leaves the first CDoc * unnamed.

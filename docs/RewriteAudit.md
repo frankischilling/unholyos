@@ -1147,9 +1147,19 @@ after each failed reload and restores the original dictionary.
   `Adam/DolDoc/DocChar.HC`, `EdCharIns` replaces the tag before it
   frees the previous data buffer and allocates its replacement.
   The hook checks both pointers and the caller of each operation.
+  A second trace checks 23 calls during `DocPrintAtomic`. It follows
+  the temporary text in `DocPutS`, both formatted strings and the
+  file masks in `DocRecalc`. It checks which entry survives when
+  `DocWordWrapDel` joins the two tags and which buffers `DocEntryDel`
+  releases. The original calls to `Free(NULL)` also reach the hook.
+  Ten more calls cover an empty entry, a null tag callback and an
+  undefined name. The callback case uses `StrNew`. A missing definition
+  gets a one-byte buffer from `CAlloc`.
+  Native source suffixes go through `DocSourceMode` before the
+  original HolyC mask in `Adam/DolDoc/DocRecalc.HC`.
   Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
   The expected results are `Assembler frames 7FFFFFFF DONE` and
-  `Doc output frames 3FFFFFF DONE`.
+  `Doc output frames 7FFFFFFFF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

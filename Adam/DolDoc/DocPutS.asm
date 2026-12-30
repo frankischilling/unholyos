@@ -3,12 +3,12 @@
 GLOBAL DocDumpHC,DocPutLineHC,DocDmHC,DocDHC
 GLOBAL DocPrintPartialHC,DocPrintAtomicHC
 EXTERN DocDumpGuestCpp,DocPutLine,DocDmCpp,DocDCpp
-EXTERN DocPrintPartialCpp,DocPrintAtomicCpp
+EXTERN DocPrintPartialCpp,DocPrintAtomicCpp,_MALLOC,_FREE
 
 SECTION .text
 BITS 64
 HOLYC_PRINT DocPrintPartialHC,DocPrintPartialCpp,2,HC_PRINT_FRAME,HC_CALL_USER
-HOLYC_PRINT DocPrintAtomicHC,DocPrintAtomicCpp,2,HC_PRINT_FRAME,HC_CALL_PRINT
+HOLYC_PRINT DocPrintAtomicHC,DocPrintAtomicCpp,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DocDumpHC,DocDumpGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_COMMAND DocPutLineHC,DocPutLine,2,0,HC_CALL_PRINT
 HOLYC_CPP DocDmHC,DocDmCpp,2
