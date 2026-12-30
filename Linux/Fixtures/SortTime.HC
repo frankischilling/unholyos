@@ -1,4 +1,4 @@
-// Nine samples of the four sort paths in Terry A. Davis's Kernel/QSort.HC.
+// Nine samples of the sort paths in Terry A. Davis's Kernel/QSort.HC.
 // Copying input and checking order and complete records stay outside GetTSC.
 I64 SortTimeCompareValue(I64 a,I64 b) {return a-b;}
 I64 SortTimeCompareWord(I64 *a,I64 *b) {return *a-*b;}
@@ -44,6 +44,33 @@ Bool SortTimeCheck(U8 *a,U8 *b,I64 mode,I64 width,
     remaining[slot]--;
   }
   return TRUE;
+}
+
+// Two-word records as used by Sort with two lines per entry.
+U0 SortPairsTime()
+{
+  I64 i,j,t,id,*a=MAlloc(8192*16),*b=MAlloc(8192*16);
+  U8 seen[1024];
+  for (i=0;i<8192;i++) {
+    a[i*2]=i*757%541;
+    a[i*2+1]=i;
+  }
+  for (j=0;j<9;j++) {
+    MemCpy(b,a,8192*16);
+    t=GetTSC;
+    QSort(b,8192,16,&SortTimeCompareWord);
+    t=GetTSC-t;
+    MemSet(seen,0,sizeof(seen));
+    for (i=0;i<8192;i++) {
+      id=b[i*2+1];
+      if (id<0 || id>=8192 || Bts(seen,id) || a[id*2]!=b[i*2] ||
+          i && b[i*2-2]>b[i*2])
+        throw('Sort');
+    }
+    "Sort clocks 4 %d %d\n",j,t;
+  }
+  Free(b);
+  Free(a);
 }
 
 U0 SortTime()
@@ -102,6 +129,7 @@ U0 SortTime()
   Free(keys);
   Free(b);
   Free(a);
+  SortPairsTime;
   "Sort timing DONE\n";
 }
 SortTime;

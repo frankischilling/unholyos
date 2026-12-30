@@ -3524,7 +3524,9 @@ that the record's line table fits its allocation.
 `Kernel/QSort.HC`. Each recursive call leaves its arguments on the
 HolyC stack so the comparator can inspect its callers. `QSortI64` passes
 values. `QSort2a` passes the address of a separate pivot at `RBP-32`.
-The comparator can read its own address after its two arguments.
+Each partition reserves a slot just above the comparator's two arguments
+and writes the target there before every call. The comparator can read
+its own address even if an earlier callback changed that slot.
 The reference distances from the comparator frame to its caller are
 128 bytes for `QSortI64`, 120 for `QSort2a` and 136 for `QSort2b`.
 The HolyC entry to `QSort` calls each partition directly so the first
@@ -3534,14 +3536,21 @@ A direct one-element call to `QSort2a` still compares twice.
 `QSort` allocates two records for other widths. `QSort2b` swaps through
 the first record and keeps the pivot in the second across recursive
 calls. Four-byte copies use one unaligned load and store. For five to
-eight bytes, each copy covers the first and last four bytes. Larger
-records use `REP MOVSB`. The adapters skip invalid negative widths and
+eight bytes, each copy covers the first and last four bytes. For nine
+to sixteen bytes it covers the first and last eight. Loading both ends
+before storing handles overlap without reading past the record. Other
+widths use `REP MOVSB`. Like `Kernel/KUtils.HC::_MEMCPY`, the pivot copy
+and each actual swap clear the direction flag. Neither the scalar word
+sorts nor a comparison of a record with itself clears it on return.
+The adapters skip invalid negative widths and
 nonpositive partition counts. The reference helpers expect valid inputs.
 Native callers use the C++ partitions in `Kernel/QSort.UCPP` with SysV
 callbacks. `Linux/Fixtures/SortFrames.HC` checks both recursive caller
 frames, the allocation and release, pivot addresses and record contents.
-It also enters `QSort2b` with the direction flag set and checks that a
-comparator exception unwinds each of the two eight-byte sorts.
+It checks the direction flag at callback entry and on return, then
+compares all 23 argument pairs for eight records with duplicate keys.
+Throwing at comparison 15 checks the partially sorted array, stack
+pointer and exception chain inside a recursive partition.
 
 `Compiler/CHashSize.UCPP` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and

@@ -1,6 +1,7 @@
 // Kernel/QSort.HC by Terry A. Davis. Walk the actual comparator and heap
 // frames while their argument slots and scratch buffer are still live.
 I64 sf_mode,sf_width,sf_count,sf_depth,sf_allocs,sf_frees;
+I64 sf_bad_target,sf_expected_target;
 I64 sf_gap[3],sf_target,sf_pivot_gap,sf_alloc_gap,sf_free_gap;
 I64 sf_stack[3][5],sf_return[3],sf_heap[2][3],sf_request;
 U8 *sf_base,*sf_tmp,*sf_first;
@@ -38,6 +39,7 @@ I64 SortCompare(I64 a,I64 b)
 {
   I64 *bp=GetRBP,i,j;
   sf_count++;
+  if (bp[4]!=sf_expected_target) sf_bad_target++;
   if (sf_count==1)
     sf_first=b;
   if (sf_count==12) {
@@ -73,9 +75,10 @@ Bool SortFramesCase(I64 mode,I64 width)
   I64 i,j,fp=&SortCompare;
   sf_mode=mode;
   sf_width=width;
+  sf_expected_target=fp;
   sf_base=data+1;
   sf_tmp=NULL;
-  sf_request=sf_allocs=sf_frees=sf_count=sf_depth=0;
+  sf_request=sf_allocs=sf_frees=sf_count=sf_depth=sf_bad_target=0;
   MemSet(data,0,sizeof(data));
   data[0]=data[1+width*8]=0xA5;
   for (i=0;i<8;i++) {
@@ -109,7 +112,7 @@ Bool SortFramesCase(I64 mode,I64 width)
         if (sf_base[width*i+j]!=i*17+j) return FALSE;
   }
   part="QSortI64";
-  if (sf_target!=fp) return FALSE;
+  if (sf_target!=fp || sf_bad_target) return FALSE;
   if (!mode && (sf_gap[0]!=128 || sf_gap[1]!=128)) return FALSE;
   if (mode==1 && (sf_gap[0]!=120 || sf_gap[1]!=120 ||
       sf_gap[2]!=88 || sf_pivot_gap!=32)) return FALSE;
@@ -187,6 +190,123 @@ Bool SortDirection()
     tmp[6]==3 && tmp[7]==0xA5 && sf_count==2;
 }
 
+I64 SortWordDir()
+{
+  I64 a[2],flags1,flags2;
+  a[0]=2;
+  a[1]=1;
+  sf_mode=0;
+  sf_count=0;
+  PUSHFD
+  CLI
+  STD
+  QSortI64(a,2,&SortCompare);
+  flags1=GetRFlags;
+  CLD
+  sf_mode=1;
+  STD
+  QSort(a,2,8,&SortCompare);
+  flags2=GetRFlags;
+  CLD
+  POPFD
+  return (flags1>>10&1)+2*(flags2>>10&1);
+}
+
+I64 sf_directions;
+
+I64 SortSetDir(U8 *a,U8 *b)
+{
+  I64 flags=GetRFlags,d=*a-*b;
+  sf_directions=sf_directions*2+(flags>>10&1);
+  sf_count++;
+  STD
+  return d;
+}
+
+I64 SortRecordDir()
+{
+  U0 (*records)(U8 *,I64,I64,I64,U8 *);
+  I64 width,flags,bits=0;
+  U8 a[51],tmp[34];
+  records=&QSort2b;
+  for (width=1;width<=17;width++) {
+    a[0]=3;
+    a[width]=2;
+    a[width*2]=1;
+    sf_count=sf_directions=0;
+    PUSHFD
+    CLI
+    STD
+    (*records)(a,3,width,&SortSetDir,tmp);
+    flags=GetRFlags;
+    CLD
+    POPFD
+    // Only the pivot copy and the first swap call MemCpy.
+    if (sf_directions==5 && sf_count==4 && flags>>10&1 &&
+        a[0]==1 && a[width]==2 && a[width*2]==3)
+      bits|=1<<(width-1);
+  }
+  return bits;
+}
+
+// The low byte is the key. The next byte identifies the original record.
+I64 sf_stop,sf_calls;
+U8 sf_trace[24];
+
+I64 SortTrace(I64 a,I64 b)
+{
+  if (sf_mode) {
+    a=*a(I64 *);
+    b=*b(I64 *);
+  }
+  if (sf_calls<sizeof(sf_trace))
+    sf_trace[sf_calls]=(a>>8)*16+(b>>8);
+  if (++sf_calls==sf_stop) throw('SortStop');
+  return (a&255)-(b&255);
+}
+
+Bool SortTraceCase(I64 mode,I64 stop)
+{
+  static U8 keys[8]={4,1,3,1,2,1,2,3};
+  static U8 pairs[23]={0x04,0x74,0x64,0x14,0x24,0x54,0x34,0x44,0x44,
+    0x65,0x35,0x15,0x55,0x35,0x55,0x16,0x66,0x66,0x20,0x00,0x70,0x27,0x77};
+  static U8 partial[8]={3,5,1,6,4,2,0,7},complete[8]={5,3,1,6,4,7,2,0};
+  I64 i,id,a[16],tmp[4];
+  I64 noreg caught=0;
+  I64 noreg stride=1;
+  U8 noreg *sp=GetRSP;
+  CExcept noreg *top=Fs->last_except;
+  U0 (*records)(U8 *,I64,I64,I64,U8 *);
+  records=&QSort2b;
+  sf_mode=mode;
+  sf_stop=stop;
+  sf_calls=0;
+  if (mode==2) stride=2;
+  for (i=0;i<8;i++) {
+    a[i*stride]=i*256+keys[i];
+    if (mode==2) a[i*stride+1]=1000+i;
+  }
+  try {
+    if (!mode) QSortI64(a,8,&SortTrace);
+    else if (mode==1) QSort(a,8,8,&SortTrace);
+    else (*records)(a,8,16,&SortTrace,tmp);
+  } catch {
+    caught=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  if (sp!=GetRSP || top!=Fs->last_except) return FALSE;
+  if (stop) {
+    if (sf_calls!=stop || caught!='SortStop') return FALSE;
+  } else if (sf_calls!=sizeof(pairs) || caught) return FALSE;
+  if (MemCmp(pairs,sf_trace,sf_calls)) return FALSE;
+  for (i=0;i<8;i++) {
+    if (stop) id=partial[i]; else id=complete[i];
+    if (a[i*stride]!=id*256+keys[id] || stride==2 && a[i*stride+1]!=1000+id)
+      return FALSE;
+  }
+  return TRUE;
+}
+
 U0 SortFrames()
 {
   I64 bits=0,i;
@@ -199,7 +319,14 @@ U0 SortFrames()
   if (SortDirection) bits|=0x800;
   if (SortUnwind(0)) bits|=0x1000;
   if (SortUnwind(1)) bits|=0x2000;
-  "Sort frames %X DONE\n",bits;
+  for (i=10;i<=16;i++)
+    if (!SortFramesCase(2,i)) break;
+  if (i==17) bits|=0x4000;
+  for (i=0;i<3;i++) {
+    if (SortTraceCase(i,0)) bits|=0x8000<<i;
+    if (SortTraceCase(i,15)) bits|=0x40000<<i;
+  }
+  "Sort frames %X %X %X DONE\n",bits,SortWordDir,SortRecordDir;
 }
 
 SortFrames;
