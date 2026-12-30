@@ -42,7 +42,7 @@ static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
   return text;
 }
 
-static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
+static std::string WaitHDBootMenu(CMonitor &vm,const fs::path &dir)
 {
   std::string menu;
   for (unsigned attempt=0;attempt<300;attempt++) {
@@ -51,6 +51,12 @@ static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
     std::this_thread::sleep_for(50ms);
   }
   std::ofstream(dir/"bios-menu.txt")<<menu;
+  return menu;
+}
+
+static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
+{
+  const auto menu=WaitHDBootMenu(vm,dir);
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
         menu.find("0. Old Boot Record")!=std::string::npos &&
         menu.find(std::string("1. Drive ")+drive)!=std::string::npos &&

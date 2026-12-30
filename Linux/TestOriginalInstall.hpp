@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TestReferenceBoot.hpp"
+#include <future>
 
 static void WaitOriginalInstall(CMonitor &vm,const fs::path &screen,
                                 std::string_view marker,std::chrono::seconds timeout,
@@ -47,20 +48,11 @@ static void VerifyOriginalInstallRecords(const fs::path &disk)
           "Missing installed FAT32 partition loader");
 }
 
-static void BootOriginalInstall(const char *qemu,const fs::path &disk,
-                                const fs::path &dir,char letter)
+static void BootOriginalInstall(CMonitor &vm,const fs::path &dir,char letter)
 {
-  fs::create_directories(dir);
-  CMonitor vm(qemu,{},dir,"pc","512",false,disk);
   vm.Connect();
   vm.ResetDeadline(210s);
-  std::string menu;
-  for (unsigned i=0;i<300;i++) {
-    menu=HDBootMenu(vm,dir);
-    if (menu.find("Selection:")!=std::string::npos) break;
-    std::this_thread::sleep_for(50ms);
-  }
-  std::ofstream(dir/"bios-menu.txt")<<menu;
+  const auto menu=WaitHDBootMenu(vm,dir);
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
         menu.find("1. Drive C")!=std::string::npos &&
         menu.find("2. Drive D")!=std::string::npos &&
@@ -79,12 +71,10 @@ static void BootOriginalInstall(const char *qemu,const fs::path &disk,
   CCommandInput input(vm);
   input.Tap("n");
   WaitOriginalInstall(vm,screen,prompt,45s,250ms,"Take Tour");
-  input.Wait(true);
-  GuestTextKeys(R"("Wizard boot %d\n",6*7;)",[&](const std::string &key){input.Tap(key);});
-  input.Tap("ret");
+  input.Command(R"("Wizard boot %d\n",6*7;)");
   WaitOriginalInstall(vm,screen,"Wizard boot 42",90s);
   vm.Quit();
-  std::cout<<"Cold boot from "<<letter<<": ran HolyC (42)\n";
+  std::cout<<"Cold boot from "+std::string(1,letter)+": ran HolyC (42)\n";
 }
 
 static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::path &dir)
@@ -142,8 +132,16 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     vm.Quit();
     VerifyOriginalInstallRecords(disk);
     std::cout<<"The original wizard installed the master record and both FAT32 loaders\n";
-    BootOriginalInstall(qemu,disk,run/"boot-c",'C');
-    BootOriginalInstall(qemu,disk,run/"boot-d",'D');
+    // Each cold boot has its own QEMU snapshot of the finished disk.
+    // Start both processes before sending input from separate threads.
+    const auto c=run/"boot-c",d=run/"boot-d";
+    fs::create_directories(c);
+    fs::create_directories(d);
+    CMonitor drive_c(qemu,{},c,"pc","512",false,disk);
+    CMonitor drive_d(qemu,{},d,"pc","512",false,disk);
+    auto second=std::async(std::launch::async,[&] { BootOriginalInstall(drive_d,d,'D'); });
+    BootOriginalInstall(drive_c,c,'C');
+    second.get();
     std::ofstream(dir/"installed-disk.txt")<<fs::absolute(disk).string()<<'\n';
     return 0;
   } catch (const std::exception &error) {

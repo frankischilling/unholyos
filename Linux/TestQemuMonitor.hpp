@@ -142,7 +142,8 @@ public:
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     int fd[2];
-    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fd) < 0)
+    // A second guest must not inherit the first guest's QMP connection.
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fd) < 0)
       throw std::runtime_error("Cannot open QEMU monitor socket");
     pid = fork();
     if (pid == 0) {

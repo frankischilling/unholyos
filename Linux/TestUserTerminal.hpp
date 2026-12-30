@@ -434,9 +434,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   // Wait for CmdLinePmt after the compiler error, then for GetStr in
   // the command itself. Both calls take input from the same keyboard.
   CCommandInput input(vm);
-  input.Wait(true);
-  GuestTextKeys(R"("@=%s\n",GetStr();)",[&](const std::string &key){input.Tap(key);});
-  input.Tap("ret");
+  input.Command(R"("@=%s\n",GetStr();)");
   input.Wait(false);
   for (const auto *key:{"a","b","backspace","c","ret"})
     input.Tap(key);
