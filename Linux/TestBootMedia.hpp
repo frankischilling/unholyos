@@ -236,7 +236,7 @@ constexpr std::string_view compiler_public_names[]{
     "RedSeaISO9660", "RedSeaISOPass1", "RedSeaISO",
     "DVDFileCreate2", "DVDTableLen", "DVDFillPathTable",
     "ISO9660ISO", "LoadDocDefines",
-    "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
+    "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns", "HostChgDsk",
     "MPCPURep", "CPURep",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
@@ -775,7 +775,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "SysTry", "SysUntry", "Busy", "DocBottom", "DocLock", "DocUnlock", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "HostChgDsk", "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
+      "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
@@ -811,8 +811,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "SYS_PCI_BUSES", "MEM_E801", "MEM_E820",
       "MEM_PML2", "MEM_PML3", "MEM_PML4",
       "MEM_2MEG_NUM", "MEM_1GIG_NUM", "MEM_512GIG_NUM",
-      "MEM_PAGE_SIZE",};
+      "MEM_PAGE_SIZE", "ins_reg"};
   constexpr std::string_view utility_imports[]{
+      "IsDotCCpp", "PressAKeyCpp", "DskChgCpp", "PutExceptCpp",
       "BlkDevImageBacking", "BlkDevImageCanWrite", "BlkDevReadBytes", "BlkDevWriteBytes",
       "BlkWriteCpp", "Clus2BlkCpp", "DirNewChecked", "DrvReadBytes",
       "FAT32GetClusLink", "FAT32MkDir", "FAT32StreamEnsure", "FileWriteProtected",

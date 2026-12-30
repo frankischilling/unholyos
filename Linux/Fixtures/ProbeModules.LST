@@ -97,6 +97,8 @@ DateScanProbe
 StringCompareProbe
 PrintBufProbe
 SortEntryProbe
+SortFrames
+ScanFlagFrames
 SegEntryProbe
 SegFields
 SegPrintProbe

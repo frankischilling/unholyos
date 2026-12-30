@@ -42,7 +42,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Kernel/StrPrint.UCPP Kernel/FunSeg.UCPP Kernel/KDefine.UCPP Kernel/KeyDev.UCPP Kernel/StrB.UCPP Kernel/StrScan.UCPP \
 	Kernel/EdLite.UCPP Kernel/Job.UCPP $(KERNEL_SERIAL_SRC) \
 	Kernel/PCIBIOS.UCPP $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.UCPP \
-	Adam/AMouse.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Host.UCPP Adam/Training.UCPP Adam/ASnd.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/God/GodExt.UCPP Adam/TaskSettings.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
+	Adam/AMouse.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Training.UCPP Adam/ASnd.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/God/GodExt.UCPP Adam/TaskSettings.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
 	Adam/Gr/GrBitMap.UCPP Adam/Gr/GrPrimatives.UCPP Adam/Gr/GrComposites.UCPP Adam/Gr/GrScrn.UCPP Adam/Gr/GrEnd.UCPP Adam/Gr/GrTextBase.UCPP \
 	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP Adam/Gr/ScrnCast.UCPP \
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
@@ -64,6 +64,7 @@ COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/MakeAdam.asm Adam/AMath.asm 
 COMPILER_ASM_SRC += Adam/CPURep.asm Adam/AutoComplete/ACDictGen.asm
 COMPILER_ASM_SRC += Adam/AHash.asm Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
 COMPILER_ASM_SRC += Adam/DevInfo.asm Adam/Snd/SndMath.asm Adam/Snd/SndFile.asm Adam/God/MakeGod.asm
+COMPILER_ASM_SRC += Adam/Host.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
 	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocSource.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCode.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
@@ -78,6 +79,7 @@ COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP A
 COMPILER_CXX_SRC += Adam/CPURep.UCPP Adam/AutoComplete/ACDictGen.UCPP
 COMPILER_CXX_SRC += Adam/AHash.UCPP Adam/InFile.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/ADbg.UCPP
 COMPILER_CXX_SRC += Adam/DevInfo.UCPP Adam/Snd/SndMath.UCPP Adam/Snd/SndFile.UCPP
+COMPILER_CXX_SRC += Adam/Host.UCPP
 ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o) $(COMPILER_AC_ASM:%.asm=$(BUILD)/%Kernel.asm.o)
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(ADAM_KERNEL_ASM)
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
@@ -285,7 +287,7 @@ ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
 ENDIAN_PROBE := Linux/Fixtures/EndianProbe.HC
 ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
 DOC_TREE_PROBE := $(addprefix Linux/Fixtures/,DocTreeProbe.HC DocTreeStateProbe.HC DocTreeLockProbe.HC DocTreeErrors.HC TaskTypes.HC DocExecContext.HC StreamFrames.HC PrintFrames.HC)
-DOC_TREE_PROBE += $(addprefix Linux/Fixtures/,CommandFrames.HC StreamCallers.HC InitCallers.HC EmbeddedCallers.HC AsmFrames.HC DocOutputFrames.HC SpriteWriteFrames.HC KeyOutputFrames.HC TryFrames.HC)
+DOC_TREE_PROBE += $(addprefix Linux/Fixtures/,CommandFrames.HC StreamCallers.HC InitCallers.HC EmbeddedCallers.HC AsmFrames.HC DocOutputFrames.HC SpriteWriteFrames.HC KeyOutputFrames.HC TryFrames.HC ControlBytes.HC)
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
 GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC Linux/Fixtures/TimerCallbacks.HC
@@ -462,7 +464,7 @@ SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
 	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC
-STRINGS_PROBES += $(addprefix Linux/Fixtures/,PrintBufProbe.HC SortEntryProbe.HC SegEntryProbe.HC)
+STRINGS_PROBES += $(addprefix Linux/Fixtures/,PrintBufProbe.HC SortEntryProbe.HC SortFrames.HC ScanFlagFrames.HC SegEntryProbe.HC)
 STRINGS_PROBES += Linux/Fixtures/SegPrintProbe.HC Linux/Fixtures/SegFields.HC Linux/Fixtures/ScanCallers.HC
 STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD

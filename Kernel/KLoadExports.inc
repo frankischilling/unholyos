@@ -1281,7 +1281,6 @@
       KERNEL_EXPORT("LeftClickTermBttn", reinterpret_cast<uintptr_t>(LeftClickTermBttnHC))
       KERNEL_EXPORT("TermBttnNew", reinterpret_cast<uintptr_t>(TermBttnNewHC))
       KERNEL_EXPORT("WallPaperInit", reinterpret_cast<uintptr_t>(WallPaperInitHC))
-      KERNEL_EXPORT("HostChgDsk", reinterpret_cast<uintptr_t>(HostChgDskHC))
       KERNEL_EXPORT("WinZBufUpdate", reinterpret_cast<uintptr_t>(WinZBufUpdateHC))
       KERNEL_EXPORT("TextChar", reinterpret_cast<uintptr_t>(TextCharHC))
       KERNEL_EXPORT("TextLenStr", reinterpret_cast<uintptr_t>(TextLenStrHC))

@@ -135,6 +135,9 @@ Free(vm_adam_line);
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
+  start+="\n"+Source("SortFrames.HC");
+  start+="\n"+Source("ScanFlagFrames.HC");
+  start+="\n"+Source("ControlBytes.HC");
   start+="\n"+Source("HeaderLayout.HC");
   start+="\n"+Source("NativeR9Probe.HC");
   // UtilityFiles already loaded StrUtils. Home normally loads Profiler.
@@ -494,6 +497,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","1FFF DONE"},
+      {"Sort frames ","3FFF DONE"},
+      {"Scan flag frames ","3FF DONE"},
+      {"Control bytes ","FF DONE"},
       {"Header layout ","FFF DONE"},
       {"Native R9 ","FF DONE"},
       {"Global storage ","FFFF DONE"},

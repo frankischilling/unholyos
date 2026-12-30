@@ -3503,20 +3503,26 @@ accounting in `Compiler/CHash.HC`. It counts the table and its buckets,
 source-symbol records, and owned data. It skips shared dictionary strings
 and alias data. Before counting JIT code from a debug record, it checks
 that the record's line table fits its allocation.
-`Kernel/QSort.UCPP` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
-For eight-byte records, each recursive call passes its own stack pivot
-to the comparator. Other widths share one heap pivot and swap buffer.
-HolyC can also call both partition routines through `Kernel/QSort.asm`.
-For a direct `QSort2b` call the caller supplies two records of scratch
-space. The comparator receives the address of the second record as its
-pivot. A one-element `QSort2a` call still invokes the comparator twice.
-The adapters skip nonpositive counts and nonpositive record widths.
-For four-byte records, the compiler emits fixed-size copies in `QSort2b`.
-The radix demo test checks the comparator call sequence, the shared pivot
-address, and the bytes around an unaligned four-byte record array.
-The HolyC entry point calls the comparator with two byte-pointer
-arguments through the kernel's HolyC ABI adapter. The same partition
-routines serve native callers. `Compiler/CHashSize.UCPP` shares
+
+`Kernel/QSort.asm` implements the HolyC partitions from Terry A. Davis's
+`Kernel/QSort.HC`. Each recursive call leaves its arguments on the
+HolyC stack so the comparator can inspect its callers. `QSortI64` passes
+values. `QSort2a` passes the address of a separate pivot in each frame.
+A direct one-element call to `QSort2a` still compares twice.
+
+`QSort` allocates two records for other widths. `QSort2b` swaps through
+the first record and keeps the pivot in the second across recursive
+calls. Four-byte copies use one unaligned load and store. For five to
+eight bytes, each copy covers the first and last four bytes. Larger
+records use `REP MOVSB`. The adapters skip invalid negative widths and
+nonpositive partition counts. The reference helpers expect valid inputs.
+Native callers use the C++ partitions in `Kernel/QSort.UCPP` with SysV
+callbacks. `Linux/Fixtures/SortFrames.HC` checks both recursive caller
+frames, the allocation and release, pivot addresses and record contents.
+It also enters `QSort2b` with the direction flag set and checks that a
+comparator exception unwinds each of the two eight-byte sorts.
+
+`Compiler/CHashSize.UCPP` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
 the original HolyC report. This code links into the kernel so it can
 read the relocated kernel header for the kernel module size.
@@ -6591,7 +6597,12 @@ directory and file bytes. It calls `FileFind` before `FileRead` because
 
 `ScanFlags` in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
 It updates arbitrary-length flag arrays with locked bit operations, as
-in `StrB.HC`. As in `Adam/ABlkDev/ADskA.HC`, `Touch` calls `TouchFile`
+in `StrB.HC`. Heap callbacks see `ScanFlags` above `MAlloc` and `Free`.
+A missing flag list with a named flag raises `ScanFlag` after releasing
+the scan buffer. `StrPrintFlags` calls the HolyC `CatPrint` entry with
+the bit index and list in the original argument slots.
+
+As in `Adam/ABlkDev/ADskA.HC`, `Touch` calls `TouchFile`
 for each match. `TouchFile` releases the name returned by `FileFind` and
 scans the attributes on the local entry before calling `DirNew`.
 A bad attribute leaves the earlier bits visible to the exception handler.
@@ -8056,9 +8067,21 @@ valid across sleeps while the renderer can replace or free the
 global copy. The task sleeps briefly when a score has no notes so
 the cooperative scheduler can continue refreshing the desktop.
 
+## HolyC control arguments
+
+The click callbacks in `Adam/Ctrls/CtrlsA.HC` and `CtrlsBttn.HC` read
+`Bool` from the low byte of a HolyC stack slot. The adapters pass the
+whole slot into C++ so both GCC and Clang narrow the value before
+testing it. The same rule applies to form navigation, document flags
+and the link type prompt. `Linux/Fixtures/ControlBytes.HC` exercises
+nonzero bytes, 256, 257 and the two adjacent output bytes of `GetLink`.
+
 ## Changing the host disc
 
 `Adam/Host.UCPP` ports `HostChgDsk` from Terry A. Davis's `Adam/Host.HC`.
+The implementation and its two HolyC adapters in `Adam/Host.asm` load
+with the compiler module. The kernel supplies `ins_reg` and the existing
+native device and console functions through explicit imports.
 The dialog uses the selected VM from `ins_reg.host_vm` and keeps the
 case-sensitive compressed-image check for VMware. Shift-Esc returns
 false. Other keys run `DskChg('T')`. The checked call reports guest

@@ -27,6 +27,7 @@ export Doc2TXTHC Doc2TXT
 export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
+export HostChgDskHC HostChgDsk
 export MPCPURepEntry MPCPURep
 export CPURepHC CPURep
 export R2PGuestHC __unholyos_holyc.R2PGuest
@@ -1033,6 +1034,10 @@ import native DocPutLine __unholyos_sysv.DocPutLine
 import native DocReadCpp __unholyos_sysv.DocReadCpp
 import native SettingsPushCpp __unholyos_sysv.SettingsPushCpp
 import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
+import native IsDotCCpp __unholyos_sysv.IsDotCCpp
+import native PressAKeyCpp __unholyos_sysv.PressAKeyCpp
+import native DskChgCpp __unholyos_sysv.DskChgCpp
+import native PutExceptCpp __unholyos_sysv.PutExceptCpp
 import native StrCpyCpp __unholyos_sysv.StrCpyCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native DocSizeCpp __unholyos_sysv.DocSizeCpp
@@ -1459,7 +1464,6 @@ import holyc OnceExeHC OnceExe
 import holyc DocClearHC DocClear
 import holyc InsReregHC InsRereg
 import holyc PressAKeyHC PressAKey
-import holyc HostChgDskHC HostChgDsk
 import holyc OnceHC Once
 import holyc YorNHC YorN
 import holyc RebootHC Reboot
@@ -1512,6 +1516,7 @@ import data MEM_HEAP_LIMIT MEM_HEAP_LIMIT
 import data MEM_PHYSICAL_SPACE MEM_PHYSICAL_SPACE
 import data MEM_MAPPED_SPACE MEM_MAPPED_SPACE
 import data god god
+import data ins_reg ins_reg
 import data gr gr
 import data gr_point_offsets gr_point_offsets
 import data kbd kbd

@@ -1,12 +1,232 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL QSort2aHC,QSort2bHC
-EXTERN QSort2aCpp,QSort2bCpp
+GLOBAL QSortI64HC,QSort2aHC,QSort2bHC,QSortHC
+EXTERN QSortCpp
 
 SECTION .text
 BITS 64
-HOLYC_CPP QSort2aHC,QSort2aCpp,3
-HOLYC_CPP QSort2bHC,QSort2bCpp,5
+
+; Keep one HolyC frame per partition, including the two recursive calls.
+; The comparator can inspect the original argument slots or throw through
+; the sort. R10 and R11 are preserved by HolyC callees.
+%macro SORT_ENTER 0
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	R9
+	PUSH	R10
+	PUSH	R11
+	PUSH	R14
+	PUSH	R15
+	MOV	R10,[RBP+16]	; left
+	MOV	RAX,[RBP+24]	; num
+	MOV	R11,RAX
+	DEC	R11
+	SHR	RAX,1
+%endmacro
+
+%macro SORT_LEAVE 1
+	CLD
+	POP	R15
+	POP	R14
+	POP	R11
+	POP	R10
+	POP	R9
+	POP	RBP
+	RET	%1*8
+%endmacro
+
+; As in Kernel/QSort.HC, visit the lower partition first. Both bounds
+; must exclude the original count, even with a non-strict comparator.
+%macro SORT_RECURSE 3
+	CMP	RAX,1
+	JLE	%%skip
+	CMP	RAX,[RBP+24]
+	JGE	%%skip
+%if %2=5
+	PUSH	R13
+	PUSH	R14
+	PUSH	R12
+%else
+	PUSH	R14
+%endif
+	PUSH	RAX
+	PUSH	%3
+	CALL	%1
+%%skip:
+%endmacro
+
+; R14 holds fp_compare and R15 holds the pivot or its address.
+%macro SORT_COMPARE 2
+	PUSH	R15
+%ifidni %1,value
+	PUSH	QWORD [%2]
+%else
+	PUSH	%2
+%endif
+	CALL	R14
+	TEST	RAX,RAX
+%endmacro
+
+%macro SORT_WORDS 2
+%ifidni %1,value
+	CMP	QWORD [RSP+16],1
+%else
+	CMP	QWORD [RSP+16],0
+%endif
+	JLE	.empty
+	SORT_ENTER
+	LEA	R11,[R10+R11*8]	; right
+	MOV	R14,[RBP+32]
+%ifidni %1,value
+	MOV	R15,[R10+RAX*8]
+%else
+	PUSH	QWORD [R10+RAX*8]
+	MOV	R15,RSP
+%endif
+	JMP	.left
+.next:	ADD	R10,8
+.left:	SORT_COMPARE %1,R10
+	JS	.next
+	JMP	.right
+.prev:	SUB	R11,8
+.right:	SORT_COMPARE %1,R11
+	JG	.prev
+	CMP	R10,R11
+	JA	.done
+	MOV	RAX,[R10]
+	MOV	RDX,[R11]
+	MOV	[R10],RDX
+	MOV	[R11],RAX
+	ADD	R10,8
+	SUB	R11,8
+	CMP	R10,R11
+	JBE	.left
+.done:
+%ifnidni %1,value
+	ADD	RSP,8
+%endif
+	LEA	RAX,[R11+8]
+	SUB	RAX,[RBP+16]
+	SAR	RAX,3
+	SORT_RECURSE %2,3,QWORD [RBP+16]
+	MOV	RAX,[RBP+16]
+	SUB	RAX,R10
+	SAR	RAX,3
+	ADD	RAX,[RBP+24]
+	SORT_RECURSE %2,3,R10
+	SORT_LEAVE 3
+.empty:	RET	24
+%endmacro
+
+QSortI64HC:
+	SORT_WORDS value,QSortI64HC
+
+QSort2aHC:
+	SORT_WORDS reference,QSort2aHC
+
+; Reuse both halves of tmp across the recursive calls. For widths 5 to 8
+; the first and last dwords cover the record without crossing its ends.
+%macro SORT_COPY 2
+	MOV	RDI,%1
+	MOV	RSI,%2
+	MOV	RCX,R12
+	REP MOVSB
+%endmacro
+
+QSort2bHC:
+	CMP	QWORD [RSP+16],0
+	JLE	.empty
+	CMP	QWORD [RSP+24],0
+	JLE	.empty
+	SORT_ENTER
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	R12
+	PUSH	R13
+	MOV	R12,[RBP+32]	; width
+	MOV	R14,[RBP+40]
+	MOV	R13,[RBP+48]	; tmp
+	LEA	R15,[R13+R12]
+	IMUL	R11,R12
+	ADD	R11,R10
+	IMUL	RAX,R12
+	ADD	RAX,R10
+	CLD
+	CMP	R12,4
+	JA	.wide
+	JB	.copy
+	MOV	EAX,[RAX]
+	MOV	[R15],EAX
+	JMP	.left
+.wide:	CMP	R12,8
+	JA	.copy
+	MOV	EDX,[RAX]
+	MOV	EAX,[RAX+R12-4]
+	MOV	[R15],EDX
+	MOV	[R15+R12-4],EAX
+	JMP	.left
+.copy:	SORT_COPY R15,RAX
+	JMP	.left
+.next:	ADD	R10,R12
+.left:	SORT_COMPARE reference,R10
+	JS	.next
+	JMP	.right
+.prev:	SUB	R11,R12
+.right:	SORT_COMPARE reference,R11
+	JG	.prev
+	CMP	R10,R11
+	JA	.done
+	JE	.step
+	CMP	R12,4
+	JA	.pair
+	JB	.swap
+	MOV	EAX,[R11]
+	MOV	[R13],EAX
+	MOV	EDX,[R10]
+	MOV	[R11],EDX
+	MOV	[R10],EAX
+	JMP	.step
+.pair:	CMP	R12,8
+	JA	.swap
+	MOV	EAX,[R11]
+	MOV	EDX,[R11+R12-4]
+	MOV	[R13],EAX
+	MOV	[R13+R12-4],EDX
+	MOV	ECX,[R10]
+	MOV	R8D,[R10+R12-4]
+	MOV	[R11],ECX
+	MOV	[R11+R12-4],R8D
+	MOV	[R10],EAX
+	MOV	[R10+R12-4],EDX
+	JMP	.step
+.swap:	CLD
+	SORT_COPY R13,R11
+	SORT_COPY R11,R10
+	SORT_COPY R10,R13
+.step:	ADD	R10,R12
+	SUB	R11,R12
+	CMP	R10,R11
+	JBE	.left
+.done:	MOV	RAX,R11
+	SUB	RAX,[RBP+16]
+	CQO
+	IDIV	R12
+	INC	RAX
+	SORT_RECURSE QSort2bHC,5,QWORD [RBP+16]
+	MOV	RAX,[RBP+16]
+	SUB	RAX,R10
+	CQO
+	IDIV	R12
+	ADD	RAX,[RBP+24]
+	SORT_RECURSE QSort2bHC,5,R10
+	POP	R13
+	POP	R12
+	POP	RDI
+	POP	RSI
+	SORT_LEAVE 5
+.empty:	RET	40
+
+HOLYC_COMMAND QSortHC,QSortCpp,4,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

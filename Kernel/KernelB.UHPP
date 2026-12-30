@@ -1083,7 +1083,6 @@ extern "C" int64_t CopyTreeCpp(const char *src, const char *dst,
                                 uint8_t no_mask);
 extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags,CExeFrame frame);
 inline constexpr uint64_t SCAN_FLAG_EXCEPTION=0x67616C466E616353ULL; // ScanFlag
-uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src);
 int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);
 bool DirFilesSort(CDirEntry *&first, bool by_cluster);
 extern "C" int64_t DirEntryCompareNameCpp(const CDirEntry *a,const CDirEntry *b);

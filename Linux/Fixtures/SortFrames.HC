@@ -1,0 +1,187 @@
+// Kernel/QSort.HC by Terry A. Davis. Walk the actual comparator and heap
+// frames while their argument slots and scratch buffer are still live.
+I64 sf_mode,sf_width,sf_count,sf_depth,sf_allocs,sf_frees;
+I64 sf_stack[3][5],sf_return[3],sf_heap[2][3],sf_request;
+U8 *sf_base,*sf_tmp,*sf_first;
+CTask *sf_owner;
+
+U0 SortAllocate(U8 *p)
+{
+  I64 *bp=GetRBP;
+  if (Fs!=sf_owner) return;
+  sf_allocs++;
+  sf_tmp=p;
+  sf_heap[0][0]=Caller(1);
+  sf_heap[0][1]=Caller(2);
+  sf_heap[0][2]=Caller(3);
+  if (ChkPtr(*bp)) sf_request=(*bp)(I64 *)[2];
+}
+
+U0 SortRelease(U8 *p)
+{
+  if (Fs!=sf_owner || p!=sf_tmp) return;
+  sf_frees++;
+  sf_heap[1][0]=Caller(1);
+  sf_heap[1][1]=Caller(2);
+  sf_heap[1][2]=Caller(3);
+}
+
+I64 SortCompare(I64 a,I64 b)
+{
+  I64 *bp=GetRBP,i,j;
+  sf_count++;
+  if (sf_count==1)
+    sf_first=b;
+  if (sf_count==12) {
+    sf_depth=0;
+    for (i=0;i<=2;i++) {
+      sf_return[i]=Caller(i+1);
+      bp=*bp;
+      if (!ChkPtr(bp)) break;
+      for (j=0;j<5;j++) sf_stack[i][j]=bp[j+2];
+      sf_depth++;
+    }
+    if (sf_mode==1 && sf_first==b || sf_mode==2 &&
+        (sf_first!=b || b!=sf_tmp+sf_width)) sf_depth=0;
+  }
+  if (!sf_mode) return a-b;
+  return *a(U8 *)-*b(U8 *);
+}
+
+Bool SortSite(U8 *pc,U8 *name)
+{
+  I64 off;
+  CHash *h=FunSegFind(pc,&off);
+  return h && off>0 && !StrCmp(h->str,name);
+}
+
+Bool SortFramesCase(I64 mode,I64 width)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp=GetRSP,*part;
+  U8 data[138];
+  I64 i,j,fp=&SortCompare;
+  sf_mode=mode;
+  sf_width=width;
+  sf_base=data+1;
+  sf_tmp=NULL;
+  sf_request=sf_allocs=sf_frees=sf_count=sf_depth=0;
+  MemSet(data,0,sizeof(data));
+  data[0]=data[1+width*8]=0xA5;
+  for (i=0;i<8;i++) {
+    sf_base[width*i]=7-i;
+    if (mode==2)
+      for (j=1;j<width;j++) sf_base[width*i+j]=(7-i)*17+j;
+  }
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    ext[EXT_HEAPLOG_MALLOC]=&SortAllocate;
+    ext[EXT_HEAPLOG_FREE]=&SortRelease;
+    sf_owner=Fs;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    if (!mode)
+      QSortI64(sf_base,8,fp);
+    else
+      QSort(sf_base,8,width,fp);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    sf_owner=NULL;
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+  }
+  POPFD
+  if (GetRSP!=sp || sf_depth!=3 || data[0]!=0xA5 || data[1+width*8]!=0xA5)
+    return FALSE;
+  for (i=0;i<8;i++) {
+    if (sf_base[width*i]!=i) return FALSE;
+    if (mode==2)
+      for (j=1;j<width;j++)
+        if (sf_base[width*i+j]!=i*17+j) return FALSE;
+  }
+  part="QSortI64";
+  if (mode==1) part="QSort2a";
+  if (mode==2) part="QSort2b";
+  if (!SortSite(sf_return[0],part) || !SortSite(sf_return[1],part)) return FALSE;
+  for (i=0;i<2;i++) {
+    if (sf_stack[i][0]!=sf_base || sf_stack[i][1]!=4+i*4) return FALSE;
+    j=2;
+    if (mode==2 && sf_stack[i][j++]!=width) return FALSE;
+    if (sf_stack[i][j++]!=fp) return FALSE;
+    if (mode==2 && sf_stack[i][j]!=sf_tmp) return FALSE;
+  }
+  if (!mode)
+    return SortSite(sf_return[2],"SortFramesCase") && !sf_allocs && !sf_frees;
+  if (!SortSite(sf_return[2],"QSort") || sf_stack[2][0]!=sf_base ||
+      sf_stack[2][1]!=8 || sf_stack[2][2]!=width || sf_stack[2][3]!=fp)
+    return FALSE;
+  if (mode==1) return !sf_allocs && !sf_frees;
+  return sf_allocs==1 && sf_frees==1 && sf_request==2*width &&
+    SortSite(sf_heap[0][0],"MAlloc") && SortSite(sf_heap[1][0],"Free") &&
+    SortSite(sf_heap[0][1],"QSort") && SortSite(sf_heap[1][1],"QSort") &&
+    SortSite(sf_heap[0][2],"SortFramesCase") && SortSite(sf_heap[1][2],"SortFramesCase");
+}
+
+I64 SortAbort(I64 a,I64 b)
+{
+  throw('SortStop');
+  return a-b;
+}
+
+Bool SortUnwind(I64 which)
+{
+  I64 noreg seen=0;
+  I64 a[2];
+  U8 noreg *sp=GetRSP;
+  CExcept noreg *top=Fs->last_except;
+  a[0]=1;
+  a[1]=0;
+  try {
+    if (which)
+      QSort(a,2,8,&SortAbort);
+    else
+      QSortI64(a,2,&SortAbort);
+  } catch {
+    seen=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  if (sp!=GetRSP) return FALSE;
+  return seen=='SortStop' && top==Fs->last_except &&
+    a[0]==1 && !a[1];
+}
+
+Bool SortDirection()
+{
+  U0 (*records)(U8 *,I64,I64,I64,U8 *);
+  U8 data[5],tmp[8];
+  records=&QSort2b;
+  MemSet(tmp,0xA5,sizeof(tmp));
+  data[2]=1;
+  data[3]=2;
+  data[4]=3;
+  sf_mode=2;
+  sf_count=0;
+  PUSHFD
+  CLI
+  STD
+  (*records)(data+2,1,3,&SortCompare,tmp+1);
+  CLD
+  POPFD
+  return tmp[0]==0xA5 && tmp[3]==0xA5 && tmp[4]==1 && tmp[5]==2 &&
+    tmp[6]==3 && tmp[7]==0xA5 && sf_count==2;
+}
+
+U0 SortFrames()
+{
+  I64 bits=0,i;
+  if (SortFramesCase(0,8)) bits|=1;
+  if (SortFramesCase(1,8)) bits|=2;
+  for (i=1;i<8;i++)
+    if (SortFramesCase(2,i)) bits|=2<<i;
+  if (SortFramesCase(2,9)) bits|=0x200;
+  if (SortFramesCase(2,17)) bits|=0x400;
+  if (SortDirection) bits|=0x800;
+  if (SortUnwind(0)) bits|=0x1000;
+  if (SortUnwind(1)) bits|=0x2000;
+  "Sort frames %X DONE\n",bits;
+}
+
+SortFrames;

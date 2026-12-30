@@ -4,8 +4,8 @@ extern "C" void CopyHC(),CopyTreeHC(),CopyTree2HC(),CopySingleHC(),FilesFindHC()
 extern "C" void TouchFileHC(),FileFindHC(),DirNewHC(),DirMkHC();
 extern "C" void DelTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags);
+extern "C" void PrintHC(),PrintErrHC(),StrPrintFlagsHC(),_FREE(),DirTreeDelHC();
+extern "C" void StrFirstRemHC(),StrLastRemHC(),NowHC();
 
 extern "C" void DefineHC(),ScanFlagsHC(),ThrowHC(),Let2DrvHC(),StrNewHC(),IsDirHC();
 
@@ -274,24 +274,23 @@ extern "C" void TouchFileCpp(const char *filename,const char *attr,uint64_t cdt,
   CDirEntry de;
   auto *dir=reinterpret_cast<char *>(frame.Invoke(filename,StrNewHC,0));
   if (frame.Invoke(filename,FileFindHC,&de,FUF_JUST_FILES)) {
-    Free(de.full_name);
+    frame.Invoke(de.full_name,_FREE);
     if (attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
                            reinterpret_cast<const uint8_t *>("+?"))) {
       char buf[STR_LEN];
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(filename),
-          reinterpret_cast<uintptr_t>(StrPrintFlagsCpp(buf,DefineCpp("ST_FILE_ATTRS"),de.attr))};
-      PrintCpp("%-48ts %s\n",2,args);
+      auto flags=frame.Invoke(buf,StrPrintFlagsHC,frame.Invoke("ST_FILE_ATTRS",DefineHC),de.attr);
+      frame.Invoke("%-48ts %s\n",PrintHC,2,filename,flags);
     } else {
-      constexpr uint8_t colon[]{':',0},slash[]{'/',0};
-      StrFirstRemCpp(dir,colon,nullptr);
-      StrLastRemCpp(dir,slash,nullptr);
+      frame.Invoke(dir,StrFirstRemHC,":",0);
+      frame.Invoke(dir,StrLastRemHC,"/",0);
+      if (!*dir) StrCpyCpp(dir,"/");
       frame.Invoke(&de.attr,ScanFlagsHC,frame.Invoke("ST_FILE_ATTRS",DefineHC),attr);
-      de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? Now() : cdt);
-      frame.Invoke(dv,DirNewHC,*dir ? dir : "/",&de,false);
+      de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? frame.Invoke0(NowHC) : cdt);
+      frame.Invoke(dv,DirNewHC,dir,&de,false);
     }
   } else
-    FileNotFoundError(filename,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-  Free(dir);
+    frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,filename);
+  frame.Invoke(dir,_FREE);
 }
 
 extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
@@ -301,5 +300,5 @@ extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
   auto *tmpde1=FileUtilityList(frame,files_find_mask,flags);
   for (auto *tmpde=tmpde1;tmpde;tmpde=tmpde->next)
     frame.Invoke(tmpde->full_name,TouchFileHC,attr,cdt);
-  DirTreeDelCpp(tmpde1);
+  frame.Invoke(tmpde1,DirTreeDelHC);
 }
