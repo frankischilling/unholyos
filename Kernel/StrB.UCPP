@@ -134,30 +134,31 @@ extern "C" void HelpCpp()
     PopUpCpp("Type(\"::/Doc/HelpIndex.DD\");DocTop;View;", nullptr, nullptr);
 }
 
-uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src)
+extern "C" void ThrowHC(),CatPrintHC();
+
+extern "C" void ScanFlagsCpp(uint8_t *dst,const uint8_t *list,const char *src,CExeFrame frame)
 {
-  if (!src || !dst || !list)
-    return 0;
-  auto *buf = MAlloc(StrLen(src) + 1, CurrentTask()->data_heap);
-  if (!buf)
-    return 0x6D654D74754FULL; // OutMem
+  if (!src)
+    return;
+  auto *buf=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(StrLen(src)+1),_MALLOC,0));
   while (*src) {
-    while (*src && *src != '+' && *src != '-')
+    while (*src && *src!='+' && *src!='-')
       src++;
     if (!*src)
       break;
-    bool set = *src++ == '+';
+    bool set=*src++=='+';
     if (!*src)
       break;
-    auto *ptr = buf;
-    while (*src && *src != '+' && *src != '-' && *src != ' ' &&
-           *src != CH_SHIFT_SPACE)
-      *ptr++ = *src++;
-    *ptr = 0;
-    auto i = LstMatchCpp(buf, list, 0);
-    if (i < 0) {
-      Free(buf);
-      return SCAN_FLAG_EXCEPTION;
+    auto *ptr=buf;
+    while (*src && *src!='+' && *src!='-' && *src!=' ' && *src!=CH_SHIFT_SPACE)
+      *ptr++=*src++;
+    *ptr=0;
+    auto i=LstMatchCpp(buf,list,0);
+    if (i<0) {
+      frame.Invoke(buf,_FREE);
+      frame.Invoke(reinterpret_cast<void *>(SCAN_FLAG_EXCEPTION),ThrowHC,0);
+      return;
     }
     // Kernel/StrB.HC uses LBts/LBtr on an arbitrary-length bit field.
     if (set)
@@ -165,24 +166,16 @@ uint64_t ScanFlagsError(uint8_t *dst,const uint8_t *list,const char *src)
     else
       asm volatile("lock btrq %1,(%0)" : : "r"(dst), "r"(i) : "cc", "memory");
   }
-  Free(buf);
-  return 0;
+  frame.Invoke(buf,_FREE);
 }
 
-extern "C" void ScanFlagsCpp(uint8_t *dst,const uint8_t *list,const char *src)
+extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags,CExeFrame frame)
 {
-  if (auto error=ScanFlagsError(dst,list,src))
-    ThrowNativeCpp(error,0,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
-}
-
-extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags)
-{
-  *dst = 0;
+  *dst=0;
   while (flags) {
-    const uint64_t i = __builtin_ctzll(flags);
-    flags &= flags - 1;
-    const uint64_t args[]{i, reinterpret_cast<uintptr_t>(list)};
-    CatPrintCpp(dst, "+%z", 2, args);
+    const uint64_t i=__builtin_ctzll(flags);
+    flags&=flags-1;
+    frame.Invoke(dst,CatPrintHC,"+%z",2,i,list);
   }
   return dst;
 }

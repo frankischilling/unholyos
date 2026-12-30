@@ -2,88 +2,74 @@
 
 struct CSortPartition
 {
-  int64_t left, right;
+  int64_t left,right;
 };
+extern "C" void QSort2aHC(),QSort2bHC(),_MALLOC(),_FREE();
 
-template <typename Compare, typename Swap>
-static CSortPartition QSortSplit(int64_t first, int64_t count,
-                                 const Compare &compare, const Swap &swap)
+template<class Compare,class Swap>
+static CSortPartition QSortSplit(int64_t num,const Compare &compare,const Swap &swap)
 {
-  int64_t left = first, right = first + count - 1;
+  int64_t left=0,right=num-1;
   do {
-    while (compare(left) < 0)
+    while (compare(left)<0)
       left++;
-    while (compare(right) > 0)
+    while (compare(right)>0)
       right--;
-    if (left <= right)
-      swap(left++, right--);
-  } while (left <= right);
-  return {left, right};
+    if (left<=right)
+      swap(left++,right--);
+  } while (left<=right);
+  return {left,right};
 }
 
-template <typename Partition>
-static void QSortPartitions(int64_t first, int64_t count,
-                            const Partition &partition)
+template<class Recurse>
+static void QSortPartitions(int64_t num,CSortPartition p,const Recurse &recurse)
 {
-  auto [left, right] = partition(first, count);
-  int64_t lower = right + 1 - first, upper = first + count - left;
-  if (1 < lower && lower < count)
-    QSortPartitions(first, lower, partition);
-  if (1 < upper && upper < count)
-    QSortPartitions(left, upper, partition);
+  int64_t i=p.right+1;
+  if (1<i && i<num)
+    recurse(0,i);
+  i=num-p.left;
+  if (1<i && i<num)
+    recurse(p.left,i);
 }
 
-template <typename Compare>
-static void QSortI64(int64_t *base, int64_t count, const Compare &compare)
+extern "C" void QSortI64Cpp(int64_t *base,int64_t num,int64_t (*fp_compare)(int64_t,int64_t))
 {
-  if (count <= 1)
+  if (num<=1)
     return;
-  QSortPartitions(0, count, [&](int64_t first, int64_t length) {
-    int64_t pivot = base[first + length / 2];
-    return QSortSplit(
-        first, length,
-        [&](int64_t index) { return compare(base[index], pivot); },
-        [&](int64_t left, int64_t right) {
-          auto value = base[left];
-          base[left] = base[right];
-          base[right] = value;
-        });
+  int64_t pivot=base[num/2];
+  auto p=QSortSplit(num,
+      [&](int64_t i) { return fp_compare(base[i],pivot); },
+      [&](int64_t left,int64_t right) {
+        auto value=base[left];
+        base[left]=base[right];
+        base[right]=value;
+      });
+  QSortPartitions(num,p,[&](int64_t first,int64_t count) {
+    QSortI64Cpp(base+first,count,fp_compare);
   });
 }
 
-extern "C" void QSortI64Cpp(int64_t *base, int64_t count, uintptr_t compare)
+void QSortI64Native(int64_t *base,int64_t count,int64_t (*compare)(int64_t,int64_t))
 {
-  QSortI64(base, count,
-           [&](int64_t a, int64_t b) { return CallHolyC2(compare, a, b); });
-}
-
-void QSortI64Native(int64_t *base, int64_t count,
-                    int64_t (*compare)(int64_t, int64_t))
-{
-  QSortI64(base, count, compare);
+  QSortI64Cpp(base,count,compare);
 }
 
 struct CSortCompare
 {
   int64_t (*native)(const void *,const void *);
   uintptr_t holyc;
-
-  int64_t operator()(const void *a,const void *b) const
-  {
-    if (native)
-      return native(a,b);
-    return CallHolyC2(holyc,reinterpret_cast<uintptr_t>(a),
-                            reinterpret_cast<uintptr_t>(b));
-  }
+  CExeFrame frame;
 };
 
-static void QSort2a(uint8_t *base,int64_t num,const CSortCompare &compare)
+// Native callers pass SysV functions. HolyC callers enter the matching
+// assembly routine and keep their comparator on the HolyC stack.
+static void QSort2a(uint8_t *base,int64_t num,int64_t (*fp_compare)(const void *,const void *))
 {
   constexpr size_t width=sizeof(uint64_t);
   uint64_t pivot;
   __builtin_memcpy(&pivot,base+num/2*width,width);
-  auto [left,right]=QSortSplit(0,num,
-      [&](int64_t i) { return compare(base+i*width,&pivot); },
+  auto p=QSortSplit(num,
+      [&](int64_t i) { return fp_compare(base+i*width,&pivot); },
       [&](int64_t l,int64_t r) {
         uint64_t a,b;
         __builtin_memcpy(&a,base+l*width,width);
@@ -91,88 +77,74 @@ static void QSort2a(uint8_t *base,int64_t num,const CSortCompare &compare)
         __builtin_memcpy(base+l*width,&b,width);
         __builtin_memcpy(base+r*width,&a,width);
       });
-  int64_t i=right+1;
-  if (1<i && i<num)
-    QSort2a(base,i,compare);
-  i=num-left;
-  if (1<i && i<num)
-    QSort2a(base+left*width,i,compare);
+  QSortPartitions(num,p,[&](int64_t first,int64_t count) {
+    QSort2a(base+first*width,count,fp_compare);
+  });
 }
 
-extern "C" void QSort2aCpp(uint8_t *base,int64_t num,uintptr_t fp_compare)
+static void QSort2aCpp(uint8_t *base,int64_t num,const CSortCompare &compare)
 {
-  if (num>0) QSort2a(base,num,{nullptr,fp_compare});
+  if (compare.native)
+    QSort2a(base,num,compare.native);
+  else
+    compare.frame.Invoke(base,QSort2aHC,num,compare.holyc);
 }
 
-template <size_t FixedWidth = 0>
-static void QSort2b(uint8_t *base,int64_t num,size_t record_width,
-                    const CSortCompare &compare,uint8_t *tmp)
+static void QSort2b(uint8_t *base,int64_t num,size_t width,
+                    int64_t (*fp_compare)(const void *,const void *),uint8_t *tmp)
 {
-  const size_t width=FixedWidth ? FixedWidth : record_width;
-  const auto step=static_cast<int64_t>(width);
-  int64_t left=0,right=(num-1)*step;
   auto *pivot=tmp+width;
-  auto copy=[&](uint8_t *dst,const uint8_t *src) {
-    if constexpr (FixedWidth)
-      __builtin_memcpy(dst,src,FixedWidth);
-    else
-      MemCpy(dst,src,width);
-  };
-  copy(pivot,base+num/2*width);
-  do {
-    while (compare(base+left,pivot)<0)
-      left+=step;
-    while (compare(base+right,pivot)>0)
-      right-=step;
-    if (left<=right) {
-      if (left!=right) {
-        copy(tmp,base+right);
-        copy(base+right,base+left);
-        copy(base+left,tmp);
-      }
-      left+=step;
-      right-=step;
-    }
-  } while (left<=right);
-  int64_t i=1+right/step;
-  if (1<i && i<num)
-    QSort2b<FixedWidth>(base,i,width,compare,tmp);
-  i=num-left/step;
-  if (1<i && i<num)
-    QSort2b<FixedWidth>(base+left,i,width,compare,tmp);
+  MemCpy(pivot,base+num/2*width,width);
+  auto p=QSortSplit(num,
+      [&](int64_t i) { return fp_compare(base+i*width,pivot); },
+      [&](int64_t l,int64_t r) {
+        if (l!=r) {
+          MemCpy(tmp,base+r*width,width);
+          MemCpy(base+r*width,base+l*width,width);
+          MemCpy(base+l*width,tmp,width);
+        }
+      });
+  QSortPartitions(num,p,[&](int64_t first,int64_t count) {
+    QSort2b(base+first*width,count,width,fp_compare,tmp);
+  });
 }
 
-extern "C" void QSort2bCpp(uint8_t *base,int64_t num,int64_t width,
-                          uintptr_t fp_compare,uint8_t *tmp)
+static void QSort2bCpp(uint8_t *base,int64_t num,size_t width,
+                       const CSortCompare &compare,uint8_t *tmp)
 {
-  if (num>0 && width>0)
-    QSort2b(base,num,width,{nullptr,fp_compare},tmp);
+  if (compare.native)
+    QSort2b(base,num,width,compare.native,tmp);
+  else
+    compare.frame.Invoke(base,QSort2bHC,num,width,compare.holyc,tmp);
 }
 
-static void QSort(uint8_t *base,int64_t num,size_t width,
-                  const CSortCompare &compare)
+static void QSort(uint8_t *base,int64_t num,size_t width,const CSortCompare &compare)
 {
   if (num<=1 || !width || width>SIZE_MAX/2)
     return;
   if (width==sizeof(uint64_t))
-    QSort2a(base,num,compare);
-  else if (auto *tmp=MAlloc(2*width,MemTaskHeap(nullptr))) {
-    if (width==sizeof(uint32_t))
-      QSort2b<sizeof(uint32_t)>(base,num,width,compare,tmp);
+    QSort2aCpp(base,num,compare);
+  else {
+    auto *tmp=compare.native ? MAlloc(2*width,MemTaskHeap(nullptr)) :
+        reinterpret_cast<uint8_t *>(
+          compare.frame.Invoke(reinterpret_cast<void *>(2*width),_MALLOC,0));
+    if (!tmp) return;
+    QSort2bCpp(base,num,width,compare,tmp);
+    if (compare.native)
+      Free(tmp);
     else
-      QSort2b(base,num,width,compare,tmp);
-    Free(tmp);
+      compare.frame.Invoke(tmp,_FREE);
   }
 }
 
-void QSortNative(void *base, int64_t count, size_t width,
-                 int64_t (*compare)(const void *, const void *))
+void QSortNative(void *base,int64_t count,size_t width,
+                 int64_t (*compare)(const void *,const void *))
 {
-  QSort(static_cast<uint8_t *>(base),count,width,{compare,0});
+  QSort(static_cast<uint8_t *>(base),count,width,{compare,0,{}});
 }
 
-extern "C" void QSortCpp(uint8_t *base, int64_t count, size_t width,
-                         uintptr_t compare)
+extern "C" void QSortCpp(uint8_t *base,int64_t num,size_t width,
+                         uintptr_t fp_compare,CExeFrame frame)
 {
-  QSort(base,count,width,{nullptr,compare});
+  QSort(base,num,width,{nullptr,fp_compare,frame});
 }

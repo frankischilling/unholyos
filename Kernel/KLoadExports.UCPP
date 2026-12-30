@@ -426,7 +426,6 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFi
      PopUpRunFileHC(), EdLinkCvtHC(), DocCenterHC(), DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
-void HostChgDskHC();
 void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
 void DitherColorDrawItHC(), DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();

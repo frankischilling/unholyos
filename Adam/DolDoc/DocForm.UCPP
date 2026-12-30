@@ -58,7 +58,7 @@ void DocFormBwd(CDoc &doc, bool giveup)
   }
 }
 
-extern "C" void DocFormFwdCpp(CDoc *doc, uint64_t giveup)
+extern "C" void DocFormFwdCpp(CDoc *doc, uint8_t giveup)
 {
   if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
     CDocLock lock(*doc);
@@ -66,7 +66,7 @@ extern "C" void DocFormFwdCpp(CDoc *doc, uint64_t giveup)
   }
 }
 
-extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup)
+extern "C" void DocFormBwdCpp(CDoc *doc, uint8_t giveup)
 {
   if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
     CDocLock lock(*doc);

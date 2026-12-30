@@ -51,8 +51,8 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
 extern "C" uint64_t Str2DateCpp(const char *src);
 
 extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
-                             const char *src);
-extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags);
+                             const char *src,CExeFrame frame);
+extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags,CExeFrame frame);
 
 extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
@@ -716,10 +716,10 @@ extern "C" uint64_t EndianU32Cpp(uint32_t d);
 void QSortNative(void *base, int64_t count, size_t width,
                  int64_t (*compare)(const void *, const void *));
 extern "C" void QSortCpp(uint8_t *base, int64_t count, size_t width,
-                         uintptr_t compare);
+                         uintptr_t compare,CExeFrame frame);
 void QSortI64Native(int64_t *base, int64_t count,
                     int64_t (*compare)(int64_t, int64_t));
-extern "C" void QSortI64Cpp(int64_t *base, int64_t count, uintptr_t compare);
+extern "C" void QSortI64Cpp(int64_t *base,int64_t num,int64_t (*compare)(int64_t,int64_t));
 extern uint64_t sys_os_version;
 
 extern "C" void ProgressBarsRstHC();

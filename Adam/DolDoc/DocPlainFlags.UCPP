@@ -9,7 +9,7 @@ static int64_t DocLex(CCmpCtrl &cc,CExeFrame frame)
 }
 
 extern "C" int64_t PrsDocFlagSingleCpp(CCmpCtrl *cc,uint64_t *de_flags,
-                                       uint32_t *type,bool turn_on,CExeFrame frame)
+                                       uint32_t *type,uint8_t turn_on,CExeFrame frame)
 {
   if (cc->token!=TK_IDENT)
     return -1;
