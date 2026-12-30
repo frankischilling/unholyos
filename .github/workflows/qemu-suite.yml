@@ -73,15 +73,26 @@ jobs:
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
           accelerated=$(build/Linux/TestPlan --kvm "${tests[@]}" < "$RUNNER_TEMP/make-db")
-          if [[ -n "$accelerated" && -c /dev/kvm && ! -w /dev/kvm ]]; then
-            sudo -n /usr/bin/setfacl -m "u:$(id -u):rw" /dev/kvm || echo "KVM unavailable. Using TCG."
+          run=()
+          if [[ -n "$accelerated" && -c /dev/kvm ]]; then
+            # The device ACL can disappear between the two startup boots.
+            # Run this step as the runner with the device group for both.
+            device=(sudo -n -u "#$(id -u)" -g kvm)
+            if [[ "$accelerated" == test-boot-startup-512 ]] && "${device[@]}" /usr/bin/test -w /dev/kvm; then
+              run=("${device[@]}" /usr/bin/env "PATH=$PATH" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH"
+                   "QEMU_PREFIX=$QEMU_PREFIX" "QEMU_MODULE_DIR=$QEMU_MODULE_DIR"
+                   "CCACHE_DIR=$CCACHE_DIR" "CCACHE_MAXSIZE=$CCACHE_MAXSIZE"
+                   "CCACHE_COMPILERCHECK=$CCACHE_COMPILERCHECK" "CI=$CI")
+            elif [[ ! -w /dev/kvm ]]; then
+              sudo -n /usr/bin/setfacl -m "u:$(id -u):rw" /dev/kvm || echo "KVM unavailable. Using TCG."
+            fi
           fi
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"
           if (( ${#files[@]} )); then
             "${build[@]}" "${files[@]}"
           fi
-          "${build[@]}" CI_SHARD=1 "${tests[@]}"
+          "${run[@]}" "${build[@]}" CI_SHARD=1 "${tests[@]}"
       - name: Report compiler cache use
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache

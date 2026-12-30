@@ -108,11 +108,18 @@ static void VerifyCommExample(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference)
     test.upload("Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC",true);
-  else
-    test.enter_setup(R"hc(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");)hc");
+  else {
+    constexpr std::string_view line=R"hc(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");)hc";
+    test.type_command(line);
+    test.wait_text(line);
+    // Start reading as soon as Enter goes down. The example sends a
+    // character every 10 ms and the normal key delay spans six bytes.
+    test.key("ret",35ms,0ms);
+  }
   // CommHndlr reads one interrupt cause per IRQ. After the last
   // transmit byte it writes 1 to the interrupt enable register.
   constexpr std::string_view echo="TestingTesting";
+  size_t echoed=0;
   try {
     for (uint8_t byte:echo) {
       peer.Expect({&byte,1});
@@ -120,15 +127,22 @@ static void VerifyCommExample(CCharacterGraphicsTest &test)
       const auto deadline=Clock::now()+5s;
       for (;;) {
         const auto ier=test.vm.Hmp("i /b 0x3f9");
-        if (ier.find(" = 0x01")!=ier.npos) break;
-        if (ier.find(" = 0x03")==ier.npos || Clock::now()>=deadline)
-          throw std::runtime_error("COM1 did not return to receive mode: "+ier);
+        // A late host read can leave the previous echo pending even
+        // though CommHndlr has disabled the transmit interrupt.
+        const auto lsr=test.vm.Hmp("i /b 0x3fd");
+        if (ier.find(" = 0x01")!=ier.npos && lsr.find(" = 0x60")!=lsr.npos)
+          break;
+        if ((ier.find(" = 0x01")==ier.npos && ier.find(" = 0x03")==ier.npos) ||
+            Clock::now()>=deadline)
+          throw std::runtime_error("COM1 did not return to idle: "+ier+lsr);
         std::this_thread::sleep_for(250us);
       }
       peer.Send(byte);
+      echoed++;
     }
   } catch (const std::exception &error) {
-    throw std::runtime_error(std::string(error.what())+"\n"+test.visible(test.capture()));
+    throw std::runtime_error(std::string(error.what())+" after "+std::to_string(echoed)+
+                             " echoes\n"+test.visible(test.capture()));
   }
   test.wait_text(echo);
   test.key("q");

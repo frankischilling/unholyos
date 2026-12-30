@@ -357,10 +357,12 @@ The processor test uses software emulation for QEMU's CPU vendor ID.
 
 Each boot that requests an accelerator reports the result of
 `query-kvm`. The 512 MiB startup test checks it again when booting
-the rebuilt DVD. The second VM still used TCG in runs 52806543285
-and 52806543290 after QEMU exited from the first boot. On fallback
-the driver reports read and write access to `/dev/kvm` and prints
-the start of QEMU's diagnostic log.
+the rebuilt DVD. In runs 52816349392 and 52816349394, the first QEMU
+used KVM and the second reported permission denied on `/dev/kvm`.
+That shard now uses the runner's own user ID with the `kvm` group
+for the test command when the group can access the device. Other
+runners still use a per-user ACL. On fallback the driver reports
+device access and prints the start of QEMU's diagnostic log.
 
 Both KVM and TCG run the lecture's original billion-iteration integer
 and floating-point loops, check both sums and inspect the subinteger
@@ -9405,10 +9407,11 @@ build/Linux/TestBoot --comm-example-reference qemu-system-x86_64 \
 The second half of `test-comm` boots the distribution DVD with a fresh
 interrupt table. The stock comparison supplies the same 417 bytes of
 `Sup1CodeScraps/Comm/CommTest.HC` in the terminal. Each guest includes its
-own copy of `Doc/Comm.HC`. After each byte the host waits one frame at
-9600 baud and reads COM1's interrupt enable register through the QEMU
-monitor. It echoes the byte once `CommHndlr` has disabled the transmit
-interrupt and left receive interrupts enabled. The test reads
+own copy of `Doc/Comm.HC`. The host listens as soon as it sends Enter.
+After each byte it waits one frame at 9600 baud and reads COM1's
+interrupt enable and line status registers through the QEMU monitor.
+It echoes the byte once `CommHndlr` has switched to receive interrupts,
+the transmitter is idle and the previous echo has left the receiver. The test reads
 `TestingTesting` from the screen, presses and releases Q, then evaluates
 `6*7` at the prompt. [VMware](VMware.md#echo-the-supplemental-serial-example)
 uses a named pipe and checks the guest's output callbacks.
