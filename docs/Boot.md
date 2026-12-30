@@ -7117,16 +7117,25 @@ formatting beyond the fixtures remain unverified.
 
 `make test-doc-tree` and `make run-vmware-doc` run
 [`AsmRelocations.HC`](../Linux/Fixtures/AsmRelocations.HC). The fixture
-checks ten cases against Terry A. Davis's `Compiler/Asm.HC`,
-`Compiler/AsmLib.HC` and `Compiler/AsmResolve.HC`. It expects
-`Relocation callers 3FF DONE`.
+checks ten assembler cases against Terry A. Davis's `Compiler/Asm.HC`,
+`Compiler/AsmLib.HC` and `Compiler/AsmResolve.HC`, followed by nine
+expressions from the `Compiler/PrsExp.HC::LexExpression2Bin` path.
+It expects `Relocation callers 3FF 1FF DONE`.
 
 The first four cases inspect local labels, import aliases, absolute
 addresses and exports. Five more check block allocation, including a
 write beyond a gap and a patch that crosses a 64 KiB boundary. The last
 case checks the two references to a forward label from `DU16` and
-`MOV`. It checks who created and released those sites. It does not
-check the entire expression compiler's allocation trace.
+`MOV`. The 68 heap events include expression parsing and optimization
+for both operands.
+
+The second mask covers 293 heap events during expression compilation.
+The fixture checks allocation sizes, caller names, release order and
+the addresses passed to `Free`. It calls the generated code for eight
+expressions. For `2**5+10`, the second star dereferences address 5.
+The fixture inspects the generated load, shift, addition and return
+without reading that address. The companion expression
+`2**&ar_factor+10` reads a variable set to 16 and returns 42.
 
 ## Directives inside assembly
 

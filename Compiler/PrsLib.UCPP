@@ -2,7 +2,7 @@
 #include "../Kernel/KCfg.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
-extern "C" void COCDelHC();
+extern "C" void COCDelHC(),QueDelHC(),HashDelHC();
 
 // Compiler/PrsLib.HC uses slot zero as the initial stack position.
 extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val)
@@ -116,11 +116,11 @@ extern "C" CHashFun *PrsFunNewCpp()
   return fun;
 }
 
-extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
-                                          CHashClass *c,int64_t flags)
+CIntermediateCodeABI *ICAddLinked(CCmpCtrl &cc,int64_t op,int64_t arg,
+                               CHashClass *c,int64_t flags,const CExeFrame *frame)
 {
   auto *ic=static_cast<CIntermediateCodeABI *>(
-      PrsAlloc(MAlloc(sizeof(CIntermediateCodeABI),CurrentTask()->data_heap)));
+      PrsAlloc(CCmpHeap(frame).Alloc(sizeof(CIntermediateCodeABI))));
   ic->base.ic_code=uint16_t(op);
   ic->base.ic_precedence=uint16_t(uint64_t(op)>>16);
   ic->ic_data=arg;
@@ -141,6 +141,18 @@ extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
   return ic;
 }
 
+extern "C" CIntermediateCodeABI *ICAddGuestCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
+                                               CHashClass *c,int64_t flags,CExeFrame frame)
+{
+  return ICAddLinked(cc,op,arg,c,flags,&frame);
+}
+
+extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
+                                          CHashClass *c,int64_t flags)
+{
+  return ICAddLinked(cc,op,arg,c,flags,nullptr);
+}
+
 extern "C" void COCInitCpp(CCmpCtrl &cc)
 {
   auto &coc=cc.coc;
@@ -149,10 +161,10 @@ extern "C" void COCInitCpp(CCmpCtrl &cc)
   coc.coc_head.ic_code=IC_END;
 }
 
-extern "C" void COCPushCpp(CCmpCtrl &cc)
+extern "C" void COCPushCpp(CCmpCtrl &cc,CExeFrame frame)
 {
   auto *saved=static_cast<CCodeCtrlABI *>(
-      PrsAlloc(MAlloc(sizeof(CCodeCtrlABI),CurrentTask()->data_heap)));
+      PrsAlloc(CCmpHeap(&frame).Alloc(sizeof(CCodeCtrlABI))));
   *saved=cc.coc;
   cc.coc.coc_next=saved;
 }
@@ -164,12 +176,12 @@ extern "C" CCodeCtrlABI *COCPopNoFreeCpp(CCmpCtrl &cc)
   return saved;
 }
 
-extern "C" void COCPopCpp(CCmpCtrl &cc)
+extern "C" void COCPopCpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  Free(COCPopNoFreeCpp(cc));
+  CCmpHeap(&frame).Release(COCPopNoFreeCpp(cc));
 }
 
-extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved)
+extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved,CExeFrame frame)
 {
   // Saved queues keep the original sentinels in cc, even after COCPush.
   auto &coc=cc.coc;
@@ -188,17 +200,27 @@ extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved)
     coc.coc_last_misc=saved->coc_last_misc;
     coc.coc_last_misc->next=tail;
   }
-  Free(saved);
+  CCmpHeap(&frame).Release(saved);
 }
 
-CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size)
+static CCodeMisc *COCMiscInit(CCmpCtrl &cc,int64_t type,CCodeMisc *cm)
 {
-  auto *cm=static_cast<CCodeMisc *>(
-      PrsAlloc(CAlloc(size,CurrentTask()->data_heap)));
   cm->addr=reinterpret_cast<uint8_t *>(INVALID_PTR);
   cm->type=type;
   QueIns(*cm,*cc.coc.coc_last_misc);
   return cm;
+}
+
+CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size)
+{
+  return COCMiscInit(cc,type,static_cast<CCodeMisc *>(
+      PrsAlloc(CAlloc(size,CurrentTask()->data_heap))));
+}
+
+extern "C" CCodeMisc *COCMiscNewGuestCpp(CCmpCtrl &cc,int64_t type,CExeFrame frame)
+{
+  return COCMiscInit(cc,type,static_cast<CCodeMisc *>(
+      PrsAlloc(CCmpHeap(&frame).Zero<CCodeMisc>())));
 }
 
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type)
@@ -256,10 +278,16 @@ static void COCUndefinedLabel(char *str,const CCmpCaller &caller)
   Free(str);
 }
 
-static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller *caller)
+static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller *caller,
+                    const CExeFrame *frame=nullptr)
 {
   char *undef=nullptr;
-  QueDelCpp(reinterpret_cast<CQue *>(&coc.coc_head),false);
+  const CCmpHeap heap(frame);
+  auto *head=reinterpret_cast<CQue *>(&coc.coc_head);
+  if (heap.frame)
+    heap.frame->Invoke(head,QueDelHC,false);
+  else
+    QueDelCpp(head,false);
   auto *end=reinterpret_cast<CCodeMisc *>(&coc.coc_next_misc);
   for (auto *cm=coc.coc_next_misc;cm!=end;) {
     auto *next=cm->next;
@@ -269,34 +297,38 @@ static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller *caller)
       if (!caller)
         break;
       if (!(cm->flags&CMF_DEFINED)) {
-        Free(undef);
+        heap.Release(undef);
         undef=cm->str;
         cm->str=nullptr;
       } else if (!cm->use_cnt)
         COCUnusedLabel(cc,cm->str,*caller);
       break;
-    case CMT_JMP_TABLE: Free(cm->jmp_table); break;
-    case CMT_FLOAT_CONSTS: Free(cm->float_consts); break;
-    case CMT_ARRAY_DIM: LinkedLstDelCpp(cm->dim); break;
-    case CMT_HASH_ENTRY:
+    case CMT_JMP_TABLE: heap.Release(cm->jmp_table); break;
+    case CMT_FLOAT_CONSTS: heap.Release(cm->float_consts); break;
+    case CMT_ARRAY_DIM: heap.List(cm->dim); break;
+    case CMT_HASH_ENTRY: {
       // PrsUnaryModifier stores the pointer companion on a function cast.
-      if (cm->h && (cm->h->type&HTT_FUN))
-        HashDel(&FunPtrBase(reinterpret_cast<CHashFun *>(cm->h))->cls.sym.hash);
+      auto *h=cm->h;
+      if (h && (h->type&HTT_FUN))
+        h=&FunPtrBase(reinterpret_cast<CHashFun *>(h))->cls.sym.hash;
+      if (heap.frame)
+        heap.frame->Invoke(h,HashDelHC);
       else
-        HashDel(cm->h);
+        HashDel(h);
       break;
     }
-    Free(cm->str);
-    Free(cm);
+    }
+    heap.Release(cm->str);
+    heap.Release(cm);
     cm=next;
   }
   return undef;
 }
 
-extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
+extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc,CExeFrame frame)
 {
   const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
-  if (auto *undef=COCDel(cc,coc,&caller)) {
+  if (auto *undef=COCDel(cc,coc,&caller,&frame)) {
     COCUndefinedLabel(undef,caller);
     caller.Except(cc,"Undefined goto label at ");
   }
@@ -355,33 +387,44 @@ extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
 extern "C" void OptPass012HC(),OptPass3HC(),OptPass4HC(),OptPass5HC(),OptPass6HC();
 extern "C" void OptPass789AHC(),COCCompileHC();
 
-extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type)
+extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
+                                   CExeFrame frame)
 {
-  return COCCompileLinked(cc,size,dbg,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return COCCompileLinked(cc,size,dbg,type,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
 // Compile a linked HolyC code queue as in Terry A. Davis's Compiler/PrsLib.HC.
 uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
-                          const CCmpCaller &caller)
+                          const CCmpCaller &caller,const CExeFrame *frame)
 {
   COptReg regs[REG_REGS_NUM];
+  const CCmpHeap heap(frame);
   if (dbg)
     *dbg=nullptr;
   cc.pass=0;
   const CCmpCaller header{COCHeaderPutHC,&caller};
   const CCmpCaller first{OptPass012HC,&caller},last_pass{OptPass789AHC,&caller};
   COCHeaderPutLinked(cc,1,true,header);
-  OptPass012Linked(cc,first);
+  OptPass012Call(cc,first,heap);
   COCHeaderPutLinked(cc,2,true,header);
-  OptPass012Linked(cc,first);
+  OptPass012Call(cc,first,heap);
   COCHeaderPutLinked(cc,3,true,header);
-  OptPass3Linked(cc,regs,{OptPass3HC,&caller});
+  if (heap.frame)
+    heap.frame->Call(cc,OptPass3HC,regs);
+  else
+    OptPass3Linked(cc,regs,{OptPass3HC,&caller});
   COCHeaderPutLinked(cc,4,true,header);
-  OptPass4Linked(cc,regs,type,{OptPass4HC,&caller});
+  if (heap.frame)
+    heap.frame->Call(cc,OptPass4HC,regs,type);
+  else
+    OptPass4Linked(cc,regs,type,{OptPass4HC,&caller});
   COCHeaderPutLinked(cc,5,true,header);
   OptPass5Linked(cc,{OptPass5HC,&caller});
   COCHeaderPutLinked(cc,6,true,header);
-  OptPass6Linked(cc,{OptPass6HC,&caller});
+  if (heap.frame)
+    heap.frame->Call(cc,OptPass6HC);
+  else
+    OptPass6Linked(cc,{OptPass6HC,&caller});
   COCHeaderPutLinked(cc,7,true,header);
 
   auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
@@ -410,13 +453,17 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
 
   auto *task=CurrentTask();
   bool aot=cc.flags&CCF_AOT_COMPILE;
-  auto *res=static_cast<uint8_t *>(PrsAlloc(MAlloc(code_size,aot?task->data_heap:task->code_heap)));
+  auto *res=static_cast<uint8_t *>(PrsAlloc(heap.Alloc(code_size,aot?nullptr:task->code_heap)));
   if (!aot && cc.htc.fun)
     task->last_fun=cc.htc.fun;
   COCHeaderPutLinked(cc,10,false,header);
   code_size=OptPass789ALinked(cc,regs,res,dbg,last_pass);
   const CCmpCaller del{COCDelHC,&caller};
-  auto *undef=COCDel(cc,cc.coc,&del);
+  char *undef=nullptr;
+  if (heap.frame)
+    heap.frame->Call(cc,COCDelHC,&cc.coc);
+  else
+    undef=COCDel(cc,cc.coc,&del);
   COCInitCpp(cc);
   if (undef) {
     // A failed compilation never hands the image or line map to PrsFun.

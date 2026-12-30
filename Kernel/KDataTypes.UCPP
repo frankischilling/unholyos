@@ -69,7 +69,7 @@ extern "C" uint64_t LinkedLstSizeCpp(const void *node)
   return size;
 }
 
-template <typename T> static void QueDel(T *head, bool remove)
+template<class T> static void QueDel(T *head,bool remove,CExeFrame frame={})
 {
   for (auto *entry = head->next; entry != head;) {
     auto *next = entry->next;
@@ -77,9 +77,17 @@ template <typename T> static void QueDel(T *head, bool remove)
       entry->last->next = next;
       next->last = entry->last;
     }
-    Free(entry);
+    if (frame.execute)
+      frame.Invoke(entry,_FREE);
+    else
+      Free(entry);
     entry = next;
   }
+}
+
+extern "C" void QueDelGuestCpp(CQue *head,uint8_t remove,CExeFrame frame)
+{
+  QueDel(head,remove!=0,frame);
 }
 
 extern "C" void QueDelCpp(CQue *head, uint8_t remove)

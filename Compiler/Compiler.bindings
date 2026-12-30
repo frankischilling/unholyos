@@ -1411,6 +1411,7 @@ import holyc CAllocHC CAlloc
 import holyc MAllocIdentHC MAllocIdent
 import holyc _FREE Free
 import holyc LinkedLstDelHC LinkedLstDel
+import holyc QueDelHC QueDel
 import holyc HashDelHC HashDel
 import holyc HashTableNewHC HashTableNew
 import holyc HashTableDelHC HashTableDel

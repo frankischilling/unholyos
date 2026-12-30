@@ -10015,13 +10015,28 @@ For example, the three register warnings in `OptPass3.HC` show
 A direct call to `UnusedExternWarning` instead shows the function
 and the three HolyC callers. The covered paths also include header
 mismatches, unused locals, duplicate types, parentheses and return
-warnings. The private `PrsExpressionBodyHC` adapter takes the caller chain
-as a fourth argument across the exception handler. The public
-`PrsExpression` arguments stay the same. For an invalid assignment to
+warnings. For a guest call, `PrsExpressionChecked` in `PrsExp.asm`
+keeps the HolyC frame across `SysTry`, `PrsExpression2` and `SysUntry`.
+The native path passes the caller chain to `PrsExpressionBodyHC` as
+a fourth argument. The public `PrsExpression` arguments stay the same.
+For an invalid assignment to
 a local record, `LexExcept` first reports `PrsExpression2 PrsExpression
 PrsVarLst`. When the handler finds entries left on the parser stack,
 the second error starts at `PrsExpression` and continues through
 `PrsVarLst PrsStmt`.
+
+When HeapLog is active, `CCmpHeap` calls the guest allocation and
+release entries with the compiler frame. This lets `Caller` see which
+parser or optimizer pass owns each intermediate instruction. With
+logging off, the compiler calls the allocator directly.
+
+In `Compiler/PrsExp.HC::PrsFunCall`, `COCPop` releases the saved outer
+queue before `ICAdd` emits `IC_CALL_START`. The C++ parser keeps the
+argument queues linked during parsing so an exception can unwind them.
+On success it detaches them, restores the enclosing queue and calls
+`COCAppend` for the arguments in reverse order. As in
+`Compiler/PrsLib.HC::COCDel`, `QueDel` releases the remaining
+instructions before the compiler releases strings and their records.
 
 `MemberAdd` uses the same chain for a duplicate member as it does for
 a duplicate type. An implicit `argc` or `argv` passes through
