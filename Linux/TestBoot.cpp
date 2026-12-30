@@ -628,7 +628,7 @@ int main(int argc, char **argv)
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                                   probe.source+1);
       }
-      const auto *accel=mode=="--source-map"?std::getenv("FRAME_ACCEL"):nullptr;
+      const auto *accel=TextProbeAccel(mode);
       CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
       vm.Connect(accel);
       if (!reference && (debugger || unhandled)) {
@@ -1828,9 +1828,10 @@ int main(int argc, char **argv)
                                 function_records_layout_probe || adam_mem_large ||
                                 mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
-      CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
-                  reference,false,{},mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp")?"4":"1");
-      vm.Connect();
+      const auto *accel=TextProbeAccel(mode);
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),memory,false,{},false,
+                  reference,false,{},TextProbeCPU(mode));
+      vm.Connect(accel);
       const bool combined_storage=mode=="--storage-services";
       if (mode=="--processor-services" || mode=="--function-records" || combined_storage)
         vm.ResetDeadline(combined_storage?60s:mode=="--processor-services"?210s:90s);

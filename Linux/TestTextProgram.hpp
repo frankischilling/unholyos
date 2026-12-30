@@ -1,5 +1,23 @@
 #pragma once
 
+static const char *TextProbeAccel(std::string_view mode)
+{
+  if (mode=="--processor-services" || mode=="--function-records" ||
+      mode=="--source-map" || mode=="--progress")
+    return std::getenv("FRAME_ACCEL");
+  return nullptr;
+}
+
+static CMonitorCPU TextProbeCPU(std::string_view mode)
+{
+  // KVM can expose the host vendor. ProcessorServices checks qemu64's TCG vendor.
+  if (mode=="--processor-services")
+    return {"1","qemu64,vendor=AuthenticAMD"};
+  if (mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp"))
+    return "4";
+  return "1";
+}
+
 constexpr CTextProbe doc_dbl_buf_probe{
     "doc-dbl-buf", "/DocDblBufProbe.HC", "", "Double buffer ",
     "DONE", "Double buffer 7F DONE\n", {}, true};
