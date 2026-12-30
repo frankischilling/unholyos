@@ -1425,6 +1425,7 @@ import holyc DocReadHC DocRead
 import holyc DocDelHC DocDel
 import holyc DocPrintHC DocPrint
 import holyc DocPutKeyHC DocPutKey
+import holyc DocEntryNewTagHC DocEntryNewTag
 import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay

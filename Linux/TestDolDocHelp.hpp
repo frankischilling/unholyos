@@ -233,11 +233,14 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.enter_setup(R"(Ed("MN:DocEntryNewBase");)");
   test.wait_text("CDocEntry *DocEntryNewBase(CDoc *doc");
   test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocNew.UCPP,DocEntryNewBase");)");
-  test.wait_text("CDocEntryBase *DocEntryNewBase(CDoc &doc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocNew.UCPP,DocEntryNewBaseCpp");)");
+  test.wait_text("CDocEntryBase *DocEntryNewBaseCpp(CDoc &doc");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocNew.asm,DocEntryNewBaseHC:2");)");
-  test.wait_text("HOLYC_CPP DocEntryNewBaseHC,");
+  test.wait_text("HOLYC_COMMAND DocEntryNewBaseHC,DocEntryNewBaseCpp,6");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocNew.asm,DocEntryNewTagHC:2");)");
+  test.wait_text("HOLYC_COMMAND DocEntryNewTagHC,DocEntryNewTagCpp,3");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFind.UCPP,DocGoToLineCpp");)");
   test.wait_text("bool DocGoToLineCpp(CDoc *doc");
