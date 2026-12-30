@@ -335,12 +335,12 @@ static void VerifyDocLinks(const CFiles &dvd)
            "DocRst","DocSave","DocTop","DocBottom","DocType","DocUnlock","DrvsRelease",
            "EdLineDown","EdLineUp","FAT32Cd","ISO1Cd","RedSeaCd",
            "EdLite","EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
-           "FileExtDot","FirstDayOfMon","FirstDayOfYear","FunSegCacheFind","FunSegFind",
+           "FileExtDot","FirstDayOfMon","FirstDayOfYear","FramePtrAdd","FramePtrDel","FunSegCacheFind","FunSegFind",
            "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
-           "HashGenericAdd","HashLstAdd","ISO1FromName","InstEntriesCompare","KbdHndlr",
+           "HashGenericAdd","HashLstAdd","HashSrcFileSet","HashTableDel","ISO1FromName","InstEntriesCompare","KbdHndlr",
            "InstEntryFind","KbdInit","KbdLEDsSet","LastDayOfMon","LastDayOfYear",
            "LexPutLine","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
-           "MemPagTaskAlloc","MemberFind","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
+           "MemPagTaskAlloc","MemberFind","MemberLstCmp","MemberLstDel","MemberLstSize","Now","NowDateTimeStruct",
            "OptMVCompare","PopUpRangeF64","PrsBinFile","PrsDollarCmd",
            "TaskFocusNext","YearStartDate"}) {
     const auto body=destination(name),adapter=destination(name+"Cpp");

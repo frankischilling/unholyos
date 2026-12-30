@@ -1,6 +1,9 @@
 #include "KernelB.UHPP"
+#include "KExts.UHPP"
 
 extern "C" void CAllocHC(),StrNewHC(),HashLstAddHC();
+extern "C" void _FREE(),LinkedLstDelHC(),HashDelHC(),_HASH_REM_DEL();
+extern "C" void HashGenericAddHC(),HashSrcFileSetHC(),MStrPrintHC();
 
 static CHashTable *HashTableAlloc(size_t size,CHeapCtrl *hc,bool holyc)
 {
@@ -120,63 +123,100 @@ extern "C" int64_t HashGlobalSizeCpp(const CHashGlblVar &var)
   return (pags<<MEM_PAG_BITS)-sizeof(CMemBlk);
 }
 
-void HashDel(CHash *entry)
+static void HashFree(const void *p,CExeFrame frame)
+{
+  if (frame.execute)
+    frame.Invoke(p,_FREE);
+  else
+    Free(const_cast<void *>(p));
+}
+
+static void HashDel(CHash *entry,CExeFrame frame)
 {
   if (!entry)
     return;
-  uint32_t type = entry->type;
-  if (!(type & HTT_DICT_WORD))
-    Free(const_cast<char *>(entry->str));
-  if (type & HTG_SRC_SYM) {
-    auto *sym = reinterpret_cast<CHashSrcSym *>(entry);
-    Free(const_cast<char *>(sym->src_link));
-    Free(const_cast<char *>(sym->idx));
-    Free(const_cast<char *>(sym->import_name));
-    LinkedLstDelCpp(sym->ie_lst);
-    if (type & (HTT_FUN | HTT_EXPORT_SYS_SYM))
-      Free(sym->dbg_info);
-    if (type & (HTT_FUN | HTT_CLASS)) {
-      ClassMemberLstDel(reinterpret_cast<CHashClass *>(entry));
-    } else if (type & HTT_DEFINE_STR) {
-      Free(reinterpret_cast<CHashDefineStr *>(entry)->data);
-    } else if (type & HTT_GLBL_VAR) {
-      auto *var = reinterpret_cast<CHashGlblVar *>(entry);
-      if (!(var->flags & GVF_ALIAS) && !HashGlobalResident(*var))
-        Free(var->data_addr);
-      LinkedLstDelCpp(var->dim.next);
+  auto del=[&](void *p) {
+    if (frame.execute)
+      frame.Invoke(p,LinkedLstDelHC);
+    else
+      LinkedLstDelCpp(p);
+  };
+  if (!(entry->type&HTT_DICT_WORD))
+    HashFree(entry->str,frame);
+  if (entry->type&HTG_SRC_SYM) {
+    auto *sym=reinterpret_cast<CHashSrcSym *>(entry);
+    HashFree(sym->src_link,frame);
+    HashFree(sym->idx,frame);
+    HashFree(sym->import_name,frame);
+    del(sym->ie_lst);
+    if (entry->type&(HTT_FUN|HTT_EXPORT_SYS_SYM))
+      HashFree(sym->dbg_info,frame);
+    if (entry->type&(HTT_FUN|HTT_CLASS)) {
+      if (frame.execute && doc_imports.ClassMemberLstDel)
+        frame.Invoke(entry,reinterpret_cast<void (*)()>(doc_imports.ClassMemberLstDel));
+      else
+        ClassMemberLstDel(reinterpret_cast<CHashClass *>(entry));
+    } else if (entry->type&HTT_DEFINE_STR) {
+      HashFree(reinterpret_cast<CHashDefineStr *>(entry)->data,frame);
+    } else if (entry->type&HTT_GLBL_VAR) {
+      auto *var=reinterpret_cast<CHashGlblVar *>(entry);
+      if (!(var->flags&GVF_ALIAS) && !HashGlobalResident(*var))
+        HashFree(var->data_addr,frame);
+      del(var->dim.next);
       if (var->fun_ptr) {
-        auto *fun = var->fun_ptr - var->fun_ptr->cls.ptr_stars_cnt;
-        HashDel(&fun->cls.sym.hash);
+        auto *fun=var->fun_ptr-var->fun_ptr->cls.ptr_stars_cnt;
+        if (frame.execute)
+          frame.Invoke(fun,HashDelHC);
+        else
+          HashDel(&fun->cls.sym.hash);
       }
     }
-  } else if (type & HTT_FILE) {
-    Free(reinterpret_cast<void *>(
-        reinterpret_cast<CHashGeneric *>(entry)->user_data0));
+  } else if (entry->type&HTT_FILE) {
+    HashFree(reinterpret_cast<void *>(
+        reinterpret_cast<CHashGeneric *>(entry)->user_data0),frame);
   }
-  Free(entry);
+  HashFree(entry,frame);
 }
 
-extern "C" void HashDelCpp(CHash *entry)
+void HashDel(CHash *entry)
 {
-  HashDel(entry);
+  HashDel(entry,{});
 }
 
-extern "C" void HashTableDelCpp(CHashTable *table)
+extern "C" void HashDelCpp(CHash *entry,CExeFrame frame)
+{
+  HashDel(entry,frame);
+}
+
+static void HashTableDel(CHashTable *table,CExeFrame frame)
 {
   if (!table)
     return;
   for (int64_t i = 0; i <= table->mask; i++) {
     for (auto *entry = table->body[i]; entry;) {
       auto *next = entry->next;
-      HashDel(entry);
+      if (frame.execute)
+        frame.Invoke(entry,HashDelHC);
+      else
+        HashDel(entry);
       entry = next;
     }
   }
-  Free(table->body);
-  Free(table);
+  HashFree(table->body,frame);
+  HashFree(table,frame);
 }
 
-extern "C" int64_t HashTablePurgeCpp(CHashTable *table)
+extern "C" void HashTableDelCpp(CHashTable *table)
+{
+  HashTableDel(table,{});
+}
+
+extern "C" void HashTableDelGuestCpp(CHashTable *table,CExeFrame frame)
+{
+  HashTableDel(table,frame);
+}
+
+extern "C" int64_t HashTablePurgeCpp(CHashTable *table,CExeFrame frame)
 {
   if (!table)
     return 0;
@@ -187,20 +227,20 @@ extern "C" int64_t HashTablePurgeCpp(CHashTable *table)
     for (auto *entry = table->body[i]; entry; entry = entry->next) {
       if (!(entry->type & (HTT_FUN | HTT_GLBL_VAR)))
         continue;
-      auto **link = &entry->next;
-      while (auto *older = *link) {
+      for (auto *older=entry->next;older;older=older->next) {
         if (((older->type & HTT_EXPORT_SYS_SYM) ||
              !(older->type & HTG_TYPE_MASK)) &&
             !StrCmpCpp(reinterpret_cast<const uint8_t *>(entry->str),
                        reinterpret_cast<const uint8_t *>(older->str))) {
-          *link = older->next;
           if (!(older->type & HTG_TYPE_MASK))
             older->type = HTT_KEYWORD;
-          HashDel(older);
+          if (frame.execute)
+            frame.Invoke(older,_HASH_REM_DEL,table,1);
+          else
+            HashRemDelCpp(older,table,1);
           ++count;
           break;
         }
-        link = &older->next;
       }
     }
   SetRFlags(flags);
@@ -209,11 +249,12 @@ extern "C" int64_t HashTablePurgeCpp(CHashTable *table)
 
 CHashGeneric *HashGenericAdd(const char *name,int64_t type,
                              int64_t u0,int64_t u1,int64_t u2,
-                             CTask *task,bool holyc)
+                             CTask *task,bool holyc,CExeFrame frame)
 {
   if (!task) task=CurrentTask();
-  auto *res=reinterpret_cast<CHashGeneric *>(
-      CAlloc(sizeof(CHashGeneric),task->data_heap));
+  auto *res=frame.execute ? reinterpret_cast<CHashGeneric *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CHashGeneric)),CAllocHC,task)) :
+      reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),task->data_heap));
   if (!res) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL);
@@ -223,7 +264,8 @@ CHashGeneric *HashGenericAdd(const char *name,int64_t type,
   res->user_data0=u0;
   res->user_data1=u1;
   res->user_data2=u2;
-  res->hash.str=StrNew(name,task->data_heap);
+  res->hash.str=frame.execute ? reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,task)) :
+                                 StrNew(name,task->data_heap);
   if (!res->hash.str) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL);
@@ -241,32 +283,52 @@ extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
   return HashGenericAdd(name,type,u0,u1,u2,task,true);
 }
 
-extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc,CHashSrcSym *h,
-                                  int64_t line_num_offset)
+extern "C" CHashGeneric *HashGenericAddGuestCpp(const char *name,int64_t type,
+                                                int64_t u0,int64_t u1,int64_t u2,
+                                                CTask *task,CExeFrame frame)
+{
+  return HashGenericAdd(name,type,u0,u1,u2,task,true,frame);
+}
+
+static void HashSrcFileSet(const CCmpCtrl *cc,CHashSrcSym *h,
+                           int64_t line_num_offset,CExeFrame frame)
 {
   const auto *tmpf=cc->lex_include_stk;
   int64_t line_num=static_cast<int64_t>(uint64_t(tmpf->line_num)+line_num_offset);
   if (line_num<1) line_num=1;
   uint64_t args[]{reinterpret_cast<uintptr_t>(tmpf->full_name),uint64_t(line_num)};
-  Free(const_cast<char *>(h->src_link));
+  HashFree(h->src_link,frame);
   // A compiler error can unwind into HashDel before the replacement exists.
   h->src_link=nullptr;
-  h->src_link=MStrPrintCpp("FL:%s,%d",2,args);
+  h->src_link=frame.execute ? reinterpret_cast<char *>(
+      frame.Invoke("FL:%s,%d",MStrPrintHC,2,args[0],args[1])) : MStrPrintCpp("FL:%s,%d",2,args);
   if (!h->src_link)
     RaiseHolyC(0x6D654D74754FULL);
   if (cc->opts&(1LL<<OPTf_KEEP_PRIVATE))
     h->hash.type|=HTF_PRIVATE;
-  Free(const_cast<char *>(h->idx));
+  HashFree(h->idx,frame);
   h->idx=nullptr;
   if (cc->cur_help_idx && *cc->cur_help_idx) {
-    h->idx=StrNew(cc->cur_help_idx,CurrentTask()->data_heap);
+    h->idx=frame.execute ? reinterpret_cast<char *>(frame.Invoke(cc->cur_help_idx,StrNewHC,0)) :
+                           StrNew(cc->cur_help_idx,CurrentTask()->data_heap);
     if (!h->idx)
       RaiseHolyC(0x6D654D74754FULL);
   }
 }
 
+extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc,CHashSrcSym *h,int64_t line_num_offset)
+{
+  HashSrcFileSet(cc,h,line_num_offset,{});
+}
+
+extern "C" void HashSrcFileSetGuestCpp(const CCmpCtrl *cc,CHashSrcSym *h,
+                                        int64_t line_num_offset,CExeFrame frame)
+{
+  HashSrcFileSet(cc,h,line_num_offset,frame);
+}
+
 extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
-                                       uint8_t val)
+                                       uint8_t val,CExeFrame frame)
 {
   auto *task = CurrentTask();
   auto *entry = HashFind(st, task->hash_table, mask);
@@ -278,11 +340,14 @@ extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
     entry->type &= ~HTF_PUBLIC;
   auto *cc = task->last_cc;
   if ((entry->type & HTG_SRC_SYM) &&
-      cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc) && cc->lex_include_stk)
-    HashSrcFileSetCpp(cc, reinterpret_cast<CHashSrcSym *>(entry), 0);
+      cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc) && cc->lex_include_stk) {
+    if (frame.execute)
+      frame.Invoke(cc,HashSrcFileSetHC,entry,0);
+    else
+      HashSrcFileSetCpp(cc,reinterpret_cast<CHashSrcSym *>(entry),0);
+  }
   return reinterpret_cast<CHashGeneric *>(entry);
 }
-
 
 static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool holyc,
                           CExeFrame frame={})
@@ -357,14 +422,23 @@ extern "C" int64_t FramePtrCpp(const char *name,CTask *task)
     return 0;
 }
 
-extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task)
+static CHashGeneric *FramePtrAdd(const char *name,int64_t val,CTask *task,CExeFrame frame)
 {
+  if (frame.execute)
+    return reinterpret_cast<CHashGeneric *>(frame.Invoke(
+        name,HashGenericAddHC,HTT_FRAME_PTR,val,0,0,task));
   return HashGenericAdd(name,HTT_FRAME_PTR,val,0,0,task,false);
 }
 
-extern "C" CHashGeneric *FramePtrAddHolyC(const char *name,int64_t val,CTask *task)
+extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task)
 {
-  return HashGenericAdd(name,HTT_FRAME_PTR,val,0,0,task,true);
+  return FramePtrAdd(name,val,task,{});
+}
+
+extern "C" CHashGeneric *FramePtrAddHolyC(const char *name,int64_t val,CTask *task,
+                                          CExeFrame frame)
+{
+  return FramePtrAdd(name,val,task,frame);
 }
 
 extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task)
@@ -378,7 +452,7 @@ extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task)
     return 0;
 }
 
-extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task)
+static int64_t FramePtrDel(const char *name,CTask *task,CExeFrame frame)
 {
   int64_t res=0;
   if (!task) task=CurrentTask();
@@ -386,7 +460,20 @@ extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task)
       HashFind(name,task->hash_table,HTT_FRAME_PTR));
   if (tmph) {
     res=__atomic_load_n(&tmph->user_data0,__ATOMIC_RELAXED);
-    HashRemDelCpp(&tmph->hash,task->hash_table,1);
+    if (frame.execute)
+      frame.Invoke(tmph,_HASH_REM_DEL,task->hash_table,1);
+    else
+      HashRemDelCpp(&tmph->hash,task->hash_table,1);
   }
   return res;
+}
+
+extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task)
+{
+  return FramePtrDel(name,task,{});
+}
+
+extern "C" int64_t FramePtrDelGuestCpp(const char *name,CTask *task,CExeFrame frame)
+{
+  return FramePtrDel(name,task,frame);
 }

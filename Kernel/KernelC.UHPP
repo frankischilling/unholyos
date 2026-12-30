@@ -527,19 +527,19 @@ extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task);
 extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task);
 
 void HashDel(CHash *entry);
-extern "C" void HashDelCpp(CHash *entry);
+extern "C" void HashDelCpp(CHash *entry,CExeFrame frame={});
 CHashGeneric *HashGenericAdd(const char *name,int64_t type,
                              int64_t u0,int64_t u1,int64_t u2,
-                             CTask *task,bool holyc);
+                             CTask *task,bool holyc,CExeFrame frame={});
 extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
                                            int64_t u0,int64_t u1,int64_t u2,
                                            CTask *task);
 extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
-                                       uint8_t val);
+                                       uint8_t val,CExeFrame frame={});
 extern "C" uint64_t HashRemDelCpp(CHash *entry,CHashTable *table,
                                   uint64_t instance);
 extern "C" void HashTableDelCpp(CHashTable *table);
-extern "C" int64_t HashTablePurgeCpp(CHashTable *table);
+extern "C" int64_t HashTablePurgeCpp(CHashTable *table,CExeFrame frame={});
 extern "C" int64_t HashTypeNumCpp(const CHash *entry);
 extern "C" uint64_t HashValCpp(const CHash *entry);
 

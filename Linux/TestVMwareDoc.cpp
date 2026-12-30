@@ -33,6 +33,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KeyOutputFrames.HC");
   start+="\n"+Source("PromptInput.HC");
   start+="\n"+Source("DefineLinks.HC");
+  start+="\n"+Source("HashFrames.HC");
   start+="\n"+Source("TryFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
@@ -424,6 +425,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Key device frames ","FFFFFFFFFFF DONE"},
       {"Prompt input ","3FFF FF 7F DONE"},
       {"Define links ","2FF 0 3F DONE"},
+      {"Hash frames ","1FFF DONE"},
       {"Try frames ","3 FFF FFF FF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},

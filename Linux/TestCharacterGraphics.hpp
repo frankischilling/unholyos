@@ -552,7 +552,37 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
 {
-  GuestTextKeys(text,[&](const std::string &key) { TapGuestKey(vm,key,1ms,3ms); });
+  // IRQKbd writes each make and break code to fifo2. Wait on that
+  // producer instead of racing the controller or waiting for a redraw.
+  const auto kbd=ReadBootExport(vm,"kbd");
+  const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
+  Check(fifo,"Missing keyboard FIFO");
+  const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
+  const auto counter=fifo+offsetof(CFifoU8,in_ptr);
+  uint64_t seen=initial;
+  unsigned pending=0;
+  auto drain=[&] {
+    const auto until=Clock::now()+1600ms;
+    for (auto delay=1ms;;delay=std::min(20ms,delay*2)) {
+      const auto next=ReadPhysical<1>(vm,counter)[0];
+      if (((next-seen)&mask)>=pending) {
+        seen=next;
+        pending=0;
+        return;
+      }
+      if (Clock::now()>=until)
+        throw std::runtime_error("Keyboard stopped while typing "+std::string(text));
+      std::this_thread::sleep_for(delay);
+    }
+  };
+  GuestTextKeys(text,[&](const std::string &key) {
+    TapGuestKey(vm,key,1ms,2ms);
+    pending+=key.starts_with("shift-") ? 4 : 2;
+    if (pending>=8)
+      drain();
+  });
+  if (pending)
+    drain();
 }
 
 // QMP can accept a second key before the guest has seen the first release.
