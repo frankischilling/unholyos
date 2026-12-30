@@ -5,6 +5,14 @@
 struct CExeCode;
 struct CHashTable;
 
+extern "C" void DefinePrintHC();
+
+template<class... T>
+inline void DefinePrint(const char *name,CExeFrame frame,const char *format,T... values)
+{
+  frame.Invoke(name,DefinePrintHC,format,sizeof...(T),values...);
+}
+
 inline uint64_t AdamSourceHeapUsed(const CHeapCtrl *heap)
 {
   // The debugger owns the live Fix link even if this source fails to load.

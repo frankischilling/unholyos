@@ -351,6 +351,7 @@
       KERNEL_EXPORT("CallHolyC1Checked", reinterpret_cast<uintptr_t>(CallHolyC1Checked))
       KERNEL_EXPORT("CallHolyC1ResultChecked", reinterpret_cast<uintptr_t>(CallHolyC1ResultChecked))
       KERNEL_EXPORT("CallHolyC0", reinterpret_cast<uintptr_t>(CallHolyC0))
+      KERNEL_EXPORT("CallHolyC0Checked", reinterpret_cast<uintptr_t>(CallHolyC0Checked))
       KERNEL_EXPORT("GrSetUpTablesHolyC", reinterpret_cast<uintptr_t>(GrSetUpTablesHolyC))
       KERNEL_EXPORT("WinZBufFillCpp", reinterpret_cast<uintptr_t>(WinZBufFillCpp))
       KERNEL_EXPORT("GrInit2HolyC", reinterpret_cast<uintptr_t>(GrInit2HolyC))

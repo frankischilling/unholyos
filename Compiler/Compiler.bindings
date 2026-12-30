@@ -1022,8 +1022,7 @@ import native _Z15BlkDevLockOwnerP7CBlkDev __unholyos_sysv.BlkDevLockOwner
 import native _Z17BlkDevUnlockOwnerP7CBlkDevb __unholyos_sysv.BlkDevUnlockOwner
 import native _Z17BlkDevMediaPinnedRK7CBlkDev __unholyos_sysv.BlkDevMediaPinned
 import native DefineLstLoadCpp __unholyos_sysv.DefineLstLoadCpp
-import native DefineLoadCpp __unholyos_sysv.DefineLoadCpp
-import native Str2DateCpp __unholyos_sysv.Str2DateCpp
+import native CallHolyC0Checked __unholyos_sysv.CallHolyC0Checked
 import native _Z3Nowv __unholyos_sysv.Now
 import native DirCurCpp __unholyos_sysv.DirCurCpp
 import native DirCurGuestCpp __unholyos_sysv.DirCurGuestCpp
@@ -1351,6 +1350,9 @@ import holyc GrCircle3HC GrCircle3
 import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
 import holyc DefineHC Define
+import holyc DefineLstLoadHC DefineLstLoad
+import holyc DefinePrintHC DefinePrint
+import holyc Str2DateHC Str2Date
 import holyc PopUpOkHC PopUpOk
 import holyc DCScrnCaptureHC DCScrnCapture
 import holyc DCExtHC DCExt

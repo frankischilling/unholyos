@@ -7764,9 +7764,12 @@ such as `9007199254740993e-1`. The existing null-input guard remains.
 
 `Str2Date` uses `MStrUtil`, `StrNew`, and `StrFirstRem` in the reference
 allocation and parsing order. Relative day offsets are parsed before
-reading the clock; calendar boundaries retain the fractional day and
+reading the clock. Calendar boundaries retain the fractional day and
 32-bit day wraparound. Each local-time adjustment reads the exposed
 `local_time_offset`. The documented calendar table guards still apply.
+`GetDate` and the `%D` arm of `StrScan` enter the HolyC frame for
+`Str2Date`. Heap callbacks can identify the two copies made by
+`MStrUtil`, the working copy and the three matching releases.
 
 `DocDataScan` in `Adam/DolDoc/DocForm.UCPP` uses an eight-byte temporary
 for small scalar fields and passes larger destinations directly to
@@ -7898,10 +7901,11 @@ The adapters in `Kernel/KDefine.asm` have exports in `Kernel/KLoadExports.inc`.
 two fixed arguments followed by `argc` and inline `argv`, with caller
 cleanup. Its return type is `U0`.
 
-Direct `DefineLoad` calls record their HolyC caller's address.
-`DefinePrint` calls `StrPrintJoin` and `DefineLoad` with its own HolyC
-frame. The return address recorded in the source link belongs to
-`DefinePrint`. Native boot lists keep their C++ call sites.
+Direct calls to `DefineLoad` and `DefineLstLoad` record their HolyC
+caller's address. Both use `MStrPrint` for the address string, so heap
+callbacks see its temporary buffer, the copy and the release. Each
+`DefinePrint` call has a separate buffer for the value. The return
+address that `DefineLoad` puts in the source link belongs to `DefinePrint`.
 
 In the installed source index, `Define`, `DefineSub`, `DefineCnt` and
 `DefineMatch` lead to the HolyC entries in `Kernel/KDefine.asm`. Names
@@ -8005,12 +8009,13 @@ module entry starts. Adam runs the original `ST_RAINBOW_10` definition with
 the palette source. `LoadDocDefines` in `Adam/ADefine.UCPP` publishes the
 document values in the caller's hash table. Startup checks the C++ success
 flag. The private HolyC function returns `U0` as in `Adam/ADefine.HC`.
-Each of the sixteen values has its own `DefineLoadCpp` call, as do the
+Each of the sixteen values has its own `DefinePrint` call, as do the
 five boot addresses from `BootDVD.HC`, `BootHD.HC`, `BootMHD.HC` and
 `BootMHD2.HC` in `Adam/Opt/Boot/MakeBoot.UCPP`. The hash entries keep
-their `AD:` links. For a manual lookup in the same native source file,
-`DocManualSource` uses the line that names the value. Optimized code
-can put a return address on the next call.
+their shared `AD:` address in `DefinePrint`. For Adam's original entry,
+`DocManualSource` opens the line that names the value. A new definition
+in a user task keeps its own live source link. `DocIndexProbe.HC`
+checks this for both a direct definition and a formatted one.
 
 The ten system lists use 50 native allocations totaling 4,376 bytes.
 Each source link occupies a 32-byte heap block and names the return
@@ -8415,8 +8420,12 @@ pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 In `Adam/God/GodBible.HC`, `BibleInit` reloads the definitions. The
 file registers `CtrlAltB` separately at line 348. `MakeGod.UCPP` calls
 `MakeGodBible` once to do both jobs. A later HolyC call to `BibleInit`
-leaves the user's Ctrl-Alt-B binding in place. The C++ return value
-reports startup failures. HolyC sees the original `U0` return type.
+leaves the user's Ctrl-Alt-B binding in place. `BibleInit` returns
+`U0`. `MakeGodBible` catches a startup failure. Separate calls to
+`DefineLstLoad` in `BibleInitHC` give the two lists distinct return
+addresses. `ST_BIBLE_LINES` uses `DefinePrint` like the document values.
+`Linux/Fixtures/DefineLinks.HC` checks the links and all 22 heap events
+during a reload, plus 134 events from `LoadDocDefines`.
 
 The HolyC bindings keep `BibleInit`, `CtrlAltB`, `TimeStampCB`,
 `KbdMsTimeCB`, `PopUpTimerOk` and `GodPick` private. The source links
@@ -13443,7 +13452,7 @@ The DVD index follows indented defines and the instance at the end of
 a class declaration. In `Adam/Gr/GrGlbls.HC`, `MN:GR_SCRN_ZOOM_MAX`
 opens line 36 and `MN:gr` opens line 43. The native definitions of
 `god` and `doldoc` live in `Adam/God/GodExt.UCPP` and
-`Adam/DolDoc/MakeDoc.UCPP`. For `DefineLoadCpp`, `DefineLstLoad` and `DefinePrint`,
+`Adam/DolDoc/MakeDoc.UCPP`. For `DefineLoad`, `DefineLstLoad` and `DefinePrint`,
 the index uses the line containing the literal first argument, even
 when the name starts on the next line. A generated name still needs
 the caller address recorded by `Kernel/KDefine.HC`.

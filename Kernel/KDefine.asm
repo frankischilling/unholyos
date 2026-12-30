@@ -4,7 +4,7 @@
 GLOBAL DefineLoadHC,DefineLstLoadHC,UndefinedDefineHC,DefineHC,DefineSubHC
 GLOBAL DefineCntHC,DefineMatchHC,DefinePrintHC,SysDefinesLoadHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
-EXTERN DefineLoadCpp,DefineLstLoadCpp,UndefinedDefine,DefinePrintCpp,SysDefinesLoad
+EXTERN DefineLoadGuestCpp,DefineLstLoadGuestCpp,UndefinedDefine,DefinePrintCpp,SysDefinesLoad
 EXTERN SYS_HASH_FIND1,LstMatchHC
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 
@@ -12,18 +12,8 @@ SECTION .text
 BITS 64
 HC_KERNEL_FRAMES EXTERN
 
-; Caller needs the HolyC frame to record the source of a definition.
-DefineLoadHC:
-	HC_FRAME_SETUP 2
-	MOV	RDX,RBP
-	CALL	DefineLoadCpp
-	JMP	HC_RETURN_2
-
-DefineLstLoadHC:
-	HC_FRAME_SETUP 2
-	MOV	RDX,RBP
-	CALL	DefineLstLoadCpp
-	JMP	HC_RETURN_2
+HOLYC_COMMAND DefineLoadHC,DefineLoadGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DefineLstLoadHC,DefineLstLoadGuestCpp,2,0,HC_CALL_PRINT_HEAP
 
 HOLYC_CPP UndefinedDefineHC,UndefinedDefine,1
 
@@ -87,7 +77,7 @@ DefineMatchHC:
 	CALL	LstMatchHC
 	JMP	HC_RETURN_3
 
-HOLYC_PRINT DefinePrintHC,DefinePrintCpp,2,HC_PRINT_FRAME
+HOLYC_PRINT DefinePrintHC,DefinePrintCpp,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP SysDefinesLoadHC,SysDefinesLoad,0
 HOLYC_CPP Color2StrHC,Color2StrCpp,2
 HOLYC_CPP Str2ColorU16HC,Str2ColorU16Cpp,1

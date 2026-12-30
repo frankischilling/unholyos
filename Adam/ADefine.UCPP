@@ -1,50 +1,37 @@
-#include "../Kernel/KernelB.UHPP"
+#include "MakeAdam.UHPP"
 
 extern "C" const uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
+extern "C" void LoadDocDefinesHC(),Str2DateHC();
 
-extern "C" bool LoadDocDefines()
+extern "C" void LoadDocDefinesGuestCpp(CExeFrame frame)
 {
   const auto *bfh=reinterpret_cast<const CBinFile *>(uintptr_t(MEM_BOOT_BASE)-
                                                      sizeof(CBinFile));
   const auto kernel=reinterpret_cast<uintptr_t>(bfh);
-  const auto days=F64DivBits(F64FromI64(int64_t(Now()-Str2DateCpp("8/1/2003"))),
-                             F64FromI64(int64_t{1}<<32));
+  DefinePrint("DD_OS_NAME_VERSION",frame,"TempleOS V%0.2f",sys_os_version);
+  const auto start=frame.Invoke("8/1/2003",Str2DateHC);
+  const auto days=F64DivBits(F64FromI64(int64_t(Now()-start)),F64FromI64(int64_t{1}<<32));
   const auto years=F64DivBits(days,__builtin_bit_cast(uint64_t,365.24225));
-  char buf[32];
-  auto print=[&buf](const char *format,uint64_t value) {
-    return StrPrintJoin(buf,format,1,&value);
-  };
-  if (!DefineLoadCpp("DD_OS_NAME_VERSION",print("TempleOS V%0.2f",sys_os_version),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_TEMPLEOS_AGE",print("%0.1f",years),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_KERNEL",print("%08X",kernel),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_KERNEL_END",print("%08X",kernel+bfh->file_size-1),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_TEMPLEOS_LOC","80,849",nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MP_VECT",print("%08X",MP_VECT_ADDR),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MP_VECT_END",
-        print("%08X",MP_VECT_ADDR+uintptr_t(COREAP_16BIT_INIT_END)-
-                      uintptr_t(COREAP_16BIT_INIT)-1),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_SYS_FIXED_AREA_BASE",print("%08X",SYS_FIXED_AREA),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_SYS_FIXED_AREA_END",print("%08X",SYS_FIXED_AREA+sizeof(CSysFixedArea)-1),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MEM_HEAP_BASE",print("%08X",MEM_HEAP_BASE),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MEM_HEAP_LIMIT",print("%08X",MEM_HEAP_LIMIT),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MEM_MIN_MEG",print("%dMeg",MEM_MIN_MEG),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_UNCACHED_ALIAS",print("%010X",dev.uncached_alias),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_PHYSICAL_SPACE_END",print("%010X",MEM_PHYSICAL_SPACE-1),nullptr))
-    return false;
-  if (!DefineLoadCpp("DD_MAPPED_SPACE_END",print("%010X",MEM_MAPPED_SPACE-1),nullptr))
-    return false;
-  return DefineLoadCpp("DD_JIFFY_HZ",print("%dHz",JIFFY_FREQ),nullptr)!=nullptr;
+  DefinePrint("DD_TEMPLEOS_AGE",frame,"%0.1f",years);
+  DefinePrint("DD_KERNEL",frame,"%08X",kernel);
+  DefinePrint("DD_KERNEL_END",frame,"%08X",kernel+bfh->file_size-1);
+  DefinePrint("DD_TEMPLEOS_LOC",frame,"80,849");
+  DefinePrint("DD_MP_VECT",frame,"%08X",MP_VECT_ADDR);
+  DefinePrint("DD_MP_VECT_END",frame,"%08X",MP_VECT_ADDR+uintptr_t(COREAP_16BIT_INIT_END)-
+                                             uintptr_t(COREAP_16BIT_INIT)-1);
+  DefinePrint("DD_SYS_FIXED_AREA_BASE",frame,"%08X",SYS_FIXED_AREA);
+  DefinePrint("DD_SYS_FIXED_AREA_END",frame,"%08X",SYS_FIXED_AREA+sizeof(CSysFixedArea)-1);
+  DefinePrint("DD_MEM_HEAP_BASE",frame,"%08X",MEM_HEAP_BASE);
+  DefinePrint("DD_MEM_HEAP_LIMIT",frame,"%08X",MEM_HEAP_LIMIT);
+  DefinePrint("DD_MEM_MIN_MEG",frame,"%dMeg",MEM_MIN_MEG);
+  DefinePrint("DD_UNCACHED_ALIAS",frame,"%010X",dev.uncached_alias);
+  DefinePrint("DD_PHYSICAL_SPACE_END",frame,"%010X",MEM_PHYSICAL_SPACE-1);
+  DefinePrint("DD_MAPPED_SPACE_END",frame,"%010X",MEM_MAPPED_SPACE-1);
+  DefinePrint("DD_JIFFY_HZ",frame,"%dHz",JIFFY_FREQ);
+}
+
+extern "C" bool LoadDocDefines()
+{
+  uint64_t ignored;
+  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(LoadDocDefinesHC),&ignored);
 }

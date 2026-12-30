@@ -301,7 +301,7 @@ EXTERN RedSeaFreeFreeLstGuestCpp,RedSeaFreeLstBuildCpp,RedSeaFmtCpp
 EXTERN FAT32DirNewCpp
 EXTERN RedSeaDirNewCpp
 EXTERN DirNewCpp
-EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateCpp,StrScanCpp
+EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateGuestCpp,StrScanCpp
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
 EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
@@ -806,9 +806,9 @@ HOLYC_COMMAND DirTreeDel2HC,DirTreeDel2Cpp,1
 HOLYC_COMMAND DirContextNewHC,DirContextNewGuestCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DirContextDelHC,DirContextDelGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP Str2I64HC,Str2I64Cpp,3
-HOLYC_CPP Str2DateHC,Str2DateCpp,1
+HOLYC_COMMAND Str2DateHC,Str2DateGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP Str2F64HC,Str2F64Cpp,2
-HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME
+HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP HelpHC,HelpCpp,0
 HOLYC_CPP DocTopHC,DocTopCpp,1
 HOLYC_CPP DocMaxHC,DocMaxCpp,1

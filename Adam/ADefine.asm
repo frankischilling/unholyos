@@ -1,9 +1,9 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL LoadDocDefinesHC
-EXTERN LoadDocDefines
+EXTERN LoadDocDefinesGuestCpp
 
 SECTION .text
 BITS 64
 
-HOLYC_CPP LoadDocDefinesHC,LoadDocDefines,0
+HOLYC_COMMAND LoadDocDefinesHC,LoadDocDefinesGuestCpp,0,0,HC_CALL_PRINT

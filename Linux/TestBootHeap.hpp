@@ -206,8 +206,7 @@ static std::pair<uint64_t,uint64_t> KernelPayloadBounds(CMonitor &vm)
   return {image+32,image+header[2]};
 }
 
-static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
-                                 uint64_t begin,uint64_t end,uint64_t loader)
+static uint64_t DefineAddress(const std::string &link,uint64_t begin,uint64_t end)
 {
   Check(link.starts_with("AD:0x"),"Missing definition source address");
   uint64_t pc=0;
@@ -215,9 +214,16 @@ static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
   auto parsed=std::from_chars(link.data()+5,last,pc,16);
   Check(parsed.ec==std::errc{} && parsed.ptr==last && pc>=begin+5 && pc<end,
         ("Definition source outside its module "+link).c_str());
+  return pc;
+}
+
+static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
+                                 uint64_t begin,uint64_t end,uint64_t loader)
+{
+  const auto pc=DefineAddress(link,begin,end);
   const auto call=ReadPhysical<1>(vm,pc-5)[0];
   Check(uint8_t(call)==0xE8 && pc+int32_t(call>>8)==loader,
-        ("Definition source does not follow a call to DefineLstLoadCpp "+link).c_str());
+        ("Definition source does not follow the list loader call "+link).c_str());
   return pc;
 }
 

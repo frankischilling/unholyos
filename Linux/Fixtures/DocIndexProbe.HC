@@ -1,16 +1,24 @@
 // Adam/DolDoc/DocLink.HC follows the current task's live source link.
 // A user definition can shadow a document value even on the boot DVD.
-Bool IndexShadow(U8 *name)
+Bool IndexShadow(U8 *name,Bool printed=FALSE)
 {
   CHashDefineStr *orig=HashFind(name,Fs->hash_table,HTT_DEFINE_STR);
-  CHashDefineStr *def=DefineLoad(name,"local");
+  CHashDefineStr *def;
+  if (printed) {
+    DefinePrint(name,"local");
+    def=HashFind(name,Fs->hash_table,HTT_DEFINE_STR);
+  } else
+    def=DefineLoad(name,"local");
   CHashDefineStr *other=HashFind("ST_DOC_CMDS",Fs->hash_table,HTT_DEFINE_STR);
   U8 *link=MStrPrint("MN:%s",name),*actual=NULL,*expected=NULL;
   I64 line,want;
   Bool ok=FALSE;
+  if (printed) other=def;
   if (other && other->src_link) {
-    Free(def->src_link);
-    def->src_link=StrNew(other->src_link);
+    if (!printed) {
+      Free(def->src_link);
+      def->src_link=StrNew(other->src_link);
+    }
     if (EdLinkCvt(other->src_link,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
         EdLinkCvt(link,&actual,,&line,EDF_BAIL)==LK_FILE_LINE &&
         actual && expected && !StrCmp(actual,expected) && line==want)
@@ -123,6 +131,7 @@ U0 DocIndexProbe()
   if (!table || p!=table+size || checked!=matched+live ||
       !HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR) ||
       !IndexShadow("DD_TEMPLEOS_LOC") ||
+      !IndexShadow("DD_TEMPLEOS_LOC",TRUE) ||
       HashFind("GrPlot1Cpp",Fs->hash_table,HTG_SRC_SYM) ||
       !IndexShadow("GrPlot1Cpp") || !IndexExportLinks)
     "Index check failed %d %d %d %d DONE\n",total,checked,matched,live;

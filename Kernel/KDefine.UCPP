@@ -15,79 +15,113 @@ static CHashDefineStr *DefineFailed(CHashDefineStr *entry,bool holyc)
   return nullptr;
 }
 
-// DefineLoadHC records its caller's return address. For DefinePrint the
-// record points to the instruction after the adapter calls DefineLoad.
-static CHashDefineStr *
-DefineLoad(const char *name,const char *text,uint64_t pc,bool holyc)
+extern "C" void CAllocHC(),StrNewHC(),MStrPrintHC(),_MALLOC(),_FREE();
+
+static char *DefineStr(const char *s,CExeFrame frame)
 {
-  auto &task=*CurrentTask();
-  auto *hc=task.data_heap;
-  auto *entry=reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr),hc));
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Invoke(s,StrNewHC,0));
+  return StrNew(s,CurrentTask()->data_heap);
+}
+
+static CHashDefineStr *DefineNew(const char *name,CExeFrame frame)
+{
+  auto *entry=frame.execute ?
+    reinterpret_cast<CHashDefineStr *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CHashDefineStr)),CAllocHC,0)) :
+    reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr),CurrentTask()->data_heap));
   if (!entry)
-    return DefineFailed(entry,holyc);
+    return DefineFailed(nullptr,frame.rbp!=nullptr);
   entry->sym.hash.type=HTT_DEFINE_STR;
-  entry->sym.hash.str=StrNew(name,hc);
+  entry->sym.hash.str=DefineStr(name,frame);
   if (!entry->sym.hash.str)
-    return DefineFailed(entry,holyc);
-  entry->data=StrNew(text,hc);
-  if (!entry->data)
-    return DefineFailed(entry,holyc);
-  entry->cnt=-1;
+    return DefineFailed(entry,frame.rbp!=nullptr);
+  return entry;
+}
+
+// KDefine.HC uses MStrPrint even for a short address. Heap hooks see
+// the temporary buffer and the copy that belongs to the symbol.
+static char *DefineLink(CExeFrame frame,uint64_t pc)
+{
+  if (frame.rbp)
+    pc=reinterpret_cast<uintptr_t>(Caller(frame.rbp,0,*CurrentTask()));
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Invoke("AD:0x%X",MStrPrintHC,1,pc));
   char link[5+16+1];
-  entry->sym.src_link=StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),hc);
+  return StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),CurrentTask()->data_heap);
+}
+
+static CHashDefineStr *DefineLoad(const char *name,const char *text,CExeFrame frame,uint64_t pc)
+{
+  auto *entry=DefineNew(name,frame);
+  if (!entry) return nullptr;
+  entry->data=DefineStr(text,frame);
+  if (!entry->data)
+    return DefineFailed(entry,frame.rbp!=nullptr);
+  entry->cnt=-1;
+  entry->sym.src_link=DefineLink(frame,pc);
   if (!entry->sym.src_link)
-    return DefineFailed(entry,holyc);
-  HashAdd(&entry->sym.hash,task.hash_table);
+    return DefineFailed(entry,frame.rbp!=nullptr);
+  HashAdd(&entry->sym.hash,CurrentTask()->hash_table);
   return entry;
 }
 
 extern "C" [[gnu::noinline]] CHashDefineStr *
 DefineLoadCpp(const char *name,const char *text,const uintptr_t *frame)
 {
-  auto pc=reinterpret_cast<uintptr_t>(
-      frame ? Caller(frame,0,*CurrentTask()) : __builtin_return_address(0));
-  return DefineLoad(name,text,pc,frame!=nullptr);
+  return DefineLoad(name,text,{frame,nullptr},uintptr_t(__builtin_return_address(0)));
 }
 
-extern "C" [[gnu::noinline]] CHashDefineStr *
-DefineLstLoadCpp(const char *name,const char *list,const uintptr_t *frame)
+extern "C" CHashDefineStr *
+DefineLoadGuestCpp(const char *name,const char *text,CExeFrame frame)
 {
-  auto &task=*CurrentTask();
-  auto *hc=task.data_heap;
-  auto *entry=reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr),hc));
-  if (!entry)
-    return DefineFailed(entry,frame!=nullptr);
-  entry->sym.hash.type=HTT_DEFINE_STR;
-  entry->sym.hash.str=StrNew(name,hc);
-  if (!entry->sym.hash.str)
-    return DefineFailed(entry,frame!=nullptr);
-  uint64_t pc=reinterpret_cast<uintptr_t>(
-      frame ? Caller(frame,0,task) : __builtin_return_address(0));
-  char link[5+16+1];
-  entry->sym.src_link=StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),hc);
+  return DefineLoad(name,text,frame,0);
+}
+
+static CHashDefineStr *DefineLstLoad(const char *name,const char *list,CExeFrame frame,uint64_t pc)
+{
+  auto *entry=DefineNew(name,frame);
+  if (!entry) return nullptr;
+  entry->sym.src_link=DefineLink(frame,pc);
   if (!entry->sym.src_link)
-    return DefineFailed(entry,frame!=nullptr);
+    return DefineFailed(entry,frame.rbp!=nullptr);
   const char *end=list;
   size_t count=0;
   while (*end) {
     count+=*end!='@';
     end+=StrLen(end)+1;
   }
-  entry->data=reinterpret_cast<char *>(MAlloc(end-list+1,hc));
+  auto alloc=[&](size_t bytes) {
+    if (frame.execute)
+      return reinterpret_cast<void *>(frame.Invoke(reinterpret_cast<void *>(bytes),_MALLOC,0));
+    return static_cast<void *>(MAlloc(bytes,CurrentTask()->data_heap));
+  };
+  entry->data=static_cast<char *>(alloc(end-list+1));
   if (!entry->data)
-    return DefineFailed(entry,frame!=nullptr);
+    return DefineFailed(entry,frame.rbp!=nullptr);
   MemCpy(entry->data,list,end-list+1);
   entry->cnt=count;
-
-  entry->sub_idx=reinterpret_cast<const char **>(MAlloc(count*sizeof(char *),hc));
+  entry->sub_idx=static_cast<const char **>(alloc(count*sizeof(char *)));
   if (!entry->sub_idx)
-    return DefineFailed(entry,frame!=nullptr);
+    return DefineFailed(entry,frame.rbp!=nullptr);
   auto **index=entry->sub_idx;
   for (auto *p=list;*p;p+=StrLen(p)+1)
     if (*p!='@')
       *index++=p;
-  HashAdd(&entry->sym.hash,task.hash_table);
+  HashAdd(&entry->sym.hash,CurrentTask()->hash_table);
   return entry;
+}
+
+extern "C" [[gnu::noinline]] CHashDefineStr *
+DefineLstLoadCpp(const char *name,const char *list,const uintptr_t *frame)
+{
+  return DefineLstLoad(name,list,{frame,nullptr},uintptr_t(__builtin_return_address(0)));
+}
+
+extern "C" CHashDefineStr *
+DefineLstLoadGuestCpp(const char *name,const char *list,CExeFrame frame)
+{
+  return DefineLstLoad(name,list,frame,0);
 }
 
 static const CHashDefineStr *DefineFind(const char *name, bool &defined)
@@ -163,7 +197,7 @@ extern "C" void DefinePrintCpp(const char *name,const char *src,int64_t argc,
 {
   auto *buf=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,src,argc,argv));
   frame.Invoke(name,DefineLoadHC,buf);
-  Free(buf);
+  frame.Invoke(buf,_FREE);
 }
 
 // TempleOS Kernel/KDefine.HC::SysDefinesLoad, Terry A. Davis.

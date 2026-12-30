@@ -1,21 +1,24 @@
 #include "GodBible.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 #include "GodExt.UHPP"
+#include "../MakeAdam.UHPP"
 
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void CtrlAltBHC(),DocGoToLineHC(),EdFindNextHC();
+extern "C" void BibleBooks(const char *,const char *,const uintptr_t *) asm("BibleInitHC.books");
+extern "C" void BibleBookLines(const char *,const char *,const uintptr_t *) asm("BibleInitHC.lines");
 
-extern "C" bool BibleInit()
+extern "C" void BibleInit(CExeFrame frame)
 {
-  if (!DefineLstLoadCpp("ST_BIBLE_BOOKS", ST_BIBLE_BOOKS, nullptr) ||
-      !DefineLstLoadCpp("ST_BIBLE_BOOK_LINES", ST_BIBLE_BOOK_LINES, nullptr))
-    return false;
-  const auto last = DefineCntCpp("ST_BIBLE_BOOK_LINES") - 1;
-  const uint64_t lines =
-      Str2I64Cpp(DefineSubCpp(last, "ST_BIBLE_BOOK_LINES"), 10, nullptr) - 1;
-  char text[32];
-  return DefineLoadCpp("ST_BIBLE_LINES",StrPrintJoin(text,"%d",1,&lines),nullptr);
+  auto DefineLstLoad=[&](const char *name,const char *list,auto load) {
+    load(name,list,frame.rbp);
+  };
+  DefineLstLoad("ST_BIBLE_BOOKS",ST_BIBLE_BOOKS,BibleBooks);
+  DefineLstLoad("ST_BIBLE_BOOK_LINES",ST_BIBLE_BOOK_LINES,BibleBookLines);
+  const auto last=DefineCntCpp("ST_BIBLE_BOOK_LINES")-1;
+  const auto lines=Str2I64Cpp(DefineSubCpp(last,"ST_BIBLE_BOOK_LINES"),10,nullptr)-1;
+  DefinePrint("ST_BIBLE_LINES",frame,"%d",lines);
 }
 
 static bool BibleDigit(char ch)
@@ -279,7 +282,8 @@ extern "C" void CtrlAltBCpp(int64_t)
 
 bool MakeGodBible()
 {
-  if (!BibleInit())
+  uint64_t ignored;
+  if (!CallHolyC0Checked(reinterpret_cast<const uint8_t *>(BibleInitHC),&ignored))
     return false;
   CtrlAltCBSetCpp('B',reinterpret_cast<uintptr_t>(CtrlAltBHC),"Cmd /Bible",nullptr,false);
   return true;

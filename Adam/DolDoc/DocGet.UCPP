@@ -126,7 +126,7 @@ static CExeResult PromptExpression(const char *fmt, const char *st)
   return res;
 }
 
-extern "C" void GetI64HC(),GetStrHC(),PrintHC(),_FREE();
+extern "C" void GetI64HC(),GetStrHC(),PrintHC(),Str2DateHC(),_FREE();
 
 extern "C" int64_t GetI64GuestCpp(const char *msg,int64_t dft,int64_t lo,int64_t hi,
                                    CExeFrame frame)
@@ -196,7 +196,7 @@ extern "C" int64_t GetDateCpp(const char *msg,int64_t dft,int64_t lo,int64_t hi,
       frame.Invoke(st,_FREE);
       return dft;
     }
-    auto res=static_cast<int64_t>(Str2DateCpp(st));
+    auto res=static_cast<int64_t>(frame.Invoke(st,Str2DateHC));
     frame.Invoke(st,_FREE);
     if (lo<=res && res<=hi)
       return res;
