@@ -1317,6 +1317,10 @@ after each failed reload and restores the original dictionary.
   1,952 heap bytes in the native build. The VMware test checks ownership
   of these lists and five other startup conditions on both systems.
   A source failure leaves the kernel's `SysGetStr2` handler in place.
+  An edited `AMathODE.HC` sees the `winmgr` declaration from `AExts.HC`
+  before Adam publishes the music, submenu and window manager globals.
+  After graphics startup the test checks that the declaration and the
+  public definition both point to the exported window manager.
 
   `Adam/Gr/MakeGr.UCPP` owns the graphics startup sequence. Its first eight
   includes follow `Adam/Gr/MakeGr.HC` and supply the original

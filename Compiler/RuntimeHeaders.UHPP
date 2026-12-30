@@ -27,6 +27,7 @@ bool CmpGlobalFunctionPointer(CHashTable *table,const char *name,int64_t flags,
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);
 bool CmpLoadHeaders(CHashTable *table,bool gr_source);
 bool CmpAdamRecords(CHashTable *table,CHashClass *task,bool gr_source);
+bool CmpAdamGlobals(CHashTable *table,bool links);
 bool CmpCodeToolsData(CHashTable *table);
 bool CmpAdamSourceLinks(CHashTable *table);
 bool CmpRuntimeHeaders(CHashTable *table);

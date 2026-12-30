@@ -1,3 +1,32 @@
+// MakeAdam.HC includes ASnd, Menu and Win after MakeGr. AExts.HC has
+// already declared winmgr for AMathODE and the graphics sources.
+bool CmpAdamGlobals(CHashTable *table,bool links)
+{
+  static constexpr struct {
+    const char *name,*type,*link,*index;
+    unsigned stars;
+    bool published;
+  } globals[]{
+    {"music","CMusicGlbls","FL:::/Adam/ASnd.HC,104","Snd/Music",0,true},
+    {"sys_cur_submenu_entry","CMenuEntry","FL:::/Adam/Menu.HC.Z,12","Menus",1,false},
+    {"winmgr","CWinMgrGlbls","FL:::/Adam/Win.HC.Z,9","Windows",0,true},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &g:globals) {
+    auto *cls=FindType(g.type,table);
+    auto *data=reinterpret_cast<void *>(CmpSysExport(g.name));
+    if (!cls || !data || !CmpAdamGlobal(table,g.name,cls+g.stars,data,0,g.published))
+      return false;
+    if (links) {
+      auto *var=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind(g.name,table,HTT_GLBL_VAR));
+      if (!var || !(var->sym.src_link=StrNew(g.link,heap)) ||
+          !(var->sym.idx=StrNew(g.index,heap)))
+        return false;
+    }
+  }
+  return true;
+}
+
 bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,WaveCtrl,WaveMath,SndFiles,
@@ -1114,7 +1143,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"MT_NULL",25,Macro,false,HTT_DEFINE_STR},
     {"MT_MSG",26,Macro,false,HTT_DEFINE_STR},
     {"MT_CHAR",27,Macro,false,HTT_DEFINE_STR},
-    {"sys_cur_submenu_entry",12,Menus,false,HTT_GLBL_VAR},
     {"MenuTask",4,Menus,false},
     {"MenuSubEntryFind",15,Menus,true},
     {"MenuEntryFind",25,Menus,true},
@@ -1203,7 +1231,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"CtrlBttnNew",42,Buttons,true},
     {"CtrlBttnDel",85,Buttons,true},
     {"old_ms",4,Window,false,HTT_GLBL_VAR},
-    {"winmgr",9,Window,true,HTT_GLBL_VAR},
     {"PROGRESS_BAR_HEIGHT",27,Window,false,HTT_DEFINE_STR},
     {"PROGRESS_BAR_WIDTH",28,Window,false,HTT_DEFINE_STR},
     {"DrawProgressBars",29,Window,false},
@@ -1610,7 +1637,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Caw",31,Wave,true}, {"FullCaw",42,Wave,true},
     {"Tri",53,Wave,true}, {"FullTri",65,Wave,true},
     {"CMusicGlbls",88,Music,true,HTT_CLASS},
-    {"music",104,Music,true,HTT_GLBL_VAR},
     {"tM",107,Clock,true}, {"Beat",112,Clock,true},
     {"MusicSetOctave",132,Music,false}, {"MusicSetMeter",143,Music,false},
     {"MusicSetNoteLen",163,Music,false}, {"Note2Ona",183,Music,true},

@@ -181,6 +181,9 @@ Free(vm_adam_line);
   start+="\n"+StockFile("Home/Supplemental/Sup1Blog/Paintings1.HC","B:/Paintings1.HC");
   start+="\n"+StockFile("Home/Supplemental/Sup1Blog/Paintings2.HC","B:/Paintings2.HC");
   start+="\n"+Source("PaintingsProbe.HC");
+  start+="\n"+StockFile("Home/Supplemental/Sup1CodeScraps/Circuit.HC","B:/Circuit.HC.Z");
+  start+=StockFile("Linux/Fixtures/CircuitLayout.HC","B:/CircuitLayout.HC");
+  start+="\n"+Source("SupplementalCircuit.HC");
   start+="\n"+StockFile("Home/Supplemental/Sup1CodeScraps/Rezip.HC","B:/Rezip.HC");
   start+="\n"+Source("RezipProbe.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
@@ -550,6 +553,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc file errors ","1FF 7F F FFFF DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Paintings ","FF DONE"},
+      {"Circuit layout ","FFF 1 DONE"},
       {"Legacy archives ","7FF DONE"}};
   CTimings timings;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;

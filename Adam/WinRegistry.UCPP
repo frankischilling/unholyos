@@ -24,20 +24,16 @@ extern "C" void ProgressBarsRegTfCpp(const char *path)
 
 bool WinRegistryInit(CHashTable *table)
 {
-  // AExts.HC was loaded after the native headers. Put the public Win.HC
-  // definition ahead of its private extern, as in the original include order.
-  auto *decl=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR));
-  auto *def=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR,2));
+  auto *def=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR));
+  auto *decl=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR,2));
   if (!decl || !def || decl->size!=sizeof(CWinMgrGlbls) || def->size!=decl->size ||
-      def->data_addr!=reinterpret_cast<uint8_t *>(&winmgr))
+      decl->var_class!=def->var_class || !def->data_addr)
     return false;
   if (!decl->sym.idx && !(decl->sym.idx=StrNew("Hash/System",CurrentTask()->data_heap)))
     return false;
   decl->data_addr=def->data_addr;
   decl->flags=GVF_ALIAS|GVF_EXTERN;
   decl->sym.hash.type=HTT_GLBL_VAR|HTF_UNRESOLVED;
-  HashRemove(&def->sym.hash,table);
-  HashAdd(&def->sym.hash,table);
 
   auto *result=FindType("U0",table),*byte=FindType("U8",table);
   auto *fun=result && byte ? PrsFunNew() : nullptr;

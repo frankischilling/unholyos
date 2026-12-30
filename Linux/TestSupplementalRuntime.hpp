@@ -210,7 +210,11 @@ static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)
   test.cmd("DocClear(,1);\"        Points %d DONE\\n\",sizeof(CD2I64)==16&&sizeof(CD2)==16&&offset(CD2I64.y)==8&&offset(CD2.y)==8&&pri.x==-7&&pri.y==13&&prf.x==1.25&&prf.y==-2.5;");
   test.wait_text("Points 1 DONE");
   test.snapshot("point-records");
-  std::cout<<"Original Circuit.HC compile and point record checks passed\n";
+  test.cmd("I64 supplemental_circuit_result=0;");
+  test.upload(fs::absolute("Linux/Fixtures/CircuitLayout.HC"),true,true,true);
+  test.wait_text("Circuit layout FFF DONE",600);
+  test.snapshot("circuit-layout");
+  std::cout<<"Original Circuit.HC point records, layout and connections passed\n";
 }
 
 static void VerifySupplementalSpriteConversion(CCharacterGraphicsTest &test,const fs::path &media)

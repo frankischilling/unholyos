@@ -927,7 +927,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             }) &&
             !import_names.contains("__unholyos_sysv.BibleLine2VerseCpp") &&
             import_names.contains("char_bmp_word") && import_names.contains("rev_bits_table") &&
-            data_imports == 63 + std::size(device_data) &&
+            data_imports == 62 + std::size(device_data) &&
             !import_names.contains("blkdev_text_attr") &&
             !import_names.contains("drv_text_attr") &&
             std::ranges::all_of(device_data,[&](auto name) {
@@ -1062,6 +1062,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             !import_names.contains("gr_palette_std") &&
             !import_names.contains("gr_palette_gray") &&
             !import_names.contains("gr_rainbow_10") &&
+            !import_names.contains("sys_cur_submenu_entry") &&
             !import_names.contains("__unholyos_sysv.F64PowerBits"),
         "Compiler native or data import contract differs");
   std::set<std::string> expected_exports{std::string(compiler_status_name),

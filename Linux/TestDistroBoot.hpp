@@ -942,6 +942,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--supplemental-sprite-conversion" ||
                     mode=="--supplemental-movie-bmp" ||
                     mode=="--supplemental-cyrillic-font" ||
+                    mode=="--supplemental-point-records" ||
                     mode=="--supplemental-hd-compile" ||
                     mode=="--supplemental-synth" ||
                     mode=="--adam-heap" ||
