@@ -10,30 +10,6 @@
 #include <charconv>
 #include <sstream>
 
-// The assembly name and the HolyC spelling can both point to one data slot.
-// Accept the other spelling only when the export expressions match exactly.
-static bool KernelAliasLine(std::string_view name,std::string_view line)
-{
-  static const std::map<std::string_view,std::string_view> addresses{
-#define KERNEL_EXPORT(label,value) {label,#value},
-#include "../../Kernel/KLoadExports.inc"
-#undef KERNEL_EXPORT
-  };
-  auto found=addresses.find(name);
-  if (found==addresses.end())
-    return false;
-  constexpr std::string_view ident=
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
-  for (auto start=line.find_first_of(ident);start!=line.npos;) {
-    const auto end=line.find_first_not_of(ident,start);
-    const auto alias=addresses.find(line.substr(start,end-start));
-    if (alias!=addresses.end() && alias!=found && alias->second==found->second)
-      return true;
-    start=line.find_first_of(ident,end);
-  }
-  return false;
-}
-
 // Check the installed files, including compression and the line numbers
 // seen by the editor. Stop before the binary records at the end of a DolDoc.
 static void VerifyDocLinks(const CFiles &dvd)
@@ -195,6 +171,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(tab<nl && nl!=index.npos,"Malformed DolDoc symbol index");
     const auto key=index.substr(pos,tab-pos);
     Require(previous<key && lookup(key)==index.data()+tab+1,"Wrong DolDoc lookup for "+key);
+    Require(DocSymbolLength(index.data()+tab+1,index.data()+index.size())==nl-tab-1,
+            "Invalid DolDoc filename or line for "+key);
     const auto entry=entries.find(key);
     check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second,true);
     if (key=="ICU8" || key=="AsmHashLoad")

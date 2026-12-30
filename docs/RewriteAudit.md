@@ -54,10 +54,10 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the IDE drive build, both compilers produced 3,573
+source lines. In the IDE drive build at `809c4648`, both compilers produced 3,603
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
-It also checks a second entry for each of the 454 names that open
+It also checks a second entry for each of the 459 names that open
 installed HolyC programs. For example, `MPDrawIt` opens
 `Adam/Gr/SpriteMesh.HC` and `MeshMPDrawItCpp` opens the native entry
 in `Adam/Gr/SpriteMesh.UCPP`.
@@ -120,9 +120,10 @@ conventions, behavior or the completeness of a function body.
 The [VMware symbol comparison](VMware.md#compare-live-symbols-after-makehome)
 reads both running systems after `MakeHome`. It compares 12,544 visible
 records, including callback signatures, declarations, 1,043 instruction
-forms and the source lines for 42 help files. Both native builds had
-845 additional records, including 611 loader exports. Of those exports,
-593 connect the native modules to the kernel and compiler. For 540
+forms and the source lines for 42 help files. On the December 30 DVD
+at `809c4648`, the GCC and Clang builds each had 929 additional records,
+including 695 loader exports. Of those exports, 677 connect the native
+modules to the kernel and compiler. For 534
 native bodies the used register mask omits HolyC locals. Their clobber
 masks agree. The test checks live declarations separately from the
 build map and the execution tests.
@@ -130,8 +131,8 @@ build map and the execution tests.
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. On Workstation it then calls
 `Ed(link,EDF_BAIL)` to load the requested document and find the line.
-Both native builds opened 5,594 links in 379 installed files. Of those,
-3,224 matched indexed definitions and 2,349 matched stock HolyC locations.
+Both native builds opened 5,678 links in 384 installed files. Of those,
+3,315 matched indexed definitions and 2,342 matched stock HolyC locations.
 The other 21 were declarations in the installed DVD and sound sources.
 The stock Home table lacks those names. Of 4,928 names on the stock DVD,
 four failed lookup and ten pointed to missing temporary documents.
@@ -340,6 +341,16 @@ and the order of plain and resident compressed files. The DVD and
 hard-disk runs use a temporary RAM drive for those edits. The two
 links to `~/Registry.HC` resolve to the account's compressed file after
 installation. On a fresh DVD the registry exists only in memory.
+
+TempleOS looks up manual names in the live symbol table. UnholyOS also
+has a file index for native definitions. In a hand-edited `Symbols.TXT`
+or `Symbols.TXT.Z`, the last row can end at the last digit of its line
+number. [DocSymbolLength](../Adam/DolDoc/DocLinkIndex.UHPP) accepts
+that row, LF and CRLF. It rejects empty paths, control bytes and missing,
+zero, negative or overflowing line numbers before passing a file link to
+`EdLinkCvt`. Direct file links keep the parsing rules in Terry A. Davis's
+`Adam/DolDoc/DocLink.HC`. The DVD build still requires LF at the end of
+every generated row.
 
 The DVD writer follows `Adam/Opt/Boot/DskISORedSea.HC::RedSeaISO9660Stage1`.
 For an ordinary DVD the writer copies the 465 bytes between

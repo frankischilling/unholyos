@@ -576,7 +576,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
                                           "TempleOS: MakeAdam ticks 0x";
 
-  bool native_setup=false,private_maps=false,private_stack=false;
+  bool native_setup=false,private_maps=false,private_stack=false,index_edits=false;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
@@ -585,6 +585,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       native_setup=true;
     if (line=="Private source maps 3F 3F 1 DONE")
       private_maps=true;
+    if (line=="Source index edits 3FFF FFF DONE")
+      index_edits=true;
     if (line.starts_with("Except:Compress:FileReadGuestCpp+0x") &&
         line.find(":ACScanFilesCpp+0x")!=line.npos &&
         line.find(":ACScanFilesHC+0x000A:CallHolyC1+0x0010:")!=line.npos)
@@ -624,6 +626,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(short_images==3 && bad_volume==2 && bad_extent==1,"Wrong image mount diagnostics");
   Check(native_setup==native,"Unexpected graphics startup path");
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
+  Check(index_edits==native,"Edited source index returned the wrong file or line");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
   timings.Finish();

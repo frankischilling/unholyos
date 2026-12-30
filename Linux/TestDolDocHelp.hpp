@@ -198,7 +198,7 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.prompt=hard_drive?"D:/Home>":"T:/Home>";
   test.verify_editor_input=true;
   test.upload(fs::absolute("Linux/Fixtures/DocIndexChanges.HC"),true,true,true);
-  test.wait_text("Source index edits 3FFF DONE");
+  test.wait_text("Source index edits 3FFF FFF DONE");
   std::cout<<"Verified source links after archive edits, deletion and resident file changes\n";
   test.enter_setup(R"(Ed("MN:TaskRegAddr");)");
   test.wait_text("I64 *TaskRegAddr(CTask *task,I64 reg_num)");

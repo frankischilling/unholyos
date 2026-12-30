@@ -3,6 +3,31 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <string_view>
+
+// The assembly name and the HolyC spelling can both point to one data slot.
+// Accept the other spelling only when the export expressions match exactly.
+static bool KernelAliasLine(std::string_view name,std::string_view line)
+{
+  static const std::map<std::string_view,std::string_view> addresses{
+#define KERNEL_EXPORT(label,value) {label,#value},
+#include "../../Kernel/KLoadExports.inc"
+#undef KERNEL_EXPORT
+  };
+  auto found=addresses.find(name);
+  if (found==addresses.end())
+    return false;
+  constexpr std::string_view ident=
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+  for (auto start=line.find_first_of(ident);start!=line.npos;) {
+    const auto end=line.find_first_not_of(ident,start);
+    const auto alias=addresses.find(line.substr(start,end-start));
+    if (alias!=addresses.end() && alias!=found && alias->second==found->second)
+      return true;
+    start=line.find_first_of(ident,end);
+  }
+  return false;
+}
 
 // Read the declaration heads on the DVD. Argument lists can contain
 // callbacks and defaults, so only the name before the first '(' counts.
