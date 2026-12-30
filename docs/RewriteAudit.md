@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the IDE drive build at `809c4648`, both compilers produced 3,603
+source lines. In the December 30 DVD builds, both compilers produced 3,611
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 459 names that open
@@ -118,27 +118,29 @@ catch a lost entry or a misdirected link. They cannot establish calling
 conventions, behavior or the completeness of a function body.
 
 The [VMware symbol comparison](VMware.md#compare-live-symbols-after-makehome)
-reads both running systems after `MakeHome`. It compares 12,544 visible
-records, including callback signatures, declarations, 1,043 instruction
-forms and the source lines for 42 help files. On the December 30 DVD
-at `809c4648`, the GCC and Clang builds each had 929 additional records,
-including 695 loader exports. Of those exports, 677 connect the native
-modules to the kernel and compiler. For 534
-native bodies the used register mask omits HolyC locals. Their clobber
-masks agree. The test checks live declarations separately from the
-build map and the execution tests.
+reads both running systems after `MakeHome`. It compares 14,106 visible
+records, including callback signatures, frames for 1,562 functions,
+1,043 instruction forms and the source lines for 42 help files. The
+native DVD has 964 additional records, including 696 loader exports.
+
+Of the functions present on both DVDs, 555 have a different local
+frame or argument register assignment and 534 omit local registers
+from the used mask. All of these entries resolve to assembly on the
+native DVD. Their argument lists and clobber masks agree. The probe
+checks the absence of HolyC locals at those entries. A HolyC body
+must match the stock frame, argument registers and used mask.
 
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. On Workstation it then calls
 `Ed(link,EDF_BAIL)` to load the requested document and find the line.
-Both native builds opened 5,678 links in 384 installed files. Of those,
-3,315 matched indexed definitions and 2,342 matched stock HolyC locations.
+The native DVD opened 5,679 links in 384 installed files. Of those,
+3,316 matched indexed definitions and 2,342 matched stock HolyC locations.
 The other 21 were declarations in the installed DVD and sound sources.
 The stock Home table lacks those names. Of 4,928 names on the stock DVD,
 four failed lookup and ten pointed to missing temporary documents.
 
 `make test-doldoc-help` opens the 692 manual destinations found on the
-DVD and checks 967 file links. It calls the editor on the 965 present
+DVD and checks 971 file links. It calls the editor on the 969 present
 files or locations, including 485 numbered links in 167 files. The
 other two refer to Home's registry. The test checks that both paths
 are unresolved on the DVD. `make test-distro-boot` opens both on a

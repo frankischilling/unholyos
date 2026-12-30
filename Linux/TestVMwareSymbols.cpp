@@ -18,7 +18,7 @@ using Rows=std::map<std::string,std::string>;
 // Counts in the TempleOS 5.03 Home task, before running any applications.
 // Functions defined by SymbolTables.HC are outside this inventory.
 const std::map<std::string,size_t> stock_counts{
-    {"FUN",1562},{"ARG",3466},{"CLS",259},{"MBR",2002},{"MTA",200},
+    {"FUN",1562},{"FRM",1562},{"ARG",3466},{"CLS",259},{"MBR",2002},{"MTA",200},
     {"DIM",277},{"PTR",58},{"GLB",159},{"DEF",2252},{"REG",106},
     {"OPC",374},{"INS",1043},
     {"KEY",73},{"HLP",42},{"EXP",671}};
@@ -33,7 +33,7 @@ std::string_view Word(std::string_view &line)
 
 uint64_t Hex(std::string_view word)
 {
-  uint64_t n;
+  uint64_t n=0;
   auto *end=word.data()+word.size();
   auto [last,ec]=std::from_chars(word.data(),end,n,16);
   Check(ec==std::errc{} && last==end,"Invalid hexadecimal field");
@@ -171,7 +171,54 @@ bool SourceMask(std::string_view row,bool stock)
   return Hex(Word(row))==Hash(stock?holy:native) && row=="0 - File/FileNames";
 }
 
-bool Matches(const std::string &key,std::string_view stock,std::string_view native,size_t &locals)
+int64_t Decimal(std::string_view &line)
+{
+  auto field=Word(line);
+  int64_t n=0;
+  auto *end=field.data()+field.size();
+  auto [last,ec]=std::from_chars(field.data(),end,n);
+  Check(ec==std::errc{} && last==end,"Invalid frame field");
+  return n;
+}
+
+// An assembly entry has a declaration with the argument slots from KernelA.HH.
+// It has no HolyC local variables, stack reservation or assigned registers.
+std::set<std::string> CheckFrames(const Rows &rows,bool stock)
+{
+  std::set<std::string> adapters;
+  for (const auto &[key,row]:rows) {
+    if (key.starts_with("FUN ") && !rows.contains("FRM "+key.substr(4)))
+      throw std::runtime_error("Missing frame for "+key);
+    if (!key.starts_with("FRM "))
+      continue;
+    const auto name=key.substr(4);
+    const auto it=rows.find("FUN "+name);
+    if (it==rows.end())
+      throw std::runtime_error("Unexpected frame for "+name);
+    std::string_view fun(it->second),data(row);
+    Word(fun); // used registers
+    Word(fun); // clobbered registers
+    Word(fun); // flags
+    const auto argc=Decimal(fun),adapter=Decimal(data),members=Decimal(data),
+               size=Decimal(data),neg_offset=Decimal(data);
+    if (argc<0 || members<argc || (adapter && (stock || adapter!=1 ||
+        members!=argc || size || neg_offset)))
+      throw std::runtime_error("Incorrect frame for "+name);
+    for (int64_t i=0;i<argc;++i) {
+      const auto reg=Decimal(data);
+      if (reg<INT8_MIN || reg>INT8_MAX || (adapter && reg!=INT8_MIN))
+        throw std::runtime_error("Incorrect argument register for "+name);
+    }
+    if (!data.empty())
+      throw std::runtime_error("Extra argument registers for "+name);
+    if (adapter)
+      adapters.insert(name);
+  }
+  return adapters;
+}
+
+bool Matches(const std::string &key,std::string_view stock,std::string_view native,
+             size_t &locals,bool adapter=false)
 {
   if (key=="DEF FILEMASK_SRC")
     return SourceMask(stock,true) && SourceMask(native,false);
@@ -179,7 +226,7 @@ bool Matches(const std::string &key,std::string_view stock,std::string_view nati
     return Help(stock)==Help(native);
   if (stock==native)
     return true;
-  if (!key.starts_with("FUN "))
+  if (!adapter || !key.starts_with("FUN "))
     return false;
   const auto used=Hex(Word(stock)),actual=Hex(Word(native));
   if (stock!=native)
@@ -240,10 +287,21 @@ void CheckNative(const Rows &rows)
 void Compare(const Rows &stock,const Rows &native)
 {
   CheckNative(native);
-  size_t errors=0,locals=0;
+  CheckFrames(stock,true);
+  const auto adapters=CheckFrames(native,false);
+  size_t errors=0,locals=0,frames=0;
   for (const auto &[key,expected]:stock) {
     auto it=native.find(key);
-    if (it==native.end() || !Matches(key,expected,it->second,locals)) {
+    const bool adapter=(key.starts_with("FRM ") || key.starts_with("FUN ")) &&
+                       adapters.contains(key.substr(4));
+    if (adapter && key.starts_with("FRM ") && it!=native.end()) {
+      // CheckFrames validated the native layout. Ignore the entry kind
+      // when counting changes to the local frame and argument registers.
+      if (expected.substr(1)!=it->second.substr(1))
+        ++frames;
+      continue;
+    }
+    if (it==native.end() || !Matches(key,expected,it->second,locals,adapter)) {
       if (++errors<=20)
         std::cerr<<key<<"\n  TempleOS "<<expected<<"\n  UnholyOS "
                  <<(it==native.end()?"<missing>":it->second)<<'\n';
@@ -253,7 +311,8 @@ void Compare(const Rows &stock,const Rows &native)
     throw std::runtime_error(std::to_string(errors)+" missing or different symbols");
   std::cout<<"Compared "<<stock.size()<<" records after MakeHome. UnholyOS added "
            <<native.size()-stock.size()<<" records. Local register masks differ in "
-           <<locals<<" functions.\n";
+           <<locals<<" functions. Local frames or argument registers differ in "
+           <<frames<<" functions with assembly entries.\n";
 }
 
 template<class F>
@@ -295,17 +354,49 @@ void TestComparison()
 {
   TestOnce();
   size_t count=0;
-  Check(Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 2",count) &&
-        Matches("FUN Rect","1FF 13F 0 2","13F 13F 0 2",count) && count==2,
+  Check(!Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 2",count),
+        "Ignored a used register in a HolyC body");
+  Check(Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 2",count,true) &&
+        Matches("FUN Rect","1FF 13F 0 2","13F 13F 0 2",count,true) && count==2,
         "Expected the local register differences to be counted");
-  Check(!Matches("FUN Draw","7FFF 33F 0 2","13F 13F 0 2",count) &&
-        !Matches("FUN Draw","36F 33F 0 2","33F 33F 0 2",count) &&
-        !Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 3",count) &&
-        !Matches("FUN Draw","7FFF 33F 0 2","13F 33F 0 2",count) &&
-        !Matches("FUN Draw","7FFF 13F 0 2","13F 13F 0 2",count) &&
+  Check(!Matches("FUN Draw","7FFF 33F 0 2","13F 13F 0 2",count,true) &&
+        !Matches("FUN Draw","36F 33F 0 2","33F 33F 0 2",count,true) &&
+        !Matches("FUN Draw","7FFF 33F 0 2","33F 33F 0 3",count,true) &&
+        !Matches("FUN Draw","7FFF 33F 0 2","13F 33F 0 2",count,true) &&
+        !Matches("FUN Draw","7FFF 13F 0 2","13F 13F 0 2",count,true) &&
         !Matches("ARG Draw.00.00","ch I64*0","ch I64*1",count) &&
         !Matches("INS MOV.00","A1 0","A3 0",count) && count==2,
         "Accepted a different call contract or instruction");
+  Rows frame{{"FUN Draw","33F 33F 0 2"},{"FRM Draw","1 2 0 0 -128 -128"}};
+  Check(CheckFrames(frame,false).contains("Draw"),"Missing native entry");
+  MustReject([&]{ CheckFrames(frame,true); },"Incorrect frame");
+  frame.at("FRM Draw")="1 2 0 0 -128 6";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect argument register");
+  frame.at("FRM Draw")="1 2 -8 0 -128 -128";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect frame");
+  frame.at("FRM Draw")="1 3 0 0 -128 -128";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect frame");
+  frame.at("FRM Draw")="0 3 -8 0 6 7";
+  Check(CheckFrames(frame,true).empty(),"Treated a HolyC body as an adapter");
+  Check(!Matches("FRM Draw","0 3 -8 0 6 7","0 3 -8 0 7 6",count),
+        "Accepted a different HolyC argument register");
+  frame.at("FRM Draw")="0 3 -8 0 6 7 10";
+  MustReject([&]{ CheckFrames(frame,false); },"Extra argument registers");
+  frame.at("FRM Draw")="0 3 -8 0 6";
+  MustReject([&]{ CheckFrames(frame,false); },"Missing field");
+  frame.at("FRM Draw")="0 3 -8x 0 6 7";
+  MustReject([&]{ CheckFrames(frame,false); },"Invalid frame field");
+  frame.at("FRM Draw")="0 3 -8 0 -129 7";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect argument register");
+  frame.at("FRM Draw")="2 2 0 0 -128 -128";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect frame");
+  frame.at("FRM Draw")="1 2 0 8 -128 -128";
+  MustReject([&]{ CheckFrames(frame,false); },"Incorrect frame");
+  frame.erase("FRM Draw");
+  MustReject([&]{ CheckFrames(frame,false); },"Missing frame");
+  frame.emplace("FRM Draw","0 3 -8 0 6 7");
+  frame.erase("FUN Draw");
+  MustReject([&]{ CheckFrames(frame,false); },"Unexpected frame");
   constexpr auto holy="4 -1 C55E9E6FD8913AD4 0 - File/FileNames";
   constexpr auto native="4 -1 691A81A6FC6658B0 0 - File/FileNames";
   Check(Matches("DEF FILEMASK_SRC",holy,native,count) &&
@@ -429,6 +520,7 @@ try {
     const auto table=ReadLog(argv[2],false);
     CheckManual(table,argv[3]);
     CheckNative(table.rows);
+    CheckFrames(table.rows,false);
     std::cout<<"Checked "<<table.rows.size()<<" native records after MakeHome\n";
   } else if (mode=="compare" && argc==5) {
     const auto stock=ReadLog(argv[2],true,true),native=ReadLog(argv[3],false,true);

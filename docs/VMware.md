@@ -136,7 +136,7 @@ each link. TempleOS has 96 pages with 1,384 file links. UnholyOS has
 saves its first registry.
 
 The probe uses `HashFind` to select the visible definition of each name
-and type. The comparison requires all 12,544 stock records and reports
+and type. The comparison requires all 14,106 stock records and reports
 additional native records separately. It also checks that a loader
 export no longer exists under the same name as a function or global.
 Ten names that TempleOS exposes only as loader exports must keep that
@@ -145,6 +145,7 @@ type, including both drive color tables in `Kernel/BlkDev/DskDrv.HC`.
 | Records in TempleOS | Count |
 | --- | ---: |
 | Functions, callback signatures and arguments | 1,562 + 58 + 3,466 |
+| Function frames and argument registers | 1,562 |
 | Classes, members, metadata and array dimensions | 259 + 2,002 + 200 + 277 |
 | Globals and definitions | 159 + 2,252 |
 | Opcodes, instruction forms, registers and keywords | 374 + 1,043 + 106 + 73 |
@@ -158,13 +159,22 @@ the two address definitions against each guest's own image and heap.
 For help links it keeps the index, name and line while allowing a drive
 prefix, compression and a copy in `Doc/Source`.
 
-C++ bodies have no HolyC local register assignments. The comparison
-counts these differences separately when the native used mask equals
-the clobber mask and the stock mask adds only local registers. A change
-to the declaration mask, clobber mask, signature or default fails the
-comparison. The probe checks whether a function has an entry address
-and records the operation number for intrinsics. It does not compare
-machine addresses across kernels or call every function.
+For each function the probe records the member count, frame size,
+negative offset and register assigned to each argument. It calls
+`SrcFileName` on the executable address of each nonintrinsic function.
+A manual link can point to a declaration even when the code lives in
+an assembly file. Only an entry in a native `.asm` file can omit the
+HolyC locals. Its member list must contain exactly the arguments, its
+size and negative offset must be zero and every argument must use
+`REG_UNDEF` (−128).
+
+For those entries, the native used mask can equal the clobber mask
+when the stock mask adds only local registers. A change to the
+declaration mask, clobber mask, signature or default fails the comparison.
+HolyC bodies must keep the original frame and register assignments.
+The probe also checks for an entry address and records the operation
+number for intrinsics. It does not compare machine addresses across
+kernels or call every function.
 
 For each visible source name, the probe resolves `MN:` in the Home task
 and calls `Ed(link,EDF_BAIL)`. The editor loads the document and seeks
