@@ -106,7 +106,9 @@ return convention, and stack cleanup.
 
 The loader also exports the existing `winmgr` and
 `sys_task_being_scrn_updated` storage. `sys_cur_submenu_entry`
-already has a public data export. `Compiler/Compiler.bindings` maps
+has a public data export. Adam resolves it after graphics startup and
+keeps its HolyC declaration private. The compiler module no longer
+imports the pointer. `Compiler/Compiler.bindings` maps
 the two lowercase ELF names to their existing uppercase guest names:
 
 ```text

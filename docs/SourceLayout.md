@@ -11353,6 +11353,8 @@ and reference comparison are in [Boot.md](Boot.md).
 `CD2` with two members at offsets 0 and 8, typed as `I64` and `F64`
 respectively. `test-supplemental-point-records` compiles the original
 `Sup1CodeScraps/Circuit.HC` and checks both record layouts and member values.
+It then runs the editor's [layout routines](Supplemental.md#circuit-layout)
+without opening the editor.
 
 `Compiler/AsmInit.UCPP` publishes the cache line width and the complete
 semaphore index block from `Kernel/KernelA.HH`. `test-supplemental-hd-compile`
@@ -14616,16 +14618,22 @@ command from the source and output paths. The scheduler and job probes
 check the returned error count before loading the module. They share
 the command format with the other DVD probes to save boot image space.
 
-Separating Adam also requires changing the compiler's eager typed
-metadata registration. Seven current data imports belong to Adam in
-both trees: `gr`, `gr_palette_std`, `gr_palette_gray`, `gr_rainbow_10`,
-`music`, `winmgr`, and `sys_cur_submenu_entry`. `CmpFillHash` copies their
-current addresses into global aliases, while `CmpRuntimeHeaders` skips
-unavailable public function exports. `CmpAsmHashLoad` then treats the
-presence of `I64i` as completed initialization. Later module relocations
-do not update those copied aliases or add the skipped headers. Metadata
-for these providers must support later registration while retaining the
-globals' reference ownership.
+During Adam startup, `GrGlbls.HC` declares `gr` and `AdamGrBind` binds
+it to the live export. `GrPalette.HC` owns `gr_palette_std`,
+`gr_palette_gray` and `gr_rainbow_10`. After `MakeGr`, `CmpAdamGlobals`
+looks up the exports for `music`, `sys_cur_submenu_entry` and `winmgr`
+in the order of `ASnd.HC`, `Menu.HC` and `Win.HC`. The public window
+manager definition then precedes the private `AExts.HC` declaration
+in the hash chain. `WinRegistryInit` binds the declaration to the same
+storage. Standalone compiler tables install all three definitions
+when they build their headers.
+
+Splitting Adam into a separate module still requires work. Native
+compiler code imports `gr`, `music` and `winmgr` directly. The loader's
+`CompilerDocImports` allows only the pending DolDoc imports.
+`CmpRuntimeHeaders` skips unavailable function exports and
+`CmpLoadHeaders` returns once it finds `I64`. Loading another module
+later cannot supply the missing typed headers yet.
 
 Kernel line input now uses the `fp_getstr2` slot from
 `Kernel/SerialDev/Message.HC`. Kernel startup installs

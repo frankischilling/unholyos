@@ -213,6 +213,20 @@ in the saved editor format for the second script. The test compares the
 input, two-line sort and generated links byte for byte. Both guests print
 `Paintings FF DONE`.
 
+## Circuit layout
+
+`make test-supplemental-point-records` loads Terry A. Davis's original
+[Circuit.HC](../Home/Supplemental/Sup1CodeScraps/Circuit.HC) from the
+installed archive. It checks the integer and floating-point records,
+then runs [CircuitLayout.HC](../Linux/Fixtures/CircuitLayout.HC).
+The test covers rotations, bounding boxes, terminal positions, dragging,
+node merges, wire connections, traversal, nearest points and route scores.
+It checks the original behavior when a second connection goes upward.
+The editor's interactive loop stays closed.
+
+The VMware document test loads the same two sources in a child task.
+The expected result is `Circuit layout FFF 1 DONE`.
+
 ## Run the complete Paintings macro
 
 [PaintingsMacro.HC](../Linux/Fixtures/PaintingsMacro.HC) supplies
