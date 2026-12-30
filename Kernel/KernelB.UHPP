@@ -819,6 +819,27 @@ inline uintptr_t FileGuardCall(void *owner,void (*release)(void *),Body body)
   });
 }
 
+// HC_CALL_DISK keeps the public HolyC caller visible while the native
+// body holds a drive lock, including the two exception record hooks.
+struct CFileGuard
+{
+  void *owner;
+  void (*release)(void *);
+  void *context;
+  uintptr_t (*run)(void *);
+};
+static_assert(sizeof(CFileGuard)==32 && offsetof(CFileGuard,release)==8 &&
+              offsetof(CFileGuard,context)==16 && offsetof(CFileGuard,run)==24);
+
+template<class Body>
+inline uintptr_t FileGuardCall(CExeFrame frame,void *owner,void (*release)(void *),Body body)
+{
+  CFileGuard guard{owner,release,&body,[](void *p) -> uintptr_t {
+    return (*static_cast<Body *>(p))();
+  }};
+  return frame.execute(&guard,frame.rbp,nullptr,0,nullptr);
+}
+
 // A guest initializer publishes fields as it reads them. Only the
 // acquired lock and the ISO descriptor state unwind on an exception.
 struct CDrvInit
@@ -866,11 +887,12 @@ struct CDirScan;
 struct CFileLookup
 {
   CDrvInit io;
-  uint8_t *buf=nullptr;
+  uint8_t *buf=nullptr,*first=nullptr;
 
   void Alloc(size_t bytes);
+  void FreeBuf();
   static void Release(void *owner);
-  size_t RedSeaDirectory(int64_t dir,CRedSeaDirEntry *&entries);
+  size_t RedSeaDirectory(int64_t dir);
   bool RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags);
   bool FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags,
                    CDirScan *scan=nullptr);

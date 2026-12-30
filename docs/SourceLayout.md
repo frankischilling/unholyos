@@ -8524,6 +8524,21 @@ lock ownership and saved stack frames on errors. It also checks
 second-cluster searches and retries after a failed read. Run
 `make test-storage-services` or the paired VMware document test.
 
+[LookupFrames.HC](../Linux/Fixtures/LookupFrames.HC) records each allocation
+and free during fourteen calls on each filesystem. It checks the rounded
+size, the allocation that each free releases and the HolyC callers up to
+the test function. The two RedSea reads keep separate buffers until the
+second read returns. The FAT32 path passes through `ClusRead`,
+`ClusBlkRead` and `ClusNumNext`. Each `try` in the disk routines makes
+its own `CExcept` record. The assembly adapter in `Kernel/KernelA.inc`
+calls `SysTry` and `SysUntry` from the public function so the heap logger
+can identify it.
+
+`DskBlk.UCPP` copies aligned, disjoint RAM disk reads eight bytes at a
+time. Overlapping or unaligned ranges use the forward byte copy from
+`DskBlk.HC::BlkRead`. The fixture checks both paths against the same
+sectors, including destinations one and eight bytes into the source.
+
 `Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
 `DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
 selects the current mapping with `Drv` and visits the saved path with

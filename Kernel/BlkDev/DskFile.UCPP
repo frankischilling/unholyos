@@ -6,7 +6,7 @@ extern "C" void RedSeaFilesDelHC(),FAT32FilesDelHC(),ClusAllocHC();
 extern "C" void RedSeaDirNewHC(),FAT32DirNewHC(),DrvChkHC();
 extern "C" void ClusBlkWriteHC(),BlkWriteHC();
 extern "C" void FileNameAbsHC(),ToggleZorNotZHC(),DirContextDelHC(),FileAttrHC();
-extern "C" void _FREE();
+extern "C" void _MALLOC(),_FREE();
 extern "C" void DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),BlkReadHC(),ClusBlkReadHC();
 extern "C" void RedSeaFileFindHC(),FAT32FileFindHC();
 extern "C" void RedSeaFileReadHC(),FAT32FileReadHC(),ISO1FileReadHC();
@@ -179,14 +179,22 @@ static bool RawFileDrive(CDrv *dv,int64_t fs_type,CExeFrame frame={})
 
 void CFileLookup::Alloc(size_t bytes)
 {
-  buf=MAlloc(bytes,CurrentTask()->data_heap);
-  if (!buf) io.Fail(0x6D654D74754FULL); // OutMem
+  buf=reinterpret_cast<uint8_t *>(io.frame.Invoke(reinterpret_cast<void *>(bytes),_MALLOC,0));
+}
+
+void CFileLookup::FreeBuf()
+{
+  if (buf) {
+    io.frame.Invoke(buf,_FREE);
+    buf=nullptr;
+  }
 }
 
 void CFileLookup::Release(void *owner)
 {
   auto &lookup=*static_cast<CFileLookup *>(owner);
-  Free(lookup.buf);
+  if (lookup.first) lookup.io.frame.Invoke(lookup.first,_FREE);
+  lookup.FreeBuf();
   CDrvInit::Release(&lookup.io);
 }
 
@@ -202,7 +210,7 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
   }
   if (!res)
     return false;
-  MemSet(res, 0, sizeof(*res));
+  *res={};
   if (frame.execute)
     frame.Invoke(dv,DrvChkHC,1);
   else
@@ -216,13 +224,14 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
   }
   if (frame.execute) {
     CFileLookup lookup{{dv,frame}};
-    auto found=FileGuardCall(&lookup,CFileLookup::Release,[&]() {
+    return FileGuardCall(frame,&lookup,CFileLookup::Release,[&]() {
       lookup.io.Lock();
-      return fs_type==FSt_REDSEA ? lookup.RedSeaLookup(dir,name,*res,flags) :
-                                  lookup.FAT32Lookup(dir,name,*res,flags);
+      bool found=fs_type==FSt_REDSEA ? lookup.RedSeaLookup(dir,name,*res,flags) :
+                                      lookup.FAT32Lookup(dir,name,*res,flags);
+      lookup.FreeBuf();
+      CDrvInit::Release(&lookup.io);
+      return found;
     });
-    CFileLookup::Release(&lookup);
-    return found;
   }
   CRedSeaDirEntry entry;
   if (!FsFileFind(*dv, dir, name, entry, flags))
@@ -264,7 +273,7 @@ uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
   if (frame.execute) {
     const bool fat=fs_type==FSt_FAT32;
     CFileLookup read{{dv,frame,true}};
-    FileGuardCall(&read,CFileLookup::Release,[&]() {
+    FileGuardCall(frame,&read,CFileLookup::Release,[&]() {
       frame.Invoke(dv,DrvLockHC);
       const auto dir=frame.Invoke(dv,Name2DirClusHC,cur_dir);
       CDirEntry de;
@@ -737,28 +746,17 @@ extern "C" uint8_t *FileReadAtCpp(const char *filename,size_t *out_size,
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
                                      uint64_t *out_attr,CExeFrame frame)
 {
-  auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  struct CRead : CFileIO
-  {
-    size_t *size;
-    uint64_t *attr;
-  } read{{frame,caller,filename},out_size,out_attr};
-  auto run=[](void *context) {
-    auto &c=*static_cast<CRead *>(context);
-    bool bad_archive=false;
-    auto *data=FileRead2(c.filename,c.size,c.attr,&bad_archive,&c.error,&c.caller,
-                         false,true,c.frame.execute?&c:nullptr);
-    if (bad_archive) c.error=0x73736572706D6F43; // Compress
-    return uintptr_t(data);
-  };
-  auto data=frame.execute ? FileGuard(static_cast<CFileIO *>(&read),FileRelease,&read,run) :
-                            run(&read);
+  CFileIO read{frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),filename};
+  bool bad_archive=false;
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&read.error,&read.caller,
+                       false,true,frame.execute?&read:nullptr);
+  if (bad_archive) read.error=0x73736572706D6F43; // Compress
   if (read.error) {
     if (frame.execute)
       frame.Invoke(reinterpret_cast<void *>(read.error),ThrowHC,0);
     RaiseHolyC(read.error);
   }
-  return reinterpret_cast<uint8_t *>(data);
+  return data;
 }
 
 static void FileWriteCache(const char *name,const uint8_t *data,size_t size,

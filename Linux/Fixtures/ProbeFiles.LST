@@ -23,6 +23,7 @@ InitCalls
 DriveDelete
 DriveCommands
 DirectoryLookup
+LookupFrames
 PrivateImages
 ISOCommands
 ISOLayout

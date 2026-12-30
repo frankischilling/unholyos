@@ -1,6 +1,6 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL FileGuard
+GLOBAL FileGuard,FileGuard.release
 EXTERN SysTryHC,SysUntryHC
 
 SECTION .text

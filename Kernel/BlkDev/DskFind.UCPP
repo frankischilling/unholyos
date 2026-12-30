@@ -22,6 +22,7 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
 
 extern "C" void FilesFind2HC(),FilesFindHC(),FileFindHC(),ThrowHC();
 extern "C" void DirContextNewHC(),DirContextDelHC();
+extern "C" void CAllocHC(),DirEntryDelHC();
 extern "C" void DrvChkHC(),DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),CdHC();
 extern "C" void RedSeaFilesFindHC(),FAT32FilesFindHC(),ISO1FilesFindHC();
 extern "C" void RedSeaFilesFindSubHC(),FAT32FilesFindSubHC();
@@ -38,8 +39,8 @@ void CDirScan::Add(const void *record,bool fat)
 {
   auto &io=read.io;
   auto &frame=io.frame;
-  auto *entry=reinterpret_cast<CDirEntry *>(CAlloc(sizeof(CDirEntry),CurrentTask()->data_heap));
-  if (!entry) io.Fail(0x6D654D74754FULL); // OutMem
+  auto *entry=reinterpret_cast<CDirEntry *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CDirEntry)),CAllocHC,0));
   static_assert(sizeof(CRedSeaDirEntry)==sizeof(CDirEntry)-offsetof(CDirEntry,attr));
   MemCpy(&entry->attr,record,sizeof(CRedSeaDirEntry));
   entry->parent=parent;
@@ -66,7 +67,7 @@ void CDirScan::Add(const void *record,bool fat)
         (directory && (flags&FUF_RECURSE) && *entry->name=='.') ||
         !frame.Invoke(entry->full_name,FilesFindMatchHC,mask,flags)) {
       res=entry->next;
-      DirEntryDelCpp(entry);
+      frame.Invoke(entry,DirEntryDelHC);
     }
   }
 }
@@ -75,7 +76,7 @@ CDirEntry *CDirScan::Run(bool fat)
 {
   auto &io=read.io;
   if (flags&~FUG_FILES_FIND) io.Fail(0x465546); // FUF
-  FileGuardCall(this,Release,[&]() {
+  FileGuardCall(io.frame,this,Release,[&]() {
     io.frame.Invoke(io.dv,DrvLockHC);
     io.unlock=true;
     const auto *path=CurrentTask()->cur_dir;
@@ -89,8 +90,7 @@ CDirEntry *CDirScan::Run(bool fat)
       read.FAT32Lookup(dir,nullptr,de,flags,this);
     } else
       RedSea();
-    Free(read.buf);
-    read.buf=nullptr;
+    read.FreeBuf();
     io.unlock=false;
     return io.frame.Invoke(io.dv,DrvUnlockHC,0);
   });
@@ -383,23 +383,13 @@ extern "C" void Drv2LetHC(),MStrPrintHC(),ToggleZorNotZHC(),_FREE();
 struct CFileSearch
 {
   CExeFrame frame;
-  const char *filename;
-  char *alt,*full=nullptr;
-  CDirContext *dirc=nullptr;
-
-  static void Release(void *p)
-  {
-    auto &search=*static_cast<CFileSearch *>(p);
-    DirContextDelChecked(search.dirc,false);
-    Free(search.alt);
-    Free(search.full);
-  }
+  char *full=nullptr;
 
   bool Find(const char *path,CDirEntry &de,uint64_t flags,bool parents,bool want_name)
   {
     auto &task=*CurrentTask();
     const auto old=SilentCpp(true);
-    dirc=reinterpret_cast<CDirContext *>(frame.Invoke(path,DirContextNewHC,0,0,0));
+    auto *dirc=reinterpret_cast<CDirContext *>(frame.Invoke(path,DirContextNewHC,0,0,0));
     SilentCpp(old);
     if (!dirc) return false;
     auto *dv=dirc->dv;
@@ -428,7 +418,6 @@ struct CFileSearch
       if (!full) frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
     }
     frame.Invoke(dirc,DirContextDelHC,true);
-    dirc=nullptr;
     return found;
   }
 };
@@ -441,17 +430,16 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
   if (!name || (*name && name[1]==':' &&
       !frame.Invoke(reinterpret_cast<void *>(uintptr_t(*name)),Let2DrvHC,0)))
     return false;
-  CFileSearch search{frame,name,reinterpret_cast<char *>(frame.Invoke(name,ToggleZorNotZHC))};
+  auto *alt=reinterpret_cast<char *>(frame.Invoke(name,ToggleZorNotZHC));
+  CFileSearch search{frame};
   CDirEntry de;
-  auto found=FileGuardCall(&search,CFileSearch::Release,[&]() {
-    // Try both spellings in the requested directory before looking up.
-    for (int parents=0;parents<1+bool(flags&FUF_SCAN_PARENTS);parents++) {
-      if (search.Find(search.filename,de,flags,parents,entry)) return true;
-      if ((flags&FUF_Z_OR_NOT_Z) && search.alt &&
-          search.Find(search.alt,de,flags,parents,entry)) return true;
-    }
-    return false;
-  });
+  bool found=false;
+  // Try both spellings in the requested directory before looking up.
+  for (int parents=0;!found && parents<1+bool(flags&FUF_SCAN_PARENTS);parents++) {
+    found=search.Find(name,de,flags,parents,entry);
+    if (!found && (flags&FUF_Z_OR_NOT_Z) && alt)
+      found=search.Find(alt,de,flags,parents,entry);
+  }
   if (entry) {
     if (found) {
       *entry=de;
@@ -459,6 +447,6 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
     } else
       *entry={};
   }
-  frame.Invoke(search.alt,_FREE);
+  frame.Invoke(alt,_FREE);
   return found;
 }

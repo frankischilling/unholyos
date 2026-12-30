@@ -299,22 +299,24 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
           DrvReadBytes(dv, buf, entry.clus * BLK_SIZE + pos, bytes));
 }
 
-size_t CFileLookup::RedSeaDirectory(int64_t dir,CRedSeaDirEntry *&entries)
+extern "C" void _FREE();
+
+size_t CFileLookup::RedSeaDirectory(int64_t dir)
 {
-  io.Read(entries,dir);
-  const auto bytes=entries->size;
+  Alloc(BLK_SIZE);
+  io.Read(buf,dir);
+  const auto bytes=reinterpret_cast<CRedSeaDirEntry *>(buf)->size;
   if (bytes<BLK_SIZE || bytes%BLK_SIZE || bytes>SIZE_MAX-BLK_SIZE)
     return 0;
   if (bytes/BLK_SIZE>uint64_t(io.dv->size)) io.Fail();
-  // The first read supplies the byte count. The next one includes
-  // that same sector, even when the directory fits in a single block.
-  if (bytes>BLK_SIZE) {
-    Free(buf);
-    buf=nullptr;
-    Alloc(bytes);
-    entries=reinterpret_cast<CRedSeaDirEntry *>(buf);
-  }
-  io.Read(entries,dir,bytes/BLK_SIZE);
+  // Keep the size sector until the entire directory has been read.
+  first=buf;
+  buf=nullptr;
+  Alloc(bytes);
+  io.Read(buf,dir,bytes/BLK_SIZE);
+  io.frame.Invoke(first,_FREE);
+  first=nullptr;
+  auto *entries=reinterpret_cast<CRedSeaDirEntry *>(buf);
   entries->name[0]='.';
   entries->name[1]=0;
   return bytes/sizeof(*entries);
@@ -322,15 +324,14 @@ size_t CFileLookup::RedSeaDirectory(int64_t dir,CRedSeaDirEntry *&entries)
 
 bool CFileLookup::RedSeaLookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags)
 {
-  CRedSeaDirEntry first[BLK_SIZE/sizeof(CRedSeaDirEntry)];
-  auto *entries=first;
-  const auto count=RedSeaDirectory(dir,entries);
+  const auto count=RedSeaDirectory(dir);
+  auto *entries=reinterpret_cast<CRedSeaDirEntry *>(buf);
   for (size_t i=0;i<count;i++) {
     const auto &de=entries[i];
     if (!*de.name) break;
     if (!(de.attr&RS_ATTR_DELETED) && FileFindAttr(de.attr,flags) &&
         RedSeaNameEq(de.name,name)) {
-      MemCpy(&res.attr,&de,sizeof(de));
+      __builtin_memcpy(reinterpret_cast<uint8_t *>(&res)+offsetof(CDirEntry,attr),&de,sizeof(de));
       return true;
     }
   }
@@ -1541,9 +1542,8 @@ extern "C" void Name2ParentDirClusHC();
 
 void CDirScan::RedSea()
 {
-  read.Alloc(BLK_SIZE);
+  const auto count=read.RedSeaDirectory(dir);
   auto *entries=reinterpret_cast<CRedSeaDirEntry *>(read.buf);
-  const auto count=read.RedSeaDirectory(dir,entries);
   if (!count) return;
   entries[1].clus=read.io.frame.Invoke(read.io.dv,Name2ParentDirClusHC,CurrentTask()->cur_dir);
   for (size_t i=0;i<count && *entries[i].name;i++) {

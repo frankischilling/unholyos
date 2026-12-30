@@ -60,7 +60,14 @@ static bool BlkRAMRead(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
 {
   auto *src=BlkRAMRange(bd,pos,bytes);
   if (!src) return false;
-  MemCpy(buf,src,bytes);
+  // Aligned, disjoint RAM blocks can move a word at a time. Overlaps
+  // must keep the forward byte order of DskBlk.HC's MemCpy.
+  const uintptr_t a=uintptr_t(buf),b=uintptr_t(src);
+  if (!((a|b|bytes)&7) && (a<b?b-a:a-b)>=bytes) {
+    auto words=bytes/8;
+    asm volatile("rep movsq" : "+D"(buf), "+S"(src), "+c"(words) : : "memory");
+  } else
+    MemCpy(buf,src,bytes);
   return true;
 }
 
@@ -117,16 +124,9 @@ static void BlkDevCacheWriteThrough(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
 
 // The public entry owns the four HolyC arguments. Its catch only
 // releases a drive that this call acquired.
-struct CBlkFrame
-{
-  const uintptr_t *rbp;
-  bool unlock;
-};
-static_assert(offsetof(CBlkFrame,unlock)==8);
-
-extern "C" uint64_t BlkReadImage(const CBlkFrame *,CFile *,uint8_t *,int64_t,int64_t,int64_t)
+extern "C" uint64_t BlkReadImage(const uintptr_t *,CFile *,uint8_t *,int64_t,int64_t,int64_t)
     asm("BlkReadHC.image");
-extern "C" uint64_t BlkWriteImage(const CBlkFrame *,CFile *,const uint8_t *,int64_t,int64_t,int64_t)
+extern "C" uint64_t BlkWriteImage(const uintptr_t *,CFile *,const uint8_t *,int64_t,int64_t,int64_t)
     asm("BlkWriteHC.image");
 extern "C" void BlkDevInitHC();
 using CBlkExecute=uint64_t(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
@@ -134,13 +134,13 @@ extern "C" CBlkExecute BlkReadExecute asm("BlkReadHC.execute");
 extern "C" CBlkExecute BlkWriteExecute asm("BlkWriteHC.execute");
 
 static CBlkResult BlkImageTransfer(CBlkDev &image,uint8_t *dst,const uint8_t *src,
-                                    uint64_t pos,size_t bytes,const CBlkFrame *frame);
+                                    uint64_t pos,size_t bytes,const uintptr_t *frame);
 
 // The caller has followed lock_fwding and acquired the controller.
 static CBlkResult BlkDevWriteBytesHeld(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
                                      size_t bytes,const CDrv *fat_origin,
                                      const CFile *image_origin,CBlkWrite mode,
-                                     const CBlkFrame *frame=nullptr)
+                                     const uintptr_t *frame=nullptr)
 {
   bool image=bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE;
   // Byte writes validate the complete extent up front. HolyC enters
@@ -283,7 +283,7 @@ static CBlkResult BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool wr
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
                                   int64_t blk,int64_t count,bool guest,
-                                  const CFile *image_origin=nullptr,const CBlkFrame *frame=nullptr)
+                                  const CFile *image_origin=nullptr,const uintptr_t *frame=nullptr)
 {
   auto *bd=dv->bd;
   if (!dst && !src) return CBlkResult::Rejected;
@@ -333,7 +333,7 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
 // contiguous branch makes a block request on the parent drive. A cache
 // hit there advances this stream but leaves the parent's stream alone.
 static CBlkResult BlkImageTransfer(CBlkDev &image,uint8_t *dst,const uint8_t *src,
-                                    uint64_t pos,size_t bytes,const CBlkFrame *frame)
+                                    uint64_t pos,size_t bytes,const uintptr_t *frame)
 {
   uint64_t physical;
   if (!FImageTransferRange(image,src!=nullptr,pos,bytes,physical))
@@ -411,21 +411,20 @@ static bool BlkGuestCall(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
     return BlkGuestResult(dv,src,blk,cnt,CBlkResult::Rejected,error);
   // DskBlk.HC releases only a newly acquired drive. The controller
   // goes first, even if the caller already owned just that lock.
-  CBlkFrame frame{rbp,DrvLockBoth(dv,target)};
-  auto *bd=dv->bd;
-  // BlkDevInit checks the first letter even on a warm disk. Use the
-  // public frame for a cold start or a failed lookup after DrvLock.
-  if (rbp && (!(bd->flags&BDF_INITIALIZED) || !Let2DrvCpp(bd->first_drv_let,false))) {
-    CDrvInit init{dv,{rbp,src?BlkWriteExecute:BlkReadExecute},frame.unlock};
-    FileGuardCall(&init,CDrvInit::Release,[&]() {
-      return init.frame.Invoke(bd,BlkDevInitHC);
-    });
-  }
-  auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true,origin,rbp?&frame:nullptr);
-  if (idle_error) *idle_error=result==CBlkResult::ATAIdleError;
-  const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
-  if (frame.unlock) DrvUnlockCpp(dv,false);
-  return okay;
+  CDrvInit io{dv,{rbp,src?BlkWriteExecute:BlkReadExecute}};
+  auto transfer=[&]() {
+    io.unlock=DrvLockBoth(dv,target);
+    auto *bd=dv->bd;
+    // A cold drive or a missing first letter can throw inside BlkDevInit.
+    if (rbp && (!(bd->flags&BDF_INITIALIZED) || !Let2DrvCpp(bd->first_drv_let,false)))
+      io.frame.Invoke(bd,BlkDevInitHC);
+    auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true,origin,rbp);
+    if (idle_error) *idle_error=result==CBlkResult::ATAIdleError;
+    const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
+    if (io.unlock) DrvUnlockCpp(dv,false);
+    return okay;
+  };
+  return rbp?FileGuardCall(io.frame,&io,CDrvInit::Release,transfer):transfer();
 }
 
 bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
