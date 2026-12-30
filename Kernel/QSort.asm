@@ -288,7 +288,6 @@ QSortHC:
 	CALL	QSort2bHC
 	PUSH	QWORD [RBP-8]
 	CALL	_FREE
-	CLD
 .done:	MOV	RSP,RBP
 	POP	RBP
 .empty:	RET	32

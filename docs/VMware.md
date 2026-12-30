@@ -414,11 +414,16 @@ full keys and occurrence counts, so equal sort keys can exchange positions.
 For the first sample of those four paths, it also verifies that duplicating
 a record fails validation while preserving order.
 
-The fifth path uses two words per record, the width of a two-line entry
+The fifth and sixth paths repeat the value and eight-byte sorts using
+the same assembly comparators on both guests. This keeps changes in
+compiler output for the callbacks out of those timings.
+
+The seventh path uses two words per record, the width of a two-line entry
 in `Adam/Opt/Utils/StrUtils.HC::Sort`. Only the first word participates in
 comparisons. The second holds the original index. A bitmap checks that
-each index appears once and still belongs to its original key. The final
-line is `Sort timing DONE`. The comparator reports five median tick counts.
+each index appears once and still belongs to its original key.
+The final line is `Sort timing DONE`.
+The comparator reports seven median tick counts.
 
 The AutoComplete probes check a damaged source archive, two failed
 dictionary loads, the cursor bit in the character map and the order

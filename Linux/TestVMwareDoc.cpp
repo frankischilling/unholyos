@@ -242,7 +242,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,26> samples{{
+  std::array<CSamples,28> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -265,7 +265,9 @@ struct CTimings
     {"Sort clocks 1 ","8,192 eight-byte QSort records"},
     {"Sort clocks 2 ","8,192 four-byte QSort records"},
     {"Sort clocks 3 ","8,192 seven-byte QSort records"},
-    {"Sort clocks 4 ","8,192 sixteen-byte QSort records"},
+    {"Sort clocks 4 ","8,192 QSortI64 values with assembly comparator"},
+    {"Sort clocks 5 ","8,192 eight-byte QSort records with assembly comparator"},
+    {"Sort clocks 6 ","8,192 sixteen-byte QSort records"},
     {"Compiler clocks ","96 HolyC functions"},
     {"Lex clocks ","4,096 numeric tokens"},
     {"Line clocks ","512 DocPutLine calls"}
@@ -381,6 +383,7 @@ static void TestTimings()
   reject([&]{ time.Read("Heap clocks 9 1200",startup); });
   reject([&]{ time.Read("Sort clocks 3 9 1200",startup); });
   reject([&]{ time.Read("Sort clocks 4 9 1200",startup); });
+  reject([&]{ time.Read("Sort clocks 6 9 1200",startup); });
   for (const char *line:{"MakeAdam 0x56","Heap clocks 0 1","Line clocks 0 0",
                          "Compiler clocks 0 96","RAM clocks 4096 0 -5","Sort clocks 2 0 1"}) {
     CTimings stalled;
@@ -532,7 +535,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Screen frames ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","1FFF DONE"},
-      {"Sort frames ","1FFFFF 3 1FFFF DONE"},
+      {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
       {"Sort timing ","DONE"},
       {"Scan flag frames ","3FF DONE"},
       {"Control bytes ","FF DONE"},

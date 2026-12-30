@@ -166,7 +166,7 @@ constexpr CTextProbe string_probes[]{
     {"scan-flag-frames","/ScanFlagFrames.HC","/ScanFlagFrames.BIN.Z","Scan flag frames ",
      "DONE","Scan flag frames 3FF DONE\n",scan_flag_exceptions,true},
     {"sort-frames","/SortFrames.HC","/SortFrames.BIN.Z","Sort frames ",
-     "DONE","Sort frames 1FFFFF 3 1FFFF DONE\n",sort_exceptions,true},
+     "DONE","Sort frames 1FFFFF 3 1FFFF 1FFFF DONE\n",sort_exceptions,true},
     {"sort-entries", "/SortEntryProbe.HC", "/SortEntryProbe.BIN.Z",
      "Sort entries ", "DONE", "Sort entries F DONE\n", {}, true},
     {"segment-calls", "/SegEntryProbe.HC", "/SegEntryProbe.BIN.Z",

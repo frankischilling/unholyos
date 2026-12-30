@@ -4,6 +4,23 @@ I64 SortTimeCompareValue(I64 a,I64 b) {return a-b;}
 I64 SortTimeCompareWord(I64 *a,I64 *b) {return *a-*b;}
 I64 SortTimeCompareSmall(U8 *a,U8 *b) {return *a-*b;}
 
+// Use the same callback instructions on both guests to time the scans
+// independently of the compiler's choice of registers and stack frame.
+asm {
+_SORT_TIME_VALUE::
+  MOV RAX,U64 8[RSP]
+  SUB RAX,U64 16[RSP]
+  RET1 16
+_SORT_TIME_WORD::
+  MOV RAX,U64 8[RSP]
+  MOV RDX,U64 16[RSP]
+  MOV RAX,U64 [RAX]
+  SUB RAX,U64 [RDX]
+  RET1 16
+}
+_extern _SORT_TIME_VALUE I64 SortTimeValue(I64 a,I64 b);
+_extern _SORT_TIME_WORD I64 SortTimeWord(I64 *a,I64 *b);
+
 U64 SortTimeKey(U8 *record,I64 width)
 {
   U64 key=0;
@@ -16,14 +33,14 @@ I64 SortTimeSlot(U64 key)
   return (key*0x9E3779B97F4A7C15)(U64)>>50;
 }
 
-I64 SortTimeCompare(U8 *a,U8 *b,I64 mode)
+I64 SortTimeCompare(U8 *a,U8 *b,I64 width)
 {
-  if (mode<2)
+  if (width==8)
     return SortTimeCompareWord(a,b);
   return SortTimeCompareSmall(a,b);
 }
 
-Bool SortTimeCheck(U8 *a,U8 *b,I64 mode,I64 width,
+Bool SortTimeCheck(U8 *a,U8 *b,I64 width,
                   U64 *keys,I64 *initial,I64 *remaining)
 {
   I64 i,slot;
@@ -32,7 +49,7 @@ Bool SortTimeCheck(U8 *a,U8 *b,I64 mode,I64 width,
     return FALSE;
   MemCpy(remaining,initial,16384*sizeof(I64));
   for (i=0;i<8192;i++) {
-    if (i && SortTimeCompare(b+(i-1)*width,b+i*width,mode)>0)
+    if (i && SortTimeCompare(b+(i-1)*width,b+i*width,width)>0)
       return FALSE;
     key=SortTimeKey(b+i*width,width);
     slot=SortTimeSlot(key);
@@ -67,7 +84,7 @@ U0 SortPairsTime()
           i && b[i*2-2]>b[i*2])
         throw('Sort');
     }
-    "Sort clocks 4 %d %d\n",j,t;
+    "Sort clocks 6 %d %d\n",j,t;
   }
   Free(b);
   Free(a);
@@ -83,7 +100,7 @@ U0 SortTime()
   I64 *initial=MAlloc(16384*sizeof(I64)),*remaining=MAlloc(16384*sizeof(I64));
   for (i=0;i<8192;i++)
     a[i]=i*757%541;
-  for (mode=0;mode<4;mode++) {
+  for (mode=0;mode<6;mode++) {
     width=8;
     if (mode==2) width=4;
     if (mode==3) width=7;
@@ -104,20 +121,22 @@ U0 SortTime()
         case 1: QSort(b,8192,8,&SortTimeCompareWord); break;
         case 2: QSort(b,8192,4,&SortTimeCompareSmall); break;
         case 3: QSort(b,8192,7,&SortTimeCompareSmall); break;
+        case 4: QSortI64(b,8192,&SortTimeValue); break;
+        case 5: QSort(b,8192,8,&SortTimeWord); break;
       }
       t=GetTSC-t;
-      if (!SortTimeCheck(a,b,mode,width,keys,initial,remaining))
+      if (!SortTimeCheck(a,b,width,keys,initial,remaining))
         throw('Sort');
       if (!j) {
         // Duplicating the first higher key keeps order but changes the multiset.
         i=1;
-        while (i<8192 && !SortTimeCompare(b+(i-1)*width,b+i*width,mode))
+        while (i<8192 && !SortTimeCompare(b+(i-1)*width,b+i*width,width))
           i++;
         if (i==8192)
           throw('Sort');
         saved=SortTimeKey(b+(i-1)*width,width);
         MemCpy(b+(i-1)*width,b+i*width,width);
-        if (SortTimeCheck(a,b,mode,width,keys,initial,remaining))
+        if (SortTimeCheck(a,b,width,keys,initial,remaining))
           throw('Sort');
         MemCpy(b+(i-1)*width,&saved,width);
       }

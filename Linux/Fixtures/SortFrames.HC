@@ -223,10 +223,10 @@ I64 SortSetDir(U8 *a,U8 *b)
   return d;
 }
 
-I64 SortRecordDir()
+I64 SortRecordDir(Bool direct)
 {
   U0 (*records)(U8 *,I64,I64,I64,U8 *);
-  I64 width,flags,bits=0;
+  I64 width,flags,bits=0,expected;
   U8 a[51],tmp[34];
   records=&QSort2b;
   for (width=1;width<=17;width++) {
@@ -237,12 +237,18 @@ I64 SortRecordDir()
     PUSHFD
     CLI
     STD
-    (*records)(a,3,width,&SortSetDir,tmp);
+    if (direct)
+      (*records)(a,3,width,&SortSetDir,tmp);
+    else
+      QSort(a,3,width,&SortSetDir);
     flags=GetRFlags;
     CLD
     POPFD
-    // Only the pivot copy and the first swap call MemCpy.
-    if (sf_directions==5 && sf_count==4 && flags>>10&1 &&
+    // Only the pivot copy and the first swap call MemCpy. The public
+    // eight-byte path uses scalar operations throughout.
+    expected=5;
+    if (!direct && width==8) expected=15;
+    if (sf_directions==expected && sf_count==4 && flags>>10&1 &&
         a[0]==1 && a[width]==2 && a[width*2]==3)
       bits|=1<<(width-1);
   }
@@ -326,7 +332,7 @@ U0 SortFrames()
     if (SortTraceCase(i,0)) bits|=0x8000<<i;
     if (SortTraceCase(i,15)) bits|=0x40000<<i;
   }
-  "Sort frames %X %X %X DONE\n",bits,SortWordDir,SortRecordDir;
+  "Sort frames %X %X %X %X DONE\n",bits,SortWordDir,SortRecordDir(TRUE),SortRecordDir(FALSE);
 }
 
 SortFrames;
