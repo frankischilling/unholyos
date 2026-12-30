@@ -21,6 +21,7 @@ Free(vm_adam_line);
   start+=Source("SpawnLocalQueue.HC");
   start+="\nMapFileLoad(\"::/Kernel/Kernel\");\n"+Source("SpawnCallers.HC");
   start+="\n"+Source("TSSAlloc.HC");
+  start+="\n"+Source("FocusExit.HC");
   start+="\n"+Source("AdamOrder.HC");
   start+="\n"+Source("TaskTypes.HC");
   start+="\n"+Source("DocExecContext.HC");
@@ -428,7 +429,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   struct CResult { std::string_view prefix,expected; };
   const CResult results[]{
       {"Local spawn ","FF DONE"},{"Spawn callers ","7 1 DONE"},
-      {"TSS allocation ","F F FF 0 DONE"},{"Adam definitions ","FF DONE"},
+      {"TSS allocation ","F F FF 0 DONE"},{"Focus exit ","FF DONE"},
+      {"Adam definitions ","FF DONE"},
       {"Adam picker ","FF DONE"},
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
       {"Command frames ","1FFF DONE"},

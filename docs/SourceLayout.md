@@ -7536,9 +7536,9 @@ The HolyC name `throw` opens `ThrowCpp` because C++ reserves that name.
 that order. Ctrl-Alt-N and Ctrl-Alt-Tab validate the starting task before
 walking the queue. A direct HolyC call to `TaskFocusNext` starts at
 `sys_focus_task` or Adam if focus is clear. Both paths skip tasks marked
-for self-focus and call `EXT_WIN_TO_TOP` when installed. Ctrl-Alt-X selects the
-next task and passes the former focus task through the regular task-end
-path. The native kill helper guards the window manager and Seth task.
+for self-focus and call `EXT_WIN_TO_TOP` when installed. Ctrl-Alt-X saves
+the old focus across that call. [The scheduler](TaskCleanup.md#ctrl-alt-x)
+handles its exit before delivering a pending break to the new focus.
 
 `Kernel/KMain.UCPP` implements `Reboot` from `Kernel/KMain.HC`. It
 disables interrupts, clears the BIOS reset flag and the CMOS shutdown

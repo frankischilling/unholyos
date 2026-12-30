@@ -28,16 +28,6 @@ extern "C" void TaskFocusNextChecked()
   TaskFocusNext(TaskValidateCpp(start)?start:nullptr);
 }
 
-extern "C" CTask *EndFocusUser(CTask *next)
-{
-  auto *task = sys_focus_task;
-  TaskFocusNextChecked();
-  if (TaskValidateCpp(task) && !(task->win_inhibit & WIF_SELF_FOCUS) &&
-      KillTask(task, false))
-    return task;
-  return next;
-}
-
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred)
 {
   uint64_t rflags;

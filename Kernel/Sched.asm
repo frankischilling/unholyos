@@ -14,7 +14,7 @@ GLOBAL BREAK_FOCUS_USER:function (BREAK_FOCUS_USER.end-BREAK_FOCUS_USER)
 GLOBAL END_FOCUS_USER:function (END_FOCUS_USER.end-END_FOCUS_USER)
 GLOBAL RESTORE_FS_TASK:function (RESTORE_FS_TASK.end-RESTORE_FS_TASK)
 EXTERN sys_ctrl_alt_flags,sys_focus_task,RebootCpp,sys_winmgr_task
-EXTERN TaskFocusNextChecked,EndFocusUser,TaskValidateCpp,BreakHC,TaskRstAwaitingMsgHC
+EXTERN TaskFocusNextChecked,TaskValidateCpp,BreakHC,TaskRstAwaitingMsgHC
 
 SECTION .text
 BITS 64
@@ -291,14 +291,24 @@ BREAK_FOCUS_USER:
 .end:
 
 END_FOCUS_USER:
+	; Keep the former focus across the SysV window callback.
+	MOV	R12,[REL sys_focus_task]
 	MOV	RBX,RSP
 	AND	RSP,-16
 	CLD
-	MOV	RDI,RSI
-	CALL	EndFocusUser
+	CALL	TaskFocusNextChecked
+	MOV	RDI,R12
+	CALL	TaskValidateCpp
 	MOV	RSP,RBX
-	MOV	RSI,RAX
-	JMP	RESTORE_RSI_TASK
+	MOV	RSI,R12
+	TEST	RAX,RAX
+	JZ	RESTORE_SETH_TASK_IF_READY
+	MOV	RAX,RSI
+	CALL	SET_FS_BASE
+	BT	QWORD [RSI+CTask_WIN_INHIBIT],WIf_SELF_FOCUS
+	JC	RESTORE_RSI_TASK
+	LOCK BTS QWORD [RSI+CTask_FLAGS],TASKf_KILL_TASK
+	JMP	END_RSI_TASK
 .end:
 
 RESTORE_FS_TASK:
