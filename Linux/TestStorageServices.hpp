@@ -183,7 +183,7 @@ constexpr CTextProbe storage_services_probes[]{
     {"directory-cleanup", "/DirectoryCleanup.HC", "", "Directory cleanup ", "DONE",
      "Directory cleanup 7F 7F DONE\n", {}, true},
     {"path-frames", "/PathFrames.HC", "", "Path frames ", "DONE",
-     "Path frames 1FFF DONE\n", {}, true},
+     "Path frames 7FFFFF DONE\n", {}, true},
     {"path-lookup", "/PathLookup.HC", "", "Path lookup ", "DONE",
      "Path lookup 7FFF 7FFF 7FFF FFF FFF DONE\n", path_lookup_exceptions, true},
     {"iso-commands", "/ISOCommands.HC", "", "ISO commands ", "DONE",

@@ -1101,6 +1101,7 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
 }
 
 extern "C" void DrvHC(),DskChgHC();
+extern "C" void _FREE(),StrNewHC();
 
 static bool DrvRoot(CDrv &dv,const CDiagnosticCaller &caller)
 {
@@ -1220,7 +1221,15 @@ extern "C" uint64_t DrvGuestCpp(uint8_t drv_let,CExeFrame frame)
     if (bd->type==BDT_RAM || bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)
       frame.Invoke(bd,BlkDevInitHC);
   }
-  return DrvRoot(*dv,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  auto &task=*CurrentTask();
+  task.cur_dv=dv;
+  frame.Invoke(task.cur_dir,_FREE);
+  task.cur_dir=reinterpret_cast<char *>(frame.Invoke("/",StrNewHC,0));
+  if (ReadableFS(*dv))
+    return true;
+  CdError(CDiagnosticCaller::Adapter(__builtin_frame_address(0)),
+          "File System Not Supported\n",nullptr);
+  return false;
 }
 
 static char *DrvIDString(uint8_t drv_let,size_t word,size_t cnt,CExeFrame frame={})

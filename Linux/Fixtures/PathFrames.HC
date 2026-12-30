@@ -1,33 +1,35 @@
 CTask *pf_owner;
-I64 pf_n,pf_size[32],pf_pc[32][7];
-U8 *pf_p[32];
-Bool pf_add[32];
+I64 pf_n,pf_size[48],pf_pc[48][8];
+U8 *pf_p[48],*pf_prev;
+Bool pf_add[48],pf_ok;
 
 U0 PfAlloc(U8 *p)
 {
   I64 i,j;
-  if (Fs==pf_owner && pf_n<32) {
+  if (Fs==pf_owner && pf_n<48) {
     j=pf_n++;
     pf_p[j]=p;
     pf_add[j]=TRUE;
     pf_size[j]=MSize(p);
-    for (i=0;i<7;i++) pf_pc[j][i]=Caller(i);
+    for (i=0;i<8;i++) pf_pc[j][i]=Caller(i);
   }
 }
 
 U0 PfFree(U8 *p)
 {
   I64 i,j;
-  if (Fs==pf_owner && pf_n<32) {
+  if (Fs==pf_owner && pf_n<48) {
     j=pf_n++;
     pf_p[j]=p;
     pf_add[j]=FALSE;
-    for (i=0;i<7;i++) pf_pc[j][i]=Caller(i);
+    for (i=0;i<8;i++) pf_pc[j][i]=Caller(i);
   }
 }
 
 U8 *PathFrameResult(I64 i)
 {
+  CDirContext *dirc;
+  U8 *mask;
   switch (i) {
     case 0:return DirNameAbs(" X:/One/../A%%B ");
     case 1:return FileNameAbs(" X:/One/../A%%B/Leaf%%.HC ");
@@ -42,6 +44,22 @@ U8 *PathFrameResult(I64 i)
     case 10:return Tabs2Spaces("\t\t\t");
     case 11:return ScaleIndent("    test",2.0);
     case 12:return MStrPrint("Dir%d",19);
+    case 13:pf_ok=Cd("/");return NULL;
+    case 14:pf_ok=Cd("\t ./../.   ");return NULL;
+    case 15:pf_ok=Cd("~");return NULL;
+    case 16:dirc=DirContextNew("  a;*.HC;B:/Foo/*.DD  ");mask="a;*.HC;B:/Foo/*.DD";break;
+    case 17:dirc=DirContextNew("/a");mask="a";break;
+    case 18:pf_ok=IsDir("/");return NULL;
+    case 19:dirc=DirContextNew("",TRUE);mask="*";break;
+    case 20:pf_ok=Drv(Drv2Let);return NULL;
+    case 21:dirc=DirContextNew("././",FALSE,FALSE,TRUE);mask="";break;
+    case 22:dirc=DirContextNew("./.",TRUE);mask="*";break;
+    default:return NULL;
+  }
+  if (dirc) {
+    pf_ok=dirc->dv==Fs->cur_dv && dirc->old_dv==Fs->cur_dv &&
+          !StrCmp(dirc->old_dir,"/") && !StrCmp(dirc->mask,mask);
+    DirContextDel(dirc,i==17);
   }
   return NULL;
 }
@@ -54,12 +72,15 @@ Bool PfSite(I64 j,I64 i,U8 *name)
 }
 
 // A negative size names the earlier allocation being freed, counting from one.
-Bool PfEvent(I64 j,I64 size,U8 *name,U8 *caller=NULL,U8 *outer=NULL,U8 *top=NULL)
+// Zero denotes the current directory on entry.
+Bool PfEvent(I64 j,I64 size,U8 *name,U8 *caller=NULL,U8 *outer=NULL,U8 *top=NULL,
+             U8 *via=NULL)
 {
   I64 k=2;
   if (j>=pf_n) return FALSE;
-  if (size<0) {
-    if (pf_add[j] || -size>j || !pf_add[-size-1] || pf_p[j]!=pf_p[-size-1] ||
+  if (size<=0) {
+    if (pf_add[j] || (!size && pf_p[j]!=pf_prev) ||
+        (size<0 && (-size>j || !pf_add[-size-1] || pf_p[j]!=pf_p[-size-1])) ||
         !PfSite(j,0,"PfFree") || !PfSite(j,1,"Free")) return FALSE;
   } else if (!pf_add[j] || pf_size[j]!=size ||
              !PfSite(j,0,"PfAlloc") || !PfSite(j,1,"MAlloc")) return FALSE;
@@ -67,6 +88,7 @@ Bool PfEvent(I64 j,I64 size,U8 *name,U8 *caller=NULL,U8 *outer=NULL,U8 *top=NULL
   if (caller && !PfSite(j,k++,caller)) return FALSE;
   if (outer && !PfSite(j,k++,outer)) return FALSE;
   if (top && !PfSite(j,k++,top)) return FALSE;
+  if (via && !PfSite(j,k++,via)) return FALSE;
   return PfSite(j,k,"PathFrameResult");
 }
 
@@ -105,10 +127,85 @@ Bool PfPrint(U8 *p,U8 *caller=NULL)
          PfEvent(2,-1,"MStrPrint",caller);
 }
 
+Bool PfCd(I64 j,I64 prev,U8 *outer=NULL,U8 *via=NULL,I64 cap=8)
+{
+  U8 *c="Cd",*u="MStrUtil";
+  return PfEvent(j,cap,"StrNew",u,c,outer,via) &&
+         PfEvent(j+1,8,"StrNew",u,c,outer,via) && PfEvent(j+2,-j-1,u,c,outer,via) &&
+         PfEvent(j+3,cap,c,outer,via) && PfEvent(j+4,cap,c,outer,via) &&
+         PfEvent(j+5,prev,c,outer,via) && PfEvent(j+6,8,"StrNew",c,outer,via) &&
+         PfEvent(j+7,-j-5,c,outer,via) && PfEvent(j+8,-j-2,c,outer,via) &&
+         PfEvent(j+9,-j-4,c,outer,via);
+}
+
+Bool PfRoot(I64 j,I64 prev,U8 *outer=NULL,U8 *via=NULL)
+{
+  return PfEvent(j,prev,"Cd",outer,via) && PfEvent(j+1,8,"StrNew","Cd",outer,via) &&
+         PfCd(j+2,-j-2,outer,via);
+}
+
+Bool PfOpen(I64 j,I64 cap=8,U8 *via=NULL)
+{
+  U8 *n="DirContextNew";
+  return PfEvent(j,sizeof(CDirContext),"CAlloc",n,via) &&
+         PfEvent(j+1,8,"StrNew",n,via) &&
+         PfTrim(j+2,cap,cap,n,via) &&
+         PfEvent(j+5,cap,n,via) && PfEvent(j+6,cap,n,via);
+}
+
+Bool PfClose(I64 j,I64 base,I64 mask,U8 *via=NULL)
+{
+  U8 *d="DirContextDel";
+  return PfEvent(j,-base-2,d,via) && PfEvent(j+1,-mask-1,d,via) &&
+         PfEvent(j+2,-base-1,d,via);
+}
+
+Bool PfRestore(I64 j,U8 *via=NULL)
+{
+  U8 *n="DirContextNew",*d="DirContextDel";
+  return PfOpen(j,8,via) && PfRoot(j+7,0,n,via) &&
+         PfEvent(j+19,-j-6,n,via) && PfEvent(j+20,-j-4,n,via) &&
+         PfEvent(j+21,-j-16,"Drv",d,via) && PfEvent(j+22,8,"StrNew","Drv",d,via) &&
+         PfRoot(j+23,-j-23,d,via) && PfClose(j+35,j,j+6,via);
+}
+
+Bool PfContext(I64 i)
+{
+  U8 *n="DirContextNew",*c="Cd",*s="IsDir";
+  I64 len=StrLen(blkdev.home_dir+2);
+  if (!pf_ok || (i!=15 && StrCmp(Fs->cur_dir,"/"))) return FALSE;
+  switch (i) {
+    case 13:return pf_n==12 && PfRoot(0,0);
+    case 14:return pf_n==10 && PfCd(0,0,,,16);
+    case 15:return pf_n==12 && !StrCmp(Fs->cur_dir,blkdev.home_dir+2) &&
+                PfTrim(0,8,8,c) && PfEvent(3,8,c) && PfEvent(4,8,c) &&
+                PfEvent(5,-4,c) && PfEvent(6,(len+9)&-8,c) &&
+                PfEvent(7,0,c) && PfEvent(8,(len+8)&-8,"StrNew",c) &&
+                PfEvent(9,-5,c) && PfEvent(10,-2,c) && PfEvent(11,-7,c);
+    case 16:return pf_n==14 && PfOpen(0,24) && PfEvent(7,24,n) && PfEvent(8,-8,n) &&
+                PfEvent(9,-6,n) && PfEvent(10,-4,n) && PfClose(11,0,6);
+    case 17:return pf_n==38 && PfRestore(0);
+    case 18:return pf_n==42 && PfEvent(0,144,"StrPrintJoin","MStrPrint",s) &&
+                PfEvent(1,8,"StrNew","MStrPrint",s) && PfEvent(2,-1,"MStrPrint",s) &&
+                PfRestore(3,s) && PfEvent(41,-2,s);
+    case 19:return pf_n==14 && PfOpen(0) && PfEvent(7,-7,n) &&
+                PfEvent(8,8,"StrNew",n) && PfEvent(9,-6,n) &&
+                PfEvent(10,-4,n) && PfClose(11,0,8);
+    case 20:return pf_n==2 && PfEvent(0,0,"Drv") && PfEvent(1,8,"StrNew","Drv");
+    case 21:return pf_n==22 && PfOpen(0) && PfCd(7,0,n) &&
+                PfEvent(17,-6,n) && PfEvent(18,-4,n) && PfClose(19,0,6);
+    case 22:return pf_n==34 && PfOpen(0) && PfCd(7,0,n) && PfCd(17,-14,n) &&
+                PfEvent(27,-7,n) && PfEvent(28,8,"StrNew",n) && PfEvent(29,-6,n) &&
+                PfEvent(30,-4,n) && PfClose(31,0,28);
+  }
+  return FALSE;
+}
+
 Bool PfCheck(I64 i,U8 *p)
 {
   U8 *d="DirNameAbs",*f="FileNameAbs",*u="MStrUtil",*t="Tabs2Spaces";
   I64 n;
+  if (i>=13) return PfContext(i);
   if (!p) return FALSE;
   switch (i) {
     case 0:return !StrCmp(p,"X:/A%B") && pf_n==15 && pf_p[10]==p &&
@@ -147,7 +244,11 @@ U0 PathFrames()
 {
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*p,*sp=GetRSP;
   I64 i,bits=0;
-  for (i=0;i<13;i++) {
+  U8 *saved=DirCur;
+  for (i=0;i<23;i++) {
+    if (i>=13) Drv('~');
+    pf_prev=Fs->cur_dir;
+    pf_ok=FALSE;
     pf_n=0;
     pf_owner=Fs;
     p=NULL;
@@ -167,6 +268,8 @@ U0 PathFrames()
     if (sp==GetRSP && PfCheck(i,p)) bits|=1<<i;
     Free(p);
   }
+  Cd(saved);
+  Free(saved);
   "Path frames %X DONE\n",bits;
 }
 PathFrames;

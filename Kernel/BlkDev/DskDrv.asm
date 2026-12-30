@@ -146,7 +146,7 @@ HOLYC_CPP Let2BlkDevTypeHC,Let2BlkDevTypeCpp,1,0,DRV_CURRENT
 HOLYC_COMMAND DskCacheInvalidateHC,DskCacheInvalidateGuestCpp,1
 HOLYC_COMMAND DskChgHC,DskChgGuestCpp,1
 HOLYC_CPP DrvMapHC,DrvMapCpp,2,0,DRV_CURRENT
-HOLYC_COMMAND DrvHC,DrvGuestCpp,1
+HOLYC_COMMAND DrvHC,DrvGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DrvSerialNumHC,DrvSerialNumGuestCpp,1
 HOLYC_COMMAND DrvModelNumHC,DrvModelNumGuestCpp,1
 HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1,0,DRV_CURRENT

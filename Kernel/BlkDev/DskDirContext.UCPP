@@ -2,6 +2,8 @@
 
 extern "C" void CdHC(),DirContextDelHC(),DirContextNewHC(),Let2DrvHC();
 extern "C" void DrvHC(),Drv2LetHC(),DrvChkHC();
+extern "C" void _MALLOC(),_FREE(),CAllocHC(),StrNewHC(),MStrUtilHC(),CatPrintHC();
+extern "C" void StrFirstRemHC(),StrLastRemHC(),FileNameChkHC();
 
 static void DirContextRestore(CDrv *dv,const char *dir,const CDiagnosticCaller &context)
 {
@@ -62,54 +64,53 @@ extern "C" void DirContextDelCpp(CDirContext *dirc,uint8_t restore)
 extern "C" void DirContextDelGuestCpp(CDirContext *dirc,uint8_t restore,CExeFrame frame)
 {
   if (!dirc) return;
-  auto *dv=dirc->old_dv;
-  if (restore && dv && dv->bd && !(dv->bd->flags&BDF_INIT_IN_PROGRESS) && dirc->old_dir) {
-    // The caller still owns dirc if restoring the drive or path throws.
-    auto *letter=reinterpret_cast<void *>(frame.Invoke(dv,Drv2LetHC));
-    frame.Invoke(letter,DrvHC);
-    frame.Invoke(dirc->old_dir,CdHC,0);
-    restore=false;
+  if (restore) {
+    auto *dv=dirc->old_dv;
+    if (dv && dv->bd && (dv->bd->flags&BDF_INIT_IN_PROGRESS)) {
+      auto &task=*CurrentTask();
+      task.cur_dv=dv;
+      frame.Invoke(task.cur_dir,_FREE);
+      task.cur_dir=reinterpret_cast<char *>(frame.Invoke("/",StrNewHC,0));
+    } else if (dirc->old_dir) {
+      auto *letter=reinterpret_cast<void *>(frame.Invoke(dv,Drv2LetHC));
+      frame.Invoke(letter,DrvHC);
+      frame.Invoke(dirc->old_dir,CdHC,0);
+    }
   }
-  DirContextDelCpp(dirc,restore);
+  frame.Invoke(dirc->old_dir,_FREE);
+  frame.Invoke(dirc->mask,_FREE);
+  frame.Invoke(dirc,_FREE);
 }
 
-static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
+static CDirContext *DirContextOutMem(CDirContext *dirc,char *text)
 {
   DirContextDelChecked(dirc,text!=nullptr);
   Free(text);
-  if (guest)
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
   return nullptr;
 }
 
-static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
-                                  uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive,bool guest,uint64_t *error,
-                                  const CDiagnosticCaller &context,const CExeFrame *frame=nullptr)
+CDirContext *DirContextNewChecked(const char *name,uint8_t make_mask,uint8_t make_dirs,
+                                  uint8_t no_mask,bool *bad_drive,uint64_t *error,
+                                  const CDiagnosticCaller *caller)
 {
-  auto &task = *CurrentTask();
-  auto *heap = task.data_heap;
+  const CDiagnosticCaller context{DirContextNewHC,caller};
+  auto &task=*CurrentTask();
+  auto *heap=task.data_heap;
   const size_t mask_len=name?StrLen(name):0;
   auto *dirc =
       reinterpret_cast<CDirContext *>(CAlloc(sizeof(CDirContext), heap));
   if (!dirc)
-    return DirContextOutMem(nullptr,nullptr,guest);
+    return DirContextOutMem(nullptr,nullptr);
   dirc->old_dir=StrNew(task.cur_dir,heap);
   dirc->old_dv = task.cur_dv;
   auto *text=dirc->old_dir?PathTrim(name,heap):nullptr;
   if (!text)
-    return DirContextOutMem(dirc,nullptr,guest);
-  struct CDirPath
-  {
-    CDirContext *dirc;
-    char *text;
-  } path{dirc,text};
-  const auto change=[&]() -> uintptr_t {
+    return DirContextOutMem(dirc,nullptr);
+  auto change=[&]() -> uintptr_t {
     bool valid = true;
     auto *buf = text;
     auto select = [&](uint8_t letter) {
-      auto *drive=frame ? reinterpret_cast<CDrv *>(frame->Invoke(
-          reinterpret_cast<void *>(uintptr_t(letter)),Let2DrvHC,true)) : Let2DrvCpp(letter,false);
+      auto *drive=Let2DrvCpp(letter,false);
       if (!drive) {
         if (bad_drive)
           *bad_drive = true;
@@ -117,8 +118,6 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
       }
       if (drive == task.cur_dv)
         return true;
-      if (frame)
-        return bool(frame->Invoke(reinterpret_cast<void *>(uintptr_t(letter)),DrvHC));
       if (!BlkDevChkCpp(drive->bd,false)) {
         if (bad_drive)
           *bad_drive=true;
@@ -133,18 +132,15 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     if (valid && *buf == '~')
       valid = select('~');
     dirc->dv = task.cur_dv;
-    if (frame) frame->Invoke(dirc->dv,DrvChkHC,1);
-    else if (valid) {
+    if (valid) {
       auto *drive=DrvChkCpp(dirc->dv,false);
       if (!drive && bad_drive)
         *bad_drive=true;
       valid=drive!=nullptr;
     }
     auto cd=[&](const char *path) {
-      if (frame)
-        return frame->Invoke(path,CdHC,make_dirs);
-      const CDiagnosticCaller caller{CdHC,&context};
-      return CdChecked(path,make_dirs,bad_drive,error,&caller);
+      const CDiagnosticCaller cd_caller{CdHC,&context};
+      return CdChecked(path,make_dirs,bad_drive,error,&cd_caller);
     };
     if (valid) {
       // The caller owns a writable mask sized from the untrimmed input.
@@ -183,36 +179,19 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     }
     return valid;
   };
-  auto valid=frame ? FileGuardCall(&path,[](void *p) {
-    auto &path=*static_cast<CDirPath *>(p);
-    DirContextDelChecked(path.dirc,false);
-    Free(path.text);
-  },change) : change();
+  auto valid=change();
   if (valid==UINTPTR_MAX)
-    return DirContextOutMem(dirc,text,guest);
+    return DirContextOutMem(dirc,text);
   Free(text);
   if (error && *error) {
     DirContextDelChecked(dirc,false,&context);
     return nullptr;
   }
   if (!valid || (bad_drive && *bad_drive)) {
-    if (frame)
-      FileGuardCall(dirc,[](void *p) { DirContextDelChecked(static_cast<CDirContext *>(p),false); },
-                    [&]() { return frame->Invoke(dirc,DirContextDelHC,1); });
-    else
-      DirContextDelChecked(dirc,true,&context);
+    DirContextDelChecked(dirc,true,&context);
     return nullptr;
   }
   return dirc;
-}
-
-CDirContext *DirContextNewChecked(const char *name,uint8_t make_mask,
-                                  uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive,uint64_t *error,
-                                  const CDiagnosticCaller *caller)
-{
-  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false,error,
-                       {DirContextNewHC,caller});
 }
 
 extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
@@ -221,23 +200,75 @@ extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
   return DirContextNewChecked(name,make_mask,make_dirs,no_mask,nullptr);
 }
 
-CDirContext *DirContextNewOrThrow(const char *name,uint8_t make_mask,uint8_t make_dirs,
-                                   uint8_t no_mask,const CDiagnosticCaller &context,
-                                   const CExeFrame *frame)
-{
-  bool bad_drive=false;
-  uint64_t error=0;
-  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error,context,frame);
-  if (error)
-    RaiseHolyC(error);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
-  return dirc;
-}
-
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
                                               uint8_t make_dirs,uint8_t no_mask,CExeFrame frame)
 {
-  return DirContextNewOrThrow(name,make_mask,make_dirs,no_mask,
-                              CDiagnosticCaller::Adapter(__builtin_frame_address(0)),&frame);
+  auto &task=*CurrentTask();
+  bool valid=true;
+  const auto size=(name?StrLen(name):0)+2;
+  auto *dirc=reinterpret_cast<CDirContext *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CDirContext)),CAllocHC,0));
+  dirc->old_dir=reinterpret_cast<char *>(frame.Invoke(task.cur_dir,StrNewHC,0));
+  dirc->old_dv=task.cur_dv;
+  constexpr auto trim=SUF_REM_LEADING|SUF_REM_TRAILING|SUF_REM_CTRL_CHARS;
+  auto *tmp_mask=reinterpret_cast<char *>(frame.Invoke(name,MStrUtilHC,trim,0));
+  auto *mask=tmp_mask;
+  auto drive=[&](uint8_t ch) {
+    auto *letter=reinterpret_cast<void *>(uintptr_t(ch));
+    if (task.cur_dv!=reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,true)) &&
+        !frame.Invoke(letter,DrvHC))
+      valid=false;
+  };
+  if (*mask && mask[1]==':') {
+    drive(*mask);
+    mask+=2;
+  }
+  if (*mask=='~')
+    drive('~');
+  dirc->dv=task.cur_dv;
+  frame.Invoke(dirc->dv,DrvChkHC,true);
+
+  // Size all three buffers from the original mask, before trimming.
+  auto allocate=[&]() {
+    return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+  };
+  auto *buf=allocate();
+  StrCpyCpp(buf,mask);
+  dirc->mask=allocate();
+  if (no_mask)
+    *dirc->mask=0;
+  else if (StrOccCpp(reinterpret_cast<uint8_t *>(buf),';')) {
+    auto *rest=allocate();
+    StrCpyCpp(rest,mask);
+    frame.Invoke(rest,StrFirstRemHC,";",buf);
+    frame.Invoke(buf,StrLastRemHC,"/",dirc->mask);
+    frame.Invoke(dirc->mask,CatPrintHC,";%s",1,rest);
+    frame.Invoke(rest,_FREE);
+  } else
+    frame.Invoke(buf,StrLastRemHC,"/",dirc->mask);
+  if (*mask=='/' && !*buf)
+    StrCpyCpp(buf,"/");
+  if (*buf && !frame.Invoke(buf,CdHC,make_dirs))
+    valid=false;
+  if (valid && make_mask) {
+    auto wildcard=[&]() {
+      frame.Invoke(dirc->mask,_FREE);
+      dirc->mask=reinterpret_cast<char *>(frame.Invoke("*",StrNewHC,0));
+    };
+    if (!*dirc->mask)
+      wildcard();
+    else if (!make_dirs || frame.Invoke(dirc->mask,FileNameChkHC)) {
+      const auto old_silent=SilentCpp(true);
+      if (frame.Invoke(dirc->mask,CdHC,make_dirs))
+        wildcard();
+      SilentCpp(old_silent);
+    }
+  }
+  frame.Invoke(buf,_FREE);
+  frame.Invoke(tmp_mask,_FREE);
+  if (!valid) {
+    frame.Invoke(dirc,DirContextDelHC,true);
+    return nullptr;
+  }
+  return dirc;
 }
