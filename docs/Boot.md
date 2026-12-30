@@ -241,13 +241,14 @@ The original Bling program discards a frame if its first 20 rows take
 more than 100 ms. The profiler checks for an idle interrupt during a
 60 ms sleep.
 
-For UnholyOS terminal commands, `cmd` and `enter_setup` hold each
-key for 2 ms and wait 7 ms between characters. Both use QEMU's
-`sendkey` queue so one command cannot overtake another when the guest
-is busy. `enter_setup` checks the full line before pressing Enter.
-Both keep the 35 ms Enter hold and 65 ms pause after submitting a line.
-The stock DVD, slow input modes and desktop tests keep their previous
-keyboard timing. Desktop tests can mix commands with held keys and shortcuts.
+For terminal input, `TypeTerminalCommand` checks the keyboard FIFO after
+each group of scan codes. The editor, sprite code, file manager,
+terminal file menu, document graphics, clipboard, search and widget
+tests send up to eight scan codes per QMP request, including Shift.
+The driver waits for the guest to release Ctrl, Alt and Shift first.
+This keeps Ctrl+Alt+Shift+Z from turning the next command into a break
+in the clipboard test. The stock DVD keeps its original input timing.
+`enter_setup` checks the full line before pressing Enter.
 For RAM disk setup, the command echo only confirms that the line arrived.
 The driver also waits for `BlkDevAdd` to return one mounted drive before
 typing the next line. In Clang run 49520104708 the mount took 90 ms and
@@ -271,14 +272,14 @@ make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products 
   test-aot-typed-asm-import test-aot-module-order
 ```
 
-The sprite editor, sprite resource, DolDoc graphics, file manager and
-terminal file menu tests on UnholyOS check `ms.pos` every 15 ms
-for up to 75 ms per packet. The driver checks the final position twice,
-100 ms apart. On release it waits for the window manager to clear
-`ms.left_dbl_time` or `ms.right_dbl_time` and gives the receiving task
-time to handle the message. The release wait ranges from 200 to 400 ms.
-The stock DVD and other tests keep the original mouse timing. In the
-Code Tools test, the driver checks that the compile error popup owns
+The sprite, spline, DolDoc graphics, file manager and terminal file
+menu tests read the mouse packet timestamp every 15 ms while moving.
+They check the final position twice. Two changes to `winmgr.updates`
+allow the driver to continue after a full refresh. If a drag or menu
+stops the counter, the pause ends at the old time limit. The release
+check also follows `ms.left_dbl_time` or `ms.right_dbl_time` through
+the double-click interval. The stock DVD keeps its original timing.
+In the Code Tools test, the driver checks that the error popup owns
 focus and is waiting for input before clicking OKAY. It also checks
 that the editor regains focus at the error line.
 
@@ -311,16 +312,14 @@ In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
 but missed the 30-second kernel deadline. With the same 500 targets,
 the planner puts the 15 four-CPU tests on separate runners. Estimated
-work totals 510 to 515 seconds per shard across the four Make slots.
+work totals 480 to 485 seconds per shard across the four Make slots.
 
 The first December 30 estimates came from 14 GCC and Clang runs.
 They covered the PRs for #1568 through #1572 and the main builds of #1569
 and #1570. Each run had 500 targets and 565 TestBoot commands. We
 rounded the median for each test to five seconds and changed estimates
 that moved by at least 20 seconds. The installer and the packed kernel
-each keep 190 seconds because their child boots overlap. The planner
-budgets 150 seconds for the fixed-point lecture so a runner using
-software emulation starts it early.
+each keep 190 seconds because their child boots overlap.
 
 After the editor input changes in #1580, six runs of #1580 and #1582
 showed a drop of at least 20 seconds in seven DolDoc medians. The planner
@@ -328,16 +327,40 @@ uses the new times for both editors, both file and manual groups and the
 hard-drive source check. In each run, two or three tests fell back to
 software emulation. Each shared a runner with another KVM test.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists the 18 targets that
-try KVM on CI shards. `TestPlan` reads this list from Make to put each
-on a separate runner. Its `--kvm` option tells the workflow which shards
-need access to `/dev/kvm`. The list covers the DolDoc link checks, the
-fixed-point lecture, three startup memory sizes, the tour macros and
-the five-application suite. Each boot reports the accelerator QEMU used.
-The 512 MiB startup test checks it again when booting the rebuilt DVD.
-In runs 52802033207 and 52802033283 the second VM used TCG while the
-first VM was paused. The driver now checks the screen and both guest
-images, then waits for QEMU to exit before starting the second VM.
+Twelve runs of #1583 through #1585 supplied the next estimates. The
+planner uses the new medians for changes of at least 15 seconds. It
+keeps the extra allowance for the 512 MiB startup test. The fixed-point
+lecture starts early in case the runner needs software emulation. Its
+share of the total is now the measured 20 seconds.
+
+The next table compares the test drivers using the same GCC images
+on one host, four guests at a time. The estimates for the two new KVM
+tests and five desktop tests include these measurements.
+
+| Test | Previous driver (s) | Updated driver (s) |
+| --- | ---: | ---: |
+| Source maps | 75.88 | 34.93 |
+| OS suite to Titanium entry | 84.03 | 43.89 |
+| Sprite code | 104.01 | 79.90 |
+| Sprite drawing | 69.28 | 53.95 |
+| File manager | 91.20 | 72.25 |
+| DolDoc graphics | 79.93 | 56.42 |
+| Terminal file menu | 72.01 | 46.80 |
+| Clipboard | 88.48 | 83.38 |
+
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists the 20 targets that
+try KVM on CI shards. `TestPlan` assigns one to each runner. Its
+`--kvm` option tells the workflow when to allow access to `/dev/kvm`.
+The list covers the DolDoc link checks, fixed-point lecture, three
+startup memory sizes, tour macros, source maps and two OS suite tests.
+The processor test uses software emulation for QEMU's CPU vendor ID.
+
+Each boot that requests an accelerator reports the result of
+`query-kvm`. The 512 MiB startup test checks it again when booting
+the rebuilt DVD. The second VM still used TCG in runs 52806543285
+and 52806543290 after QEMU exited from the first boot. On fallback
+the driver reports read and write access to `/dev/kvm` and prints
+the start of QEMU's diagnostic log.
 
 Both KVM and TCG run the lecture's original billion-iteration integer
 and floating-point loops, check both sums and inspect the subinteger

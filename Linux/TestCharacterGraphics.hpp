@@ -571,9 +571,19 @@ static void AppendTerminalKey(std::string &events,std::string_view key)
 
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
 {
-  // IRQKbd puts every make and break code in fifo2. Keep each editor
-  // request at eight scan codes or less, including the Shift events.
+  // IRQKbd puts every make and break code in fifo2. Each QMP request
+  // carries at most eight scan codes including the Shift events.
   const auto kbd=ReadBootExport(vm,"kbd");
+  if (batch) {
+    // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
+    // Wait for KbdBuildSC to process the break code before sending text.
+    constexpr uint64_t modifiers=(1U<<9)|(1U<<10)|(1U<<11);
+    const auto until=Clock::now()+1600ms;
+    while (ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&modifiers) {
+      Check(Clock::now()<until,"Keyboard modifier stayed down before command");
+      std::this_thread::sleep_for(5ms);
+    }
+  }
   const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
   Check(fifo,"Missing keyboard FIFO");
   const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
@@ -704,6 +714,7 @@ struct CCharacterGraphicsTest
                              desktop == CDesktopTest::ExternImportOptionJIT;
   bool quick_commands = true;
   unsigned disc_changes=0;
+  uint64_t pointer_updates=0;
 
   bool in_memory(uint64_t addr, uint64_t size) {
     return addr && size <= memory_limit && addr <= memory_limit - size;
@@ -729,9 +740,14 @@ struct CCharacterGraphicsTest
 
   void type_command(std::string_view text)
   {
-    // Desktop tests mix commands with held keys and shortcuts on the sendkey queue.
-    if (!reference && quick_commands && desktop == CDesktopTest::None)
-      TypeTerminalCommand(vm,text,verify_editor_input);
+    // Send shortcuts and held keys through the editor's usual input path.
+    const bool batch=verify_editor_input || desktop==CDesktopTest::SpriteCode ||
+        desktop==CDesktopTest::DocGraphics || desktop==CDesktopTest::DocClipboard ||
+        desktop==CDesktopTest::DocFind || desktop==CDesktopTest::FileManager ||
+        desktop==CDesktopTest::DocWidgetContent || desktop==CDesktopTest::DocWidgetControls ||
+        desktop==CDesktopTest::SpriteResourceActions || desktop==CDesktopTest::TerminalFileMenu;
+    if (!reference && quick_commands && (desktop==CDesktopTest::None || batch))
+      TypeTerminalCommand(vm,text,batch);
     else
       type(text, true);
   }
@@ -1046,6 +1062,25 @@ struct CCharacterGraphicsTest
                           desktop == CDesktopTest::TerminalFileMenu);
   }
 
+  void settle_pointer(std::chrono::milliseconds limit)
+  {
+    if (!quick_pointer()) {
+      std::this_thread::sleep_for(limit);
+      return;
+    }
+    // WinMgrSleep pumps messages before WinMsUpdate. Wait for the next
+    // complete refresh, with the original pause as a bound during drags.
+    if (!pointer_updates)
+      pointer_updates=ReadBootExport(vm,"winmgr")+offsetof(CWinMgrGlbls,updates);
+    const auto first=ReadPhysical<1>(vm,pointer_updates)[0];
+    const auto until=Clock::now()+limit;
+    do {
+      std::this_thread::sleep_for(8ms);
+      if (ReadPhysical<1>(vm,pointer_updates)[0]-first>=2)
+        return;
+    } while (Clock::now()<until);
+  }
+
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
     static_assert(offsetof(CMsStateGlbls,pos)==0 && offsetof(CMsStateGlbls,timestamp)==128);
@@ -1055,7 +1090,7 @@ struct CCharacterGraphicsTest
     for (unsigned i=0;i<90 && Clock::now()<deadline;i++) {
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
-        std::this_thread::sleep_for(100ms);
+        settle_pointer(100ms);
         coords=ReadPhysical<stamp+1>(vm,mouse[0]);
         if (std::abs(x - int64_t(coords[0])) <= tolerance &&
             std::abs(y - int64_t(coords[1])) <= tolerance)
@@ -1112,7 +1147,7 @@ struct CCharacterGraphicsTest
       throw std::runtime_error(error.str());
     }
     if (down || !quick_pointer()) {
-      std::this_thread::sleep_for(down ? 180ms : 400ms);
+      settle_pointer(down ? 180ms : 400ms);
       return;
     }
     // WinQueButton can defer the release until the double-click window
@@ -1122,10 +1157,11 @@ struct CCharacterGraphicsTest
     const auto state = mouse[0] - offsetof(CMsStateGlbls, pos);
     const auto deadline = state + (right ? offsetof(CMsStateGlbls, right_dbl_time)
                                         : offsetof(CMsStateGlbls, left_dbl_time));
-    std::this_thread::sleep_for(100ms);
-    for (unsigned j = 0; j < 8 && ReadPhysical<1>(vm, deadline)[0]; j++)
-      std::this_thread::sleep_for(25ms);
-    std::this_thread::sleep_for(100ms);
+    settle_pointer(100ms);
+    const auto until=Clock::now()+400ms;
+    while (ReadPhysical<1>(vm,deadline)[0] && Clock::now()<until)
+      std::this_thread::sleep_for(12ms);
+    settle_pointer(100ms);
   }
 
   void click_pixel(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,

@@ -80,7 +80,7 @@ public:
            bool serial_socket=false, bool paste_socket=false,bool empty_primary=false,
            const fs::path &floppy={})
       : optical_errors(!optical_fault.empty()),sockets(debugcon || serial_socket || paste_socket),
-        deadline(Clock::now()+30s)
+        log(dir/"qemu.log"),deadline(Clock::now()+30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string optical = optical_fault.empty()
@@ -135,7 +135,6 @@ public:
           serial += ch;
       }
     }
-    std::string log = (dir / "qemu.log").string();
     std::string debug = "file:" + (dir / "debugcon.bin").string();
     std::string gdb_server = "unix:" + sockets.gdb + ",server=on,wait=off";
     std::string paste_server = "unix:" + sockets.paste + ",server=on,wait=off";
@@ -242,11 +241,25 @@ public:
     }
   }
 
-  void Connect()
+  void Connect(const char *accel=nullptr)
   {
     Check(Receive().find("\"QMP\"") != std::string::npos,
           "Missing QEMU monitor greeting");
     Command(R"({"execute":"qmp_capabilities"})");
+    if (!accel) return;
+    const auto reply=Command(R"({"execute":"query-kvm"})");
+    const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
+    const auto *active=kvm?"kvm":"tcg";
+    const std::string_view choice=accel;
+    Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
+          (choice=="kvm:tcg" || choice==active),
+          "QEMU did not confirm the requested frame accelerator");
+    std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
+    if (!kvm && choice=="kvm:tcg") {
+      const bool available=access("/dev/kvm",R_OK|W_OK)==0;
+      std::cout<<"KVM fallback, /dev/kvm accessible="<<available<<"\n"
+               <<ReadText(log).substr(0,384)<<'\n';
+    }
   }
 
   std::string WaitSerial(const fs::path &serial, std::string_view marker,
@@ -445,6 +458,7 @@ private:
   fs::path dump;
   std::vector<std::pair<uint64_t,uint64_t>> ram;
   std::map<uint64_t,Bytes> blocks;
+  const fs::path log;
   Clock::time_point deadline;
   std::string buffer, guest_reset;
   pid_t pid;
@@ -460,19 +474,6 @@ static const char *FrameMachine(const char *accel)
   if (choice=="kvm:tcg") return "pc,accel=kvm:tcg";
   Check(choice=="tcg" || choice=="kvm","FRAME_ACCEL must be tcg, kvm or kvm:tcg");
   return choice=="kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
-}
-
-static void VerifyFrameAccelerator(CMonitor &vm,const char *accel)
-{
-  if (!accel) return;
-  const auto reply=vm.Command(R"({"execute":"query-kvm"})");
-  const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
-  const auto *active=kvm?"kvm":"tcg";
-  const std::string_view choice=accel;
-  Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
-        (choice=="kvm:tcg" || choice==active),
-        "QEMU did not confirm the requested frame accelerator");
-  std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
 }
 
 template <size_t Count>

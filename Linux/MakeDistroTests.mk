@@ -494,7 +494,8 @@ test: $(PREDATOR_PREY_TESTS)
 DOLDOC_HD_TESTS := test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
-                test-fixed-point-lecture test-ostest-apps test-tour-macros
+                test-fixed-point-lecture test-ostest-apps test-tour-macros \
+                test-ostest-prefix-titanium test-source-map
 ifeq ($(CI_SHARD),1)
 $(CI_KVM_TESTS): private export FRAME_ACCEL ?= kvm:tcg
 endif

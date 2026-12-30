@@ -527,14 +527,18 @@ inline void CCharacterGraphicsTest::RunTourSource()
   wait_text("dictionary definitions.",2500);
   okay();
   wait_text("CTRL-SHIFT-F1");
-  const auto choices=wait_text("F01 BootHDIns",2200);
-  auto first=visible(choices).find("F01 BootHDIns")+4;
-  for (char ch : std::string_view("BootHDIns")) {
-    auto cell=choices[first/81*80+first%81];
-    Check((cell&0x80000FFF)==(0x80000400U|uint8_t(ch)),
-          "The public BootHDIns suggestion lacks its red source link");
-    first++;
-  }
+  // ACTask can repaint the suggestion while the label is already visible.
+  wait([&](const Cells &cells) {
+    auto first=visible(cells).find("F01 BootHDIns");
+    if (first==std::string::npos) return false;
+    first+=4;
+    for (char ch:std::string_view("BootHDIns")) {
+      const auto cell=cells[first/81*80+first%81];
+      if ((cell&0x80000FFF)!=(0x80000400U|uint8_t(ch))) return false;
+      first++;
+    }
+    return true;
+  },"The public BootHDIns suggestion lacks its red source link",2200);
   snapshot("tour-source-choices");
   key("ctrl-shift-f1");
   wait_text("to abort the source");
