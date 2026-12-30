@@ -21,9 +21,8 @@ static bool FourCPUs(std::string_view target)
 
 static unsigned Weight(std::string_view target)
 {
-  // Use the median of 14 runs, rounded to five seconds. Keep the estimates
-  // for the two parallel boot groups and budget for TCG on every runner.
-  // See docs/Boot.md for the measurements and 20-second threshold.
+  // Round hosted medians to five seconds. Boot.md records the runs and
+  // explains the extra time allowed for software emulation.
   // Count every boot in the recipe and estimate host-only work locally.
   // Bling and CPURep run alone, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
@@ -178,18 +177,18 @@ static unsigned Weight(std::string_view target)
       {"test-doc-widget-controls", 55},
       {"test-doldoc-conversion", 15},
       {"test-doldoc-demos", 15},
-      {"test-doldoc-editor", 70},
-      {"test-doldoc-editor-hd", 75},
-      {"test-doldoc-files-1", 55},
-      {"test-doldoc-files-2", 40},
+      {"test-doldoc-editor", 45},
+      {"test-doldoc-editor-hd", 40},
+      {"test-doldoc-files-1", 25},
+      {"test-doldoc-files-2", 10},
       {"test-doldoc-guides", 30},
       {"test-doldoc-guides-hd", 30},
       {"test-doldoc-index", 45},
-      {"test-doldoc-manuals-1", 50},
-      {"test-doldoc-manuals-2", 35},
+      {"test-doldoc-manuals-1", 15},
+      {"test-doldoc-manuals-2", 15},
       {"test-doldoc-search", 35},
       {"test-doldoc-sources", 75},
-      {"test-doldoc-sources-hd", 100},
+      {"test-doldoc-sources-hd", 50},
       {"test-doldoc-sprite-menu", 25},
       {"test-dont-probe", 5},
       {"test-drive-reports", 25},
@@ -577,16 +576,20 @@ int main(int argc,char **argv) try
     PrintInputs({argv+2,argv+argc});
     return 0;
   }
-  if (argc!=3)
-    throw std::runtime_error("Usage: TestPlan <shard number> <shard count> or TestPlan --inputs <targets...>");
-  const unsigned shard_number=PositiveNumber(argv[1]);
-  const unsigned shard_count=PositiveNumber(argv[2]);
-  if (shard_number>shard_count)
-    throw std::runtime_error("Shard number exceeds shard count");
+  const bool list_kvm=argc>=3 && std::string_view(argv[1])=="--kvm";
+  if (argc!=3 && !list_kvm)
+    throw std::runtime_error("Usage: TestPlan <shard number> <shard count> or TestPlan --inputs|--kvm <targets...>");
 
   std::vector<std::string> tests;
-  std::set<std::string> seen;
+  std::set<std::string> seen,kvm;
   for (std::string line;std::getline(std::cin,line);) {
+    constexpr std::string_view key="CI_KVM_TESTS :=";
+    if (line.starts_with(key)) {
+      std::istringstream names(line.substr(key.size()));
+      for (std::string name;names>>name;)
+        kvm.insert(name);
+      continue;
+    }
     if (!line.starts_with("test:"))
       continue;
     std::istringstream dependencies(line.substr(5));
@@ -602,6 +605,22 @@ int main(int argc,char **argv) try
   if (tests.empty())
     throw std::runtime_error("GNU Make database did not list any tests");
 
+  for (const auto &name:kvm)
+    if (!seen.contains(name))
+      throw std::runtime_error("Unknown CI_KVM_TESTS target: "+name);
+  if (list_kvm) {
+    if (kvm.empty())
+      throw std::runtime_error("Missing CI_KVM_TESTS in the Make database");
+    for (int i=2;i<argc;i++)
+      if (kvm.contains(argv[i]))
+        std::cout<<argv[i]<<'\n';
+    return 0;
+  }
+
+  const unsigned shard_number=PositiveNumber(argv[1]);
+  const unsigned shard_count=PositiveNumber(argv[2]);
+  if (shard_number>shard_count)
+    throw std::runtime_error("Shard number exceeds shard count");
   if (shard_count>tests.size())
     throw std::runtime_error("Shard count exceeds the number of tests");
 
@@ -611,7 +630,7 @@ int main(int argc,char **argv) try
   struct Shard
   {
     unsigned seconds=0;
-    unsigned multicore=0;
+    unsigned multicore=0,accelerated=0;
     std::string targets;
   };
   std::vector<Shard> shards(shard_count);
@@ -619,9 +638,13 @@ int main(int argc,char **argv) try
     // Two four-CPU guests can delay a third guest past its boot deadline.
     // Prefer splitting them when the load differs by less than one ordinary test.
     const bool multicore=FourCPUs(target);
-    auto &shard=*std::ranges::min_element(shards,{},[multicore](const Shard &s) {
-      return s.seconds+(multicore ? s.multicore*default_seconds : 0);
+    // Concurrent KVM guests on a hosted runner can leave one using TCG.
+    const bool accelerated=kvm.contains(target);
+    auto &shard=*std::ranges::min_element(shards,{},[=](const Shard &s) {
+      return std::pair{accelerated?s.accelerated:0U,
+                       s.seconds+(multicore?s.multicore*default_seconds:0U)};
     });
+    shard.accelerated+=accelerated;
     shard.multicore+=multicore;
     if (!shard.targets.empty())
       shard.targets+=' ';
