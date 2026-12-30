@@ -42,7 +42,7 @@ static unsigned Weight(std::string_view target)
       {"test-aot-data-heap", 30},
       {"test-aot-import-calls", 25},
       {"test-aot-import-data", 20},
-      {"test-aot-import-power", 35},
+      {"test-aot-import-power", 20},
       {"test-aot-module-order", 25},
       {"test-aot-typed-asm-import", 40},
       {"test-array-cast", 15},
@@ -53,7 +53,7 @@ static unsigned Weight(std::string_view target)
       {"test-asm-grammar", 5},
       {"test-asm-label-chains", 50},
       {"test-asm-label-layout", 25},
-      {"test-asm-label-products", 50},
+      {"test-asm-label-products", 35},
       {"test-asm-label-sums", 35},
       {"test-assembler-demos", 20},
       {"test-assignment-address", 20},
@@ -92,7 +92,7 @@ static unsigned Weight(std::string_view target)
       {"test-boot-sources-rom-yes", 25},
       {"test-boot-startup-3072", 30},
       {"test-boot-startup-4608", 30},
-      {"test-boot-startup-512", 135},
+      {"test-boot-startup-512", 85},
       {"test-boot-storage", 55},
       {"test-boot-tools", 15},
       {"test-bounce", 15},
@@ -173,8 +173,8 @@ static unsigned Weight(std::string_view target)
       {"test-doc-to-txt", 5},
       {"test-doc-tree", 15},
       {"test-doc-undo", 5},
-      {"test-doc-widget-content", 70},
-      {"test-doc-widget-controls", 55},
+      {"test-doc-widget-content", 45},
+      {"test-doc-widget-controls", 40},
       {"test-doldoc-conversion", 15},
       {"test-doldoc-demos", 15},
       {"test-doldoc-editor", 45},
@@ -213,7 +213,7 @@ static unsigned Weight(std::string_view target)
       {"test-file-backed-redsea", 5},
       {"test-file-bmp", 5},
       {"test-file-diff", 15},
-      {"test-file-manager", 75},
+      {"test-file-manager", 60},
       {"test-file-templates", 15},
       {"test-fill-tri", 15},
       {"test-fixed-array-init", 10},
@@ -221,13 +221,13 @@ static unsigned Weight(std::string_view target)
       {"test-flap-bat", 20},
       {"test-float-branches", 20},
       {"test-float-equality", 15},
-      {"test-flood-spans", 25},
+      {"test-flood-spans", 10},
       {"test-flood-spans-4", 25},
       {"test-font-editor", 20},
       {"test-format-missing-args", 5},
       {"test-frame-ptr", 5},
       {"test-function-records-layout", 5},
-      {"test-function-records-source", 30},
+      {"test-function-records-source", 5},
       {"test-game-collision", 15},
       {"test-game-template", 10},
       {"test-global-initializers", 35},
@@ -338,16 +338,16 @@ static unsigned Weight(std::string_view target)
       {"test-pick-3d", 10},
       {"test-pick-demo", 15},
       {"test-pointer-right", 20},
-      {"test-pole-zeros-1", 40},
-      {"test-pole-zeros-4", 25},
+      {"test-pole-zeros-1", 15},
+      {"test-pole-zeros-4", 15},
       {"test-popup-menus", 15},
       {"test-post-install", 15},
-      {"test-predator-prey-1", 45},
-      {"test-predator-prey-4", 55},
+      {"test-predator-prey-1", 15},
+      {"test-predator-prey-4", 15},
       {"test-primes-1", 15},
       {"test-primes-4", 10},
-      {"test-processor-services", 90},
-      {"test-progress", 40},
+      {"test-processor-services", 10},
+      {"test-progress", 35},
       {"test-prompt-path", 5},
       {"test-psalmody", 20},
       {"test-raindrops", 15},
@@ -363,7 +363,7 @@ static unsigned Weight(std::string_view target)
       {"test-registry", 5},
       {"test-ring3-demo", 15},
       {"test-rip-address", 5},
-      {"test-rotate-tank", 30},
+      {"test-rotate-tank", 45},
       {"test-screen-compose", 10},
       {"test-screen-overlay", 20},
       {"test-screencast-video", 20},
@@ -379,7 +379,7 @@ static unsigned Weight(std::string_view target)
       {"test-source-map", 45},
       {"test-span", 15},
       {"test-speedline-demo", 15},
-      {"test-sprite-bitmap", 45},
+      {"test-sprite-bitmap", 30},
       {"test-sprite-code", 80},
       {"test-sprite-codec", 15},
       {"test-sprite-collision", 20},
@@ -392,11 +392,11 @@ static unsigned Weight(std::string_view target)
       {"test-sprite-mesh", 5},
       {"test-sprite-mesh-editor", 30},
       {"test-sprite-native", 15},
-      {"test-sprite-outline", 30},
+      {"test-sprite-outline", 15},
       {"test-sprite-plot-3d", 15},
       {"test-sprite-raw", 10},
       {"test-sprite-records", 10},
-      {"test-sprite-resource-actions", 60},
+      {"test-sprite-resource-actions", 45},
       {"test-sprite-sidebar", 20},
       {"test-sprite-text", 5},
       {"test-sprite-transform", 10},
@@ -449,7 +449,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-processor-defines", 10},
       {"test-supplemental-raw", 30},
       {"test-supplemental-reindent", 15},
-      {"test-supplemental-runtime", 35},
+      {"test-supplemental-runtime", 20},
       {"test-supplemental-sprite-conversion", 15},
       {"test-supplemental-synth", 15},
       {"test-supplemental-theme", 35},
@@ -624,10 +624,13 @@ int main(int argc,char **argv) try
   if (shard_count>tests.size())
     throw std::runtime_error("Shard count exceeds the number of tests");
 
-  // Start the lecture early in case KVM is unavailable. Charge the shard
-  // for its measured runtime so other runners can share the remaining work.
+  // Start the longest software fallbacks early. Use measured times
+  // when assigning the rest of each runner's work.
   const auto priority=[](const std::string &target) {
-    return target=="test-fixed-point-lecture"?150U:Weight(target);
+    if (target=="test-fixed-point-lecture") return 150U;
+    if (target=="test-processor-services" || target=="test-predator-prey-4")
+      return 90U;
+    return Weight(target);
   };
   std::stable_sort(tests.begin(),tests.end(),[&](const auto &a,const auto &b) {
     return priority(a)>priority(b);
@@ -643,7 +646,7 @@ int main(int argc,char **argv) try
     // Two four-CPU guests can delay a third guest past its boot deadline.
     // Prefer splitting them when the load differs by less than one ordinary test.
     const bool multicore=FourCPUs(target);
-    // Concurrent KVM guests on a hosted runner can leave one using TCG.
+    // Spread accelerated boots across runners before pairing them.
     const bool accelerated=kvm.contains(target);
     auto &shard=*std::ranges::min_element(shards,{},[=](const Shard &s) {
       return std::pair{accelerated?s.accelerated:0U,

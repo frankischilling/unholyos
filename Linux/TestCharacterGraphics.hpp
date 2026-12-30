@@ -879,13 +879,22 @@ struct CCharacterGraphicsTest
     type_command(line);
     for (unsigned attempt=0;attempt<2;++attempt) {
       std::string echo;
-      // The stock terminal can still be echoing queued keys after type_command.
-      const unsigned polls=reference?180:15;
-      for (unsigned j=0;j<polls;++j) {
-        echo=input(capture());
-        if (echo==line)
+      // The keyboard FIFO can drain before the terminal redraws. Never
+      // erase and retype a prefix that is still growing on screen.
+      const auto deadline=Clock::now()+5400ms;
+      auto stable=Clock::now();
+      for (auto delay=4ms;;delay=std::min(30ms,delay*2)) {
+        auto current=input(capture());
+        const auto now=Clock::now();
+        if (current!=echo) {
+          echo=std::move(current);
+          stable=now;
+        }
+        if (echo==line || now>=deadline)
           break;
-        std::this_thread::sleep_for(30ms);
+        if (!reference && !echo.empty() && echo!="\n" && now-stable>=1600ms)
+          break;
+        std::this_thread::sleep_for(delay);
       }
       if (echo==line) {
         key("ret");
@@ -894,7 +903,7 @@ struct CCharacterGraphicsTest
                "Command did not return to the terminal prompt");
         return;
       }
-      if (attempt || echo=="\n" || echo.size()>line.size())
+      if (attempt || echo=="\n" || echo.size()>line.size() || Clock::now()-stable<450ms)
         break;
       for (size_t j=0;j<echo.size();++j)
         key("backspace");

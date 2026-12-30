@@ -348,12 +348,25 @@ tests and five desktop tests include these measurements.
 | Terminal file menu | 72.01 | 46.80 |
 | Clipboard | 88.48 | 83.38 |
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists the 20 targets that
-try KVM on CI shards. `TestPlan` assigns one to each runner. Its
-`--kvm` option tells the workflow when to allow access to `/dev/kvm`.
-The list covers the DolDoc link checks, fixed-point lecture, three
-startup memory sizes, tour macros, source maps and two OS suite tests.
-The processor test uses software emulation for QEMU's CPU vendor ID.
+The eight PR and main runs for #1588 and #1589 supplied the next
+medians. The 512 MiB startup test used KVM for both boots in every
+run and took about 80 seconds. The planner allows 85 seconds for it.
+It starts the fixed-point lecture, processor services and four-CPU
+PredatorPrey early in case the runner needs software emulation.
+
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 28 targets.
+`TestPlan` assigns one to each runner before placing a second.
+Its `--kvm` option tells the workflow when to allow access to
+`/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
+three startup memory sizes, tour macros, source maps and two OS suite
+tests. The eight additions cover processor services, function records,
+Progress, the supplemental runtime, and the one- and four-CPU runs of
+PredatorPrey and PoleZeros.
+
+`ProcessorServices.HC` checks the three words returned by `CPUId(0)`.
+KVM can expose the host vendor. The processor probe requests
+`qemu64,vendor=AuthenticAMD` to keep the vendor seen under TCG.
+The guest checks and the boot deadlines are the same for both modes.
 
 Each boot that requests an accelerator reports the result of
 `query-kvm`. The 512 MiB startup test checks it again when booting

@@ -201,7 +201,10 @@ static void DriveGrid(CMonitor &vm, const fs::path &serial)
   vm.WaitSerial(serial, "UnholyOS: executing /Grid.HC\r\n");
   auto wait_square = [&](size_t x0, size_t y0, bool moved) {
     auto path = serial.parent_path() / "grid.ppm";
-    for (unsigned i = 0; i < 35; i++) {
+    // The serial marker precedes compilation. Wait for the first drawn
+    // square before moving the mouse, even on a busy runner.
+    const auto until=Clock::now()+5s;
+    for (auto delay=15ms;;delay=std::min(90ms,delay*2)) {
       vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
                  path.string() + R"("}})");
       const auto image = ReadVGA(path);
@@ -217,9 +220,11 @@ static void DriveGrid(CMonitor &vm, const fs::path &serial)
         match &= image[(160 * 640 + 160) * 3] == 0;
       if (match)
         return;
-      std::this_thread::sleep_for(45ms);
+      if (Clock::now()>=until)
+        throw std::runtime_error(moved?"The Grid.HC cursor did not snap to its new cell":
+                                       "The first Grid.HC cursor did not appear");
+      std::this_thread::sleep_for(delay);
     }
-    throw std::runtime_error("The Grid.HC cursor did not snap to its new cell");
   };
 
   wait_square(160, 160, false);

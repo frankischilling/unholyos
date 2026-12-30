@@ -727,7 +727,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"(U8 *bad="I64 Broke(){return 4+; } // bad expression\n";)");
     cmd(R"("DW %X\n",FileWrite("Bad.HC",bad,StrLen(bad));)");
     wait_text("DW ");
-    cmd(R"("DF %X\n",ExeFile("Bad.HC");)");
+    // A long error link can scroll the first few columns out of view.
+    cmd(R"("        DF %X\n",ExeFile("Bad.HC");)");
     wait_text("DF 0");
     cmd(R"(ExeFile2("Bad.HC");)");
     // The links can scroll the prompt off the left edge. Check the
@@ -741,6 +742,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"("        DR %X %X\n",FileFind("Bad.BIN")==0,6*7;)");
     wait_text("DR 1 2A");
     const auto doc = save_diagnostic("compiler-file.bin");
+    Check(doc.find("DF 0\n") != std::string::npos,
+          "ExeFile did not return zero after the parse error");
     CheckCompilerCallers(doc,{"&LexExcept","PrsExpression","PrsStmt","PrsStmt","PrsFun",
                               "PrsGlblVarLst"},"A:/>$PT$U8 *bo=");
     size_t next = 0;

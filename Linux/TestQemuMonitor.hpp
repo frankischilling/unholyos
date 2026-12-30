@@ -21,6 +21,14 @@ static void WriteQemuDiskFault(const fs::path &path, const char *event,
   Check(bool(config), "Could not write ATA fault configuration");
 }
 
+struct CMonitorCPU
+{
+  const char *count,*model;
+
+  CMonitorCPU(const char *n,const char *name="qemu64")
+    : count(n),model(name) {}
+};
+
 class CMonitor
 {
   class CQemuSockets
@@ -76,7 +84,7 @@ public:
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
-           const char *cpus="1", const fs::path &optical_fault={},
+           CMonitorCPU cpu="1", const fs::path &optical_fault={},
            bool serial_socket=false, bool paste_socket=false,bool empty_primary=false,
            const fs::path &floppy={})
       : optical_errors(!optical_fault.empty()),sockets(debugcon || serial_socket || paste_socket),
@@ -157,29 +165,29 @@ public:
       constexpr auto rtc = "clock=rt";
       if (iso.empty() && !disk.empty()) {
         if (!menu.empty()) {
-          execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+          execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
                  "-rtc",rtc,"-boot","a","-drive",menu.c_str(),"-drive",ata.c_str(),
                  "-display","none","-monitor","none","-serial",serial.c_str(),
                  "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
           _exit(127);
         }
         if (debugcon) {
-          execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp",
-                 cpus, "-m", memory, "-rtc", rtc, "-boot", "c", "-drive",
+          execlp(qemu, qemu, "-machine", machine, "-cpu", cpu.model, "-smp",
+                 cpu.count, "-m", memory, "-rtc", rtc, "-boot", "c", "-drive",
                  ata.c_str(), "-display", "none", "-monitor", "none", "-serial",
                  serial.c_str(), "-qmp", "stdio", "-debugcon", debug.c_str(),
                  "-gdb", gdb_server.c_str(), no_reboot,
                  static_cast<char *>(nullptr));
           _exit(127);
         }
-        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+        execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
                "-rtc",rtc,"-boot","c","-drive",ata.c_str(),"-display","none","-monitor",
                "none","-serial",serial.c_str(),"-qmp","stdio",no_reboot,
                static_cast<char *>(nullptr));
         _exit(127);
       }
       if (debugcon && (!disk.empty() || empty_primary)) {
-        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+        execlp(qemu, qemu, "-machine", machine, "-cpu", cpu.model, "-smp", cpu.count, "-m", memory,
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
@@ -188,27 +196,27 @@ public:
         _exit(127);
       }
       if (debugcon)
-        execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+        execlp(qemu, qemu, "-machine", machine, "-cpu", cpu.model, "-smp", cpu.count, "-m", memory,
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
                gdb_server.c_str(), no_reboot,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
-        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+        execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
                "-rtc",rtc,"-boot","d",optical_option,optical_value,"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
       if (paste_socket) {
-        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+        execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
                "-rtc",rtc,"-boot","d",optical_option,optical_value,"-display","none",
                "-monitor","none","-serial",serial.c_str(),"-serial",paste_server.c_str(),
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
-      execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
+      execlp(qemu, qemu, "-machine", machine, "-cpu", cpu.model, "-smp", cpu.count, "-m", memory,
              "-rtc", rtc, "-boot", "d", secondary_slave ? "-drive" : optical_option,
              secondary_slave ? drive.c_str() : optical_value, "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
