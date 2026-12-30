@@ -410,7 +410,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     }
   }
   verify_source("MN:HashDefineLstAddHolyC","Kernel/KHashB.UCPP");
-  verify_source("MN:FramePtrAddHolyC","Kernel/KHashB.UCPP");
+  verify_source("MN:HashGenericAddGuestCpp","Kernel/KHashB.UCPP");
   test.vm.ResetDeadline(90s);
   test.enter_setup(R"(Ed("MN:Yield");)");
   test.wait_text("_extern _YIELD U0 Yield()");

@@ -28,6 +28,7 @@ Free(vm_adam_line);
   start+="\n"+Source("InitCallers.HC");
   start+="\n"+Source("EmbeddedCallers.HC");
   start+="\n"+Source("AsmFrames.HC");
+  start+="\n"+Source("AsmRelocations.HC");
   start+="\n"+Source("DocOutputFrames.HC");
   start+="\n"+Source("SpriteWriteFrames.HC");
   start+="\n"+Source("KeyOutputFrames.HC");
@@ -420,6 +421,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Initializer callers ","7FFFFFFFFF DONE"},
       {"Embedded callers ","3FFFFFFFF DONE"},
       {"Assembler frames ","7FFFFFFF DONE"},
+      {"Relocation callers ","3FF DONE"},
       {"Doc output frames ","1FFFFF DONE"},
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF DONE"},

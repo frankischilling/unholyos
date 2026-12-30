@@ -1095,7 +1095,8 @@ void AOTAsmRefsDel(CAOT &aot);
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
-CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner=nullptr);
+CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner=nullptr,
+                     const CExeFrame *frame=nullptr);
 void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size);
 void AOTStoreBytes(CCmpCtrl &cc,const uint8_t *body,size_t size);
 void AOTPatchBytes(CCmpCtrl &cc,size_t rip,const uint8_t *body,size_t size);
@@ -1127,10 +1128,11 @@ bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code,const CStmtCaller &caller);
 int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CStmtCaller &caller);
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,
                                     int64_t rip,int64_t rel_rip,CAsmUndefHash *local,
-                                    CAsmUndefHash *glbl,int64_t line_num,uint8_t U8_avail);
-extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b);
-extern "C" void AOTStoreCodeU32Cpp(CCmpCtrl &cc,uint32_t d);
-extern "C" void AOTStoreCodeU64Cpp(CCmpCtrl &cc,uint64_t q);
+                                    CAsmUndefHash *glbl,int64_t line_num,uint8_t U8_avail,
+                                    CExeFrame frame={});
+extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b,CExeFrame frame={});
+extern "C" void AOTStoreCodeU32Cpp(CCmpCtrl &cc,uint32_t d,CExeFrame frame={});
+extern "C" void AOTStoreCodeU64Cpp(CCmpCtrl &cc,uint64_t q,CExeFrame frame={});
 bool AsmExpressionValue(const CCmpState &state, uint64_t &value);
 bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc = nullptr,
                bool bare = false);

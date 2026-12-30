@@ -1412,6 +1412,9 @@ import holyc MAllocIdentHC MAllocIdent
 import holyc _FREE Free
 import holyc LinkedLstDelHC LinkedLstDel
 import holyc HashDelHC HashDel
+import holyc HashTableNewHC HashTableNew
+import holyc HashTableDelHC HashTableDel
+import holyc HashSrcFileSetHC HashSrcFileSet
 import holyc MStrPrintHC MStrPrint
 import holyc PutFileLinkHC PutFileLink
 import holyc StrNewHC StrNew

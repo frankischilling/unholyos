@@ -1,10 +1,11 @@
 #include "CompilerB.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void AOTStoreCodeU8HC();
 
 // Compiler/AsmLib.HC stores the output in zeroed 64 KiB blocks. Native
 // sequential writes can start at the tail, while backpatches start at bin.
-CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner)
+CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner,const CExeFrame *frame)
 {
   auto *block=ctrl.bin;
   size_t i=0;
@@ -14,16 +15,16 @@ CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner)
   }
   if (block && i==index)
     return block;
-  auto *heap=CurrentTask()->data_heap;
+  CCmpHeap heap(frame);
   if (!block) {
-    block=reinterpret_cast<CAOTBinBlk *>(CAlloc(sizeof(CAOTBinBlk),heap));
+    block=heap.Zero<CAOTBinBlk>();
     if (!block)
       return nullptr;
     ctrl.bin=block;
   }
   while (i<index) {
     if (!block->next) {
-      block->next=reinterpret_cast<CAOTBinBlk *>(CAlloc(sizeof(CAOTBinBlk),heap));
+      block->next=heap.Zero<CAOTBinBlk>();
       if (!block->next)
         return nullptr;
     }
@@ -51,9 +52,9 @@ void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size)
   }
 }
 
-static CAOTBinBlk *AOTWriteBlock(CAOTCtrl &ctrl,size_t rip)
+static CAOTBinBlk *AOTWriteBlock(CAOTCtrl &ctrl,size_t rip,const CExeFrame *frame=nullptr)
 {
-  if (auto *bin=AOTBlock(ctrl,rip>>AOT_BIN_BLK_BITS))
+  if (auto *bin=AOTBlock(ctrl,rip>>AOT_BIN_BLK_BITS,nullptr,frame))
     return bin;
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
@@ -140,10 +141,10 @@ static void AOTListCode(CAOTCtrl &ctrl,uint64_t value,unsigned width)
   ctrl.lst_col=listing.lst_col;
 }
 
-extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b)
+extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b,CExeFrame frame)
 {
   auto &ctrl=*cc.aotc;
-  auto *bin=AOTWriteBlock(ctrl,ctrl.rip);
+  auto *bin=AOTWriteBlock(ctrl,ctrl.rip,&frame);
   bin->body[ctrl.rip++&(AOT_BIN_BLK_SIZE-1)]=b;
   if (ctrl.lst)
     AOTListCode(ctrl,b,1);
@@ -165,17 +166,22 @@ void AOTStoreBytes(CCmpCtrl &cc,const uint8_t *body,size_t size)
   ctrl.rip+=size;
 }
 
-template<class T> static void AOTStoreCode(CCmpCtrl &cc,T value)
+template<class T> static void AOTStoreCode(CCmpCtrl &cc,T value,CExeFrame frame)
 {
   auto &ctrl=*cc.aotc;
   const size_t offset=ctrl.rip&(AOT_BIN_BLK_SIZE-1);
   // A word ending exactly at the boundary also lists as individual bytes.
   if (offset+sizeof(T)>=AOT_BIN_BLK_SIZE) {
-    for (size_t i=0;i<sizeof(T);++i)
-      AOTStoreCodeU8Cpp(cc,uint8_t(value>>(i*8)));
+    for (size_t i=0;i<sizeof(T);++i) {
+      auto b=uint8_t(value>>(i*8));
+      if (frame.execute)
+        frame.Call(cc,AOTStoreCodeU8HC,b);
+      else
+        AOTStoreCodeU8Cpp(cc,b);
+    }
     return;
   }
-  auto *bin=AOTWriteBlock(ctrl,ctrl.rip);
+  auto *bin=AOTWriteBlock(ctrl,ctrl.rip,&frame);
   __builtin_memcpy(bin->body+offset,&value,sizeof(value));
   ctrl.rip+=sizeof(value);
   if (ctrl.lst)
@@ -184,22 +190,22 @@ template<class T> static void AOTStoreCode(CCmpCtrl &cc,T value)
     ctrl.num_bin_U8s=ctrl.rip;
 }
 
-extern "C" void AOTStoreCodeU32Cpp(CCmpCtrl &cc,uint32_t d)
+extern "C" void AOTStoreCodeU32Cpp(CCmpCtrl &cc,uint32_t d,CExeFrame frame)
 {
-  AOTStoreCode(cc,d);
+  AOTStoreCode(cc,d,frame);
 }
 
-extern "C" void AOTStoreCodeU64Cpp(CCmpCtrl &cc,uint64_t q)
+extern "C" void AOTStoreCodeU64Cpp(CCmpCtrl &cc,uint64_t q,CExeFrame frame)
 {
-  AOTStoreCode(cc,q);
+  AOTStoreCode(cc,q,frame);
 }
 
 extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
-                                    const uint64_t *argv)
+                                    const uint64_t *argv,CExeFrame frame)
 {
   auto &ctrl=*cc.aotc;
   while (argc>0) {
-    auto *bin=AOTWriteBlock(ctrl,rip);
+    auto *bin=AOTWriteBlock(ctrl,rip,&frame);
     size_t offset=rip&(AOT_BIN_BLK_SIZE-1);
     do {
       bin->body[offset++]=uint8_t(*argv++);
@@ -243,7 +249,7 @@ int64_t AsmLexExpressionLinked(CCmpCtrl &cc,const CStmtCaller &caller)
     caller.Except(cc,"Undefined sym at ");
   }
   auto res=caller.Run(code);
-  Free(code);
+  CCmpHeap(&caller.frame).Release(code);
   return res;
 }
 

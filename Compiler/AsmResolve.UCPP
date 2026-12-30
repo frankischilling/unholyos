@@ -2,12 +2,17 @@
 
 extern "C" void AsmResolveHC(),AOTLocalsResolveHC(),AOTGlblsResolveHC();
 extern "C" void PrsAsmBlkHC(),PrsStmtHC(),CmpJoinHC(),CmpBufHC();
+extern "C" void AOTStoreCodeU8AtHC(),HashTableNewHC(),HashTableDelHC();
 
-static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type)
+static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type,
+                                             const CCmpHeap &heap)
 {
-  auto *ie=AOTSiteNew(reinterpret_cast<CAOTABI *>(cc.aot),rip,type);
+  auto *ie=heap.Zero<CAOTImportExport>();
   if (!ie)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
+  ie->rip=rip;
+  ie->aot=reinterpret_cast<CAOTABI *>(cc.aot);
+  ie->type=type;
   return ie;
 }
 
@@ -42,17 +47,35 @@ static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_av
 
 // Compiler/AsmResolve.HC evaluates a deferred HolyC expression before
 // choosing the relocation and truncating it to the operand's width.
+// AsmResolve.HC groups bytes 2 and 3, then 4 through 7. On a block
+// boundary the allocator sees the original variadic call and its offset.
+static void AsmPatch(CCmpCtrl &cc,size_t rip,uint64_t value,unsigned width,
+                     const CCmpHeap &heap)
+{
+  if (!heap.frame)
+    return AOTPatch(*cc.aotc,rip,value,width);
+  auto byte=[&](unsigned i) { return uint8_t(value>>(8*i)); };
+  heap.frame->Call(cc,AOTStoreCodeU8AtHC,rip,1,byte(0));
+  if (width>=2)
+    heap.frame->Call(cc,AOTStoreCodeU8AtHC,rip+1,1,byte(1));
+  if (width>=4)
+    heap.frame->Call(cc,AOTStoreCodeU8AtHC,rip+2,2,byte(2),byte(3));
+  if (width>=8)
+    heap.frame->Call(cc,AOTStoreCodeU8AtHC,rip+4,4,byte(4),byte(5),byte(6),byte(7));
+}
+
 static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
                        uint8_t undefined,const CStmtCaller &caller)
 {
   auto value=caller.Run(ref.machine_code);
+  CCmpHeap heap(&caller.frame);
   const unsigned width=ref.type<IET_REL_I16 ? 1 : ref.type<IET_REL_I32 ? 2 :
                        ref.type<IET_REL_I64 ? 4 : 8;
   if (undefined) {
     for (auto *node=ref.asm_undef_hash;node;node=node->next) {
       auto &sym=node->hash->sym;
       if (sym.hash.type&HTF_UNRESOLVED) {
-        auto *ie=AsmImportExportNew(cc,ref.rip,ref.type);
+        auto *ie=AsmImportExportNew(cc,ref.rip,ref.type,heap);
         ie->next=sym.ie_lst;
         sym.ie_lst=ie;
       }
@@ -63,7 +86,7 @@ static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
                         cc.aotc->last_label,label,&caller))
       caller.Except(cc,nullptr);
   }
-  AOTPatch(*cc.aotc,ref.rip,value,width);
+  AsmPatch(cc,ref.rip,value,width,heap);
 }
 
 extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
@@ -72,22 +95,25 @@ extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
   AsmResolve(cc,ref,label,undefined,{__builtin_frame_address(0),frame});
 }
 
-static void AsmUnresolvedDel(CAsmUnresolvedRef *ref)
+static void AsmUnresolvedDel(CAsmUnresolvedRef *ref,const CCmpHeap &heap,bool owned)
 {
   // Repeated sites from one AsmStoreNum call share the compiled expression.
   if (!ref->next || ref->next->machine_code!=ref->machine_code)
-    Free(ref->machine_code);
+    heap.Release(ref->machine_code);
   if (!ref->next || ref->next->asm_undef_hash!=ref->asm_undef_hash)
-    LinkedLstDelCpp(ref->asm_undef_hash);
-  Free(ref->str);
-  Free(ref);
+    heap.List(ref->asm_undef_hash);
+  // A caller that supplies its own controller retains the import spelling.
+  // CmpJoin and aborted blocks own the copies made while compiling.
+  if (owned && ref->str)
+    heap.Release(ref->str);
+  heap.Release(ref);
 }
 
 void AsmUnresolvedListDel(CAsmUnresolvedRef *ref)
 {
   while (ref) {
     auto *next=ref->next;
-    AsmUnresolvedDel(ref);
+    AsmUnresolvedDel(ref,CCmpHeap(nullptr),true);
     ref=next;
   }
 }
@@ -95,6 +121,7 @@ void AsmUnresolvedListDel(CAsmUnresolvedRef *ref)
 void AOTLocalsResolveLinked(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   auto &ctrl=*cc.aotc;
+  CCmpHeap heap(&caller.frame);
   const char *label=nullptr;
   while (auto *ref=ctrl.local_unresolved) {
     for (auto *node=ref->asm_undef_hash;node;node=node->next) {
@@ -109,15 +136,22 @@ void AOTLocalsResolveLinked(CCmpCtrl &cc,const CStmtCaller &caller)
     }
     caller.Parse(cc,AsmResolveHC,AsmResolve,*ref,label,false);
     ctrl.local_unresolved=ref->next;
-    AsmUnresolvedDel(ref);
+    AsmUnresolvedDel(ref,heap,false);
   }
   auto &htc=cc.htc;
-  auto *locals=HashTableNew(16,CurrentTask()->data_heap);
+  // CmpCtrlNew can still share the task's table before CmpJoin.
+  if (htc.local_hash_table!=htc.glbl_hash_table && htc.local_hash_table!=CurrentTask()->hash_table) {
+    if (heap.frame)
+      heap.frame->Invoke(htc.local_hash_table,HashTableDelHC);
+    else
+      HashTableDelCpp(htc.local_hash_table);
+    htc.hash_table_lst=htc.local_hash_table=nullptr;
+  }
+  auto *locals=heap.frame ? reinterpret_cast<CHashTable *>(
+      heap.frame->Invoke(reinterpret_cast<void *>(16),HashTableNewHC,0)) :
+      HashTableNew(16,CurrentTask()->data_heap);
   if (!locals)
     RaiseHolyC(0x6D654D74754FULL);
-  // A fresh CmpCtrlNew still shares the task's global table until CmpJoin.
-  if (htc.local_hash_table!=htc.glbl_hash_table && htc.local_hash_table!=CurrentTask()->hash_table)
-    HashTableDelCpp(htc.local_hash_table);
   htc.hash_table_lst=htc.local_hash_table=locals;
   locals->next=htc.glbl_hash_table;
 }
@@ -130,6 +164,7 @@ extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc,CExeFrame frame)
 void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller)
 {
   auto &ctrl=*cc.aotc;
+  CCmpHeap heap(&caller.frame);
   while (auto *ref=ctrl.glbl_unresolved) {
     const char *label=nullptr;
     bool undefined=false;
@@ -165,10 +200,9 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller)
     }
     caller.Parse(cc,AsmResolveHC,AsmResolve,*ref,label,undefined);
     ctrl.glbl_unresolved=ref->next;
-    AsmUnresolvedDel(ref);
+    AsmUnresolvedDel(ref,heap,cc.aot_depth!=0);
   }
   auto *table=cc.htc.glbl_hash_table;
-  auto *heap=CurrentTask()->data_heap;
   for (int64_t i=0;i<=table->mask;++i)
     for (auto *entry=table->body[i];entry;entry=entry->next) {
       auto *sym=reinterpret_cast<CHashSrcSym *>(entry);
@@ -177,8 +211,10 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller)
         if (entry->use_cnt && ie) {
           if (entry->type&HTF_GOTO_LABEL)
             ie->flags|=IEF_GOTO_LABEL;
-          if (!AOTAppendImports(aot,sym->import_name ? sym->import_name : entry->str,ie))
+          ie->str=heap.Copy(sym->import_name ? sym->import_name : entry->str);
+          if (!ie->str)
             RaiseHolyC(0x6D654D74754FULL);
+          AOTAppendSites(aot,ie);
           sym->ie_lst=nullptr;
         }
       } else if (entry->type&(HTF_EXPORT|HTF_RESOLVE)) {
@@ -191,18 +227,23 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller)
         if (entry->type&HTF_RESOLVE) {
           while (auto *use=static_cast<CExternUsage *>(fun->ext_lst)) {
             auto delta=reinterpret_cast<uintptr_t>(fun->exe_addr)-use->rip-4;
-            AOTPatch(ctrl,use->rip,delta,4);
+            if (heap.frame)
+              heap.frame->Call(cc,AOTStoreCodeU8AtHC,use->rip,4,uint8_t(delta),uint8_t(delta>>8),
+                               uint8_t(delta>>16),uint8_t(delta>>24));
+            else
+              AOTPatch(ctrl,use->rip,delta,4);
             fun->ext_lst=use->next;
-            Free(use);
+            heap.Release(use);
           }
         }
         if (entry->type&HTF_EXPORT) {
           const auto rip=entry->type&HTT_FUN ? reinterpret_cast<uintptr_t>(fun->exe_addr) :
                          entry->type&HTT_GLBL_VAR ? uint64_t(reinterpret_cast<CHashGlblVar *>(entry)->data_addr_rip) :
                          reinterpret_cast<CHashExport *>(entry)->val;
-          auto *ie=AsmImportExportNew(cc,rip,entry->type&HTF_IMM ? IET_IMM32_EXPORT : IET_REL32_EXPORT);
-          ie->str=StrNew(entry->str,heap);
-          ie->src_link=StrNew(sym->src_link,heap);
+          auto type=entry->type&HTF_IMM ? IET_IMM32_EXPORT : IET_REL32_EXPORT;
+          auto *ie=AsmImportExportNew(cc,rip,type,heap);
+          ie->str=heap.Copy(entry->str);
+          ie->src_link=heap.Copy(sym->src_link);
           AOTAppendSites(aot,ie);
         }
       }
@@ -216,21 +257,22 @@ extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame)
 
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,
                                     int64_t rip,int64_t rel_rip,CAsmUndefHash *local,
-                                    CAsmUndefHash *glbl,int64_t line_num,uint8_t U8_avail)
+                                    CAsmUndefHash *glbl,int64_t line_num,uint8_t U8_avail,
+                                    CExeFrame frame)
 {
-  auto *heap=CurrentTask()->data_heap;
-  auto *ref=reinterpret_cast<CAsmUnresolvedRef *>(MAlloc(sizeof(CAsmUnresolvedRef),heap));
+  CCmpHeap heap(&frame);
+  auto *ref=reinterpret_cast<CAsmUnresolvedRef *>(heap.Alloc(sizeof(CAsmUnresolvedRef)));
   if (!ref)
     RaiseHolyC(0x6D654D74754FULL);
   auto &ctrl=*cc.aotc;
   auto &head=local ? ctrl.local_unresolved : ctrl.glbl_unresolved;
   *ref={head,type,line_num,machine_code,rip,rel_rip,reinterpret_cast<CAOTABI *>(cc.aot),
         nullptr,local ? local : glbl,U8_avail!=0,false};
+  head=ref;
   if (!local && glbl && (glbl->hash->sym.hash.type&HTF_IMPORT)) {
-    ref->str=StrNew(glbl->hash->sym.hash.str,heap);
+    ref->str=heap.Copy(glbl->hash->sym.hash.str);
     ref->imm_flag=glbl->hash->sym.hash.type&HTF_IMM;
   }
-  head=ref;
 }
 
 const CHashExport *AsmExternal(const CCmpCtrl &cc,const CAOT *aot,
