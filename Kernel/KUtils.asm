@@ -209,15 +209,15 @@ EXTERN D3I32DistSqrCpp
 EXTERN D3I32NormSqrCpp
 EXTERN DCExtCpp,DocGRCpp
 EXTERN PressAKeyCpp
-EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp,Mat4x4IdentNewCpp
+EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp
 EXTERN Mat4x4NormSqr65536Cpp,DCMat4x4SetCpp,DCLightingCpp,DCFillCpp
-EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasCpp
-EXTERN DCNewCpp,DCDelCpp,DCSizeCpp,DCDepthBufRstCpp
-EXTERN DCDepthBufAllocCpp,DCCopyCpp,DCMonoCpp,DCColorChgCpp
+EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasGuestCpp
+EXTERN DCNewGuestCpp,DCDelGuestCpp,DCSizeCpp,DCDepthBufRstCpp
+EXTERN DCDepthBufAllocGuestCpp,DCCopyGuestCpp,DCMonoCpp,DCColorChgCpp
 EXTERN DCSaveCpp,DCLoadCpp,GRWriteCpp,GRReadCpp
 EXTERN DCScrnCapture
-EXTERN Mat4x4EquCpp,Mat4x4NewCpp
-EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
+EXTERN Mat4x4EquCpp
+EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
 EXTERN DCSymmetrySetCpp
 EXTERN MemPageTable,HeapCtrlInitCpp,HeapCtrlDel
@@ -407,7 +407,28 @@ HOLYC_CPP Mat4x4MulXYZHC,Mat4x4MulXYZCpp,4
 HOLYC_CPP D3I32NormHC,D3I32NormCpp,1
 HOLYC_CPP DCTransformHC,DCTransformCpp,4
 HOLYC_CPP Mat4x4IdentEquHC,Mat4x4IdentEquCpp,1
-HOLYC_CPP Mat4x4IdentNewHC,Mat4x4IdentNewCpp,1
+; The three constructors in GrDC.HC and GrMath.HC allocate 16 I64s.
+; The last argument is the heap owner. The others follow the new matrix.
+%macro MATRIX_NEW 3
+%1:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [RBP+8+8*%3]
+	PUSH	16*8
+	CALL	_MALLOC
+%if %3=3
+	PUSH	QWORD [RBP+24]
+%endif
+%if %3>=2
+	PUSH	QWORD [RBP+16]
+%endif
+	PUSH	RAX
+	CALL	%2
+	POP	RBP
+	RET	8*%3
+%endmacro
+
+MATRIX_NEW Mat4x4IdentNewHC,Mat4x4IdentEquHC,1
 HOLYC_CPP Mat4x4NormSqr65536HC,Mat4x4NormSqr65536Cpp,1
 HOLYC_CPP DCMat4x4SetHC,DCMat4x4SetCpp,2
 HOLYC_CPP DCLightingHC,DCLightingCpp,5
@@ -415,13 +436,13 @@ HOLYC_CPP DCFillHC,DCFillCpp,2
 HOLYC_CPP DCClearHC,DCClearCpp,1
 HOLYC_CPP DCRstHC,DCRstCpp,1
 HOLYC_CPP DCExtentsInitHC,DCExtentsInitCpp,1
-HOLYC_CPP DCAliasHC,DCAliasCpp,2
-HOLYC_CPP DCNewHC,DCNewCpp,4
-HOLYC_CPP DCDelHC,DCDelCpp,1
+HOLYC_COMMAND DCAliasHC,DCAliasGuestCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DCNewHC,DCNewGuestCpp,4,0,HC_CALL_USER
+HOLYC_COMMAND DCDelHC,DCDelGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP DCSizeHC,DCSizeCpp,1
 HOLYC_CPP DCDepthBufRstHC,DCDepthBufRstCpp,1
-HOLYC_CPP DCDepthBufAllocHC,DCDepthBufAllocCpp,1
-HOLYC_CPP DCCopyHC,DCCopyCpp,2
+HOLYC_COMMAND DCDepthBufAllocHC,DCDepthBufAllocGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND DCCopyHC,DCCopyGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP DCMonoHC,DCMonoCpp,4
 HOLYC_CPP DCColorChgHC,DCColorChgCpp,3
 HOLYC_CPP DCSaveHC,DCSaveCpp,3
@@ -430,7 +451,7 @@ HOLYC_CPP GRWriteHC,GRWriteCpp,3
 HOLYC_CPP GRReadHC,GRReadCpp,2
 HOLYC_CPP DCScrnCaptureHC,DCScrnCapture,2,0,{MOV RDX,R14}
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
-HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
+MATRIX_NEW Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4EquHC,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2
 HOLYC_CPP Mat4x4RotYHC,Mat4x4RotYCpp,2
 HOLYC_CPP Mat4x4RotZHC,Mat4x4RotZCpp,2
@@ -439,7 +460,8 @@ HOLYC_CPP Mat4x4TranslationEquHC,Mat4x4TranslationEquCpp,4
 HOLYC_CPP Mat4x4TranslationAddHC,Mat4x4TranslationAddCpp,4
 HOLYC_CPP DCSymmetrySetHC,DCSymmetrySetCpp,5
 HOLYC_CPP Mat4x4EquHC,Mat4x4EquCpp,2
-HOLYC_CPP Mat4x4NewHC,Mat4x4NewCpp,2
+MATRIX_NEW Mat4x4NewHC,Mat4x4EquHC,2
+%unmacro MATRIX_NEW 3
 ; BIOS-only probe kernels have no EFI callback to register.
 SECTION .text.CtrlAltWHC progbits alloc exec nowrite align=1
 HOLYC_CPP CtrlAltWHC,CtrlAltWCpp,1

@@ -23,6 +23,6 @@ HOLYC_CPP GrUpdateTextFGHC,GrUpdateTextFGCpp,0
 HOLYC_CPP DCBlotColor8HC,DCBlotColor8Cpp,2
 HOLYC_CPP GrUpdateTextModeTextHC,GrUpdateTextModeTextCpp,0
 HOLYC_CPP GrUpdateVGAGraphicsHC,GrUpdateVGAGraphicsCpp,0
-HOLYC_CPP GrUpdateScrnHC,GrUpdateScrnCpp,0
+HOLYC_COMMAND GrUpdateScrnHC,GrUpdateScrnCpp,0,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -159,6 +159,16 @@ struct CAssemblyLinks
     }
     for (const std::string name:{"DrvMap","DrvTextAttrGet","Let2BlkDevType"})
       check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
+    for (const std::string name:{"Mat4x4IdentNew","Mat4x4New","Mat4x4MulMat4x4New"})
+      check(destination(name+"HC"),"MATRIX_NEW "+name+"HC,");
+    for (const std::string name:{"DCAlias","DCNew","DCDel","DCDepthBufAlloc","DCCopy"}) {
+      const auto source=destination(name);
+      RedSeaMedia::Require(source.starts_with("Adam/Gr/GrDC.HC,"),"Wrong drawing source for "+name);
+      check(source,name+"(");
+      check(destination(name+"GuestCpp"),name+"GuestCpp(");
+      check(destination(name+"Cpp"),name+"Cpp(");
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
+    }
     for (const std::string name:{"BlkDevInit","BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
                                  "DirContextDel","Name2DirClus","Name2ParentDirClus",
                                  "Drv","DrvSerialNum","DrvModelNum","DrvRep","DskCacheInvalidate","DskChg",
