@@ -10,9 +10,10 @@ enum : int64_t {
 constexpr int64_t PREC_UNARY_POST=8,ECF_HAS_PUSH_CMP=1LL<<24;
 constexpr int64_t CCF_INC_DEC=CCF_PREINC|CCF_PREDEC|CCF_POSTINC|CCF_POSTDEC;
 
-static CIntermediateCodeABI *PrsInt(CCmpCtrl &cc,int64_t op,int64_t value=0,int64_t flags=0)
+static CIntermediateCodeABI *PrsInt(const CStmtCaller &caller,CCmpCtrl &cc,
+                                    int64_t op,int64_t value=0,int64_t flags=0)
 {
-  return ICAddCpp(cc,op,value,cmp.internal_types[RT_I64],flags);
+  return caller.ICAdd(cc,op,value,cmp.internal_types[RT_I64],flags);
 }
 
 static CHashClass *PrsAddressClass(CCmpCtrl &cc,CHashClass *c)
@@ -39,14 +40,16 @@ static CHashClass *PrsAddressClass(CCmpCtrl &cc,CHashClass *c)
   return types+stars+1;
 }
 
-static void PrsScale(CCmpCtrl &cc)
+static void PrsScale(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  PrsInt(cc,IC_SIZEOF,1);
-  PrsInt(cc,IC_MUL);
+  PrsInt(caller,cc,IC_SIZEOF,1);
+  PrsInt(caller,cc,IC_MUL);
 }
 
-extern "C" CIntermediateCodeABI *PrsAddOpCpp(CCmpCtrl &cc,int64_t op,CHashClass *c)
+extern "C" CIntermediateCodeABI *PrsAddOpCpp(CCmpCtrl &cc,int64_t op,CHashClass *c,
+                                             CExeFrame frame={})
 {
+  const CStmtCaller caller{__builtin_frame_address(0),frame};
   auto *i=cc.coc.coc_head.last;
   bool divide=false;
   switch (uint16_t(op)) {
@@ -54,32 +57,42 @@ extern "C" CIntermediateCodeABI *PrsAddOpCpp(CCmpCtrl &cc,int64_t op,CHashClass 
     case IC_SUB:
       if (c->ptr_stars_cnt && i->ic_class->raw_type!=RT_F64) {
         if (!i->ic_class->ptr_stars_cnt)
-          PrsScale(cc);
+          PrsScale(cc,caller);
         else if (uint16_t(op)==IC_SUB)
           divide=true;
       }
       break;
     case IC_AND_AND:
     case IC_OR_OR:
-      PrsInt(cc,IC_NOP1);
+      PrsInt(caller,cc,IC_NOP1);
       break;
     case IC_ADD_EQU:
     case IC_SUB_EQU:
       if (c->ptr_stars_cnt)
-        PrsScale(cc);
+        PrsScale(cc,caller);
       break;
   }
-  i=ICAddCpp(cc,op,0,c);
+  i=caller.ICAdd(cc,op,0,c);
   if (op&ECF_HAS_PUSH_CMP) {
     i->ic_flags|=ICF_POP_CMP;
-    PrsInt(cc,IC_NOP1);
-    PrsInt(cc,IC_AND_AND,0,ICF_POP_CMP);
+    PrsInt(caller,cc,IC_NOP1);
+    PrsInt(caller,cc,IC_AND_AND,0,ICF_POP_CMP);
   }
   if (divide && c[-1].size!=1) {
-    PrsInt(cc,IC_IMM_I64,c[-1].size);
-    PrsInt(cc,IC_DIV);
+    PrsInt(caller,cc,IC_IMM_I64,c[-1].size);
+    PrsInt(caller,cc,IC_DIV);
   }
   return i;
+}
+
+extern "C" void PrsAddOpHC();
+
+static CIntermediateCodeABI *PrsEmitOp(CCmpCtrl &cc,int64_t op,CHashClass *c,
+                                       const CStmtCaller &caller)
+{
+  if (caller.frame.execute && CCmpHeap::Active())
+    return reinterpret_cast<CIntermediateCodeABI *>(caller.frame.Call(cc,PrsAddOpHC,op,c));
+  return PrsAddOpCpp(cc,op,c);
 }
 
 static void PrsOperator(CPrsStkABI &ps,CHashClass *c,int64_t op)
@@ -88,7 +101,7 @@ static void PrsOperator(CPrsStkABI &ps,CHashClass *c,int64_t op)
   PrsPushCpp(ps,op);
 }
 
-static void PrsDeref(CCmpCtrl &cc)
+static void PrsDeref(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   int64_t op=IC_DEREF|(PREC_UNARY_PRE<<16);
   if (cc.flags&CCF_INC_DEC) {
@@ -107,10 +120,10 @@ static void PrsDeref(CCmpCtrl &cc)
     if (i->base.ic_code==IC_DEREF)
       i->base.ic_code=op;
   } else
-    ICAddCpp(cc,op,0,OptClassFwd(i->ic_class-1));
+    caller.ICAdd(cc,op,0,OptClassFwd(i->ic_class-1));
 }
 
-extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC(),OptPass012HC();
+extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC();
 extern "C" void PrsUnaryTermHC(),PrsUnaryModifierHC(),PrsFunCallHC(),PrsTypeHC();
 extern "C" void PrsSizeOfHC(),PrsOffsetOfHC();
 
@@ -148,7 +161,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
         state=caller.Parse(cc,PrsUnaryModifierHC,PrsUnaryModifierLinked,ps,&local,&dim,&post);
         break;
       case PE_DEREFERENCE:
-        PrsDeref(cc);
+        PrsDeref(cc,caller);
         [[fallthrough]];
       case PE_CHECK_BINARY_OPS1:
         if (paren) {
@@ -184,11 +197,11 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
           else if (uint16_t(top)==IC_ADDR) {
             ++cc.abs_cnts.c_addres;
             if (intermediate_code_table[i->base.ic_code].type==IST_DEREF)
-              OptFreeCpp(i);
+              CCmpHeap(&caller.frame).OptFree(i);
             c=PrsAddressClass(cc,c);
           }
           if (top)
-            ICAddCpp(cc,top,0,OptClassFwd(c));
+            caller.ICAdd(cc,top,0,OptClassFwd(c));
           state=PE_CHECK_BINARY_OPS2;
         }
         break;
@@ -203,11 +216,11 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
           case IC_SUB:
             c=cc.coc.coc_head.last->ic_class;
             if (!c->ptr_stars_cnt && c->raw_type!=RT_F64)
-              PrsScale(cc);
+              PrsScale(cc,caller);
             break;
           case IC_AND_AND:
           case IC_OR_OR:
-            PrsInt(cc,IC_NOP1);
+            PrsInt(caller,cc,IC_NOP1);
             break;
         }
         if (cc.flags&CCF_FUN_EXP) {
@@ -243,15 +256,15 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
           state=PE_PUSH_LOWER;
           break;
         }
-        auto *i=PrsAddOpCpp(cc,top,c);
+        auto *i=PrsEmitOp(cc,top,c,caller);
         if (intermediate_code_table[uint16_t(op)].type==IST_CMP &&
             intermediate_code_table[uint16_t(top)].type==IST_CMP) {
           i->ic_flags|=ICF_PUSH_CMP;
-          PrsInt(cc,IC_NOP1);
-          ICAddCpp(cc,IC_PUSH_CMP,0,c);
+          PrsInt(caller,cc,IC_NOP1);
+          caller.ICAdd(cc,IC_PUSH_CMP,0,c);
           op|=ECF_HAS_PUSH_CMP;
         } else if (uint16_t(op)==IC_AND_AND || uint16_t(op)==IC_OR_OR)
-          PrsInt(cc,IC_NOP1);
+          PrsInt(caller,cc,IC_NOP1);
         break;
       }
       case PE_PUSH_LOWER:
@@ -273,7 +286,7 @@ static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
             *max_prec=max;
           return;
         }
-        PrsAddOpCpp(cc,top,c);
+        PrsEmitOp(cc,top,c,caller);
         break;
     }
   }
@@ -284,8 +297,10 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
   PrsExpression2(cc,max_prec,ps,{__builtin_frame_address(0),frame});
 }
 
-// The checked call sets up the exception handler between the two parsers.
-// Its saved frame belongs to the bridge, outside the HolyC caller chain.
+extern "C" bool PrsExpressionChecked(CCmpCtrl &cc,int64_t *prec,CPrsStkABI *ps,
+                                     const uintptr_t *rbp);
+
+// Native callers have no HolyC frame to pass to SysTry.
 extern "C" void PrsExpressionBodyHC();
 extern "C" void PrsExpressionBodyCpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
                                      const CStmtCaller &caller)
@@ -297,28 +312,34 @@ uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *s
                             const CStmtCaller &caller)
 {
   int64_t old=cc.flags;
+  const CCmpHeap heap(&caller.frame);
   auto *ps=stack;
   if (!ps) {
-    ps=static_cast<CPrsStkABI *>(PrsMemory(MAlloc(sizeof(CPrsStkABI),CurrentTask()->data_heap)));
+    ps=static_cast<CPrsStkABI *>(PrsMemory(heap.Alloc(sizeof(CPrsStkABI))));
     ps->ptr=ps->ptr2=0;
   }
   PrsOperator(*ps,nullptr,0);
-  uint64_t ignored;
-  bool ok=CallHolyC4Checked(reinterpret_cast<uintptr_t>(PrsExpressionBodyHC),
-                           reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(prec),
-                           reinterpret_cast<uintptr_t>(ps),reinterpret_cast<uintptr_t>(&caller),
-                           &ignored);
+  bool ok;
+  if (caller.frame.execute)
+    ok=PrsExpressionChecked(cc,prec,ps,caller.frame.rbp);
+  else {
+    uint64_t ignored;
+    ok=CallHolyC4Checked(reinterpret_cast<uintptr_t>(PrsExpressionBodyHC),
+                         reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(prec),
+                         reinterpret_cast<uintptr_t>(ps),reinterpret_cast<uintptr_t>(&caller),
+                         &ignored);
+  }
   if (!ok && CurrentTask()->except_ch!=COMPILER_ERROR)
     RethrowHolyC();
   if (!stack) {
     bool unbalanced=ps->ptr;
-    Free(ps);
+    heap.Release(ps);
     if (unbalanced)
       caller.Except(cc,"Compiler Parse Error at ");
   }
   if (ok) {
     if (end)
-      ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+      caller.ICAdd(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
     if (cc.coc.coc_head.last->ic_class==cmp.internal_types[RT_U0])
       caller.WarnLex(cc,"U0 Expression ");
   }
@@ -378,7 +399,7 @@ static void PrsSizeOfLinked(CCmpCtrl &cc,const CStmtCaller &caller)
     while (caller.Lex(cc)=='*') {}
     size=sizeof(uint8_t *);
   }
-  PrsInt(cc,IC_IMM_I64,size);
+  PrsInt(caller,cc,IC_IMM_I64,size);
 }
 
 // The guest kernel packer reads the same records as PrsSizeOf and
@@ -433,7 +454,7 @@ static void PrsOffsetOfLinked(CCmpCtrl &cc,const CStmtCaller &caller)
     offset+=m->offset;
     c=m->member_class;
   } while (caller.Lex(cc)=='.');
-  PrsInt(cc,IC_IMM_I64,offset);
+  PrsInt(caller,cc,IC_IMM_I64,offset);
 }
 
 extern "C" void PrsOffsetOfCpp(CCmpCtrl &cc,CExeFrame frame)
@@ -441,11 +462,29 @@ extern "C" void PrsOffsetOfCpp(CCmpCtrl &cc,CExeFrame frame)
   PrsOffsetOfLinked(cc,{__builtin_frame_address(0),frame});
 }
 
-static CCodeMisc *PrsString(CCmpCtrl &cc)
+static CCodeMisc *PrsString(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  auto *cm=COCMiscNewCpp(cc,CMT_STR_CONST);
-  ICAddCpp(cc,IC_STR_CONST,reinterpret_cast<int64_t>(cm),cmp.internal_types[RT_U8]+1);
+  auto *cm=caller.frame.execute && CCmpHeap::Active()
+      ? reinterpret_cast<CCodeMisc *>(caller.frame.Call(cc,COCMiscNewHC,CMT_STR_CONST))
+      : COCMiscNewCpp(cc,CMT_STR_CONST);
+  caller.ICAdd(cc,IC_STR_CONST,reinterpret_cast<int64_t>(cm),cmp.internal_types[RT_U8]+1);
   return cm;
+}
+
+static void PrsCodePush(CCmpCtrl &cc,const CCmpHeap &heap)
+{
+  if (heap.frame)
+    heap.frame->Call(cc,COCPushHC);
+  else
+    COCPushCpp(cc);
+}
+
+static void PrsCodePop(CCmpCtrl &cc,const CCmpHeap &heap)
+{
+  if (heap.frame)
+    heap.frame->Call(cc,COCPopHC);
+  else
+    COCPopCpp(cc);
 }
 
 int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f,
@@ -465,15 +504,16 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
   bool templ=internal && IC_SQR<=addr && addr<=IC_ATAN;
   if (indirect) {
     if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
-      PrsInt(cc,IC_DEREF);
+      PrsInt(caller,cc,IC_DEREF);
     cc.coc.coc_head.last->ic_class=cmp.internal_types[RT_PTR];
-    PrsInt(cc,IC_SET_RAX);
-    PrsInt(cc,IC_NOP2,1);
+    PrsInt(caller,cc,IC_SET_RAX);
+    PrsInt(caller,cc,IC_NOP2,1);
   }
-  COCPushCpp(cc);
-  // Keep the caller reachable if argument parsing throws. The saved caller
-  // ends the argument list in place of PrsExp.HC's temporary NULL link.
+  const CCmpHeap heap(&caller.frame);
+  PrsCodePush(cc,heap);
+  // Keep the outer queue linked until argument parsing can no longer fail.
   auto *outer=cc.coc.coc_next;
+  CCodeCtrlABI *bottom=nullptr;
   auto *m=f->cls.member_lst_and_root;
   int64_t argc=0;
   CHashClass *last=nullptr;
@@ -493,23 +533,23 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
       if ((m->flags&MLF_LASTCLASS) && last)
         value=reinterpret_cast<uintptr_t>(last[-last->ptr_stars_cnt].sym.hash.str);
       if ((m->flags&(MLF_STR_DFT_AVAILABLE|MLF_LASTCLASS)) && (cc.flags&CCF_AOT_COMPILE)) {
-        auto *cm=PrsString(cc);
+        auto *cm=PrsString(cc,caller);
         auto *text=reinterpret_cast<const char *>(value);
         cm->st_len=StrLen(text)+1;
-        cm->str=StrNew(text,CurrentTask()->data_heap);
+        cm->str=heap.Copy(text);
         cc.flags|=CCF_HAS_MISC_DATA;
       } else
-        ICAddCpp(cc,IC_IMM_I64,value,m->member_class);
+        caller.ICAdd(cc,IC_IMM_I64,value,m->member_class);
     } else {
       if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
         RaiseHolyC(COMPILER_ERROR);
-      COCPushCpp(cc);
+      PrsCodePush(cc,heap);
       const CCmpCaller pass{OptPass012HC,&caller};
       cc.pass=0;
-      OptPass012Linked(cc,pass);
+      OptPass012Call(cc,pass,heap);
       cc.pass=1;
-      auto *i=OptPass012Linked(cc,pass);
-      COCPopCpp(cc);
+      auto *i=OptPass012Call(cc,pass,heap);
+      PrsCodePop(cc,heap);
       last=OptClassFwd(i->ic_class);
       auto *c=OptClassFwd(m->member_class);
       if (c->raw_type==RT_F64 && !m->dim.next && last->raw_type!=RT_F64)
@@ -517,13 +557,17 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
       else if (c->raw_type!=RT_F64 && last->raw_type==RT_F64)
         i->ic_flags|=ICF_RES_TO_INT;
     }
-    COCPushCpp(cc);
+    PrsCodePush(cc,heap);
+    if (first)
+      bottom=cc.coc.coc_next;
     first=false;
   }
   if (m && (m->flags&MLF_DOT_DOT_DOT)) {
     COCInitCpp(cc);
-    auto *count=ICAddCpp(cc,IC_IMM_I64,0,m->member_class);
-    COCPushCpp(cc);
+    auto *count=caller.ICAdd(cc,IC_IMM_I64,0,m->member_class);
+    PrsCodePush(cc,heap);
+    if (!bottom)
+      bottom=cc.coc.coc_next;
     if (print?cc.token!=';':paren && cc.token!=')') {
       do {
         if (!first) {
@@ -534,7 +578,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
         COCInitCpp(cc);
         if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
           RaiseHolyC(COMPILER_ERROR);
-        COCPushCpp(cc);
+        PrsCodePush(cc,heap);
         first=false;
         ++argc;
       } while (cc.token==',');
@@ -547,48 +591,56 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
     caller.Lex(cc);
   }
 
-  // The argument queues share the active sentinels. Append in reverse order.
+  // As in PrsFunCall, pop before IC_CALL_START and append in reverse order.
+  auto *next_outer=outer->coc_next;
+  if (bottom)
+    bottom->coc_next=nullptr;
+  outer->coc_next=bottom?cc.coc.coc_next:nullptr;
+  cc.coc.coc_next=outer;
+  PrsCodePop(cc,heap);
   auto *args=cc.coc.coc_next;
-  cc.coc=*outer;
+  cc.coc.coc_next=next_outer;
   auto *result=f->return_class;
   if (!templ)
-    ICAddCpp(cc,IC_CALL_START,reinterpret_cast<int64_t>(f),nullptr);
+    caller.ICAdd(cc,IC_CALL_START,reinterpret_cast<int64_t>(f),nullptr);
   if (indirect)
-    ICAddCpp(cc,IC_PUSH_REGS,1<<REG_RAX,result);
-  while (args!=outer) {
+    caller.ICAdd(cc,IC_PUSH_REGS,1<<REG_RAX,result);
+  while (args) {
     auto *next=args->coc_next;
-    COCAppendCpp(cc,args);
+    if (heap.frame)
+      heap.frame->Call(cc,COCAppendHC,args);
+    else
+      COCAppendCpp(cc,args);
     if (!internal)
       cc.coc.coc_head.last->ic_flags|=ICF_PUSH_RES;
     args=next;
   }
-  Free(outer);
   if (internal)
-    ICAddCpp(cc,addr,0,result);
+    caller.ICAdd(cc,addr,0,result);
   else {
     int64_t bytes=(argc+f->arg_cnt)*8;
     if (indirect)
-      ICAddCpp(cc,IC_CALL_INDIRECT,bytes,result);
+      caller.ICAdd(cc,IC_CALL_INDIRECT,bytes,result);
     else if (f->cls.flags&CF_EXTERN) {
       ++cc.abs_cnts.externs;
       if (cc.flags&CCF_AOT_COMPILE)
-        ICAddCpp(cc,f->cls.sym.hash.type&HTF_IMPORT?IC_CALL_IMPORT:IC_CALL_EXTERN,
+        caller.ICAdd(cc,f->cls.sym.hash.type&HTF_IMPORT?IC_CALL_IMPORT:IC_CALL_EXTERN,
                  reinterpret_cast<int64_t>(f),result);
       else
-        ICAddCpp(cc,IC_CALL_INDIRECT2,reinterpret_cast<int64_t>(&f->exe_addr),result);
+        caller.ICAdd(cc,IC_CALL_INDIRECT2,reinterpret_cast<int64_t>(&f->exe_addr),result);
     } else
-      ICAddCpp(cc,IC_CALL,addr,result);
+      caller.ICAdd(cc,IC_CALL,addr,result);
     if (FunPopsArgs(*f)) {
-      ICAddCpp(cc,IC_ADD_RSP1,bytes,result);
+      caller.ICAdd(cc,IC_ADD_RSP1,bytes,result);
       if (indirect)
-        ICAddCpp(cc,IC_ADD_RSP,8,result);
+        caller.ICAdd(cc,IC_ADD_RSP,8,result);
     } else
-      ICAddCpp(cc,IC_ADD_RSP,bytes+(indirect?8:0),result);
+      caller.ICAdd(cc,IC_ADD_RSP,bytes+(indirect?8:0),result);
   }
   if (!templ)
-    ICAddCpp(cc,IC_CALL_END,reinterpret_cast<int64_t>(f),result);
+    caller.ICAdd(cc,IC_CALL_END,reinterpret_cast<int64_t>(f),result);
   if (print || chars)
-    ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+    caller.ICAdd(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
   cc.flags=(cc.flags|CCF_RAX)&~(CCF_ARRAY|CCF_FUN_EXP);
   return PE_UNARY_MODIFIERS;
 }
@@ -616,9 +668,10 @@ static void PrsFunPtr(CCmpCtrl &cc,CPrsStkABI &ps,CHashFun *f)
 
 extern "C" void _HASH_ADD_AFTER();
 
-static CHashExport *PrsNewSym(CCmpCtrl &cc,CHash *after)
+static CHashExport *PrsNewSym(CCmpCtrl &cc,CHash *after,const CStmtCaller &caller)
 {
-  auto *ex=static_cast<CHashExport *>(PrsMemory(CAlloc(sizeof(CHashExport),CurrentTask()->code_heap)));
+  auto *ex=static_cast<CHashExport *>(
+      PrsMemory(CCmpHeap(&caller.frame).Zero<CHashExport>(CurrentTask()->code_heap)));
   auto &h=ex->sym.hash;
   h.str=cc.cur_str;
   cc.cur_str=nullptr;
@@ -644,19 +697,20 @@ static int64_t PrsExport(CCmpCtrl &cc,CHashExport &ex,int64_t &prec,
   if (type&HTF_UNRESOLVED) {
     if (!(cc.flags&CCF_ASM_EXPRESSIONS))
       caller.Except(cc,"Illegal fwd ref at ");
-    auto *u=static_cast<CAsmUndefHash *>(PrsMemory(MAlloc(sizeof(CAsmUndefHash),CurrentTask()->data_heap)));
+    auto *u=static_cast<CAsmUndefHash *>(
+        PrsMemory(CCmpHeap(&caller.frame).Alloc(sizeof(CAsmUndefHash))));
     u->hash=&ex;
     u->next=cc.asm_undef_hash;
     cc.asm_undef_hash=u;
     cc.flags|=CCF_UNRESOLVED|((type&HTF_LOCAL)?CCF_LOCAL:0);
-    PrsInt(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&ex.val),ICF_NO_RIP);
-    PrsInt(cc,IC_DEREF);
+    PrsInt(caller,cc,IC_IMM_I64,reinterpret_cast<int64_t>(&ex.val),ICF_NO_RIP);
+    PrsInt(caller,cc,IC_DEREF);
   } else if ((cc.flags&CCF_AOT_COMPILE) && !(type&HTF_IMM))
-    PrsInt(cc,IC_ABS_ADDR,ex.val);
+    PrsInt(caller,cc,IC_ABS_ADDR,ex.val);
   else {
     if (type&HTF_IMM)
       ++cc.abs_cnts.c_addres;
-    PrsInt(cc,IC_IMM_I64,ex.val);
+    PrsInt(caller,cc,IC_IMM_I64,ex.val);
   }
   caller.Lex(cc);
   return PE_MAYBE_MODIFIERS;
@@ -676,15 +730,15 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
   }
   if (m->flags&MLF_STATIC) {
     if (cc.flags&CCF_AOT_COMPILE)
-      ICAddCpp(cc,IC_ABS_ADDR,m->static_data_rip,c);
+      caller.ICAdd(cc,IC_ABS_ADDR,m->static_data_rip,c);
     else
-      ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(m->static_data),c);
+      caller.ICAdd(cc,IC_IMM_I64,reinterpret_cast<int64_t>(m->static_data),c);
   } else if (cc.flags&CCF_ASM_EXPRESSIONS) {
     auto op=PrsPopCpp(ps);
     --ps.ptr;
     if (uint16_t(op)!=IC_ADDR)
       caller.Except(cc,"Expecting '&' at ");
-    PrsInt(cc,IC_IMM_I64,m->offset);
+    PrsInt(caller,cc,IC_IMM_I64,m->offset);
     *local=m;
     caller.Lex(cc);
     return PE_MAYBE_MODIFIERS;
@@ -694,9 +748,9 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
       c=PrsAddressClass(cc,c);
       cc.flags&=~CCF_ARRAY;
     }
-    ICAddCpp(cc,IC_RBP,0,c);
-    ICAddCpp(cc,IC_IMM_I64,m->offset,c);
-    ICAddCpp(cc,IC_ADD,0,c);
+    caller.ICAdd(cc,IC_RBP,0,c);
+    caller.ICAdd(cc,IC_IMM_I64,m->offset,c);
+    caller.ICAdd(cc,IC_ADD,0,c);
   }
   caller.Lex(cc);
   *local=m;
@@ -716,17 +770,17 @@ static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim *
     if (g.flags&GVF_EXTERN)
       caller.Except(cc,"Feature not implemented ");
     if (g.flags&GVF_IMPORT)
-      ICAddCpp(cc,IC_ADDR_IMPORT,reinterpret_cast<int64_t>(&g),c);
+      caller.ICAdd(cc,IC_ADDR_IMPORT,reinterpret_cast<int64_t>(&g),c);
     else if (g.flags&GVF_DATA_HEAP)
-      ICAddCpp(cc,IC_HEAP_GLBL,reinterpret_cast<int64_t>(g.heap_glbl),c);
+      caller.ICAdd(cc,IC_HEAP_GLBL,reinterpret_cast<int64_t>(g.heap_glbl),c);
     else
-      ICAddCpp(cc,IC_ABS_ADDR,g.data_addr_rip,c);
+      caller.ICAdd(cc,IC_ABS_ADDR,g.data_addr_rip,c);
   } else if (g.flags&GVF_EXTERN) {
     ++cc.abs_cnts.externs;
-    ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&g.data_addr),c);
-    ICAddCpp(cc,IC_DEREF,0,c);
+    caller.ICAdd(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&g.data_addr),c);
+    caller.ICAdd(cc,IC_DEREF,0,c);
   } else
-    ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(g.data_addr),c);
+    caller.ICAdd(cc,IC_IMM_I64,reinterpret_cast<int64_t>(g.data_addr),c);
   caller.Lex(cc);
   if (g.flags&GVF_FUN)
     PrsFunPtr(cc,ps,g.fun_ptr);
@@ -757,14 +811,14 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
                   caller.Except(cc,"Can't take addr of extern fun");
                 auto *ex=reinterpret_cast<CHashExport *>(
                     HashFind(h->str,cc.htc.hash_table_lst,HTT_EXPORT_SYS_SYM));
-                return PrsExport(cc,*(ex?ex:PrsNewSym(cc,h)),*max_prec,caller);
+                return PrsExport(cc,*(ex?ex:PrsNewSym(cc,h,caller)),*max_prec,caller);
               }
               ++cc.abs_cnts.externs;
-              PrsInt(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&f->exe_addr));
-              PrsInt(cc,IC_DEREF);
+              PrsInt(caller,cc,IC_IMM_I64,reinterpret_cast<int64_t>(&f->exe_addr));
+              PrsInt(caller,cc,IC_DEREF);
             } else {
               bool aot=cc.flags&CCF_AOT_COMPILE;
-              PrsInt(cc,aot?IC_ABS_ADDR:IC_IMM_I64,reinterpret_cast<int64_t>(f->exe_addr));
+              PrsInt(caller,cc,aot?IC_ABS_ADDR:IC_IMM_I64,reinterpret_cast<int64_t>(f->exe_addr));
               if (aot && (cc.flags&CCF_ASM_EXPRESSIONS))
                 ++cc.abs_cnts.abs_addres;
             }
@@ -776,33 +830,33 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
           auto *ex=reinterpret_cast<CHashExport *>(h);
           if ((cc.flags&CCF_ASM_EXPRESSIONS) && !(cc.flags&CCF_AOT_COMPILE) && (h->type&HTF_IMM)) {
             ++cc.abs_cnts.c_addres;
-            PrsInt(cc,IC_IMM_I64,ex->val);
+            PrsInt(caller,cc,IC_IMM_I64,ex->val);
             caller.Lex(cc);
             return PE_MAYBE_MODIFIERS;
           }
           return PrsExport(cc,*ex,*max_prec,caller);
         } else if (!h && (cc.flags&CCF_ASM_EXPRESSIONS) && !cc.local_var_entry)
-          return PrsExport(cc,*PrsNewSym(cc,nullptr),*max_prec,caller);
+          return PrsExport(cc,*PrsNewSym(cc,nullptr,caller),*max_prec,caller);
       }
       PrsOperator(ps,op==IC_ADDR?reinterpret_cast<CHashClass *>(h):nullptr,(PREC_UNARY_PRE<<16)|op);
       return PE_UNARY_TERM2;
     }
     case TK_I64: case TK_CHAR_CONST: case TK_INS_BIN_SIZE:
-      ICAddCpp(cc,IC_IMM_I64,cc.cur_i64,cmp.internal_types[cc.cur_i64<0?RT_U64:RT_I64]);
+      caller.ICAdd(cc,IC_IMM_I64,cc.cur_i64,cmp.internal_types[cc.cur_i64<0?RT_U64:RT_I64]);
       caller.Lex(cc);
       break;
     case TK_F64:
-      ICAddCpp(cc,IC_IMM_F64,cc.cur_f64,cmp.internal_types[RT_F64]);
+      caller.ICAdd(cc,IC_IMM_F64,cc.cur_f64,cmp.internal_types[RT_F64]);
       caller.Lex(cc);
       break;
     case TK_STR: {
-      auto *cm=PrsString(cc);
+      auto *cm=PrsString(cc,caller);
       cm->str=LexExtStr(cc,caller.frame,&cm->st_len);
       cc.flags|=CCF_HAS_MISC_DATA;
       break;
     }
     case TK_INS_BIN: {
-      auto *cm=PrsString(cc);
+      auto *cm=PrsString(cc,caller);
       cm->str=const_cast<char *>(cc.cur_str);
       cm->st_len=cc.cur_str_len;
       cc.cur_str=nullptr;
@@ -813,11 +867,11 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
     case '$':
       if (cc.flags&CCF_ASM_EXPRESSIONS) {
         ++cc.abs_cnts.abs_addres;
-        PrsInt(cc,cc.flags&CCF_AOT_COMPILE?IC_ABS_ADDR:IC_IMM_I64,cc.aotc->rip);
+        PrsInt(caller,cc,cc.flags&CCF_AOT_COMPILE?IC_ABS_ADDR:IC_IMM_I64,cc.aotc->rip);
       } else if (cc.flags&CCF_CLASS_DOL_OFFSET)
-        PrsInt(cc,IC_IMM_I64,cc.class_dol_offset);
+        PrsInt(caller,cc,IC_IMM_I64,cc.class_dol_offset);
       else
-        PrsInt(cc,IC_RIP);
+        PrsInt(caller,cc,IC_RIP);
       caller.Lex(cc);
       break;
     case '(': {
@@ -851,7 +905,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
       if (!h) {
         if (!(cc.flags&CCF_ASM_EXPRESSIONS))
           caller.Except(cc,"Invalid lval at ");
-        return PrsExport(cc,*PrsNewSym(cc,nullptr),*max_prec,caller);
+        return PrsExport(cc,*PrsNewSym(cc,nullptr,caller),*max_prec,caller);
       }
       switch (h->type&-h->type) {
         case HTT_EXPORT_SYS_SYM:
@@ -880,7 +934,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
           else if (k==KW_OFFSET)
             caller.Parse(cc,PrsOffsetOfHC,PrsOffsetOfLinked);
           else {
-            PrsInt(cc,IC_IMM_I64,cc.token==TK_IDENT && (cc.hash_entry || cc.local_var_entry));
+            PrsInt(caller,cc,IC_IMM_I64,cc.token==TK_IDENT && (cc.hash_entry || cc.local_var_entry));
             caller.Lex(cc);
           }
           while (n--) {
@@ -923,7 +977,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       } else {
         auto *i=cc.coc.coc_head.last;
         if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
-          ICAddCpp(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,i->ic_class-1);
+          caller.ICAdd(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,i->ic_class-1);
         else
           --i->ic_class;
       }
@@ -939,7 +993,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       m=PrsField(cc,c,caller);
       caller.Lex(cc);
       c=PrsAddressClass(cc,m->member_class);
-      ICAddCpp(cc,IC_IMM_I64,m->offset,c);
+      caller.ICAdd(cc,IC_IMM_I64,m->offset,c);
       cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
       if (m->dim.next) {
         *dim=m->dim.next;
@@ -947,7 +1001,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       }
       if (m->flags&MLF_FUN)
         PrsFunPtr(cc,ps,m->fun_ptr);
-      ICAddCpp(cc,IC_ADD,0,c);
+      caller.ICAdd(cc,IC_ADD,0,c);
       return PE_UNARY_MODIFIERS;
     }
     case '(': {
@@ -982,7 +1036,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
         c=PrsAddressClass(cc,c);
       cc.coc.coc_head.last->ic_class=c;
-      ICAddCpp(cc,IC_HOLYC_TYPECAST,paren,c);
+      caller.ICAdd(cc,IC_HOLYC_TYPECAST,paren,c);
       if (cc.token!=')')
         caller.Except(cc,"Missing ')' at ");
       caller.Lex(cc);
@@ -999,14 +1053,14 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
         c=OptClassFwd(c-1);
         if (!c->ptr_stars_cnt)
           caller.Except(cc,"Not array or ptr ");
-        ICAddCpp(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,c);
+        caller.ICAdd(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,c);
       }
       int64_t stride=c[-1].size;
       if (auto *d=*dim) {
         stride*=uint64_t(d->total_cnt);
         *dim=d->next;
       }
-      ICAddCpp(cc,IC_IMM_I64,stride,c);
+      caller.ICAdd(cc,IC_IMM_I64,stride,c);
       auto old=cc.flags;
       if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,&ps))
         RaiseHolyC(COMPILER_ERROR);
@@ -1015,8 +1069,8 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
         caller.Except(cc,"Missing ']' at ");
       caller.Lex(cc);
       cc.coc.coc_head.last->ic_flags|=ICF_RES_TO_INT;
-      ICAddCpp(cc,IC_MUL,0,c);
-      ICAddCpp(cc,IC_ADD,0,c);
+      caller.ICAdd(cc,IC_MUL,0,c);
+      caller.ICAdd(cc,IC_ADD,0,c);
       // Indexing a pointer table can reach the final function pointer.
       // In (*table[i])(arg) the star calls it, without loading its code.
       if ((old&CCF_FUN_EXP) && !(old&(CCF_ARRAY|CCF_RAX)) && c->ptr_stars_cnt==2)
@@ -1044,22 +1098,24 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
                                 {__builtin_frame_address(0),frame});
 }
 
-extern "C" void COCCompileHC();
-
 uint8_t *LexExpression2BinLinked(CCmpCtrl &cc,int64_t *type,const CStmtCaller &caller)
 {
   auto trace=cc.flags&CCF_PASS_TRACE_PRESENT;
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
-  COCPushCpp(cc);
+  const CCmpHeap heap(&caller.frame);
+  PrsCodePush(cc,heap);
   COCInitCpp(cc);
   uint8_t *res=nullptr;
   if (caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,nullptr)) {
-    ICAddCpp(cc,IC_RETURN_VAL,0,nullptr);
-    ICAddCpp(cc,IC_RET,0,nullptr);
+    caller.ICAdd(cc,IC_RETURN_VAL,0,nullptr);
+    caller.ICAdd(cc,IC_RET,0,nullptr);
     int64_t size;
-    res=COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
+    if (heap.frame)
+      res=reinterpret_cast<uint8_t *>(heap.frame->Call(cc,COCCompileHC,&size,0,type));
+    else
+      res=COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
   }
-  COCPopCpp(cc);
+  PrsCodePop(cc,heap);
   cc.flags=(cc.flags&~CCF_PASS_TRACE_PRESENT)|trace;
   return res;
 }

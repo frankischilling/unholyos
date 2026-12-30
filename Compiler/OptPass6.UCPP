@@ -88,13 +88,14 @@ static bool OptDirectStore(const CIntermediateCodeABI &i,const CIntermediateCode
          !(prev.ic_flags&(ICF_RES_TO_F64|ICF_RES_TO_INT));
 }
 
-extern "C" void OptPass6Cpp(CCmpCtrl &cc)
+extern "C" void OptPass6Cpp(CCmpCtrl &cc,CExeFrame frame)
 {
-  OptPass6Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  OptPass6Linked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller)
+void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller,const CExeFrame *frame)
 {
+  const CCmpHeap heap(frame);
   const CCmpCaller lag{OptPass6LagHC,&caller};
   int64_t sp=0,mask=REGG_CLOBBERED;
   auto &ps=*cc.ps;
@@ -137,7 +138,7 @@ void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller)
       }
     }
     if (i->base.ic_code<=IC_NOP2)
-      OptFreeCpp(i);
+      heap.OptFree(i);
     i=next;
   }
   OptStackCheck(cc,caller);

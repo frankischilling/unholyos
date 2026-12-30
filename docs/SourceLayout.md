@@ -10026,13 +10026,28 @@ For example, the three register warnings in `OptPass3.HC` show
 A direct call to `UnusedExternWarning` instead shows the function
 and the three HolyC callers. The covered paths also include header
 mismatches, unused locals, duplicate types, parentheses and return
-warnings. The private `PrsExpressionBodyHC` adapter takes the caller chain
-as a fourth argument across the exception handler. The public
-`PrsExpression` arguments stay the same. For an invalid assignment to
+warnings. For a guest call, `PrsExpressionChecked` in `PrsExp.asm`
+keeps the HolyC frame across `SysTry`, `PrsExpression2` and `SysUntry`.
+The native path passes the caller chain to `PrsExpressionBodyHC` as
+a fourth argument. The public `PrsExpression` arguments stay the same.
+For an invalid assignment to
 a local record, `LexExcept` first reports `PrsExpression2 PrsExpression
 PrsVarLst`. When the handler finds entries left on the parser stack,
 the second error starts at `PrsExpression` and continues through
 `PrsVarLst PrsStmt`.
+
+When HeapLog is active, `CCmpHeap` calls the guest allocation and
+release entries with the compiler frame. This lets `Caller` see which
+parser or optimizer pass owns each intermediate instruction. With
+logging off, the compiler calls the allocator directly.
+
+In `Compiler/PrsExp.HC::PrsFunCall`, `COCPop` releases the saved outer
+queue before `ICAdd` emits `IC_CALL_START`. The C++ parser keeps the
+argument queues linked during parsing so an exception can unwind them.
+On success it detaches them, restores the enclosing queue and calls
+`COCAppend` for the arguments in reverse order. As in
+`Compiler/PrsLib.HC::COCDel`, `QueDel` releases the remaining
+instructions before the compiler releases strings and their records.
 
 `MemberAdd` uses the same chain for a duplicate member as it does for
 a duplicate type. An implicit `argc` or `argv` passes through
@@ -11500,13 +11515,27 @@ and remainder to avoid a compiler runtime dependency on 128-bit
 division. The block count and write bounds remain the same.
 
 `Kernel/KUtils.asm` shares return sequences for fixed calls with up to
-eight arguments outside the drawing loops. An unsigned byte result enters
+twelve arguments outside the drawing loops. An unsigned byte result enters
 at `MOVZX EAX,AL` before the common register restores. The final `RET`
 removes eight bytes per fixed HolyC argument. Variadic print calls share
 the zero-argument return so their callers still remove the arguments, as
 in `Compiler/OptPass789A.HC::IC_LEAVE`. Each adapter retains its own call
 to C++ and return address. This saves space in the two IDE test kernels
 without changing the DVD loader address or the packed export format.
+
+For kernel commands with zero through four arguments, two argument
+registers remain available for `CExeFrame`. The corresponding
+`HC_COMMAND_ENTRY` in `Kernel/KernelA.inc` passes RBP and the address
+of the command's own `.execute` callback. The callback follows a
+five-byte call to C++ and a five-byte near jump to the shared return.
+NASM checks that distance at assembly time. Commands that borrow
+another callback still pass its address explicitly.
+
+For example, `FileReadHC` calls `HC_COMMAND_3`, which loads the three
+HolyC arguments, puts RBP in RCX and the callback address in R8.
+The call at offset five in `FileReadHC` reaches `FileReadGuestCpp`.
+`Linux/Fixtures/PrivateMapProbe.HC` follows the relative displacement
+and checks the name, file, source line and editor link.
 
 ## File search and replacement
 
@@ -14655,10 +14684,11 @@ Each wider entry pushes its remaining arguments first and jumps to
 `HC_ENTRY_6.registers` with the original frame pointer and return address.
 [TempleOS memory map](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/MemOverview.DD)
 
-`Kernel/KStart32.HC::SYS_SEMAS` keeps its
-128-byte record stride and both guest symbol names. The native kernel
-allocates and clears the array in Adam's heap before starting interrupts
-or the scheduler. Separating Adam remains structural work.
+As in `Kernel/KStart32.HC::SYS_SEMAS`, the semaphore array has static
+storage and a 128-byte record stride. The native kernel clears it with
+the rest of BSS. `Kernel/KMain.UCPP` sets `sys_semas` to the aligned
+`SYS_SEMAS` array in `Kernel/KGlbls.UCPP` before interrupts start.
+
 The native compiler starts with the nine DolDoc functions declared in
 `Compiler/CExts.HC` unresolved. [Host modules](HostModules.md#doldoc-imports-during-startup)
 describes when the two `DocWrite` calling conventions and eight other

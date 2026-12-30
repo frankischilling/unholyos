@@ -161,13 +161,14 @@ static bool OptImm(const CIntermediateCodeABI &i)
   return i.base.ic_code==IC_IMM_I64 || i.base.ic_code==IC_IMM_F64;
 }
 
-static void OptZeroBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg)
+static void OptZeroBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg,
+                          const CCmpHeap &heap)
 {
   if (OptImm(arg)) {
     bool taken=(i.base.ic_code==IC_BR_ZERO)!=bool(arg.ic_data);
-    OptFreeCpp(&arg);
+    heap.OptFree(&arg);
     if (!taken) {
-      OptFreeCpp(&i);
+      heap.OptFree(&i);
       return;
     }
     i.arg1.type={};
@@ -186,13 +187,15 @@ static bool OptBitBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg,bool 
   return true;
 }
 
-extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs)
+extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs,CExeFrame frame)
 {
-  OptPass3Linked(cc,regs,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  OptPass3Linked(cc,regs,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
+void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller,
+                    const CExeFrame *context)
 {
+  const CCmpHeap heap(context);
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
   for (int j=0;j<REG_REGS_NUM;++j)
@@ -203,8 +206,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     size_t capacity=fun->cls.member_cnt;
     if (fun->cls.flags&FF_DOT_DOT_DOT)
       capacity+=2;
-    frame.mv=reinterpret_cast<COptMemberVar *>(
-        CAlloc(capacity*sizeof(*frame.mv),CurrentTask()->data_heap));
+    frame.mv=heap.Zero<COptMemberVar>(nullptr,capacity);
     if (capacity && !frame.mv)
       RaiseHolyC(0x6D654D74754FULL);
     for (auto *m=fun->cls.member_lst_and_root;m;m=m->next) {
@@ -224,7 +226,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     const auto code=i->base.ic_code;
     next=i->base.next;
     if (code==IC_NOP1) {
-      OptFreeCpp(i);
+      heap.OptFree(i);
       continue;
     }
     auto *c=i->ic_class;
@@ -283,7 +285,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         i->arg1={{i->res.type.raw_type,MDF_DISP>>8},a->arg1.reg,a->arg1.disp};
         i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
         i->base.ic_code=IC_MOV;
-        OptFreeCpp(a);
+        heap.OptFree(a);
         if (i->arg1.reg==REG_RBP)
           frame.Score(i->arg1.disp,false);
       } else if (auto *lag=OptLagCpp(i);lag && lag->base.ic_code==IC_ADD_CONST) {
@@ -294,8 +296,8 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         i->arg1={{i->res.type.raw_type,MDF_DISP>>8},lag2->arg1.reg,i->ic_data};
         i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
         i->base.ic_code=IC_MOV;
-        OptFreeCpp(lag2);
-        OptFreeCpp(lag);
+        heap.OptFree(lag2);
+        heap.OptFree(lag);
       }
       break;
     case IC__PP: case IC__MM: case IC_PP_: case IC_MM_:
@@ -324,13 +326,13 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         auto *lag=OptLagCpp(i);
         auto *lag2=lag ? OptLagCpp(lag) : nullptr;
         const bool rbp=lag2 && lag2->base.ic_code==IC_REG && lag2->arg1.reg==REG_RBP;
-        OptFreeCpp(a);
+        heap.OptFree(a);
         if (rbp) {
           i->ic_flags|=lag2->ic_flags;
           i->base.ic_code=IC_LEA;
           i->arg1={{i->arg1.type.raw_type,MDF_DISP>>8},REG_RBP,i->ic_data};
           frame.Score(i->ic_data,true);
-          OptFreeCpp(lag2);
+          heap.OptFree(lag2);
         }
       }
       break;
@@ -342,7 +344,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         i->ic_data=b->ic_data;
         i->base.ic_code=IC_SUB_CONST;
         i->arg2.type={};
-        OptFreeCpp(b);
+        heap.OptFree(b);
       }
       break;
     case IC_LESS: case IC_GREATER_EQU: case IC_GREATER: case IC_LESS_EQU:
@@ -392,11 +394,11 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     }
     case IC_BR_NOT_EQU: case IC_BR_EQU_EQU:
       if (OptImm(*a) && !a->ic_data) {
-        OptFreeCpp(a);
+        heap.OptFree(a);
         i->arg1=i->arg2;
         a=b;
       } else if (OptImm(*b) && !b->ic_data)
-        OptFreeCpp(b);
+        heap.OptFree(b);
       else {
         OptLabelUse(*i);
         break;
@@ -405,7 +407,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
       i->base.ic_code=code==IC_BR_EQU_EQU ? IC_BR_ZERO : IC_BR_NOT_ZERO;
       [[fallthrough]];
     case IC_BR_ZERO: case IC_BR_NOT_ZERO:
-      OptZeroBranch(*i,*a);
+      OptZeroBranch(*i,*a,heap);
       break;
     case IC_BR_AND_ZERO: case IC_BR_AND_NOT_ZERO:
       if (!OptBitBranch(*i,*a,false))
@@ -437,13 +439,13 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     case IC_BR_AND_AND_ZERO: case IC_BR_AND_AND_NOT_ZERO:
     case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
 missing:
-      Free(frame.mv);
+      heap.Release(frame.mv);
       OptMissingIC(cc,*i,caller);
     }
   }
   if (cc.htc.fun) {
     OptAllocateRegs(cc,regs,frame.mv,frame.count,used,caller);
-    Free(frame.mv);
+    heap.Release(frame.mv);
   }
   OptStackCheck(cc,caller);
 }

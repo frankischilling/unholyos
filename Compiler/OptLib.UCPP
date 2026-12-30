@@ -41,10 +41,22 @@ extern "C" void OptSetNOP2Cpp(CIntermediateCodeABI &i,int64_t stk_delta)
   i.arg1.type.mode=i.res.type.mode=0;
 }
 
-extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i)
+static void OptUnlink(CIntermediateCodeABI *i)
 {
   i->base.last->base.next=i->base.next;
   i->base.next->base.last=i->base.last;
+}
+
+extern "C" CIntermediateCodeABI *OptFreeGuestCpp(CIntermediateCodeABI *i,CExeFrame frame)
+{
+  OptUnlink(i);
+  frame.Invoke(i,_FREE);
+  return nullptr;
+}
+
+extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i)
+{
+  OptUnlink(i);
   Free(i);
   return nullptr;
 }
