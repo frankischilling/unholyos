@@ -145,10 +145,12 @@
 %define CHashTable_BODY         24
 %define HTG_FLAGS_MASK          0xFF000000
 %define CHash_TYPE		16
+%define CHashGeneric_USER_DATA0	24
 %define CHashExport_VAL		64
 %define CHashFun_EXE_ADDR	152
 %define HTT_EXPORT_SYS_SYM	1
 %define HTT_FUN			0x40
+%define HTT_FRAME_PTR		0x10000
 
 %define CExcept_HNDLR_CATCH	16
 %define CExcept_HNDLR_UNTRY	24
@@ -577,6 +579,8 @@ EXTERN %2
 ; calls. A user heap hook can change RBX and the other saved registers.
 %define HC_CALL_PRINT_HEAP 5
 %define HC_CALL_DISK 6
+; Combine expression evaluation with the register and stack cleanup mode.
+%define HC_CALL_EXPR 8
 %macro HC_INVOKE_SAVE_REGS 1
 	PUSH	RBP
 	MOV	RBP,RSI
@@ -663,16 +667,17 @@ HC_INVOKE_LEAVE:
 
 %macro HC_COMMAND_EXECUTE 0-1 0
 .execute:
-%if %1=1
+%if (%1)=1 || ((%1) & HC_CALL_EXPR)
 	TEST	RDX,RDX
 	JNZ	.nested
 	HC_CALL_CODE
 .nested:
 %endif
+%assign %%mode ((%1) & (HC_CALL_EXPR-1))
 %ifndef HC_SHARED_COMMANDS
-	HC_INVOKE_SAVE_REGS %1
+	HC_INVOKE_SAVE_REGS %%mode
 %endif
-%if %1=HC_CALL_DISK
+%if %%mode=HC_CALL_DISK
 	; A null entry runs a protected native body between this command's
 	; own SysTry and SysUntry sites. RDI points to CFileGuard.
 	TEST	RDX,RDX
@@ -703,19 +708,19 @@ HC_INVOKE_LEAVE:
 .dispatch:
 %endif
 %ifdef HC_SHARED_COMMANDS
-%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+%if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 	CALL	HC_INVOKE_HEAP
-%elif %1=HC_CALL_PRINT
+%elif %%mode=HC_CALL_PRINT
 	CALL	HC_INVOKE_PRINT
-%elif %1=HC_CALL_USER
+%elif %%mode=HC_CALL_USER
 	CALL	HC_INVOKE_USER
 %else
 	CALL	HC_INVOKE
 %endif
 %else
-	HC_INVOKE_PUSH %1
+	HC_INVOKE_PUSH %%mode
 %endif
-%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+%if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 %ifndef HC_SHARED_COMMANDS
 	LEA	RAX,[REL _FREE]
 	CMP	RDX,RAX
@@ -730,16 +735,16 @@ HC_INVOKE_LEAVE:
 .heap:
 %endif
 	CALL	RDX
-%if %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+%if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 .done:
 %endif
 %ifdef HC_SHARED_COMMANDS
-%if %1=HC_CALL_USER || %1=HC_CALL_PRINT_HEAP || %1=HC_CALL_DISK
+%if %%mode=HC_CALL_USER || %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 	JMP	HC_INVOKE_LEAVE
 %exitmacro
 %endif
 %endif
-	HC_INVOKE_POP %1
+	HC_INVOKE_POP %%mode
 %endmacro
 
 %define HC_CALL_CHECK 4
