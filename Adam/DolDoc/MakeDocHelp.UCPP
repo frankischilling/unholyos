@@ -423,12 +423,8 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
     return nullptr;
   char *link=nullptr;
   if (auto *path=DocSymbolFind(index,bytes,name)) {
-    auto *end=path;
-    while (end<index+bytes && *end!='\n')
-      end++;
-    if (end<index+bytes && end>path) {
+    if (const auto len=DocSymbolLength(path,index+bytes)) {
       constexpr char prefix[]="FL:::/";
-      const size_t len=end-path;
       link=reinterpret_cast<char *>(MAlloc(sizeof(prefix)+len,CurrentTask()->data_heap));
       if (link) {
         MemCpy(link,prefix,sizeof(prefix)-1);

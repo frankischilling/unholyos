@@ -6,11 +6,26 @@
 #include <iostream>
 #include <sstream>
 
+static void VerifySymbolLines()
+{
+  using RedSeaMedia::Require;
+  auto length=[](std::string_view text) {
+    return DocSymbolLength(text.data(),text.data()+text.size());
+  };
+  constexpr std::string_view last="A,B.HC,9223372036854775807";
+  Require(length(last)==last.size() && length("A.HC,01\r\nNext")==7 &&
+          length("A.HC,1\nB.HC,2")==6,"Incorrect end of a manual destination");
+  Require(!length("") && !length("A.HC,9223372036854775808") &&
+          !length("A.HC,1\rNext") && !length(std::string_view("A.HC,1\0,2",9)),
+          "Accepted a damaged manual destination");
+}
+
 // Trace includes on the finished DVD. The build machine can resolve an
 // omitted file even when the guest editor cannot open it.
 static void VerifyNativeLinks(const RedSeaMedia::CFiles &dvd,std::string_view symbols)
 {
   using RedSeaMedia::Require;
+  VerifySymbolLines();
   std::map<std::string,std::string> macros;
   size_t includes=0,links=0;
   for (const auto &[path,data]:dvd) {

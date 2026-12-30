@@ -44,11 +44,38 @@ Bool DocIndexReaders()
   return hits==32 && index_hits==32;
 }
 
+Bool DocIndexEdit(U8 *text,I64 expected,Bool compressed=FALSE)
+{
+  U8 *name="Symbols.TXT";
+  if (compressed) name="Symbols.TXT.Z";
+  if (!FileWrite(name,text,StrLen(text))) return FALSE;
+  Bool okay=DocIndexRow(expected);
+  return Del(name)==1 && okay;
+}
+
+I64 DocIndexLines()
+{
+  I64 bits=0;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,14",14)) bits|=1;
+  if (DocIndexEdit("ABC\tFirst.HC,1\nDocIndexItem\tExample.HC,23",23,TRUE)) bits|=2;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,31\r\nXYZ\tLast.HC,5",31)) bits|=4;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,",0)) bits|=8;
+  if (DocIndexEdit("DocIndexItem\tExample.HC\n",0)) bits|=16;
+  if (DocIndexEdit("DocIndexItem\t,1\n",0)) bits|=32;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,0\n",0)) bits|=64;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,-1\n",0)) bits|=128;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,7x\n",0)) bits|=256;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,9223372036854775808\n",0)) bits|=512;
+  if (DocIndexEdit("DocIndexItem\tExample.HC,6\tNext.HC,5\n",0)) bits|=1024;
+  if (DocIndexEdit("DocIndexItem\t\nXYZ\tLast.HC,5\n",0)) bits|=2048;
+  return bits;
+}
+
 U0 DocIndexChanges()
 {
   U8 boot=blkdev.boot_drv_let,*dir=DirCur,*disk=CAlloc(256*BLK_SIZE);
   U8 storage[2*BLK_SIZE],*line="DocIndexItem\tExample.HC,4\n",*s;
-  I64 bytes=StrLen(line),letter=DrvNextFreeLet('A'),bits=0;
+  I64 bytes=StrLen(line),letter=DrvNextFreeLet('A'),bits=0,rows=0;
   CBlkDev *bd=BlkDevNextFreeSlot(letter,BDT_RAM);
   CDirEntry a,b;
   CDate date=Now;
@@ -103,6 +130,7 @@ U0 DocIndexChanges()
       if (FileWrite("Symbols.TXT.Z",line,bytes,date) && DocIndexRow(4) &&
           Del("Symbols.TXT.Z")==1 && DocIndexRow(9)) bits|=8192;
       if (Del("Symbols.TXT")==1 && DocIndexRow(0)) bits|=2048;
+      rows=DocIndexLines;
     } catch
       Fs->catch_except=TRUE;
     blkdev.boot_drv_let=boot;
@@ -111,6 +139,6 @@ U0 DocIndexChanges()
   BlkDevDel(bd);
   Free(disk);
   Free(dir);
-  "Source index edits %X DONE\n",bits;
+  "Source index edits %X %X DONE\n",bits,rows;
 }
 DocIndexChanges;
