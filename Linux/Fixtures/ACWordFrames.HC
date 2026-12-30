@@ -153,6 +153,94 @@ Bool AcfDictEntry(I64 i,U8 *name,I64 block,Bool init)
     (!init || AcfSite(i+3,5,"ACInit")) && AcfSite(i+3,5+init,"AcfReload");
 }
 
+// KTask.HC allocates the child on Adam's code heap, the heap controls
+// on Adam's data heap and the remaining records on the child's heap.
+Bool AcfSpawn()
+{
+  I64 i,j,n=1+(sys_data_bp!=NULL),depth;
+  CTask *child;
+  for (j=0;j<acf_n;j++)
+    if (acf_req[j]==sizeof(CTask) && AcfSite(j,3,"Spawn")) break;
+  if (j+n+5>=acf_n || acf_owner[j]!=adam_task->code_heap ||
+      !AcfSite(j,2,"CAlloc")) return FALSE;
+  child=acf_p[j];
+  for (i=0;i<=n+5;i++) {
+    if (!i)
+      depth=3;
+    else if (i<=n) {
+      if (acf_req[j]!=sizeof(CHeapCtrl) || acf_owner[j]!=adam_task ||
+          !AcfSite(j,2,"CAlloc") || !AcfSite(j,3,"ACAlloc") ||
+          !AcfSite(j,4,"HeapCtrlInit")) return FALSE;
+      depth=5;
+    } else {
+      if (acf_owner[j]!=child) return FALSE;
+      depth=4;
+      switch (i-n) {
+        case 1:
+          if (acf_req[j]!=sizeof(CFPU)+15+8 ||
+              !AcfSite(j,2,"MAllocAligned")) return FALSE;
+          break;
+        case 2:
+        case 3:
+          if ((i==n+2 && acf_req[j]!=sizeof(CHashTable)) ||
+              (i==n+3 && acf_req[j]!=TASK_HASH_TABLE_SIZE*8) ||
+              !AcfSite(j,2,"CAlloc") || !AcfSite(j,3,"HashTableNew")) return FALSE;
+          depth=5;
+          break;
+        case 4:
+          if (acf_req[j]!=MEM_DFT_STK+offset(CTaskStk.stk_base) ||
+              !AcfSite(j,2,"TaskStkNew")) return FALSE;
+          break;
+        case 5:
+          if (acf_req[j]!=StrLen(blkdev.home_dir+2)+1 ||
+              !AcfSite(j,2,"StrNew")) return FALSE;
+          break;
+      }
+      if (!AcfSite(j,depth-1,"TaskInit")) return FALSE;
+    }
+    if (!AcfSite(j,1,"MAlloc") || !AcfSite(j,depth,"Spawn") ||
+        !AcfSite(j,depth+1,"AutoComplete") || !AcfSite(j,depth+2,"ACInit") ||
+        !AcfSite(j,depth+3,"AcfReload")) return FALSE;
+    j++;
+  }
+  return TRUE;
+}
+
+// A detached child can be released here without racing the scheduler.
+Bool AcfTaskDel()
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  U0 (*drop)(CTask *);
+  CTask *task;
+  CHeapCtrl *code,*data;
+  I64 i,n,sp=GetRSP;
+  drop=&TaskDel;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  task=Spawn(&AcfFree,,"Detached",-1,Fs,0x5800,0);
+  if (!task) return FALSE;
+  code=task->code_heap;
+  data=task->data_heap;
+  n=1+(data!=code);
+  acf_task=Fs;
+  acf_n=0;
+  ext[EXT_HEAPLOG_MALLOC]=&AcfAlloc;
+  ext[EXT_HEAPLOG_FREE]=&AcfFree;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  (*drop)(task);
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  acf_task=NULL;
+  if (GetRSP!=sp || acf_n!=n+1 || acf_p[0]!=code || acf_p[n-1]!=data ||
+      acf_p[n]!=task) return FALSE;
+  for (i=0;i<=n;i++)
+    if (acf_req[i]!=-1 || !AcfSite(i,1,"Free") ||
+        (i<n && !AcfSite(i,2,"HeapCtrlDel")) ||
+        !AcfSite(i,2+(i<n),"TaskDel") || !AcfSite(i,3+(i<n),"AcfTaskDel"))
+      return FALSE;
+  return TRUE;
+}
+
 Bool AcfReload(Bool init,U8 *words)
 {
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
@@ -399,6 +487,8 @@ U0 ACWordFrames()
     acd.word_lst_size=4;
     if (AcfReload(FALSE,buf)) bits|=16;
     if (AcfReload(TRUE,buf)) bits|=32;
+    if (AcfSpawn) bits|=0x4000;
+    if (AcfTaskDel) bits|=0x8000;
     for (i=CT_NONE;i<=CT_8_BIT;i++)
       if (AcfArchive(i)) Bts(&bits,i+5);
     HashTableDel(ac.hash_table);

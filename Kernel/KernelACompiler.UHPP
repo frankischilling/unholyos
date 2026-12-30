@@ -127,14 +127,23 @@ struct CExeFrame
     return execute(nullptr,rbp,entry,SIZE_MAX,nullptr);
   }
 
+  // Convert pointers and integers before sharing one function per argument count.
+  // The assembly entry still uses this call's HolyC RBP and return address.
+  template<class... T>
+  [[gnu::noinline]] static uint64_t InvokeWords(const void *first,const CExeFrame &frame,
+                                               void (*entry)(),T... values)
+  {
+    if constexpr (sizeof...(T)) {
+      const uint64_t args[]{values...};
+      return frame.execute(first,frame.rbp,entry,sizeof...(T),args);
+    } else
+      return frame.execute(first,frame.rbp,entry,0,nullptr);
+  }
+
   template<class... T>
   uint64_t Invoke(const void *first,void (*entry)(),T... values) const
   {
-    if constexpr (sizeof...(T)) {
-      const uint64_t args[]{uint64_t(values)...};
-      return execute(first,rbp,entry,sizeof...(T),args);
-    } else
-      return execute(first,rbp,entry,0,nullptr);
+    return InvokeWords(first,*this,entry,uint64_t(values)...);
   }
 
   template<class... T>

@@ -943,10 +943,17 @@ on the stack keeps the native search from adding a heap record.
 In `Kernel/StrPrint.HC`, `Silent` suppresses output after `PrintErr` and
 `PrintWarn` format the message and four caller addresses. The fixture
 checks 28 heap events per diagnostic, including the names that
-`StrPrintFunSeg` formats for `%p` and `%P`. Both guests printed
-`AC word frames 3FFF DONE` on VMware. These checks cover the listed
-callers. They leave the task that starts after the scan for a separate
-comparison.
+`StrPrintFunSeg` formats for `%p` and `%P`.
+
+The last two checks follow the local task calls in `Kernel/KTask.HC`
+and `Kernel/Mem/HeapCtrl.HC`. When `ACInit` turns autocomplete back on,
+`Spawn` allocates the task on Adam's code heap. The heap controls belong
+to Adam. The FPU state, hash table, stack and directory string belong to
+the child. A separate test releases a detached child and checks the
+callers of `Free` for each heap control and the task itself. TempleOS
+and both UnholyOS builds printed `AC word frames FFFF DONE` on VMware.
+These checks cover local creation and direct deletion. They do not
+trace the work queue on another CPU.
 
 [ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
 populated tables on a RAM drive. The two passes produce

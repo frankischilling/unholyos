@@ -13791,6 +13791,16 @@ task already holds a different drive with the same letter.
 That entry returns null on failure so startup can still reach
 `TaskInitFailed` without an exception handler.
 
+The HolyC entry for `Spawn` passes the caller's frame to its C++ body
+after the seven arguments and the native calling convention flag.
+`TaskInit` passes the task itself to the allocators, as in
+`Kernel/KTask.HC`. A heap hook can read that argument even when the
+task's code and data heaps are the same. `Kernel/KernelACompiler.UHPP`
+converts the arguments after the first to 64-bit words before calling
+`CExeFrame::InvokeWords`. Calls with the same number of arguments can
+share the conversion to the HolyC stack layout. Each assembly entry
+keeps its own return address for `Caller`.
+
 `Linux/Fixtures/TaskHeapProbe.HC` calls both HolyC entries on a detached
 task. It limits the block pool to fail each allocation in turn, then
 checks the exception, task fields, heap usage and lock bits. It also
@@ -13943,8 +13953,9 @@ address opens the code that runs there.
 `Kernel/KExcept.HC` walks return addresses inside the caller. In
 `Kernel/KTask.asm` and `Kernel/MultiProc.asm`, the public return labels
 inside the `Spawn`, `SpawnQue` and `JobQue` adapters precede a five-byte
-jump. The ELF sizes include this jump. The address probe follows both
-ends of it to the macro call in the correct file. The native body
+jump. The ELF sizes include this jump. The `Spawn` range also includes
+the 12-byte callback that follows it. The address probe follows both
+ends of each jump to the macro call in the correct file. The native body
 test also checks the boundaries of the startup, scheduler, heap,
 input, sound, graphics and ODE routines. It excludes the message after
 `SYS_NO_BOOT_MEMORY` and the scale factor after `SpriteAngleBlend`.

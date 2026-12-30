@@ -831,7 +831,7 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           CTask *parent, int64_t stk_size, uint64_t flags);
 extern "C" [[gnu::noinline]] CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,
     const char *name,int64_t target_cpu,CTask *parent,int64_t stk_size,
-    uint64_t flags,bool holyc);
+    uint64_t flags,bool holyc,CExeFrame frame={});
 
 extern CCntsGlbls cnts;
 

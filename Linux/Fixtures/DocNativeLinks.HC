@@ -323,7 +323,8 @@ U0 DocNativeLinks()
     bits|=128;
   DocDel(doc);
   if (NativeAddressRow) bits|=256;
-  if (NativeTaskReturn(&Spawn,15,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
+  if (NativeTaskReturn(&Spawn,24,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,") &&
+      NativeTaskReturn(&Spawn,36,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
     bits|=512;
   if (NativeTaskReturn(&SpawnQue,15,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,"))
     bits|=1024;

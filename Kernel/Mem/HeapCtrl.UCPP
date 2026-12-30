@@ -28,7 +28,17 @@ extern "C" CHeapCtrl *HeapCtrlInitCpp(CHeapCtrl *hc,CTask *task,CBlkPool *bp)
   return HeapCtrlInit(hc,task,bp);
 }
 
-extern "C" void HeapCtrlDel(CHeapCtrl *hc)
+extern "C" void ACAllocHC(),_FREE();
+
+extern "C" CHeapCtrl *HeapCtrlInitGuest(CHeapCtrl *hc,CTask *task,CBlkPool *bp,CExeFrame frame)
+{
+  if (!hc)
+    hc=reinterpret_cast<CHeapCtrl *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CHeapCtrl)),ACAllocHC));
+  return HeapCtrlInit(hc,task,bp);
+}
+
+extern "C" void HeapCtrlDelGuest(CHeapCtrl *hc,CExeFrame frame)
 {
   if (!hc)
     return;
@@ -41,5 +51,13 @@ extern "C" void HeapCtrlDel(CHeapCtrl *hc)
       m=next;
     }
   }
-  Free(hc);
+  if (frame.execute)
+    frame.Invoke(hc,_FREE);
+  else
+    Free(hc);
+}
+
+extern "C" void HeapCtrlDel(CHeapCtrl *hc)
+{
+  HeapCtrlDelGuest(hc,{});
 }
