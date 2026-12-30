@@ -528,12 +528,13 @@ allocated section.
 | ELF relocation | Defined symbol | Imported symbol |
 | --- | --- | --- |
 | `R_X86_64_PC32`, `R_X86_64_PLT32` | Write `S+A-P` after a signed 32-bit range check | Require `A=-4`; emit `IET_REL_I32` |
+| `R_X86_64_32` | Write a four-byte payload offset and add its site to `IET_ABS_ADDR` | Require `A=0` and emit `IET_IMM_U32` |
 | `R_X86_64_64` | Write a nonnegative payload offset and add its low 32 bits to `IET_ABS_ADDR` | Require `A=0`; emit `IET_IMM_I64` |
 | `R_X86_64_GOTPCREL`, `R_X86_64_GOTPCRELX`, `R_X86_64_REX_GOTPCRELX` | Resolve the instruction's displacement to an internal GOT slot; relocate that slot through `IET_ABS_ADDR` | Resolve the displacement to an internal GOT slot; patch that slot with `IET_IMM_I64` |
 
 The reference loader adjusts only four bytes for `IET_ABS_ADDR`. The
-producer initializes each internal pointer as a full eight-byte value
-with zero upper 32 bits. The normal code-heap load must place the complete
+producer writes four bytes for a 32-bit field. For an eight-byte field
+it also clears the upper 32 bits. The normal code-heap load must place the complete
 allocation below 2 GiB, so adding the module base to the low 32 bits preserves
 the pointer. Caller-supplied fixed load addresses are outside this
 producer's contract.
@@ -543,7 +544,13 @@ address or displacement; they do not preserve an existing addend.
 Consequently, an external absolute pointer such as `external_data+8`
 is rejected even when PIC compilation emits it. The diagnostic identifies
 the object, section, field offset, symbol, relocation type, and addend.
-The first implementation also rejects `R_X86_64_32` and `R_X86_64_32S`.
+The signed `R_X86_64_32S` form remains unsupported. For an imported
+`R_X86_64_32`, both linkers use the same four-byte absolute import as
+`IC_ADDR_IMPORT` in Terry A. Davis's `Compiler/OptPass789A.HC`.
+`Kernel/KLoad.HC::LoadOneImport` writes the low 32 bits of the resolved
+address. This keeps the sprite editor's service table at four bytes
+per entry even when a group also contains relative calls or full
+eight-byte pointers.
 
 The destination is replaced only after validation and complete output
 generation. The writer uses a temporary file in the destination directory

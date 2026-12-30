@@ -1733,6 +1733,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Adam/Opt/Utils/Profiler");
   adapter_source("FindWiz","Adam/Opt/Utils/FindWiz");
   adapter_source("HostChgDsk","Adam/Host");
+  for (const char *name:{"PopUpColor","PopUpColorLighting","PopUpTransform",
+                         "DitherColorDrawIt","DitherColor2","PopUpColorDither"})
+    adapter_source(name,"Adam/DolDoc/DocGr");
   for (const char *name:{"TOSStaffIns","TOSStdIns"})
     adapter_source(name,"Adam/Opt/Utils/TOS");
   adapter_source("ToDolDoc","Adam/Opt/Utils/ToDolDoc");

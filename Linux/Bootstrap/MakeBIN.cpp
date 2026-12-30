@@ -565,9 +565,7 @@ static std::vector<CRelocation> ReadRelocations(const CElfFile &elf,
           Fail(location + ": missing explicit import binding");
         auto &binding = bindings.imports[found->second];
         binding.used = true;
-        if (type == R_X86_64_32)
-          Fail(location + ": absolute U32 entries require an internal symbol");
-        if (type == R_X86_64_64 && rel.r_addend != 0)
+        if ((type == R_X86_64_64 || type == R_X86_64_32) && rel.r_addend != 0)
           Fail(location +
                ": unsupported external absolute addend (expected zero)");
         if ((type == R_X86_64_PC32 || type == R_X86_64_PLT32) &&
@@ -658,7 +656,8 @@ static CBinImage MakeLayout(CElfFile &elf, CBindings &bindings)
     } else if (IsUnboundWeak(elf,bindings,rel.symbol)) {
       value=static_cast<uint64_t>(rel.addend);
     } else if (elf.symbols[rel.symbol].header.st_shndx == SHN_UNDEF) {
-      const uint8_t type = rel.type == R_X86_64_64 ? IET_IMM_I64 : IET_REL_I32;
+      const uint8_t type = rel.type == R_X86_64_64 ? IET_IMM_I64 :
+                           rel.type == R_X86_64_32 ? IET_IMM_U32 : IET_REL_I32;
       image.imports.at(bindings.import_symbols.at(rel.symbol))
           .push_back({rel.offset, type});
     } else {

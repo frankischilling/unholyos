@@ -67,6 +67,8 @@ COdeF64 *D3MulEquCpp(COdeF64 *prod, COdeF64 s);
 COdeF64 *D3DivEquCpp(COdeF64 *quot, COdeF64 s);
 CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
 void SettingsPopCpp(CTask *task,int64_t flags);
+char *SpriteElem2SummaryCpp(const CSprite *elem);
+int64_t Mat4x4NormSqr65536Cpp(const int64_t *r);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void IntEntryGetHC(), IntEntrySetHC(), MPIntHC(), MPIntAllHC(), MPNMIntHC(), MPHaltHC();
 void IntsInitHC(),IntFaultHndlrsNewHC(),IntInit1HC(),IntInit2HC(),IntCore0TimerHndlrHC();
@@ -426,8 +428,6 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFi
      PopUpRunFileHC(), EdLinkCvtHC(), DocCenterHC(), DocCollapseHC();
 void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
-void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
-void DitherColorDrawItHC(), DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void SysTimerReadHC(), tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();

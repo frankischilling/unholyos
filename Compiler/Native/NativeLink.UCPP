@@ -821,8 +821,8 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
         if (type!=LR_64 && !LinkIsGot(type))
           return NL_RELOCATION;
       } else if (!s.sym.section) {
-        if (s.import==LINK_NONE || type==LR_32 ||
-            (type==LR_64 && rela.addend!=0) ||
+        if (s.import==LINK_NONE ||
+            ((type==LR_64 || type==LR_32) && rela.addend!=0) ||
             ((type==LR_PC32 || type==LR_PLT32) && rela.addend!=-4) ||
             (type==LR_PLT32 && link.bindings[s.import].kind==LB_DATA))
           return NL_RELOCATION;
@@ -875,7 +875,7 @@ static CNativeLinkError LinkLayout(CNativeLink &link)
       r.value=uint64_t(r.addend);
       continue;
     } else if (!s.sym.section) {
-      r.patch=r.type==LR_64?IET_IMM_I64:IET_REL_I32;
+      r.patch=r.type==LR_64?IET_IMM_I64:r.type==LR_32?IET_IMM_U32:IET_REL_I32;
       link.bindings[s.import].sites++;
       continue;
     } else if (!LinkSymbolOffset(link,r.symbol,target))
@@ -1002,7 +1002,8 @@ static CNativeLinkError LinkImage(CNativeLink &link,uint8_t *&result,size_t &siz
     const char *name=b.guest_name;
     for (size_t j=0;j<link.rel_count;j++) {
       const auto &r=link.rels[j];
-      if (r.symbol==b.symbol && (r.patch==IET_IMM_I64 || r.patch==IET_REL_I32)) {
+      if (r.symbol==b.symbol && (r.patch==IET_IMM_I64 || r.patch==IET_IMM_U32 ||
+                               r.patch==IET_REL_I32)) {
         p=LinkPatch(p,r.patch,r.offset,name);
         name=nullptr;
       }
