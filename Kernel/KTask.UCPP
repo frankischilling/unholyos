@@ -4,6 +4,9 @@
 #include "BlkDev/DskATA.UHPP"
 
 extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC();
+extern "C" void _MALLOC(),_FREE(),CAllocHC(),MAllocAlignedHC(),HashTableNewHC(),StrNewHC();
+extern "C" void TaskStkNewHC(),HeapCtrlInitHC(),TaskInitHC() asm("TaskInit");
+extern "C" void TaskDelHC(),HeapCtrlDelHC();
 
 extern "C" void ExitLogCpp(const uintptr_t *frame)
 {
@@ -328,20 +331,24 @@ static bool TaskCanParent(CTask *task)
   return true;
 }
 
-static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
+static CFPU *TaskFPUInit(CTask *task,const CFPU *initial,CExeFrame frame)
 {
-  auto *fpu = reinterpret_cast<CFPU *>(MAllocAligned(sizeof(CFPU), 16, hc));
+  auto *fpu=frame.execute?reinterpret_cast<CFPU *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CFPU)),MAllocAlignedHC,16,task,0)):
+      reinterpret_cast<CFPU *>(MAllocAligned(sizeof(CFPU),16,task->data_heap));
   if (!fpu)
     return nullptr;
   MemCpy(fpu, initial, sizeof(CFPU));
   return fpu;
 }
 
-static CTaskStk *TaskStkNew(size_t size,CTask *task)
+static CTaskStk *TaskStkNew(size_t size,CTask *task,CExeFrame frame={})
 {
   if (size > SIZE_MAX - sizeof(CTaskStk))
     return nullptr;
-  auto *ptr=MAlloc(size+sizeof(CTaskStk),task->data_heap);
+  const size_t bytes=size+sizeof(CTaskStk);
+  auto *ptr=frame.execute?reinterpret_cast<uint8_t *>(frame.Invoke(
+      reinterpret_cast<void *>(bytes),_MALLOC,task)):MAlloc(bytes,task->data_heap);
   if (!ptr)
     return nullptr;
   auto *stk = reinterpret_cast<CTaskStk *>(ptr);
@@ -351,9 +358,9 @@ static CTaskStk *TaskStkNew(size_t size,CTask *task)
   return stk;
 }
 
-extern "C" CTaskStk *TaskStkNewGuest(size_t size,CTask *task)
+extern "C" CTaskStk *TaskStkNewGuest(size_t size,CTask *task,CExeFrame frame)
 {
-  auto *stk=TaskStkNew(size,task);
+  auto *stk=TaskStkNew(size,task,frame);
   if (!stk)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
   return stk;
@@ -368,7 +375,7 @@ extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
 
-static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc)
+static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc,CExeFrame frame={})
 {
   auto *area = reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
   auto *hc = task->code_heap;
@@ -396,16 +403,20 @@ static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc)
 
   auto *data = task->data_heap;
   // In KTask.HC a failed allocation throws before its destination changes.
-  auto *fpu=TaskFPUInit(data,&area->init_fpu_mmx);
+  auto *fpu=TaskFPUInit(task,&area->init_fpu_mmx,frame);
   if (!fpu)
     return nullptr;
   task->fpu_mmx=fpu;
-  auto *table=holyc?HashTableNewCpp(TASK_HASH_TABLE_SIZE,data):
-                    HashTableNew(TASK_HASH_TABLE_SIZE,data);
+  auto *table=frame.execute?reinterpret_cast<CHashTable *>(frame.Invoke(
+      reinterpret_cast<void *>(TASK_HASH_TABLE_SIZE),HashTableNewHC,task)):
+      holyc?HashTableNewCpp(TASK_HASH_TABLE_SIZE,data):HashTableNew(TASK_HASH_TABLE_SIZE,data);
   if (!table)
     return nullptr;
   task->hash_table=table;
-  auto *stk=TaskStkNew(stk_size?stk_size:MEM_DFT_STK,task);
+  if (!stk_size)
+    stk_size=MEM_DFT_STK;
+  auto *stk=frame.execute?reinterpret_cast<CTaskStk *>(frame.Invoke(
+      reinterpret_cast<void *>(stk_size),TaskStkNewHC,task)):TaskStkNew(stk_size,task);
   if (!stk)
     return nullptr;
   task->stk=stk;
@@ -424,7 +435,9 @@ static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc)
     const unsigned index=*home-'A';
     task->cur_dv=index<DRVS_NUM?blkdev.let_to_drv[index]:nullptr;
   }
-  auto *dir=StrNew(home?home+2:HOME_DIR,data);
+  const char *path=home?home+2:HOME_DIR;
+  auto *dir=frame.execute?reinterpret_cast<char *>(frame.Invoke(path,StrNewHC,task)):
+                            StrNew(path,data);
   if (!dir)
     return nullptr;
   task->cur_dir=dir;
@@ -439,9 +452,9 @@ extern "C" CTask *TaskInitBootCpp(CTask *task,size_t stk_size)
   return TaskInit(task,stk_size,false);
 }
 
-extern "C" CTask *TaskInitGuest(CTask *task,size_t stk_size)
+extern "C" CTask *TaskInitGuest(CTask *task,size_t stk_size,CExeFrame frame)
 {
-  if (!TaskInit(task,stk_size,true))
+  if (!TaskInit(task,stk_size,true,frame))
     RaiseHolyC(0x6D654D74754FULL); // OutMem
   return task;
 }
@@ -567,7 +580,7 @@ extern "C" uint64_t IsSuspendedCpp(CTask *task)
          (__atomic_load_n(&task->task_flags, __ATOMIC_RELAXED) & TASKF_SUSPENDED);
 }
 
-extern "C" void TaskDel(CTask *task)
+extern "C" void TaskDelGuest(CTask *task,CExeFrame frame)
 {
   if (!task)
     return;
@@ -575,15 +588,27 @@ extern "C" void TaskDel(CTask *task)
   MenuForgetTask(task);
   auto *code = task->code_heap;
   auto *data = task->data_heap;
-  HeapCtrlDel(code);
-  if (data != code)
-    HeapCtrlDel(data);
-  Free(task);
+  if (frame.execute) {
+    frame.Invoke(code,HeapCtrlDelHC);
+    if (data!=code)
+      frame.Invoke(data,HeapCtrlDelHC);
+    frame.Invoke(task,_FREE);
+  } else {
+    HeapCtrlDel(code);
+    if (data!=code)
+      HeapCtrlDel(data);
+    Free(task);
+  }
+}
+
+extern "C" void TaskDel(CTask *task)
+{
+  TaskDelGuest(task,{});
 }
 
 CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
              int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,
-             bool holyc)
+             bool holyc,CExeFrame frame)
 {
   if (target_cpu>=0)
     return SpawnQue(fp_start_addr,data,task_name,target_cpu,parent,stk_size,flags,holyc);
@@ -594,7 +619,10 @@ CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
     parent = cpu->seth_task;
   if (!TaskValidateCpp(parent))
     return nullptr;
-  auto *task=reinterpret_cast<CTask *>(CAlloc(sizeof(CTask),adam_task->code_heap));
+  auto *code=adam_task->code_heap;
+  auto *task=frame.execute?reinterpret_cast<CTask *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CTask)),CAllocHC,code)):
+      reinterpret_cast<CTask *>(CAlloc(sizeof(CTask),code));
   if (!task) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL); // OutMem
@@ -603,11 +631,17 @@ CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
   task->task_signature = TASK_SIGNATURE_VAL;
   task->parent_task = parent;
   task->gs = cpu;
-  task->code_heap = HeapCtrlInit(task, SYS_CODE_BP);
+  auto heap=[&](CBlkPool *bp) {
+    return frame.execute?reinterpret_cast<CHeapCtrl *>(frame.Invoke(nullptr,
+        HeapCtrlInitHC,task,bp)):HeapCtrlInit(task,bp);
+  };
+  task->code_heap=heap(SYS_CODE_BP);
   if (!task->code_heap && holyc)
     RaiseHolyC(0x6D654D74754FULL);
-  task->data_heap = SYS_DATA_BP ? HeapCtrlInit(task, SYS_DATA_BP) : task->code_heap;
-  if (!task->code_heap || !task->data_heap || !TaskInit(task,stk_size,holyc)) {
+  task->data_heap=SYS_DATA_BP?heap(SYS_DATA_BP):task->code_heap;
+  if (frame.execute)
+    frame.Invoke(task,TaskInitHC,stk_size);
+  else if (!task->code_heap || !task->data_heap || !TaskInit(task,stk_size,holyc)) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL);
     TaskDel(task);
@@ -772,7 +806,7 @@ extern "C" CTask *TaskEnd()
   return next;
 }
 
-extern "C" void TaskKillDying()
+extern "C" void TaskKillDyingGuest(CExeFrame frame)
 {
   auto *cpu = CurrentCPU();
   auto now=[] { return int64_t(__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)); };
@@ -785,11 +819,19 @@ extern "C" void TaskKillDying()
   while (cpu->next_dying!=head && cpu->next_dying->wake_jiffy<now()) {
     auto *task = cpu->next_dying;
     QueRem(*task);
-    TaskDel(reinterpret_cast<CTask *>(task));
+    if (frame.execute)
+      frame.Invoke(task,TaskDelHC);
+    else
+      TaskDel(reinterpret_cast<CTask *>(task));
   }
   TaskDyingUnlock(cpu);
   cpu->kill_jiffy=now()+DYING_JIFFIES;
   SetRFlags(flags);
+}
+
+extern "C" void TaskKillDying()
+{
+  TaskKillDyingGuest({});
 }
 
 extern "C" [[noreturn]] void TaskInitFailed()

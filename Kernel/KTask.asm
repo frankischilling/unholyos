@@ -167,14 +167,14 @@ EXTERN IsSuspendedCpp
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1
 GLOBAL TaskStkNewHC
 EXTERN TaskStkNewGuest
-HOLYC_CPP TaskStkNewHC,TaskStkNewGuest,2
+HOLYC_COMMAND TaskStkNewHC,TaskStkNewGuest,2,0,HC_CALL_USER
 GLOBAL TaskInit,TaskInitBoot
 EXTERN TaskInitGuest,TaskInitBootCpp
-HOLYC_CPP TaskInit,TaskInitGuest,2
+HOLYC_COMMAND TaskInit,TaskInitGuest,2,0,HC_CALL_USER
 HOLYC_CPP TaskInitBoot,TaskInitBootCpp,2
 GLOBAL SpawnHC:function (SpawnHC.end-SpawnHC)
 EXTERN Spawn
-HOLYC_CPP SpawnHC,Spawn,7,0,HC_TASK_ARGS
+HOLYC_CPP SpawnHC,Spawn,7,0,HC_TASK_ARGS,HC_CALL_USER
 SpawnHC.end:
 GLOBAL TaskDerivedValsUpdateHC
 EXTERN TaskDerivedValsUpdateCpp
@@ -234,13 +234,13 @@ EXTERN UserCpp
 HOLYC_PRINT UserHC,UserCpp,1
 
 GLOBAL TaskDelHC
-EXTERN TaskDel
-HOLYC_CPP TaskDelHC,TaskDel,1
+EXTERN TaskDelGuest
+HOLYC_COMMAND TaskDelHC,TaskDelGuest,1,0,HC_CALL_USER
 GLOBAL TaskEndHC
 EXTERN TaskEnd
 HOLYC_CPP TaskEndHC,TaskEnd,0
 GLOBAL TaskKillDyingHC
-EXTERN TaskKillDying
-HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
+EXTERN TaskKillDyingGuest
+HOLYC_COMMAND TaskKillDyingHC,TaskKillDyingGuest,0,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

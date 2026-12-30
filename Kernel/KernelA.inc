@@ -447,10 +447,14 @@ EXTERN %1
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 ; An optional fifth argument runs on the original HolyC stack.
 ; HC_TASK_ARGS appends the native holyc flag after the stack arguments.
-%macro HOLYC_CPP 3-5 0
+; A sixth argument gives Spawn a CExeFrame after that flag.
+%macro HOLYC_CPP 3-6 0
 %1:
 %ifidni %5,HC_TASK_ARGS
 	HC_FRAME_SETUP 6
+%if %0=6
+	HC_FRAME_STACK 6,1
+%endif
 %if %3=8
 	PUSH	RAX
 %elif %3!=7
@@ -464,7 +468,7 @@ EXTERN %1
 	CALL	%2
 	; KExcept walks the C++ body and resumes at its HolyC caller.
 	GLOBAL	%1 %+ .return
-%1 %+ .return:
+.return:
 %else
 %if %0=5
 	%5
@@ -478,6 +482,9 @@ EXTERN %1
 	JMP	HC_RETURN_U8_%3
 %else
 	JMP	HC_RETURN_%3
+%endif
+%if %0=6
+	HC_COMMAND_EXECUTE %6
 %endif
 %exitmacro
 %endif

@@ -3,7 +3,7 @@
 #include "AutoComplete.UHPP"
 #include "../Gr/GrGlbls.UHPP"
 
-extern "C" void ACTaskHC(), ACTaskEndCBHC();
+extern "C" void ACTaskHC(),ACTaskEndCBHC(),SpawnHC(),AutoCompleteHC();
 extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                                CTask *task);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
@@ -277,6 +277,11 @@ extern "C" void ACTaskCpp(int64_t)
 
 extern "C" uint64_t AutoCompleteCpp(uint8_t val)
 {
+  return CallHolyC1(reinterpret_cast<uintptr_t>(AutoCompleteHC),val);
+}
+
+extern "C" uint64_t AutoCompleteGuest(uint8_t val,CExeFrame frame)
+{
   while (__atomic_load_n(&ac.flags, __ATOMIC_RELAXED) & ACF_INIT_IN_PROGRESS)
     SleepCpp(10);
   auto *task = ac.task;
@@ -286,8 +291,9 @@ extern "C" uint64_t AutoCompleteCpp(uint8_t val)
   if (val) {
     if (enabled) {
       if (!running) {
-        ac.task = SpawnCpp(reinterpret_cast<uintptr_t>(ACTaskHC), nullptr,
-                           "AutoComplete", -1, nullptr, 0, JOBF_ADD_TO_QUE);
+        static constexpr char name[TASK_NAME_LEN]="AutoComplete";
+        ac.task=reinterpret_cast<CTask *>(frame.Invoke(
+            reinterpret_cast<void *>(ACTaskHC),SpawnHC,0,name,-1,0,0,JOBF_ADD_TO_QUE));
         if (ac.task)
           TaskWaitCpp(ac.task, false);
       }

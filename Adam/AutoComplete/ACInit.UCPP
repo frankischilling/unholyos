@@ -3,7 +3,7 @@
 #include "AutoComplete.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void ACScanFilesHC(), ACProgressTaskHC(), MoveHC();
+extern "C" void ACScanFilesHC(),ACProgressTaskHC(),MoveHC(),AutoCompleteHC(),SpawnHC();
 extern "C" void ACAllocHC(),AStrNewHC(),FilesFindHC(),FileReadHC(),PrintHC(),_FREE(),DirTreeDelHC();
 extern "C" void AMAllocHC(),MStrUtilHC(),FileFindHC(),HashTableDelHC(),HashTableNewHC();
 
@@ -345,7 +345,7 @@ extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
   // ACInit.HC resolves the device before changing the active dictionary.
   auto *bd=Let2BlkDevCpp(0,true);
   __atomic_fetch_and(&SYS_RUN_LEVEL,~RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
-  AutoCompleteCpp(false);
+  frame.Invoke(nullptr,AutoCompleteHC);
   while (__atomic_fetch_or(&ac.flags, ACF_INIT_IN_PROGRESS, __ATOMIC_ACQUIRE) &
          ACF_INIT_IN_PROGRESS)
     _YIELD();
@@ -356,9 +356,8 @@ extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
     if (bd->type != BDT_RAM) {
       __atomic_store_n(&ac_progress_started, false, __ATOMIC_RELAXED);
       __atomic_store_n(&ac_progress_stop, false, __ATOMIC_RELAXED);
-      task = SpawnCpp(reinterpret_cast<uintptr_t>(ACProgressTaskHC),
-                      reinterpret_cast<uint8_t *>(&ac_progress_started), nullptr,
-                      -1, nullptr, 0, JOBF_ADD_TO_QUE);
+      task=reinterpret_cast<CTask *>(frame.Invoke(reinterpret_cast<void *>(ACProgressTaskHC),
+          SpawnHC,&ac_progress_started,0,-1,0,0,JOBF_ADD_TO_QUE));
       if (task) {
         task_num = task->task_num;
         while (!__atomic_load_n(&ac_progress_started, __ATOMIC_ACQUIRE) &&
@@ -406,7 +405,7 @@ extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
   if (ac.hash_table)
     __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
-  AutoCompleteCpp(true);
+  frame.Invoke(reinterpret_cast<void *>(1),AutoCompleteHC);
 }
 
 extern "C" int64_t AutoCompleteSizeCpp()

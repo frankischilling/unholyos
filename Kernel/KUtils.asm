@@ -224,7 +224,7 @@ EXTERN Mat4x4EquCpp
 EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
 EXTERN DCSymmetrySetCpp
-EXTERN MemPageTable,HeapCtrlInitCpp,HeapCtrlDel
+EXTERN MemPageTable,HeapCtrlInitGuest,HeapCtrlDelGuest
 EXTERN StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilGuestCpp
@@ -482,8 +482,8 @@ HOLYC_COMMAND KDDocPutSHC,KDDocPutSCpp,1,1,HC_CALL_PRINT
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
 
 HOLYC_CPP MemPageTableHC,MemPageTable,1
-HOLYC_CPP HeapCtrlInitHC,HeapCtrlInitCpp,3
-HOLYC_CPP HeapCtrlDelHC,HeapCtrlDel,1
+HOLYC_COMMAND HeapCtrlInitHC,HeapCtrlInitGuest,3,0,HC_CALL_USER
+HOLYC_COMMAND HeapCtrlDelHC,HeapCtrlDelGuest,1,0,HC_CALL_USER
 ; Keep the short string scans inline.
 %undef HC_SHARED_RETURNS
 HOLYC_CPP StrOccHC,StrOccCpp,2
