@@ -950,7 +950,6 @@ import native ScanKeyCpp __unholyos_sysv.ScanKeyCpp
 import native StrFindCpp __unholyos_sysv.StrFindCpp
 import native StrMatchCpp __unholyos_sysv.StrMatchCpp
 import native CeilU64Cpp __unholyos_sysv.CeilU64Cpp
-import native StrLastRemCpp __unholyos_sysv.StrLastRemCpp
 import native _Z14FilesFindMatchPKcS0_m __unholyos_sysv.FilesFindMatch
 import native _Z9DocInsDocR4CDocS0_ __unholyos_sysv.DocInsDoc
 import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.FsFileLookup
@@ -1404,6 +1403,14 @@ import holyc BeepHC Beep
 import holyc Freq2OnaHC Freq2Ona
 import holyc FilesFindHC FilesFind
 import holyc DirTreeDelHC DirTreeDel
+import holyc DirEntryDelHC DirEntryDel
+import holyc _MALLOC MAlloc
+import holyc CAllocHC CAlloc
+import holyc _FREE Free
+import holyc MStrPrintHC MStrPrint
+import holyc PutFileLinkHC PutFileLink
+import holyc StrNewHC StrNew
+import holyc StrLastRemHC StrLastRem
 import holyc DocTopHC DocTop
 import holyc DocReadHC DocRead
 import holyc DocPrintHC DocPrint

@@ -6662,8 +6662,16 @@ a pointer to a terminated tree and expects complete input.
 The boot kernel retains the directory lookup and flag routines.
 `DirTreeSerializeSize`
 and `DirTreeSerializeFill` include the final zero in their byte counts.
-`DirTreeUnserialize2` returns the address just past that zero. It walks
-siblings in a loop and recurses into subdirectories. `FOFlatten`
+`DirTreeUnserialize2` returns the address just past that zero. It calls
+itself first for a directory's children and then for the next sibling.
+The adapter releases the C++ stack space before each sibling call.
+The HolyC frame stays live so a heap callback sees the source cursor
+and destination slot for every level. `DirTreeSerialize` allocates its
+buffer through `MAlloc`. Each decoded node goes through `CAlloc`.
+
+[DirTreeFrames.HC](../Linux/Fixtures/DirTreeFrames.HC) checks the two
+nested directories, their leaf and the root's next sibling. It traces
+both allocation calls and directory releases. `FOFlatten`
 consumes the tree, frees each directory after visiting its children
 and appends the original file pointers starting at the caller's index.
 The caller owns those files and frees each one with `DirEntryDel`.
@@ -6674,6 +6682,10 @@ header with `+x` and rounds the stored size when a nonzero rounding
 unit is supplied. It uses the stored size if the header block cannot
 be read. `FF`, `Zip`, and `Unzip` use the
 reference's file utility flags, including recursive descent by default.
+[DirCommandFrames.HC](../Linux/Fixtures/DirCommandFrames.HC) checks
+that all four commands release search results through `DirTreeDel`.
+It also checks that `Zip` and `Unzip` free the temporary names they
+pass to `Move` and restore the original file contents after both moves.
 
 `Adam/ABlkDev/ADskA.asm` supplies the HolyC stack entries for `Copy`
 through `Touch`. The four private routines `CopyTree2`, `DelTreeDirs`,
@@ -12571,7 +12583,11 @@ The compiler gives the file manager helpers, constants, list class and
 drag variables their original help topics and definition lines. The two
 variables have import and alias flags because C++ owns their storage.
 `FMFinalScrnUpdate` uses the one-argument `GrPrint` adapter and chains
-to `fp_old_final_scrn_update`. The native drag handler clears
+to `fp_old_final_scrn_update` in its own HolyC frame.
+[FileMgrChain.HC](../Linux/Fixtures/FileMgrChain.HC) checks that the
+previous screen callback can throw to the calling function. It checks
+both caller addresses and the stack pointer after the catch.
+The native drag handler clears
 `fm_ms_str` on release so it cannot point into a discarded document.
 The original leaves the last tag in that variable.
 [FileMgrTreeProbe.HC](../Linux/Fixtures/FileMgrTreeProbe.HC) checks the

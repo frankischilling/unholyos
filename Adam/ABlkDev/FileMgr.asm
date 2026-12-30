@@ -62,7 +62,7 @@ GLOBAL FMRightClickHC
 EXTERN FMRightClickCpp
 HOLYC_CPP FMRightClickHC,FMRightClickCpp,0
 HOLYC_CPP FileMgrHC,FileMgrCpp,2
-HOLYC_CPP FMFinalScrnUpdateHC,FMFinalScrnUpdateCpp,1
+HOLYC_COMMAND FMFinalScrnUpdateHC,FMFinalScrnUpdateCpp,1,0,HC_CALL_USER
 SPRITE_DRAW_IMPORT FMFilesFind,FilesFindHC,2
 SPRITE_DRAW_IMPORT FMDirTreeDel,DirTreeDelHC,1
 SPRITE_DRAW_IMPORT FMDocTop,DocTopHC,1
