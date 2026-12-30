@@ -45,6 +45,18 @@ static std::string VerifyHostPaste(CCharacterGraphicsTest &test)
   const uint8_t invalid[]{'X',0};
   peer.Send(invalid);
   peer.Expect(nak);
+
+  // Deliver one byte first. A bad second block must discard the first one.
+  std::array<uint8_t,block_size> prefix;
+  prefix.fill('x');
+  start(prefix.size()+sizeof(invalid));
+  peer.Expect(ack);
+  peer.Send(prefix.front());
+  std::this_thread::sleep_for(5ms);
+  peer.Send(std::span(prefix).subspan(1));
+  peer.Expect(ack);
+  peer.Send(invalid);
+  peer.Expect(nak);
   start(2);
   peer.Expect(ack);
   peer.Send('X');
@@ -66,8 +78,11 @@ static std::string VerifyHostPaste(CCharacterGraphicsTest &test)
   constexpr std::string_view end="\nHost paste end";
   large.replace(large.size()-end.size(),end.size(),end);
   test.vm.ResetDeadline(90s);
+  const auto begin=Clock::now();
   start_extended(large.size());
   send_text(large);
+  std::cout<<"Host paste inserted "<<large.size()<<" bytes in "
+           <<std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-begin).count()<<" ms\n";
   test.wait_text("Host paste end");
   return large;
 }
@@ -242,12 +257,13 @@ static int TestDocClipboard(int argc, char **argv, bool reference)
     if (!reference)
       VerifyHostModuleMedia(argv[3], "Demo/RevFileDemo/Rev.HC", "Rev.HC",
                             "Demo/RevFileDemo");
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
     for (auto action : {CDesktopTest::DocClipboard, CDesktopTest::RevFile}) {
       const auto run = dir / (action == CDesktopTest::DocClipboard ? "keys" : "rev");
       fs::create_directories(run);
-      CMonitor vm(argv[2],argv[3],run,"pc","512",false,{},false,reference,
+      CMonitor vm(argv[2],argv[3],run,FrameMachine(accel),"512",false,{},false,reference,
                   false,{},"1",{},false,!reference && action==CDesktopTest::DocClipboard);
-      vm.Connect();
+      vm.Connect(accel);
       DriveCharacterGraphics(vm, run, reference ? "" : vm.Boot(run / "serial.log"),
                              reference, false, false, false, false, false,
                              false, false, false, {}, {}, 0x20000000, {},

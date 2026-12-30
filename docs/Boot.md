@@ -362,14 +362,21 @@ The database, mount and storage weights use local runs with batched
 keyboard input. The cold database test still boots twice and compares
 both saved records with their expected contents.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 28 targets.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 37 targets.
 `TestPlan` assigns one to each runner before placing a second.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, source maps and two OS suite
-tests. The eight additions cover processor services, function records,
-Progress, the supplemental runtime, and the one- and four-CPU runs of
-PredatorPrey and PoleZeros.
+tests. It also includes processor services, function records, Progress,
+the supplemental runtime and the one- and four-CPU runs of PredatorPrey
+and PoleZeros.
+
+Nine desktop targets use the same accelerator selection. The clipboard
+test boots twice, for the editor and the original `Rev.HC`. The Once
+test still boots separately for the live terminal, the tour and the
+installer. The other seven targets cover tour basics and links, the
+file manager, the personal menu, sprite resources and two widget tests.
+The reference DVD keeps its original machine settings.
 
 `ProcessorServices.HC` checks the three words returned by `CPUId(0)`.
 KVM can expose the host vendor. The processor probe requests

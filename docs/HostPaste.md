@@ -77,9 +77,18 @@ document goes through the existing `DocInsDoc` path after the full transfer
 is received and validated. The guest holds its document lock only while
 inserting text. Clipboard transfers leave form fields alone.
 
+The helper waits for an acknowledgement before sending up to 16 bytes.
+The guest sets the COM2 receive trigger to 14 bytes. With a trigger of
+one, [QEMU 8.2.2](https://github.com/qemu/qemu/blob/v8.2.2/hw/char/serial.c#L519-L538)
+can stop reading from the host after each byte until the guest reads
+the port. The guest still checks the line status before reading each
+byte, including the last short block.
+
 ## Verification
 
 Run `make test-doc-clipboard` for the QEMU editor check. It exercises the
 host shortcut over COM2 alongside the guest copy, cut, and paste shortcuts.
-It covers literal dollar signs, tabs, multiple lines, invalid and incomplete
-transfers, and a successful retry.
+It covers literal dollar signs, tabs, multiple lines and a saved 48 KiB
+paste. It also sends a split first block followed by an invalid second
+block. The next successful paste must start at the same position, with
+none of the rejected text in the document.
