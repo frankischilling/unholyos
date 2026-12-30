@@ -142,6 +142,7 @@ static auto ExpectedAssembly(bool kernel)
         "SndWaveTrianglePhase","SndWaveNoiseY","SndWaveSineY","SndWaveMixFrames",
         "SndWaveNoiseI64"});
     group("Adam/Gr/SpriteMain.asm",{"SpriteGrPrint","SpriteGrPrint3","SpriteGrLine3"});
+    group("Adam/Gr/SpriteEd.asm",{"SpriteEditorImports"});
     group("Adam/Gr/SpriteMesh.asm",{"MeshJobDone","MeshJobsPending","MeshGrPrint"});
     group("Adam/ABlkDev/FileMgr.asm",{"FMFilesFind","FMFlushMsgs"});
     group("Adam/DolDoc/DocDblBufOps.asm",{"DocPutCpp"});

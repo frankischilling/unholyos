@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the IDE drive build, both compilers produced 3,556
+source lines. In the IDE drive build, both compilers produced 3,573
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 454 names that open
@@ -64,7 +64,7 @@ in `Adam/Gr/SpriteMesh.UCPP`.
 
 For each of the 1,843 original bodies, the checker follows the selected
 source link through to the native definition. Both toolchains found
-1,701 C++ definitions and 142 assembly entries. A default argument
+1,697 C++ definitions and 146 assembly entries. A default argument
 with braces cannot turn a declaration into a definition. The assembly
 entry must be a linked label or a macro call that defines that label.
 A reference in a comment or a `GLOBAL` directive fails the check.
@@ -222,7 +222,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocFind.HC` | [DocFind.UCPP](../Adam/DolDoc/DocFind.UCPP), [DocFind.asm](../Adam/DolDoc/DocFind.asm) |
 | `DocForm.HC` | [DocForm.UCPP](../Adam/DolDoc/DocForm.UCPP), [DocForm.asm](../Adam/DolDoc/DocForm.asm) |
 | `DocGet.HC` | [DocGet.UCPP](../Adam/DolDoc/DocGet.UCPP), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
-| `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP) |
+| `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP), [DocGr.asm](../Adam/DolDoc/DocGr.asm) |
 | `DocHighlight.HC` | [DocHighlight.UCPP](../Adam/DolDoc/DocHighlight.UCPP) |
 | `DocInit.HC` | [DocInit.UCPP](../Adam/DolDoc/DocInit.UCPP), [DocInit.asm](../Adam/DolDoc/DocInit.asm) |
 | `DocLink.HC` | [DocLink.UCPP](../Adam/DolDoc/DocLink.UCPP), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |

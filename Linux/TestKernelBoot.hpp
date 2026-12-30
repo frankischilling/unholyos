@@ -234,7 +234,7 @@ static size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
   std::string name;
   size_t sites=0;
   for (const auto &r:records) {
-    if (r.type!=8 && r.type!=11)
+    if (r.type!=8 && r.type!=9 && r.type!=11)
       continue;
     if (!r.name.empty())
       name=r.name;
@@ -253,12 +253,14 @@ static size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
                 (!initialized || symbols.export_counts.at(name)==1),
             "Incorrect DolDoc export lifetime");
     }
-    size_t width=r.type==8 ? 4 : 8;
+    size_t width=r.type==11 ? 8 : 4;
     uint64_t value=ReadLE(prepared,32+r.value,width);
     if (initialized) {
       value=symbols.exports.at(name);
       if (r.type==8)
         value=uint32_t(value-(base+r.value)-4);
+      else if (r.type==9)
+        value=uint32_t(value);
     }
     Check(ReadLE(actual,32+r.value,width)==value,"Incorrect DolDoc relocation");
     ++sites;
@@ -380,7 +382,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       Check(found != symbols.exports.end() && found->second == value &&
                 symbols.export_counts.at(record.name) == 1,
             "Compiler export did not relocate into the loaded module");
-    } else if (record.type == 8 || record.type == 11) {
+    } else if (record.type == 8 || record.type == 9 || record.type == 11) {
       if (!record.name.empty())
         import_name = record.name;
       // The loader reports this hash before CInit. DolDoc supplies
@@ -400,7 +402,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       const auto value = record.type == 8
                              ? found->second - (base + record.value) - 4
                              : found->second;
-      WriteLE(prepared, 32 + record.value, value, record.type == 8 ? 4 : 8);
+      WriteLE(prepared, 32 + record.value, value, record.type == 11 ? 8 : 4);
     } else if (record.type == 20) {
       for (auto offset : record.offsets) {
         const auto value = ReadLE(prepared, 32 + offset, 4) + base;
@@ -513,7 +515,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
           "Missing unresolved compiler import record");
     const auto pending = ReadPhysical<sizeof(CHashImport) / 8>(vm, found->second[0]);
     const auto site = std::ranges::find_if(records, [&](const auto &record) {
-      return (record.type == 8 || record.type == 11) && record.name == unresolved;
+      return (record.type == 8 || record.type == 9 || record.type == 11) && record.name == unresolved;
     });
     Check(site != records.end() && pending[8] == base && pending[9] == image + site->offset,
           "Unresolved compiler import belongs to the wrong module");

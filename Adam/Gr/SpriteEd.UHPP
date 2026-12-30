@@ -40,7 +40,7 @@ extern "C" int64_t SpriteEdCpp(CDoc *doc,CDocEntry *doc_ce,int64_t x,int64_t y,
 CTask *SpriteSideBarStart(CSprite **_head, int64_t *_cur_elem_num);
 void SpriteSideBarStop(CTask *task, CSprite **_head, int64_t *_cur_elem_num);
 
-// The DVD loader keeps resident kernel addresses below 1 MiB.
+// Kernel and loaded module addresses fit in the low 32 bits.
 template <typename Ret, typename... Args>
 struct CSpriteEditorImport
 {
@@ -52,7 +52,7 @@ struct CSpriteEditorImport
   }
 };
 
-// System V entries in Kernel/KLoad.asm.
+// System V entries in Adam/Gr/SpriteEd.asm.
 struct CSpriteEditorImports
 {
   CSpriteEditorImport<CTaskSettings *, CTask *, int64_t> SettingsPush;
@@ -93,8 +93,10 @@ struct CSpriteEditorImports
 };
 
 static_assert(sizeof(CSpriteEditorImports) == 37 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, DocPut) == 13 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, DCAlias) == 14 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, PopUpTransform) == 21 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, Line) == 34 * sizeof(uint32_t) &&
               offsetof(CSpriteEditorImports, SpriteRecordStep) == 35 * sizeof(uint32_t));
 extern "C" const CSpriteEditorImports *SpriteEditorImports();

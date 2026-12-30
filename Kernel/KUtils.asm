@@ -22,8 +22,6 @@ GLOBAL Str2I64HC,Str2DateHC,StrScanHC
 GLOBAL Str2F64HC
 GLOBAL DocMaxHC
 GLOBAL DocEdHC,ViewHC,HomeSetHC,ToUpperHC
-GLOBAL PopUpColorHC,PopUpColorLightingHC,PopUpTransformHC
-GLOBAL DitherColorDrawItHC,DitherColor2HC,PopUpColorDitherHC
 GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC
 GLOBAL DocCenterHC,DocCollapseHC
 GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC
@@ -303,8 +301,6 @@ EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateCpp,StrSca
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
 EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
-EXTERN PopUpColorCpp,PopUpColorLightingCpp,PopUpTransformCpp
-EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp
@@ -790,12 +786,6 @@ HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME
 HOLYC_CPP HelpHC,HelpCpp,0
 HOLYC_CPP DocTopHC,DocTopCpp,1
 HOLYC_CPP DocMaxHC,DocMaxCpp,1
-HOLYC_CPP PopUpColorHC,PopUpColorCpp,3
-HOLYC_CPP PopUpColorLightingHC,PopUpColorLightingCpp,1
-HOLYC_CPP PopUpTransformHC,PopUpTransformCpp,1,1
-HOLYC_CPP DitherColorDrawItHC,DitherColorDrawItCpp,2
-HOLYC_CPP DitherColor2HC,DitherColor2Cpp,1
-HOLYC_CPP PopUpColorDitherHC,PopUpColorDitherCpp,1
 HOLYC_CPP DocEdHC,DocEdCpp,2
 HOLYC_COMMAND EdHC,EdGuestCpp,2,1
 HOLYC_CPP PopUpEdHC,PopUpEdCpp,3

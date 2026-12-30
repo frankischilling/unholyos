@@ -114,7 +114,7 @@ static int Run(const std::filesystem::path &tool,
   return WEXITSTATUS(status);
 }
 
-static void CheckModule(const Bytes &bytes,bool alias=false)
+static void CheckModule(const Bytes &bytes,bool alias=false,bool narrow=false)
 {
   const auto header = ReadRecord<CBinFile>(bytes, 0);
   Check(header.jmp == 0x1EEB && header.reserved == 0 &&
@@ -130,7 +130,7 @@ static void CheckModule(const Bytes &bytes,bool alias=false)
   size_t direct_imports = 0, function_pointers = 0, data_pointers = 0;
   std::map<std::string, size_t> exports;
   std::set<size_t> patched;
-  std::set<std::string> imports;
+  std::set<std::string> imports, imports32;
   std::string current_import;
   auto Patch = [&](size_t offset, size_t width) {
     Check(offset <= payload && width <= payload - offset,
@@ -144,13 +144,19 @@ static void CheckModule(const Bytes &bytes,bool alias=false)
     at += 4;
     auto name = ReadString(bytes, at, bytes.size());
     at += name.size() + 1;
-    if (type == IET_REL_I32 || type == IET_IMM_I64) {
+    if (type == IET_REL_I32 || type == IET_IMM_U32 || type == IET_IMM_I64) {
       if (!name.empty())
         current_import = name;
       Check(current_import == "_STRCMP" || current_import == "char_bmp_alpha",
             "Unexpected or missing import name");
       imports.insert(current_import);
-      Patch(value, type == IET_REL_I32 ? 4 : 8);
+      Patch(value, type == IET_IMM_I64 ? 8 : 4);
+      if (type == IET_IMM_U32) {
+        Check(narrow && imports32.insert(current_import).second &&
+                  payload-value>=8 && !ReadLE(bytes,BIN_HEADER_SIZE+value,4) &&
+                  ReadLE(bytes,BIN_HEADER_SIZE+value+4,4)==0x76543210,
+              "The four-byte import changed its neighbor or used the wrong group");
+      }
       if (type == IET_REL_I32) {
         Check(current_import == "_STRCMP",
               "Data was imported as a direct call");
@@ -190,7 +196,7 @@ static void CheckModule(const Bytes &bytes,bool alias=false)
                 [](uint8_t value) { return value == 0; }) &&
             mains == 1 && exports.size() == (alias?3U:2U) && imports.size() == 2 &&
             absolute >= 2 && direct_imports && function_pointers &&
-            data_pointers >= 2,
+            data_pointers >= 2 && (!narrow || imports32 == imports),
         "Module omitted a required entry, export, import, or relocation");
   if (alias)
     Check(exports.at("HostModuleResult")==exports.at("host_module_result"),
@@ -217,7 +223,7 @@ static Elf64_Shdr Section(const Bytes &object, size_t index)
 
 struct CRelocation
 {
-  size_t offset, symbol_offset, symbol_count, string_size, target_size;
+  size_t offset, symbol_offset, symbol_count, string_size, target_size, field;
 };
 
 static CRelocation FindRelocation(const Bytes &object, std::string_view name,
@@ -241,7 +247,8 @@ static CRelocation FindRelocation(const Bytes &object, std::string_view name,
           ReadString(object, strings.sh_offset + symbol.st_name,
                      strings.sh_offset + strings.sh_size) == name)
         return {at, symbol_offset, symbols.sh_size / sizeof(Elf64_Sym),
-                strings.sh_size, Section(object, section.sh_info).sh_size};
+                strings.sh_size, Section(object, section.sh_info).sh_size,
+                Section(object, section.sh_info).sh_offset+relocation.r_offset};
     }
   }
   throw std::runtime_error("Fixture is missing a required ELF relocation");
@@ -583,8 +590,29 @@ int main(int argc, char **argv)
                      [](auto &r) { r.r_addend = 8; });
     RejectRelocation("external-relative-addend", relative,
                      [](auto &r) { r.r_addend = -3; });
-    RejectRelocation("external-absolute32", absolute, [](auto &r) {
-      r.r_info = ELF64_R_INFO(ELF64_R_SYM(r.r_info), R_X86_64_32);
+    // Keep the original fixture intact. Put a sentinel in the four bytes
+    // following each imported address and check it in both linker outputs.
+    auto narrow=object;
+    for (auto name:{"_STRCMP","char_bmp_alpha"}) {
+      const auto site=FindRelocation(object,name,R_X86_64_64);
+      auto r=ReadRecord<Elf64_Rela>(object,site.offset);
+      r.r_info=ELF64_R_INFO(ELF64_R_SYM(r.r_info),R_X86_64_32);
+      WriteRecord(narrow,site.offset,r);
+      WriteRecord(narrow,site.field,uint64_t{0x76543210FFFFFFFF});
+    }
+    const auto input32=directory/"imports32.o",output32=directory/"imports32.BIN";
+    FileWrite(input32,narrow);
+    Check(Run(tool,{input32.string(),binding_path.string(),output32.string()},
+              directory/"imports32.log")==0,"MakeBIN rejected unsigned 32-bit imports");
+    const auto module32=FileRead(output32);
+    CheckModule(module32,false,true);
+    CheckNativeLink(narrow,binding_bytes,&module32,"four-byte function and data imports");
+    RejectRelocation("external-absolute32-addend",absolute,[](auto &r) {
+      r.r_info=ELF64_R_INFO(ELF64_R_SYM(r.r_info),R_X86_64_32);
+      r.r_addend=4;
+    });
+    RejectRelocation("external-signed32",absolute,[](auto &r) {
+      r.r_info=ELF64_R_INFO(ELF64_R_SYM(r.r_info),R_X86_64_32S);
     });
     RejectRelocation("unsupported-relocation", absolute, [](auto &r) {
       r.r_info = ELF64_R_INFO(ELF64_R_SYM(r.r_info), R_X86_64_COPY);
