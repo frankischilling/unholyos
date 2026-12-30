@@ -1576,6 +1576,10 @@ constexpr CTextProbe file_bmp_probes[]{
     {"bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
      "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
      bmp_write_exceptions,true},
+    {"frame-dates","/FrameDates.HC","","Frame case 0 ","DONE",
+     "Frame case 0 count 3 checks 3F\nFrame case 1 count 4 checks 3F\n"
+     "Frame case 2 count 4 checks 3F\nFrame case 3 count 2 checks 3F\n"
+     "Frame case 4 count 3 checks 3F\nFrame dates 3FFFFFFF DONE\n",{},true},
     {"media-read-errors","/MediaReadErrors.HC","","Media read errors ","DONE",
      "Media read errors FFFF DONE\n",media_read_exceptions,true},
     {"read-callers","/FileReadCallers.HC","","Read callers ","DONE",

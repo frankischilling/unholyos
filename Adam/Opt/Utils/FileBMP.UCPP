@@ -383,8 +383,11 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
                                 const char *fu_flags, const char *out_print_fmt,
                                 uint64_t fps,CExeFrame frame)
 {
-  const auto step = F64ToI64(F64DivBits(F64FromI64(49710), fps), 0x0C00);
-  if (!files_find_mask || !out_print_fmt || step <= 0)
+  constexpr int64_t CDATE_FREQ=49710;
+  constexpr uint64_t F64_INF=0x7FF0000000000000;
+  const auto step=F64DivBits(F64FromI64(CDATE_FREQ),fps);
+  // Positive sub-tick steps can still advance a negative CDate.
+  if (!files_find_mask || !out_print_fmt || !step || step>=F64_INF)
     return 0;
   auto *base = DCNewCpp(GR_WIDTH, GR_HEIGHT, nullptr, false);
   if (!base)
@@ -394,20 +397,21 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
   auto *tmpde1=FileUtilityFind(files_find_mask,flags&FUG_FILES_FIND,frame,base,[](void *p) {
     DCDelCpp(static_cast<CDC *>(p));
   });
+  const uint64_t first=0;
+  auto *last_st=MStrPrintCpp(out_print_fmt,1,&first);
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(tmpde1);
   uint64_t error=0;
-  bool done = false;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
     auto *dc=GRReadCheckedCpp(tmpde->full_name,nullptr,error);
     if (!dc)
       break;
     GrBlotCpp(base, dc->x0, dc->y0, dc);
-    const int64_t frame = dc->cdt;
-    DCDelCpp(dc);
-    if (cdt == INT64_MIN)
-      cdt = frame;
-    while (!done && cdt <= frame) {
+    const int64_t in_cdt=dc->cdt;
+    if (cdt==INT64_MIN)
+      cdt=in_cdt;
+    bool stalled=false;
+    while (cdt<=in_cdt) {
       const uint64_t i = res++;
       auto *st = MStrPrintCpp(out_print_fmt, 1, &i);
       if (st)
@@ -415,23 +419,33 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
       Free(st);
       if (error)
         break;
-      done = cdt > INT64_MAX - step;
-      if (!done)
-        cdt += step;
+      // FileBMP.HC adds the fractional interval before converting back
+      // to CDate. The F64 sum rounds at the current date's magnitude.
+      const auto next=F64ToI64(F64AddBits(F64FromI64(cdt),step),0x0C00);
+      if (next<=cdt) {
+        stalled=true;
+        break;
+      }
+      cdt=next;
     }
-    if (error)
+    if (error || stalled) {
+      DCDelCpp(dc);
       break;
+    }
     if (flags & FUF_DEL) {
       const auto old_silent = SilentCpp(true);
       DelCpp(tmpde->full_name, false, false, true);
       SilentCpp(old_silent);
     }
+    DCDelCpp(dc);
     progress.val++;
   }
+  if (!error)
+    progress.val=progress.max=0;
   DirTreeDelCpp(tmpde1);
+  Free(last_st);
   DCDelCpp(base);
   if (error)
     RaiseHolyC(error);
-  progress.val = progress.max = 0;
   return res;
 }

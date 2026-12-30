@@ -2561,7 +2561,18 @@ leaves the progress counters at the failed write. **Use `+d` only with
 disposable input.** It deletes each GR file as soon as the frame enters
 the movie buffer. A subsequent write failure can lose those frames.
 `Adam/Opt/Utils/FileBMP.HC::GR2BMPLst` writes the corresponding BMP
-files before deleting a source frame.
+files before deleting a source frame. It holds the initial formatted
+name until the directory list is released and keeps the current device
+context alive through the last write and any source deletion.
+
+The frame clock starts at the first GR header's signed `CDate`. Each
+iteration adds `CDATE_FREQ/fps` to that date in floating point, rounds
+the sum to `F64` and truncates it toward zero. At a negative date even
+half a tick can advance the clock. At noon on December 30, 2026 the
+75 fps interval of 662.8 ticks advances the clock by 663. As a guard
+against an endless loop, the adapter rejects nonpositive or nonfinite
+intervals and stops if the next date cannot advance. It keeps the
+current input file in that case, even with `+d`.
 
 `Adam/WinMgr.UCPP` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed

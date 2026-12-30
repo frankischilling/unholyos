@@ -102,6 +102,10 @@ Free(vm_adam_line);
   // The stock DVD omits this optional utility. Compile Terry A. Davis's
   // original source before exercising the same calls on both systems.
   start+="\n"+Source("DocLinkSources/Adam/Opt/Utils/FileBMP.HC");
+  start+="\n"+Source("FrameDates.HC");
+  start+="\n"+StockFile("Linux/Fixtures/FrameDates.HC","B:/FrameDates.HC");
+  start+=StockFile("Home/Supplemental/Sup1Utils/FileBMP.HC","B:/FileBMP.HC.Z");
+  start+="\n"+Source("SupplementalFrames.HC");
   start+="\n"+Source("MediaReadErrors.HC");
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+Source("PCIReportErrors.HC");
@@ -498,7 +502,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC large 0 ","65537 A6A3667174FB61B4 DONE"},
       {"AC large 1 ","65537 EEB10E464D4F8F5C DONE"},
-      {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
+      {"AC queue ","3F DONE"},{"Frame dates ","3FFFFFFF DONE"},
+      {"Supplemental frames ","3FFFFFFF DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
       {"Read callers ","FFFF DONE"},
       {"Private images ","FFFFFFFFF FFFFFFFFF 2FF DONE"},
