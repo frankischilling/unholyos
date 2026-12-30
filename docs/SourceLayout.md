@@ -2642,6 +2642,17 @@ encoder buffer into the result.
 seven allocation failures, two invalid compression headers and four
 size outputs that overlap the raw or compressed input.
 
+[DCFrames.HC](../Linux/Fixtures/DCFrames.HC) records the allocations and
+releases made by the HolyC entries in `Adam/Gr/GrDC.HC`. The matrix
+allocation hook in `DCAlias` can already see the copied header, the new
+owner and the original matrix pointer. The same fixture checks all
+four allocations in `DCCopy` and verifies that the new matrix, pixels
+and depth buffer are independent. The three matrix constructors call
+`MAlloc` with the supplied owner before passing the new matrix to
+their respective `Equ` routines. `DCNew` stores the low 32 bits
+of each dimension in the context. Native startup code keeps its own
+allocation checks so it can unwind before the first exception handler.
+
 `DCAlias` copies the depth pointer along with the pixel pointer. `DCDel`
 keeps the aliased pixel body and releases the depth pointer when present.
 `DCDepthBufAlloc` releases the old allocation before requesting its replacement,
@@ -4020,8 +4031,13 @@ The bootstrap puts its first status line in
 `gr.text_base`. `GrUpdateScrn` calls `gr.fp_final_scrn_update` on an
 on-top alias of the composite. `WinFinalUpdate` invokes `DrawMs` before
 packing the frame. Cursor callbacks receive their original HolyC stack
-arguments. A callback exception releases the alias before unwinding to
-the window manager's HolyC handler. As in `Adam/WinMgr.HC::WinMgrTask`,
+arguments. The HolyC entry creates the alias even when the hook is
+empty. A throw from the hook skips `DCDel` and presentation, as in
+`Adam/Gr/GrScrn.HC`. [ScreenFrames.HC](../Linux/Fixtures/ScreenFrames.HC)
+checks both return paths and frees the alias after catching the throw.
+
+The native window manager releases its alias before rethrowing to
+its HolyC handler. As in `Adam/WinMgr.HC::WinMgrTask`,
 the manager beeps and restarts without publishing the failed refresh.
 The compiler attaches the HolyC signatures to the callback
 slots. Terry A. Davis's unchanged `Demo/Graphics/Grid.HC` saves and

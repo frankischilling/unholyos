@@ -567,7 +567,9 @@ extern "C" void GrUpdateTasksCpp()
   sys_task_being_scrn_updated=nullptr;
 }
 
-bool GrUpdateScrn()
+extern "C" void DCAliasHC(),DCDelHC(),GrUpdateTasksHC();
+
+static bool GrUpdateScrn(CExeFrame frame)
 {
   const bool graphics = SYS_RUN_LEVEL & RLF_VGA;
   if (graphics) {
@@ -576,11 +578,18 @@ bool GrUpdateScrn()
     GrUpdateTextFG(view,GrTextBlink());
   }
   preview={};
-  GrUpdateTasksCpp();
+  if (frame.execute) frame.Invoke0(GrUpdateTasksHC);
+  else GrUpdateTasksCpp();
   if (graphics)
     DCBlotColor8Cpp(gr.dc2, gr.dc);
 
-  if (sys_winmgr_task && gr.fp_final_scrn_update) {
+  if (frame.execute) {
+    auto *dc=reinterpret_cast<CDC *>(frame.Invoke(gr.dc2,DCAliasHC,CurrentTask()));
+    dc->flags|=DCF_ON_TOP;
+    if (auto hook=gr.fp_final_scrn_update)
+      frame.Invoke(dc,reinterpret_cast<void (*)()>(hook));
+    frame.Invoke(dc,DCDelHC);
+  } else if (sys_winmgr_task && gr.fp_final_scrn_update) {
     if (auto *dc = DCAliasCpp(gr.dc2, CurrentTask())) {
       dc->flags |= DCF_ON_TOP;
       bool drawn = CallHolyC1Checked(gr.fp_final_scrn_update,
@@ -624,8 +633,12 @@ extern "C" void GrUpdateTextModeTextCpp()
   GrUpdateTextModeText(GrTextBlink());
 }
 
-extern "C" void GrUpdateScrnCpp()
+bool GrUpdateScrn()
 {
-  if (!GrUpdateScrn())
-    RethrowHolyC();
+  return GrUpdateScrn({});
+}
+
+extern "C" void GrUpdateScrnCpp(CExeFrame frame)
+{
+  GrUpdateScrn(frame);
 }

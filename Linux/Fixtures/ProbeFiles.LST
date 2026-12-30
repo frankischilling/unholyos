@@ -40,6 +40,8 @@ KCfgCasts
 GrInitTablesProbe
 GrInitReentry
 GrInitMenus
+DCFrames
+ScreenFrames
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

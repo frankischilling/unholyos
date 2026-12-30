@@ -1215,6 +1215,7 @@ constexpr CTextProbe gr_text_composition_probes[]{
      "Layout map 8E489928DF5AEDE1 DB451EFCEBF54876 DONE\n",{},true}};
 
 constexpr std::string_view completion_exceptions[]{"StrPrint","StrPrint"};
+constexpr std::string_view screen_frame_exceptions[]{"ScrnEnd"};
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-source-records","/AdamSourceRecords.HC","","Adam records "," DONE",
      "Adam records 1 344 11 1 DONE\n",{},true},
@@ -1266,6 +1267,10 @@ constexpr CTextProbe adam_startup_probes[]{
      "Graphics reentry 7F DONE\n",{},true},
     {"gr-init-menus","/GrInitMenus.HC","","Sprite menus "," DONE",
      "Sprite menus FF FF 3 DONE\n",{},true},
+    {"dc-frames","/DCFrames.HC","","DC frames ","DC copy frames 3F DONE",
+     "DC frames 3FF DONE\nDC copy frames 3F DONE\n",{},true},
+    {"screen-frames","/ScreenFrames.HC","","Screen frames "," DONE",
+     "Screen frames 7F DONE\n",screen_frame_exceptions,true},
     gr_math_default_probes[0],
     gr_math_default_probes[1],
     {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",

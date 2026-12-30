@@ -182,19 +182,38 @@ extern "C" void DCExtentsInitCpp(CDC *dc)
   dc->max_y = INT64_MIN;
 }
 
-static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page)
+extern "C" void _MALLOC(),CAllocHC(),_FREE(),DCRstHC(),DCDepthBufRstHC(),ThrowHC();
+
+static uint8_t *DCAlloc(size_t size,CTask *task,bool clear,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(size),
+                                                     clear ? CAllocHC : _MALLOC,task));
+  return clear ? CAllocCpp(size,task) : MAllocCpp(size,task);
+}
+
+static void DCValidate(const CDC *dc,CExeFrame frame)
+{
+  if (dc->dc_signature==DCS_SIGNATURE_VAL) return;
+  if (frame.execute)
+    frame.Invoke(reinterpret_cast<void *>(GRAPHICS_EXCEPTION),ThrowHC,0);
+  RaiseHolyC(GRAPHICS_EXCEPTION);
+}
+
+static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page,CExeFrame frame={})
 {
   if (!dc)
     dc = gr.dc;
   if (!task)
     task = CurrentTask();
-  if (dc->dc_signature != DCS_SIGNATURE_VAL)
-    RaiseHolyC(GRAPHICS_EXCEPTION);
+  DCValidate(dc,frame);
   auto *res=reinterpret_cast<CDC *>(dedicated_page
-      ? MAllocDedicatedPage(sizeof(CDC),task->data_heap) : MAllocCpp(sizeof(CDC),task));
+      ? MAllocDedicatedPage(sizeof(CDC),task->data_heap) : DCAlloc(sizeof(CDC),task,false,frame));
   if (!res)
     return nullptr;
-  auto *r = reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), task));
+  MemCpy(res,dc,sizeof(CDC));
+  res->win_task=res->mem_task=task;
+  auto *r=reinterpret_cast<int64_t *>(DCAlloc(16*sizeof(int64_t),task,false,frame));
   if (!r) {
     if (dedicated_page)
       FreeDedicatedPage(res);
@@ -202,13 +221,17 @@ static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page)
       Free(res);
     return nullptr;
   }
-  MemCpy(res, dc, sizeof(CDC));
-  res->win_task = res->mem_task = task;
-  res->r = r;
-  DCRstCpp(res);
+  res->r=r;
+  if (frame.execute) frame.Invoke(res,DCRstHC);
+  else DCRstCpp(res);
   res->flags |= DCF_ALIAS;
   res->alias = dc;
   return res;
+}
+
+extern "C" CDC *DCAliasGuestCpp(CDC *dc,CTask *task,CExeFrame frame)
+{
+  return DCAliasNew(dc,task,false,frame);
 }
 
 CDC *DCAliasForStartup(CDC *dc,CTask *task)
@@ -234,25 +257,26 @@ CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
   return res ? res : DCAliasNew(dc,task,false);
 }
 
-static CDC *DCNew(int64_t width,int64_t height,CTask *task,bool null_bitmap,bool startup)
+static CDC *DCNew(int64_t width,int64_t height,CTask *task,bool null_bitmap,bool startup,
+                  CExeFrame frame={})
 {
   if (!task) task=CurrentTask();
-  auto *res=reinterpret_cast<CDC *>(CAllocCpp(sizeof(CDC),task));
+  auto *res=reinterpret_cast<CDC *>(DCAlloc(sizeof(CDC),task,true,frame));
   if (!res) return nullptr;
   res->win_task=res->mem_task=task;
   res->width=width;
-  res->width_internal=(width+7)&~7;
+  res->width_internal=(uint64_t(width)+7)&~uint64_t(7);
   res->height=height;
   if (null_bitmap)
     res->flags|=DCF_DONT_DRAW;
   else {
-    res->body=CAllocCpp(DCBodySize(res),task);
+    res->body=DCAlloc(DCBodySize(res),task,true,frame);
     if (!res->body) {
       if (startup) Free(res);
       return nullptr;
     }
   }
-  res->r=reinterpret_cast<int64_t *>(MAllocCpp(16*sizeof(int64_t),task));
+  res->r=reinterpret_cast<int64_t *>(DCAlloc(16*sizeof(int64_t),task,false,frame));
   if (!res->r) {
     if (startup) {
       Free(res->body);
@@ -260,9 +284,16 @@ static CDC *DCNew(int64_t width,int64_t height,CTask *task,bool null_bitmap,bool
     }
     return nullptr;
   }
-  DCRstCpp(res);
+  if (frame.execute) frame.Invoke(res,DCRstHC);
+  else DCRstCpp(res);
   res->dc_signature=DCS_SIGNATURE_VAL;
   return res;
+}
+
+extern "C" CDC *DCNewGuestCpp(int64_t width,int64_t height,CTask *task,uint8_t null_bitmap,
+                              CExeFrame frame)
+{
+  return DCNew(width,height,task,null_bitmap,false,frame);
 }
 
 extern "C" CDC *DCNewCpp(int64_t width,int64_t height,CTask *task,uint8_t null_bitmap)
@@ -281,21 +312,33 @@ CDC *DCNewForStartup(int64_t width,int64_t height)
   return DCNew(width,height,CurrentTask(),false,true);
 }
 
-void DCDelForDraw(CDC *dc,bool dedicated_page)
+static void DCDel(CDC *dc,bool dedicated_page,CExeFrame frame)
 {
-  if (!dc)
-    return;
-  if (dc->dc_signature != DCS_SIGNATURE_VAL)
-    RaiseHolyC(GRAPHICS_EXCEPTION);
-  dc->dc_signature = 0;
-  Free(dc->r);
-  if (!(dc->flags & DCF_ALIAS))
-    Free(dc->body);
-  Free(dc->depth_buf);
+  if (!dc) return;
+  DCValidate(dc,frame);
+  auto release=[frame](void *p) {
+    if (frame.execute) frame.Invoke(p,_FREE);
+    else Free(p);
+  };
+  dc->dc_signature=0;
+  release(dc->r);
+  if (!(dc->flags&DCF_ALIAS))
+    release(dc->body);
+  release(dc->depth_buf);
   if (dedicated_page)
     FreeDedicatedPage(dc);
   else
-    Free(dc);
+    release(dc);
+}
+
+extern "C" void DCDelGuestCpp(CDC *dc,CExeFrame frame)
+{
+  DCDel(dc,false,frame);
+}
+
+void DCDelForDraw(CDC *dc,bool dedicated_page)
+{
+  DCDel(dc,dedicated_page,{});
 }
 
 extern "C" void DCDelCpp(CDC *dc)
@@ -317,12 +360,34 @@ extern "C" int32_t *DCDepthBufRstCpp(CDC *dc)
   return dc->depth_buf;
 }
 
+extern "C" int32_t *DCDepthBufAllocGuestCpp(CDC *dc,CExeFrame frame)
+{
+  frame.Invoke(dc->depth_buf,_FREE);
+  dc->depth_buf=reinterpret_cast<int32_t *>(
+      DCAlloc(DCBodySize(dc)*sizeof(int32_t),dc->mem_task,false,frame));
+  return reinterpret_cast<int32_t *>(frame.Invoke(dc,DCDepthBufRstHC));
+}
+
 extern "C" int32_t *DCDepthBufAllocCpp(CDC *dc)
 {
   Free(dc->depth_buf);
   dc->depth_buf = reinterpret_cast<int32_t *>(
       MAllocOrThrowCpp(DCBodySize(dc)*sizeof(int32_t),dc->mem_task));
   return DCDepthBufRstCpp(dc);
+}
+
+extern "C" void MAllocIdentHC(),Mat4x4NewHC(),DCMat4x4SetHC();
+
+extern "C" CDC *DCCopyGuestCpp(CDC *dc,CTask *task,CExeFrame frame)
+{
+  if (!dc) return nullptr;
+  DCValidate(dc,frame);
+  auto *res=reinterpret_cast<CDC *>(frame.Invoke(dc,MAllocIdentHC,task));
+  frame.Invoke(res,DCMat4x4SetHC,frame.Invoke(dc->r,Mat4x4NewHC,task));
+  res->mem_task=task;
+  res->body=reinterpret_cast<uint8_t *>(frame.Invoke(dc->body,MAllocIdentHC,task));
+  res->depth_buf=reinterpret_cast<int32_t *>(frame.Invoke(dc->depth_buf,MAllocIdentHC,task));
+  return res;
 }
 
 extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task)
