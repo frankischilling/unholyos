@@ -94,10 +94,39 @@ struct CAssemblySite
   bool imported;
 };
 
+// HC_DEFINE_LISTS leaves a local label at each return address. Keep
+// the order from the C++ table, including rows split across lines.
+constexpr std::string_view list_site_prefix="..@define_";
+
 static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
 {
   std::map<std::string,CAssemblySite,std::less<>> wrappers;
   const auto read=[&](const std::filesystem::path &path) {
+    if (path.extension()==".UCPP") {
+      constexpr std::string_view prefix="extern \"C\" const CDefineListInit ";
+      std::ifstream in(path);
+      std::string row,table;
+      unsigned idx=0;
+      for (uint32_t line=1;std::getline(in,row);line++) {
+        const auto begin=row.find_first_not_of(" \t\r");
+        if (begin==row.npos)
+          continue;
+        const std::string_view text(row.data()+begin,row.find_last_not_of(" \t\r")-begin+1);
+        if (text.starts_with(prefix)) {
+          const auto end=text.find('[',prefix.size());
+          if (end==text.npos || !text.substr(end).starts_with("[]"))
+            continue;
+          table=text.substr(prefix.size(),text.find_last_not_of(" \t",end-1)+1-prefix.size());
+          idx=0;
+        } else if (!table.empty() && text.starts_with("CDefineListInit{")) {
+          auto name=std::string(list_site_prefix)+table+"_"+std::to_string(idx++);
+          if (!wrappers.try_emplace(name,CAssemblySite{{path.generic_string(),line},true,false}).second)
+            throw std::runtime_error("Duplicate list initializer "+name);
+        } else if (text.starts_with("};"))
+          table.clear();
+      }
+      return;
+    }
     if (path.extension()!=".asm")
       return;
     std::ifstream in(path);

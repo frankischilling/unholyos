@@ -385,6 +385,22 @@ HC_ENTRY_%+%%argc:
 	HC_FRAME_ARGS %1
 %endmacro
 
+; DefineLstLoad records its caller. Give every CDefineListInit a separate
+; return address even when the host compiler would merge the final calls.
+%macro HC_DEFINE_LISTS 2
+EXTERN %1
+	HC_FRAME_ENTER
+%assign %%idx 0
+%rep %2
+	PUSH	QWORD [REL %1+16*%%idx+8]
+	PUSH	QWORD [REL %1+16*%%idx]
+	CALL	DefineLstLoadHC
+..@define_ %+ %1 %+ _ %+ %%idx:
+%assign %%idx %%idx+1
+%endrep
+	HC_FRAME_LEAVE
+%endmacro
+
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 ; An optional fifth argument runs on the original HolyC stack.
 ; HC_TASK_ARGS appends the native holyc flag after the stack arguments.

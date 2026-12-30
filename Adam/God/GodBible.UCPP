@@ -6,16 +6,14 @@
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void CtrlAltBHC(),DocGoToLineHC(),EdFindNextHC();
-extern "C" void BibleBooks(const char *,const char *,const uintptr_t *) asm("BibleInitHC.books");
-extern "C" void BibleBookLines(const char *,const char *,const uintptr_t *) asm("BibleInitHC.lines");
+extern "C" const CDefineListInit bible_define_lists[]{
+  CDefineListInit{"ST_BIBLE_BOOKS",ST_BIBLE_BOOKS},
+  CDefineListInit{"ST_BIBLE_BOOK_LINES",ST_BIBLE_BOOK_LINES}
+};
+static_assert(sizeof(bible_define_lists)==2*sizeof(CDefineListInit));
 
 extern "C" void BibleInit(CExeFrame frame)
 {
-  auto DefineLstLoad=[&](const char *name,const char *list,auto load) {
-    load(name,list,frame.rbp);
-  };
-  DefineLstLoad("ST_BIBLE_BOOKS",ST_BIBLE_BOOKS,BibleBooks);
-  DefineLstLoad("ST_BIBLE_BOOK_LINES",ST_BIBLE_BOOK_LINES,BibleBookLines);
   const auto last=DefineCntCpp("ST_BIBLE_BOOK_LINES")-1;
   const auto lines=Str2I64Cpp(DefineSubCpp(last,"ST_BIBLE_BOOK_LINES"),10,nullptr)-1;
   DefinePrint("ST_BIBLE_LINES",frame,"%d",lines);

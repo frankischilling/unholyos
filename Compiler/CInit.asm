@@ -3,9 +3,11 @@
 BITS 64
 SECTION .text
 GLOBAL CmpLoadDefinesHC,CmpFillTablesHC
-EXTERN CmpLoadDefinesCpp,CmpFillTablesCpp
+EXTERN DefineLstLoadHC,CmpFillTablesCpp
 
-HOLYC_CPP CmpLoadDefinesHC,CmpLoadDefinesCpp,0
+CmpLoadDefinesHC:
+	HC_DEFINE_LISTS cmp_define_lists,14
+	RET
 HOLYC_CPP CmpFillTablesHC,CmpFillTablesCpp,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

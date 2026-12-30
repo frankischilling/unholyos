@@ -12,23 +12,9 @@ GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 EXTERN BibleInit,BibleLine2VerseCpp,BookLinesCpp,BibleVerseCpp
 EXTERN BibleDocCpp,BibleViewCpp,CtrlAltBCpp
 EXTERN DefineLstLoadHC
-HOLYC_COMMAND BibleInitHC,BibleInit,0,0,HC_CALL_PRINT
-
-; DefineLstLoad records the return address. Keep a separate call site for
-; each literal in BibleInit, just as in Adam/God/GodBible.HC.
-%macro BIBLE_LIST 1
-GLOBAL BibleInitHC.%1
-.%1:
-	PUSH	RBP
-	MOV	RBP,RDX
-	PUSH	RSI
-	PUSH	RDI
-	CALL	DefineLstLoadHC
-	POP	RBP
-	RET
-%endmacro
-BIBLE_LIST books
-BIBLE_LIST lines
+BibleInitHC:
+	HC_DEFINE_LISTS bible_define_lists,2
+HOLYC_COMMAND BibleInitHC.lines,BibleInit,0,0,HC_CALL_PRINT
 
 HOLYC_CPP BibleLine2VerseHC,BibleLine2VerseCpp,2
 HOLYC_CPP BookLinesHC,BookLinesCpp,4

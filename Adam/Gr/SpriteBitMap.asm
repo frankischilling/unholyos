@@ -3,8 +3,10 @@ BITS 64
 SECTION .text
 
 GLOBAL GrInit4GuestHC
-EXTERN GrInit4HolyC
-HOLYC_CPP GrInit4GuestHC,GrInit4HolyC,0
+EXTERN DefineLstLoadHC
+GrInit4GuestHC:
+	HC_DEFINE_LISTS gr_init4_lists,1
+	RET
 
 SECTION .rodata
 GLOBAL sprite_bitmap_source,sprite_bitmap_size

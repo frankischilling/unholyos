@@ -1228,7 +1228,9 @@ private:
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
                 link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
-      const auto loader=name.starts_with("ST_BIBLE_") ? define_list : define_loader;
+      const bool list_call=sprite || name.starts_with("ST_BIBLE_") ||
+                           name=="ST_DOC_CMDS" || name=="ST_DOC_FLAGS" || name=="ST_LINK_TYPES";
+      const auto loader=list_call ? define_list : define_loader;
       const auto pc=DefineListCaller(vm,link,payload.first,payload.second,loader);
       if (sprite)
         sprite_list_callers.insert(pc);

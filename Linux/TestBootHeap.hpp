@@ -1410,7 +1410,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t symbol_used =
       VerifyKernelSymbols(vm,top+0x28,symbols,output, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
-                          symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp"),
+                          symbols.exports.at("DefineLstLoad"),
                           desktop ? media.native_maps : no_maps,
                           maps);
   const uint64_t key_device_used =

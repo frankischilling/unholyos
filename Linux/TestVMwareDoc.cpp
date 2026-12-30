@@ -423,7 +423,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF DONE"},
       {"Prompt input ","3FFF FF 7F DONE"},
-      {"Define links ","2FF 0 DONE"},
+      {"Define links ","2FF 0 3F DONE"},
       {"Try frames ","3 FFF FFF FF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},

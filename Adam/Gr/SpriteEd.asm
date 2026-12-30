@@ -29,8 +29,10 @@ HOLYC_CPP SpriteQueSelAllHC,SpriteQueSelAll,2
 HOLYC_COMMAND SpriteEdTextHC,SpriteEdTextCpp,2,1,HC_CALL_PRINT
 
 GLOBAL GrInit3GuestHC
-EXTERN GrInit3HolyC
-HOLYC_CPP GrInit3GuestHC,GrInit3HolyC,0
+EXTERN DefineLstLoadHC
+GrInit3GuestHC:
+	HC_DEFINE_LISTS gr_init3_lists,1
+	RET
 
 SECTION .rodata
 GLOBAL sprite_edit_source,sprite_edit_size

@@ -1307,7 +1307,6 @@ extern "C" void CInitBootCpp()
 // Compiler/CMain.HC sets ic_class before AsmHashLoad replaces internal_types.
 extern "C" void CInitCpp()
 {
-  CmpLoadDefinesCpp();
   CmpFillTablesCpp();
   CmpInitNop();
   AsmHashLoadCpp();

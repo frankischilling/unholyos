@@ -272,7 +272,7 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.wait_text("public Bool BinRep(U8 *filename)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:ST_LINK_TYPES");)");
-  test.wait_text("DefineLstLoadCpp(\"ST_LINK_TYPES\"");
+  test.wait_text("CDefineListInit{\"ST_LINK_TYPES\"");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:progress4_max");)");
   test.wait_text("I64 progress4_max;");
@@ -535,7 +535,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     const std::string base=name[6]=='3' ? "Adam/Gr/SpriteEd" : "Adam/Gr/SpriteBitMap";
     verify_source(link,base+".HC");
     verify_source(link+"Cpp",base+".UCPP");
-    verify_source(link+"HolyC",base+".UCPP");
+    verify_source(std::string("MN:gr_init")+name[6]+"_lists",base+".UCPP");
     verify_source(link+"GuestHC",base+".asm");
   }
   verify_source("MN:ST_SPRITE_ELEM_TYPES","Adam/Gr/GrInitA.UCPP");

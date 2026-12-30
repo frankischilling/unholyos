@@ -45,6 +45,7 @@ struct CFunSegMatch
   const CHash *symbol=nullptr;
   uint8_t has_lower=0;
   const CNativeBodyMatch *body=nullptr;
+  const CHashExport *companion=nullptr;
 
   [[gnu::always_inline]] bool Check(const CHash *entry,uintptr_t base)
   {
@@ -57,6 +58,10 @@ struct CFunSegMatch
   bool Select(const CHash *entry,uintptr_t base)
   {
     const uint64_t delta=addr-base;
+    // A HolyC function wins a tie with its assembly export. Retain
+    // the export's instruction map during this same table walk.
+    if ((entry->type&(HTT_EXPORT_SYS_SYM|HTT_FUN))==HTT_EXPORT_SYS_SYM)
+      companion=reinterpret_cast<const CHashExport *>(entry);
     if (delta==offset && has_lower &&
         ((entry->type&HTT_EXPORT_SYS_SYM) || !symbol || !(symbol->type&HTT_EXPORT_SYS_SYM)))
       return false;
@@ -213,14 +218,23 @@ static const CTaskBody *TaskBody(uintptr_t addr)
   return nullptr;
 }
 
-const CHash *FunSegFind(uintptr_t addr,uint64_t &offset)
+static CFunSegMatch FunSegLookup(uintptr_t addr)
 {
   const auto *task=TaskBody(addr);
   CFunSegMatch match[]{{task?task->entry:addr}};
   if (ChkCodePtr(addr))
     FunSegScan(match);
-  offset=task && !match[0].offset?addr-task->first:match[0].offset;
-  return match[0].symbol;
+  if (task && !match[0].offset)
+    match[0].offset=addr-task->first;
+  match[0].addr=addr;
+  return match[0];
+}
+
+const CHash *FunSegFind(uintptr_t addr,uint64_t &offset)
+{
+  const auto match=FunSegLookup(addr);
+  offset=match.offset;
+  return match.symbol;
 }
 
 extern "C" const CHash *FunSegFindCpp(uintptr_t addr, uint64_t *offset)
@@ -607,8 +621,12 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
                    addr,count,line,file,mem_task);
     return;
   }
-  uint64_t offset;
-  const auto *sym=SourceSymbol(match?match->symbol:FunSegFind(addr,offset),true);
+  CFunSegMatch local{addr};
+  if (!match) {
+    local=FunSegLookup(addr);
+    match=&local;
+  }
+  const auto *sym=SourceSymbol(match->symbol,true);
   if (!sym || (file && !sym->src_link))
     return;
   if (auto *map=static_cast<const CDbgInfo *>(sym->dbg_info)) {
@@ -616,14 +634,23 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
       NativeLocation(*rows,ExportSourceRow(*rows,*sym,addr),addr,count,line,file,mem_task);
       return;
     }
-    // BindNativeEntry changes exe_addr but leaves the compiled HolyC
-    // body's debug range intact. Keep its entry link. Resolve instruction
-    // offsets against the matching public adapter in the module map.
-    if ((sym->hash.type&HTT_FUN) && NativeCodeAddr(addr)) {
+    // BindNativeEntry keeps the HolyC definition at offset zero.
+    // Look up interior instructions in the live export. HashTablePurge
+    // can remove same-name exports, so retain the module fallback.
+    if (sym->hash.type&HTT_FUN) {
       const auto &fun=reinterpret_cast<const CHashFun &>(*sym);
       const auto start=reinterpret_cast<uintptr_t>(fun.exe_addr);
-      uintptr_t anchor;
-      if (addr>start && NativeEntry(fun))
+      if (addr>start && NativeEntry(fun)) {
+        const auto *entry=match->companion;
+        if (entry && entry->val==start && entry->sym.dbg_info) {
+          const auto *info=static_cast<const CDbgInfo *>(entry->sym.dbg_info);
+          if (const auto *rows=ExportSourceRows(entry->sym,*info))
+            if (const auto *row=ExportSourceRow(*rows,entry->sym,addr)) {
+              NativeLocation(*rows,row,addr,count,line,file,mem_task);
+              return;
+            }
+        }
+        uintptr_t anchor;
         if (const auto *module=NativeModuleRows(addr,anchor)) {
           const CNativeSourceRows *rows;
           if (const auto *row=NativeAdapterRowAt(*module,anchor,start,addr,rows)) {
@@ -631,6 +658,7 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
             return;
           }
         }
+      }
     }
     addr=SourceMapAddress(*sym,addr);
     if (file && !HasMappedSource(*map,addr,count))
@@ -706,7 +734,7 @@ extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &
   else
     for (auto &m:pair)
       if (!m.body)
-        m.symbol=FunSegFind(m.addr,m.offset);
+        m=FunSegLookup(m.addr);
 
   char *link=nullptr;
   if (!IsRawCpp())

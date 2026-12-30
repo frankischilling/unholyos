@@ -31,7 +31,8 @@ bool DocImportsBind(CHashTable *table)
       "Lex","PrsDocFlags","DocPrintPartial",
       "MountFile","DocGoToLine","DocFind","DocAnchorFind","EdFindNext",
       "EdFindPaired","EdFindReplace","EdGoToLine",
-      "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord"};
+      "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord",
+      "CmpCtrlNew","CmpCtrlDel"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -46,6 +47,7 @@ bool DocImportsBind(CHashTable *table)
                entries[7],entries[8],entries[9],entries[10],
                entries[11],entries[12],entries[13],entries[14],entries[15],
                entries[16],entries[17],entries[18],
-               entries[19],entries[20],entries[21],entries[22],entries[23]};
+               entries[19],entries[20],entries[21],entries[22],entries[23],
+               entries[24],entries[25]};
   return true;
 }
