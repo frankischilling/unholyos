@@ -1103,6 +1103,17 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
       Check(size+calls.size()<=CeilDiv(size,512)*512,"TaskRep test exceeds its extent");
       std::copy(calls.begin(),calls.end(),end);
       WriteLE(image,entry+48,size+calls.size(),8);
+    } else if (edit.file=="AMathODE.HC"sv) {
+      // AExts.HC declares winmgr before the ODE solver. ASnd, Menu
+      // and Win have not yet installed their definitions.
+      constexpr std::string_view globals=
+          "\nI64 edit_early=HashFind(\"music\",Fs->hash_table,HTT_GLBL_VAR)"
+          "|HashFind(\"sys_cur_submenu_entry\",Fs->hash_table,HTT_GLBL_VAR)"
+          "|HashFind(\"winmgr\",Fs->hash_table,HTT_GLBL_VAR,2);\n"
+          "CHash *edit_win=HashFind(\"winmgr\",Fs->hash_table,HTT_GLBL_VAR);\n";
+      Check(size+globals.size()<=CeilDiv(size,512)*512,"ODE test exceeds its extent");
+      std::copy(globals.begin(),globals.end(),end);
+      WriteLE(image,entry+48,size+globals.size(),8);
     }
   }
   struct CEdit {
@@ -1191,6 +1202,11 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
   Check(value("edit_math")==16 && value("edit_mem")==909,
         "A later Adam include did not call both edited functions");
   Check(!value("edit_doc"),"TaskRep saw DolDoc before MakeDoc");
+  const auto decl=value("edit_win"),def=find("winmgr",HTT_GLBL_VAR);
+  Check(!value("edit_early") && decl && decl!=def &&
+        ReadPhysical<1>(vm,decl+offsetof(CHashGlblVar,data_addr))[0]==symbols.exports.at("winmgr") &&
+        ReadPhysical<1>(vm,def+offsetof(CHashGlblVar,data_addr))[0]==symbols.exports.at("winmgr"),
+        "Adam did not keep the AExts declaration ahead of the Win definition in load order");
   for (const auto &edit:graphics)
     check_body(edit.name);
   Check(check_body("DrawStdMs")==

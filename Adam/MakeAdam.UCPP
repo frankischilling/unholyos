@@ -276,6 +276,8 @@ bool MakeAdam(bool (*services)())
     return fail(ode_source);
   if (const auto *file=MakeGr(table,&retained_code,graphics))
     return fail(file);
+  if (!CmpAdamGlobals(table,true))
+    return fail("/Adam/MakeAdam.HC");
   if (!WinRegistryInit(table))
     return fail("/Adam/WinRegistry.UCPP");
   if (!DolDocHelpInit())

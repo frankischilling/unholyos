@@ -685,12 +685,12 @@ static bool CmpFillHash(CHashTable *table,bool gr_source)
          CmpCodeToolsData(table) && CmpRuntimeHeaders(table);
 }
 
-static CHashTable *CmpHeaderTable(bool gr_source)
+static CHashTable *CmpHeaderTable(bool gr_source,bool links)
 {
   auto *table = HashTableNew(1024, CurrentTask()->data_heap);
   if (!table)
     return nullptr;
-  if (CmpFillHash(table,gr_source))
+  if (CmpFillHash(table,gr_source) && (gr_source || CmpAdamGlobals(table,links)))
     return table;
   HashTableDelCpp(table);
   return nullptr;
@@ -698,7 +698,7 @@ static CHashTable *CmpHeaderTable(bool gr_source)
 
 CHashTable *CmpAsmHashNew()
 {
-  return CmpHeaderTable(false);
+  return CmpHeaderTable(false,false);
 }
 
 bool CmpAsmHashLoad(CHashTable *table)
@@ -710,7 +710,7 @@ bool CmpLoadHeaders(CHashTable *table,bool gr_source)
 {
   if (FindType("I64", table))
     return true;
-  auto *asm_hash=CmpHeaderTable(gr_source);
+  auto *asm_hash=CmpHeaderTable(gr_source,true);
   if (!asm_hash)
     return false;
   if (!CmpAdamSourceLinks(asm_hash)) {

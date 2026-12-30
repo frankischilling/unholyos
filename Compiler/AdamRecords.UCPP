@@ -836,7 +836,7 @@ static bool CmpDCData(CHashTable *table)
   auto *colors=reinterpret_cast<void *>(CmpSysExport("highlight_hash_type_colors"));
   return colors && CmpAdamGlobal(table,"highlight_hash_type_colors",color32,colors,
                                    17,false) &&
-         CmpAdamGlobal(table,"winmgr",wm,&winmgr) && ascii_task &&
+         ascii_task &&
          CmpAdamGlobal(table, "ext_ASCII_task", task, ascii_task, 0, false);
 }
 
@@ -933,7 +933,7 @@ static bool CmpMusicData(CHashTable *table)
       m->dim.next = axis;
     }
   }
-  return CmpAdamGlobal(table, "music", cls, &music);
+  return true;
 }
 
 static bool CmpSndWaveCtrlData(CHashTable *table)
@@ -1288,8 +1288,7 @@ static bool CmpMenuData(CHashTable *table, CHashClass *task)
       field->size = member.type->size * member.count;
     }
   }
-  return CmpAdamGlobal(table, "sys_cur_submenu_entry", entry + 1,
-                          &sys_cur_submenu_entry);
+  return true;
 }
 
 static bool CmpCtrlData(CHashTable *table, CHashClass *task)
