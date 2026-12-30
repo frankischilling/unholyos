@@ -202,7 +202,7 @@ VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset Image
 VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddressProbe OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls OpenCalls FatDriveCalls InitCalls DriveDelete DriveCommands DirectoryLookup LookupFrames WriteFrames DirectoryListing DirectoryCleanup PathFrames PathLookup
 VMWARE_DOC_PROBES += WholeFileFull WholeCalls CopyFailureProbe WholeReads DirectoryWalk MakeDirectories DocFileCalls DocFindStorage DocSkipRun SpanWindows BlotPacked LineStates RawSectorState FatPrivate RAMWriteRetry Fat32Time ACScanErrors ACScanTime
-VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers
+VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe FrameDates SupplementalFrames MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers
 VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDTransferErrors ATAPoll
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DirTreeFrames DirCommandFrames FileMgrChain DiskCallers
 VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
@@ -212,6 +212,7 @@ VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out Hom
 VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/DocLinkSources/HomeWrappers.HC
 VMWARE_DOC_FILES += Linux/Fixtures/SupplementalCircuit.HC Linux/Fixtures/CircuitLayout.HC
 VMWARE_CIRCUIT := Home/Supplemental/Sup1CodeScraps/Circuit.HC
+VMWARE_MOVIE := Home/Supplemental/Sup1Utils/FileBMP.HC
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_PAINTINGS := $(addprefix Home/Supplemental/Sup1Blog/,Paintings1.HC Paintings2.HC)
 
@@ -246,7 +247,7 @@ $(BUILD)/vmware-optical.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) Linux/Fixtures
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ --file Linux/Fixtures/FileBackedRedSeaProbe.HC
 
 $(BUILD)/vmware-doc.iso: $(BUILD)/vmware-optical.iso $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC_WORDS) $(VMWARE_DICT) $(VMWARE_REZIP) Home/Snippets/RunGodDict.HC $(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS)
-$(BUILD)/vmware-doc.iso: $(VMWARE_CIRCUIT)
+$(BUILD)/vmware-doc.iso: $(VMWARE_CIRCUIT) $(VMWARE_MOVIE)
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) $(TEST_NATIVE_MAP_FILES) Linux/MakeVMware.mk
@@ -256,7 +257,7 @@ $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $
 		--file-at Embedded.ISO.C $(BUILD)/vmware-optical.iso \
 		$(KCFG_ARGS) --file Linux/Fixtures/KCfgChoices.HC --file Home/Snippets/RunGodDict.HC \
 		--compress-at $(VMWARE_DICT).Z $(VMWARE_DICT) --file-at $(DISTRO_AC_WORDS) $(DISTRO_AC_WORDS) \
-		$(foreach file,$(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS) $(VMWARE_CIRCUIT),--compress-at $(file).Z $(file)) \
+		$(foreach file,$(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS) $(VMWARE_CIRCUIT) $(VMWARE_MOVIE),--compress-at $(file).Z $(file)) \
 		--compress-at $(VMWARE_REZIP).Z $(VMWARE_REZIP) $(TEST_NATIVE_MAP_ARGS) \
 		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/VMwareDoc.LST
 

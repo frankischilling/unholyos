@@ -370,6 +370,22 @@ HC_ENTRY_%+%%argc:
 %define HC_MAX_ENTRY_ARGS %1
 %endmacro
 
+; For up to four arguments, the two words of CExeFrame fit in registers.
+; RAX points to the caller's five-byte CALL followed by a five-byte JMP.
+; The next instruction starts the command's own .execute entry.
+%define HC_COMMAND_SITE_SIZE 10
+%macro HC_COMMAND_ENTRY 4
+	HC_FRAME_RANGE %1
+%1:
+	POP	RAX
+	HC_FRAME_ARGS %2
+	MOV	%3,RBP
+	LEA	%4,[RAX+HC_COMMAND_SITE_SIZE]
+	PUSH	RAX
+	RET
+.end:
+%endmacro
+
 ; Kernel adapters in separate objects use the same frame code as KUtils.asm.
 ; Keep the C++ call inside each named adapter for Caller and the source map.
 %macro HC_KERNEL_FRAMES 1
@@ -377,9 +393,15 @@ HC_ENTRY_%+%%argc:
 %define HC_SHARED_COMMANDS
 %ifidni %1,GLOBAL
 	HC_ENTRY_TABLE HC_KERNEL_ARGS
+	HC_COMMAND_ENTRY HC_COMMAND_0,0,RDI,RSI
+	HC_COMMAND_ENTRY HC_COMMAND_1,1,RSI,RDX
+	HC_COMMAND_ENTRY HC_COMMAND_2,2,RDX,RCX
+	HC_COMMAND_ENTRY HC_COMMAND_3,3,RCX,R8
+	HC_COMMAND_ENTRY HC_COMMAND_4,4,R8,R9
 	HC_RETURN_TABLE HC_KERNEL_ARGS
 	HC_INVOKE_TABLE
 %else
+	%1 HC_COMMAND_0,HC_COMMAND_1,HC_COMMAND_2,HC_COMMAND_3,HC_COMMAND_4
 	%1 HC_INVOKE,HC_INVOKE_USER,HC_INVOKE_PRINT
 	%1 HC_INVOKE_HEAP,HC_INVOKE_GUARD,HC_INVOKE_LEAVE
 %assign %%argc 0
@@ -775,6 +797,25 @@ HC_INVOKE_LEAVE:
 %1:
 %if %0=6 && %5=HC_CALL_CHECK
 	%6
+%endif
+%ifdef HC_SHARED_COMMANDS
+%ifdef HC_SHARED_RETURNS
+%if %3<=4 && (%0!=6 || %5=HC_CALL_CHECK)
+	CALL	HC_COMMAND_%3
+%%site:
+	CALL	%2
+%if %4
+	JMP	NEAR HC_RETURN_U8_%3
+%else
+	JMP	NEAR HC_RETURN_%3
+%endif
+%if $-%%site!=HC_COMMAND_SITE_SIZE
+	%error "Unexpected command callback offset"
+%endif
+	HC_COMMAND_EXECUTE %5
+%exitmacro
+%endif
+%endif
 %endif
 %if %3>6
 	HC_FRAME_SETUP 6

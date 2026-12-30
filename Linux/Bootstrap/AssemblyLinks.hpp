@@ -89,6 +89,11 @@ struct CAssemblyLinks
         if (row.starts_with("GR_TEXT_BASE EQU "))
           sites.emplace("GR_TEXT_BASE",CSite{file,line,row});
         if (file=="Kernel/KernelA.inc") {
+          std::istringstream command(row);
+          std::string macro,name;
+          if (command>>macro && macro=="HC_COMMAND_ENTRY" &&
+              std::getline(command>>std::ws,name,','))
+            sites.emplace(name,CSite{file,line,row});
           for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
             if (row==prefix+"%+%%argc:")
               for (unsigned argc=0;argc<=12;argc++)
@@ -113,7 +118,7 @@ struct CAssemblyLinks
     RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==184+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==189+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),

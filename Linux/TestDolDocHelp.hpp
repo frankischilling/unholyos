@@ -1653,6 +1653,11 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:ISO1FilesFindHC");)");
   test.wait_text("HOLYC_CPP ISO1FilesFindHC,ISO1FilesFindCpp,3");
   test.key("shift-esc");
+  for (unsigned argc=0;argc<=4;argc++)
+    verify_source("MN:HC_COMMAND_"+std::to_string(argc),"Kernel/KernelA.inc");
+  test.enter_setup(R"(Ed("MN:HC_COMMAND_3");)");
+  test.wait_text("HC_COMMAND_ENTRY HC_COMMAND_3,3,RCX,R8");
+  test.key("shift-esc");
   for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
     for (unsigned argc=0;argc<=12;argc++)
       verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");
