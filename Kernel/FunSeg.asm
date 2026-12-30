@@ -14,7 +14,20 @@ HOLYC_CPP HashFunSegFindHC,HashFunSegFindCpp,5
 HOLYC_CPP FunSegFindHC,FunSegFindCpp,2
 HOLYC_CPP FunSegCacheAddHC,FunSegCacheAddCpp,2
 HOLYC_CPP FunSegCacheFindHC,FunSegCacheFindCpp,2
-HOLYC_CPP StrPrintFunSegHC,StrPrintFunSegCpp,4
+; StrPrintJoin has a bounded temporary. The public entry uses the
+; caller's buffer. Both expose the same four words to HolyC.
+EXTERN StrPrintFunSegTemp
+GLOBAL StrPrintFunSegHC.temp
+HOLYC_COMMAND StrPrintFunSegHC,StrPrintFunSegCpp,4,0,HC_CALL_PRINT_HEAP
+.temp:
+	CALL	HC_COMMAND_4
+.temp_site:
+	CALL	StrPrintFunSegTemp
+	JMP	NEAR HC_RETURN_4
+%if $-.temp_site!=HC_COMMAND_SITE_SIZE
+	%error "Unexpected StrPrintFunSeg callback offset"
+%endif
+	JMP	SHORT .execute
 
 ; SrcLineNum passes the signed estimate to ClampI64. Keep the multiply
 ; and divide on the x87 stack through the implicit conversion to I64.

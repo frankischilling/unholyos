@@ -247,7 +247,8 @@ extern "C" [[noreturn]] void UndefinedDefine(const char *name);
 extern "C" char *StrPrintBuf(char *buf, size_t size, const char *fmt, int64_t argc,
                              const uint64_t *argv);
 bool StrPrintNoArgs(char *text);
-char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags);
+char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags,
+                         CExeFrame *frame=nullptr);
 char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags);
 struct CFunSegColumns
 {
@@ -1081,10 +1082,10 @@ int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);
 bool DirFilesSort(CDirEntry *&first, bool by_cluster);
 extern "C" int64_t DirEntryCompareNameCpp(const CDirEntry *a,const CDirEntry *b);
 extern "C" int64_t DirEntryCompareClusCpp(const CDirEntry *a,const CDirEntry *b);
-extern "C" void DirFilesSortCpp(CDirEntry **first,int64_t key);
+extern "C" void DirFilesSortCpp(CDirEntry **first,int64_t key,CExeFrame frame);
 void DirFilesFlatten(CDirEntry *&first, uint64_t flags);
 extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry,CDirEntry **res,
-                                        uint64_t flags);
+                                        uint64_t flags,CExeFrame frame);
 extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags,CExeFrame frame);
 char *DirEntryFullName(const char *directory, const char *name);
 char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t *error);

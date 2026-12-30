@@ -22,7 +22,8 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
 
 extern "C" void FilesFind2HC(),FilesFindHC(),FileFindHC(),ThrowHC();
 extern "C" void DirContextNewHC(),DirContextDelHC();
-extern "C" void CAllocHC(),DirEntryDelHC();
+extern "C" void CAllocHC(),DirEntryDelHC(),_MALLOC(),_FREE();
+extern "C" void DirFilesSortHC(),DirFilesFlattenHC();
 extern "C" void DrvChkHC(),DrvLockHC(),DrvUnlockHC(),Name2DirClusHC(),CdHC();
 extern "C" void RedSeaFilesFindHC(),FAT32FilesFindHC(),ISO1FilesFindHC();
 extern "C" void RedSeaFilesFindSubHC(),FAT32FilesFindSubHC();
@@ -193,7 +194,14 @@ extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags,CExeFrame fr
     default:
       frame.Invoke("File System Not Supported\n",PrintErrHC,0);
   }
-  return FilesFindFinish(res,flags);
+  if (res) {
+    frame.Invoke(&res,DirFilesSortHC,0); // SK_NAME
+    if (flags&(FUF_FLATTEN_TREE|FUF_JUST_FILES))
+      frame.Invoke(res,DirFilesFlattenHC,&res,flags);
+    if (flags&FUF_CLUS_ORDER)
+      frame.Invoke(&res,DirFilesSortHC,1); // SK_CLUS
+  }
+  return res;
 }
 
 static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
@@ -208,14 +216,19 @@ static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
   auto &task = *CurrentTask();
   uint64_t error=0;
   if (flags & FUF_SINGLE) {
-    auto *entry = reinterpret_cast<CDirEntry *>(
-        MAlloc(sizeof(CDirEntry), task.data_heap));
+    auto *entry=frame
+        ? reinterpret_cast<CDirEntry *>(frame->Invoke(reinterpret_cast<void *>(sizeof(CDirEntry)),
+                                                      _MALLOC,0))
+        : reinterpret_cast<CDirEntry *>(MAlloc(sizeof(CDirEntry),task.data_heap));
     const CDiagnosticCaller find{FileFindHC,&caller};
-    if (entry && (frame ? FileGuardCall(entry,Free,[&]() {
+    if (entry && (frame ? FileCleanupCall(entry,Free,[&]() {
                            return frame->Invoke(mask,FileFindHC,entry,0);
                          }) : FileFindChecked(mask,entry,0,error,&find)))
       return entry;
-    Free(entry);
+    if (frame)
+      frame->Invoke(entry,_FREE);
+    else
+      Free(entry);
     if (error)
       RaiseHolyC(error);
     return nullptr;
@@ -229,7 +242,7 @@ static CDirEntry *FilesFind(const char *mask,uint64_t flags,bool *bad_drive,
       CDirContext *dirc;
       CDirEntry *res=nullptr;
     } scan{dirc};
-    FileGuardCall(&scan,[](void *p) {
+    FileCleanupCall(&scan,[](void *p) {
       auto &scan=*static_cast<CScan *>(p);
       DirTreeDelCpp(scan.res);
       DirContextDelChecked(scan.dirc,false);

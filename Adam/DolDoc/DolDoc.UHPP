@@ -50,19 +50,6 @@ struct CPlainParse
 };
 static_assert(sizeof(CPlainParse)==64);
 
-class CDocLock
-{
-public:
-  explicit CDocLock(CDoc &doc);
-  CDocLock(CDoc &doc, bool screen, bool &ready);
-  ~CDocLock();
-  CDocLock(const CDocLock &) = delete;
-  CDocLock &operator=(const CDocLock &) = delete;
-
-private:
-  CDoc *locked;
-};
-
 struct [[gnu::packed]] CDolDocGlbls
 {
   CHashTable *hash;
@@ -109,15 +96,25 @@ bool DocLock(CDoc &doc);
 bool DocTryLock(CDoc &doc);
 bool DocUnlock(CDoc &doc);
 
-inline CDocLock::CDocLock(CDoc &doc) : locked(DocLock(doc) ? &doc : nullptr)
+class CDocLock
 {
-}
+public:
+  // Share the lock and ownership check across the editor's callers.
+  [[gnu::noinline]] explicit CDocLock(CDoc &doc) : locked(DocLock(doc)?&doc:nullptr)
+  {
+  }
+  CDocLock(CDoc &doc, bool screen, bool &ready);
+  ~CDocLock()
+  {
+    if (locked)
+      DocUnlock(*locked);
+  }
+  CDocLock(const CDocLock &) = delete;
+  CDocLock &operator=(const CDocLock &) = delete;
 
-inline CDocLock::~CDocLock()
-{
-  if (locked)
-    DocUnlock(*locked);
-}
+private:
+  CDoc *locked;
+};
 
 CDoc *DocPut();
 extern "C" CDoc *DocPutCpp(CTask *task);
