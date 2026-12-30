@@ -1469,6 +1469,7 @@ int main(int argc, char **argv)
        std::string_view(argv[1]) == "--uasm-aot" ||
        mode == "--storage-services" || mode == "--storage-services-reference" ||
        mode == "--storage-io" || mode == "--storage-tools" ||
+       mode == "--storage-files" || mode == "--storage-iso" ||
        mode == "--tree-errors" || mode == "--tree-errors-reference" ||
        std::string_view(argv[1]) == "--file-bmp" ||
        mode == "--doc-callbacks" || mode == "--doc-callbacks-reference" ||
@@ -1574,6 +1575,7 @@ int main(int argc, char **argv)
     bool uasm_operand=std::string_view(argv[1]).starts_with("--uasm-operand");
     bool uasm_funrep=std::string_view(argv[1]).starts_with("--uasm-funrep");
     bool storage_services_probe = mode.starts_with("--storage-services") ||
+        mode=="--storage-files" || mode=="--storage-iso" ||
         mode=="--storage-io" || mode=="--storage-tools" || mode.starts_with("--tree-errors");
     bool cluster_entry_probe =
         std::string_view(argv[1]).starts_with("--cluster-entry");

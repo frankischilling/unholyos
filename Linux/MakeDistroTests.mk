@@ -620,7 +620,7 @@ test-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
 time-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
 	$< --timing
 
-test-disk-cache: test-disk-forwarding
+test-disk-cache-single: test-disk-forwarding
 
 $(BUILD)/Linux/TestFAT32Reads: Linux/TestFAT32Reads.cpp Kernel/BlkDev/FileSysFAT.UHPP \
 		Kernel/KernelB.UHPP $(KERNEL_A_HEADERS) Linux/MakeDistroTests.mk

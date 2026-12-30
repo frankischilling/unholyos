@@ -249,7 +249,23 @@ static std::span<const CTextProbe> StorageServiceProbes(std::string_view mode)
   static_assert(first_tool!=all.begin() && first_tool!=all.end());
   if (mode=="--storage-io")
     return all.first(first_tool-all.begin());
+  constexpr auto tools=all.subspan(first_tool-all.begin());
+  constexpr auto images=std::ranges::find_if(tools,[](const CTextProbe &probe) {
+    return std::string_view(probe.source)=="/ISOCommands.HC";
+  });
+  constexpr size_t start=images-tools.begin();
+  static_assert(start+1<tools.size() && std::string_view(tools[start+1].source)=="/ISOLayout.HC");
+  if (mode=="--storage-iso")
+    return tools.subspan(start,2);
+  if (mode=="--storage-files") {
+    static constexpr auto files=[=] {
+      std::array<CTextProbe,tools.size()-2> result{};
+      std::copy(images+2,tools.end(),std::copy(tools.begin(),images,result.begin()));
+      return result;
+    }();
+    return files;
+  }
   if (mode=="--storage-tools")
-    return all.subspan(first_tool-all.begin());
+    return tools;
   return all;
 }
