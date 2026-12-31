@@ -232,8 +232,10 @@ passes the unpacked QEMU, SeaBIOS and iPXE directories with `-L` before
 forwarding the test arguments. Local Make targets still use `$(QEMU)`
 directly.
 
-The workflows reuse C++ compilation results with ccache. The main branch
-saves one compiler cache per toolchain on each successful run of shard 2.
+The workflows reuse C++ compilation results with ccache. On the main
+branch the shard that runs `test-native-kernel-image` saves the cache
+for its toolchain after a successful run. This keeps the DVD tools in
+the cache when the test moves to another shard.
 Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
@@ -307,16 +309,14 @@ shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
 weights cover all four Make slots. New targets default to 20 seconds.
 
-For a test that boots four CPUs, the planner counts an extra 20 seconds
-for each other four-CPU test already on a shard. Single-CPU tests use the
-original duration estimates. This keeps the first two large multicore
-guests from sharing a runner when another has about the same workload.
+The planner spreads the four-CPU tests and the installation wizard
+across separate runners before it balances the other guests.
 In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
 but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. With 500 targets and
-565 TestBoot commands, the planner places the 18 multicore targets on
-separate runners. Estimated work totals 445 to 450 seconds per shard
+565 TestBoot commands, the 18 multicore targets and the installer use
+19 separate runners. Estimated work totals 425 to 430 seconds per shard
 across the four Make slots.
 
 The first December 30 estimates came from 14 GCC and Clang runs.
@@ -365,26 +365,48 @@ The database, mount and storage weights use local runs with batched
 keyboard input. The cold database test still boots twice and compares
 both saved records with their expected contents.
 
-The installer took 88 and 113 seconds in runs 52862782996 and 52862782982.
-The planner allows 120 seconds for it and 75 for the two dictionary
-write failures. The latter tests trace every data sector and check
-both FAT copies after a permanent failure.
+The four runs for #1600 and the first GCC and Clang runs for #1601
+put the installer's median at 170 seconds. The fastest run took 93
+seconds and the slowest took 208. The planner uses those six runs
+to update estimates that moved by at least ten seconds after rounding.
+It allows 50 seconds for the two dictionary write failures. Those tests
+trace every data sector and check both FAT copies after a permanent
+failure.
+
+The graphics driver moves up to 120 pixels per axis between targets.
+It keeps 40-pixel steps during drags and waits for the mouse packet
+timestamp to advance. The sprite editor and DolDoc graphics tests
+also send text in batches. On one host, `test-sprite-code` took 57
+seconds with both compilers, `test-sprite-drawing` took 43 seconds
+and `test-doc-graphics` took 45 to 48 seconds. Each Elephant Walk
+pose prints a distinct marker after drawing. The previous pose can
+still be on screen when the test starts reading the shared bitmap.
+Escape retains its normal press and release timing. Sending both events
+in one packet lost the mesh editor's last rotation on both compilers.
 
 The terminal driver sends up to eight scan codes together and checks
 the guest's keyboard FIFO before sending more. It keeps Shift and its
-release together. Held keys, editing and reference DVD input keep their
-own timing. The Lines and Exceptions checks wait for the full result
+release together. Held keys and reference DVD input keep their own
+timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 38 targets.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 40 targets.
 `TestPlan` assigns one to each runner before placing a second.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, source maps and two OS suite
 tests. It also includes processor services, function records, Progress,
-the supplemental runtime and the one- and four-CPU runs of PredatorPrey
-and PoleZeros.
+the database, the supplemental runtime and memory checks, and the
+one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
+still runs all 900,000 allocation and free pairs on either accelerator.
+
+The database boot allows a minute to report kernel entry. In Clang
+run 52876740688 the guest was still loading Adam after 30 seconds. With
+KVM, local database runs took 16 to 18 seconds including the form edits.
+The supplemental key help test waits for a result after `PressKeyHelp`
+returns. The source window can disappear while the editor still has
+keyboard focus.
 
 The native kernel image test requests acceleration when it packs and
 boots the DVD, checks account and configuration settings and opens

@@ -723,8 +723,10 @@ struct CCharacterGraphicsTest
            std::chrono::milliseconds interval = 65ms)
   {
     // Each editor probe checks the terminal echo or the resulting document.
-    if (verify_editor_input && !reference &&
-        (name=="ret" || name=="shift-esc") && hold==35ms && interval==65ms) {
+    const bool field=(desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics) &&
+                     (name=="ret" || name=="tab" || name=="end");
+    if (!reference && (field || (verify_editor_input && (name=="ret" || name=="shift-esc"))) &&
+        hold==35ms && interval==65ms) {
       std::string events;
       AppendTerminalKey(events,name);
       KeyboardEvents(vm,events);
@@ -734,7 +736,10 @@ struct CCharacterGraphicsTest
 
   void type(std::string_view text, bool command = false)
   {
-    TypeGuestText(vm, text, command && !reference);
+    if (!reference && (desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics))
+      TypeTerminalCommand(vm,text,true);
+    else
+      TypeGuestText(vm, text, command && !reference);
   }
 
   void type_command(std::string_view text)
@@ -1089,20 +1094,24 @@ struct CCharacterGraphicsTest
                     int64_t tolerance = 1) {
     static_assert(offsetof(CMsStateGlbls,pos)==0 && offsetof(CMsStateGlbls,timestamp)==128);
     constexpr auto stamp=offsetof(CMsStateGlbls,timestamp)/sizeof(uint64_t);
-    auto coords=ReadPhysical<stamp+1>(vm,mouse[0]);
+    static_assert(offsetof(CMsStateGlbls,lb)==160 && offsetof(CMsStateGlbls,rb)==161);
+    constexpr auto buttons=offsetof(CMsStateGlbls,lb)/sizeof(uint64_t);
+    auto coords=ReadPhysical<buttons+1>(vm,mouse[0]);
     const auto deadline=Clock::now()+90*75ms;
     for (unsigned i=0;i<90 && Clock::now()<deadline;i++) {
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         settle_pointer(100ms);
-        coords=ReadPhysical<stamp+1>(vm,mouse[0]);
+        coords=ReadPhysical<buttons+1>(vm,mouse[0]);
         if (std::abs(x - int64_t(coords[0])) <= tolerance &&
             std::abs(y - int64_t(coords[1])) <= tolerance)
           return;
         continue;
       }
-      MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
-                std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
+      // Two PS/2 counts move one pixel. Keep each axis within the
+      // signed nine-bit range and preserve the finer steps during drags.
+      const int64_t step=quick_pointer() && !(coords[buttons]&0xFFFF) ? 120 : 40;
+      MouseMove(vm,std::clamp(dx,-step,step)*2,std::clamp(dy,-step,step)*2);
       // WinMsUpdate publishes the packet timestamp even when the grid
       // snaps back to the same pixel. Avoid sending the same delta twice
       // while a slow window manager still has a relative move pending.
@@ -1110,7 +1119,7 @@ struct CCharacterGraphicsTest
       const auto interval=quick_pointer() ? 15ms : 75ms;
       for (auto elapsed=0ms;elapsed<450ms;elapsed+=interval) {
         std::this_thread::sleep_for(interval);
-        coords=ReadPhysical<stamp+1>(vm,mouse[0]);
+        coords=ReadPhysical<buttons+1>(vm,mouse[0]);
         if (coords[stamp]!=previous)
           break;
       }

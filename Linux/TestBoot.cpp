@@ -1783,8 +1783,10 @@ int main(int argc, char **argv)
                   reference,false,{},TextProbeCPU(mode));
       vm.Connect(accel);
       const bool combined_storage=mode=="--storage-services";
-      if (mode=="--processor-services" || mode=="--function-records" || combined_storage)
-        vm.ResetDeadline(combined_storage?60s:mode=="--processor-services"?210s:90s);
+      if (combined_storage || mode=="--database")
+        vm.ResetDeadline(60s);
+      else if (mode=="--processor-services" || mode=="--function-records")
+        vm.ResetDeadline(mode=="--processor-services"?210s:90s);
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&
           !doc_callbacks && !task_probe) {

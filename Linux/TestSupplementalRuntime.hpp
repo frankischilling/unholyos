@@ -777,7 +777,7 @@ static void VerifySupplementalKeyHelp(CCharacterGraphicsTest &test)
   if (test.reference)
     test.upload(source,true);
   else
-    test.cmd(R"(DocClear(,1);ExeFile("T:/Home/Supplemental/Sup1Utils/PressKeyHelp.HC.Z");)");
+    test.cmd(R"(DocClear(,1);ExeFile("T:/Home/Supplemental/Sup1Utils/PressKeyHelp.HC.Z");"KH return %d\n",6*7;)");
   test.wait_text("Press keys to show hndlr code.");
   test.key("ctrl-b");
   const auto command="Cmd /Toggle Border";
@@ -798,6 +798,8 @@ static void VerifySupplementalKeyHelp(CCharacterGraphicsTest &test)
     return !format_open(cells);
   },"Formatting source editor did not close");
   test.key("shift-esc");
+  if (!test.reference)
+    test.wait_text("KH return 42");
   test.cmd(R"("        KH EXIT DONE\n";)");
   test.wait_text("KH EXIT DONE");
   std::cout<<"Original PressKeyHelp opens command and formatting handler sources\n";

@@ -3,7 +3,7 @@
 static const char *TextProbeAccel(std::string_view mode)
 {
   if (mode=="--processor-services" || mode=="--function-records" ||
-      mode=="--source-map" || mode=="--progress")
+      mode=="--source-map" || mode=="--progress" || mode=="--database")
     return std::getenv("FRAME_ACCEL");
   return nullptr;
 }
