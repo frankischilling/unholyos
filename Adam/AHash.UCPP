@@ -45,46 +45,43 @@ extern "C" int64_t HelpIndexCnt(const char *ptr,const char *idx)
   return cnt;
 }
 
-extern "C" char *HelpIndexStr(const char **_ptr,const char *idx)
+extern "C" void StrNewHC(),XTalkWaitHC(),DocPutHC(),MStrPrintHC(),MStrUtilHC(),_FREE();
+extern "C" void HelpIndexStrHC(),HelpCommentHC(),CAllocHC(),TaskWaitHC(),UserHC(),KillHC();
+extern "C" void WinZBufUpdateHC(),DocPrintHC(),DocRecalcHC(),QSortHC(),DocTypeHC();
+extern "C" void HashEntriesCompareHC(),HashEntriesCompare2HC(),HashEntriesCompare3HC();
+
+extern "C" char *HelpIndexStr(char **_ptr,const char *idx,CExeFrame frame)
 {
-  const auto len = StrLen(idx);
-  auto *ptr = *_ptr;
+  const auto len=StrLen(idx);
+  auto *ptr=*_ptr;
   while (*ptr) {
-    auto *first = ptr;
-    while (*ptr && *ptr != ';')
+    auto *first=ptr;
+    while (*ptr && *ptr!=';')
       ptr++;
-    *_ptr = *ptr ? ptr + 1 : ptr;
-    if (!StrNCmpCpp(first, idx, len)) {
-      const auto size = ptr - first;
-      auto *res =
-          reinterpret_cast<char *>(MAlloc(size + 1, CurrentTask()->data_heap));
-      if (res) {
-        MemCpy(res, first, size);
-        res[size] = 0;
-      }
+    const char ch=*ptr;
+    *_ptr=ptr+(ch==';');
+    if (!StrNCmpCpp(first,idx,len)) {
+      *ptr=0;
+      auto *res=reinterpret_cast<char *>(frame.Invoke(first,StrNewHC,0));
+      *ptr=ch;
       return res;
     }
-    ptr = *_ptr;
+    ptr=*_ptr;
   }
   return nullptr;
 }
 
-extern "C" void XTalkWaitCpp(CTask *,const char *,int64_t,const uint64_t *);
-extern "C" uint64_t KillCpp(CTask *,uint8_t,uint8_t);
-
-extern "C" char *HelpComment(CTask *task,const CHash *tmph,const char *_src_link)
+extern "C" char *HelpComment(CTask *task,const CHash *tmph,const char *_src_link,
+                              CExeFrame frame)
 {
-  auto *src_link=StrNew(_src_link,CurrentTask()->data_heap);
-  if (!src_link)
-    return nullptr;
+  auto *src_link=reinterpret_cast<char *>(frame.Invoke(_src_link,StrNewHC,0));
   if (*src_link=='F' && src_link[1] && src_link[2]==':')
     *src_link='P';
-  const uint64_t addr=reinterpret_cast<uintptr_t>(src_link);
-  XTalkWaitCpp(task,"Ed(0x%X,DOF_DONT_WINMGR_SYNC|DOF_DONT_SHOW);\n",1,&addr);
-  Free(src_link);
+  frame.Invoke(task,XTalkWaitHC,"Ed(0x%X,DOF_DONT_WINMGR_SYNC|DOF_DONT_SHOW);\n",1,src_link);
+  frame.Invoke(src_link,_FREE);
 
   char *res=nullptr;
-  auto *doc=DocPutCpp(task);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(task,DocPutHC));
   if (doc) {
     auto *doc_e=doc->cur_entry;
     if (tmph->type&HTT_FUN) {
@@ -94,52 +91,38 @@ extern "C" char *HelpComment(CTask *task,const CHash *tmph,const char *_src_link
              !StrOccCpp(reinterpret_cast<const uint8_t *>(doc_e->tag),ch)))
         doc_e=doc_e->next;
     }
-    if (doc_e!=&doc->head) {
-      const char *ptr=nullptr;
-      if (doc_e->de_flags&DOCEF_TAG) {
-        ptr=doc_e->tag;
-        if (auto *text=StrMatchCpp("//",ptr))
-          ptr=text+2;
-        else if (auto *text=StrMatchCpp("/*",ptr))
-          ptr=text+2;
-        else if (!StrNCmpCpp(ptr,"public",6))
-          ptr+=6;
-        while (*ptr==' ')
-          ptr++;
-        doc_e=doc_e->next;
-      }
-      // Count the tags first so a long line needs only one allocation.
-      size_t len=ptr?StrLen(ptr):0;
-      auto *end=doc_e;
-      for (;end!=&doc->head && end->Type()!=DOCT_NEW_LINE;end=end->next)
-        if (end->Type()==DOCT_TAB)
-          len++;
-        else if (end->de_flags&DOCEF_TAG)
-          len+=StrLen(end->tag);
-      if (ptr || len) {
-        res=reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));
-        if (res) {
-          auto *dst=res;
-          auto append=[&](const char *tag) {
-            while (*tag)
-              *dst++=*tag++;
-          };
-          if (ptr)
-            append(ptr);
-          for (;doc_e!=end;doc_e=doc_e->next)
-            if (doc_e->Type()==DOCT_TAB)
-              *dst++=' ';
-            else if (doc_e->de_flags&DOCEF_TAG)
-              append(doc_e->tag);
-          *dst=0;
-        }
-      }
+    if (doc_e!=&doc->head && doc_e->de_flags&DOCEF_TAG) {
+      const char *ptr=doc_e->tag;
+      if (auto *text=StrMatchCpp("//",ptr))
+        ptr=text+2;
+      else if (auto *text=StrMatchCpp("/*",ptr))
+        ptr=text+2;
+      else if (!StrNCmpCpp(ptr,"public",6))
+        ptr+=6;
+      while (*ptr==' ')
+        ptr++;
+      res=reinterpret_cast<char *>(frame.Invoke(ptr,StrNewHC,0));
+      doc_e=doc_e->next;
+    }
+    for (;doc_e!=&doc->head && doc_e->Type()!=DOCT_NEW_LINE;doc_e=doc_e->next) {
+      char *ptr;
+      if (doc_e->Type()==DOCT_TAB)
+        ptr=reinterpret_cast<char *>(frame.Invoke("%s ",MStrPrintHC,1,res));
+      else if (doc_e->de_flags&DOCEF_TAG)
+        ptr=reinterpret_cast<char *>(frame.Invoke("%s%s",MStrPrintHC,2,res,doc_e->tag));
+      else
+        continue;
+      frame.Invoke(res,_FREE);
+      res=ptr;
     }
   }
-  const uint64_t key=CH_SHIFT_ESC;
-  XTalkWaitCpp(task,"%c",1,&key);
-  if (res)
-    StrUtilCpp(res,SUF_REM_TRAILING|SUF_REM_LEADING|SUF_SINGLE_SPACE);
+  frame.Invoke(task,XTalkWaitHC,"%c",1,CH_SHIFT_ESC);
+  if (res) {
+    auto *ptr=reinterpret_cast<char *>(frame.Invoke(res,MStrUtilHC,
+        SUF_REM_TRAILING|SUF_REM_LEADING|SUF_SINGLE_SPACE,0));
+    frame.Invoke(res,_FREE);
+    res=ptr;
+  }
   return res;
 }
 
@@ -159,21 +142,19 @@ static bool WhoMatch(const CHash &entry, bool publics)
          (!publics || (entry.type & HTF_PUBLIC));
 }
 
-static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
+static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics,CExeFrame frame)
 {
   auto *sym=HashSourceSymbol(&ptr);
-  const uint64_t name = reinterpret_cast<uintptr_t>(ptr.str);
   char *comment = nullptr;
   if (sym && sym->src_link) {
     auto *source=ptr.type&HTT_DEFINE_STR ? DocDefineSource(*sym) : nullptr;
-    const uint64_t args[]{name,reinterpret_cast<uintptr_t>(source?source:sym->src_link)};
-    DocPrintCpp(doc, "$LK,\"%-20s\",A=\"%s\"$", 2, args);
+    frame.Invoke(doc,DocPrintHC,"$LK,\"%-20s\",A=\"%s\"$",2,ptr.str,source?source:sym->src_link);
     if (source)
-      Free(source);
+      frame.Invoke(source,_FREE);
     if (task)
-      comment=HelpComment(task,&ptr,sym->src_link);
+      comment=reinterpret_cast<char *>(frame.Invoke(task,HelpCommentHC,&ptr,sym->src_link));
   } else
-    DocPrintCpp(doc, "%-20s", 1, &name);
+    frame.Invoke(doc,DocPrintHC,"%-20s",1,ptr.str);
 
   char buf[512];
   if (!task) {
@@ -207,19 +188,18 @@ static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
     CatPrintCpp(buf, "%Z ", 2, args);
     type &= type - 1;
   }
-  const uint64_t text = reinterpret_cast<uintptr_t>(buf);
-  DocPrintCpp(doc, "%s", 1, &text);
+  frame.Invoke(doc,DocPrintHC,"%s",1,buf);
   if (comment) {
-    const uint64_t arg = reinterpret_cast<uintptr_t>(comment);
-    DocPrintCpp(doc, "$GREEN$%s$FG$", 1, &arg);
-    Free(comment);
+    frame.Invoke(doc,DocPrintHC,"$GREEN$%s$FG$",1,comment);
+    frame.Invoke(comment,_FREE);
   }
-  DocPrintCpp(doc, "\n", 0, nullptr);
+  frame.Invoke(doc,DocPrintHC,"\n",0);
 }
 
 extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
                        CDoc *doc,CExeFrame frame)
 {
+  auto *last_idx=reinterpret_cast<char *>(frame.Invoke("",StrNewHC,0));
   const auto f=FileUtilityFlags("+r",fu_flags,frame,FUF_RECURSE|FUF_PUBLIC|FUF_MAP);
   const bool recurse = f & FUF_RECURSE, publics = f & FUF_PUBLIC,
              map = f & FUF_MAP;
@@ -227,13 +207,15 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
     h = CurrentTask()->hash_table;
   CTask *task=nullptr;
   if (idx) {
-    task=UserCpp(nullptr,0,nullptr);
-    if (!task)
+    task=reinterpret_cast<CTask *>(frame.Invoke(nullptr,UserHC,0));
+    if (!task) {
+      frame.Invoke(last_idx,_FREE);
       return;
-    TaskWaitCpp(task,false);
+    }
+    frame.Invoke(task,TaskWaitHC,false);
     __atomic_fetch_and(&task->display_flags,~DISPLAYF_SHOW,__ATOMIC_RELAXED);
     // UserStartUp placed the new terminal above the report window.
-    WinZBufUpdateCpp();
+    frame.Invoke0(WinZBufUpdateHC);
   }
   int64_t cnt = 0;
   for (auto *table = h; table; table = recurse ? table->next : nullptr)
@@ -249,7 +231,7 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
 
   auto *lst = cnt && uint64_t(cnt) <= SIZE_MAX / sizeof(CWho)
                   ? reinterpret_cast<CWho *>(
-                        CAlloc(cnt * sizeof(CWho), CurrentTask()->data_heap))
+                        frame.Invoke(reinterpret_cast<void *>(cnt*sizeof(CWho)),CAllocHC,0))
                   : nullptr;
   if (lst) {
     int64_t j = 0;
@@ -262,58 +244,58 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
             else if (ptr->type & HTG_SRC_SYM)
               if (auto *cur_idx = reinterpret_cast<CHashSrcSym *>(ptr)->idx)
                 while (j < cnt) {
-                  auto *group = HelpIndexStr(&cur_idx, idx);
+                  auto *group=reinterpret_cast<char *>(frame.Invoke(&cur_idx,HelpIndexStrHC,idx));
                   if (!group)
                     break;
                   lst[j++] = {ptr, group};
                 }
           }
     cnt = j;
-    QSortNative(lst, cnt, sizeof(CWho),
-                map   ? HashEntriesCompare2
-                : idx ? HashEntriesCompare3
-                      : HashEntriesCompare);
+    if (__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1)
+      frame.Invoke(lst,QSortHC,cnt,sizeof(CWho),
+                   map?HashEntriesCompare2HC:idx?HashEntriesCompare3HC:HashEntriesCompareHC);
+    else
+      QSortNative(lst,cnt,sizeof(CWho),
+                  map?HashEntriesCompare2:idx?HashEntriesCompare3:HashEntriesCompare);
 
     auto &progress = sys_progresses[0];
     if (idx) {
       progress.max = cnt;
       progress.val = 0;
     }
-    const char *last_idx = "";
     for (int64_t i = 0; i < cnt; i++) {
       auto *cur_idx = lst[i].idx;
       auto &ptr = *lst[i].h;
       if (cur_idx && StrCmp(cur_idx, last_idx)) {
-        last_idx = cur_idx;
+        frame.Invoke(last_idx,_FREE);
+        last_idx=reinterpret_cast<char *>(frame.Invoke(cur_idx,StrNewHC,0));
         if (i)
-          DocPrintCpp(doc, "\n\n", 0, nullptr);
-        const uint64_t arg = reinterpret_cast<uintptr_t>(cur_idx);
-        DocPrintCpp(doc, "$WW,0$$PURPLE$$TX+CX,\"%$Q\"$$FG$\n", 1, &arg);
+          frame.Invoke(doc,DocPrintHC,"\n\n",0);
+        frame.Invoke(doc,DocPrintHC,"$WW,0$$PURPLE$$TX+CX,\"%$Q\"$$FG$\n",1,cur_idx);
       }
       if (idx && (ptr.type & HTT_HELP_FILE)) {
-        DocPrintCpp(doc, "$WW,1$", 0, nullptr);
-        DocTypeCpp(doc, ptr.str, 1);
-        DocPrintCpp(doc, "$WW,0$", 0, nullptr);
+        frame.Invoke(doc,DocPrintHC,"$WW,1$",0);
+        frame.Invoke(doc,DocTypeHC,ptr.str,1);
+        frame.Invoke(doc,DocPrintHC,"$WW,0$",0);
       } else
-        WhoPrint(doc,ptr,task,publics);
+        WhoPrint(doc,ptr,task,publics,frame);
+      frame.Invoke(cur_idx,_FREE);
       if (idx)
         progress.val++;
     }
-    for (int64_t i = 0; i < cnt; i++)
-      Free(lst[i].idx);
-    Free(lst);
+    frame.Invoke(lst,_FREE);
     if (idx)
       progress.val = progress.max = 0;
   }
   if (doc) {
     if (doc->head.next==&doc->head &&
         (!idx || !DocLinkHelpModule(doc,idx)))
-      DocPrintCpp(doc, "No Match", 0, nullptr);
+      frame.Invoke(doc,DocPrintHC,"No Match",0);
     else
-      DocRecalc(*doc);
+      frame.Invoke(doc,DocRecalcHC,RECALCt_NORMAL);
   }
-  if (task)
-    KillCpp(task,true,false);
+  frame.Invoke(last_idx,_FREE);
+  frame.Invoke(task,KillHC,true,false);
 }
 
 constexpr int64_t HDR_NUM=16;

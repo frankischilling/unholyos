@@ -606,15 +606,11 @@ extern "C" void InStrHC();
 bool XTalk(CTask *task, const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void XTalkStrHC();
 extern "C" void XTalkStrWaitHC();
-extern "C" void XTalkCpp(CTask *task, const char *fmt, int64_t argc,
-                         const uint64_t *argv);
-extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
-                             const uint64_t *argv);
+extern "C" void XTalkWaitHC();
 
 extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t flags);
 extern "C" void PostMsgCpp(CTask *task,int64_t code,int64_t arg1,int64_t arg2,int64_t flags);
-extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
-                               int64_t arg2, int64_t flags);
+extern "C" void PostMsgWaitHC();
 extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t code,
                            int64_t arg1, int64_t arg2, int64_t flags);
 

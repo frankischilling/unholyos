@@ -392,13 +392,6 @@ extern "C" void PostMsgGuest(CTask *task,int64_t code,int64_t arg1,int64_t arg2,
   PostMsg(task,code,arg1,arg2,flags,frame);
 }
 
-extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
-                               int64_t arg2, int64_t flags)
-{
-  PostMsgCpp(task, msg_code, arg1, arg2, flags);
-  TaskWaitCpp(task, false);
-}
-
 extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t flags)
 {
   PostMsgCpp(CurrentTask(), msg_code, arg1, arg2, flags);
@@ -747,44 +740,26 @@ extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv)
   Free(text);
 }
 
-static bool XTalkText(CTask *task,char *text,bool holyc)
+// HomeSysInit needs a failure result when it cannot queue Once.HC.
+bool XTalk(CTask *task,const char *fmt,int64_t argc,const uint64_t *argv)
 {
+  auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!text)
     return false;
   auto *shared=StrNew(text,adam_task->data_heap);
   if (!shared) {
-    if (holyc)
-      RaiseHolyC(0x6D654D74754FULL);
     Free(text);
     return false;
   }
-  const uint64_t addr = reinterpret_cast<uintptr_t>(shared);
-  const uint64_t args[]{addr, addr};
-  auto *source = MStrPrintCpp("\"%%s\",%d;Free(%d);", 2, args);
-  bool posted=source && TaskText(task,nullptr,source,0,holyc);
+  const uint64_t addr=reinterpret_cast<uintptr_t>(shared);
+  const uint64_t args[]{addr,addr};
+  auto *source=MStrPrintCpp("\"%%s\",%d;Free(%d);",2,args);
+  bool posted=source && TaskText(task,nullptr,source,0,false);
   Free(source);
   Free(text);
   if (!posted)
     Free(shared);
   return posted;
-}
-
-bool XTalk(CTask *task, const char *fmt, int64_t argc, const uint64_t *argv)
-{
-  return XTalkText(task,StrPrintJoin(nullptr,fmt,argc,argv),false);
-}
-
-extern "C" void XTalkCpp(CTask *task, const char *fmt, int64_t argc,
-                         const uint64_t *argv)
-{
-  XTalkText(task,StrPrintJoin(nullptr,fmt,argc,argv),true);
-}
-
-extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
-                             const uint64_t *argv)
-{
-  XTalkCpp(task,fmt,argc,argv);
-  TaskWaitCpp(task, false);
 }
 
 // Job.HC puts the formatted text in Adam's heap so the input filter

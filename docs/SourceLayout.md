@@ -12384,9 +12384,10 @@ guest. Both probes run in `make test-task-output`.
 
 The native index sends `JobQueDel`, `TaskExe`, `TaskText`, `TaskMsg`
 and `PostMsg` to their shared implementations in `Kernel/Job.UCPP`.
-The `JobDel`, `Msg` and `PostMsgWait` links open the C++ routines.
-Their adapters in `Kernel/Job.asm` pass the fixed arguments directly
-between HolyC frames. The four `XTalk` links open the entry points
+The `JobDel` and `Msg` links open the C++ routines. `PostMsgWait`
+and `PostMsgWaitHC` open the same label in `Kernel/Job.asm`, where
+the routine calls `PostMsg` and then `TaskWait` on the original
+HolyC stack. The four `XTalk` links open the entry points
 that serve HolyC callers. `DeathWait` opens the corresponding code in
 `Kernel/KTask.UCPP`. The media test checks each destination.
 
@@ -13442,10 +13443,20 @@ new terminal cannot cover the report. `HI:` links open these reports
 through `DocEd.UCPP`. As in `Adam/AHash.HC`, external and internal
 functions stop at a semicolon. The report and CPU functions carry the
 flags of their HolyC definitions, so the scan stops at the opening brace.
-`HelpComment` joins the tags on that line, turns tabs into spaces and
-closes the editor with Shift-Esc. `HDR_NUM` retains its private definition
-at line 319. `make test-help-symbols`
-checks the descriptions of `CPURep` and `Who` on the distribution DVD.
+`HelpComment` copies the first tag with `StrNew`, joins each following
+tag or tab with `MStrPrint` and closes the editor with Shift-Esc.
+`MStrUtil` trims the text, collapses spaces and returns a copy sized
+for the final string. `HelpIndexStr` temporarily replaces the selected
+semicolon with a zero while `StrNew` copies the topic. In `Who`, each
+row releases its topic string before advancing the progress counter.
+With heap logging on, `Who` calls `QSort` so that the hook sees its
+temporary record buffer. Only `User` and `DocPrint` leave arguments for
+`Who` to pop. The hook in `Free` can overwrite RBX during a sort.
+The media check follows `HDR_NUM` to its private definition and checks
+the value 16.
+
+`make test-help-symbols` checks the descriptions of `CPURep` and `Who`
+on the distribution DVD.
 It also checks the private `CWho` record, the three sort callbacks and
 the cursor that `HelpIndexStr` advances through a semicolon-separated list.
 

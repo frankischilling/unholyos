@@ -407,6 +407,17 @@ to a second task. It checks the calls to `Cmd2MT`, `SysMacro2Str`,
 all 512 bits of `char_bmp_macro` and nine integer boundary cases
 against `StrPrint`. Both VMware guests returned `Macro input frames 1F DONE`.
 
+[HelpFrames.HC](../Linux/Fixtures/HelpFrames.HC) follows the 60 calls
+to allocate or free strings in a comment with six tabs and two help
+index lookups. It checks the editor commands, the shortened result
+and the semicolon that `HelpIndexStr` restores after the copy.
+It also checks the stack and the two rows that `Who` prints in name
+and address order. Each sort takes 53 heap calls including the
+allocation and release of the temporary buffer in `QSort`.
+A separate VMware comparison used a running editor for four source
+comments and checked the same two index lookups. All 203 calls matched
+in size, order and caller names through the test function.
+
 In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
 `Cd` skips the restoration of the silent flag. The caller sees the
 exception before `FileFind` tries another spelling or clears the result.

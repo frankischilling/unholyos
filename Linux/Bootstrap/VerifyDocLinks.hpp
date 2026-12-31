@@ -135,7 +135,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"JobDel","void JobDelCpp("},{"JobQueDel","static void JobQueDel("},
       {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
-      {"PostMsgWait","void PostMsgWaitCpp("},{"Msg","void MsgCpp("},
+      {"PostMsgWait","PostMsgWaitHC:"},{"Msg","void MsgCpp("},
       {"In","void InGuest("},{"InStr","void InStrGuest("},{"InFile","void InFileGuest("},
       {"XTalk","void XTalkGuest("},{"XTalkWait","void XTalkWaitGuest("},
       {"XTalkStr","void XTalkStrGuest("},{"XTalkStrWait","void XTalkStrWaitGuest("},
@@ -507,6 +507,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Adam/Win","PROGRESS_BAR_","Adam/Win.UCPP",2);
   constants("Adam/ABlkDev/FileMgr","FMR_","Adam/ABlkDev/FileMgr.UCPP",14);
   constants("Adam/AHash","HDR_NUM","Adam/AHash.UCPP",1);
+  check(destination("HDR_NUM"),"constexpr int64_t HDR_NUM=16;");
+  Require(destination("PostMsgWait")==destination("PostMsgWaitHC"),"Wrong PostMsgWait entry");
   constants("Adam/ARegistry","REGISTRY_FILENAME","Adam/ARegistry.UCPP",1);
   constants("Adam/DolDoc/DocWidgetWiz","EST_","Adam/DolDoc/DocWidgetWiz.UCPP",7);
   constants("Adam/DolDoc/DocWidgetWiz","WIZ_HIGHLIGHT_","Adam/DolDoc/DocWidgetWiz.UCPP",2);
@@ -868,7 +870,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "HDR_NUM\tAdam/AHash.UCPP,319",
                            "CTryStk\tKernel/KExcept.asm,44",
                            "TestExcept\tKernel/KExcept.asm,16",
                            "TakeExcept\tKernel/KExcept.asm,21",

@@ -1003,11 +1003,8 @@ import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.F
 import native _Z7FsIsDirRK4CDrvPKc __unholyos_sysv.FsIsDir
 import native KbdTypeMaticCpp __unholyos_sysv.KbdTypeMaticCpp
 import native KeyDevAddCpp __unholyos_sysv.KeyDevAddCpp
-import native DocTypeCpp __unholyos_sysv.DocTypeCpp
 import native HashEntrySizeCpp __unholyos_sysv.HashEntrySizeCpp
 import native HashTypeNumCpp __unholyos_sysv.HashTypeNumCpp
-import native StrUtilCpp __unholyos_sysv.StrUtilCpp
-import native XTalkWaitCpp __unholyos_sysv.XTalkWaitCpp
 import native _Z15DocDefineSourceRK11CHashSrcSym __unholyos_sysv.DocDefineSource
 import native _Z16HashSourceSymbolPK5CHash __unholyos_sysv.HashSourceSymbol
 import native NativeMapBase __unholyos_sysv.NativeMapBase
@@ -1480,6 +1477,7 @@ import holyc HashDefineLstAddHC HashDefineLstAdd
 import holyc HashTableDelHC HashTableDel
 import holyc HashSrcFileSetHC HashSrcFileSet
 import holyc MStrPrintHC MStrPrint
+import holyc MStrUtilHC MStrUtil
 import holyc PutFileLinkHC PutFileLink
 import holyc StrNewHC StrNew
 import holyc StrLastRemHC StrLastRem
@@ -1495,6 +1493,7 @@ import holyc DocRemSoftNewLinesHC DocRemSoftNewLines
 import holyc DocDataScanHC DocDataScan
 import holyc DocDataFmtHC DocDataFmt
 import holyc DocWriteHC DocWrite
+import holyc DocTypeHC DocType
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
 import holyc Cd2DirEntryHC Cd2DirEntry
@@ -1547,6 +1546,9 @@ import holyc SysMacroStripKeyHC SysMacroStripKey
 import holyc PlaySysMacroHC PlaySysMacro
 import holyc EdMacroUtilHC EdMacroUtil
 import holyc PostMsgWaitHC PostMsgWait
+import holyc TaskWaitHC TaskWait
+import holyc XTalkWaitHC XTalkWait
+import holyc KillHC Kill
 import holyc PopUpHC PopUp
 import holyc DskChgHC DskChg
 import holyc DrvNextFreeLetHC DrvNextFreeLet

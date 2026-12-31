@@ -37,6 +37,8 @@ constexpr CTextProbe task_output_probes[]{
      "Job frames FFFFFFFFFFFFFF DONE\n",job_frame_exceptions,true},
     {"macro-input-frames","/MacroInputFrames.HC","","Macro input frames ","DONE",
      "Macro input frames 1F DONE\n",{},true},
+    {"help-frames","/HelpFrames.HC","","Help frames ","DONE",
+     "Help frames 7F DONE\n",{},true},
     {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
      "Job heap 7FFF DONE\n",job_heap_exceptions,true},
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
