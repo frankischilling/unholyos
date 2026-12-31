@@ -1189,4 +1189,109 @@ I64 DohCommands()
   DocDel(doc);
   return ok;
 }
-"Doc output frames %X %X %X DONE\n",dof_bits,DohKeys,DohCommands;
+
+// DocPutKey.HC sends printable form keys to EdCharIns. Only an
+// unmodified space or return runs an action in DocChar.HC.
+Bool DohFormKey(I64 j)
+{
+  CDoc *d=DocNew;
+  CDocEntry *e,*first;
+  I64 ch='A',sc=0;
+  Bool ok;
+  d->flags|=DOCF_DONT_SWAP_OUT|DOCF_NO_CURSOR;
+  if (!j || j==17) DocPrint(d,"hi");
+  if (1<=j<=12) DocPrint(d,"$$CB,\"Check\"$$");
+  if (13<=j<=14) DocPrint(d,"$$BT,\"Button\"$$");
+  d->flags|=DOCF_FORM;
+  first=d->cur_entry=d->head.next;
+  d->cur_col=first->min_col;
+  switch (j) {
+    case 2: ch=' '; break;
+    case 3: ch=' '; sc=SCF_SHIFT; break;
+    case 4: ch='\n'; sc=SC_ENTER; break;
+    case 5: ch='\n'; sc=SCF_SHIFT|SC_ENTER; break;
+    case 6: ch='\n'; sc=SCF_CTRL|SC_ENTER; break;
+    case 7: ch='\t'; sc=SC_TAB; break;
+    case 8: ch=' '; sc=SCF_CTRL; break;
+    case 9: ch='\r'; break;
+    case 10: ch='\n'; break;
+    case 11: ch=' '; d->flags|=DOCF_OVERSTRIKE; break;
+    case 12: d->flags|=DOCF_OVERSTRIKE; break;
+    case 14: ch=' '; break;
+    case 16: case 17: DocPutKey(d,'$$'); ch=CH_ESC; break;
+  }
+  DocPutKey(d,ch,sc);
+  e=d->head.next;
+  ok=d->cmd_U8==CH_SPACE && d->cur_entry==first;
+  switch (j) {
+    case 0:
+      ok=ok && e==first && !StrCmp(e->tag,"Ahi") && d->cur_col==1;
+      break;
+    case 1: case 3: case 12...15:
+      ok=ok && e!=first && e->next==first && e->type_u8==DOCT_TEXT &&
+          MSize(e)==sizeof(CDocEntryBase) && e->max_col==1 && *e->tag==ch && !e->tag[1];
+      break;
+    case 2: case 4: case 10: case 11:
+      ok=ok && e==first && e->de_flags&DOCEF_CHECKED_COLLAPSED;
+      break;
+    case 5: case 6:
+      ok=ok && e!=first && e->next==first && (j==5 && e->type_u8==DOCT_NEW_LINE ||
+          j==6 && e->type_u8==DOCT_PAGE_BREAK);
+      break;
+    case 7:
+      ok=ok && e==first && d->cur_col==0;
+      break;
+    case 8...9:
+      ok=ok && e==first && !(e->de_flags&DOCEF_CHECKED_COLLAPSED);
+      break;
+    case 16: case 17:
+      ok=ok && e==first && d->flags&DOCF_IN_DOLLAR && d->dollar_buf_ptr==1;
+  }
+  DocDel(d);
+  return ok;
+}
+
+// DocEntryNewTag copies the base fields even when the source owns
+// a longer action record. EdCharIns replaces its flags with DOCT_TEXT's.
+Bool DohTagSize(I64 flags)
+{
+  CDoc *d=DocNew;
+  CDocEntry *e,*tag,*p;
+  Bool ok;
+  d->flags|=DOCF_DONT_SWAP_OUT|DOCF_NO_CURSOR;
+  e=DocPrint(d,"$BT,\"Item\"$");
+  e->de_flags|=flags;
+  e->x=-21;
+  e->y=93;
+  e->page_line_num=-45;
+  e->settings.indent=20;
+  tag=DocEntryNewTag(d,e,"copy");
+  d->cur_entry=e;
+  d->cur_col=e->min_col;
+  DocPutKey(d,'x');
+  p=e->last;
+  ok=tag->de_flags==e->de_flags && tag->type==e->type &&
+      MSize(tag)==sizeof(CDocEntryBase) && tag->x==-21 && tag->y==93 &&
+      tag->page_line_num==-45 && tag->settings.indent==20 &&
+      !StrCmp(tag->tag,"copy") && p!=d && MSize(p)==sizeof(CDocEntryBase) &&
+      p->type_u8==DOCT_TEXT && p->de_flags==DOCEF_TAG && p->x==-20 &&
+      p->max_col==1 && !StrCmp(p->tag,"x");
+  Free(tag->tag);
+  Free(tag);
+  e->de_flags&=~flags;
+  DocDel(d);
+  return ok;
+}
+
+I64 DohFormKeys()
+{
+  I64 i,ok=0;
+  static I64 flags[6]={DOCEF_LEFT_CB,DOCEF_AUX_STR,DOCEF_LEFT_MACRO,
+      DOCEF_DEFINE,DOCEF_TAG_CB,DOCEF_HAS_BIN};
+  for (i=0;i<18;i++)
+    if (DohFormKey(i)) Bts(&ok,i);
+  for (i=0;i<6;i++)
+    if (DohTagSize(flags[i])) Bts(&ok,i+18);
+  return ok;
+}
+"Doc output frames %X %X %X %X DONE\n",dof_bits,DohKeys,DohCommands,DohFormKeys;

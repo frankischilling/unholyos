@@ -111,7 +111,8 @@ extern "C" void DocPutKey(CDoc *doc,int64_t ch,int64_t sc,CExeFrame frame)
     CDocLock lock(*doc);
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
-    frame.Invoke(doc,DocCaptureUndoHC,false);
+    if (doc->flags&DOCF_ALLOW_UNDO)
+      frame.Invoke(doc,DocCaptureUndoHC,false);
     DocKeyDispatch(doc,ch,sc,error,frame);
   }
   if (error)
@@ -140,9 +141,6 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   }
   // DocPutKey.HC tests the live character map before the command switch.
   if (DocPrintableKey(ch,sc)) {
-    if ((doc->flags&DOCF_FORM) && !(ch=='$' && !(doc->flags&DOCG_PLAIN)) &&
-        !(ch=='\n' && !sc) && DocFormKey(*doc,ch,sc))
-      return;
     insert();
     return;
   }
@@ -309,7 +307,8 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   if (ch==CH_BACKSPACE) {
     if (shift)
       return;
-    frame.Invoke(doc,DocCaptureUndoHC,false);
+    if (doc->flags&DOCF_ALLOW_UNDO)
+      frame.Invoke(doc,DocCaptureUndoHC,false);
     auto *entry=doc->cur_entry;
     if (doc->cur_col<=int64_t(entry->min_col)) {
       entry=entry->last;
@@ -396,11 +395,6 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     frame.Invoke(doc,EdFindPairedHC,plus,minus,fwd,false);
     return;
   }
-  if ((doc->flags & DOCF_FORM) &&
-      !(ch=='$' && !ctrl && !(doc->flags&DOCG_PLAIN)) &&
-      !(ch=='\n' && (!sc || ctrl)) &&
-      DocFormKey(*doc, ch, sc))
-    return;
   if (!ch) {
     switch (key) {
     case SC_CURSOR_LEFT:  frame.Invoke(doc,EdCursorLeftHC,sc); break;
@@ -451,11 +445,6 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
         doc->flags ^= DOCF_OVERSTRIKE;
       break;
     }
-    return;
-  }
-  if (ch == CH_ESC || ch == CH_SHIFT_ESC) {
-    doc->flags &= ~DOCF_IN_DOLLAR;
-    doc->dollar_buf_ptr = 0;
     return;
   }
   if (ch=='\n')

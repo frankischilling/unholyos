@@ -304,41 +304,6 @@ extern "C" void DocDataScanCpp(CDoc *doc, CDocEntry *entry)
     DocDataScan(*doc, *entry);
 }
 
-bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc)
-{
-  auto *entry=doc.cur_entry;
-  if (!ch || ch=='\t' ||
-      (ch=='\n' && (entry->Type()==DOCT_DATA || !DocFormEntry(*entry))))
-    return false;
-  if ((doc.flags&DOCF_IN_DOLLAR) && uint64_t(ch)<sizeof(char_bmp_printable)*8 &&
-      !(sc&(SCF_ALT|SCF_CTRL)) && (char_bmp_printable[ch/32]&(1U<<(ch%32))))
-    return false;
-  if (!DocFormEntry(*entry) || entry==&doc.head) {
-    DocFormFwd(doc);
-    entry=doc.cur_entry;
-  }
-  if (entry == &doc.head)
-    return true;
-  if (ch == CH_ESC || ch == CH_SHIFT_ESC)
-    return true;
-  if (entry->Type() == DOCT_DATA)
-    return ch<' ' || uint64_t(ch)>=sizeof(char_bmp_displayable)*8 || (sc&(SCF_ALT|SCF_CTRL)) ||
-        !(char_bmp_displayable[ch/32]&(1U<<(ch%32)));
-  auto &full = *reinterpret_cast<CDocEntry *>(entry);
-  if (ch == ' ' || ch == '\n') {
-    if (entry->Type() == DOCT_CHECK_BOX) {
-      entry->de_flags ^= DOCEF_CHECKED_COLLAPSED;
-      if (entry->de_flags & DOCEF_UPDATE_DATA)
-        DocDataScan(doc, full);
-      return true;
-    }
-    doc.cmd_U8 = ch;
-    DocEntryRunCpp(&doc, entry, false, nullptr);
-    DocLock(doc);
-  }
-  return true;
-}
-
 uint64_t DocFileNameForm(CEdFileName &filename)
 {
   return DocFormCpp(reinterpret_cast<uint8_t *>(&filename), "CEdFileName",

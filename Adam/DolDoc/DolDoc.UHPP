@@ -331,7 +331,6 @@ bool DocDataScan(CDoc &doc, CDocEntry &entry);
 bool DocFormEntry(const CDocEntryBase &entry);
 void DocFormFwd(CDoc &doc, bool giveup = false);
 void DocFormBwd(CDoc &doc, bool giveup = false);
-bool DocFormKey(CDoc &doc, int64_t ch, int64_t sc);
 extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags);
 extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags);
 extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent, CTask **popup);

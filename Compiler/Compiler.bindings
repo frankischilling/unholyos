@@ -1299,7 +1299,6 @@ import native PopUpFileCpp __unholyos_sysv.PopUpFileCpp
 import native PostMsgWaitCpp __unholyos_sysv.PostMsgWaitCpp
 import native SysMacroStripKeyCpp __unholyos_sysv.SysMacroStripKeyCpp
 import native _Z10DocFormFwdR4CDocb __unholyos_sysv.DocFormFwd
-import native _Z10DocFormKeyR4CDocll __unholyos_sysv.DocFormKey
 import native _Z12DocFormEntryRK13CDocEntryBase __unholyos_sysv.DocFormEntry
 import native _Z14DirFileCheckedPKcS0_S0_Rm __unholyos_sysv.DirFileChecked
 import native _Z15DocPutPlainTextR4CDocPKcm __unholyos_sysv.DocPutPlainText
