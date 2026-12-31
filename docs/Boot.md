@@ -4696,6 +4696,17 @@ files when requested. A larger fixture fills the first movie file with
 26 frames. The next file starts with a reconstructed 640-by-480 frame
 that includes the incoming delta.
 
+[ScreenCastCalls.HC](../Linux/Fixtures/ScreenCastCalls.HC) checks 75
+heap events against Terry A. Davis's `Adam/Gr/ScrnCast.HC` and
+`Adam/Gr/GrDC.HC`. It follows the callers of `MAlloc` and `Free` through
+the file and image helpers, checks the requested sizes and distinguishes
+`Free(NULL)` from a release of live storage. Directory scans can take
+more allocations on a populated disk. The fixture checks the capture
+and compression calls that both disk layouts share. A 16-by-4 bitmap
+produced a 60-byte GR record and a 60-byte movie. On VMware Workstation
+17.6.4 with one CPU and 1,024 MiB, both V5.03 and the native build
+printed `SC callers F 75 0 DONE`.
+
 `ScreenCastClockProbe.HC` delays the final draw hook and checks that the
 first saved frame is dated at or after that draw. It also times 300
 comparisons of identical 640-by-480 frames and 100 comparisons of frames

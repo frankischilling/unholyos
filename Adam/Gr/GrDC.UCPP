@@ -496,60 +496,87 @@ static size_t DCSavePalette(const CBGR48 *palette,uint32_t &flags)
 static void DCSaveHeader(uint8_t *dst,const CDC *dc,uint32_t flags,
                          const CBGR48 *palette,size_t palette_size)
 {
-  MemCpy(dst,dc,DC_HEADER_SIZE);
-  MemCpy(dst+offsetof(CDC,flags),&flags,sizeof(flags));
-  MemCpy(dst+DC_HEADER_SIZE,palette,palette_size);
+  __builtin_memcpy(dst,dc,DC_HEADER_SIZE);
+  __builtin_memcpy(dst+offsetof(CDC,flags),&flags,sizeof(flags));
+  if (palette_size)
+    MemCpy(dst+DC_HEADER_SIZE,palette,palette_size);
 }
 
-extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *_size, int64_t dcsf_flags)
+extern "C" void CompressBufHC(),ExpandBufHC(),GrPaletteGetHC(),Mat4x4IdentNewHC();
+extern "C" void DCSaveHC(),DCLoadHC(),ExtDftHC(),FileReadHC(),FileWriteHC();
+
+static uint8_t *DCSave(CDC *dc,int64_t *_size,int64_t dcsf_flags,CExeFrame frame)
 {
-  if (dc->width_internal < 0 || dc->height < 0)
+  if (dc->width_internal<0 || dc->height<0)
     return nullptr;
-  size_t body_size = DCBodySize(dc);
+  size_t body_size=DCBodySize(dc);
   if (!dc->body && body_size)
     return nullptr;
-  auto *hc = CurrentTask()->data_heap;
-  uint8_t *arc = nullptr;
-  const uint8_t *body = dc->body;
-  uint32_t flags = 0;
-  if (dcsf_flags & DCSF_COMPRESSED) {
-    if (body_size > SIZE_MAX / 8 - ARC_WRITE_OVERHEAD)
+  auto *hc=CurrentTask()->data_heap;
+  uint8_t *arc=nullptr;
+  const uint8_t *body=dc->body;
+  uint32_t flags=0;
+  if (dcsf_flags&DCSF_COMPRESSED) {
+    if (body_size>SIZE_MAX/8-ARC_WRITE_OVERHEAD)
       return nullptr;
-    size_t capacity = body_size + ARC_WRITE_OVERHEAD;
-    auto *ctrl=reinterpret_cast<CArcEncodeCtrl *>(MAllocOrThrowCpp(sizeof(CArcEncodeCtrl)));
-    arc=MAlloc(capacity,hc);
-    if (!arc) {
+    if (frame.execute) {
+      auto *c=reinterpret_cast<CArcCompress *>(frame.Invoke(body,CompressBufHC,body_size,0));
+      arc=reinterpret_cast<uint8_t *>(c);
+      body_size=c->compressed_size;
+    } else {
+      size_t capacity=body_size+ARC_WRITE_OVERHEAD;
+      auto *ctrl=reinterpret_cast<CArcEncodeCtrl *>(MAllocOrThrowCpp(sizeof(CArcEncodeCtrl)));
+      arc=MAlloc(capacity,hc);
+      if (!arc) {
+        Free(ctrl);
+        RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+      }
+      body_size=ArcCompressBuf(body,body_size,arc,capacity,*ctrl);
       Free(ctrl);
-      RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+      if (!body_size) {
+        Free(arc);
+        return nullptr;
+      }
     }
-    body_size=ArcCompressBuf(body,body_size,arc,capacity,*ctrl);
-    Free(ctrl);
-    if (!body_size) {
-      Free(arc);
-      return nullptr;
-    }
-    body = arc;
-    flags = DCF_COMPRESSED;
+    body=arc;
+    flags=DCF_COMPRESSED;
   }
   CBGR48 palette[COLORS_NUM];
-  if (dcsf_flags & DCSF_PALETTE_GET)
-    GrPaletteGetCpp(palette);
-  else
-    MemCpy(palette, dc->palette, sizeof(palette));
+  if (dcsf_flags&DCSF_PALETTE_GET) {
+    if (frame.execute) frame.Invoke(palette,GrPaletteGetHC);
+    else GrPaletteGetCpp(palette);
+  } else
+    MemCpy(palette,dc->palette,sizeof(palette));
   size_t palette_size=DCSavePalette(palette,flags);
-  size_t total_size = DC_HEADER_SIZE + palette_size + body_size;
-  auto *res = MAlloc(total_size, hc);
-  if (!res) {
+  size_t total_size=DC_HEADER_SIZE+palette_size+body_size;
+  uint8_t *res;
+  if (frame.execute) {
+    auto allocate=[&]() {
+      return frame.Invoke(reinterpret_cast<void *>(total_size),_MALLOC,0);
+    };
+    res=reinterpret_cast<uint8_t *>(arc ? FileCleanupCall(arc,Free,allocate) : allocate());
+  } else if (!(res=MAlloc(total_size,hc))) {
     Free(arc);
     RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
   }
   DCSaveHeader(res,dc,flags,palette,palette_size);
-  MemCpy(res+DC_HEADER_SIZE+palette_size,body,body_size);
-  Free(arc);
+  BlkCopy(res+DC_HEADER_SIZE+palette_size,body,body_size);
+  if (frame.execute) frame.Invoke(arc,_FREE);
+  else Free(arc);
   // The caller can pass a field in the input header as the size output.
   if (_size)
     *_size=total_size;
   return res;
+}
+
+extern "C" uint8_t *DCSaveCpp(CDC *dc,int64_t *_size,int64_t dcsf_flags)
+{
+  return DCSave(dc,_size,dcsf_flags,{});
+}
+
+extern "C" uint8_t *DCSaveGuestCpp(CDC *dc,int64_t *_size,int64_t dcsf_flags,CExeFrame frame)
+{
+  return DCSave(dc,_size,dcsf_flags,frame);
 }
 
 size_t DCSaveMovie(CDC *dc,uint8_t *dst,size_t available,CArcEncodeCtrl &ctrl)
@@ -576,62 +603,81 @@ size_t DCSaveMovie(CDC *dc,uint8_t *dst,size_t available,CArcEncodeCtrl &ctrl)
   return stored ? prefix+stored : 0;
 }
 
-static CDC *DCLoad(const uint8_t *src, size_t available, int64_t *_size,
-                   CTask *task)
+static bool DCRecordFits(const uint8_t *src,size_t available)
 {
-  if (!src || available < DC_HEADER_SIZE)
+  if (available<DC_HEADER_SIZE)
+    return false;
+  CDC header;
+  MemCpy(&header,src,DC_HEADER_SIZE);
+  size_t prefix=DC_HEADER_SIZE+((header.flags&DCF_PALETTE)?sizeof(header.palette):0);
+  if (available<prefix)
+    return false;
+  if (!(header.flags&DCF_COMPRESSED))
+    return DCBodySize(&header)<=available-prefix;
+  if (available-prefix<sizeof(CArcCompress))
+    return false;
+  auto *arc=reinterpret_cast<const CArcCompress *>(src+prefix);
+  return arc->compressed_size<=available-prefix;
+}
+
+static CDC *DCLoad(const uint8_t *src,int64_t *_size,CTask *task,CExeFrame frame)
+{
+  if (!src)
     return nullptr;
   if (!task)
-    task = CurrentTask();
-  auto *res=reinterpret_cast<CDC *>(CAllocOrThrowCpp(sizeof(CDC),task));
-  res->win_task = res->mem_task = task;
-  MemCpy(res, src, DC_HEADER_SIZE);
-  size_t extra = res->flags & DCF_PALETTE ? sizeof(res->palette) : 0;
-  size_t prefix = DC_HEADER_SIZE + extra;
-  if (prefix > available || res->width < 0 || res->height < 0 ||
-      res->width_internal < res->width || res->width_internal % 8) {
+    task=CurrentTask();
+  auto *res=reinterpret_cast<CDC *>(frame.execute ? DCAlloc(sizeof(CDC),task,true,frame) :
+                                                   CAllocOrThrowCpp(sizeof(CDC),task));
+  res->win_task=res->mem_task=task;
+  MemCpy(res,src,DC_HEADER_SIZE);
+  size_t extra=res->flags&DCF_PALETTE ? sizeof(res->palette) : 0;
+  size_t prefix=DC_HEADER_SIZE+extra;
+  if (res->width<0 || res->height<0 || res->width_internal<res->width ||
+      res->width_internal%8) {
     Free(res);
     return nullptr;
   }
-  MemCpy(res->palette,
-         extra ? src + DC_HEADER_SIZE
-               : reinterpret_cast<const uint8_t *>(gr_palette_std),
+  MemCpy(res->palette,extra ? src+DC_HEADER_SIZE :
+                               reinterpret_cast<const uint8_t *>(gr_palette_std),
          sizeof(res->palette));
-  const auto *body = src + prefix;
-  size_t body_size = DCBodySize(res), stored = body_size;
-  if (res->flags&DCF_COMPRESSED) {
-    const auto *arc=reinterpret_cast<const CArcCompress *>(body);
-    if (available-prefix<sizeof(CArcCompress) || arc->compressed_size>available-prefix) {
-      Free(res);
-      return nullptr;
+  const auto *body=src+prefix;
+  return reinterpret_cast<CDC *>(FileCleanupCall(res,[](void *p) {
+    auto *dc=static_cast<CDC *>(p);
+    Free(dc->body);
+    Free(dc);
+  },[&]() -> uintptr_t {
+    size_t body_size=DCBodySize(res),stored=body_size;
+    if (res->flags&DCF_COMPRESSED) {
+      const auto *arc=reinterpret_cast<const CArcCompress *>(body);
+      res->flags&=~DCF_COMPRESSED;
+      if (frame.execute && arc->expanded_size==body_size)
+        res->body=reinterpret_cast<uint8_t *>(frame.Invoke(arc,ExpandBufHC,task));
+      else
+        res->body=ExpandBuf(arc,task,body_size);
+      if (!res->body) {
+        Free(res);
+        return 0;
+      }
+      stored=arc->compressed_size;
+    } else {
+      res->body=frame.execute ? DCAlloc(body_size,task,false,frame) :
+                                MAllocOrThrowCpp(body_size,task);
+      BlkCopy(res->body,body,body_size);
     }
-    res->flags&=~DCF_COMPRESSED;
-    res->body=ExpandBuf(arc,task,body_size);
-    if (!res->body) {
-      Free(res);
-      return nullptr;
-    }
-    stored=arc->compressed_size;
-  } else {
-    if (stored>available-prefix) {
-      Free(res);
-      return nullptr;
-    }
-    res->body=MAllocOrThrowCpp(body_size,task);
-    MemCpy(res->body,body,body_size);
-  }
-  res->thick=1;
-  res->r=Mat4x4IdentNewCpp(task);
-  res->r_norm=GR_SCALE;
-  res->dc_signature=DCS_SIGNATURE_VAL;
-  if (_size)
-    *_size=prefix+stored;
-  return res;
+    res->thick=1;
+    res->r=frame.execute ? reinterpret_cast<int64_t *>(frame.Invoke(task,Mat4x4IdentNewHC)) :
+                           Mat4x4IdentNewCpp(task);
+    res->r_norm=GR_SCALE;
+    res->dc_signature=DCS_SIGNATURE_VAL;
+    if (_size)
+      *_size=prefix+stored;
+    return uintptr_t(res);
+  }));
 }
 
-extern "C" CDC *DCLoadCpp(const uint8_t *src, int64_t *_size, CTask *task)
+extern "C" CDC *DCLoadCpp(const uint8_t *src,int64_t *_size,CTask *task,CExeFrame frame)
 {
-  return DCLoad(src, SIZE_MAX, _size, task);
+  return DCLoad(src,_size,task,frame);
 }
 
 bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
@@ -651,14 +697,32 @@ bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
   return clus && clus != INVALID_CLUS;
 }
 
-extern "C" int64_t GRWriteCpp(const char *filename, CDC *dc, int64_t dcsf_flags)
+struct CGRFile
 {
-  int64_t size;
-  uint64_t error;
-  GRWriteFile(filename,dc,dcsf_flags,&size,&error);
-  if (error)
-    RaiseHolyC(error);
-  return size;
+  char *st;
+  uint8_t *src=nullptr;
+
+  static void Release(void *p)
+  {
+    auto &file=*static_cast<CGRFile *>(p);
+    Free(file.st);
+    Free(file.src);
+  }
+};
+
+extern "C" int64_t GRWriteCpp(const char *filename,CDC *dc,int64_t dcsf_flags,CExeFrame frame)
+{
+  CGRFile file{reinterpret_cast<char *>(frame.Invoke(filename,ExtDftHC,"GR.Z"))};
+  return FileCleanupCall(&file,CGRFile::Release,[&]() {
+    int64_t size=0;
+    file.src=reinterpret_cast<uint8_t *>(frame.Invoke(dc,DCSaveHC,&size,dcsf_flags));
+    if (file.src)
+      frame.Invoke(file.st,FileWriteHC,file.src,size,0,0);
+    frame.Invoke(file.st,_FREE);
+    file.st=nullptr;
+    frame.Invoke(file.src,_FREE);
+    return size;
+  });
 }
 
 static CDC *GRReadChecked(const char *filename,CTask *task,uint64_t &error,
@@ -671,9 +735,9 @@ static CDC *GRReadChecked(const char *filename,CTask *task,uint64_t &error,
   if (st)
     src=caller ? FileReadAtCpp(st,&size,nullptr,error,*caller) :
                  FileReadCheckedCpp(st,&size,nullptr,error);
-  Free(st);
-  auto *dc=src ? DCLoad(src,size,nullptr,task) : nullptr;
+  auto *dc=src && DCRecordFits(src,size) ? DCLoad(src,nullptr,task,{}) : nullptr;
   Free(src);
+  Free(st);
   return dc;
 }
 
@@ -691,9 +755,18 @@ CDC *GRRead(const char *filename,CTask *task,const CDiagnosticCaller &caller)
   return dc;
 }
 
-extern "C" CDC *GRReadCpp(const char *filename,CTask *task)
+extern "C" CDC *GRReadCpp(const char *filename,CTask *task,CExeFrame frame)
 {
-  return GRRead(filename,task,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  CGRFile file{reinterpret_cast<char *>(frame.Invoke(filename,ExtDftHC,"GR.Z"))};
+  return reinterpret_cast<CDC *>(FileCleanupCall(&file,CGRFile::Release,[&]() {
+    size_t size=0;
+    file.src=reinterpret_cast<uint8_t *>(frame.Invoke(file.st,FileReadHC,&size,0));
+    auto dc=file.src && DCRecordFits(file.src,size) ? frame.Invoke(file.src,DCLoadHC,0,task) : 0;
+    frame.Invoke(file.src,_FREE);
+    file.src=nullptr;
+    frame.Invoke(file.st,_FREE);
+    return dc;
+  }));
 }
 
 void DocGR(CDoc *doc,const char *filename,const CDiagnosticCaller &caller)

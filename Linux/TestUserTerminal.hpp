@@ -527,7 +527,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   type_cmd(R"(ExeFile("::/Demo/Graphics/Symmetry.HC");)");
   wait_mem(left + win_left, 0, "Symmetry.HC did not remove its border");
   wait_mem(left + win_left + 8, 79, "Symmetry.HC did not maximize the window");
-  DriveSymmetry(vm, screen, mouse, refresh_count);
+  DriveSymmetry(vm, screen, left, mouse, refresh_count);
   wait_text("T:/Home>");
   wait_mem(left + win_left, 1, "Symmetry.HC did not restore the window");
   Check(ReadPhysical<1>(vm, left + win_inhibit, 'w') == old_inhibit,

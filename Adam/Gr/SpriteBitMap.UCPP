@@ -11,7 +11,7 @@ extern "C" decltype(GrPlot3Cpp) SpriteGrPlot3;
 extern "C" decltype(GrFloodFillCpp) SpriteGrFloodFill;
 extern "C" decltype(Color2StrCpp) SpriteColor2Str;
 extern "C" decltype(DocFormCpp) SpriteDocForm;
-extern "C" decltype(GRWriteCpp) SpriteGRWrite;
+extern "C" int64_t SpriteGRWrite(const char *filename,CDC *dc,int64_t dcsf_flags);
 extern "C" CDC *SpriteDCCopy(CDC *src, CTask *task);
 extern "C" int64_t SpriteGrPrint(CDC *dc, int64_t x, int64_t y, const char *fmt,
                                  const char *text);

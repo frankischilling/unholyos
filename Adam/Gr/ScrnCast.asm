@@ -4,11 +4,11 @@ SECTION .text
 
 GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
 GLOBAL ScrnCastCDateDelta:function (ScrnCastCDateDelta.end-ScrnCastCDateDelta)
-EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
+EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp,_MALLOC,_FREE
 
-HOLYC_COMMAND GR2MVHC,GR2MVCpp,3
-HOLYC_CPP SndShiftHC,SndShiftCpp,2
-HOLYC_CPP AUWriteHC,AUWriteCpp,4
+HOLYC_COMMAND GR2MVHC,GR2MVCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND SndShiftHC,SndShiftCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND AUWriteHC,AUWriteCpp,4,0,HC_CALL_USER
 
 ; AUWrite and WinMgrSleep round the scaled delta to F64 before ToI64.
 ScrnCastCDateDelta:

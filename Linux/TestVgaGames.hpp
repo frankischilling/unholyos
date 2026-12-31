@@ -57,7 +57,7 @@ static void KeyboardKey(CMonitor &vm,const char *name,bool down)
 }
 
 static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
-                          uint64_t mouse, uint64_t refresh_count)
+                          uint64_t task, uint64_t mouse, uint64_t refresh_count)
 {
   auto wait_frame = [&](auto ready, const char *error) {
     for (unsigned i = 0; i < 100; i++) {
@@ -149,6 +149,15 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
   };
 
   wait_position(mouse_x, mouse_y);
+  // WinBorder can expose the full width before WinMax and DCFill finish.
+  // Wait for the demo's GetMsg loop and a complete mouse update.
+  const auto start = ReadPhysical<1>(vm, refresh_count)[0];
+  wait_input([&] {
+    if (ReadPhysical<1>(vm, refresh_count)[0] - start < 2)
+      return false;
+    const auto flags = ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0];
+    return (flags & (TASKF_IDLE | TASKF_CMD_LINE_PMT)) == TASKF_IDLE;
+  }, "Symmetry.HC did not start waiting for input");
   button("left", true);
   wait_mark(mouse_x,mouse_y,false);
   move(180, 224);
