@@ -3480,11 +3480,11 @@ looks up the loaded compiler's `LexStmt2Bin` in the task table.
 The linked lexer evaluates `#if` and `#assert` with `LexExpression`
 and uses this same command loop for `#exe` in `PrsStreamBlk`.
 The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
-registry defaults and address links use this loop through
-`Compiler/CMain.UCPP::ExeCmdLineRun`. Its one-byte input selector keeps
-the original values 0 for an existing token and 1 for text. Mode 2 starts
-in `ExeDoc` and mode 3 starts in `UserTaskCont`. Both preserve the
-interrupted compiler for their exception handlers.
+registry defaults and address links use this loop. The one-byte selector
+for `Compiler/CMain.UCPP::ExeCmdLineRun` keeps values 0 for an existing
+token, 1 for text and 3 for `UserTaskCont`. `ExeDoc` calls `Lex` and
+`ExeCmdLine` in its own HolyC frame. The document and terminal handlers
+keep the interrupted compiler available to the caller.
 
 `MakeHome.UCPP::HomeInclude` searches Home before the root directory,
 following Terry A. Davis's `MakeHome.HC`. The distribution supplies
@@ -12253,9 +12253,10 @@ save/reopen on a RAM drive, and cross-task list label ownership.
 `Adam/DolDoc/DocTree.UCPP` follows the reference tree paths and relative
 indent records. It finds existing branches, creates nested missing branches,
 rewrites and appends formatted text, and reads and writes the DolDoc files
-through the ordinary filesystem. `DocTreeFind` compares each path component
-in place. Like `StrFirstRem` in `Kernel/StrA.HC`, it consumes one separator
-at a time. A second trailing slash leaves a remainder after the last name.
+through the ordinary filesystem. `DocTreeFind` and `DocTreeMake` copy
+the path and call `StrFirstRem` on the copy. Each call consumes one
+separator. A second trailing slash leaves a remainder after the last
+name. `DocTreeMake` keeps another copy of the suffix to insert.
 
 `DocTreeMake` prints missing branches at the parent’s closing indent or
 the document head. The new entries inherit that position, the indent and
@@ -12265,9 +12266,11 @@ insert text at the selected cursor and return false. In plain text mode
 the commands print literally and the closing command returns a null cursor.
 The native code stops there to avoid using that cursor for another insertion.
 
-`DocClipBoard.UCPP` copies inclusive
-entry ranges with owned payloads and cuts ranges without deleting the
-document sentinel.
+`DocClipBoard.UCPP` calls `DocEntryCopy` and `DocEntryDel` on inclusive
+ranges. It skips data entries during a copy and keeps the document
+sentinel during a cut. The tree writers format the new text before
+locking the document. They release the lock and free their text after
+a successful write. A write exception leaves both with the caller.
 
 [ExeDoc](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocTree.HC#L192)
 locks the source and queues the compiler. It attaches the document at
@@ -12324,29 +12327,29 @@ help categories in `Adam/ARegistry.HC` and `Adam/InsReg.HC`.
 
 As in Terry A. Davis's `Adam/ARegistry.HC`, the task calling `RegDft`
 owns the document through insertion, execution of an Adam default and
-the write to disk. On Adam itself the default runs through `ExePrintText`.
-When another task calls, Adam runs the code while the caller still owns
-the lock. Code dispatched this way must avoid waiting for the same lock.
-On a local HolyC exception the native adapter releases its own lock before
-rethrowing because a HolyC throw skips C++ destructors.
+the write to disk. On Adam itself the default runs through `ExePrint`.
+Other tasks call `Adam` while they still hold the document lock. Code
+dispatched this way must avoid waiting for the same lock. An exception
+that escapes the branch skips the unlock.
 
-`RegCnt` reads the current registry without loading it. The native
-`DocTreeFindCnt` counts entries as it searches for the closing indent,
-including both indent entries. An empty branch counts as two. A missing
-branch, an unmatched indent or a null registry returns zero. The HolyC
-`DocTreeFind` entry still returns a Boolean and fills the requested
-entry pointers. `RegWrite` and `RegAppend` share the DolDoc tree writers.
+`RegCnt` reads the current registry without loading it. It calls
+`DocTreeFind` and counts from the opening indent through the closing
+indent. An empty branch counts as two. A missing branch, an unmatched
+indent or a null registry returns zero. `RegWrite` and `RegAppend` pass
+the original format and argument list to the DolDoc tree writers.
 
 Source links for `RegCache`, `RegInit` and `DocTreeFind` open the cache
-loader, startup routine and branch search respectively. Their `Cpp` and
-`HC` symbols open the C++ and assembly adapters.
+loader, startup routine and branch search. The corresponding `HC` names
+open the assembly entries. [RegistryFrames.HC](../Linux/Fixtures/RegistryFrames.HC)
+uses heap callbacks to check the branch operations on a private document.
 
 ## Once startup
 
 `Adam/ARegistry.UCPP` follows the `AOnce`, `Once`, drive variants, flush
-functions, and `OnceExe` in `Adam/ARegistry.HC`. The drive variants hold
-the document lock through the temporary drive change and restore the
-original drive after writing. `OnceExe` runs the Adam branch through
+functions, and `OnceExe` in `Adam/ARegistry.HC`. The drive variants
+format the text before changing the drive letter. They free the text
+and restore the letter after `RegAppend` returns. A throw leaves the
+temporary drive selected. `OnceExe` runs the Adam branch through
 Adam's job queue before running the user branch in the caller. When a
 user entry throws, it clears both branches, sets both run-level bits,
 and propagates the same exception to the caller.
@@ -14416,8 +14419,10 @@ task-end callback unwinds the input loop.
 `PrsDollarCmd` uses the HolyC lexer for each field. Button actions
 can use the calling task's defines.
 `Adam/ARegistry.UCPP` uses the original checkbox and OKAY button text.
-`RegOneTimePopUp` saves the system message flags when the user elects
-to suppress the message.
+`OneTimePopUp` creates a document before testing the flag. As in
+`Adam/ARegistry.HC`, a suppressed message leaves that document on the
+calling task's heap until the task exits. `RegOneTimePopUp` saves the
+system flags when the user checks the box and accepts the message.
 
 ## Install registration
 
@@ -14429,10 +14434,11 @@ the same four DolDoc format strings. `Kernel/KHashB.UCPP` marks the
 generated defines public and updates their help metadata when the
 registry code invokes `HashPublic`.
 
-`Kernel/KMain.UCPP` loads the two choice lists after `MakeAdam` and writes
-the unregistered defaults only if the registry replay leaves the record
-unregistered. These calls stand in for the `MakeAdam.HC` include and the
-`InsUnreg` call in `StartOS.HC` during the current native boot sequence.
+`StartOS.UCPP::AdamServices` calls `InsRegInit` after the controls
+initialize and before `ACDInit`. This loads the two choice lists from
+`Adam/InsReg.HC`. After `RegInit` runs the Adam branch, `StartOS` calls
+`InsUnreg` only if the record is still unregistered. The form writes
+through `RegWrite`, restores the drive letter and runs `RegExe`.
 
 ## Adam memory inspection
 

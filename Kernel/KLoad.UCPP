@@ -546,6 +546,10 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(Move),
     COMPILER_BIND(KeyMapCtrlAltFamily),
     COMPILER_BIND(KeyMapFamily),
+    {"CmpCtrlNew",offsetof(CCompilerImports,CmpCtrlNewHC)},
+    {"CmpCtrlDel",offsetof(CCompilerImports,CmpCtrlDelHC)},
+    {"LexAttachDoc",offsetof(CCompilerImports,LexAttachDocHC)},
+    {"Lex",offsetof(CCompilerImports,LexHC)},
     COMPILER_BIND(cmp),
 #undef COMPILER_BIND
     {"__unholyos_compiler.CInitStatus",sizeof(CCompilerImports)}

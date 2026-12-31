@@ -514,10 +514,9 @@ extern CDoc *sys_registry_doc;
 extern int64_t sys_msg_flags[1];
 extern uint64_t registry_version;
 extern CInsReg ins_reg;
-CDoc *RegCache();
 bool RegInit();
 bool InsRegInit();
-extern "C" uint64_t InsUnregCpp(uint8_t drv_let);
+extern "C" void InsUnregHC();
 extern uint64_t *pow10_I64;
 extern CExt *ext;
 

@@ -1588,8 +1588,11 @@ after each failed reload and restores the original dictionary.
   command and compares the resulting sprite bytes.
 - `Adam/ARegistry.UCPP` initializes the registry before user startup and
   implements the original branch defaults, execution, counts, writes,
-  and appends. The Once queue uses the original branch and run-level
-  transitions. The first user terminal runs the home script through
+  and appends. [RegistryFrames.HC](../Linux/Fixtures/RegistryFrames.HC)
+  checks the heap calls made by the path search, branch writers,
+  document copy, compiler setup and Once queues on a private registry.
+  It also checks the document allocation for a suppressed message.
+  The first user terminal runs the home script through
   `XTalk`. The registry's one-time notice uses a modal servant and writes
   the selected suppression bit. `Adam/InsReg.UCPP` runs the registration
   form and replays its saved registry branch during startup. The

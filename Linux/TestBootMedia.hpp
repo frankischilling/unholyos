@@ -812,7 +812,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "BlkRead", "BlkWrite", "Clus2Blk", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "SysTry", "SysUntry", "Busy", "DocBottom", "DocLock", "DocUnlock", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
-      "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
+      "MPHalt", "RegWrite", "OnceExe", "DocClear", "InsRereg", "PressAKey",
       "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
@@ -913,7 +913,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view training_imports[]{
       "Char2ScanCodeCpp", "ScanCode2CharCpp", "RandU16Cpp",
       "CdGuestCpp", "GrPaletteSetCpp", "DirCurChecked"};
-  constexpr std::string_view win_registry_imports[]{"tSCpp", "RegWriteCpp"};
+  constexpr std::string_view win_registry_imports[]{"tSCpp"};
   constexpr std::string_view float_imports[]{
       "F64FromI64", "F64MulBits", "F64DivBits", "F64AddBits", "F64SubBits",
       "F64RemBits", "F64NegBits", "F64CompareBits", "F64ToI64"};
@@ -926,8 +926,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   constexpr std::string_view mount_imports[]{
       "ATARepCpp", "ATARepFindCpp", "ATARepartition", "AreYouSureCpp",
-      "BlkDevAddImage", "BlkDevDelCpp", "BlkDevNextFreeSlot", "DocResult",
-      "DrvNextFreeLet", "DrvRepCpp", "ExeDoc",
+      "BlkDevAddImage", "BlkDevDelCpp", "BlkDevNextFreeSlot",
+      "DrvNextFreeLet", "DrvRepCpp",
       "GetSCpp", "Let2BlkDevTypeCpp", "Let2LetCpp",
       "Str2I64Cpp", "mount_flags"};
   constexpr std::string_view report_imports[]{

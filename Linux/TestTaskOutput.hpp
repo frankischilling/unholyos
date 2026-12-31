@@ -37,6 +37,8 @@ constexpr CTextProbe task_output_probes[]{
      "Job frames FFFFFFFFFFFFFFF DONE\n",job_frame_exceptions,true},
     {"home-frames","/HomeFrames.HC","","Home frames ","DONE",
      "Home frames 33F 3FF DONE\n",{},true},
+    {"registry-frames","/RegistryFrames.HC","","Registry frames ","DONE",
+     "Registry frames 1FFFFF DONE\n",{},true},
     {"macro-input-frames","/MacroInputFrames.HC","","Macro input frames ","DONE",
      "Macro input frames 1F DONE\n",{},true},
     {"help-frames","/HelpFrames.HC","","Help frames ","DONE",

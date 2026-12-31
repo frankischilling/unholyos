@@ -1,4 +1,5 @@
 #include "DolDoc.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
 bool ClipBoardInit()
 {
@@ -94,51 +95,59 @@ extern "C" void ClipPasteCpp(CDoc *doc)
 }
 
 // Copy and cut include both endpoints. The document head is the end sentinel.
-extern "C" void DocCutCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end)
+extern "C" void DocLockHC(),DocUnlockHC(),DocRemSoftNewLinesHC();
+extern "C" void DocNewHC(),DocDelHC();
+
+extern "C" void DocCutCpp(CDoc *doc,CDocEntryBase *start,CDocEntryBase *end,CExeFrame frame)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !start || !end)
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !start || !end)
     return;
-  CDocLock lock(*doc);
-  auto *head = &doc->head;
-  if (start != head && (start->last != end || end == head)) {
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  auto *head=&doc->head;
+  if (start!=head && (start->last!=end || end==head)) {
     do {
-      auto *next = start->next;
-      if (doc->cur_entry == start) {
-        doc->cur_entry = next;
-        doc->cur_col = next->min_col;
+      auto *next=start->next;
+      if (doc->cur_entry==start) {
+        doc->cur_entry=next;
+        doc->cur_col=next->min_col;
       }
-      DocEntryDel(*doc, *start);
-      if (start == end)
+      frame.Invoke(doc,doc_imports.DocEntryDel,start);
+      if (start==end)
         break;
-      start = next;
-    } while (start != head);
+      start=next;
+    } while (start!=head);
   }
-  DocRemSoftNewLines(*doc);
+  frame.Invoke(doc,DocRemSoftNewLinesHC,0);
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
 }
 
-extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end)
+extern "C" CDoc *DocCopyCpp(CDoc *doc,CDocEntryBase *start,CDocEntryBase *end,CExeFrame frame)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !start || !end)
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !start || !end)
     return nullptr;
-  auto *copy = DocNewCpp(nullptr, nullptr);
-  if (!copy)
+  auto *doc2=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
+  if (!doc2)
     return nullptr;
-  CDocLock lock(*doc);
-  auto *head = &doc->head;
-  if (start != head && (start->last != end || end == head)) {
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  auto *head=&doc->head;
+  if (start!=head && (start->last!=end || end==head)) {
     do {
       if (!DocDataEntry(*start)) {
-        auto *entry = DocEntryCopy(*copy, *start);
+        auto *entry=reinterpret_cast<CDocEntryBase *>(frame.Invoke(doc2,doc_imports.DocEntryCopy,start));
         if (!entry) {
-          DocDelCpp(copy);
-          return nullptr;
+          frame.Invoke(doc2,DocDelHC);
+          doc2=nullptr;
+          break;
         }
-        DocEntryInsert(*entry, copy->head);
+        DocEntryInsert(*entry,doc2->head);
       }
-      if (start == end)
+      if (start==end)
         break;
-      start = start->next;
-    } while (start != head);
+      start=start->next;
+    } while (start!=head);
   }
-  return copy;
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
+  return doc2;
 }

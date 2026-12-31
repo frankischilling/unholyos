@@ -248,6 +248,16 @@ extern "C" char *StrUtilCpp(char *_src, int64_t flags)
   return _src;
 }
 
+// The segment routines only need the first hit. StrOcc counts every copy.
+[[gnu::always_inline]] static inline bool StrMarker(const uint8_t *marker,uint8_t ch)
+{
+  if (marker)
+    while (*marker)
+      if (*marker++==ch)
+        return true;
+  return false;
+}
+
 extern "C" char *StrFirstOccCpp(char *src, const uint8_t *marker)
 {
   if (!*src || !marker || !*marker)
@@ -258,7 +268,7 @@ extern "C" char *StrFirstOccCpp(char *src, const uint8_t *marker)
     while ((ch = *src++) && ch != match)
       ;
   } else
-    while ((ch = *src++) && !StrOccCpp(marker, ch))
+    while ((ch = *src++) && !StrMarker(marker,ch))
       ;
   return ch ? src - 1 : nullptr;
 }
@@ -269,7 +279,7 @@ extern "C" char *StrFirstRemCpp(char *src, const uint8_t *marker, char *dst)
   char *ptr = src, *res = dst;
   if (dst) {
     // The destination can overlap the marker, so test its current bytes.
-    while ((ch = *ptr++) && !StrOccCpp(marker, ch))
+    while ((ch = *ptr++) && !StrMarker(marker,ch))
       *dst++ = ch;
     *dst = 0;
   } else {
@@ -296,7 +306,7 @@ extern "C" char *StrLastOccCpp(char *src, const uint8_t *marker)
         res = src - 1;
   } else
     while ((ch = *src++))
-      if (StrOccCpp(marker, ch))
+      if (StrMarker(marker,ch))
         res = src - 1;
   return res;
 }

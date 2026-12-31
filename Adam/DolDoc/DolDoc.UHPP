@@ -238,22 +238,6 @@ extern "C" void ClipDelCpp();
 extern "C" void ClipCopyCpp(CDoc *doc);
 extern "C" void ClipCutCpp(CDoc *doc);
 extern "C" void ClipPasteCpp(CDoc *doc);
-extern "C" void DocCutCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
-extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
-int64_t DocTreeFindCnt(CDoc *doc,const char *path,CDocEntryBase **tree,
-                       CDocEntryBase **start,CDocEntryBase **end);
-extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
-                                    CDocEntryBase **tree, CDocEntryBase **start,
-                                    CDocEntryBase **end);
-bool DocTreeMake(CDoc &doc,const char *path,bool *created=nullptr);
-extern "C" uint64_t DocTreeMakeCpp(CDoc *doc, const char *path);
-extern "C" uint64_t DocTreeWriteCpp(CDoc *doc, const char *path, uint8_t write,
-                                     const char *fmt, int64_t argc,
-                                     const uint64_t *argv);
-extern "C" uint64_t DocTreeAppendCpp(CDoc *doc, const char *path, uint8_t write,
-                                      const char *fmt, int64_t argc,
-                                      const uint64_t *argv);
-extern "C" uint64_t DocTreeExeCpp(CDoc *doc, const char *path);
 bool DocRecalc(CDoc &doc, uint64_t recalc_flags = RECALCt_NORMAL);
 extern "C" uint32_t highlight_hash_type_colors[17];
 uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,

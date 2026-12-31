@@ -56,9 +56,10 @@ struct CCompilerImports
   void (*Copy)(),(*Move)();
   int64_t (*ScrnCastCDateDelta)(uint64_t,uint64_t);
   void (*KeyMapCtrlAltFamily)(),(*KeyMapFamily)();
+  void (*CmpCtrlNewHC)(),(*CmpCtrlDelHC)(),(*LexAttachDocHC)(),(*LexHC)();
 };
 
-static_assert(sizeof(CCompilerImports) == 320);
+static_assert(sizeof(CCompilerImports) == 352);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -99,6 +100,10 @@ static_assert(offsetof(CCompilerImports, Move) == 288);
 static_assert(offsetof(CCompilerImports, ScrnCastCDateDelta) == 296);
 static_assert(offsetof(CCompilerImports, KeyMapCtrlAltFamily) == 304);
 static_assert(offsetof(CCompilerImports, KeyMapFamily) == 312);
+static_assert(offsetof(CCompilerImports,CmpCtrlNewHC)==320);
+static_assert(offsetof(CCompilerImports,CmpCtrlDelHC)==328);
+static_assert(offsetof(CCompilerImports,LexAttachDocHC)==336);
+static_assert(offsetof(CCompilerImports,LexHC)==344);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&
