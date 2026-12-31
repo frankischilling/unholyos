@@ -45,6 +45,7 @@ Free(vm_adam_line);
   start+="\n"+Source("StreamDocProbe.HC");
   start+="\n"+Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
+  start+="\n"+Source("DocEntryFrames.HC");
   start+="\n"+Source("DocActions.HC");
   start+="\n"+ReferenceStorageSource("doc-load-state");
   start+="\n"+Source("FileErrorStateProbe.HC");
@@ -459,7 +460,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Scan callers ","3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE"},
       {"StreamDoc ","42 1 DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
-      {"Doc actions ","7FF 7FF 7FF 7FF DONE"},
+      {"Entry frames ","FF FF DONE"},{"Doc actions ","7FF 7FF 7FF 7FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},

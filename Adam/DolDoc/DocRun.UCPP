@@ -1,7 +1,8 @@
 #include "DolDoc.UHPP"
 
-extern "C" void DocEntryRunHC(),PopUpPickLstHC();
-extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
+extern "C" void DocEntryRunHC(),DocLockHC(),DocUnlockHC(),PopUpPickLstHC();
+extern "C" void MsgHC(),InHC(),InStrHC(),PopUpHC(),StrNewHC(),_HASH_FIND();
+extern "C" void DocDataFmtHC(),DocDataScanHC();
 extern "C" int64_t DocEntryTry(const uintptr_t *rbp,void *context,int64_t (*run)(void *));
 
 extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
@@ -13,11 +14,11 @@ extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
     return DOCM_CANCEL;
   }
   const auto ch = doc->cmd_U8;
-  DocLock(*doc);
+  frame.Invoke(doc,DocLockHC);
   const auto flags = entry->de_flags;
   if (!exited && (flags & (DOCEF_ESC | DOCEF_QUIT))) {
     auto key = flags & DOCEF_ESC ? CH_ESC : CH_SHIFT_ESC;
-    MsgCpp(MSG_KEY_DOWN, key, 0, JOBF_DONT_FILTER);
+    frame.Invoke(reinterpret_cast<void *>(MSG_KEY_DOWN),MsgHC,key,0,JOBF_DONT_FILTER);
     if (has_action)
       *has_action = true;
     return DOCM_CANCEL;
@@ -47,38 +48,38 @@ extern "C" int64_t DocEntryRun(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
     if (entry->de_flags & exp) {
       result = left ? full.attr : full.right_exp;
       action = true;
-      MsgCpp(MSG_CMD, result, 0, JOBF_DONT_FILTER);
+      frame.Invoke(reinterpret_cast<void *>(MSG_CMD),MsgHC,result,0,JOBF_DONT_FILTER);
     }
     const auto callback =
         entry->de_flags & cb ? (left ? full.attr : full.right_exp) : 0;
     if (callback) {
-      DocUnlock(*doc);
+      frame.Invoke(doc,DocUnlockHC);
       result=frame.Invoke(doc,reinterpret_cast<void (*)()>(callback),entry);
       action = true;
-      MsgCpp(MSG_CMD, result, 0, JOBF_DONT_FILTER);
+      frame.Invoke(reinterpret_cast<void *>(MSG_CMD),MsgHC,result,0,JOBF_DONT_FILTER);
     }
     const auto macro_flags = entry->de_flags;
-    auto *text = macro_flags & macro
-        ? StrNew(left ? full.left_macro : full.right_macro, CurrentTask()->data_heap)
-        : nullptr;
-    if (text) {
+    if (macro_flags & macro) {
+      auto *text=left ? full.left_macro : full.right_macro;
       if (macro_flags & DOCEF_POPUP) {
-        DocUnlock(*doc);
-        PopUpCpp(text, CurrentTask(), nullptr);
-        Free(text);
-      } else if (macro_flags & in_str) {
-        if (!InStrChecked(text)) RethrowHolyC();
-      } else {
-        In(text);
-      }
-      action = true;
+        auto *st=reinterpret_cast<char *>(frame.Invoke(text,StrNewHC,nullptr));
+        frame.Invoke(doc,DocUnlockHC);
+        frame.Invoke(st,PopUpHC,CurrentTask(),nullptr);
+        frame.Invoke(st,_FREE);
+      } else if (macro_flags & in_str)
+        frame.Invoke("%s",InStrHC,1,text);
+      else
+        frame.Invoke("%s",InHC,1,text);
+      action=true;
     }
-    if (left && !exited && (entry->de_flags & DOCEF_LST)) {
-      if (auto *list=DocDataList(*doc,full)) {
+    if (left && !exited && (entry->de_flags&DOCEF_LST) && (entry->de_flags&DOCEF_DEFINE)) {
+      auto *list=reinterpret_cast<CHashDefineStr *>(
+          frame.Invoke(full.define_str,_HASH_FIND,doc->win_task->hash_table,HTT_DEFINE_STR,1));
+      if (list) {
         result=frame.Invoke(list->data,PopUpPickLstHC);
         if (result!=DOCM_CANCEL) {
-          DocDataFmt(*doc,full,result);
-          DocDataScan(*doc,full);
+          frame.Invoke(doc,DocDataFmtHC,entry,result);
+          frame.Invoke(doc,DocDataScanHC,entry);
           action=true;
         }
       }

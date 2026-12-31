@@ -74,7 +74,7 @@ extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup)
   }
 }
 
-CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry)
+static CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry)
 {
   return (entry.base.de_flags & DOCEF_DEFINE) && entry.define_str && doc.win_task
              ? reinterpret_cast<CHashDefineStr *>(

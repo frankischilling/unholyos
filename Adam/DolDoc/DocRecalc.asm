@@ -2,7 +2,7 @@
 
 GLOBAL DocTagLen:function (DocTagLen.end-DocTagLen)
 GLOBAL DocHighlightHC,DocRecalcHC,DocEntryRunHC
-EXTERN DocHighlightCpp,DocRecalcCpp,DocEntryRun
+EXTERN DocHighlightCpp,DocRecalcCpp,DocEntryRun,InHC,InStrHC
 GLOBAL DocWordWrapDelHC,DocRecalcXYHC,DocSplitTagHC,DocWordWrapAddHC,DocTmpAttrHC
 EXTERN DocWordWrapDelCpp,DocRecalcXYCpp,DocSplitTagCpp,DocWordWrapAddCpp,DocTmpAttrCpp
 
@@ -16,7 +16,26 @@ HOLYC_COMMAND DocSplitTagHC,DocSplitTagCpp,6,0,HC_CALL_USER
 HOLYC_COMMAND DocWordWrapAddHC,DocWordWrapAddCpp,7
 HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
 HOLYC_COMMAND DocRecalcHC,DocRecalcCpp,2,0,HC_CALL_USER
-HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER
+HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER,DocEntryDispatch
+
+DocEntryDispatch.execute:
+	HC_INVOKE_SAVE_REGS HC_CALL_USER
+	HC_INVOKE_PUSH HC_CALL_USER
+	; Only In and InStr leave the format, count and macro on the stack.
+	; A link or button callback can return with a different RBX.
+	LEA	RAX,[REL InHC]
+	CMP	RDX,RAX
+	JE	.input
+	LEA	RAX,[REL InStrHC]
+	CMP	RDX,RAX
+	JE	.input
+	CALL	RDX
+.done:
+	HC_INVOKE_POP HC_CALL_USER
+.input:
+	CALL	RDX
+	ADD	RSP,24
+	JMP	.done
 
 ; Both handler addresses and the saved RBP belong to DocEntryRun.
 ; RDI is its original frame, RSI the action state and RDX the body.

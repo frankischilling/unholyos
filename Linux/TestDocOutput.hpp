@@ -6,6 +6,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Link exit 3F 3F 3F DONE\n", {}, true},
     {"doc-empty-macro", "/DocEmptyMacroProbe.HC", "", "Empty document macros ", "DONE",
      "Empty document macros 1FF DONE\n", {}, true},
+    {"doc-entry-frames", "/DocEntryFrames.HC", "", "Entry frames ", "DONE",
+     "Entry frames FF FF DONE\n", {}, true},
     {"doc-actions", "/DocActions.HC", "", "Doc actions ", "Tag callbacks F DONE",
      "Doc actions 7FF 7FF 7FF 7FF DONE\nTag callbacks F DONE\n", {}, true},
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",

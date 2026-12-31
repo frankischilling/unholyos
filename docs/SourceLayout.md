@@ -4970,6 +4970,15 @@ The two handler addresses in `Fs->last_except` belong to `DocEntryRun`.
 `DocEntryTry` in `DocRecalc.asm` keeps its HolyC frame while the native
 code runs the action. The handler calls `DocBottom` on that frame.
 
+For ordinary macros, `DocEntryRun` calls `In("%s",macro)` or
+`InStr("%s",macro)`. Only popup macros need a copy before `DocUnlock`.
+The assembly entry removes the three words left by each variadic
+input call. A button or link callback cleans up its own arguments
+and can change RBX. The command, key and list actions use the same
+frame for `Msg`, `HashFind`, `PopUpPickLst`, `DocDataFmt` and
+`DocDataScan`. The list lookup requests the first matching definition
+in the window task's table.
+
 In Terry A. Davis's `Adam/DolDoc/DocRecalc.HC`, a live tag callback
 receives the locked document, the entry and the memory task from the
 start of the pass. The old tag has been freed. The entry still holds
