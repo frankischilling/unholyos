@@ -171,8 +171,9 @@ U0 VMFrame(CTask *owner,I64 index)
 
 // Once runs while Adam starts AutoComplete. Let ACTask install its end
 // callback before closing it or ac.task can still name the next Spawn.
+F64 vm_ac_until=tS+30;
 while (!TaskValidate(ac.task) || !ac.task->task_end_cb) {
-  if (tS>30) VMFail("AutoComplete startup");
+  if (tS>vm_ac_until) VMFail("AutoComplete startup");
   Sleep(10);
 }
 AutoComplete(0);

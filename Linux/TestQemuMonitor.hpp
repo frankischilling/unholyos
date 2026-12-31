@@ -285,7 +285,7 @@ public:
       if (output.find(marker) != std::string::npos ||
           (!alternate.empty() && output.find(alternate)!=std::string::npos))
         return output;
-      // The combined storage and processor discs run many programs.
+      // Some discs run several source programs or modules before kernel entry.
       // Only a new success can renew the wait, up to the overall limit.
       if (module_timeout!=0s) {
         auto pos=output.rfind(success);

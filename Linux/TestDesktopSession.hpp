@@ -175,7 +175,9 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       wait_text("Keyboard Ctrls");
       key("shift-esc");
       wait_text("T:/Home>");
-      cmd("WinMax;DocClear(,1);Seed(12345);TipOfDay;");
+      cmd(R"(WinMax;DocClear(,1);"Tip window %d\n",Fs->win_right;)");
+      wait_text_at_column("Tip window 78",1,"The tip terminal did not maximize");
+      cmd("Seed(12345);TipOfDay;");
       wait_text("* Use <CTRL-ALT-f> to toggle between Std Font and Cyrillic Font.");
       snapshot("tip-of-day");
       std::cout << "Displayed the seeded tip from the original Tips.DD\n";

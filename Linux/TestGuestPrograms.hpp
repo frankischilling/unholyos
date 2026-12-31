@@ -1612,7 +1612,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
           [&](const Cells &cells) {
             polls++;
             const auto screen = visible(cells);
-            const auto finish = screen.find(probe.finish, terminal_origin);
+            // The previous command can leave its DONE line and prompt visible
+            // until the window manager repaints the cleared document.
+            const auto first = screen.find(probe.first, terminal_origin);
+            if (first == std::string::npos)
+              return false;
+            const auto finish = screen.find(probe.finish, first);
             if (finish == std::string::npos)
               return false;
             const auto pos = screen.find(prompt, finish);
@@ -1657,8 +1662,6 @@ inline void CCharacterGraphicsTest::RunPrograms()
         Check(screen.find(".. $ABCDEFGHIJKL") != std::string::npos,
               "Memory dump character column differs");
       const auto first = screen.find(probe.first, terminal_origin);
-      Check(first != std::string::npos,
-            "Missing first reference text probe line");
       if (std::string_view(probe.name) == "assert-warning") {
         Check(first / 81 > 2 && first % 81 == 1,
               "Reference assert warning did not precede the program body");

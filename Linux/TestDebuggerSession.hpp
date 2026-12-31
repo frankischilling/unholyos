@@ -148,33 +148,33 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     snapshot("debugger-state-timeout");
     throw std::runtime_error(error);
   };
+  // A VGA flush or debugger transition can outlast HMP's timed key release.
+  // Queue all six scan codes together and wait for KbdHndlr to consume them.
+  const auto chord=[&](const char *letter) {
+    if (reference) {
+      key(std::string("ctrl-alt-")+letter);
+      return;
+    }
+    const auto kbd=ReadBootExport(vm,"kbd");
+    const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
+    Check(fifo,"Missing shortcut keyboard FIFO");
+    const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
+    KeyboardEvents(vm,KeyboardEvent("ctrl",true)+","+KeyboardEvent("alt",true)+","+
+                      KeyboardEvent(letter,true)+","+KeyboardEvent(letter,false)+","+
+                      KeyboardEvent("alt",false)+","+KeyboardEvent("ctrl",false));
+    const auto until=Clock::now()+1600ms;
+    do {
+      const auto [in,out]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,in_ptr));
+      if (((in-initial)&mask)>=6 && in==out &&
+          !(ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS))
+        return;
+      std::this_thread::sleep_for(5ms);
+    } while (Clock::now()<until);
+    throw std::runtime_error(std::string("Guest did not process Ctrl-Alt-")+letter+" release");
+  };
   if (demo) {
     vm.ResetDeadline(120s);
     const std::string path=reference ? "T:/Demo/DbgDemo.HC.Z" : "T:/Demo/DbgDemo.HC";
-    // A debugger transition can occur between a press and HMP's timed release.
-    // Queue all six scan codes together and wait for KbdHndlr to consume them.
-    const auto chord=[&](const char *letter) {
-      if (reference) {
-        key(std::string("ctrl-alt-")+letter);
-        return;
-      }
-      const auto kbd=ReadBootExport(vm,"kbd");
-      const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
-      Check(fifo,"DbgDemo has no keyboard FIFO");
-      const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
-      KeyboardEvents(vm,KeyboardEvent("ctrl",true)+","+KeyboardEvent("alt",true)+","+
-                        KeyboardEvent(letter,true)+","+KeyboardEvent(letter,false)+","+
-                        KeyboardEvent("alt",false)+","+KeyboardEvent("ctrl",false));
-      const auto until=Clock::now()+1600ms;
-      do {
-        const auto [in,out]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,in_ptr));
-        if (((in-initial)&mask)>=6 && in==out &&
-            !(ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS))
-          return;
-        std::this_thread::sleep_for(5ms);
-      } while (Clock::now()<until);
-      throw std::runtime_error(std::string("DbgDemo did not process Ctrl-Alt-")+letter+" release");
-    };
     const auto start_loop=[&](const char *label,const std::string &run) {
       cmd(std::string("DocClear(,1);\"")+label+"\\n\";"+run);
       wait([&](const Cells &cells) {
@@ -252,10 +252,10 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     wait_text("Shift chord 3 ");
 
     enter_setup("Mute(0);");
-    key("ctrl-alt-m");
+    chord("m");
     enter_setup(R"("Muted %d\n",IsMute;)");
     wait_text("Muted 1 ");
-    key("ctrl-alt-m");
+    chord("m");
     enter_setup(R"("Unmuted %d\n",IsMute;)");
     wait_text("Unmuted 0 ");
 
@@ -263,7 +263,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     enter_setup("U0 KCV(){LBtr(kv,0);dr=1;while(Bt(kv,0)==0){}dr=2;}");
     enter_setup("KCV;");
     wait_state(1, "The VGA test did not enter its busy loop");
-    key("ctrl-alt-v");
+    chord("v");
     wait_state(2, "Ctrl-Alt-V did not request a VGA flush from the IRQ");
 
     enter_setup("U0 KCD(){dr=3;while(dr==3){}dr=5;}");

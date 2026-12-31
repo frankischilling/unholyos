@@ -336,8 +336,26 @@ task report, heap log and memory report each boot one CPU and then four.
 The 501 targets issue 566 TestBoot commands. The two longest installs
 and the two Adam groups each run apart from the 22 targets that can
 boot four CPUs alongside other guests. CPURep runs its four-CPU worker
-check after the other guests exit. Each runner has 420 seconds of
-estimated work across four Make slots, excluding setup and queue time.
+check after the other guests exit. The planner assigns 420 to 425
+seconds of estimated work to each runner, excluding setup and queue time.
+
+Runs 52921737763 and 52921737772 tried six Make jobs per runner.
+Five jobs failed across both compilers, including both keyboard shortcut
+runs. The slowest successful jobs took 204 and 210 seconds. We kept four
+Make jobs per runner. The shortcut driver now checks for key release
+after a VGA flush. The startup test waits for the window to reach column
+78 before checking a full line from `Tips.DD`. The catalog gives
+AutoComplete 30 seconds from the start of its own check.
+
+Two local groups of 29 and 32 TestBoot commands ran on four cores per
+compiler with QEMU 8.2.2. The table gives elapsed seconds after building
+the initial inputs. For each group, one compiler ran four jobs first
+while the other started with six.
+
+| Group | GCC, four jobs | GCC, six jobs | Clang, four jobs | Clang, six jobs |
+| --- | ---: | ---: | ---: | ---: |
+| 29 boots including keyboard callbacks and tour masks | 112 | 106 | 122 | 82 |
+| 32 boots including sprite drawing and assembler labels | 120 | 112 | 135 | 91 |
 
 Runs 52899036304 and 52899036285 tried 28 jobs per compiler. Only 40
 jobs started in the first wave. GCC took 281 seconds and Clang took
@@ -432,8 +450,8 @@ timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 45 targets.
-`TestPlan` assigns two per runner and a third to five runners.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 89 targets.
+`TestPlan` assigns four per runner and a fifth to nine runners.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, search and debugging, source
@@ -443,13 +461,32 @@ the database, the supplemental runtime and memory checks, and the
 one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
 still runs all 900,000 allocation and free pairs on either accelerator.
 
+The 44 targets in `CI_TEXT_TESTS` run 64 boots per compiler.
+That list is part of `CI_KVM_TESTS`, so the planner counts their time and
+spreads them across the same runners. The test driver reads
+`TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
+through `FRAME_ACCEL` for these targets on CI. Reference boots keep the
+original machine settings.
+
+On four cores with QEMU 8.2.2, 17 groups ran 35 boots per compiler.
+After building their inputs, `make -rR -j4 CI_SHARD=1` took 55 seconds
+under TCG and 40 under KVM for GCC. Clang took 51 and 39 seconds.
+Both modes passed every check. Each boot reported its accelerator.
+The two graphics completion messages took different numbers of polls.
+
 The storage ISO test uses the same accelerator selection. It runs
 `ISOCommands.HC` and `ISOLayout.HC` through all 66 levels of the
 deep directory case. Six local KVM runs with GCC and Clang took
 12.6 to 14.0 seconds. The two TCG runs took 18.1 and 19.0 seconds.
 A concurrent GCC run reached `ISOLayout.HC` but exceeded 30 seconds
 for the pair. Each successful program now renews the 30-second wait,
-with a one-minute limit for the full boot.
+with a one-minute limit for the full boot. The storage I/O and native
+text program tests use the same rule. A six-job TCG run reached
+`CopyCalls.HC` after 24 successful checks at the old limit. A KVM run
+finished 22 checks on the shared assembler DVD just as the wait expired.
+A stalled program still times out after 30 seconds. The terminal reader
+waits for the current probe's first line before matching its final line
+and prompt. The previous result can stay on screen until the next redraw.
 
 The database boot allows a minute to report kernel entry. In Clang
 run 52876740688 the guest was still loading Adam after 30 seconds. With
