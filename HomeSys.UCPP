@@ -6,6 +6,10 @@
 extern "C" int64_t HomeOnceJobHC(uint8_t *);
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
+extern "C" void DocTermNewHC(),TypeHC(),WinToTopHC(),WinZBufUpdateHC(),DirHC();
+extern "C" void UserHC(),WinTileVertHC(),tSHC(),PrintHC(),XTalkHC(),SilentHC();
+extern "C" void UserStartUpHC(),SrvStartUpHC(),StartUpTasksHC();
+
 static bool HomeOnceJob(CTask *task)
 {
   auto *job=reinterpret_cast<CJob *>(CAlloc(sizeof(CJob),adam_task->data_heap));
@@ -20,9 +24,21 @@ static bool HomeOnceJob(CTask *task)
   return false;
 }
 
-extern "C" void UserStartUpCpp()
+static void HomeTerm(CExeFrame frame)
 {
-  auto *task = CurrentTask();
+  // Small test discs have the start document but no pull-down menu.
+  auto *dv=PathDrive(*CurrentTask(),blkdev.boot_drv_let);
+  CRedSeaDirEntry entry;
+  size_t prefix;
+  if (dv && FsFileLookup(*dv,"/Doc/EdPullDown.DD.Z",true,false,entry,prefix))
+    frame.Invoke0(DocTermNewHC);
+  else
+    DocTermNewCpp();
+}
+
+extern "C" void UserStartUpCpp(CExeFrame frame)
+{
+  auto *task=CurrentTask();
   if (!task->cur_dv)
     task->cur_dv = adam_task->cur_dv;
   if (task->cur_dv && !FsIsDir(*task->cur_dv, task->cur_dir)) {
@@ -32,60 +48,52 @@ extern "C" void UserStartUpCpp()
       task->cur_dir = path;
     }
   }
-  DocTermNewCpp();
+  HomeTerm(frame);
   if (!DocPut())
     return;
-  TypeCpp("::/Doc/Start.DD", 1);
+  frame.Invoke("::/Doc/Start.DD",TypeHC,1);
   __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
-  WinToTopCpp(task, false);
-  WinZBufUpdateCpp();
-  DirCpp("*", false);
+  frame.Invoke(nullptr,WinToTopHC,true);
+  frame.Invoke0(WinZBufUpdateHC);
+  frame.Invoke("*",DirHC,false);
 }
 
-extern "C" void SrvStartUpCpp()
+extern "C" void SrvStartUpCpp(CExeFrame frame)
 {
-  auto *task = CurrentTask();
-  DocTermNewCpp();
+  auto *task=CurrentTask();
+  HomeTerm(frame);
   __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
-  WinToTopCpp(task, false);
-  WinZBufUpdateCpp();
+  frame.Invoke(nullptr,WinToTopHC,true);
+  frame.Invoke0(WinZBufUpdateHC);
 }
 
-extern "C" bool StartUpTasks()
+extern "C" bool StartUpTasks(CExeFrame frame)
 {
-  auto *user1 = UserCpp(nullptr, 0, nullptr);
-  if (!user1)
-    return false;
-  TaskWaitCpp(user1, true);
+  auto *user1=reinterpret_cast<CTask *>(frame.Invoke(nullptr,UserHC,0));
   if (!TaskValidateCpp(user1))
     return false;
-  auto *user2 = UserCpp(nullptr, 0, nullptr);
-  if (!user2)
-    return false;
-  TaskWaitCpp(user2, true);
+  auto *user2=reinterpret_cast<CTask *>(frame.Invoke(nullptr,UserHC,0));
   if (!TaskValidateCpp(user2))
     return false;
-  WinToTopCpp(user1, false);
-  WinTileVertCpp();
-  WinZBufUpdateCpp();
-  const auto time=tSCpp();
-  PrintCpp("Boot Time:%7.3fs\n",1,&time);
-  auto *path = FileNameAbs("Once.HC.Z", *user1);
-  auto *dv = path && *path && path[1] == ':' ? PathDrive(*user1, path[0])
-                                             : nullptr;
+  frame.Invoke(user1,WinToTopHC,true);
+  frame.Invoke0(WinTileVertHC);
+  frame.Invoke("Boot Time:%7.3fs\n",PrintHC,1,frame.Invoke0(tSHC));
+  auto *path=FileNameAbs("Once.HC.Z",*user1);
+  auto *dv=path && *path && path[1]==':' ? PathDrive(*user1,path[0]) : nullptr;
   CRedSeaDirEntry entry;
   size_t prefix;
-  const bool found = dv && FsFileLookup(*dv, path + 2, true, true, entry, prefix);
+  const bool found=dv && FsFileLookup(*dv,path+2,true,true,entry,prefix);
   Free(path);
-  const bool started = found ? XTalk(user1, "Cd;#include \"Once\";\n", 0, nullptr)
-      : HomeOnceJob(user1);
-  SilentCpp(true);
-  ACInitCpp("/*;!*/Bible.TXT*");
-  SilentCpp(false);
+  bool started=true;
+  if (found)
+    frame.Invoke(user1,XTalkHC,"Cd;#include \"Once\";\n",0);
+  else
+    started=HomeOnceJob(user1);
+  frame.Invoke(reinterpret_cast<void *>(1),SilentHC);
+  frame.Invoke("/*;!*/Bible.TXT*",ACInitHC);
+  frame.Invoke(nullptr,SilentHC);
   return started;
 }
-
-extern "C" void UserStartUpHC(), SrvStartUpHC(), StartUpTasksHC();
 
 bool HomeSysInit()
 {
@@ -95,7 +103,8 @@ bool HomeSysInit()
       {"StartUpTasks",StartUpTasksHC,"FL:::/HomeSys.HC.Z,22"}};
   if (!HomeExports(exports,3,"#help_index \"Cmd Line (Typically)\"\n"
                              "extern U0 UserStartUp();extern U0 SrvStartUp();"
-                             "extern U0 StartUpTasks();") || !StartUpTasks())
+                             "extern U0 StartUpTasks();") ||
+      !CallHolyC0(reinterpret_cast<const uint8_t *>(StartUpTasksHC)))
     return false;
   uint64_t date;
   MemCpy(&date,SYS_COMPILE_TIME,sizeof(date));

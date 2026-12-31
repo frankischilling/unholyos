@@ -211,7 +211,7 @@ VMWARE_DOC_PROBES += WholeFileFull WholeCalls CopyCalls DeleteCalls CopyFailureP
 VMWARE_DOC_PROBES += ACWordFrames ACScanTime ACLargeScan ACQueueProbe FrameDates SupplementalFrames MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers StmtHeapFrames
 VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout ISOCopyFrames FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDTransferErrors ATAPoll
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DirTreeFrames DirCommandFrames FileMgrChain DiskCallers
-VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames MacroInputFrames HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
+VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames HomeFrames MacroInputFrames HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
 VMWARE_DOC_PROBES += LexHeap DocTermFrames InitPointers DocIndexChanges
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers JobFrames,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
@@ -257,13 +257,14 @@ $(BUILD)/vmware-optical.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) Linux/Fixtures
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ --file Linux/Fixtures/FileBackedRedSeaProbe.HC
 
 $(BUILD)/vmware-doc.iso: $(BUILD)/vmware-optical.iso $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC_WORDS) $(VMWARE_DICT) $(VMWARE_REZIP) Home/Snippets/RunGodDict.HC $(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS)
-$(BUILD)/vmware-doc.iso: $(VMWARE_CIRCUIT) $(VMWARE_MOVIE)
+$(BUILD)/vmware-doc.iso: $(VMWARE_CIRCUIT) $(VMWARE_MOVIE) Doc/EdPullDown.DD
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) $(TEST_NATIVE_MAP_FILES) Linux/MakeVMware.mk
 	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors RunGodDict GodDictProbe SupplementalMemory PaintingsProbe SupplementalCircuit RezipProbe > $(BUILD)/VMwareDoc.LST
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
-		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Doc/EdPullDown.DD.Z Doc/EdPullDown.DD \
+		$(addprefix --file ,$(VMWARE_DOC_FILES)) \
 		--file-at Embedded.ISO.C $(BUILD)/vmware-optical.iso \
 		$(KCFG_ARGS) --file Linux/Fixtures/KCfgChoices.HC --file Home/Snippets/RunGodDict.HC \
 		--compress-at $(VMWARE_DICT).Z $(VMWARE_DICT) --file-at $(DISTRO_AC_WORDS) $(DISTRO_AC_WORDS) \

@@ -945,7 +945,6 @@ import native FileExtRemCpp __unholyos_sysv.FileExtRemCpp
 import native LowPass1Cpp __unholyos_sysv.LowPass1Cpp
 import native Ona2FreqCpp __unholyos_sysv.Ona2FreqCpp
 import native RandI16Cpp __unholyos_sysv.RandI16Cpp
-import native ACInitCpp __unholyos_sysv.ACInitCpp
 import native AutoCompleteCpp __unholyos_sysv.AutoCompleteCpp
 import native CtrlAltCBSetCpp __unholyos_sysv.CtrlAltCBSetCpp
 import native DCExtCpp __unholyos_sysv.DCExtCpp
@@ -962,7 +961,6 @@ import native SpriteCpp __unholyos_sysv.SpriteCpp
 import native StrLastOccCpp __unholyos_sysv.StrLastOccCpp
 import native CdCpp __unholyos_sysv.CdCpp
 import native ClipDelCpp __unholyos_sysv.ClipDelCpp
-import native DirCpp __unholyos_sysv.DirCpp
 import native _Z11Date2StructR11CDateStruct5CDate __unholyos_sysv.Date2Struct
 import native RedSeaISODescriptors __unholyos_sysv.RedSeaISODescriptors
 import native _Z4FDelP5CFile __unholyos_sysv.FDel
@@ -1016,7 +1014,6 @@ import native GrVLineCpp __unholyos_sysv.GrVLineCpp
 import native GrSpan __unholyos_sysv.GrSpan
 import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
-import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
 import native ATARepCpp __unholyos_sysv.ATARepCpp
 import native ATARepFindCpp __unholyos_sysv.ATARepFindCpp
 import native _Z14ATARepartitionR7CBlkDevPK18CATAPartitionTablemm __unholyos_sysv.ATARepartition
@@ -1047,15 +1044,11 @@ import native _Z17FAT32StreamEnsureR5CFilemb __unholyos_sysv.FAT32StreamEnsure
 import native _Z18FileWriteProtectedRK4CDrv __unholyos_sysv.FileWriteProtected
 import native _Z15RedSeaAllocatedRK4CDrvmm __unholyos_sysv.RedSeaAllocated
 import native _Z11RedSeaMkDirR4CDrvPKclm __unholyos_sysv.RedSeaMkDir
-import native TypeCpp __unholyos_sysv.TypeCpp
-import native UserCpp __unholyos_sysv.UserCpp
 import native WinBorderCpp __unholyos_sysv.WinBorderCpp
 import native WinMaxCpp __unholyos_sysv.WinMaxCpp
 import native WinTileHorzCpp __unholyos_sysv.WinTileHorzCpp
 import native WinTileVertCpp __unholyos_sysv.WinTileVertCpp
-import native WinToTopCpp __unholyos_sysv.WinToTopCpp
 import native WinZBufUpdateCpp __unholyos_sysv.WinZBufUpdateCpp
-import native _Z5XTalkP5CTaskPKclPKm __unholyos_sysv.XTalk
 import native ATAPIDiscPacketCpp __unholyos_sysv.ATAPIDiscPacketCpp
 import native _Z14ATAPIReadBytesR7CBlkDevPhmm __unholyos_sysv.ATAPIReadBytes
 import native _Z14ATAPIReadBlks2R7CBlkDevPhjjb __unholyos_sysv.ATAPIReadBlks2
@@ -1593,6 +1586,13 @@ import holyc InsReregHC InsRereg
 import holyc PressAKeyHC PressAKey
 import holyc OnceHC Once
 import holyc YorNHC YorN
+import holyc DocTermNewHC DocTermNew
+import holyc TypeHC Type
+import holyc DirHC Dir
+import holyc WinTileVertHC WinTileVert
+import holyc tSHC tS
+import holyc XTalkHC XTalk
+import holyc ACInitHC ACInit
 import holyc UserHC User
 import holyc WinToTopHC WinToTop
 import holyc ScanCode2KeyNameHC ScanCode2KeyName

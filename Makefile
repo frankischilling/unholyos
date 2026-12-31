@@ -213,7 +213,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/I
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,DocKeySwapProbe.HC DocCharProbe.HC DocLinkTypesProbe.HC DocLiveLinksProbe.HC DocAnswerProbe.HC)
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC)
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
-TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
+TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC HomeFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC SpriteSyntaxProbe.HC ExpressionCallerProbe.HC OptimizerCallerProbe.HC \
                JobOutcomeProbe.HC JobInputProbe.HC JobClockProbe.HC PopupScanProbe.HC ZeroTagProbe.HC LexThrowProbe.HC)
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
@@ -877,8 +877,8 @@ $(FILE_BMP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE
 $(FILE_DIFF_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FILE_DIFF_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FILE_DIFF_PROBE))
 
-$(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(TASK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_PROBES)) \
+$(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(TASK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE) Doc/EdPullDown.DD
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --compress-at Doc/EdPullDown.DD.Z Doc/EdPullDown.DD $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_PROBES)) \
 		$(foreach src,$(DOC_TERM_SOURCES),--compress-at Doc/Source/$(src).Z $(DOC_LINK_ROOT)$(src))
 
 $(CLUSTER_ENTRY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLUSTER_ENTRY_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)

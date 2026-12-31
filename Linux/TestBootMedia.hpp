@@ -796,6 +796,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MStrPrint", "PutFileLink", "FixSet", "AdamErr", "StrNew", "StrLastRem",
       "FilesFind", "DirTreeDel", "DocTop", "DocCenter", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocEntryNewBase", "DocEntryNewTag", "DocDel", "Print",
+      "DocTermNew", "Type", "Dir", "WinTileVert", "tS", "XTalk", "ACInit",
       "User", "WinToTop", "ScanCode2KeyName", "SrcEdLink", "QSortI64", "QSort",
       "PostMsg", "Sleep", "DocNew", "DocLoad", "DocInsDoc", "DocMax",
       "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
@@ -831,12 +832,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "AutoCompleteCpp",
-      "CdCpp", "ClipDelCpp",
-      "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
+      "AutoCompleteCpp", "CdCpp", "ClipDelCpp",
+      "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
-      "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
-      "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
+      "TaskValidateCpp", "WinBorderCpp", "WinMaxCpp",
+      "WinTileHorzCpp", "WinTileVertCpp", "WinZBufUpdateCpp",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
       "UnusedStkCpp"};
   constexpr std::string_view god_imports[]{

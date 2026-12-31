@@ -3890,10 +3890,16 @@ is hidden. `CtrlInside` checks visibility before calling a custom hit
 test or the rectangle test. The click and wheel handlers set
 `WSSf_SET_TO_POS` atomically, as in the original `LBts`. A click on a
 zero-width or zero-height track keeps the position instead of dividing
-by zero. `WinScrollsInit` allocates both controls from the calling task.
+by zero. `WinScrollsInit` checks for each control with `CtrlFindUnique`
+and allocates missing controls from the calling task. Both allocations
+go through the HolyC `CAlloc` entry before `TaskDerivedValsUpdate`.
+Running the initializer again leaves both records on the same queue.
 
 The same control queue hosts the X, Y, and Z sliders from `CtrlsA.HC`.
-`ViewAnglesNew` creates one per task and `ViewAnglesDel` unlinks it.
+`ViewAnglesNew` allocates the state from the target task and the
+control from its caller. A second call returns the same control.
+`ViewAnglesDel` unlinks it, then calls `Free` on the state and the
+control in that order.
 `CViewAngles` follows the 72-byte record in `Kernel/KernelA.HH`. The
 slider rounds to a multiple of two before clamping, and its drawing
 preserves HolyC's precedence in the scale tick expression.
@@ -5183,8 +5189,20 @@ The native user hook in `HomeSys.UCPP` loads
 the original `::/Doc/Start.DD` without overriding the window bounds from
 `TaskInit`, as in `HomeSys.HC::UserStartUp`. Both `UserStartUp` and
 `SrvStartUp` preserve any bounds the caller set before entering the hook.
-Boot waits until each user task reaches
-its prompt before raising the first and calling `WinTileVert`.
+Each hook calls `DocTermNew`, sets `DISPLAYf_SHOW` and calls
+`WinToTop` with its default depth update, then `WinZBufUpdate`.
+Only the user hook calls `Type` and `Dir`. On small test discs
+without `Doc/EdPullDown.DD`, startup omits the menu.
+
+`StartUpTasks` calls `User` twice. Each call waits for the task to
+be idle, as in `Kernel/KTask.HC`. The first window then comes to the
+front. `WinTileVert`, the boot time message, `XTalk`, `Silent` and
+`ACInit` use the guest call stack. The compiler module now imports `DocTermNew`,
+`Type`, `Dir`, `WinTileVert`, `tS`, `XTalk` and `ACInit` as HolyC entries.
+The three Home startup names, `WinScrollsInit`, `ViewAnglesNew` and
+`ViewAnglesDel` have native source anchors. The original declarations
+keep their HolyC source links.
+
 `Adam/ADefine.UCPP` follows `ADefine.HC` and formats `DD_OS_NAME_VERSION`
 from `sys_os_version`. The start document and the HTML converter both
 use the resulting `TempleOS V5.03` string. `Adam/Win.UCPP` follows `WinToTop`, `WinFocus`,
@@ -12442,6 +12460,12 @@ command. The VMware document tests run before `MakeHome`. Both DVDs
 load the original `UserStartUp` and `SrvStartUp` definitions from
 `HomeSys.HC` for this test. Without `UserStartUp`, `UserCmdLine`
 enters the debugger when it checks the display flag.
+
+[HomeFrames.HC](../Linux/Fixtures/HomeFrames.HC) starts two tasks
+with preset window bounds. It checks the terminal document, menu,
+scrollbars and viewing angle controls and follows the calls through
+the heap hooks. The installed test exercises the native Home entries.
+The pre-Home VMware probes use the original definitions above.
 
 Run `make test-task-output test-task-wait` or compare both
 DVDs with `make run-vmware-doc`.

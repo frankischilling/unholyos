@@ -9,6 +9,7 @@ extern "C" void LeftClickHWinScrollHC(), LeftClickVWinScrollHC();
 extern "C" void WheelChangeWinScrollHC();
 extern "C" void DrawViewAnglesCtrlHC(), UpdateDerivedViewAnglesCtrlHC();
 extern "C" void LeftClickViewAnglesHC();
+extern "C" void CtrlFindUniqueHC(),CAllocHC(),TaskDerivedValsUpdateHC(),_FREE();
 
 extern "C" CCtrl *CtrlFindUniqueCpp(CTask *task, int64_t type)
 {
@@ -205,13 +206,16 @@ extern "C" void WheelChangeWinScrollCpp(CCtrl *c, int64_t delta)
     CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
-extern "C" void WinScrollsInitCpp(CTask *task)
+extern "C" void WinScrollsInitCpp(CTask *task,CExeFrame frame)
 {
   constexpr int64_t types[]{CTRLT_WIN_HSCROLL, CTRLT_WIN_VSCROLL};
   for (auto type : types) {
-    if (CtrlFindUniqueCpp(task, type))
+    if (frame.execute ? frame.Invoke(task,CtrlFindUniqueHC,type)!=0 :
+                        CtrlFindUniqueCpp(task,type)!=nullptr)
       continue;
-    auto *c=reinterpret_cast<CCtrl *>(CAlloc(sizeof(CCtrl),CurrentTask()->data_heap));
+    auto *c=frame.execute ? reinterpret_cast<CCtrl *>(
+        frame.Invoke(reinterpret_cast<void *>(sizeof(CCtrl)),CAllocHC,0)) :
+        reinterpret_cast<CCtrl *>(CAlloc(sizeof(CCtrl),CurrentTask()->data_heap));
     if (!c)
       break;
     bool vert = type == CTRLT_WIN_VSCROLL;
@@ -228,7 +232,10 @@ extern "C" void WinScrollsInitCpp(CTask *task)
       c->wheel_chg = reinterpret_cast<uintptr_t>(WheelChangeWinScrollHC);
     QueIns(*c, *task->last_ctrl);
   }
-  TaskDerivedValsUpdateCpp(task, true);
+  if (frame.execute)
+    frame.Invoke(task,TaskDerivedValsUpdateHC,true);
+  else
+    TaskDerivedValsUpdateCpp(task,true);
 }
 
 constexpr int64_t VIEWANGLES_SPACING = 22, VIEWANGLES_RANGE = 48,
@@ -322,20 +329,20 @@ extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, uint64_t)
     CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
 }
 
-extern "C" CCtrl *ViewAnglesNewCpp(CTask *task)
+extern "C" CCtrl *ViewAnglesNewCpp(CTask *task,CExeFrame frame)
 {
   if (!task)
     task = CurrentTask();
-  if (auto *c = CtrlFindUniqueCpp(task, CTRLT_VIEWING_ANGLES))
+  if (auto *c=reinterpret_cast<CCtrl *>(frame.Invoke(task,CtrlFindUniqueHC,CTRLT_VIEWING_ANGLES)))
     return c;
   auto *s = reinterpret_cast<CViewAngles *>(
-      CAlloc(sizeof(CViewAngles), task->data_heap));
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CViewAngles)),CAllocHC,task));
   if (!s)
     return nullptr;
   auto *c = reinterpret_cast<CCtrl *>(
-      CAlloc(sizeof(CCtrl), CurrentTask()->data_heap));
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CCtrl)),CAllocHC,0));
   if (!c) {
-    Free(s);
+    frame.Invoke(s,_FREE);
     return nullptr;
   }
   s->cbd.c0.color = BLUE;
@@ -356,22 +363,22 @@ extern "C" CCtrl *ViewAnglesNewCpp(CTask *task)
   asm volatile("cli" : : : "memory");
   QueIns(*c, *task->last_ctrl);
   SetRFlags(flags);
-  TaskDerivedValsUpdateCpp(task, true);
+  frame.Invoke(task,TaskDerivedValsUpdateHC,true);
   return c;
 }
 
-extern "C" void ViewAnglesDelCpp(CTask *task)
+extern "C" void ViewAnglesDelCpp(CTask *task,CExeFrame frame)
 {
   if (!task)
     task = CurrentTask();
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  auto *c = CtrlFindUniqueCpp(task, CTRLT_VIEWING_ANGLES);
+  auto *c=reinterpret_cast<CCtrl *>(frame.Invoke(task,CtrlFindUniqueHC,CTRLT_VIEWING_ANGLES));
   if (c)
     QueRem(*c);
   SetRFlags(flags);
   if (c) {
-    Free(c->state);
-    Free(c);
+    frame.Invoke(c->state,_FREE);
+    frame.Invoke(c,_FREE);
   }
 }
