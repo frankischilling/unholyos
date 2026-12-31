@@ -118,7 +118,10 @@ static void VerifySupplementalMemory(CCharacterGraphicsTest &test)
     test.upload(fs::absolute("Linux/Fixtures/HeapReuse.HC"),true);
   } else
     test.prompt_command(R"(ExeFile("::/Linux/Fixtures/HeapReuse.HC");)");
-  test.wait_text_at_column("Heap reuse 7F FF DONE",1);
+  // HeapReuse runs nine batches of 100,000 allocation and free pairs.
+  // Under TCG the first result can take longer than a terminal redraw.
+  test.wait_text_at_column("Heap reuse 7F FF DONE",1,
+                           "HeapReuse did not report both allocation masks",1000);
   if (test.reference)
     test.upload(fs::absolute("Linux/Fixtures/SupplementalMemory.HC"),true);
   else
