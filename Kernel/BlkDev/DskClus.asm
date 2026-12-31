@@ -1,7 +1,9 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL ClusNumNextHC,ClusBlkReadHC,ClusBlkWriteHC
+GLOBAL ClusNumNextHC:function (ClusNumNextHC.end-ClusNumNextHC)
+GLOBAL ClusBlkReadHC:function (ClusBlkReadHC.end-ClusBlkReadHC)
+GLOBAL ClusBlkWriteHC:function (ClusBlkWriteHC.end-ClusBlkWriteHC)
 EXTERN ClusNumNext,ClusBlkReadCpp,ClusBlkWriteCpp
 EXTERN DrvChkHC,DrvLockHC,DrvUnlockHC,SysTryHC,SysUntryHC,RaiseHolyC
 
@@ -100,6 +102,7 @@ GLOBAL ClusBlkWriteHC.file
 	POP	R12
 	JMP	HC_RETURN_%3
 	HC_COMMAND_EXECUTE
+%1 %+ .end:
 %endmacro
 
 CLUS_REQUEST ClusNumNextHC,ClusNumNext,3

@@ -282,6 +282,8 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Kernel/BlkDev/DskCFile.asm");
     document_entries.emplace("__unholyos_sysv.DocPutCpp","Adam/DolDoc/DocDblBuf.UCPP");
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    for (auto name:{"ClusNumNext","ClusBlkRead","ClusBlkWrite"})
+      document_entries.emplace(name,"Kernel/BlkDev/DskClus.asm");
     for (auto name:{"BlkRead","BlkWrite","StrPrintJoin"})
       document_entries.emplace(name,"Kernel/KUtils.asm");
     for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
@@ -395,6 +397,11 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     contiguous("BlkRead","BlkWrite");
     contiguous("BlkWrite","BlkWriteZero");
     contiguous("StrPrintJoin","StrPrint");
+    contiguous("ClusNumNext","ClusBlkRead");
+    contiguous("ClusBlkRead","ClusBlkWrite");
+    // The file writer shares the public catch and execute labels.
+    auto [start,end]=public_ranges.at("ClusBlkWrite");
+    Check(end-start==252,"Truncated ClusBlkWrite adapter");
   } else {
     CNativeBodyMatch body{};
     constexpr uintptr_t load=0x23456000;

@@ -14059,9 +14059,14 @@ The 5.03 DVD opens `Kernel/KHashB.HC`. The native instruction at that
 address changes as the kernel grows. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
 checks the loaded address and reads the line the editor opens.
 The assembly ranges for `FileGuard` and `FileCleanup` include the
-exception handlers at the ends of both routines. `FileGuard` is a
-kernel export and `FileCleanup` is private. Addresses in both routines
+exception handlers at the ends of both routines. Both kernel exports
 open `Kernel/BlkDev/DskCFile.asm`.
+
+`ClusNumNext`, `ClusBlkRead` and `ClusBlkWrite` in
+`Kernel/BlkDev/DskClus.asm` include the catch, unlock and callback code
+after the main call. When the guide address landed on the return from
+the `ClusBlkWrite` handler, an unsized label left that instruction
+outside the source map. The map test checks both ends of each routine.
 
 The adapter for `LexExcept` keeps the call to `RaiseHolyC` in its
 public range. The instruction after that call opens the `UD2` in
