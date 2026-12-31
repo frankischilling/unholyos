@@ -145,6 +145,7 @@ DefineCnt	Kernel/KDefine.asm	DefineCntHC:
 DefineMatch	Kernel/KDefine.asm	DefineMatchHC:
 Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
 ISO1FilesFind	Kernel/BlkDev/FileSysISO.UCPP	static bool ISO1FilesFind(
+DocTermNew	Adam/DolDoc/DocTerm.UCPP	void DocTermNewGuestCpp(
 MenuNewSub	Adam/MenuParse.UCPP	static void MenuNewSub(CCmpCtrl &cc,
 FMRebuildDoc	Adam/ABlkDev/FileMgr.UCPP	static void FMRebuildDoc(CDoc *&doc,
 WinMgrTask	Adam/WinMgr.asm	WinMgrTaskEntry:

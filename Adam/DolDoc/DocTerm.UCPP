@@ -8,84 +8,105 @@ extern "C" void TermRightClickLinkHC(),KCopyHC(),KMoveHC(),DelHC(),TypeHC();
 extern "C" void InFileHC();
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
-void DocBorderStatus(CDoc &border, CDoc &doc, void (*callback)(),
-                     const char *markup)
+extern "C" void DocNewHC(),DocPrintHC(),DocDataFmtHC(),DocBorderNewHC();
+extern "C" void MenuFileHC(),WinScrollsInitHC(),RawHC();
+
+static CDocEntryBase *DocBorderPrint(CDoc &doc,const char *markup,CExeFrame frame)
 {
-  if (auto *base = DocPutS(border, markup, StrLen(markup));
-      base && (base->de_flags & DOCEF_TAG_CB)) {
-    base->user_data = reinterpret_cast<uintptr_t>(&doc);
-    reinterpret_cast<CDocEntry *>(base)->tag_cb =
-        reinterpret_cast<uintptr_t>(callback);
+  if (frame.execute)
+    return reinterpret_cast<CDocEntryBase *>(frame.Invoke(&doc,DocPrintHC,markup,0));
+  return DocPutS(doc,markup,StrLen(markup));
+}
+
+void DocBorderStatus(CDoc &border,CDoc &doc,void (*callback)(),const char *markup,
+                     CExeFrame frame)
+{
+  if (auto *base=DocBorderPrint(border,markup,frame);
+      base && (base->de_flags&DOCEF_TAG_CB)) {
+    base->user_data=reinterpret_cast<uintptr_t>(&doc);
+    reinterpret_cast<CDocEntry *>(base)->tag_cb=reinterpret_cast<uintptr_t>(callback);
   }
 }
 
-void DocBorderTitle(CDoc &doc, CTask &task, int64_t scroll_len, bool hold)
+void DocBorderTitle(CDoc &doc,CTask &task,CDocEntryBase *base,CExeFrame frame)
 {
-  const uint64_t args[]{reinterpret_cast<uintptr_t>(hold ? "+H" : ""),
-                        STR_LEN - 1, uint64_t(scroll_len)};
-  if (auto *base = DocPrintCpp(
-          &doc, "$DA%s-TRM-P+BD+RD+CX+IV,LEN=%d,A=\"%%s...\",SCX=%d$", 3, args);
-      base && base->Type() == DOCT_DATA) {
-    auto &entry = *reinterpret_cast<CDocEntry *>(base);
-    entry.data = task.task_title;
-    DocDataFmt(doc, entry);
+  if (base && base->Type()==DOCT_DATA) {
+    auto &entry=*reinterpret_cast<CDocEntry *>(base);
+    entry.data=task.task_title;
+    if (frame.execute)
+      frame.Invoke(&doc,DocDataFmtHC,&entry,DOCM_CANCEL);
+    else
+      DocDataFmt(doc,entry);
   }
 }
 
-extern "C" CDoc *DocBorderNewCpp(CDoc *pdoc)
+extern "C" CDoc *DocBorderNewCpp(CDoc *pdoc,CExeFrame frame)
 {
-  auto *task = CurrentTask();
-  auto *bdoc = DocNewCpp(nullptr, task);
+  auto *task=CurrentTask();
+  auto *bdoc=frame.execute?reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0)):
+                           DocNewCpp(nullptr,task);
   if (!bdoc)
     return nullptr;
-  bdoc->flags |= DOCF_BORDER_DOC;
+  bdoc->flags|=DOCF_BORDER_DOC;
   if (pdoc) {
-    constexpr char right[] = "$CM+H+BY+RX+NC,-7,1$";
-    constexpr char far_right[] = "$CM+H+BY+RX+NC,-18,1$";
-    constexpr char status[] = "$TX+H+BD+TC,\" \"$";
-    constexpr char more[] = "$TX+BD+TC,\"     \"$";
-    DocPutS(*bdoc, right, sizeof(right) - 1);
-    DocBorderStatus(*bdoc, *pdoc, EdFilterCBHC, status);
-    DocBorderStatus(*bdoc, *pdoc, EdOverStrikeCBHC, status);
-    DocBorderStatus(*bdoc, *pdoc, EdDollarCBHC, status);
-    DocPutS(*bdoc, far_right, sizeof(far_right) - 1);
-    DocBorderStatus(*bdoc, *pdoc, EdMoreCBHC, more);
-    DocBorderStatus(*bdoc, *pdoc, EdDollarTypeCBHC, status);
+    constexpr char status[]="$TX+H+BD+TC,\" \"$";
+    DocBorderPrint(*bdoc,"$CM+H+BY+RX+NC,-7,1$",frame);
+    DocBorderStatus(*bdoc,*pdoc,EdFilterCBHC,status,frame);
+    DocBorderStatus(*bdoc,*pdoc,EdOverStrikeCBHC,status,frame);
+    DocBorderStatus(*bdoc,*pdoc,EdDollarCBHC,status,frame);
+    DocBorderPrint(*bdoc,"$CM+H+BY+RX+NC,-18,1$",frame);
+    DocBorderStatus(*bdoc,*pdoc,EdMoreCBHC,"$TX+BD+TC,\"     \"$",frame);
+    DocBorderStatus(*bdoc,*pdoc,EdDollarTypeCBHC,status,frame);
   }
-  constexpr char top[] = "$CM+H+TY+NC,0,-1$";
-  DocPutS(*bdoc, top, sizeof(top) - 1);
-  DocBorderTitle(*bdoc, *task, 15, true);
-  const uint64_t address = reinterpret_cast<uintptr_t>(task);
-  DocPrintCpp(bdoc, "$CM+H+NC,1,0$$TX+H+BD+IV,\"%X\"$", 1, &address);
-  constexpr char controls[] = "$TX+H+RX+BD,\"[X]\"$$BK,1$"
-                              "$TX+H+LX+BD,\"MENU\"$$BK,0$";
-  DocPutS(*bdoc, controls, sizeof(controls) - 1);
+  DocBorderPrint(*bdoc,"$CM+H+TY+NC,0,-1$",frame);
+  if (frame.execute) {
+    auto *entry=DocBorderPrint(*bdoc,"$DA+H-TRM-P+BD+RD+CX+IV,LEN=STR_LEN-1,"
+                                     "A=\"%%s...\",SCX=15$",frame);
+    DocBorderTitle(*bdoc,*task,entry,frame);
+    frame.Invoke(bdoc,DocPrintHC,"$CM+H+NC,1,0$$TX+H+BD+IV,\"%X\"$",1,task);
+  } else {
+    const uint64_t len=STR_LEN-1,address=reinterpret_cast<uintptr_t>(task);
+    auto *entry=DocPrintCpp(bdoc,"$DA+H-TRM-P+BD+RD+CX+IV,LEN=%d,"
+                                 "A=\"%%s...\",SCX=15$",1,&len);
+    DocBorderTitle(*bdoc,*task,entry);
+    DocPrintCpp(bdoc,"$CM+H+NC,1,0$$TX+H+BD+IV,\"%X\"$",1,&address);
+  }
+  DocBorderPrint(*bdoc,"$TX+H+RX+BD,\"[X]\"$",frame);
+  DocBorderPrint(*bdoc,"$BK,1$$TX+H+LX+BD,\"MENU\"$$BK,0$",frame);
   return bdoc;
+}
+
+extern "C" void DocTermNewGuestCpp(CExeFrame frame)
+{
+  auto *task=CurrentTask();
+  auto *pdoc=frame.execute?reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0)):
+                           DocNewCpp(nullptr,task);
+  if (!pdoc)
+    return;
+  pdoc->right_click_link=reinterpret_cast<uintptr_t>(TermRightClickLinkHC);
+  pdoc->max_entries=4096;
+  task->border_src=BDS_CUR_DRV;
+  pdoc->desc=0x6D726554; // Term
+  task->put_doc=task->display_doc=pdoc;
+  task->border_doc=frame.execute?reinterpret_cast<CDoc *>(frame.Invoke(pdoc,DocBorderNewHC)):
+                                DocBorderNewCpp(pdoc,{});
+  constexpr char menu[]="::/Doc/EdPullDown.DD";
+  if (frame.execute) {
+    task->cur_menu=reinterpret_cast<CMenu *>(frame.Invoke(menu,MenuFileHC,0,0));
+    frame.Invoke(task,WinScrollsInitHC);
+    frame.Invoke(nullptr,RawHC);
+  } else {
+    // Minimal boot media can omit the editor menu.
+    if (FileFindCpp(menu,nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z))
+      task->cur_menu=MenuFileCpp(menu,0,task);
+    WinScrollsInitCpp(task);
+    RawCpp(false);
+  }
 }
 
 extern "C" void DocTermNewCpp()
 {
-  auto *task = CurrentTask();
-  auto *pdoc = DocNewCpp(nullptr, task);
-  if (!pdoc)
-    return;
-  auto *bdoc = DocBorderNewCpp(pdoc);
-  if (!bdoc) {
-    DocDelCpp(pdoc);
-    return;
-  }
-  pdoc->max_entries = 4096;
-  pdoc->right_click_link = reinterpret_cast<uintptr_t>(TermRightClickLinkHC);
-  pdoc->desc = 0x6D726554; // Term
-  task->border_src = BDS_CUR_DRV;
-  task->put_doc = task->display_doc = pdoc;
-  task->border_doc = bdoc;
-  // Minimal boot media can omit the editor menu.
-  constexpr char menu[]="::/Doc/EdPullDown.DD";
-  if (FileFindCpp(menu,nullptr,FUF_JUST_FILES))
-    task->cur_menu=MenuFileCpp(menu,0,task);
-  WinScrollsInitCpp(task);
-  RawCpp(false);
+  DocTermNewGuestCpp({});
 }
 
 enum : int64_t

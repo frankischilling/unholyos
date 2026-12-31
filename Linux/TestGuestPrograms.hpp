@@ -1447,9 +1447,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="cache-change" ||
                             probe_name=="optical-setup" || probe_name=="optical-blocks" ||
                             probe_name=="snd-mix" || probe_name=="compiler-operands";
-      // A map project can compile and load multiple modules before it
-      // prints a result. Give both guests the same wait for that work.
-      const unsigned attempts=map_project || (reference && long_probe) ? 1000 : 180;
+      // A map project builds multiple modules. DocFileCalls mounts a
+      // fresh RAM disk for each of its 34 read and write failure cases.
+      const bool disk_calls=probe_name=="doc-file-calls";
+      const unsigned attempts=map_project || disk_calls || (reference && long_probe) ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1627,7 +1628,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
           },
           missing.c_str(),
           god_bible || god_doodle || help_idx ? 3000 : attempts);
-      if (map_project || probe_name=="blot-packed" || probe_name=="line-state")
+      if (map_project || disk_calls || probe_name=="blot-packed" || probe_name=="line-state")
         std::cout<<probe.name<<" completed after "<<polls<<" polls\n";
       const auto screen = visible(cells);
       std::ofstream screen_file(

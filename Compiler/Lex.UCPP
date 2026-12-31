@@ -3,7 +3,8 @@
 #include "Lex.UHPP"
 
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
-extern "C" void LexHC(),LexAttachDocHC(),LexDocReadHC();
+extern "C" void LexHC(),LexAttachDocHC(),LexDocReadHC(),DocNewHC(),DocLoadHC();
+extern "C" void FileReadHC(),ExtDftHC();
 
 constexpr int64_t LEX_RESCAN = -2;
 constexpr int64_t LEX_DIRECTIVE = -3;
@@ -11,7 +12,7 @@ constexpr uint64_t OUT_MEM = 0x6D654D74754FULL; // OutMem
 uint32_t lex_zeros=0;
 
 extern "C" void CAllocHC(),LexFilePushHC(),LexFilePopHC(),FileNameAbsHC(),DocDelHC();
-extern "C" void LexIncludeStrHC(),LexGetCharHC(),LinkedLstDelHC();
+extern "C" void LexIncludeStrHC(),LexGetCharHC(),LexInStrHC(),LexSkipEolHC(),LinkedLstDelHC();
 extern "C" void CmdLinePmtHC(),PutKeyHC();
 
 static void LexControl(CCmpCtrl &cc,int64_t flags,CHashTable *table)
@@ -137,7 +138,7 @@ uint64_t cmp_type_flags_src_code[(DOCT_TYPES_NUM+63)/64]={
   1ULL<<DOCT_TEXT | 1ULL<<DOCT_TAB | 1ULL<<DOCT_INS_BIN | 1ULL<<DOCT_INS_BIN_SIZE};
 
 static bool LexDocSource(CCmpCtrl &cc,CDoc &doc,CLexFile *file,
-                         CDocEntryBase *entry,uint32_t col,bool replace_name)
+                         CDocEntryBase *entry,uint32_t col,CExeFrame frame={})
 {
   if (!entry)
     entry=doc.head.next;
@@ -149,13 +150,16 @@ static bool LexDocSource(CCmpCtrl &cc,CDoc &doc,CLexFile *file,
     col=entry->min_col;
   }
 
-  // Reserve the empty byte before changing the parent's saved character.
   auto *heap=CurrentTask()->data_heap;
   char *empty=nullptr;
-  if (entry==&doc.head && !(empty=reinterpret_cast<char *>(CAlloc(1,heap))))
-    return false;
-  if (!file || file->next || replace_name) {
-    auto *old=file && !replace_name ? file->full_name : nullptr;
+  if (entry==&doc.head) {
+    empty=frame.execute?reinterpret_cast<char *>(frame.Invoke(
+        reinterpret_cast<void *>(1),CAllocHC,0)):reinterpret_cast<char *>(CAlloc(1,heap));
+    if (!empty)
+      return false;
+  }
+  if (!frame.execute && (!file || file->next)) {
+    auto *old=file?file->full_name:nullptr;
     auto *name=StrNew(doc.filename.name,heap);
     if (!file)
       file=LexSourcePush(cc,name);
@@ -205,7 +209,7 @@ static bool LexDocSource(CCmpCtrl &cc,CDoc &doc,CLexFile *file,
 bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
                   uint32_t col)
 {
-  return LexDocSource(cc,doc,root,entry,col,false);
+  return LexDocSource(cc,doc,root,entry,col);
 }
 
 void LexSourceDel(CCmpCtrl &cc)
@@ -321,51 +325,59 @@ extern "C" int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc)
   return size+MSize2(cc->cur_str)+MSize2(cc);
 }
 
-extern "C" CDoc *LexDocNewCpp(const char *filename,uint64_t flags)
+static CDoc *LexDocRead(const char *filename,uint64_t flags,uint64_t &error,
+                         const CDiagnosticCaller &caller)
 {
   auto *doc=DocNewCpp(filename,nullptr);
-  if (doc)
-    doc->flags|=flags;
-  return doc;
-}
-
-extern "C" CDoc *LexDocLoadCpp(CDoc *doc,uint8_t *src,size_t size)
-{
-  const uint8_t empty=0;
-  DocLoadCpp(doc,src && size ? src : &empty,src ? size : 0);
-  Free(src);
-  return doc;
-}
-
-static CDoc *LexDocReadCpp(const char *filename,uint64_t flags,uint64_t &error,
-                           const CDiagnosticCaller &caller)
-{
-  auto *doc=LexDocNewCpp(filename,flags);
   if (!doc)
     return nullptr;
+  doc->flags|=flags;
   size_t size=0;
   auto *src=FileReadAtCpp(filename,&size,nullptr,error,caller);
   if (error) {
     DocDelCpp(doc);
     return nullptr;
   }
-  return LexDocLoadCpp(doc,src,size);
+  const uint8_t empty=0;
+  DocLoadCpp(doc,src && size ? src : &empty,src ? size : 0);
+  Free(src);
+  return doc;
 }
 
-static_assert(DOCF_DBL_DOLLARS==32);
-extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
-                                  uint64_t owns_doc, CDocEntryBase *entry,
-                                  int64_t col)
+extern "C" CDoc *LexDocReadCpp(const char *filename,uint64_t flags,CExeFrame frame)
+{
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,DocNewHC,0));
+  if (!doc)
+    RaiseHolyC(OUT_MEM);
+  doc->flags|=flags;
+  int64_t size=0;
+  auto *src=reinterpret_cast<uint8_t *>(frame.Invoke(filename,FileReadHC,&size,0));
+  if (!src || !size) {
+    frame.Invoke(src,_FREE);
+    src=reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(1),CAllocHC,0));
+    size=0;
+  }
+  frame.Invoke(doc,DocLoadHC,src,size);
+  frame.Invoke(src,_FREE);
+  return doc;
+}
+
+extern "C" void LexAttachDocCpp(CCmpCtrl &cc,CLexFile *file,CDoc *doc,
+                                const char *filename,CDocEntryBase *entry,
+                                int64_t col,CExeFrame frame)
 {
   if (!doc)
+    doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,LexDocReadHC,DOCF_DBL_DOLLARS));
+  if (!doc)
     LexExceptCpp(cc,"Cannot read source document at ");
+  if (!file) {
+    LexBackupLastChar(cc);
+    file=reinterpret_cast<CLexFile *>(frame.Call(cc,LexFilePushHC));
+  }
+  file->full_name=reinterpret_cast<char *>(frame.Invoke(doc->filename.name,StrNewHC,0));
   const auto offset=col<0 ? 0 : col>UINT32_MAX ? UINT32_MAX : uint32_t(col);
-  // HolyC callers release a supplied frame's old full_name before attaching.
-  if (LexDocSource(cc,*doc,file,entry,offset,true))
-    return;
-  if (owns_doc)
-    DocDelCpp(doc);
-  RaiseHolyC(OUT_MEM);
+  if (!LexDocSource(cc,*doc,file,entry,offset,frame))
+    RaiseHolyC(OUT_MEM);
 }
 
 extern "C" int64_t LexDollarCpp(CCmpCtrl &cc,CDoc *doc,CDocEntryBase &entry)
@@ -540,6 +552,12 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
   return cc.last_U16;
 }
 
+static inline bool LexCharFrame(const CCmpCtrl &cc,const CExeFrame *frame)
+{
+  return frame && frame->execute &&
+         ((cc.flags&CCF_PMT) || (cc.opts&OPTF_ECHO) || CCmpHeap::Active());
+}
+
 [[gnu::always_inline]] static inline int64_t LexNextChar(CCmpCtrl &cc,
                                                           const CExeFrame *lex=nullptr,
                                                           CExeFrame frame={})
@@ -555,8 +573,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
       return cc.last_U16=ch;
     }
   }
-  if (lex && lex->execute &&
-      ((cc.flags&CCF_PMT) || (cc.opts&OPTF_ECHO) || CCmpHeap::Active()))
+  if (LexCharFrame(cc,lex))
     return lex->Call(cc,LexGetCharHC);
   return LexGetCharSlow(cc,frame);
 }
@@ -592,11 +609,11 @@ extern "C" char *LexFirstRemCpp(CCmpCtrl &cc, const uint8_t *marker, int64_t *le
   RaiseHolyC(OUT_MEM);
 }
 
-static int64_t LexEnd(CCmpCtrl &cc, int64_t token)
+static int64_t LexEnd(CCmpCtrl &cc,int64_t token,const CExeFrame *frame)
 {
   // Reading a saved character would only clear the flag we set here.
   if (!(cc.flags&CCF_USE_LAST_U16)) {
-    LexGetChar(cc);
+    LexNextChar(cc,frame);
     cc.flags|=CCF_USE_LAST_U16;
   }
   return cc.token = token;
@@ -632,7 +649,8 @@ template<unsigned base>
 }
 
 template<unsigned base>
-static int64_t LexDigits(CCmpCtrl &cc,uint64_t &value,int64_t ch,uint64_t *places=nullptr)
+static int64_t LexDigits(CCmpCtrl &cc,uint64_t &value,int64_t ch,
+                         const CExeFrame *frame,uint64_t *places=nullptr)
 {
   while (LexDigit<base>(ch,value)) {
     if (places)
@@ -655,7 +673,7 @@ static int64_t LexDigits(CCmpCtrl &cc,uint64_t &value,int64_t ch,uint64_t *place
         cc.last_U16=static_cast<uint8_t>(p[-1]);
       }
     }
-    ch=LexGetChar(cc);
+    ch=LexNextChar(cc,frame);
   }
   return ch;
 }
@@ -664,57 +682,57 @@ static int64_t LexInteger(CCmpCtrl &cc,uint64_t value)
 {
   cc.cur_i64=static_cast<int64_t>(value);
   cc.flags|=CCF_USE_LAST_U16;
-  return LexEnd(cc,TK_I64);
+  return cc.token=TK_I64;
 }
 
-static int64_t LexFloat(CCmpCtrl &cc,uint64_t value,int64_t ch)
+static int64_t LexFloat(CCmpCtrl &cc,uint64_t value,int64_t ch,const CExeFrame *frame)
 {
   uint64_t places=0,exponent=0;
-  ch=LexDigits<10>(cc,value,ch,&places);
+  ch=LexDigits<10>(cc,value,ch,frame,&places);
   if (ch=='e' || ch=='E') {
-    ch=LexGetChar(cc);
+    ch=LexNextChar(cc,frame);
     bool negative=ch=='-';
     if (negative)
-      ch=LexGetChar(cc);
-    LexDigits<10>(cc,exponent,ch);
+      ch=LexNextChar(cc,frame);
+    LexDigits<10>(cc,exponent,ch,frame);
     if (negative)
       exponent=0-exponent;
   }
   cc.cur_f64=I64MulF64Bits(static_cast<int64_t>(value),
       Pow10I64Cpp(static_cast<int64_t>(exponent-places)));
   cc.flags|=CCF_USE_LAST_U16;
-  return LexEnd(cc,TK_F64);
+  return cc.token=TK_F64;
 }
 
-static int64_t LexNumber(CCmpCtrl &cc,int64_t ch)
+static int64_t LexNumber(CCmpCtrl &cc,int64_t ch,const CExeFrame *frame)
 {
   uint64_t value=ch-'0';
-  ch=LexUpper(LexNextChar(cc));
+  ch=LexUpper(LexNextChar(cc,frame));
   if (ch=='X') {
-    LexDigits<16>(cc,value,LexGetChar(cc));
+    LexDigits<16>(cc,value,LexNextChar(cc,frame),frame);
     return LexInteger(cc,value);
   }
   if (ch=='B') {
-    LexDigits<2>(cc,value,LexGetChar(cc));
+    LexDigits<2>(cc,value,LexNextChar(cc,frame),frame);
     return LexInteger(cc,value);
   }
-  ch=LexDigits<10>(cc,value,ch);
+  ch=LexDigits<10>(cc,value,ch,frame);
   if (ch=='.') {
-    ch=LexGetChar(cc);
+    ch=LexNextChar(cc,frame);
     if (ch=='.') {
       cc.flags|=CCF_LAST_WAS_DOT;
       return LexInteger(cc,value);
     }
-    return LexFloat(cc,value,ch);
+    return LexFloat(cc,value,ch,frame);
   }
   if (ch=='e' || ch=='E')
-    return LexFloat(cc,value,ch);
+    return LexFloat(cc,value,ch,frame);
   return LexInteger(cc,value);
 }
 
-static uint8_t LexEscape(CCmpCtrl &cc)
+static uint8_t LexEscape(CCmpCtrl &cc,const CExeFrame *frame)
 {
-  int64_t ch = LexGetChar(cc);
+  int64_t ch = LexNextChar(cc,frame);
   switch (ch) {
   case '0':
     return 0;
@@ -734,7 +752,7 @@ static uint8_t LexEscape(CCmpCtrl &cc)
   case 'x':
   case 'X': {
     uint64_t value=0;
-    if (!LexDigit<16>(LexGetChar(cc),value) || !LexDigit<16>(LexGetChar(cc),value))
+    if (!LexDigit<16>(LexNextChar(cc,frame),value) || !LexDigit<16>(LexNextChar(cc,frame),value))
       cc.flags|=CCF_USE_LAST_U16;
     return value;
   }
@@ -755,32 +773,35 @@ static int64_t LexLimitError(CCmpCtrl &cc,bool raw,const char *message,const CCm
   return cc.token = TK_ERROR;
 }
 
-static int64_t LexCharConst(CCmpCtrl &cc,bool raw,const CCmpCaller *caller)
+static int64_t LexCharConst(CCmpCtrl &cc,bool raw,const CCmpCaller *caller,
+                            const CExeFrame *frame)
 {
   uint64_t value = 0;
   for (int i=0;i<8;++i) {
-    const auto ch=LexGetChar(cc);
+    const auto ch=LexNextChar(cc,frame);
     if (!ch || ch=='\'')
       break;
     uint8_t byte = ch;
     if (ch == '\\')
-      byte = LexEscape(cc);
-    else if (ch == '$' && LexGetChar(cc) != '$')
+      byte = LexEscape(cc,frame);
+    else if (ch == '$' && LexNextChar(cc,frame) != '$')
       cc.flags |= CCF_USE_LAST_U16;
     value |= uint64_t{byte} << (i * 8);
   }
   // Lex.HC tests the last character read, including an escaped eighth quote.
   if (cc.last_U16!='\'') {
-    auto ch=LexGetChar(cc);
+    auto ch=LexNextChar(cc,frame);
     if (ch && ch!='\'')
       return LexLimitError(cc,raw,"Char const limited to 8 chars at ",caller);
   }
   cc.cur_i64 = static_cast<int64_t>(value);
-  return LexEnd(cc, TK_CHAR_CONST);
+  return LexEnd(cc,TK_CHAR_CONST,frame);
 }
 
-extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done)
+extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done,
+                               CExeFrame caller)
 {
+  const auto *frame=&caller;
   int64_t i=0;
   *done=true;
   while (i+1<size) {
@@ -800,17 +821,17 @@ extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done
           break;
       }
     }
-    auto ch=LexGetChar(cc);
+    auto ch=LexNextChar(cc,frame);
     if (!ch || ch=='"') {
       buf[i++]=0;
       return i;
     }
     if (ch == '\\')
-      ch = LexEscape(cc);
+      ch = LexEscape(cc,frame);
     else if (ch == '$') {
       if (cc.dollar_cnt)
         --cc.dollar_cnt;
-      else if (LexGetChar(cc) != '$') {
+      else if (LexNextChar(cc,frame) != '$') {
         cc.dollar_cnt = 1;
         cc.flags |= CCF_USE_LAST_U16;
       }
@@ -850,7 +871,8 @@ static int64_t LexString(CCmpCtrl &cc,const CExeFrame *frame)
   size_t size=0;
   char *text=nullptr;
   do {
-    const size_t count=LexInStrCpp(cc,buf,sizeof(buf),&done);
+    const size_t count=LexCharFrame(cc,frame)?
+        frame->Call(cc,LexInStrHC,buf,sizeof(buf),&done):LexInStrCpp(cc,buf,sizeof(buf),&done,{});
     auto *next=heap.Alloc(size+count);
     if (!next) {
       heap.Release(text);
@@ -870,7 +892,7 @@ static int64_t LexString(CCmpCtrl &cc,const CExeFrame *frame)
   if (okay)
     cc.cur_str_len=size;
   cc.flags&=~CCF_IN_QUOTES;
-  return okay ? LexEnd(cc,TK_STR) : (cc.token=TK_ERROR);
+  return okay ? LexEnd(cc,TK_STR,frame) : (cc.token=TK_ERROR);
 }
 
 [[gnu::always_inline]] static inline size_t LexSkipBuffered(
@@ -895,10 +917,15 @@ static int64_t LexString(CCmpCtrl &cc,const CExeFrame *frame)
   return p-start;
 }
 
-extern "C" void LexSkipEolCpp(CCmpCtrl &cc)
+extern "C" void LexSkipEolGuestCpp(CCmpCtrl &cc,CExeFrame frame)
 {
   LexSkipBuffered(cc,char_bmp_non_eol,SIZE_MAX);
-  while (LexBit(char_bmp_non_eol, LexGetChar(cc))) {}
+  while (LexBit(char_bmp_non_eol,LexNextChar(cc,&frame))) {}
+}
+
+extern "C" void LexSkipEolCpp(CCmpCtrl &cc)
+{
+  LexSkipEolGuestCpp(cc,{});
 }
 
 static int64_t LexScriptChar(int64_t ch)
@@ -978,38 +1005,38 @@ static int64_t LexIdent(CCmpCtrl &cc,int64_t ch,bool raw,const CCmpCaller *calle
   if (!LexSetString(cc,buf,size,CCmpHeap(frame),true))
     return cc.token = TK_ERROR;
   cc.cur_str_len=size;
-  return LexEnd(cc, TK_IDENT);
+  return LexEnd(cc,TK_IDENT,frame);
 }
 
-static int64_t LexDot(CCmpCtrl &cc)
+static int64_t LexDot(CCmpCtrl &cc,const CExeFrame *frame)
 {
   if (cc.flags & CCF_KEEP_DOT)
-    return LexEnd(cc, '.');
+    return LexEnd(cc,'.',frame);
   if (cc.flags & CCF_LAST_WAS_DOT) {
     cc.flags &= ~CCF_LAST_WAS_DOT;
   } else {
-    int64_t ch = LexGetChar(cc);
+    int64_t ch = LexNextChar(cc,frame);
     if ('0'<=ch && ch<='9')
-      return LexFloat(cc, 0, ch);
+      return LexFloat(cc,0,ch,frame);
     if (ch != '.') {
       cc.flags |= CCF_USE_LAST_U16;
-      return LexEnd(cc, '.');
+      return LexEnd(cc,'.',frame);
     }
   }
-  if (LexGetChar(cc) == '.')
-    return LexEnd(cc, TK_ELLIPSIS);
+  if (LexNextChar(cc,frame) == '.')
+    return LexEnd(cc,TK_ELLIPSIS,frame);
   cc.flags |= CCF_USE_LAST_U16;
-  return LexEnd(cc, TK_DOT_DOT);
+  return LexEnd(cc,TK_DOT_DOT,frame);
 }
 
 
-static bool LexBlockComment(CCmpCtrl &cc)
+static bool LexBlockComment(CCmpCtrl &cc,const CExeFrame *frame)
 {
   size_t depth = 1;
-  while (int64_t ch = LexGetChar(cc)) {
+  while (int64_t ch = LexNextChar(cc,frame)) {
     while (ch == '*' || ch == '/') {
       const int64_t last = ch;
-      ch = LexGetChar(cc);
+      ch = LexNextChar(cc,frame);
       if (last == '/' && ch == '*') {
         ++depth;
         break;
@@ -1031,7 +1058,7 @@ static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr,
     if (ch==' ' || ch=='\t')
       continue;
     if ('0'<=ch && ch<='9')
-      return LexNumber(cc,ch);
+      return LexNumber(cc,ch,frame);
     if (LexScriptChar(ch) || ('A'<=ch && ch<='Z') || ('a'<=ch && ch<='z') ||
         ch=='_' || (ch>=128 && ch<=255) ||
         (ch=='@' && !(cc.flags&CCF_KEEP_AT_SIGN))) {
@@ -1043,27 +1070,27 @@ static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr,
     switch (ch) {
     case '\n':
       if (cc.flags & CCF_KEEP_NEW_LINES)
-        return LexEnd(cc, ch);
+        return LexEnd(cc,ch,frame);
       continue;
     case TK_INS_BIN:
     case TK_INS_BIN_SIZE:
-      return LexEnd(cc, ch);
+      return LexEnd(cc,ch,frame);
     case '"':
       return LexString(cc,frame);
     case '#':
       if (raw || (cc.flags & CCF_KEEP_SIGN_NUM))
-        return LexEnd(cc, ch);
+        return LexEnd(cc,ch,frame);
       // An operator pair can also yield '#'. Only this case starts a directive.
       cc.token=ch;
       return LEX_DIRECTIVE;
     case '\'':
       if (!(cc.flags & CCF_NO_CHAR_CONST))
-        return LexCharConst(cc,raw,caller);
+        return LexCharConst(cc,raw,caller,frame);
       continue;
     case '.':
-      return LexDot(cc);
+      return LexDot(cc,frame);
     case '@':
-      return LexEnd(cc, ch);
+      return LexEnd(cc,ch,frame);
     default:
       break;
     }
@@ -1071,26 +1098,26 @@ static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr,
       continue;
     auto pair = cmp.dual_U16_tokens1[ch];
     if (!pair && ch=='$') {
-      int64_t next = LexGetChar(cc);
+      int64_t next = LexNextChar(cc,frame);
       if (next == '$')
-        return LexEnd(cc, ch);
+        return LexEnd(cc,ch,frame);
       if (!next) {
         cc.flags |= CCF_USE_LAST_U16;
-        return LexEnd(cc, ch);
+        return LexEnd(cc,ch,frame);
       }
       do
-        next = LexGetChar(cc);
+        next = LexNextChar(cc,frame);
       while (next && next != '$');
       if (!next)
-        return LexEnd(cc, TK_EOF);
+        return LexEnd(cc,TK_EOF,frame);
       continue;
     }
     if (pair) {
-      const int64_t next = LexGetChar(cc);
+      const int64_t next = LexNextChar(cc,frame);
       if (uint16_t(pair) == next) {
         if (pair >> 16)
-          return LexEnd(cc, pair >> 16);
-        if (!LexBlockComment(cc))
+          return LexEnd(cc,pair >> 16,frame);
+        if (!LexBlockComment(cc,frame))
           return cc.token = TK_EOF;
         continue;
       }
@@ -1098,26 +1125,29 @@ static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr,
         if (uint16_t(pair) == next) {
           auto token = pair >> 16;
           if (!token) {
-            LexSkipEolCpp(cc);
+            if (LexCharFrame(cc,frame))
+              frame->Call(cc,LexSkipEolHC);
+            else
+              LexSkipEolCpp(cc);
             if (cc.flags & CCF_KEEP_NEW_LINES)
-              return LexEnd(cc, '\n');
+              return LexEnd(cc,'\n',frame);
             continue;
           }
           if (token == TK_SHL || token == TK_SHR) {
-            if (LexGetChar(cc) == '=')
+            if (LexNextChar(cc,frame) == '=')
               token = token == TK_SHL ? TK_SHL_EQU : TK_SHR_EQU;
             else
               cc.flags |= CCF_USE_LAST_U16;
           }
-          return LexEnd(cc, token);
+          return LexEnd(cc,token,frame);
         }
         pair = cmp.dual_U16_tokens3[ch];
         if (pair && uint16_t(pair) == next)
-          return LexEnd(cc, pair >> 16);
+          return LexEnd(cc,pair >> 16,frame);
       }
       cc.flags |= CCF_USE_LAST_U16;
     }
-    return LexEnd(cc, ch);
+    return LexEnd(cc,ch,frame);
   }
   return cc.token = TK_EOF;
 }
@@ -1136,30 +1166,30 @@ int64_t PrsKeyWord(const CCmpCtrl &cc)
   return reinterpret_cast<const CHashGeneric *>(cc.hash_entry)->user_data0;
 }
 
-static int64_t LexNoDefines(CCmpState &state)
+static int64_t LexNoDefines(CCmpState &state,CExeFrame frame)
 {
   auto &cc=state.cc;
   cc.flags |= CCF_NO_DEFINES;
-  int64_t token = Lex(state);
+  int64_t token=frame.execute?int64_t(frame.Call(cc,LexHC)):Lex(state);
   cc.flags &= ~CCF_NO_DEFINES;
   return token;
 }
 
-static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
+static bool LexKeepDefine(CCmpCtrl &cc,CLexBuffer &text,CExeFrame frame)
 {
   int64_t ch;
   do
-    ch = LexGetChar(cc);
+    ch = LexNextChar(cc,&frame);
   while (LexBit(char_bmp_non_eol_white_space, ch));
   bool quoted = false;
   // The first byte of each continued line is handled before scanning its body.
   do {
     if (ch == '\\') {
-      ch = LexGetChar(cc);
+      ch = LexNextChar(cc,&frame);
       if (!ch)
         return text.Put('\\') && text.Put(0);
       if (ch == '\r') {
-        if (LexGetChar(cc) != '\n')
+        if (LexNextChar(cc,&frame) != '\n')
           cc.flags |= CCF_USE_LAST_U16;
       } else if (ch != '\n' && (!text.Put('\\') || !text.Put(ch))) {
         return false;
@@ -1173,9 +1203,9 @@ static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
       break;
     }
 
-    while ((ch = LexGetChar(cc))) {
+    while ((ch = LexNextChar(cc,&frame))) {
       if (ch == '/') {
-        ch = LexGetChar(cc);
+        ch = LexNextChar(cc,&frame);
         if (ch == '/' && !quoted) {
           LexSkipEolCpp(cc);
           ch = cc.last_U16;
@@ -1185,7 +1215,7 @@ static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
           return false;
         cc.flags |= CCF_USE_LAST_U16;
       } else if (ch == '\\') {
-        ch = LexGetChar(cc);
+        ch = LexNextChar(cc,&frame);
         if (ch == '"') {
           if (!text.Put('\\') || !text.Put('"'))
             return false;
@@ -1209,10 +1239,10 @@ static bool LexKeepDefine(CCmpCtrl &cc, CLexBuffer &text)
   return text.Put(0);
 }
 
-static bool LexDefine(CCmpState &state)
+static bool LexDefine(CCmpState &state,CExeFrame frame)
 {
   auto &cc=state.cc;
-  if (LexNoDefines(state) != TK_IDENT)
+  if (LexNoDefines(state,frame) != TK_IDENT)
     return cc.token != TK_ERROR;
   if (!cc.htc.define_hash_table)
     return false;
@@ -1225,7 +1255,7 @@ static bool LexDefine(CCmpState &state)
   entry->sym.hash.type = HTT_DEFINE_STR;
   HashSrcFileSetCpp(&cc, &entry->sym, 0);
   CLexBuffer text;
-  if (!LexKeepDefine(cc, text) || !(entry->data = text.TakeString())) {
+  if (!LexKeepDefine(cc,text,frame) || !(entry->data = text.TakeString())) {
     HashDel(&entry->sym.hash);
     return false;
   }
@@ -1234,14 +1264,14 @@ static bool LexDefine(CCmpState &state)
   return true;
 }
 
-static int64_t LexSkipCondition(CCmpState &state, bool stop_at_else,
+static int64_t LexSkipCondition(CCmpState &state,CExeFrame frame,bool stop_at_else,
                                 size_t depth = 1)
 {
   auto &cc=state.cc;
-  while (int64_t ch = LexGetChar(cc)) {
+  while (int64_t ch = LexNextChar(cc,&frame)) {
     if (ch != '#')
       continue;
-    if (Lex(state) <= TK_EOF)
+    if ((frame.execute?int64_t(frame.Call(cc,LexHC)):Lex(state))<=TK_EOF)
       return cc.token;
     switch (PrsKeyWord(cc)) {
     case KW_IF:
@@ -1261,7 +1291,7 @@ static int64_t LexSkipCondition(CCmpState &state, bool stop_at_else,
       break;
     }
   }
-  return LexEnd(cc, TK_EOF);
+  return LexEnd(cc,TK_EOF,&frame);
 }
 
 static constexpr int64_t if_keywords[]{KW_IF,    KW_IFDEF, KW_IFNDEF, KW_IFAOT,
@@ -1308,7 +1338,7 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);
   }
   const CDiagnosticCaller attach{LexAttachDocHC,&lex};
-  auto *doc=LexDocReadCpp(name,DOCF_DBL_DOLLARS,error,{LexDocReadHC,&attach});
+  auto *doc=LexDocRead(name,DOCF_DBL_DOLLARS,error,{LexDocReadHC,&attach});
   Free(name);
   if (error)
     RaiseHolyC(error);
@@ -1324,6 +1354,24 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
   }
   DocDelCpp(doc);
   return false;
+}
+
+static void LexIncludeFile(CCmpCtrl &cc,CExeFrame frame)
+{
+  auto *ext=reinterpret_cast<char *>(frame.Invoke(cc.cur_str,ExtDftHC,"HC.Z"));
+  auto *name=reinterpret_cast<char *>(frame.Invoke(ext,FileNameAbsHC,0));
+  frame.Invoke(ext,_FREE);
+  if (auto *installed=DocSupplementalSource(name,true)) {
+    frame.Invoke(name,_FREE);
+    name=installed;
+  }
+  if (SYS_RUN_LEVEL&RLF_DOC)
+    frame.Call(cc,LexAttachDocHC,0,0,name,0,0);
+  else {
+    auto src=frame.Invoke(name,FileReadHC,0,0);
+    frame.Call(cc,LexIncludeStrHC,name,src,true);
+  }
+  frame.Invoke(name,_FREE);
 }
 
 static bool LexHelpIndex(CCmpState &state,CExeFrame frame)
@@ -1374,23 +1422,26 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
 {
   auto &cc=state.cc;
   int64_t token;
+  auto next=[&] { return frame.execute?int64_t(frame.Call(cc,LexHC)):Lex(state); };
   do {
-    if (Lex(state) != TK_IDENT)
-      return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
+    if (next()!=TK_IDENT)
+      return cc.token <= TK_EOF ? cc.token : LexEnd(cc,cc.token,&frame);
 
     int64_t keyword = PrsKeyWord(cc);
     if (cc.flags & CCF_IN_IF)
       if (int64_t conditional = LexIfToken(keyword))
-        return LexEnd(cc, conditional);
+        return LexEnd(cc,conditional,&frame);
   lex_directive:
     switch (keyword) {
     case KW_INCLUDE:
     case KW_HELP_FILE:
     case KW_HELP_INDEX:
-      if (Lex(state) != TK_STR)
-        return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
+      if (next()!=TK_STR)
+        return cc.token <= TK_EOF ? cc.token : LexEnd(cc,cc.token,&frame);
       if (keyword == KW_INCLUDE) {
-        if (!LexIncludeFile(cc, LexFileName(cc.cur_str, "HC.Z")))
+        if (frame.execute)
+          LexIncludeFile(cc,frame);
+        else if (!LexIncludeFile(cc,LexFileName(cc.cur_str,"HC.Z")))
           return cc.token = TK_ERROR;
       } else if (keyword == KW_HELP_FILE ? !LexHelpFile(cc)
                                          : !LexHelpIndex(state,frame)) {
@@ -1398,25 +1449,25 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
       }
       break;
     case KW_DEFINE:
-      if (!LexDefine(state))
+      if (!LexDefine(state,frame))
         return cc.token = TK_ERROR;
       break;
     case KW_IFDEF:
     case KW_IFNDEF:
-      if (LexNoDefines(state) != TK_IDENT)
-        return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
+      if (LexNoDefines(state,frame) != TK_IDENT)
+        return cc.token <= TK_EOF ? cc.token : LexEnd(cc,cc.token,&frame);
       if ((cc.hash_entry != nullptr) == (keyword == KW_IFDEF))
         break;
       [[fallthrough]];
     case KW_ELSE:
-      token = LexSkipCondition(state, keyword != KW_ELSE);
+      token = LexSkipCondition(state,frame,keyword != KW_ELSE);
       if (token <= TK_EOF)
         return cc.token = token;
       break;
     case KW_IFAOT:
     case KW_IFJIT:
       if (bool(cc.flags & CCF_AOT_COMPILE) != (keyword == KW_IFAOT)) {
-        token = LexSkipCondition(state, true);
+        token = LexSkipCondition(state,frame,true);
         if (token <= TK_EOF)
           return cc.token = token;
       }
@@ -1425,7 +1476,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
       break;
     case KW_IF: {
       cc.flags |= CCF_IN_IF;
-      token = Lex(state);
+      token=next();
       uint64_t condition = 0;
       bool parsed = token > TK_EOF && LexCondition(state,condition,caller,frame);
       cc.flags &= ~CCF_IN_IF;
@@ -1440,16 +1491,16 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
           goto lex_directive;
         }
         if (token != TK_ENDIF)
-          return token <= TK_EOF ? token : LexEnd(cc, token);
+          return token <= TK_EOF ? token : LexEnd(cc,token,&frame);
       } else if (token != TK_ELSE && token != TK_ENDIF) {
-        token = LexSkipCondition(state, true, conditional ? 2 : 1);
+        token = LexSkipCondition(state,frame,true, conditional ? 2 : 1);
         if (token <= TK_EOF)
           return cc.token = token;
       }
       break;
     }
     case KW_ASSERT: {
-      if (Lex(state) <= TK_EOF)
+      if (next()<=TK_EOF)
         return cc.token;
       uint64_t condition;
       if (!LexCondition(state,condition,caller,frame))
@@ -1460,7 +1511,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
         else
           LexWarn(cc,"Assert Failed ");
       }
-      return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
+      return cc.token <= TK_EOF ? cc.token : LexEnd(cc,cc.token,&frame);
     }
     case KW_EXE:
       if (state.linked_parser) {
@@ -1473,7 +1524,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
             return cc.token;
           PrsStreamBlk(cc,{PrsStreamBlkHC,caller});
         }
-        return LexEnd(cc,cc.token);
+        return LexEnd(cc,cc.token,&frame);
       }
       if (Lex(state) != '{' || !PrsStreamBlk(state))
         return cc.token = TK_ERROR;
@@ -1481,7 +1532,7 @@ static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr,
       cc.last_line_num=cc.lex_include_stk->line_num;
       break;
     default:
-      return LexEnd(cc, cc.token);
+      return LexEnd(cc,cc.token,&frame);
     }
     token=LexToken(cc,false,caller,&frame);
   } while (token==LEX_DIRECTIVE);

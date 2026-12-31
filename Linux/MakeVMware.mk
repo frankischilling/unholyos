@@ -200,7 +200,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TSSAlloc FocusExit AdamOrder TaskTypes DocExecContext
-VMWARE_DOC_PROBES += CommandFrames ExeHeapFrames CmpHeapFrames FixHeapFrames StreamCallers InitCallers EmbeddedCallers AsmFrames AsmRelocations
+VMWARE_DOC_PROBES += CommandFrames ExeHeapFrames CmpHeapFrames FixHeapFrames StreamCallers InitCallers EmbeddedCallers LexThrowProbe AsmFrames AsmRelocations
 VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocEntryFrames DocActions DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors
@@ -213,7 +213,7 @@ VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout ISOCopyFrames FormatPro
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DirTreeFrames DirCommandFrames FileMgrChain DiskCallers
 VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames MacroInputFrames HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
-VMWARE_DOC_PROBES += LexHeap InitPointers DocIndexChanges
+VMWARE_DOC_PROBES += LexHeap DocTermFrames InitPointers DocIndexChanges
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers JobFrames,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
 VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/DocLinkSources/HomeWrappers.HC
 VMWARE_DOC_FILES += $(BUILD)/Linux/JobFrames.HC

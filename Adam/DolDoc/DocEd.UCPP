@@ -103,7 +103,9 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     task->title_src = TTS_ED_FILENAME;
     MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
   }
-  DocBorderTitle(*border, *task, 16, false);
+  const uint64_t len=STR_LEN-1;
+  DocBorderTitle(*border,*task,DocPrintCpp(border,"$DA-TRM-P+BD+RD+CX+IV,LEN=%d,"
+                                                "A=\"%%s...\",SCX=16$",1,&len));
   if (doc->flags & DOCF_ALLOW_UNDO) {
     auto *base = DocPrintCpp(border,
         "$CM+BY+LX+NC,1,1$$DA+BD+RD-TRM,RT=U32,A=\"Undo:%%03d\"$\n",

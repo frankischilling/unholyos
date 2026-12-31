@@ -10,14 +10,20 @@ bool MenuKeyStart();
 extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task,
                                CExeFrame frame={});
 struct CStmtCaller;
+struct CMenuSource
+{
+  const char *st;
+  int64_t flags;
+  CMenu *menu=nullptr;
+};
 struct CMenuParse
 {
   const CStmtCaller &caller;
   void (*sub)();
-  bool single;
+  CMenuSource *source;
 };
-static_assert(sizeof(CMenuParse)==24);
-extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,const CMenuParse &parse);
+static_assert(sizeof(CMenuSource)==24 && sizeof(CMenuParse)==24);
+extern "C" bool MenuParseCpp(CCmpCtrl *cc,CTask *task,CMenuEntry **link,const CMenuParse &parse);
 int64_t MenuKeyMove(int64_t x,uint8_t key);
 extern "C" void DrawMenu(CDC *dc);
 void MenuSend(CTask *focus);

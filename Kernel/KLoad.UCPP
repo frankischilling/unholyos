@@ -537,7 +537,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(CmpCtrlNew),
     COMPILER_BIND(CmpCtrlDelCpp),
     COMPILER_BIND(ExeCmdLineRun),
-    {"MenuParseRbp",offsetof(CCompilerImports,MenuParseCpp)},
+    {"MenuParseSrc",offsetof(CCompilerImports,MenuParseCpp)},
     COMPILER_BIND(ScrnCastCDateDelta),
   };
   static constexpr Binding direct[]{

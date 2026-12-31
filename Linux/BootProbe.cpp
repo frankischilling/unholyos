@@ -1747,7 +1747,7 @@ void BootProbe()
   BootHexLine("native graphics setup ",gr_native_init);
   BootHexReport("text base ",reinterpret_cast<uintptr_t>(gr.text_base));
   BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
-  if (FileFindCpp("::/Doc/EdPullDown.DD",nullptr,FUF_JUST_FILES))
+  if (FileFindCpp("::/Doc/EdPullDown.DD",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z))
     BootHexLine("editor menu ",reinterpret_cast<uintptr_t>(adam_task->cur_menu));
   auto &task=*adam_task;
   if (task.cur_dv) {

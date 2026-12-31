@@ -1,17 +1,24 @@
 #include "../Compiler/CompilerB.UHPP"
 #include "Menu.UHPP"
 
+extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC();
+
 static void MenuNewSub(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
                        const CMenuParse &parse,const CStmtCaller &caller)
 {
   if (cc.token!=TK_IDENT)
     return;
-  auto *entry=reinterpret_cast<CMenuEntry *>(CAlloc(sizeof(CMenuEntry),task->data_heap));
+  auto *entry=caller.frame.execute?reinterpret_cast<CMenuEntry *>(caller.frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CMenuEntry)),CAllocHC,task)):
+      reinterpret_cast<CMenuEntry *>(CAlloc(sizeof(CMenuEntry),task->data_heap));
   if (!entry)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
   *link=entry;
-  for (size_t i=0;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
+  size_t i=0;
+  for (;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
     entry->name[i]=cc.cur_str[i];
+  if (cc.cur_str[i])
+    const_cast<char *>(cc.cur_str)[i]=0;
 
   if (caller.Lex(cc)=='(') {
     entry->msg_code=MSG_KEY_DOWN_UP;
@@ -52,11 +59,21 @@ extern "C" void MenuParseBodyCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
                                  const CMenuParse &parse)
 {
   const auto &caller=parse.caller;
-  if (parse.single) {
+  if (!parse.source) {
     MenuNewSub(cc,task,link,parse,caller);
     return;
   }
   caller.Lex(cc);
+  auto *m=caller.frame.execute?reinterpret_cast<CMenu *>(caller.frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CMenu)),CAllocHC,task)):
+      reinterpret_cast<CMenu *>(CAlloc(sizeof(CMenu),task->data_heap));
+  if (!m)
+    return;
+  parse.source->menu=m;
+  m->task=task;
+  m->flags=parse.source->flags;
+  m->attr=BLUE<<4 | YELLOW;
+  link=&m->sub;
   while (cc.token==TK_IDENT) {
     if (caller.frame.execute)
       *link=reinterpret_cast<CMenuEntry *>(caller.frame.Call(cc,parse.sub,task));
@@ -68,7 +85,7 @@ extern "C" void MenuParseBodyCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
 
 extern "C" void MenuParseBodyHC();
 
-extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,const CMenuParse &parse)
+static bool MenuParseChecked(CCmpCtrl &cc,CTask *task,CMenuEntry **link,const CMenuParse &parse)
 {
   auto *outer=cc.htc.next;
   auto *saved=cc.coc.coc_next;
@@ -83,4 +100,28 @@ extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,const CM
   while (cc.coc.coc_next && cc.coc.coc_next!=saved)
     COCPopCpp(cc);
   return false;
+}
+
+extern "C" bool MenuParseCpp(CCmpCtrl *cc,CTask *task,CMenuEntry **link,const CMenuParse &parse)
+{
+  const auto &frame=parse.caller.frame;
+  if (parse.source) {
+    const auto *st=parse.source->st;
+    cc=frame.execute?reinterpret_cast<CCmpCtrl *>(frame.Invoke(
+        st,CmpCtrlNewHC,CCF_DONT_FREE_BUF,0)):CmpCtrlNew(st,CCF_DONT_FREE_BUF);
+    if (!cc)
+      return true; // No exception. The caller returns the null menu.
+  }
+  bool ok=true;
+  if (frame.execute)
+    MenuParseBodyCpp(*cc,task,link,parse);
+  else
+    ok=MenuParseChecked(*cc,task,link,parse);
+  if (parse.source) {
+    if (frame.execute)
+      frame.Call(*cc,CmpCtrlDelHC);
+    else
+      CmpCtrlDelCpp(cc);
+  }
+  return ok;
 }

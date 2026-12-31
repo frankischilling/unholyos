@@ -511,7 +511,7 @@ export LexExpressionF64HC LexExpressionF64
 export _Z11AsmHashLoadv __unholyos_sysv.AsmHashLoad
 export _Z11LexStmt2BinR9CCmpStateRPhR8CRawType __unholyos_sysv.LexStmt2Bin
 export ExeCmdLineRun __unholyos_sysv.ExeCmdLineRun
-export MenuParseCpp __unholyos_sysv.MenuParseRbp
+export MenuParseCpp __unholyos_sysv.MenuParseSrc
 export _Z7ExePutSPKcS0_lPK20CLexHashTableContext __unholyos_sysv.ExePutS
 export _Z17ClassMemberLstDelP10CHashClass __unholyos_sysv.ClassMemberLstDel
 export _Z14CmpAsmHashLoadP10CHashTable __unholyos_sysv.CmpAsmHashLoad
@@ -1602,6 +1602,7 @@ import holyc QSortHC QSort
 import holyc PostMsgHC PostMsg
 import holyc SleepHC Sleep
 import holyc DocNewHC DocNew
+import holyc DocLoadHC DocLoad
 import holyc DocInsDocHC DocInsDoc
 import holyc DocMaxHC DocMax
 import holyc RebootHC Reboot
