@@ -356,8 +356,12 @@ Q through S are busy or the device table is full. For a missing
 directory, the original prints an error and leaves its result
 uninitialized. The rewrite prints the same error and returns zero.
 [ISOLayout.HC](../Linux/Fixtures/ISOLayout.HC) checks 33 loader patches,
-all four block offsets, a tree of 66 subdirectories and the exception
-stacks from image creation, slot selection and `ATAMount`.
+all four block offsets and the exception stacks from image creation,
+slot selection and `ATAMount`. Its deep tree spans blocks 90 through 156.
+`RedSeaFmt` writes `.` in the root. `RedSeaMkDir` writes the child's
+own name in that slot. The test checks both forms, the directory flags,
+every parent and child cluster, and the first empty entry in each block.
+The root points back to itself and the last directory has no child.
 
 [ISOCopyFrames.HC](../Linux/Fixtures/ISOCopyFrames.HC) puts a 65,539-byte
 file in a subdirectory, builds a DVD and copies the same file to a

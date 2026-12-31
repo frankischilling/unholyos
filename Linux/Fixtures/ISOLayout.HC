@@ -49,32 +49,81 @@ done:
   Del(layout_iso);
 }
 
-I64 LayoutDepth()
+U0 LayoutCacheOff(CDrv *dv)
 {
-  U8 *buf=CAlloc(256),*img;
-  I64 i,n,res=0;
-  CRedSeaBoot *br;
+  DskCacheInvalidate(dv);
+  dv->bd->flags&=~BDF_READ_CACHE;
+}
+
+// Only setup and cleanup enable the read cache. Restore the drive before
+// RedSeaISO walks the tree and writes the image.
+Bool LayoutTree(CDrv *dv,Bool remove)
+{
+  U8 path[256];
+  I64 i;
+  Bool res=FALSE,enable=!(dv->bd->flags&BDF_READ_CACHE);
+  try {
+    if (enable) {
+      dv->bd->flags|=BDF_READ_CACHE;
+      DskCacheInvalidate(dv);
+    }
+    if (remove) {
+      DelTree(layout_src);
+      res=!FileFind(layout_src);
+    } else {
+      StrCpy(path,layout_src);
+      for (i=0;i<66;i++) {
+        CatPrint(path,"/X");
+        if (!DirMk(path)) break;
+      }
+      res=i==66;
+    }
+    if (enable) LayoutCacheOff(dv);
+  } catch
+    if (enable) LayoutCacheOff(dv);
+  return res;
+}
+
+Bool LayoutLinks(U8 *img)
+{
+  I64 i,parent=90,attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
+  U8 *self=".";
   CDirEntry *de;
-  StrCpy(buf,layout_src);
-  for (i=0;i<66;i++) {
-    CatPrint(buf,"/X");
-    if (!DirMk(buf)) break;
+  for (i=90;i<=156;i++) {
+    de=img+i*BLK_SIZE-offset(CDirEntry.start);
+    if (de->attr!=attr || StrCmp(de->name,self) ||
+        de->clus!=i || de->size!=BLK_SIZE) return FALSE;
+    de(U8 *)+=CDIR_SIZE;
+    if (de->attr!=attr || StrCmp(de->name,"..") ||
+        de->clus!=parent || de->size) return FALSE;
+    de(U8 *)+=CDIR_SIZE;
+    if (i<156) {
+      if (de->attr!=attr || StrCmp(de->name,"X") ||
+          de->clus!=i+1 || de->size!=BLK_SIZE) return FALSE;
+      de(U8 *)+=CDIR_SIZE;
+    }
+    if (*de->name) return FALSE;
+    self="X";
+    parent=i;
   }
-  if (i==66 && RedSeaISO(layout_iso,layout_src)==67) {
+  return TRUE;
+}
+
+I64 LayoutDepth(CDrv *dv)
+{
+  U8 *img;
+  I64 n,res=0,cache=dv->bd->flags&BDF_READ_CACHE;
+  CRedSeaBoot *br;
+  if (LayoutTree(dv,FALSE) && (dv->bd->flags&BDF_READ_CACHE)==cache &&
+      RedSeaISO(layout_iso,layout_src)==67) {
     img=FileRead(layout_iso,&n);
     br=img+88*BLK_SIZE;
-    if (img && n==160*BLK_SIZE && br->sects==72 && br->root_clus==90) {
-      for (i=90;i<156;i++) {
-        de=img+i*BLK_SIZE+2*CDIR_SIZE-offset(CDirEntry.start);
-        if (!(de->attr&RS_ATTR_DIR) || StrCmp(de->name,"X") ||
-            de->clus!=i+1 || de->size!=BLK_SIZE) break;
-      }
-      if (i==156) res=1;
-    }
+    if (img && n==160*BLK_SIZE && br->sects==72 && br->root_clus==90)
+      res=LayoutLinks(img);
     Free(img);
     Del(layout_iso);
   }
-  Free(buf);
+  if (!LayoutTree(dv,TRUE) || (dv->bd->flags&BDF_READ_CACHE)!=cache) res=0;
   return res;
 }
 
@@ -187,8 +236,7 @@ U0 ISOLayout()
     // A missing directory prints a diagnostic and returns to its caller.
     RedSeaISO(layout_iso,"B:/NoInput");
     if (!FileFind(layout_iso) && DrvNextFreeLet('Q')=='Q') errors|=256;
-    deep=LayoutDepth;
-    DelTree(layout_src);
+    deep=LayoutDepth(dv);
   }
   if (ram && ram->bd_signature==BD_SIGNATURE_VAL) BlkDevDel(ram);
   Free(disk);
