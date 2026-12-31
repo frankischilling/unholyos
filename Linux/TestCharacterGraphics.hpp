@@ -571,11 +571,19 @@ static void AppendTerminalKey(std::string &events,std::string_view key)
 
 constexpr uint64_t KEYBOARD_MODIFIERS=(1U<<9)|(1U<<10)|(1U<<11);
 
+inline uint64_t CMonitor::TerminalKeyboard()
+{
+  // Kernel/KGlbls owns kbd for this boot. Its FIFO and modifiers can change.
+  if (!terminal_kbd)
+    terminal_kbd=ReadBootExport(*this,"kbd");
+  return terminal_kbd;
+}
+
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
 {
   // IRQKbd puts every make and break code in fifo2. Each QMP request
   // carries at most eight scan codes including the Shift events.
-  const auto kbd=ReadBootExport(vm,"kbd");
+  const auto kbd=vm.TerminalKeyboard();
   if (batch) {
     // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
     // Wait for KbdBuildSC to process the break code before sending text.
@@ -767,10 +775,18 @@ struct CCharacterGraphicsTest
       TypeTerminalCommand(vm,text,true);
   }
 
+  void command_enter()
+  {
+    if (!reference && text_probes.data()==source_map_probes)
+      TerminalEnter(vm);
+    else
+      key("ret");
+  }
+
   void cmd(std::string_view text)
   {
     type_command(text);
-    key("ret");
+    command_enter();
   }
 
   Cells capture() {
@@ -923,7 +939,7 @@ struct CCharacterGraphicsTest
         std::this_thread::sleep_for(delay);
       }
       if (echo==line) {
-        key("ret");
+        command_enter();
         if (wait_return)
           wait([&](const Cells &cells) {return input(cells).empty();},
                "Command did not return to the terminal prompt");

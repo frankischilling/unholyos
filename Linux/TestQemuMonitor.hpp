@@ -357,6 +357,8 @@ public:
     return std::exchange(guest_reset, {});
   }
 
+  uint64_t TerminalKeyboard();
+
   void ResetDeadline(Clock::duration timeout)
   {
     deadline = Clock::now() + timeout;
@@ -457,9 +459,11 @@ private:
       if (end != std::string::npos) {
         std::string line = buffer.substr(0, end);
         buffer.erase(0, end + 1);
-        if (line.find("\"event\": \"RESET\"") != std::string::npos &&
-            line.find("\"guest-reset\"") != std::string::npos)
-          guest_reset = line;
+        if (line.find("\"event\": \"RESET\"") != std::string::npos) {
+          terminal_kbd=0;
+          if (line.find("\"guest-reset\"") != std::string::npos)
+            guest_reset = line;
+        }
         return line;
       }
 
@@ -487,6 +491,7 @@ private:
   std::map<uint64_t,Bytes> blocks;
   const fs::path log;
   Clock::time_point deadline;
+  uint64_t terminal_kbd=0;
   std::string buffer, guest_reset;
   pid_t pid;
   int sock;

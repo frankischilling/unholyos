@@ -450,6 +450,15 @@ The planner gives the installer a runner when its estimate reaches
 the average time per Make slot. With fewer runners, the installer
 still starts first and shares its runner.
 
+The eight GCC and Clang runs on the PRs and merges for #1624 and #1625
+each recorded 566 TestBoot calls across 484 timed targets. The planner updates
+29 estimates whose rounded medians moved by at least ten seconds.
+The hard disk editor took 64 seconds and the two reboot checks took
+68.5 seconds together. The ISO storage test took 2.8 seconds. The
+installer keeps its own runner at 20 shards. The planner also keeps
+the previous allowances for the 512 MiB startup, supplemental install,
+dictionary install and four-CPU boot because their times varied widely.
+
 The graphics driver moves up to 120 pixels per axis between targets.
 It keeps 40-pixel steps during drags and waits for the mouse packet
 timestamp to advance. The sprite editor and DolDoc graphics tests
@@ -464,7 +473,13 @@ in one packet lost the mesh editor's last rotation on both compilers.
 The terminal driver sends up to eight scan codes together and checks
 the guest's keyboard FIFO before sending more. It keeps Shift and its
 release together. Held keys and reference DVD input keep their own
-timing. The Lines and Exceptions checks wait for the full result
+timing. For native source maps the driver sends both Enter events
+together. It still checks each project command on screen before
+submitting it and waits for the prompt after loading the file.
+The monitor remembers the address of the kernel's `kbd` global
+until reset. It reads the current FIFO and modifiers from guest RAM.
+
+The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
