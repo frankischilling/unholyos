@@ -549,7 +549,7 @@ bool BlkDevDeleteReady(const CBlkDev *bd)
   return true;
 }
 
-void BlkDevDelete(CBlkDev &bd)
+static void BlkDevDetach(CBlkDev &bd,CDetachedDrives *list)
 {
   auto *parent=bd.file_dsk && bd.file_dsk->dv?bd.file_dsk->dv->bd:nullptr;
   if (bd.type==BDT_ATAPI)
@@ -560,41 +560,56 @@ void BlkDevDelete(CBlkDev &bd)
   // One reverse walk covers every drive on this device.
   if (discard_cache) DskCacheInvalidateDevice(&bd);
   for (size_t i=0;i<DRVS_NUM;i++)
-    if (blkdev.drvs[i].bd==&bd) DrvDelete(blkdev.drvs[i],false);
+    if (blkdev.drvs[i].bd==&bd)
+      DrvDelete(blkdev.drvs[i],false,list?list->drvs+list->count++:nullptr);
+  if (parent && parent->type==BDT_ATAPI)
+    BlkDevMediaUnpin(*parent);
+}
+
+void BlkDevDelete(CBlkDev &bd)
+{
+  BlkDevDetach(bd,nullptr);
   FCloseImage(bd.file_dsk);
   // BlkDevDel leaves the AMAlloc buffer live. A caller can save RAM_dsk
   // before detaching and mount that same RedSea volume again.
   Free(bd.file_dsk_name);
   Free(bd.dev_id_record);
   MemSet(&bd,0,sizeof(bd));
-  if (parent && parent->type==BDT_ATAPI)
-    BlkDevMediaUnpin(*parent);
 }
 
-extern "C" void BlkDevDelCpp(CBlkDev *bd)
-{
-  bool okay;
-  {
-    CMemLock mount(mount_flags);
-    CMemLock lock(disk_lock_flags);
-    okay=BlkDevDeleteReady(bd);
-    if (okay) BlkDevDelete(*bd);
-  }
-  if (!okay) RaiseHolyC(0x7665446B6C42); // BlkDev
-}
+extern "C" void DrvBlkDevDelHC(),DrvBlkDevDelDetachedHC(),FCloseHC(),_FREE();
 
-extern "C" void DrvBlkDevDelHC(),FCloseHC();
-
-extern "C" void BlkDevDelGuestCpp(CBlkDev *bd,CExeFrame frame)
+extern "C" void BlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
 {
+  CBlkDev detached;
   if (!bd || BlkDevSlot(blkdev,bd)) {
-    BlkDevDelCpp(bd);
-    return;
-  }
-  frame.Invoke(bd,DrvBlkDevDelHC);
+    // Release table slots together. A Free hook can throw or mount another
+    // image in the same slot, so the remaining calls use private copies.
+    CDetachedDrives list;
+    bool okay;
+    {
+      CMemLock mount(mount_flags);
+      CMemLock lock(disk_lock_flags);
+      okay=BlkDevDeleteReady(bd);
+      if (okay) {
+        BlkDevDetach(*bd,&list);
+        MemCpy(&detached,bd,sizeof(detached));
+        MemSet(bd,0,sizeof(*bd));
+      }
+    }
+    if (!okay) RaiseHolyC(0x7665446B6C42); // BlkDev
+    // RedSeaFreeFreeLst locks the drive and its device. Both records
+    // are private now, so the lock must stay on the detached copy.
+    detached.lock_fwding=nullptr;
+    for (size_t i=0;i<list.count;i++)
+      list.drvs[i].bd=&detached;
+    frame.Invoke(&list,DrvBlkDevDelDetachedHC);
+    bd=&detached;
+  } else
+    frame.Invoke(bd,DrvBlkDevDelHC);
   frame.Invoke(bd->file_dsk,FCloseHC);
-  Free(bd->file_dsk_name);
-  Free(bd->dev_id_record);
+  frame.Invoke(bd->file_dsk_name,_FREE);
+  frame.Invoke(bd->dev_id_record,_FREE);
   MemSet(bd,0,sizeof(CBlkDev));
 }
 

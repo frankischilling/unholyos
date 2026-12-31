@@ -77,7 +77,7 @@ GLOBAL RCacheHC
 GLOBAL DrvChkHC
 GLOBAL DrvEnableHC
 GLOBAL DrvDelHC
-GLOBAL DrvBlkDevDelHC
+GLOBAL DrvBlkDevDelHC,DrvBlkDevDelDetachedHC
 GLOBAL BlkDevDelHC
 GLOBAL DVDEjectHC
 EXTERN Let2BlkDevTypeHC
@@ -276,9 +276,9 @@ EXTERN DskCacheInvalidate2Cpp
 EXTERN RCacheCpp
 EXTERN DrvChkCpp
 EXTERN DrvEnableCpp
-EXTERN DrvDelGuestCpp
-EXTERN DrvBlkDevDelCpp
-EXTERN BlkDevDelGuestCpp
+EXTERN DrvDelCpp
+EXTERN DrvBlkDevDelCpp,DrvBlkDevDelDetachedCpp
+EXTERN BlkDevDelCpp
 EXTERN DVDEjectCpp
 EXTERN DrvIsWritableCpp
 EXTERN BlkDevChkCpp
@@ -761,9 +761,11 @@ DRV_LOOKUP DrvChkHC,DrvChkCpp
 	CALL	ThrowHC
 	UD2
 HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
-HOLYC_COMMAND DrvDelHC,DrvDelGuestCpp,1
-HOLYC_CPP DrvBlkDevDelHC,DrvBlkDevDelCpp,1
-HOLYC_COMMAND BlkDevDelHC,BlkDevDelGuestCpp,1
+HOLYC_COMMAND DrvDelHC,DrvDelCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DrvBlkDevDelHC,DrvBlkDevDelCpp,1
+; BlkDevDel has already detached the drives while it held the table locks.
+HOLYC_COMMAND DrvBlkDevDelDetachedHC,DrvBlkDevDelDetachedCpp,1
+HOLYC_COMMAND BlkDevDelHC,BlkDevDelCpp,1,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
 DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
 	PUSH	BYTE 1

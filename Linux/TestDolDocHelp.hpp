@@ -862,7 +862,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_PRINT DskPrtHC,DskPrtCpp,1");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:MountFileHC");)");
-  test.wait_text("HOLYC_CPP MountFileHC,MountFileCpp,1,1");
+  test.wait_text("HOLYC_COMMAND MountFileHC,MountFileCpp,1,1,HC_CALL_PRINT_HEAP");
   test.key("shift-esc");
   verify_source("MN:ChkDsk","Adam/ABlkDev/ChkDsk.HC.Z");
   verify_source("FI:::/Doc/Source/Adam/Gr/GrMV.HC","Doc/Source/Adam/Gr/GrMV.HC.Z");

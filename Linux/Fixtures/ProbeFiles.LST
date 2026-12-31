@@ -138,6 +138,7 @@ ResidentFileNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
 ImageMountErrors
+MountFrames
 FormatProgress
 FileBackedRedSeaNativeProbe
 NestedRedSeaProbe

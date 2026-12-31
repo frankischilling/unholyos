@@ -6266,6 +6266,9 @@ restore them after a write or remount failure. The command honors the
 device's existing write policy. It rejects a plan with no primary slot,
 which would place the reference's first EBR over the MBR at sector zero.
 When the requested drive is absent, `DskPrt` calls `Mount(TRUE)`.
+It allocates one `CPlannedDrv` per partition. The list stays on the
+task heap through the confirmation and format calls. The command
+unlinks and frees the entries in order when it returns.
 
 `DskPrt.UHPP` shares the 25-byte `CPlannedDrv` layout with the compiler.
 HolyC exposes both links, the block count and the primary flag, along with
@@ -6292,14 +6295,18 @@ mounted image files. The adapters raise
 `'BlkDev'` on rejected transfers and preserve the native write policy.
 
 `Adam/ABlkDev/Mount.UCPP` follows `Mount.HC::Mount2` and `Mount`.
-The four entry points in `Mount.asm` use the shared kernel frames.
+The four entry points in `Mount.asm` pass their HolyC frames to the
+input, drive and document functions. `MountPorts` only calls
+`ATARepFind` for a device number in the range printed by `ATARep`.
 HolyC source links open `Adam/ABlkDev/Mount.HC.Z`.
 `Mount2` is private. Its help index retains the trailing semicolon.
 
 `Mount2` writes the device slot to the configuration before resolving
 an ISO filename. A path exception leaves that line in a caller's document.
-The interactive command frees its own temporary document on failure.
-Both paths propagate the [filename errors](DrivePaths.md) to HolyC.
+An exception also skips the interactive command's `DocDel`. Both paths
+propagate [filename errors](DrivePaths.md) to HolyC. As in `Mount.HC`,
+the final pair of filename buffers stays live until the loop ends.
+An earlier pair can stay on the task heap after another ISO selection.
 
 `Mount2` collects the selected drive settings and writes the HolyC calls
 to the supplied configuration document or executes a temporary
@@ -9599,6 +9606,13 @@ record a valid signature.
 Read-only images keep the drive slot's block cache until a successful
 mount. Other devices discard their cached blocks on deletion.
 
+For a mounted device, the native kernel removes the drive records
+and the device together under the table locks. It moves the free lists
+and file pointers to private records before releasing those locks.
+`DrvBlkDevDel` then calls `DrvDel` on each copy. This lets a heap hook
+run without the table locks and keeps it from clearing a replacement
+drive. A detached RedSea free list uses its own device lock.
+
 As in `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevDel` leaves a RAM disk's
 buffer allocated. Replacing a RAM drive with `BlkDevAdd` and
 `make_free` changes the drive record. The old device still owns a slot.
@@ -9716,7 +9730,13 @@ physical burn and read-back remain unverified.
 ## File-backed RedSea devices
 
 `Adam/ABlkDev/Mount.UCPP` translates `MountFile` and `Unmount`, including
-the default `.ISO.C` extension. `Kernel/BlkDev/DskAddDev.UCPP` initializes
+the default `.ISO.C` extension. `MountFile` keeps both temporary names
+until `BlkDevAdd` returns, then frees the absolute path first.
+[MountFrames.HC](../Linux/Fixtures/MountFrames.HC) checks those calls
+and the seven releases under `Unmount` on a RAM-backed ISO. Image setup
+inside `BlkDevAdd` still uses native file and volume helpers.
+
+`Kernel/BlkDev/DskAddDev.UCPP` initializes
 read-only image devices on M–P and writable image devices on Q–S. Both
 use the 88-sector RedSea offset and a fixed contiguous extent. The
 writable path creates the backing file, formats its RedSea volume and

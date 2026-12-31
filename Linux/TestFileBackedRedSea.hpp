@@ -15,6 +15,8 @@ constexpr CTextProbe file_backed_redsea_probes[]{
      "File backed RedSea write 7FF\n", {}, true},
     {"image-mount-errors", "/ImageMountErrors.HC", "", "Image mount errors ",
      "DONE", "Image mount errors FFF DONE\n", image_mount_exceptions, true},
+    {"mount-frames", "/MountFrames.HC", "", "Mount frames ",
+     "DONE", "Mount frames 7F DONE\n", {}, true},
     {"format-progress", "/FormatProgress.HC", "", "Format progress ",
      "DONE", "Format progress FFFFFF DONE\n", format_progress_exceptions, true},
     {"file-backed-redsea-native", "/FileBackedRedSeaNativeProbe.HC", "",

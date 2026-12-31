@@ -720,7 +720,7 @@ bool DrvDeleteReady(const CDrv *dv)
   return DrvFreeListValid(*const_cast<CDrv *>(dv));
 }
 
-void DrvDelete(CDrv &dv,bool discard_cache)
+void DrvDelete(CDrv &dv,bool discard_cache,CDrv *detached)
 {
   if (auto **slot=DrvDVDSlot(dv);slot && *slot) {
     Free(*slot);
@@ -731,38 +731,61 @@ void DrvDelete(CDrv &dv,bool discard_cache)
   DrvResidentClear(dv);
   // DrvMap points at the slot itself. Its aliases become valid again
   // when a later mount fills the same physical record.
-  DrvFreeListClear(dv);
-  DrvFATCacheDrop(dv);
+  if (detached) {
+    MemCpy(detached,&dv,sizeof(dv));
+    // Relocate the circular list's sentinel before reusing this slot.
+    if (dv.next_free) {
+      auto *head=DrvFreeListHead(*detached);
+      if (dv.next_free==DrvFreeListHead(dv))
+        detached->next_free=detached->last_free=head;
+      else {
+        detached->next_free->last=head;
+        detached->last_free->next=head;
+      }
+    }
+  } else {
+    DrvFreeListClear(dv);
+    if (dv.cur_fat_blk) Free(dv.cur_fat_blk);
+    if (dv.fis) Free(dv.fis);
+  }
+  DrvFATCacheResetSector(dv);
+  if (auto *state=DrvFATState(dv))
+    state->fis_stale=false;
   MemSet(&dv,0,sizeof(dv));
 }
 
-extern "C" void DrvDelCpp(CDrv *dv)
+extern "C" void DrvDelCpp(CDrv *dv,CExeFrame frame)
 {
-  bool okay;
-  {
-    CMemLock mount(mount_flags);
-    CMemLock lock(disk_lock_flags);
-    okay=DrvDeleteReady(dv);
-    if (okay) DrvDelete(*dv);
-  }
-  if (!okay) RaiseHolyC(0x767244); // Drv
-}
-
-extern "C" void DrvDelGuestCpp(CDrv *dv,CExeFrame frame)
-{
+  CDrv detached;
   if (!dv || DrvSlot(dv)) {
-    DrvDelCpp(dv);
-    return;
+    bool okay;
+    {
+      CMemLock mount(mount_flags);
+      CMemLock lock(disk_lock_flags);
+      okay=DrvDeleteReady(dv);
+      if (okay) DrvDelete(*dv,true,&detached);
+    }
+    if (!okay) RaiseHolyC(0x767244); // Drv
+    dv=&detached;
   }
   if (dv->fs_type==FSt_REDSEA && dv->next_free)
     frame.Invoke(dv,RedSeaFreeFreeLstHC);
-  Free(dv->cur_fat_blk);
-  Free(dv->fis);
+  frame.Invoke(dv->cur_fat_blk,_FREE);
+  frame.Invoke(dv->fis,_FREE);
   MemSet(dv,0,sizeof(CDrv));
 }
 
-extern "C" void DrvBlkDevDelCpp(CBlkDev *bd)
+extern "C" void DrvDelHC();
+
+extern "C" void DrvBlkDevDelDetachedCpp(CDetachedDrives *list,CExeFrame frame)
 {
+  for (size_t i=0;i<list->count;i++)
+    frame.Invoke(list->drvs+i,DrvDelHC);
+}
+
+extern "C" void DrvBlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
+{
+  CDetachedDrives list;
   bool okay;
   {
     CMemLock mount(mount_flags);
@@ -776,9 +799,11 @@ extern "C" void DrvBlkDevDelCpp(CBlkDev *bd)
         }
     if (okay)
       for (size_t i=0;i<DRVS_NUM;i++)
-        if (blkdev.drvs[i].bd==bd) DrvDelete(blkdev.drvs[i]);
+        if (blkdev.drvs[i].bd==bd)
+          DrvDelete(blkdev.drvs[i],true,list.drvs+list.count++);
   }
   if (!okay) RaiseHolyC(0x767244); // Drv
+  DrvBlkDevDelDetachedCpp(&list,frame);
 }
 
 extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
@@ -791,7 +816,11 @@ extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
   CMemLock lock(disk_lock_flags);
   if (!DrvDeleteReady(res))
     return nullptr;
-  DrvDelete(*res);
+  // DrvMakeFreeSlot clears the record. A rejected ISO can still have
+  // cached blocks here until a successful BlkDevInit invalidates them.
+  const bool retry_image=res->dv_signature!=DRV_SIGNATURE_VAL &&
+                         Let2BlkDevTypeCpp('A'+i)==BDT_ISO_FILE_READ;
+  DrvDelete(*res,!retry_image);
   res->drv_let='A'+i;
   return res;
 }
