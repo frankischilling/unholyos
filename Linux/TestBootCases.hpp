@@ -235,7 +235,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   Check(mkdtemp(path), "Cannot create a temporary QEMU directory");
   fs::path dir = path, serial = dir / "serial.log", screen = dir / "screen.ppm";
   try {
-    const auto *accel=startup ? std::getenv("FRAME_ACCEL") : nullptr;
+    // Keep the explicit chipset, timer and IDE layouts for hardware tests.
+    const bool plain=std::string_view(machine)=="pc" && !secondary_slave;
+    const auto *accel=desktop && plain ? std::getenv("FRAME_ACCEL") : nullptr;
     CMonitor vm(qemu,iso,dir,accel?FrameMachine(accel):machine,memory,secondary_slave);
     vm.Connect(accel);
     // An empty master gets two seven-second reads before probing the slave.
@@ -316,6 +318,16 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                                         offsetof(CBlkDevGlbls,boot_drv_let))[0]);
     }
     if (desktop && !startup && std::string_view(memory)=="3072") {
+      // Split the first word across two 64 KiB blocks in low RAM. QEMU's
+      // byte reads go directly through xp, independent of the cache.
+      constexpr uint64_t split=0x110000-3;
+      std::array<uint64_t,3> words;
+      Check(vm.ReadStoppedRAM(split,words),"Missing boot RAM across a block boundary");
+      const auto bytes=ReadPhysical<sizeof(words)>(vm,split,'b');
+      for (size_t i=0;i<bytes.size();i++)
+        Check(bytes[i]==uint8_t(words[i/8]>>(8*(i%8))),"Stopped RAM differs from xp");
+      Check(!vm.ReadStoppedRAM(0x100000-3,words) && !vm.ReadStoppedRAM(UINT64_MAX-3,words),
+            "Stopped RAM admitted an uncached or wrapping address");
       for (const auto &[name,value]:symbols.exports)
         if (ReadBootExport(vm,name)!=(symbols.published.contains(name) ?
                                       symbols.published.at(name) : value))
@@ -331,7 +343,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                   .c_str());
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols,pml2);
     if (!startup)
-      VerifyFixedArea(vm,media,dir,heap,registers,output,phase,
+      VerifyFixedArea(vm,media,heap,registers,output,phase,
                       std::string_view(machine)!="q35",compiler,symbols);
     VerifyUncachedAlias(vm, output, pml2);
     VerifyKernelGlobals(vm, output);
@@ -1010,8 +1022,9 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
   Check(FileRead(variant) == image,
         "Window setup DVD differs from the requested case");
 
-  CMonitor vm(qemu, variant, dir, "pc", "512", false);
-  vm.Connect();
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,variant,dir,FrameMachine(accel),"512",false);
+  vm.Connect(accel);
   const auto output = vm.WaitSerial(
       dir / "serial.log", "UnholyOS: Could not start the window manager");
   Check(output.find("UnholyOS: Adam source ready") != std::string::npos &&
@@ -1071,8 +1084,9 @@ Free(edit_dc);
   std::copy(calls.begin(),calls.end(),image.begin()+ReadLE(image,entry+40,8)*512+size);
   WriteLE(image,entry+48,size+calls.size(),8);
 
-  CMonitor vm(qemu,dvd.Write(image),dir,"pc","512",false);
-  vm.Connect();
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,dvd.Write(image),dir,FrameMachine(accel),"512",false);
+  vm.Connect(accel);
   vm.Boot(dir/"serial.log");
   vm.Hmp("stop");
   vm.ResetDeadline(60s);
@@ -1180,8 +1194,9 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
     Check(at!=end && edit.original.size()==edit.edited.size(),"Missing graphics list literal");
     std::copy(edit.edited.begin(),edit.edited.end(),at+1);
   }
-  CMonitor vm(qemu,dvd.Write(image),dir,"pc","512",false);
-  vm.Connect();
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,dvd.Write(image),dir,FrameMachine(accel),"512",false);
+  vm.Connect(accel);
   const auto serial=dir/"serial.log";
   // After the editor starts, BootProbe runs the programs on the test DVD.
   // Check that phase independently of the edited graphics startup.
@@ -1530,8 +1545,9 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
   Check(text || alt || auto_ide || profile=="default","Unknown kernel configuration profile");
   fs::create_directories(dir);
   auto serial=dir/"serial.log";
-  CMonitor vm(qemu,iso,dir,"pc",memory,false,disk);
-  vm.Connect();
+  const auto *accel=std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,iso,dir,FrameMachine(accel),memory,false,disk);
+  vm.Connect(accel);
   vm.ResetDeadline(90s);
   auto output=vm.Boot(serial);
   VerifyNativeBootStorage(output);

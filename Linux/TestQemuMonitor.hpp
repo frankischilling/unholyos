@@ -1,7 +1,10 @@
 #pragma once
 
+#include <bit>
 #include <charconv>
 #include <cstdlib>
+#include <cstring>
+#include <unordered_map>
 
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
                                uint64_t sector,bool once,const char *iotype=nullptr,
@@ -382,28 +385,22 @@ public:
 
   bool ReadStoppedRAM(uint64_t addr,std::span<uint64_t> values)
   {
-    if (ram.empty())
+    if (ram.empty() || values.size_bytes()>UINT64_MAX-addr)
       return false;
-    const uint64_t base=addr & ~(block_size-1);
-    const auto offset=addr-base;
-    if (values.size_bytes()>block_size-offset)
-      return false;
-    auto block=blocks.find(base);
-    if (block==blocks.end()) {
-      if (blocks.size()>=1024 ||
-          std::none_of(ram.begin(),ram.end(),[base](auto range) {
-            return range.first<=base && base<=range.second;
-          }))
+    auto bytes=std::as_writable_bytes(values);
+    while (!bytes.empty()) {
+      const auto base=addr&~(block_size-1);
+      const auto *block=StoppedBlock(base);
+      if (!block)
         return false;
-      Command(R"({"execute":"pmemsave","arguments":{"val":)"+
-              std::to_string(base)+R"(,"size":)"+std::to_string(block_size)+
-              R"(,"filename":")"+dump.string()+R"("}})");
-      auto bytes=FileRead(dump);
-      Check(bytes.size()==block_size,"Incomplete stopped guest RAM block");
-      block=blocks.emplace(base,std::move(bytes)).first;
+      const auto count=std::min<uint64_t>(bytes.size(),block_size-(addr-base));
+      std::memcpy(bytes.data(),block->data()+(addr-base),count);
+      bytes=bytes.subspan(count);
+      addr+=count;
     }
-    for (size_t i=0;i<values.size();i++)
-      values[i]=ReadLE(block->second,offset+8*i,8);
+    if constexpr (std::endian::native!=std::endian::little)
+      for (auto &value:values)
+        value=ReadLE(std::bit_cast<std::array<uint8_t,8>>(value),0,8);
     return true;
   }
 
@@ -484,11 +481,30 @@ private:
     }
   }
 
+  const Bytes *StoppedBlock(uint64_t base)
+  {
+    auto block=blocks.find(base);
+    if (block==blocks.end()) {
+      if (blocks.size()>=1024 ||
+          std::none_of(ram.begin(),ram.end(),[base](auto range) {
+            return range.first<=base && base<=range.second;
+          }))
+        return nullptr;
+      Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+              std::to_string(base)+R"(,"size":)"+std::to_string(block_size)+
+              R"(,"filename":")"+dump.string()+R"("}})");
+      auto bytes=FileRead(dump);
+      Check(bytes.size()==block_size,"Incomplete stopped guest RAM block");
+      block=blocks.emplace(base,std::move(bytes)).first;
+    }
+    return &block->second;
+  }
+
   CQemuSockets sockets;
   static constexpr uint64_t block_size=64*1024;
   fs::path dump;
   std::vector<std::pair<uint64_t,uint64_t>> ram;
-  std::map<uint64_t,Bytes> blocks;
+  std::unordered_map<uint64_t,Bytes> blocks;
   const fs::path log;
   Clock::time_point deadline;
   uint64_t terminal_kbd=0;

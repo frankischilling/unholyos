@@ -206,16 +206,24 @@ inline void CCharacterGraphicsTest::RunFindWizard()
   cmd("WinMax;AutoComplete(0);0;");
   cmd(R"(Cd("::/Adam");CEdFindText *fw=DocPut->find_replace;0;)");
   cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");0;)");
-  cmd("fw->match_case=TRUE;fw->whole_labels=TRUE;0;");
-  key("ctrl-shift-f");
+  constexpr auto options="fw->match_case=TRUE;fw->whole_labels=TRUE;0;";
+  cmd(options);
+  auto ready=[&](const Cells &cells) {
+    const auto screen=visible(cells);
+    return screen.find("FILE MASK")==screen.npos &&
+           screen.find("Pick directory and press")==screen.npos &&
+           cursor_after_prompt(cells,screen,options,"T:/Adam>");
+  };
+  wait(ready,"The terminal did not finish setting up Find");
+  // Release Ctrl and Shift before trying to cancel the dialog with Shift-Esc.
+  if (reference)
+    key("ctrl-shift-f");
+  else
+    CCommandInput(vm).Tap("ctrl-shift-f");
   wait_text_pair("FILE MASK","FIND        :WinCursorPosSet");
   snapshot("file-search-wizard");
   key("shift-esc");
-  wait([&](const Cells &cells) {
-    const auto screen=visible(cells);
-    return screen.find("FILE MASK")==std::string::npos &&
-           screen.find("Pick directory and press")==std::string::npos;
-  },"Cancelling the file search left a dialog open");
+  wait(ready,"Cancelling the file search did not restore the terminal cursor");
 
   enter_setup("FindWiz;0;");
   wait_text_pair("FILE MASK","FIND        :WinCursorPosSet");

@@ -649,7 +649,7 @@ static void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=fal
 }
 
 // QMP can accept a second key before the guest has seen the first release.
-// Follow KbdHndlr's counter through each tap, including both Shift events.
+// Count KbdHndlr events for both the key and its modifiers.
 struct CCommandInput
 {
   CMonitor &vm;
@@ -679,7 +679,7 @@ struct CCommandInput
   void Tap(const std::string &name)
   {
     vm.Hmp("sendkey "+name+" 5");
-    count+=name.starts_with("shift-") ? 4 : 2;
+    count+=2*(1+std::count(name.begin(),name.end(),'-'));
     uint64_t seen;
     // The break code often arrives just after the first poll.
     const auto until=Clock::now()+1600ms;
@@ -742,13 +742,23 @@ struct CCharacterGraphicsTest
     return addr && size <= memory_limit && addr <= memory_limit - size;
   }
 
+  bool widget() const
+  {
+    return desktop==CDesktopTest::DocWidgetContent || desktop==CDesktopTest::DocWidgetControls;
+  }
+
   void key(std::string name, std::chrono::milliseconds hold = 35ms,
            std::chrono::milliseconds interval = 65ms)
   {
+    if (!reference && widget() && name=="ctrl-l" && hold==35ms && interval==65ms) {
+      CCommandInput(vm).Tap(name);
+      return;
+    }
     // Each editor probe checks the terminal echo or the resulting document.
     const bool field=(desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics) &&
                      (name=="ret" || name=="tab" || name=="end");
-    if (!reference && (field || (verify_editor_input && (name=="ret" || name=="shift-esc"))) &&
+    if (!reference && (field || (verify_editor_input && (name=="ret" || name=="shift-esc")) ||
+                       (widget() && name=="down")) &&
         hold==35ms && interval==65ms) {
       std::string events;
       AppendTerminalKey(events,name);
@@ -759,7 +769,8 @@ struct CCharacterGraphicsTest
 
   void type(std::string_view text, bool command = false)
   {
-    if (!reference && (desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics))
+    if (!reference && (widget() || desktop==CDesktopTest::SpriteCode ||
+                       desktop==CDesktopTest::DocGraphics))
       TypeTerminalCommand(vm,text,true);
     else
       TypeGuestText(vm, text, command && !reference);
@@ -876,7 +887,7 @@ struct CCharacterGraphicsTest
 
   bool quick_setup() const
   {
-    return !reference && (desktop==CDesktopTest::TerminalFileMenu ||
+    return !reference && (widget() || desktop==CDesktopTest::TerminalFileMenu ||
                           desktop==CDesktopTest::DocFind || desktop==CDesktopTest::DocRenumAsm ||
                           desktop==CDesktopTest::DocRunKey);
   }
@@ -1505,6 +1516,19 @@ struct CCharacterGraphicsTest
   void RunTourChapter(int chapter);
   void RunTourLinks();
   void StartDocWidgetTest();
+  void SelectDocWidget(unsigned row)
+  {
+    wait_text("Text Widgets Menu");
+    if (reference) {
+      for (unsigned i=0;i<row;i++)
+        key("down");
+    } else {
+      CCommandInput input(vm);
+      for (unsigned i=0;i<row;i++)
+        input.Tap("down");
+    }
+    key("spc");
+  }
   void OpenDocWidget(unsigned row);
   void SaveDocWidget(const char *name, std::string_view markup, unsigned cursor_count = 0);
   void CompleteDocWidget(const char *name, std::string_view field, std::string_view markup,

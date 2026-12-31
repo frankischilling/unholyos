@@ -17,7 +17,7 @@ try {
   return 1;
 }
 
-static int TestStockOnce(int argc, char **argv)
+static int TestStockOnce(int argc,char **argv,std::string_view mode)
 {
   char path[] = "/tmp/unholyos-stock-once-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
@@ -40,6 +40,8 @@ static int TestStockOnce(int argc, char **argv)
          {std::pair{CStockStartup::Decline, "decline"},
           std::pair{CStockStartup::Tour, "tour"},
           std::pair{CStockStartup::Install, "install"}}) {
+      if (mode!="--stock-once" && !mode.ends_with(phase))
+        continue;
       const auto run = dir / phase;
       fs::create_directories(run);
       const auto *accel=std::getenv("FRAME_ACCEL");

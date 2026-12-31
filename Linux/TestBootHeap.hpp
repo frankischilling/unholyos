@@ -1074,7 +1074,7 @@ static uint64_t VerifyAutoCompleteIndex(CMonitor &vm,const CBootSymbols &symbols
   return used;
 }
 
-static void VerifyPools(CMonitor &vm, const fs::path &dir,
+static void VerifyPools(CMonitor &vm,
                         uint64_t heap, uint64_t ram_end,
                         const std::string &output, uint64_t range_bytes,
                         uint64_t symbol_used, uint64_t key_device_used,
@@ -1213,7 +1213,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     Check(adam_table==kernel_table,"Adam replaced the table inherited by the idle tasks");
     VerifyAdamClassRecords(vm,adam_table,adam_hc,expected_data_hc,code,
                            pool ? data : code,symbols.exports.at("cmp"));
-    CAdamSourceAllocations graph(vm, dir, adam_hc, expected_data_hc,
+    CAdamSourceAllocations graph(vm, adam_hc, expected_data_hc,
                                  code, pool ? data : code);
     std::smatch retained;
     Check(std::regex_search(output, retained, std::regex(R"(retained code (0x[0-9a-f]+))")),
@@ -1381,7 +1381,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
 }
 
 static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
-                            const fs::path &dir, uint64_t heap,
+                            uint64_t heap,
                             const std::string &registers,
                             const std::string &output, CBootPhase phase,
                             bool mounted,const CCompilerState &compiler,const CBootSymbols &symbols)
@@ -1472,7 +1472,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
             ReadPhysical<3>(vm, idle + 0x78) == std::array<uint64_t, 3>{adam, idle, idle} &&
             ReadPhysical<1>(vm, idle + offsetof(CTask, gs))[0] == boot_cpu,
         "Invalid idle task record");
-  VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
+  VerifyPools(vm, heap, ram_end, output, range_bytes, symbol_used,
               key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,
               pane, god, desktop, compiler, symbols, maps, media);
 

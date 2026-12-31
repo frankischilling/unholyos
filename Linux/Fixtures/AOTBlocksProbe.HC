@@ -35,6 +35,10 @@ _extern _BLOCK_JUMP I64 AOTBlockJump();
 
 U0 AOTBlocksProbe()
 {
+  // The boot probe shares Adam's heap. Keep other tasks out of the
+  // allocation count while the listing owns the output document.
+  PUSHFD
+  CLI
   I64 res=0,used=Fs->data_heap->used_u8s,n=AOT_BIN_BLK_SIZE;
   U8 *src="Alpha\nBeta\n",*text;
   CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
@@ -140,6 +144,7 @@ U0 AOTBlocksProbe()
   CmpCtrlDel(cc);
   if (Fs->data_heap->used_u8s==used)
     res|=524288;
+  POPFD
   "Assembler blocks %X DONE\n",res;
 }
 AOTBlocksProbe;

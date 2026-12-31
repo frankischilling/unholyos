@@ -30,12 +30,19 @@
 class CAdamSourceAllocations
 {
 public:
-  CAdamSourceAllocations(CMonitor &vm, const fs::path &dir,
+  CAdamSourceAllocations(CMonitor &vm,
                          uint64_t code_owner, uint64_t data_owner,
                          const CTestHeap &code, const CTestHeap &data)
-      : vm(vm), dir(dir), owners{code_owner, data_owner},
-        heaps{&code, &data}
+      : vm(vm), owners{code_owner,data_owner}, ranges{code.ranges,data.ranges}
   {
+    for (auto &blocks:ranges) {
+      std::sort(blocks.begin(),blocks.end());
+      uint64_t end=0;
+      for (auto [first,last]:blocks) {
+        Check(end<=first && first<last,"Overlapping or empty Adam heap blocks");
+        end=last;
+      }
+    }
   }
 
   std::array<uint64_t, 2> Verify(uint64_t table,uint64_t graphics,uint64_t music,
@@ -480,9 +487,8 @@ public:
 
 private:
   CMonitor &vm;
-  const fs::path &dir;
   uint64_t owners[2];
-  const CTestHeap *heaps[2];
+  BlockRanges ranges[2];
   std::array<uint64_t, 2> used{};
   std::map<std::string, std::string> ode_defines;
   std::map<std::string, std::string> sprite_defines;
@@ -583,7 +589,6 @@ private:
   bool heap_log_help=false,doldoc_help=false,ctrls_help=false,god_help=false;
   std::set<std::string> heap_log_classes, heap_log_globals;
   std::map<uint64_t, uint64_t> allocations;
-  std::map<uint64_t, Bytes> snapshots;
   std::set<std::string> sources;
   std::set<std::string> adam_declarations, adam_bound, adam_runtime;
   uint64_t adam_winmgr = 0, native_winmgr = 0;
@@ -705,23 +710,18 @@ private:
            size <= range.second - address;
   }
 
+  static bool InHeap(const BlockRanges &blocks,uint64_t address,uint64_t size)
+  {
+    auto next=std::upper_bound(blocks.begin(),blocks.end(),address,
+        [](uint64_t addr,const auto &block) { return addr<block.first; });
+    return next!=blocks.begin() && Contains(*std::prev(next),address,size);
+  }
+
   template <size_t N> std::array<uint64_t, N> Read(uint64_t address)
   {
-    for (auto *heap : heaps)
-      for (auto range : heap->ranges)
-        if (Contains(range, address, N * 8)) {
-          if (range.second - range.first >= 16 * 1024 * 1024)
-            return ReadPhysical<N>(vm, address);
-          auto it = snapshots.find(range.first);
-          if (it == snapshots.end())
-            it = snapshots.emplace(range.first, CaptureCompilerMemory(
-                vm, dir / "adam-heap-block.bin", range.first,
-                range.second - range.first)).first;
-          std::array<uint64_t, N> words{};
-          for (size_t i = 0; i < N; ++i)
-            words[i] = ReadLE(it->second, address - range.first + i * 8, 8);
-          return words;
-        }
+    for (const auto &heap:ranges)
+      if (InHeap(heap,address,N*8))
+        return ReadPhysical<N>(vm,address);
     throw std::runtime_error("Adam metadata points outside its heaps");
   }
 
@@ -735,8 +735,7 @@ private:
     if (!(header[0] == owners[kind] && size >= 16 && !(size & 7) &&
           size < 16 * 1024 * 1024 &&
           (!requested || size == CompilerAllocationSize(requested)) &&
-          std::any_of(heaps[kind]->ranges.begin(), heaps[kind]->ranges.end(),
-                      [&](auto range) { return Contains(range, head, size); }))) {
+          InHeap(ranges[kind],head,size))) {
       std::ostringstream message;
       message << "Adam allocation 0x" << std::hex << address << " owner 0x"
               << header[0] << " expected 0x" << owners[kind] << std::dec
