@@ -23,6 +23,19 @@ static std::string Source(const char *name)
   return {bytes.begin(),bytes.end()};
 }
 
+inline std::string ProbeSerialSource()
+{
+  return R"(U0 ProbeSerial(U8 *s)
+{
+  OutU8(0x3FB,3);
+  while (*s) {
+    while (!(InU8(0x3FD)&32)) {}
+    OutU8(0x3F8,*s++);
+  }
+}
+)";
+}
+
 // Keep the stock kernel, compiler and Adam. Run the probes after RegInit,
 // before any interactive registration or installation questions.
 inline std::string StockStartup()
@@ -35,16 +48,8 @@ inline std::string StockStartup()
 Option(OPTf_WARN_PAREN,OFF);
 Option(OPTf_WARN_DUP_TYPES,OFF);
 LBts(&sys_run_level,RLf_HOME);
-U0 ProbeSerial(U8 *s)
-{
-  OutU8(0x3FB,3);
-  while (*s) {
-    while (!(InU8(0x3FD)&32)) {}
-    OutU8(0x3F8,*s++);
-  }
-}
 )";
-  return start;
+  return start+ProbeSerialSource();
 }
 
 // Stock StartOS reads DolDoc markup before HolyC sees the string. Escape

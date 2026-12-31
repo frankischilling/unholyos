@@ -701,7 +701,7 @@ void DrvFATCachePublish(CDrv &dv);
 void DrvFATInfoDrop(CDrv &dv);
 bool DrvFATInfoRefresh(CDrv &dv);
 bool DrvFreeListValid(CDrv &dv);
-void DrvFreeListDiscard(CDrv &dv);
+void DrvFreeListDiscard(CDrv &dv,CExeFrame frame={});
 void DrvFreeListClear(CDrv &dv);
 bool DrvFATInspect(const CDrv &dv,uint64_t index,uint32_t *buf);
 bool DrvFATRead(const CDrv &dv,uint64_t index,void *buf,size_t offset,size_t bytes);
@@ -721,16 +721,14 @@ bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       bool raw_ata=false);
 void NowDateTimeStruct(CDateStruct &ds);
 bool ISOInit(CDrv &dv);
-bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr,
-                bool formatting=false);
+bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr);
 bool RedSeaFormatRAM(CDrv &dv,size_t root_blocks,CDrv *cache_slot=nullptr);
-bool RedSeaFormatDrive(CDrv &dv,bool quick);
 bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let,CExeFrame frame);
-CDrv *DrvFmtLock(uint8_t drv_let,int64_t type,bool quick);
-extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
+CDrv *FAT32FmtLock(uint8_t drv_let,bool quick);
+extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick,CExeFrame frame);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
-extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv);
+extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv,CExeFrame frame);
 bool RedSeaFileFind(const CDrv &dv, uint64_t dir, const char *name,
                     CRedSeaDirEntry &entry,uint64_t flags,uint64_t *pos=nullptr);
 bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
@@ -863,15 +861,24 @@ struct CDrvInit
   }
 
   template<class Body>
-  void Run(Body body)
+  void Run(Body body,bool guest=false)
   {
-    FileGuardCall(this,Release,[&]() {
-      Lock();
-      body();
-      return 0;
-    });
-    reset=nullptr;
-    Release(this);
+    if (guest) {
+      FileGuardCall(frame,this,Release,[&]() {
+        Lock();
+        body();
+        Release(this);
+        return 0;
+      });
+    } else {
+      FileGuardCall(this,Release,[&]() {
+        Lock();
+        body();
+        return 0;
+      });
+      reset=nullptr;
+      Release(this);
+    }
   }
 };
 

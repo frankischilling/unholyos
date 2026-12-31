@@ -28,7 +28,7 @@ TREE_ERRORS_TEST_ISO := $(BUILD)/tree-errors-test.iso
 DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/, \
 	DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC \
 	CacheChangeProbe.HC DVDReadAheadProbe.HC RedSeaCacheProbe.HC DiskUnlockProbe.HC \
-	DiskCacheKeys.HC DVDWindow.HC DVDWindowErrors.HC)
+	DiskCacheKeys.HC DVDWindow.HC DVDWindowErrors.HC DiskCacheRestore.HC)
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/, \

@@ -892,7 +892,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view mount_imports[]{
       "ATARepCpp", "ATARepFindCpp", "ATARepartition", "AreYouSureCpp",
       "BlkDevAddImage", "BlkDevDelCpp", "BlkDevNextFreeSlot", "DocResult",
-      "DrvNextFreeLet", "DrvRepCpp", "ExeDoc", "FmtCpp",
+      "DrvNextFreeLet", "DrvRepCpp", "ExeDoc",
       "GetSCpp", "Let2BlkDevTypeCpp", "Let2LetCpp",
       "Str2I64Cpp", "mount_flags"};
   constexpr std::string_view report_imports[]{

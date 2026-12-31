@@ -39,7 +39,6 @@
       KERNEL_EXPORT("DrvNextFreeLet", reinterpret_cast<uintptr_t>(DrvNextFreeLet))
       KERNEL_EXPORT("DrvRepCpp", reinterpret_cast<uintptr_t>(DrvRepCpp))
       KERNEL_EXPORT("ExeDoc", reinterpret_cast<uintptr_t>(ExeDoc))
-      KERNEL_EXPORT("FmtCpp", reinterpret_cast<uintptr_t>(FmtCpp))
       KERNEL_EXPORT("GetSCpp", reinterpret_cast<uintptr_t>(GetSCpp))
       KERNEL_EXPORT("Let2BlkDevTypeCpp", reinterpret_cast<uintptr_t>(Let2BlkDevTypeCpp))
       KERNEL_EXPORT("Let2LetCpp", reinterpret_cast<uintptr_t>(Let2LetCpp))

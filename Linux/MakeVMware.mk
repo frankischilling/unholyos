@@ -31,9 +31,15 @@ $(BUILD)/Linux/TestVMwareDVD: Linux/TestVMwareDVD.cpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
+VMWARE_RAM := $(BUILD)/Linux/TestVMwareRam
+$(VMWARE_RAM): Linux/TestVMwareRam.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp $(HOST_COMPRESS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
+
 .PHONY: test-vmware-dvd
-test-vmware-dvd: $(BUILD)/Linux/TestVMwareDVD $(VMWARE_TOOL)
+test-vmware-dvd: $(BUILD)/Linux/TestVMwareDVD $(VMWARE_TOOL) $(VMWARE_RAM)
 	$< $(VMWARE_TOOL)
+	$(VMWARE_RAM) test
 
 test: test-vmware-dvd
 
@@ -197,7 +203,7 @@ VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TSSAlloc FocusExit AdamOrder Task
 VMWARE_DOC_PROBES += CommandFrames StreamCallers InitCallers EmbeddedCallers AsmFrames AsmRelocations
 VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocActions DocLoadStateProbe FileErrorStateProbe
-VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
+VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageErrors ImageTransferTime DiskLockTime
 VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddressProbe OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls OpenCalls FatDriveCalls InitCalls DriveDelete DriveCommands DirectoryLookup LookupFrames WriteFrames DirectoryListing DirectoryCleanup PathFrames PathLookup
@@ -269,20 +275,28 @@ vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 
 # Each pair owns a new directory. Only stop a guest after its own
 # vmrun start succeeds, including when the serial wait times out.
-define run_doc_probe
-	vmx="$(call vmx_path,$(1)-Doc)"; \
+define run_vmware_probe
+	vmx="$(call vmx_path,$(1))"; \
 	  "$(VMRUN)" -T ws start "$$vmx" nogui || exit 1; \
-	  result=0; $< wait "$(VMWARE_DIR)/$(1)-Doc/serial.log" || result=$$?; \
+	  result=0; $< wait "$(VMWARE_DIR)/$(1)/serial.log" || result=$$?; \
 	  "$(VMRUN)" -T ws stop "$$vmx" hard || exit 1; exit $$result
 endef
+
+.PHONY: run-vmware-ram
+run-vmware-ram: $(VMWARE_RAM) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/RamDiskReboot.HC
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/stock.iso" "$(VMWARE_DIR)/TempleOS-RAM"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-RAM"
+	$(call run_vmware_probe,TempleOS-RAM)
+	$(call run_vmware_probe,UnholyOS-RAM)
 
 .PHONY: run-vmware-doc run-vmware-times
 run-vmware-doc run-vmware-times: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 	$< pair "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-optical.iso" "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/stock.iso" "$(VMWARE_DIR)/TempleOS-Doc"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
-	$(call run_doc_probe,TempleOS)
-	$(call run_doc_probe,UnholyOS)
+	$(call run_vmware_probe,TempleOS-Doc)
+	$(call run_vmware_probe,UnholyOS-Doc)
 	$< $(if $(filter run-vmware-times,$@),times,compare) "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
 
 test-vmware-clock-reader: $(BUILD)/Linux/TestVMwareDoc

@@ -984,7 +984,6 @@ import native _Z9DocResult10CExeResult __unholyos_sysv.DocResult
 import native _Z14DrvNextFreeLeth __unholyos_sysv.DrvNextFreeLet
 import native DrvRepCpp __unholyos_sysv.DrvRepCpp
 import native _Z6ExeDocR4CDoclb9CExeFrame __unholyos_sysv.ExeDoc
-import native FmtCpp __unholyos_sysv.FmtCpp
 import native GetSCpp __unholyos_sysv.GetSCpp
 import native Let2BlkDevTypeCpp __unholyos_sysv.Let2BlkDevTypeCpp
 import native Let2LetCpp __unholyos_sysv.Let2LetCpp

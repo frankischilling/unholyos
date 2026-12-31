@@ -6473,6 +6473,27 @@ copies and the allocation hint. Both formatters reload the final volume.
 The initial RAM and image mount builds the drive before publishing it.
 Its reads and writes use the permanent slot for cache entries.
 
+`DskPrt` calls the public `Fmt` entry. `Fmt` saves the output setting
+before confirmation, calls `Drv` with output suppressed, restores the
+setting and calls the selected formatter. A cyclic or overlapping ATA
+chain leaves the volume unchanged and prints `Format Failed`. This guard
+applies even when the mount found the drive before reaching the bad link.
+
+In the guest, `RedSeaFmt` calls `BlkWriteZero`, `BlkWrite`, `RedSeaInit`
+and `ClusAlloc` through their HolyC entries. A heap callback can see both
+initializations, the two bitmap writes and the free list built for the
+first allocation. The bitmap reserves its own cluster before the volume
+has a root. The formatter closes this allocation window before it writes
+the new root cluster to disk. A caller can map a private `CDrv` through
+`let_to_drv`. For that drive the provisional geometry comes from the
+boot sector instead of the mounted drive table.
+
+[FormatFrames.HC](../Linux/Fixtures/FormatFrames.HC) checks 54 allocation
+and release events per format, including the requested sizes, matching
+buffers and the callers up to `Fmt`. It runs a quick format at sector zero
+and a full format at sector eight with a three-block root. Both runs
+also check the task's exception chain, stack and drive ownership.
+
 `make test-redsea-format` checks a quick format of a primary FAT32
 volume smaller than its partition and a full format of a logical
 partition. It checks the raw records and bytes outside each volume,
@@ -9174,7 +9195,11 @@ restores the first one, formats it as FAT32 and finally requests a new
 allocation. It tests offsets 0 and 8 and checks both ends of the region
 outside the quick format. [`RamDiskResetNative.HC`](../Linux/Fixtures/RamDiskResetNative.HC)
 checks failed mounts, resident names, read-only buffers and retries.
-Reusing the same address after a warm restart still needs a separate test.
+[RamDiskReboot.HC](../Linux/Fixtures/RamDiskReboot.HC) checks the warm
+restart described in `Doc/Tips.DD`. It reuses drive A for two buffers,
+one with an eight-sector offset. The [VMware test](VMware.md#check-ram-disks-across-a-reboot)
+checks that both volume IDs and the contents of `Warm.DD` survive a
+guest `Reboot` when the buffers return at the same address.
 
 The native byte-range write path also keeps other drive views of the
 same device coherent. `DskCacheWriteThrough` checks the affected hash

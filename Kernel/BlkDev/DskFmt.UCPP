@@ -75,23 +75,19 @@ bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size)
   return false;
 }
 
-CDrv *DrvFmtLock(uint8_t drv_let,int64_t type,bool quick)
+CDrv *FAT32FmtLock(uint8_t drv_let,bool quick)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
   if (!dv->bd || DrvHasImageDependents(*dv)) RaiseHolyC(0x767244); // Drv
   DrvLockCpp(dv);
-  // Both formatters set fs_type before the first write. On a protected
-  // drive BlkWrite throws before the boot sector or geometry changes.
+  // FAT32Fmt updates the drive and random seed before its first write.
   if ((dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_WRITE) &&
       (dv->bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY) {
-    dv->fs_type=type;
+    dv->fs_type=FSt_FAT32;
     int64_t cnt=dv->size;
-    if (type==FSt_FAT32) {
-      RandU32Cpp();
-      auto spc=FAT32SectsPerClus(cnt);
-      if (quick) cnt=32+2*FAT32SectsPerFat(cnt,spc)+4*spc;
-    } else if (quick && cnt>0)
-      cnt=2+(cnt-1)/(BLK_SIZE*8);
+    RandU32Cpp();
+    auto spc=FAT32SectsPerClus(cnt);
+    if (quick) cnt=32+2*FAT32SectsPerFat(cnt,spc)+4*spc;
     BlkWriteZeroStart(dv,cnt);
     DrvUnlockCpp(dv,false);
     RaiseHolyC(0x7665446B6C42); // BlkDev
@@ -99,39 +95,47 @@ CDrv *DrvFmtLock(uint8_t drv_let,int64_t type,bool quick)
   return dv;
 }
 
-extern "C" void FmtCpp(uint8_t drv_let,uint8_t quick,uint8_t confirm,int64_t type)
+extern "C" void Let2DrvHC(),IsSilentHC(),SilentHC(),AreYouSureHC(),PrintErrHC();
+extern "C" void DrvHC(),FAT32FmtHC(),RedSeaFmtHC(),DskCacheInvalidateHC(),PutSHC();
+
+extern "C" void FmtCpp(int64_t drv_let,uint8_t quick,uint8_t confirm,int64_t type,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *dv=Let2DrvCpp(drv_let,true);
-  if (confirm && !AreYouSureCpp()) return;
+  auto *letter=reinterpret_cast<void *>(drv_let);
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,true));
+  auto *old_silent=reinterpret_cast<void *>(frame.Invoke0(IsSilentHC));
+  if (confirm && !frame.Invoke0(AreYouSureHC)) return;
   if (!dv || !dv->bd) {
-    caller.Error("Invalid Drive\n",0,nullptr);
+    frame.Invoke("Invalid Drive\n",PrintErrHC,0);
     return;
   }
   if (type!=FSt_FAT32 && type!=FSt_REDSEA) {
-    caller.Error("File System Not Supported\n",0,nullptr);
+    frame.Invoke("File System Not Supported\n",PrintErrHC,0);
     return;
   }
   if ((dv->bd->type!=BDT_RAM && dv->bd->type!=BDT_ISO_FILE_WRITE &&
-       (dv->bd->flags&BDF_READ_ONLY)) ||
-      DrvHasImageDependents(*dv)) {
-    PutS("Drive Read Only\n");
+       (dv->bd->flags&BDF_READ_ONLY)) || DrvHasImageDependents(*dv)) {
+    frame.Invoke("Drive Read Only\n",PutSHC);
     return;
   }
   if (type==FSt_FAT32 && dv->bd->type!=BDT_ATA) {
-    PutS("Using RedSea File System.\n");
+    frame.Invoke("Using RedSea File System.\n",PutSHC);
     type=FSt_REDSEA;
   }
-  const auto old_silent=SilentCpp(true);
-  DrvChecked(drv_let,&caller);
-  SilentCpp(old_silent);
-  dv=DrvFmtLock(drv_let,type,quick);
-  bool okay=type==FSt_FAT32 ? FAT32Fmt(*dv,quick) : RedSeaFormatDrive(*dv,quick);
-  DrvUnlockCpp(dv,false);
-  if (!okay) {
-    PutS("Format Failed\n");
-    return;
+  frame.Invoke(reinterpret_cast<void *>(1),SilentHC);
+  frame.Invoke(letter,DrvHC);
+  frame.Invoke(old_silent,SilentHC);
+  // A cyclic or overlapping partition chain can leave a readable drive
+  // in the table. Keep Fmt's diagnostic and refuse to start either format.
+  if (dv->bd->type==BDT_ATA) {
+    const bool unlock=DrvLockCpp(dv);
+    const bool valid=DrvTypeSet(*dv,MBR_PT_FAT32a,false);
+    if (unlock) DrvUnlockCpp(dv,false);
+    if (!valid) {
+      frame.Invoke("Format Failed\n",PutSHC);
+      return;
+    }
   }
-  DskCacheInvalidateCpp(Let2DrvCpp(drv_let,true));
-  DrvChecked(drv_let,&caller);
+  frame.Invoke(letter,type==FSt_FAT32?FAT32FmtHC:RedSeaFmtHC,quick);
+  frame.Invoke(reinterpret_cast<CDrv *>(frame.Invoke(letter,Let2DrvHC,true)),DskCacheInvalidateHC);
+  frame.Invoke(letter,DrvHC);
 }

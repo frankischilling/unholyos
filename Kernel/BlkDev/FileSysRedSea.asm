@@ -13,7 +13,7 @@ EXTERN RedSeaCdCpp
 
 SECTION .text
 BITS 64
-HOLYC_COMMAND RedSeaInitHC,RedSeaInitCpp,1
+HOLYC_COMMAND RedSeaInitHC,RedSeaInitCpp,1,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaValidateHC,RedSeaValidateCpp,1
 HOLYC_COMMAND RedSeaFileFindHC,RedSeaFileFindCpp,5,0,HC_CALL_DISK
 HOLYC_COMMAND RedSeaFileReadHC,RedSeaFileReadCpp,5,0,HC_CALL_DISK
