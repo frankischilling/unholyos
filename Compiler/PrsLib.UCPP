@@ -56,10 +56,9 @@ CHashClass *PrsStars(CCmpCtrl &cc, CHashClass *cls)
   return cc.token == TK_ERROR ? nullptr : cls;
 }
 
-CHashClass *PrsClassNew()
+CHashClass *PrsClassNew(const CExeFrame *frame)
 {
-  auto *cls = reinterpret_cast<CHashClass *>(CAlloc(
-      sizeof(CHashClass) * (PTR_STARS_NUM + 1), CurrentTask()->code_heap));
+  auto *cls=CCmpHeap(frame).Zero<CHashClass>(CurrentTask()->code_heap,PTR_STARS_NUM+1);
   if (!cls)
     return nullptr;
   for (unsigned stars = 0; stars <= PTR_STARS_NUM; ++stars) {
@@ -75,10 +74,9 @@ CHashClass *PrsClassNew()
   return cls;
 }
 
-CHashFun *PrsFunNew()
+static CHashFun *PrsFunRecord(const CExeFrame *frame)
 {
-  auto *fun = reinterpret_cast<CHashFun *>(
-      CAlloc(sizeof(CHashFun) * (PTR_STARS_NUM + 1), CurrentTask()->code_heap));
+  auto *fun=CCmpHeap(frame).Zero<CHashFun>(CurrentTask()->code_heap,PTR_STARS_NUM+1);
   if (!fun)
     return nullptr;
   for (unsigned stars = 0; stars <= PTR_STARS_NUM; ++stars) {
@@ -91,8 +89,16 @@ CHashFun *PrsFunNew()
   fun->cls.last_in_member_lst =
       reinterpret_cast<CMemberLst *>(&fun->cls.member_lst_and_root);
   fun->cls.size = 0;
-  fun->used_reg_mask=PRS_FUN_REGS;
-  fun->clobbered_reg_mask=REGG_CLOBBERED+REGG_STK_TMP;
+  return fun;
+}
+
+CHashFun *PrsFunNew()
+{
+  auto *fun=PrsFunRecord(nullptr);
+  if (fun) {
+    fun->used_reg_mask=PRS_FUN_REGS;
+    fun->clobbered_reg_mask=REGG_CLOBBERED+REGG_STK_TMP;
+  }
   return fun;
 }
 
@@ -103,17 +109,14 @@ static void *PrsAlloc(void *ptr)
   return ptr;
 }
 
-extern "C" CHashClass *PrsClassNewCpp()
+extern "C" CHashClass *PrsClassNewCpp(CExeFrame frame)
 {
-  return static_cast<CHashClass *>(PrsAlloc(PrsClassNew()));
+  return static_cast<CHashClass *>(PrsAlloc(PrsClassNew(&frame)));
 }
 
-extern "C" CHashFun *PrsFunNewCpp()
+extern "C" CHashFun *PrsFunNewCpp(CExeFrame frame)
 {
-  auto *fun=static_cast<CHashFun *>(PrsAlloc(PrsFunNew()));
-  // The public allocator precedes PrsFun's declaration setup.
-  fun->used_reg_mask=fun->clobbered_reg_mask=0;
-  return fun;
+  return static_cast<CHashFun *>(PrsAlloc(PrsFunRecord(&frame)));
 }
 
 CIntermediateCodeABI *ICAddLinked(CCmpCtrl &cc,int64_t op,int64_t arg,
@@ -435,16 +438,21 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
       lb->dft=OptLabelFwdCpp(lb->dft);
     }
 
+  auto late=[&](uint8_t *buf=nullptr,CDbgInfo **lines=nullptr) {
+    if (heap.frame)
+      return int64_t(heap.frame->Call(cc,OptPass789AHC,regs,buf,lines));
+    return OptPass789ALinked(cc,regs,buf,lines,last_pass);
+  };
   COCHeaderPutLinked(cc,7,false,header);
-  OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
+  late();
   COCHeaderPutLinked(cc,8,false,header);
-  OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
+  late();
   COCHeaderPutLinked(cc,9,false,header);
-  int64_t last,code_size=OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
+  int64_t last,code_size=late();
   do {
     last=code_size;
     COCHeaderPutLinked(cc,9,false,header);
-    code_size=OptPass789ALinked(cc,regs,nullptr,nullptr,last_pass);
+    code_size=late();
     if (code_size>last) {
       PrintCpp("Pass:9 Code Size\n",0,nullptr);
       caller.Except(cc,"Compiler Optimization Error at ");
@@ -457,7 +465,7 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
   if (!aot && cc.htc.fun)
     task->last_fun=cc.htc.fun;
   COCHeaderPutLinked(cc,10,false,header);
-  code_size=OptPass789ALinked(cc,regs,res,dbg,last_pass);
+  code_size=late(res,dbg);
   const CCmpCaller del{COCDelHC,&caller};
   char *undef=nullptr;
   if (heap.frame)

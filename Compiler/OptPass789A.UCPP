@@ -1,28 +1,21 @@
 #include "CompilerB.UHPP"
 
 // Late passes over Terry A. Davis's linked Compiler/OptPass789A.HC records.
-static void *OptAlloc(size_t size)
+static void OptAbs(const CCmpHeap &heap,CAOTCtrl &aotc,int64_t rip,uint8_t type=AAT_ADD_U64)
 {
-  void *p=CAlloc(size,CurrentTask()->data_heap);
-  if (!p)
-    RaiseHolyC(0x6D654D74754FULL);
-  return p;
-}
-
-static void OptAbs(CAOTCtrl &aotc,int64_t rip,uint8_t type=AAT_ADD_U64)
-{
-  auto *a=static_cast<CAOTAbsAddrABI *>(OptAlloc(sizeof(CAOTAbsAddrABI)));
+  auto *a=static_cast<CAOTAbsAddrABI *>(PrsMemory(heap.Zero<CAOTAbsAddrABI>()));
   a->next=aotc.abss;
   a->type=type;
   a->rip=rip;
   aotc.abss=a;
 }
 
-static void OptImport(CHashSrcSym &sym,int64_t rip,uint8_t type)
+static void OptImport(const CCmpHeap &heap,CHashSrcSym &sym,int64_t rip,uint8_t type)
 {
-  auto *site=AOTSiteNew(nullptr,rip,type);
-  if (!site)
-    RaiseHolyC(0x6D654D74754FULL);
+  auto *site=heap.Zero<CAOTImportExport>();
+  PrsMemory(site);
+  site->rip=rip;
+  site->type=type;
   site->next=sym.ie_lst;
   sym.ie_lst=site;
 }
@@ -41,7 +34,7 @@ static void OptConvert(CCmpCtrl &cc,CIntermediateCodeABI &i,CICArg &a,int reg,
 enum class OptCopy { Body,Assembly,Missing };
 
 static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t *buf,
-                        int64_t rip2,uint64_t &r2,int64_t &n)
+                        int64_t rip2,uint64_t &r2,int64_t &n,const CCmpHeap &heap)
 {
   auto base=reinterpret_cast<uintptr_t>(buf);
   bool aot=cc.flags&CCF_AOT_COMPILE;
@@ -55,12 +48,12 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       if (i.base.ic_code==IC_RIP) {
         ICU64Cpp(i,rip2+i.base.ic_cnt-2);
         if (abss)
-          OptAbs(*cc.aotc,rip2+i.base.ic_cnt-8);
+          OptAbs(heap,*cc.aotc,rip2+i.base.ic_cnt-8);
       } else if (i.base.ic_code==IC_HEAP_GLBL) {
         ICU64Cpp(i,0);
         if (abss && !(cc.flags&CCF_ASM_EXPRESSIONS)) {
           auto *hg=reinterpret_cast<CAOTHeapGlbl *>(i.ic_data);
-          auto *ref=static_cast<CAOTHeapGlblRef *>(OptAlloc(sizeof(CAOTHeapGlblRef)));
+          auto *ref=static_cast<CAOTHeapGlblRef *>(PrsMemory(heap.Zero<CAOTHeapGlblRef>()));
           ref->next=hg->references;
           hg->references=ref;
           ref->rip=rip2+i.base.ic_cnt-8;
@@ -68,7 +61,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       } else {
         ICU64Cpp(i,i.ic_data);
         if (abss && !(cc.flags&CCF_ASM_EXPRESSIONS))
-          OptAbs(*cc.aotc,rip2+i.base.ic_cnt-8);
+          OptAbs(heap,*cc.aotc,rip2+i.base.ic_cnt-8);
       }
       ICStoreReg(i,i.res,REG_RAX,rip2);
       break;
@@ -76,7 +69,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       ICU8Cpp(i,0xB8);
       ICU32Cpp(i,0);
       if (buf && !(cc.flags&CCF_NO_ABSS))
-        OptImport(reinterpret_cast<CHashGlblVar *>(i.ic_data)->sym,rip2+i.base.ic_cnt-4,IET_IMM_U32);
+        OptImport(heap,reinterpret_cast<CHashGlblVar *>(i.ic_data)->sym,rip2+i.base.ic_cnt-4,IET_IMM_U32);
       ICU24Cpp(i,0xC06348);
       ICStoreReg(i,i.res,REG_RAX,rip2);
       break;
@@ -221,7 +214,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       i.base.ic_cnt+=a->aot_U8s;
       if (buf) {
         MemCpy(buf+rip,a->buf,a->aot_U8s);
-        Free(a->buf);
+        heap.Release(a->buf);
         a->buf=buf;
         a->rip=rip;
         a->rip2=rip2;
@@ -245,7 +238,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       ICU32Cpp(i,0);
       if (buf) {
         auto *f=reinterpret_cast<CHashFun *>(i.ic_data);
-        auto *eu=static_cast<CExternUsage *>(OptAlloc(sizeof(CExternUsage)));
+        auto *eu=static_cast<CExternUsage *>(PrsMemory(heap.Zero<CExternUsage>()));
         eu->next=static_cast<CExternUsage *>(f->ext_lst);
         f->ext_lst=eu;
         eu->rip=rip2+1;
@@ -258,7 +251,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
       ICU64Cpp(i,i.ic_data);
       ICU16Cpp(i,0x13FF);
       if (abss)
-        OptAbs(*cc.aotc,n);
+        OptAbs(heap,*cc.aotc,n);
       break;
     case IC_CALL_IMPORT: {
       bool wide=GetOptionCpp(OPTf_USE_IMM64);
@@ -270,7 +263,7 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
         ICU32Cpp(i,0);
       }
       if (buf)
-        OptImport(reinterpret_cast<CHashFun *>(i.ic_data)->cls.sym,rip2+i.base.ic_cnt-(wide?8:4),
+        OptImport(heap,reinterpret_cast<CHashFun *>(i.ic_data)->cls.sym,rip2+i.base.ic_cnt-(wide?8:4),
                   wide?IET_IMM_I64:IET_REL_I32);
       if (wide)
         ICU16Cpp(i,0xD3FF);
@@ -321,7 +314,7 @@ static bool OptBitUnused(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
 }
 
 static OptCopy OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t *buf,
-                              int64_t rip2,const COptReg *regs,uint64_t &r2,int64_t &n)
+                              int64_t rip2,const COptReg *regs,uint64_t &r2,int64_t &n,const CCmpHeap &heap)
 {
   auto &a=i.arg1;
   auto &b=i.arg2;
@@ -830,7 +823,7 @@ static OptCopy OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,u
     case IC_ADD_RSP1:
       break;
     default:
-      return OptPatch(cc,i,rip,buf,rip2,r2,n);
+      return OptPatch(cc,i,rip,buf,rip2,r2,n,heap);
   }
   return OptCopy::Body;
 }
@@ -855,7 +848,7 @@ static void OptResult(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip)
   }
 }
 
-static int64_t OptData(CCmpCtrl &cc,int64_t rip,uint8_t *buf)
+static int64_t OptData(CCmpCtrl &cc,int64_t rip,uint8_t *buf,const CCmpHeap &heap)
 {
   auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
   for (auto *lb=cc.coc.coc_next_misc;lb!=end;lb=lb->next) {
@@ -877,7 +870,7 @@ static int64_t OptData(CCmpCtrl &cc,int64_t rip,uint8_t *buf)
             if (width!=4)
               addr-=reinterpret_cast<uintptr_t>(lb->begin->addr);
             else if ((cc.flags&CCF_AOT_COMPILE) && !(cc.flags&CCF_NO_ABSS)) {
-              OptAbs(*cc.aotc,cc.aotc->rip+rip+4*j,AAT_ADD_U32);
+              OptAbs(heap,*cc.aotc,cc.aotc->rip+rip+4*j,AAT_ADD_U32);
               addr+=cc.aotc->rip;
             } else
               addr+=reinterpret_cast<uintptr_t>(buf);
@@ -900,14 +893,16 @@ static int64_t OptData(CCmpCtrl &cc,int64_t rip,uint8_t *buf)
 
 extern "C" void CmpFixUpAOTAsmHC(),CmpFixUpJITAsmHC();
 
-extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg)
+extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg,
+                                  CExeFrame frame)
 {
-  return OptPass789ALinked(cc,regs,buf,dbg,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return OptPass789ALinked(cc,regs,buf,dbg,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
 int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg,
-                          const CCmpCaller &caller)
+                          const CCmpCaller &caller,const CExeFrame *frame)
 {
+  const CCmpHeap heap(frame);
   // IC_ENTER reads the pass scratch value before the first register loop.
   // With initialization enabled, TempleOS emits the fill on entry.
   int64_t rip=0,n=1;
@@ -919,7 +914,7 @@ int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo
   if (dbg) {
     if (lines>(SIZE_MAX-sizeof(CDbgInfo))/4)
       RaiseHolyC(COMPILER_ERROR);
-    *dbg=info=static_cast<CDbgInfo *>(OptAlloc(sizeof(CDbgInfo)+4*lines));
+    *dbg=info=static_cast<CDbgInfo *>(PrsMemory(heap.Zero<uint8_t>(nullptr,sizeof(CDbgInfo)+4*lines)));
     info->min_line=cc.min_line;
     info->max_line=cc.max_line;
     body=info->body;
@@ -955,10 +950,10 @@ int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo
       OptConvert(cc,i,i.arg2,REG_RAX,ICF_ARG2_TO_F64,ICF_ARG2_TO_INT,CN_A2,rip2);
       OptConvert(cc,i,i.arg1,REG_RDX,ICF_ARG1_TO_F64,ICF_ARG1_TO_INT,CN_A1,rip2);
       if (i.base.ic_code==IC_NOP1 || i.base.ic_code==IC_NOP2) {
-        OptFreeCpp(&i);
+        heap.OptFree(&i);
         continue;
       }
-      auto copy=OptInstruction(cc,i,rip,buf,rip2,regs,r2,n);
+      auto copy=OptInstruction(cc,i,rip,buf,rip2,regs,r2,n,heap);
       if (copy==OptCopy::Missing)
         OptMissingIC(cc,i,caller);
       if (copy==OptCopy::Assembly) {
@@ -999,7 +994,7 @@ int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo
     if (i.base.ic_cnt>=int(sizeof(i.ic_body)) && i.base.ic_code!=IC_ASM)
       RaiseHolyC(COMPILER_ERROR);
   }
-  rip=OptData(cc,rip,buf);
+  rip=OptData(cc,rip,buf,heap);
   if (body)
     body[lines]=start+rip;
   return rip;

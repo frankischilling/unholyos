@@ -103,7 +103,7 @@ static void AsmUnresolvedDel(CAsmUnresolvedRef *ref,const CCmpHeap &heap,bool ow
   if (!ref->next || ref->next->asm_undef_hash!=ref->asm_undef_hash)
     heap.List(ref->asm_undef_hash);
   // A caller that supplies its own controller retains the import spelling.
-  // CmpJoin and aborted blocks own the copies made while compiling.
+  // CmpJoin owns the copies made while resolving module globals.
   if (owned && ref->str)
     heap.Release(ref->str);
   heap.Release(ref);

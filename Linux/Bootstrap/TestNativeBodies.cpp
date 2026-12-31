@@ -134,7 +134,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Adam/DolDoc/DocRecalc.asm",{"DocTagLen","DocEntryTry"});
     group("Adam/Gr/SpriteCode.asm",{"Code2SpritePartHC"});
     group("Compiler/CExcept.asm",{"LexBootDbg"});
-    group("Compiler/CMain.asm",{"CmpJoinBufferHC","CmpJoinInlineHC"});
+    group("Compiler/CMain.asm",{"CmpJoinTry","ExePutSTry"});
     group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
     group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});

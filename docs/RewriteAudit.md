@@ -1290,6 +1290,18 @@ after each failed reload and restores the original dictionary.
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [CmpHeapFrames.HC](../Linux/Fixtures/CmpHeapFrames.HC) checks which
+  of the first 12 allocations remain after a failed compile and a
+  successful retry. The failure throws `Compiler` directly because
+  `LexExcept` enters the debugger before Adam starts serving jobs.
+  Both guests printed `Cmp heap frames 1FF 1FF DONE` in VMware.
+- The parser, switch and assembly abort probes reject eight buffers
+  each. On both guests, all 24 cases retained data and restored the
+  calling compiler. With separate code and data heaps the three masks
+  were `33333333`, `3333BBBB` and `133B33333`. With a shared heap they
+  were `33333333`, `33333333` and `133333333`. Each low digit checks the
+  diagnostic result, compiler state and two heap counters. The high
+  digit in the assembly result checks the next function returned 42.
 - [ExeHeapFrames.HC](../Linux/Fixtures/ExeHeapFrames.HC) compiles
   `42;` with both command entries. It tracks the title and machine code
   through allocation and release, the two final `ICAdd` calls, the first

@@ -298,7 +298,7 @@ CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
                       bool first_local = false);
 CHashClass *PrsClass(const CCmpCtrl &cc);
 CHashClass *PrsStars(CCmpCtrl &cc, CHashClass *cls);
-CHashClass *PrsClassNew();
+CHashClass *PrsClassNew(const CExeFrame *frame=nullptr);
 static_assert(sizeof(CHashFun) == 168 && offsetof(CHashFun, cls) == 0 &&
               offsetof(CHashFun, return_class) == 128 &&
               offsetof(CHashFun, arg_cnt) == 136 &&

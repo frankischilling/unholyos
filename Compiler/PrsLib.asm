@@ -24,11 +24,11 @@ HOLYC_CPP PrsPopDerefHC,PrsPopDerefCpp,1
 
 GLOBAL PrsClassNewHC
 EXTERN PrsClassNewCpp
-HOLYC_CPP PrsClassNewHC,PrsClassNewCpp,0
+HOLYC_COMMAND PrsClassNewHC,PrsClassNewCpp,0,0,HC_CALL_USER
 
 GLOBAL PrsFunNewHC
 EXTERN PrsFunNewCpp
-HOLYC_CPP PrsFunNewHC,PrsFunNewCpp,0
+HOLYC_COMMAND PrsFunNewHC,PrsFunNewCpp,0,0,HC_CALL_USER
 
 GLOBAL ICAddHC
 EXTERN ICAddGuestCpp

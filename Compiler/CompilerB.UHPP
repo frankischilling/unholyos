@@ -165,8 +165,8 @@ void UnusedExternWarningLinked(CCmpCtrl &cc,const CHashClass &cls,const CCmpCall
 extern "C" void PrsPush2Cpp(CPrsStkABI &ps,int64_t val);
 extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps);
 extern "C" void PrsPopDerefCpp(CPrsStkABI &ps);
-extern "C" CHashClass *PrsClassNewCpp();
-extern "C" CHashFun *PrsFunNewCpp();
+extern "C" CHashClass *PrsClassNewCpp(CExeFrame frame={});
+extern "C" CHashFun *PrsFunNewCpp(CExeFrame frame={});
 extern "C" void ICAddHC(),COCPushHC(),COCPopHC(),COCAppendHC(),COCMiscNewHC(),COCCompileHC();
 extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
                                           CHashClass *c,int64_t flags=0);
@@ -232,10 +232,10 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CStmtCaller &caller);
 void AOTLocalsResolveLinked(CCmpCtrl &cc,const CStmtCaller &caller);
 void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CStmtCaller &caller);
 void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer);
-enum class CJoinOwner { Caller,Buffer,Inline };
+// The native image writer owns the entire temporary compilation.
+constexpr int64_t CCF_KERNEL_IMAGE=1LL<<40;
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CStmtCaller &caller,
-                       CJoinOwner owner=CJoinOwner::Caller);
+                       uint8_t mapfile_drv_let,const CStmtCaller &caller);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON,CExeFrame frame={});
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
@@ -258,6 +258,13 @@ struct CStmtCaller : CCmpCaller
     if (frame.execute && CCmpHeap::Active())
       return reinterpret_cast<CIntermediateCodeABI *>(frame.Call(cc,ICAddHC,op,arg,c,flags));
     return ICAddCpp(cc,op,arg,c,flags);
+  }
+
+  CCodeMisc *COCMiscNew(CCmpCtrl &cc,int64_t type) const
+  {
+    if (frame.execute && CCmpHeap::Active())
+      return reinterpret_cast<CCodeMisc *>(frame.Call(cc,COCMiscNewHC,type));
+    return COCMiscNewCpp(cc,type);
   }
 
   int64_t Lex(CCmpCtrl &cc) const
@@ -622,9 +629,10 @@ void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc,CExeFrame frame={});
 void COCAbortParse(CCmpCtrl &cc,CCodeCtrlABI *stop);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
-extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
+extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg,
+                                  CExeFrame frame);
 int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg,
-                          const CCmpCaller &caller);
+                          const CCmpCaller &caller,const CExeFrame *frame=nullptr);
 
 struct CFloatConsts
 {

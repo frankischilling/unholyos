@@ -43,9 +43,7 @@ static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
         res=reinterpret_cast<uint8_t *>(rip);
       }
     }
-  } else if (cc.aot_depth==2)
-    COCAbortParse(cc,cc.coc.coc_next);
-  else if (frame.execute)
+  } else if (frame.execute)
     frame.Invoke(&head.next,QueDelHC,false);
   else {
     QueDelCpp(reinterpret_cast<CQue *>(&head.next),false);
@@ -56,7 +54,7 @@ static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
       auto *saved=reinterpret_cast<CCodeCtrlABI *>(frame.Call(cc,COCPopNoFreeHC));
       frame.Call(cc,COCAppendHC,saved);
     } else
-      COCPopCpp(cc);
+      COCAppendCpp(cc,COCPopNoFreeCpp(cc));
   }
   return res;
 }
@@ -433,15 +431,6 @@ static void AOTHeapGlblsDel(CAOTHeapGlbl *glbl)
   }
 }
 
-static void AOTCtrlDel(CAOTCtrl &ctrl)
-{
-  AsmUnresolvedListDel(ctrl.local_unresolved);
-  AsmUnresolvedListDel(ctrl.glbl_unresolved);
-  LinkedLstDelCpp(ctrl.abss);
-  LinkedLstDelCpp(ctrl.bin);
-  AOTHeapGlblsDel(ctrl.heap_glbls);
-}
-
 static uint8_t *PatchRecord(uint8_t *p, uint8_t type, uint32_t rip,
                             const char *name)
 {
@@ -538,10 +527,11 @@ static CBinFile *AOTBinMake(CAOTABI &res)
 }
 
 extern "C" void CmpJoinBodyHC();
-extern "C" void CmpJoinHC(),CmpJoinBufferHC(),CmpBufHC(),AOTGlblsResolveHC();
+extern "C" void CmpJoinHC(),CmpBufHC(),AOTGlblsResolveHC();
+extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC(),HashTableNewHC(),HashTableDelHC(),MapFileWriteHC();
+extern "C" bool CmpJoinTry(const uintptr_t *rbp,const CStmtCaller &caller);
+static_assert(CMPF_ASM_BLK==1);
 
-// The HolyC adapter gives the whole parse one exception frame. Assembly
-// callers keep their own frame and can inspect an unfinished block.
 extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,uintptr_t native_flags,const CStmtCaller &caller)
 {
   // CMain.HC changes cmp_flags in its own argument slot after the first Lex.
@@ -558,9 +548,11 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,uintptr_t native_flags,const CStmtCa
           reinterpret_cast<uint8_t *>(caller.frame.Call(cc,LexStmt2BinHC,nullptr,flags)) :
           LexStmtLinked(cc,nullptr,flags,nullptr,{LexStmt2BinHC,&caller});
       if (buf!=reinterpret_cast<uint8_t *>(INVALID_PTR)) {
-        auto *ie=AOTSiteNew(nullptr,reinterpret_cast<uintptr_t>(buf),IET_MAIN);
+        auto *ie=CCmpHeap(&caller.frame).Zero<CAOTImportExport>();
         if (!ie)
           RaiseHolyC(0x6D654D74754FULL);
+        ie->type=IET_MAIN;
+        ie->rip=reinterpret_cast<uintptr_t>(buf);
         AOTAppendSites(res,ie);
       }
       if (flags&CMPF_ASM_BLK)
@@ -571,15 +563,15 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,uintptr_t native_flags,const CStmtCa
   caller.Parse(cc,AOTGlblsResolveHC,AOTGlblsResolveLinked,res);
 }
 
-static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res,const CCmpCaller &caller)
+static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res,const CCmpCaller &caller,const CCmpHeap &heap)
 {
   auto &ctrl=*cc.aotc;
   if (ctrl.num_bin_U8s) {
     auto *task=CurrentTask();
     if (cc.flags&CCF_AOT_COMPILE)
-      res.buf=MAlloc(ctrl.num_bin_U8s,task->data_heap);
+      res.buf=reinterpret_cast<uint8_t *>(heap.Alloc(ctrl.num_bin_U8s));
     else if (ctrl.org==INVALID_PTR)
-      res.buf=MAlloc(ctrl.num_bin_U8s,task->code_heap);
+      res.buf=reinterpret_cast<uint8_t *>(heap.Alloc(ctrl.num_bin_U8s,task->code_heap));
     else
       res.buf=reinterpret_cast<uint8_t *>(ctrl.org);
     if (!res.buf)
@@ -588,12 +580,11 @@ static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res,const CCmpCaller &caller)
     if (!AOTCopyImage(ctrl,res.buf))
       caller.Except(cc,"Missing AOT block at ");
   }
+  heap.List(ctrl.bin);
   res.abss=ctrl.abss;
   res.heap_glbls=ctrl.heap_glbls;
   res.max_align_bits=ctrl.max_align_bits;
   res.org=ctrl.org;
-  ctrl.abss=nullptr;
-  ctrl.heap_glbls=nullptr;
 }
 
 void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
@@ -633,42 +624,49 @@ static void AOTChildrenDel(CAOTABI &res)
   QueInit(res.next,res.last);
 }
 
-static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
-                         CLexHashTableContext *outer,const CCodeCtrlABI &coc,CJoinOwner owner)
+static void AOTCtrlDel(CAOTCtrl &ctrl)
+{
+  AsmUnresolvedListDel(ctrl.local_unresolved);
+  AsmUnresolvedListDel(ctrl.glbl_unresolved);
+  LinkedLstDelCpp(ctrl.abss);
+  LinkedLstDelCpp(ctrl.bin);
+  AOTHeapGlblsDel(ctrl.heap_glbls);
+}
+
+// The native image writer compiles temporary configuration functions in
+// the calling task. A rejected expression must leave no compiler behind.
+static void CmpImageAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
+                          CLexHashTableContext *outer,CHashTable *table)
 {
   CmpStreamAbort(cc,outer);
-  // CmpBuf owns its compiler. A direct CmpJoin caller retains its queue.
-  if (owner==CJoinOwner::Caller) {
-    while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
-      COCPopCpp(cc);
-    cc.coc=coc;
-  } else {
-    COCAbortParse(cc,owner==CJoinOwner::Inline ? coc.coc_next : nullptr);
-    if (owner==CJoinOwner::Buffer)
-      cc.coc=coc;
-  }
+  COCAbortParse(cc,nullptr);
   if (cc.aotc!=&ctrl) {
-    // An inner assembly block propagated its error to this frame.
     AOTCtrlDel(*cc.aotc);
     Free(cc.aotc);
   }
   AOTChildrenDel(res);
-  QueRem(res);
   AOTSitesDel(res);
-  Free(&res);
+  auto *task=CurrentTask()->hash_table;
+  auto &htc=cc.htc;
+  if (htc.local_hash_table!=task && htc.local_hash_table!=table)
+    HashTableDelCpp(htc.local_hash_table);
+  if (htc.glbl_hash_table!=task && htc.glbl_hash_table!=table &&
+      htc.glbl_hash_table!=htc.local_hash_table)
+    HashTableDelCpp(htc.glbl_hash_table);
+  HashTableDelCpp(table);
+  AOTCtrlDel(ctrl);
 }
 
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CStmtCaller &caller,CJoinOwner owner)
+                       uint8_t mapfile_drv_let,const CStmtCaller &caller)
 {
-  bool inline_aot=owner==CJoinOwner::Inline;
+  const bool kernel_image=!caller.frame.execute && (cc.flags&CCF_KERNEL_IMAGE);
   auto *task=CurrentTask();
-  auto *heap=task->data_heap;
+  CCmpHeap heap(&caller.frame);
   auto *old=cc.aotc;
   auto *parent=cc.aot;
-  auto depth=cc.aot_depth;
-  auto coc=cc.coc;
-  auto *res=static_cast<CAOTABI *>(PrsMemory(CAlloc(sizeof(CAOTABI),heap)));
+  auto *saved=static_cast<CLexHashTableContext *>(PrsMemory(heap.Alloc(sizeof(cc.htc))));
+  auto *res=static_cast<CAOTABI *>(PrsMemory(heap.Zero<CAOTABI>()));
   if (parent) {
     res->parent_aot=reinterpret_cast<CAOTABI *>(parent);
     QueIns(*res,*res->parent_aot->last);
@@ -676,95 +674,116 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
     QueInit(res->next,res->last);
   cc.aot=reinterpret_cast<CAOT *>(res);
   QueInit(res->next_ie,res->last_ie);
-  auto *ctrl=cc.aotc=static_cast<CAOTCtrl *>(PrsMemory(CAlloc(sizeof(CAOTCtrl),heap)));
+  auto *ctrl=cc.aotc=static_cast<CAOTCtrl *>(PrsMemory(heap.Zero<CAOTCtrl>()));
   ++cc.aot_depth;
-  PrsMemory(AOTBlock(*ctrl,0));
+  PrsMemory(AOTBlock(*ctrl,0,nullptr,&caller.frame));
   ctrl->org=INVALID_PTR;
 
-  const auto saved=cc.htc;
+  auto new_table=[&](size_t size) {
+    auto *table=heap.frame ? reinterpret_cast<CHashTable *>(
+        heap.frame->Invoke(reinterpret_cast<void *>(size),HashTableNewHC,0)) :
+        HashTableNew(size,task->data_heap);
+    PrsMemory(table);
+    return table;
+  };
   auto &htc=cc.htc;
-  auto *table=htc.glbl_hash_table=HashTableNew(saved.fun?128:1024,heap);
-  PrsMemory(table);
+  *saved=htc;
+  auto *table=htc.glbl_hash_table=new_table(saved->fun?128:1024);
   if (cc.flags&CCF_AOT_COMPILE) {
     htc.define_hash_table=table;
-    table->next=cc.aot_depth<=1?cmp.asm_hash:saved.glbl_hash_table;
+    table->next=cc.aot_depth<=1?cmp.asm_hash:saved->glbl_hash_table;
   } else
     table->next=task->hash_table;
-  htc.hash_table_lst=htc.local_hash_table=HashTableNew(16,heap);
-  PrsMemory(htc.local_hash_table);
+  htc.hash_table_lst=htc.local_hash_table=new_table(16);
   htc.local_hash_table->next=table;
-  htc.local_var_lst=saved.fun;
+  htc.local_var_lst=saved->fun;
   htc.fun=nullptr;
+
   bool okay=true;
-  // A direct CmpJoin caller can inspect the failed block. Inside CmpBuf,
-  // restore the function's symbol tables before the outer handler runs.
-  if ((flags&CMPF_ASM_BLK) && !inline_aot)
+  if (caller.frame.execute)
+    okay=CmpJoinTry(caller.frame.rbp,caller);
+  else if (flags&CMPF_ASM_BLK)
     CmpJoinBodyCpp(cc,flags,caller);
   else {
     uint64_t result;
     okay=CallHolyC3Checked(reinterpret_cast<uintptr_t>(CmpJoinBodyHC),
                            reinterpret_cast<uintptr_t>(&cc),flags,
                            reinterpret_cast<uintptr_t>(&caller),&result);
-    if (!okay && !inline_aot) {
+    if (!okay) {
       if (task->except_ch!=COMPILER_ERROR)
         RethrowHolyC();
       LexPutPos(cc);
     }
   }
-  if (okay) {
-    if (map_name)
-      MapFileWrite(*table,map_name,mapfile_drv_let);
-    CmpJoinResult(cc,*res,caller);
-  } else {
+  if (!okay) {
+    // CMain.HC leaves the failed parser and its tables on the task heap.
     if (cc.error_cnt<1)
       cc.error_cnt=1;
-    CmpJoinAbort(cc,*ctrl,*res,saved.next,coc,owner);
+    if (kernel_image)
+      CmpImageAbort(cc,*ctrl,*res,saved->next,table);
+    cc.aot=parent;
+    heap.Release(res);
+    if (!kernel_image)
+      heap.List(ctrl->bin);
     res=nullptr;
+  } else {
+    if (map_name) {
+      if (caller.frame.execute)
+        caller.frame.Invoke(htc.glbl_hash_table,MapFileWriteHC,map_name,mapfile_drv_let);
+      else
+        MapFileWrite(*htc.glbl_hash_table,map_name,mapfile_drv_let);
+    }
+    if (heap.frame) {
+      heap.frame->Invoke(htc.local_hash_table,HashTableDelHC);
+      heap.frame->Invoke(htc.glbl_hash_table,HashTableDelHC);
+    } else {
+      HashTableDelCpp(htc.local_hash_table);
+      HashTableDelCpp(htc.glbl_hash_table);
+    }
+    CmpJoinResult(cc,*res,caller,heap);
   }
-  if (htc.local_hash_table!=task->hash_table && htc.local_hash_table!=table)
-    HashTableDelCpp(htc.local_hash_table);
-  if (htc.glbl_hash_table!=task->hash_table && htc.glbl_hash_table!=table)
-    HashTableDelCpp(htc.glbl_hash_table);
-  HashTableDelCpp(table);
-  AOTCtrlDel(*ctrl);
   cc.aot=parent;
-  htc=saved;
-  Free(ctrl);
+  htc=*saved;
+  heap.Release(saved);
+  heap.Release(ctrl);
   cc.aotc=old;
-  cc.aot_depth=depth;
-  if (!okay && inline_aot)
-    RethrowHolyC();
+  --cc.aot_depth;
   return res;
 }
 
-// CMain.asm passes ownership to C++ outside the four HolyC arguments.
-static_assert(int(CJoinOwner::Caller)==0 && int(CJoinOwner::Buffer)==1 &&
-              int(CJoinOwner::Inline)==2);
-
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                               uint8_t mapfile_drv_let,CExeFrame frame,CJoinOwner owner)
+                               uint8_t mapfile_drv_let,CExeFrame frame)
 {
-  return CmpJoinLinked(cc,flags,map_name,mapfile_drv_let,{__builtin_frame_address(0),frame},owner);
+  return CmpJoinLinked(cc,flags,map_name,mapfile_drv_let,{__builtin_frame_address(0),frame});
 }
 
 static CAOTABI *CmpBufLinked(const char *buf,const char *map_name,int64_t *error_cnt,
-                              int64_t *warning_cnt,uint8_t mapfile_drv_let,const CStmtCaller &caller)
+                              int64_t *warning_cnt,uint8_t mapfile_drv_let,const CStmtCaller &caller,
+                              bool kernel_image=false)
 {
-  auto *cc=CmpCtrlNew(buf,CCF_DONT_FREE_BUF);
+  auto *cc=caller.frame.execute ? reinterpret_cast<CCmpCtrl *>(
+      caller.frame.Invoke(buf,CmpCtrlNewHC,CCF_DONT_FREE_BUF,nullptr)) :
+      CmpCtrlNew(buf,CCF_DONT_FREE_BUF);
   PrsMemory(cc);
   cc->flags|=CCF_AOT_COMPILE;
+  if (kernel_image)
+    cc->flags|=CCF_KERNEL_IMAGE;
   QueIns(*cc,*CurrentTask()->last_cc);
   auto *res=caller.frame.execute ?
-      reinterpret_cast<CAOTABI *>(caller.frame.Call(*cc,CmpJoinBufferHC,CMPF_LEX_FIRST,
+      reinterpret_cast<CAOTABI *>(caller.frame.Call(*cc,CmpJoinHC,CMPF_LEX_FIRST,
                                                      map_name,mapfile_drv_let)) :
-      CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,{CmpJoinHC,&caller},
-                    CJoinOwner::Buffer);
+      CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,{CmpJoinHC,&caller});
   if (error_cnt)
     *error_cnt=cc->error_cnt;
   if (warning_cnt)
     *warning_cnt=cc->warning_cnt;
   QueRem(*cc);
-  CmpCtrlDelCpp(cc);
+  if (res || kernel_image) {
+    if (caller.frame.execute)
+      caller.frame.Call(*cc,CmpCtrlDelHC);
+    else
+      CmpCtrlDelCpp(cc);
+  }
   return res;
 }
 
@@ -982,7 +1001,7 @@ void AOTDiscardAsm(const CIntermediateCodeABI &i)
 extern "C" CBinFile *CmpBufBinCpp(const char *source)
 {
   int64_t errors=0;
-  auto *aot=CmpBufLinked(source,nullptr,&errors,nullptr,0,{CmpBufHC});
+  auto *aot=CmpBufLinked(source,nullptr,&errors,nullptr,0,{CmpBufHC},true);
   if (!aot) return nullptr;
   auto *file=errors?nullptr:AOTBinMake(*aot);
   AOTBinDel(aot);
@@ -1140,7 +1159,6 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
 }
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
-extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC();
 extern "C" void ExePutSBodyHC();
 extern "C" bool ExePutSTry(const uintptr_t *rbp,CCmpCtrl *cc,uint64_t *result);
 

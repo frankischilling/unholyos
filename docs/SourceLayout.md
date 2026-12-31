@@ -1537,42 +1537,42 @@ assembly. In JIT mode `PrsStmt` adds inline labels to the function's
 queue. `InlineAsmProbe.HC` and `GotoProbe.HC` branch across those labels.
 In AOT mode `LexStmt2Bin` starts a new queue for each block. The assembler
 can look up a HolyC goto label in the enclosing function. A HolyC goto
-cannot use a label defined inside the assembly block. The rewrite drops
-the temporary label list when it restores the enclosing queue.
+cannot use a label defined inside the assembly block. As in the
+reference, `LexStmt2Bin` deletes the instruction queue and restores the
+enclosing compiler with `COCPopNoFree` and `COCAppend`. The block's
+temporary labels remain allocated. One `@@again` label accounted for
+128 bytes in the VMware comparison.
 
-On a compiler error, `CmpJoinAbort` unwinds pending stream contexts
-before releasing the module tables. A stream can borrow the task's
-symbol table. `CmpBuf` removes and frees its controller on both exits.
-The reference only calls `CmpCtrlDel` after success. The direct
-`CMPF_ASM_BLK` error path still leaves its records for the outer handler.
+`CmpJoin` saves a copy of the hash table context and installs the catch
+on its own HolyC frame. It accepts `Compiler` outside an assembly block.
+An exception in an inline assembly block reaches the enclosing handler
+with the block's records still in place. After an accepted error, the
+module handler frees its result and binary blocks, restores the previous
+context and releases the context copy and AOT controller. It leaves
+the failed parser and symbol tables allocated. `CmpBuf` unlinks the
+compiler on either return and calls `CmpCtrlDel` only on success.
 
-When `PrsStmt` calls `CmpJoin` for inline assembly in an AOT function,
-an error first returns to the block's own handler. It restores the
-function's local symbol table and passes the exception to the module
-handler. `COCAbortParse` discards the unfinished function without issuing
-more label diagnostics. `OptPass4` can also remove an unreachable `IC_ASM`
-before pass 10. `AOTDiscardAsm` frees an untransferred JIT block in either
-case. `ICF_CODE_FINAL` tracks the transfer for that instruction, since
-`cc.pass` can still refer to a previous function.
+The native image writer calls `CmpBufBinCpp` to build temporary kernel
+configuration functions. These run in the caller's task. If a size
+expression fails, `CmpImageAbort` releases its private compiler tables,
+queues and unfinished module. The public HolyC entries keep their
+original ownership rules.
 
-`CmpBuf` returns the parent and its child records, including skipped
-blocks. `PrsFun` emits `IC_ENTER` first, so a child whose `rip` is still
-zero owns its original image and absolute address list. The other
-children share the function image and have transferred their sites.
-`AOTChildrenDel` uses that distinction when a module fails or `Cmp`
-finishes writing the binary. This avoids retaining skipped buffers after
-the parent goes away.
+`PrsExpression` reports an unbalanced operator stack before the call to
+`Free`. If that report throws, the stack stays allocated. An invalid
+local export in `PrsAsmBlk` also keeps the label record and its name.
+[PrsAbortProbe.HC](../Linux/Fixtures/PrsAbortProbe.HC) checks the error
+count, compiler and exception stacks and both heaps after eight failures
+in source and loaded code.
 
-A failed call can leave the argument queues and their enclosing function
-on different levels of the parser stack. `PrsFunCall` keeps the outer
-frame linked while parsing arguments. `PrsFor` reuses its saved frame for
-the increment until the body parses. Both changes let `CmpBuf` release
-each unfinished queue once, including the case where `COCPush` copied a
-queue head just before the error. `PrsExpression` frees its own operator
-stack before reporting the second parse error. It leaves a caller's
-stack alone. [PrsAbortProbe.HC](../Linux/Fixtures/PrsAbortProbe.HC)
-checks the error count, compiler and exception stacks, and both heaps
-after eight failures in source and loaded code.
+`CmpBuf` returns the parent and its child records on success, including
+skipped blocks. `PrsFun` emits `IC_ENTER` first, so a child whose `rip`
+is still zero owns its original image and absolute address list. The
+other children share the function image and have transferred their
+sites. `AOTChildrenDel` uses that distinction when `Cmp` finishes writing
+the binary. `OptPass4` can also discard an unreachable `IC_ASM` before
+pass 10. `ICF_CODE_FINAL` distinguishes transferred JIT code from a block
+that `AOTDiscardAsm` can free.
 
 [`AsmAbortProbe.HC`](../Linux/Fixtures/AsmAbortProbe.HC) checks the
 task's heap counters and active compiler after eight errors in
@@ -1761,9 +1761,9 @@ The two warnings also have different callers. `AsmStoreNum` calls
 `LexWarn` while `PrsAsmInst` still has the current operands. A forward
 branch reaches `AsmResolve` through `AOTLocalsResolve` when the assembler
 closes the local scope. A global label goes through `AOTGlblsResolve`
-at the end of `CmpJoin`. Its private exception adapter carries the caller
-from `CmpBuf` or `PrsStmt` across the checked call. The public `CmpJoin`
-still takes four arguments. The indexed parser keeps the same distinction
+at the end of `CmpJoin`. The handler in `Compiler/CMain.asm` reads
+the compiler and flags from that entry's four-argument frame. The
+caller can be `CmpBuf` or `PrsStmt`. The indexed parser keeps the same distinction
 when applying fixups after parsing. Direct calls from HolyC retain
 the caller's own frames, including on a branch range error.
 
@@ -10082,9 +10082,8 @@ entry or break label. The first 88 bytes still hold a `CCodeMisc`.
 The record now lives until `COCDel` frees the label. This saves one
 allocation per record and keeps the storage reachable if parsing throws.
 
-`CmpBuf` discards the active instruction and label queues before it
-pops the failed compiler context. A direct `CmpJoin` caller still owns
-its queue. `SwitchAbortProbe.HC` checks the task's heap counters and
+A failed `CmpBuf` call retains its instruction and label queues on
+the task heap. `SwitchAbortProbe.HC` checks the task's heap counters and
 active compiler after eight rejected buffers. The cases include nested
 switches, missing delimiters and a duplicate following inline assembly
 in the second function of a module.
