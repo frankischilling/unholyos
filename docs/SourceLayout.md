@@ -14355,9 +14355,21 @@ hash thresholds, sibling order, focus callbacks and interrupt state.
 The shared native allocator rejects nonpositive requests.
 `CMemLock` in `Kernel/KernelB.UHPP` uses the carry flag from the locked
 bit test to retry, pausing only on contention. It saves and restores
-flags as in `Kernel/Mem/MemPag.HC`. The first free-list lookup runs
-inline with pool accounting. The fallback keeps the reference order
-of the unbucketed list followed by larger buckets.
+flags as in `Kernel/Mem/MemPag.HC`. The HolyC entries in `MemPag.asm` save the
+registers and align the stack at the call site. A page hit takes the
+head of the requested bucket. Only the native 4 KiB allocation needs
+to search that bucket for an aligned end. The fallback checks the
+unbucketed list before it tries larger sizes.
+
+[PagePoolProbe.HC](../Linux/Fixtures/PagePoolProbe.HC) fills a private
+2,887-page pool. Requests for 256 and 257 pages both take 258 pages.
+A request for 258 takes 514. Once the unbucketed list is empty, a
+two-page request skips buckets 8 and 9 and takes all 1,026 pages in
+bucket 10. A 256-page request can take the 514-page blocks in bucket 9
+after it uses both entries in bucket 8. The probe also returns the
+same 61-page block to the pool 64 times through `MAlloc` and `Free`,
+checking the task links, size and byte counts on every pass.
+
 `Kernel/Mem/HeapCtrl.UCPP` follows `HeapCtrlInit` and `HeapCtrlDel` in
 `Kernel/Mem/HeapCtrl.HC`. Initialization preserves unrelated fields in
 a supplied header. The HolyC entry uses a zeroed allocation when the

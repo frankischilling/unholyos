@@ -1,5 +1,4 @@
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 
 GLOBAL SysBadFreeHC,SysBadMAllocHC,MemPagAllocHC,MemPagFreeHC
 GLOBAL MemPagTaskAllocHC,MemPagTaskFreeHC
@@ -8,6 +7,7 @@ EXTERN MemPagTaskAllocCpp,MemPagTaskFreeCpp
 
 SECTION .text
 BITS 64
+; Expand the HolyC frame here so a page hit avoids the shared setup call.
 HOLYC_CPP SysBadFreeHC,SysBadFreeCpp,1
 HOLYC_CPP SysBadMAllocHC,SysBadMAllocCpp,1
 HOLYC_CPP MemPagAllocHC,MemPagAllocCpp,2
