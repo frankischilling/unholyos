@@ -856,6 +856,7 @@ struct CCharacterGraphicsTest
   }
 
   bool verify_editor_input=false;
+  bool compiler_commands=false;
 
   bool quick_setup() const
   {
@@ -871,7 +872,7 @@ struct CCharacterGraphicsTest
     }
     type_command(line);
     wait_text(line);
-    if (quick_setup())
+    if (quick_setup() || compiler_commands)
       TerminalEnter(vm);
     else
       key("ret");

@@ -468,24 +468,45 @@ timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 89 targets.
-Of the 19 runners that share these tests, six get four accelerated
-targets and 13 get five.
-Its `--kvm` option tells the workflow when to allow access to
-`/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 130 targets.
+Three runners get six accelerated targets each and 16 get seven.
+The installer keeps its own runner. `TestPlan --kvm` tells the workflow
+when to allow access to `/dev/kvm`. The list includes the DolDoc links,
+fixed-point lecture,
 three startup memory sizes, tour macros, search and debugging, source
-maps, task reports, statement diagnostics and two OS suite tests.
+maps, task reports, statement diagnostics and three OS suite tests.
 It also includes processor services, function records, Progress,
 the database, the supplemental runtime and memory checks, and the
 one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
 still runs all 900,000 allocation and free pairs on either accelerator.
 
-The 44 targets in `CI_TEXT_TESTS` run 64 boots per compiler.
+The 59 targets in `CI_TEXT_TESTS` run 91 TestBoot commands per compiler.
 That list is part of `CI_KVM_TESTS`, so the planner counts their time and
 spreads them across the same runners. The test driver reads
 `TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
 through `FRAME_ACCEL` for these targets on CI. Reference boots keep the
 original machine settings.
+
+The assembly label and module checks wait for each command to appear
+on the terminal. Then the driver sends the Enter press and release
+together. The checks still read back the emitted modules and run the
+guest code. On one host, four guests at a time ran all 11 tests in
+65.48 seconds with the previous driver and TCG, then 51.19 seconds
+with the new driver and KVM. Both runs used the same GCC ISO. With
+the Clang ISO, the new driver ran first and took 50.86 seconds.
+The previous driver took 66.51 seconds.
+
+FontEd waits for the selection colors on the letter
+`a` before painting. The first pixel of both glyph zero and `a` is
+blank, so the background color alone cannot identify the selected
+letter. Both file search forms must show the expected name beside
+FIND while FILE MASK is visible.
+
+The supplemental installer and the floating-point branch tests keep
+software emulation. In two local KVM trials the installer ran out of
+time before the copy finished. Both TCG runs copied all 692 files.
+The Clang KVM run of `--float-branches` differed at expression index 12.
+The TCG run matched the expected bits for all 16 results.
 
 On four cores with QEMU 8.2.2, 17 groups ran 35 boots per compiler.
 After building their inputs, `make -rR -j4 CI_SHARD=1` took 55 seconds

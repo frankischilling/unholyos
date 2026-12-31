@@ -1946,9 +1946,9 @@ static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
                             "ParserWarningProbe.HC");
     auto run = [&](const fs::path &capture, CDesktopTest test) {
       fs::create_directories(capture);
-      CMonitor vm(argv[2], argv[3], capture, "pc", "512", false, {}, false,
-                  reference);
-      vm.Connect();
+      const auto *accel=reference ? nullptr : std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2],argv[3],capture,FrameMachine(accel),"512",false,{},false,reference);
+      vm.Connect(accel);
       DriveCharacterGraphics(vm, capture,
                              reference ? "" : vm.Boot(capture / "serial.log"),
                              reference, false, false, false, false, false,
