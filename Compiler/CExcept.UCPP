@@ -233,9 +233,10 @@ void UnusedExternWarning(CCmpCtrl &cc,const CHashClass &cls)
   UnusedExternWarningLinked(cc,cls,{UnusedExternWarningHC});
 }
 
-extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls)
+extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls,CExeFrame frame)
 {
-  UnusedExternWarningLinked(cc,cls,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  frame.Invoke("Unused extern '%s'\n",PrintWarnHC,1,cls.sym.hash.str);
+  cc.warning_cnt++;
 }
 
 extern "C" void ParenWarningCpp(CCmpCtrl &cc)

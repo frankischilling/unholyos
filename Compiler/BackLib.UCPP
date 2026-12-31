@@ -462,7 +462,8 @@ extern "C" void ICMovCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t 
 }
 
 extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
-                         uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip)
+                         uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip,
+                         CExeFrame frame)
 {
   switch (ICMode(t1)) {
   case MDF_REG: {
@@ -476,7 +477,7 @@ extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t 
       ICU8Cpp(i,0x68);
       ICU32Cpp(i,d2);
       if ((cc.flags&CCF_AOT_COMPILE) && buf && !(cc.flags&CCF_NO_ABSS)) {
-        auto *a=reinterpret_cast<CAOTAbsAddrABI *>(CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap));
+        auto *a=CCmpHeap(&frame).Zero<CAOTAbsAddrABI>();
         if (!a)
           RaiseHolyC(0x6D654D74754FULL);
         a->next=cc.aotc->abss;

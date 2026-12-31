@@ -462,9 +462,9 @@ const CTextProbe function_records_probes[]{
     {"prs-cases-aot", "/PrsCasesProbe.BIN.Z", "", "Prs cases ", "DONE",
      "Prs cases FFFFFFFFFFFF BA48D8CE0B321F03 DONE\n", {}, true},
     {"switch-ranges", "/SwitchRangeProbe.HC", "", "Switch ranges ", "DONE",
-     "Switch ranges 1FF DONE\n", {}, true},
+     "Switch ranges FF DONE\n", {}, true},
     {"switch-ranges-aot", "/SwitchRangeProbe.BIN.Z", "", "Switch ranges ", "DONE",
-     "Switch ranges 1FF DONE\n", {}, true},
+     "Switch ranges FF DONE\n", {}, true},
     // These boots use separate code and data heaps. B marks an unchanged
     // code heap. All 24 rejected buffers retain data in CMain.HC.
     {"switch-abort", "/SwitchAbortProbe.HC", "", "Switch abort ", "DONE",

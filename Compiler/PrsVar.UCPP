@@ -1,10 +1,10 @@
 #include "CompilerB.UHPP"
 
 // Linked initializers and declarations from Terry A. Davis's Compiler/PrsVar.HC.
-static uint8_t *PrsBuffer(size_t size,bool data)
+static uint8_t *PrsBuffer(const CStmtCaller &caller,size_t size,bool data)
 {
-  auto *task=CurrentTask();
-  return static_cast<uint8_t *>(PrsMemory(MAlloc(size,data?task->data_heap:task->code_heap)));
+  return static_cast<uint8_t *>(PrsMemory(
+      CCmpHeap(&caller.frame).Alloc(size,data?nullptr:CurrentTask()->code_heap)));
 }
 
 extern "C" void PrsVarInitHC(),PrsStaticInitHC(),COCCompileHC(),PrsClassHC(),PrsTypeHC();
@@ -14,16 +14,21 @@ static void PrsVarInit2Linked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
                               uint8_t **base,uint8_t data_heap,int64_t pass,
                               const CStmtCaller &caller);
 
-static void PrsInitCode(CCmpCtrl &cc,const CCmpCaller &caller)
+static void PrsInitCode(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  ICAddCpp(cc,IC_RET,0,nullptr);
+  caller.ICAdd(cc,IC_RET,0,nullptr);
   int64_t size;
-  if (auto *code=COCCompileLinked(cc,&size,nullptr,nullptr,{COCCompileHC,&caller})) {
-    auto *site=AOTSiteNew(nullptr,cc.aotc->rip,IET_MAIN);
+  auto *code=caller.frame.execute ?
+      reinterpret_cast<uint8_t *>(caller.frame.Call(cc,COCCompileHC,&size,nullptr,nullptr)):
+      COCCompileLinked(cc,&size,nullptr,nullptr,{COCCompileHC,&caller});
+  if (code) {
+    auto *site=CCmpHeap(&caller.frame).Zero<CAOTImportExport>();
     PrsMemory(site);
+    site->type=IET_MAIN;
+    site->rip=cc.aotc->rip;
     QueIns(*site,*cc.aot->record.last_ie);
     AOTStoreBytes(cc,code,size);
-    Free(code);
+    CCmpHeap(&caller.frame).Release(code);
   }
 }
 
@@ -45,8 +50,8 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
   if (auto *m=c->member_lst_and_root) {
     if (cc.token!='{')
       caller.Except(cc,"Expecting '{' at ");
-    LexPopNoRestoreCpp(cc);
-    LexPushCpp(cc);
+    caller.LexPopNoRestore(cc);
+    caller.LexPush(cc);
     caller.Lex(cc);
     for (;m;m=m->next) {
       caller.Parse(cc,PrsVarInit2HC,PrsVarInit2Linked,&dst,m->member_class,m->dim,
@@ -54,7 +59,7 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
       if (cc.token==',')
         caller.Lex(cc);
     }
-    LexPopNoRestoreCpp(cc);
+    caller.LexPopNoRestore(cc);
     if (cc.token!='}')
       caller.Except(cc,"Missing '}' at ");
     caller.Lex(cc);
@@ -63,13 +68,13 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
     bool str=c->ptr_stars_cnt==1 && (c[-1].raw_type==RT_I8 || c[-1].raw_type==RT_U8) &&
              !dim && cc.token==TK_STR;
     if ((old&CCF_AOT_COMPILE) && str) {
-      LexPopNoRestoreCpp(cc);
+      caller.LexPopNoRestore(cc);
       int64_t len;
       auto *text=LexExtStr(cc,caller.frame,&len);
       if (pass==2) {
         auto &aot=*cc.aotc;
         auto *addr=static_cast<CAOTAbsAddrABI *>(PrsMemory(
-            CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap)));
+            CCmpHeap(&caller.frame).Zero<CAOTAbsAddrABI>()));
         addr->next=aot.abss;
         addr->type=AAT_ADD_U64;
         aot.abss=addr;
@@ -77,7 +82,7 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
         MemCpy(dst,&aot.rip,8);
         AOTStoreBytes(cc,reinterpret_cast<const uint8_t *>(text),len);
       }
-      Free(text);
+      CCmpHeap(&caller.frame).Release(text);
     } else {
       cc.flags=CCF_NO_ABSS|(cc.flags&~(CCF_AOT_COMPILE|CCF_HAS_MISC_DATA|CCF_NOT_CONST));
       int64_t type=RT_I64;
@@ -85,16 +90,21 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
       if ((old&CCF_AOT_COMPILE) && (cc.flags&CCF_NOT_CONST) &&
           !(cc.opts&(1LL<<OPTf_GLBLS_ON_DATA_HEAP))) {
         cc.flags=(cc.flags&~CCF_NO_ABSS)|CCF_AOT_COMPILE;
-        Free(code);
+        CCmpHeap(&caller.frame).Release(code);
         if (pass==2) {
           MemSet(dst,0,c->size);
-          LexPopRestoreCpp(cc);
+          caller.LexPopRestore(cc);
           caller.Lex(cc);
-          COCPushCpp(cc);
-          COCInitCpp(cc);
-          ICAddCpp(cc,IC_ABS_ADDR,rip,c+1);
-          ICAddCpp(cc,IC_IMM_I64,dst-*base,c+1);
-          ICAddCpp(cc,IC_ADD,0,c+1);
+          if (caller.frame.execute) {
+            caller.frame.Call(cc,COCPushHC);
+            caller.frame.Call(cc,COCInitHC);
+          } else {
+            COCPushCpp(cc);
+            COCInitCpp(cc);
+          }
+          caller.ICAdd(cc,IC_ABS_ADDR,rip,c+1);
+          caller.ICAdd(cc,IC_IMM_I64,dst-*base,c+1);
+          caller.ICAdd(cc,IC_ADD,0,c+1);
           if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,true,nullptr))
             caller.ThrowCompiler();
           auto *i=cc.coc.coc_head.last;
@@ -102,19 +112,22 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
             i->base.ic_code=IC_NOP1;
             i->ic_flags=0;
           }
-          ICAddCpp(cc,IC_ASSIGN,0,c);
-          ICAddCpp(cc,IC_END_EXP,0,c,ICF_RES_NOT_USED);
+          caller.ICAdd(cc,IC_ASSIGN,0,c);
+          caller.ICAdd(cc,IC_END_EXP,0,c,ICF_RES_NOT_USED);
           PrsInitCode(cc,caller);
-          COCPopCpp(cc);
+          if (caller.frame.execute)
+            caller.frame.Call(cc,COCPopHC);
+          else
+            COCPopCpp(cc);
         } else
-          LexPopNoRestoreCpp(cc);
+          caller.LexPopNoRestore(cc);
       } else {
-        LexPopNoRestoreCpp(cc);
+        caller.LexPopNoRestore(cc);
         if (!code)
           caller.ThrowCompiler();
         auto value=caller.Run(code);
         if (!(cc.flags&CCF_HAS_MISC_DATA) || pass==1)
-          Free(code);
+          CCmpHeap(&caller.frame).Release(code);
         value=PrsConvertValue(value,type,*c);
         MemCpy(dst,&value,c->size);
       }
@@ -146,29 +159,29 @@ static void PrsVarInit2Linked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
   auto *d=dim.next;
   if (!d) {
     caller.Parse(cc,PrsVarInitHC,PrsVarInitLinked,out,c,nullptr,rip,base,data_heap,pass);
-    LexPushCpp(cc);
+    caller.LexPush(cc);
   } else if (!c->ptr_stars_cnt && (c->raw_type==RT_I8 || c->raw_type==RT_U8) &&
              cc.token==TK_STR) {
-    LexPopNoRestoreCpp(cc);
+    caller.LexPopNoRestore(cc);
     int64_t n;
     auto *text=LexExtStr(cc,caller.frame,&n);
     if (d->cnt<0) {
       d->cnt=n;
       dim.total_cnt=n*d->total_cnt;
-      Free(*base);
-      *out=*base=PrsBuffer(n,data_heap);
+      CCmpHeap(&caller.frame).Release(*base);
+      *out=*base=PrsBuffer(caller,n,data_heap);
     }
     auto size=d->cnt<n?d->cnt:n;
     MemCpy(*out,text,size);
     if (d->cnt>size)
       MemSet(*out+size,0,d->cnt-size);
     *out+=d->cnt;
-    Free(text);
-    LexPushCpp(cc);
+    CCmpHeap(&caller.frame).Release(text);
+    caller.LexPush(cc);
   } else {
     if (cc.token=='{') {
-      LexPopNoRestoreCpp(cc);
-      LexPushCpp(cc);
+      caller.LexPopNoRestore(cc);
+      caller.LexPush(cc);
       caller.Lex(cc);
     }
     if (d->cnt<0) {
@@ -177,7 +190,7 @@ static void PrsVarInit2Linked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
       int64_t n=0;
       size_t width=d->total_cnt*c->size;
       while (cc.token!='}') {
-        auto *v=reinterpret_cast<CVI2 *>(PrsBuffer(sizeof(CVI2)+width,true));
+        auto *v=reinterpret_cast<CVI2 *>(PrsBuffer(caller,sizeof(CVI2)+width,true));
         auto *dst=reinterpret_cast<uint8_t *>(v+1);
         caller.Parse(cc,PrsVarInit2HC,PrsVarInit2Linked,&dst,c,*d,rip,base,data_heap,pass);
         QueIns(*v,*head.last);
@@ -188,13 +201,13 @@ static void PrsVarInit2Linked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
       caller.Lex(cc);
       d->cnt=n;
       dim.total_cnt=n*d->total_cnt;
-      Free(*base);
-      auto *dst=*base=PrsBuffer(width*n,data_heap);
+      CCmpHeap(&caller.frame).Release(*base);
+      auto *dst=*base=PrsBuffer(caller,width*n,data_heap);
       for (auto *v=head.next;v!=&head;) {
         auto *next=v->next;
         MemCpy(dst,v+1,width);
         dst+=width;
-        Free(v);
+        CCmpHeap(&caller.frame).Release(v);
         v=next;
       }
       *out=dst;
@@ -235,8 +248,13 @@ static void PrsStaticInitLinked(CCmpCtrl &cc,CMemberLst &m,int64_t pass,const CS
 {
   auto *dst=m.static_data;
   if ((cc.flags&CCF_AOT_COMPILE) && pass==2) {
-    COCPushCpp(cc);
-    COCInitCpp(cc);
+    if (caller.frame.execute) {
+      caller.frame.Call(cc,COCPushHC);
+      caller.frame.Call(cc,COCInitHC);
+    } else {
+      COCPushCpp(cc);
+      COCInitCpp(cc);
+    }
   }
   caller.Parse(cc,PrsVarInit2HC,PrsVarInit2Linked,&dst,m.member_class,m.dim,
                m.static_data_rip,&m.static_data,bool(cc.flags&CCF_AOT_COMPILE),pass);
@@ -244,7 +262,10 @@ static void PrsStaticInitLinked(CCmpCtrl &cc,CMemberLst &m,int64_t pass,const CS
     auto &head=cc.coc.coc_head;
     if (head.next!=reinterpret_cast<CIntermediateCodeABI *>(&head))
       PrsInitCode(cc,caller);
-    COCPopCpp(cc);
+    if (caller.frame.execute)
+      caller.frame.Call(cc,COCPopHC);
+    else
+      COCPopCpp(cc);
   }
 }
 
@@ -267,7 +288,7 @@ static void PrsArrayDimsLinked(CCmpCtrl &cc,int64_t mode,CArrayDim &dim,const CS
       if (n<0)
         caller.Except(cc,"Invalid array size at ");
     }
-    auto *axis=static_cast<CArrayDim *>(PrsMemory(MAlloc(sizeof(CArrayDim),CurrentTask()->data_heap)));
+    auto *axis=static_cast<CArrayDim *>(PrsMemory(CCmpHeap(&caller.frame).Alloc(sizeof(CArrayDim))));
     *axis={nullptr,n,1};
     auto *d=&dim;
     for (;;) {
@@ -289,8 +310,8 @@ extern "C" void PrsArrayDimsCpp(CCmpCtrl &cc,int64_t mode,CArrayDim &dim,CExeFra
 
 static void PrsAdvance(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  LexPopNoRestoreCpp(cc);
-  LexPushCpp(cc);
+  caller.LexPopNoRestore(cc);
+  caller.LexPush(cc);
   caller.Lex(cc);
 }
 
@@ -343,7 +364,7 @@ CHashClass *PrsTypeLinked(CCmpCtrl &cc,CHashClass **base,int64_t *mode,CMemberLs
     } else if (!uint8_t(how>>8))
       *ident=nullptr;
     else if (cc.token==',' || cc.token==';' || cc.token==')') {
-      *ident=StrNew("_anon_",CurrentTask()->data_heap);
+      *ident=CCmpHeap(&caller.frame).Copy("_anon_");
       m->flags|=MLF_NO_UNUSED_WARN;
     } else
       caller.Except(cc,"Expecting identifier at ");
@@ -380,9 +401,14 @@ extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,C
                        {__builtin_frame_address(0),frame});
 }
 
-static CMemberLst *PrsMember(int64_t reg)
+extern "C" void MemberLstNewHC();
+
+static CMemberLst *PrsMember(int64_t reg,const CStmtCaller &caller)
 {
-  return static_cast<CMemberLst *>(PrsMemory(MemberLstNewCpp(reg)));
+  auto *m=caller.frame.execute && CCmpHeap::Active() ?
+      reinterpret_cast<CMemberLst *>(caller.frame.Invoke(reinterpret_cast<void *>(reg),MemberLstNewHC)):
+      MemberLstNewCpp(reg);
+  return static_cast<CMemberLst *>(PrsMemory(m));
 }
 
 extern "C" void PrsDotDotDotHC(),MemberAddHC();
@@ -392,13 +418,13 @@ static void PrsDotDotDotLinked(CCmpCtrl &cc,CHashFun &f,int64_t reg,const CStmtC
   f.cls.flags|=FF_DOT_DOT_DOT;
   caller.Lex(cc);
   for (int j=0;j<2;j++) {
-    auto *m=PrsMember(reg);
+    auto *m=PrsMember(reg,caller);
     m->flags=MLF_DOT_DOT_DOT;
     m->member_class=cmp.internal_types[RT_I64];
-    m->str=StrNew(j?"argv":"argc",CurrentTask()->data_heap);
+    m->str=CCmpHeap(&caller.frame).Copy(j?"argv":"argc");
     if (j) {
       m->dim.total_cnt=127;
-      m->dim.next=static_cast<CArrayDim *>(PrsMemory(MAlloc(sizeof(CArrayDim),CurrentTask()->data_heap)));
+      m->dim.next=static_cast<CArrayDim *>(PrsMemory(CCmpHeap(&caller.frame).Alloc(sizeof(CArrayDim))));
       *m->dim.next={nullptr,127,1};
     }
     m->offset=f.cls.size;
@@ -451,22 +477,22 @@ static void PrsStatic(CCmpCtrl &cc,CMemberLst &m,int64_t size,int64_t old,
     size=0;
   auto bytes=(size+7)&~7LL;
   bool aot=cc.flags&CCF_AOT_COMPILE;
-  m.static_data=PrsBuffer(bytes,aot);
+  m.static_data=PrsBuffer(caller,bytes,aot);
   if (aot) {
     m.static_data_rip=cc.aotc->rip;
     for (int64_t j=0;j<bytes;j+=8)
       AOTStoreCodeU64Cpp(cc,0);
   } else if (sys_var_init_flag)
     MemSet(m.static_data,sys_var_init_val,bytes);
-  LexPopNoRestoreCpp(cc);
+  caller.LexPopNoRestore(cc);
   if (cc.token=='=') {
     cc.flags=(cc.flags&~CCF_DONT_MAKE_RES)|(old&CCF_DONT_MAKE_RES);
     if (unknown) {
-      LexPushCpp(cc);
-      LexPushCpp(cc);
+      caller.LexPush(cc);
+      caller.LexPush(cc);
       caller.Lex(cc);
       caller.Parse(cc,PrsStaticInitHC,PrsStaticInitLinked,m,1);
-      LexPopNoRestoreCpp(cc);
+      caller.LexPopNoRestore(cc);
       size=m.member_class->size*m.dim.total_cnt;
       bytes=(size+7)&~7LL;
       if (aot) {
@@ -474,19 +500,19 @@ static void PrsStatic(CCmpCtrl &cc,CMemberLst &m,int64_t size,int64_t old,
           AOTStoreCodeU64Cpp(cc,0);
       } else if (sys_var_init_flag)
         MemSet(m.static_data,sys_var_init_val,bytes);
-      LexPopRestoreCpp(cc);
+      caller.LexPopRestore(cc);
     }
-    LexPushCpp(cc);
+    caller.LexPush(cc);
     caller.Lex(cc);
     caller.Parse(cc,PrsStaticInitHC,PrsStaticInitLinked,m,2);
-    LexPopNoRestoreCpp(cc);
+    caller.LexPopNoRestore(cc);
     if (aot && size>0)
       AOTPatchBytes(cc,m.static_data_rip,m.static_data,size);
     m.use_cnt=0;
     cc.flags|=CCF_DONT_MAKE_RES;
   }
   if (aot)
-    Free(m.static_data);
+    CCmpHeap(&caller.frame).Release(m.static_data);
 }
 
 static void PrsDefault(CCmpCtrl &cc,CMemberLst &m,const CStmtCaller &caller)
@@ -503,11 +529,11 @@ static void PrsDefault(CCmpCtrl &cc,CMemberLst &m,const CStmtCaller &caller)
       caller.ThrowCompiler();
     m.dft_val=PrsConvertValue(caller.Run(code),type,*OptClassFwd(m.member_class));
     if (cc.flags&CCF_HAS_MISC_DATA) {
-      auto *s=StrNew(reinterpret_cast<const char *>(m.dft_val),CurrentTask()->data_heap);
+      auto *s=CCmpHeap(&caller.frame).Copy(reinterpret_cast<const char *>(m.dft_val));
       m.dft_val=reinterpret_cast<uintptr_t>(s);
       m.flags|=MLF_STR_DFT_AVAILABLE;
     }
-    Free(code);
+    CCmpHeap(&caller.frame).Release(code);
     cc.flags|=old&CCF_HAS_MISC_DATA;
   }
   m.flags|=MLF_DFT_AVAILABLE;
@@ -517,7 +543,7 @@ static void PrsClassMeta(CCmpCtrl &cc,CMemberLst &m,const CStmtCaller &caller)
 {
   while (cc.token==TK_IDENT) {
     auto *meta=static_cast<CMemberLstMeta *>(PrsMemory(
-        MAlloc(sizeof(CMemberLstMeta),CurrentTask()->data_heap)));
+        CCmpHeap(&caller.frame).Alloc(sizeof(CMemberLstMeta))));
     meta->next=m.meta;
     m.meta=meta;
     meta->str=cc.cur_str;
@@ -584,9 +610,9 @@ void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
       caller.Except(cc,"Expecting type at ");
     for (bool first=true;;first=false) {
       auto *base=reinterpret_cast<CHashClass *>(hash);
-      LexPushCpp(cc);
+      caller.LexPush(cc);
       caller.Lex(cc);
-      auto *m=PrsMember(reg);
+      auto *m=PrsMember(reg,caller);
       reg=REG_UNDEF;
       auto kind=uint8_t(mode>>8);
       if (kind==PRS1B_STATIC_LOCAL_VAR) {
@@ -621,14 +647,14 @@ void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
           m->size=size;
           if (cc.token=='=') {
             cc.flags=(cc.flags&~CCF_DONT_MAKE_RES)|(old&CCF_DONT_MAKE_RES);
-            LexPopRestoreCpp(cc);
+            caller.LexPopRestore(cc);
             caller.Lex(cc);
             if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,true,nullptr))
               caller.ThrowCompiler();
             m->use_cnt=0;
             cc.flags|=CCF_DONT_MAKE_RES;
           } else
-            LexPopNoRestoreCpp(cc);
+            caller.LexPopNoRestore(cc);
           break;
         }
         case PRS1B_FUN_ARG:
@@ -646,7 +672,7 @@ void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
             cc.class_dol_offset=overlay?origin:c.size;
             PrsClassMeta(cc,*m,caller);
           }
-          LexPopNoRestoreCpp(cc);
+          caller.LexPopNoRestore(cc);
           break;
       }
       if (cc.token==',') {

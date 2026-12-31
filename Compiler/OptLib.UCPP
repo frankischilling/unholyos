@@ -227,8 +227,10 @@ static CIntermediateCodeABI *OptBranchSlot(CIntermediateCodeABI *tree,CHashClass
 
 // OptBrZero and OptBrNotZero have the same list edits with opposite
 // conditions. A chain of NOTs only needs one walk backwards.
-static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
+static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz,
+                                    const CExeFrame *frame)
 {
+  CCmpHeap heap(frame);
   auto &op=i.base.ic_code;
   auto *prev=OptLagCpp(&i);
   while (prev && prev->base.ic_code==IC_NOT) {
@@ -238,7 +240,9 @@ static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
     i.ic_flags|=prev->ic_flags;
     i.t.arg1_class=prev->t.arg1_class;
     i.t.arg1_tree=prev->t.arg1_tree;
-    OptFreeCpp(prev);
+    heap.OptFree(prev);
+    if (heap.frame)
+      return OptBrCall(*heap.frame,cc,i,nz);
     prev=OptLagCpp(&i);
   }
   if (!prev)
@@ -271,7 +275,7 @@ static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
   i.t.arg2_class=prev->t.arg2_class;
   i.t.arg1_tree=prev->t.arg1_tree;
   i.t.arg2_tree=prev->t.arg2_tree;
-  OptFreeCpp(prev);
+  heap.OptFree(prev);
   if ((i.ic_flags&ICF_PUSH_CMP) && IC_BR_NOT_EQU<=op && op<=IC_BR_LESS_EQU &&
       !(i.ic_flags&ICF_USE_F64)) {
     op+=IC_BR_EQU_EQU2-IC_BR_EQU_EQU;
@@ -291,12 +295,16 @@ static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
     if (nz!=first_nz) {
       op=IC_LABEL;
       i.ic_flags=0;
-      i.ic_data=reinterpret_cast<int64_t>(COCMiscNewCpp(cc,CMT_LABEL));
+      i.ic_data=heap.frame?heap.frame->Call(cc,COCMiscNewHC,CMT_LABEL):
+          reinterpret_cast<int64_t>(COCMiscNewCpp(cc,CMT_LABEL));
     }
     auto *first=OptBranchSlot(i.t.arg1_tree,i.t.arg1_class,i.ic_data,first_nz);
-    OptBr(cc,*first,first_nz);
+    if (heap.frame)
+      OptBrCall(*heap.frame,cc,*first,first_nz);
+    else
+      OptBr(cc,*first,first_nz,nullptr);
     auto *second=OptBranchSlot(i.t.arg2_tree,i.t.arg2_class,target,nz);
-    result=OptBr(cc,*second,nz);
+    result=heap.frame?OptBrCall(*heap.frame,cc,*second,nz):OptBr(cc,*second,nz,nullptr);
     if (nz==first_nz)
       OptSetNOP1Cpp(i);
   }
@@ -307,14 +315,16 @@ static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
   return result;
 }
 
-extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i)
+extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                              CExeFrame frame)
 {
-  return OptBr(cc,i,false);
+  return OptBr(cc,i,false,&frame);
 }
 
-extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i)
+extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                              CExeFrame frame)
 {
-  return OptBr(cc,i,true);
+  return OptBr(cc,i,true,&frame);
 }
 
 extern "C" void OptFixSizeOfCpp(CIntermediateCodeABI &a,CIntermediateCodeABI &push,

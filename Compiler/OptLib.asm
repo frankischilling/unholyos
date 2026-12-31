@@ -56,11 +56,11 @@ HOLYC_CPP OptFixupUnaryOpHC,OptFixupUnaryOpCpp,3,1
 
 GLOBAL OptBrZeroHC
 EXTERN OptBrZeroCpp
-HOLYC_CPP OptBrZeroHC,OptBrZeroCpp,2
+HOLYC_COMMAND OptBrZeroHC,OptBrZeroCpp,2,0,HC_CALL_USER
 
 GLOBAL OptBrNotZeroHC
 EXTERN OptBrNotZeroCpp
-HOLYC_CPP OptBrNotZeroHC,OptBrNotZeroCpp,2
+HOLYC_COMMAND OptBrNotZeroHC,OptBrNotZeroCpp,2,0,HC_CALL_USER
 
 GLOBAL OptFixSizeOfHC
 EXTERN OptFixSizeOfCpp

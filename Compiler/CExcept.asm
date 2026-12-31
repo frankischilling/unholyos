@@ -50,7 +50,7 @@ LexBootDbg:
 
 GLOBAL UnusedExternWarningHC
 EXTERN UnusedExternWarningCpp
-HOLYC_CPP UnusedExternWarningHC,UnusedExternWarningCpp,2
+HOLYC_COMMAND UnusedExternWarningHC,UnusedExternWarningCpp,2,0,HC_CALL_PRINT_HEAP
 
 GLOBAL ParenWarningHC
 EXTERN ParenWarningCpp

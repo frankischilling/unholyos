@@ -366,10 +366,10 @@ extern "C" void ICXorEquCpp(CIntermediateCodeABI &i,int64_t rip)
 }
 
 static void ICSwitchAddr(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t addr,
-                         uintptr_t buf,int64_t rip)
+                         uintptr_t buf,int64_t rip,CExeFrame frame)
 {
   if (buf && (cc.flags&CCF_AOT_COMPILE)) {
-    auto *a=reinterpret_cast<CAOTAbsAddrABI *>(CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap));
+    auto *a=CCmpHeap(&frame).Zero<CAOTAbsAddrABI>();
     if (!a)
       RaiseHolyC(0x6D654D74754FULL);
     a->next=cc.aotc->abss;
@@ -382,7 +382,8 @@ static void ICSwitchAddr(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t addr,
 }
 
 extern "C" void ICSwitchCpp(CIntermediateCodeABI &i,int64_t rip,uint8_t nobound,
-                            CCmpCtrl &cc,uintptr_t buf,int64_t rip2)
+                            CCmpCtrl &cc,uintptr_t buf,int64_t rip2,
+                         CExeFrame frame)
 {
   auto *lb=reinterpret_cast<CCodeMisc *>(i.ic_data);
   int64_t r=ICMode(i.arg1,MDF_REG) && (i.arg1.reg&7)!=REG_RSP ? i.arg1.reg : REG_RDX;
@@ -450,10 +451,10 @@ extern "C" void ICSwitchCpp(CIntermediateCodeABI &i,int64_t rip,uint8_t nobound,
       ICU8Cpp(i,0x42);
     ICU24Cpp(i,0x851C8B+(low<<19));
   }
-  ICSwitchAddr(cc,i,reinterpret_cast<uintptr_t>(lb->addr),buf,rip2);
+  ICSwitchAddr(cc,i,reinterpret_cast<uintptr_t>(lb->addr),buf,rip2,frame);
   if (lb->flags&(CMF_I8_JMP_TABLE|CMF_U8_JMP_TABLE|CMF_I16_JMP_TABLE|CMF_U16_JMP_TABLE)) {
     ICU16Cpp(i,0xC381);
-    ICSwitchAddr(cc,i,begin,buf,rip2);
+    ICSwitchAddr(cc,i,begin,buf,rip2,frame);
   }
   ICU16Cpp(i,0xE3FF);
   // The indexed jump occupies 17 bytes for every table width.

@@ -130,6 +130,7 @@ constexpr uint16_t FSG_FUN_FLAGS1=FF_INTERRUPT|FF_HASERRCODE|FF_ARGPOP|FF_NOARGP
 extern "C" int64_t LexCpp(CCmpCtrl &cc);
 int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame={});
 void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame={});
+extern "C" void LexPushHC(),LexPopNoRestoreHC(),LexPopRestoreHC(),COCInitHC();
 extern "C" void LexPushCpp(CCmpCtrl &cc);
 extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
 extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
@@ -158,9 +159,9 @@ extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,i
 void MemberAddLinked(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t mode,
                      const CCmpCaller &caller);
 void ParenWarningLinked(CCmpCtrl &cc,const CCmpCaller &caller);
-extern "C" CMemberLst *MemberLstNewCpp(int64_t reg);
+extern "C" CMemberLst *MemberLstNewCpp(int64_t reg,CExeFrame frame={});
 extern "C" void MemberLstDelCpp(CMemberLst *member);
-extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls);
+extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls,CExeFrame frame);
 void UnusedExternWarningLinked(CCmpCtrl &cc,const CHashClass &cls,const CCmpCaller &caller);
 extern "C" void PrsPush2Cpp(CPrsStkABI &ps,int64_t val);
 extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps);
@@ -175,7 +176,6 @@ extern "C" void COCPushCpp(CCmpCtrl &cc,CExeFrame frame={});
 extern "C" void COCPopCpp(CCmpCtrl &cc,CExeFrame frame={});
 extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved,CExeFrame frame={});
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
-CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size);
 extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
                                    CExeFrame frame={});
 uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
@@ -275,6 +275,30 @@ struct CStmtCaller : CCmpCaller
     return COCMiscNewCpp(cc,type);
   }
 
+  void LexPush(CCmpCtrl &cc) const
+  {
+    if (frame.execute && CCmpHeap::Active())
+      frame.Call(cc,LexPushHC);
+    else
+      LexPushCpp(cc);
+  }
+
+  void LexPopNoRestore(CCmpCtrl &cc) const
+  {
+    if (frame.execute && CCmpHeap::Active())
+      frame.Call(cc,LexPopNoRestoreHC);
+    else
+      LexPopNoRestoreCpp(cc);
+  }
+
+  void LexPopRestore(CCmpCtrl &cc) const
+  {
+    if (frame.execute && CCmpHeap::Active())
+      frame.Call(cc,LexPopRestoreHC);
+    else
+      LexPopRestoreCpp(cc);
+  }
+
   int64_t Lex(CCmpCtrl &cc) const
   {
     return frame.execute ? int64_t(frame.Call(cc,LexHC)) : LexLinked(cc,{LexHC,this});
@@ -361,8 +385,19 @@ extern "C" uint8_t OptFixupBinaryOp1Cpp(CIntermediateCodeABI &i,CIntermediateCod
                                        CIntermediateCodeABI &b,uint8_t *is_unsigned);
 extern "C" uint8_t OptFixupUnaryOpCpp(CIntermediateCodeABI &i,CIntermediateCodeABI &a,
                                      uint8_t *is_unsigned);
-extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i);
-extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i);
+extern "C" void OptBrZeroHC(),OptBrNotZeroHC();
+
+inline CIntermediateCodeABI *OptBrCall(const CExeFrame &frame,CCmpCtrl &cc,
+                                      CIntermediateCodeABI &i,bool nz)
+{
+  return reinterpret_cast<CIntermediateCodeABI *>(
+      frame.Call(cc,nz?OptBrNotZeroHC:OptBrZeroHC,&i));
+}
+
+extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                              CExeFrame frame={});
+extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                              CExeFrame frame={});
 extern "C" void OptFixSizeOfCpp(CIntermediateCodeABI &a,CIntermediateCodeABI &push,
                                 CHashClass *type);
 extern "C" int64_t CmpOffset2RegCpp(int64_t offset,const COptReg *reg_offsets);
@@ -584,7 +619,8 @@ extern "C" void ICAndEquCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" void ICOrEquCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" void ICXorEquCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" void ICSwitchCpp(CIntermediateCodeABI &i,int64_t rip,uint8_t nobound,
-                            CCmpCtrl &cc,uintptr_t buf,int64_t rip2);
+                            CCmpCtrl &cc,uintptr_t buf,int64_t rip2,
+                         CExeFrame frame={});
 extern "C" void ICLocalVarInitCpp(CIntermediateCodeABI &i);
 extern "C" void ICFUnaryMinusCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
 extern "C" void ICFModCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip);
@@ -605,7 +641,8 @@ extern "C" void ICFPostIncDecCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op
 extern "C" void ICFTemplateFunCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip);
 extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits);
 extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
-                         uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip);
+                         uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip,
+                         CExeFrame frame={});
 extern "C" void ICDerefCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc,CExeFrame frame={});
 CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller,

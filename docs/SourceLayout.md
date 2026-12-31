@@ -10085,19 +10085,26 @@ bytes across 64 KiB blocks in `AsmLib.UCPP`. For an inferred JIT array
 length, `PrsGlblVarLst` uses the computed byte count for the optional
 initial fill. The reference uses a local count that can be unset there.
 
-Both parsers follow `Compiler/PrsStmt.HC::PrsSwitch` through the closing
-brace before checking the table size. A low bound from 1 through 16
-extends the table down to zero. The linked parser stores each range's
-upper bound in the unused `CSwitchCase.ss` slot. It fills the table
-backwards in the same order as the reference's list of individual values.
-Both parsers skip further case allocations once the span exceeds 65,535
-slots. They report empty or oversized ranges before checking duplicates.
+Both parsers read through the closing brace before checking the table
+size. A low bound from 1 through 16 extends the table down to zero.
+Empty switches and ranges above 65,535 slots report a range error
+before the duplicate check.
 
-The reference marks the case list and sub-switch queue as leaks on
-exceptions. The linked parser allocates each record directly after its
-entry or break label. The first 88 bytes still hold a `CCodeMisc`.
-The record now lives until `COCDel` frees the label. This saves one
-allocation per record and keeps the storage reachable if parsing throws.
+The linked parser follows `Compiler/PrsStmt.HC::PrsSwitch`. Each
+`CSubSwitch` and each case value has its own 32-byte record. A
+descending range expands from the smaller value to the larger one.
+The parser pushes each record on the front of the list, allocates the
+jump table in multiples of 512 bytes and frees the records as it
+fills the table. An exception leaves pending records on the task heap.
+A duplicate also leaves the unfinished table there. The separate
+indexed parser keeps its compact range representation.
+
+`PrsFor` saves the outer code queue and parses the step into a fresh
+queue. It detaches the step with `COCPopNoFree`, restores the outer
+queue and parses the body before `COCAppend` appends the step.
+`StmtHeapFrames.HC` checks the two saved queues, the five case records
+for a reversed range followed by an implicit case, the order of frees
+and the resulting labels.
 
 A failed `CmpBuf` call retains its instruction and label queues on
 the task heap. `SwitchAbortProbe.HC` checks the task's heap counters and
@@ -10107,7 +10114,10 @@ in the second function of a module.
 
 `SwitchRangeProbe.HC` inspects a 15-slot table and a 65,535-slot table.
 It samples heap use inside each switch before the parser allocates the
-table. The boot test also checks the diagnostic text and symbol lookup
+table. Both VMware guests used 8,096 and 3,153,056 bytes respectively.
+The difference is 65,520 additional records at 48 bytes apiece with
+heap headers. The expected mask is `FF`. Bit 8 tests the former compact
+representation. The boot test also checks the diagnostic text and symbol lookup
 after a duplicate, a padded range, an implicit case past `I64_MAX` and
 a switch with only a default.
 

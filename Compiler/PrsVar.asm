@@ -5,34 +5,34 @@ EXTERN _CALL
 
 GLOBAL PrsVarInitHC
 EXTERN PrsVarInitCpp
-HOLYC_COMMAND PrsVarInitHC,PrsVarInitCpp,8,0,1
+HOLYC_COMMAND PrsVarInitHC,PrsVarInitCpp,8,0,HC_CALL_USER|HC_CALL_EXPR
 
 GLOBAL PrsVarInit2HC
 EXTERN PrsVarInit2Cpp
-HOLYC_COMMAND PrsVarInit2HC,PrsVarInit2Cpp,8
+HOLYC_COMMAND PrsVarInit2HC,PrsVarInit2Cpp,8,0,HC_CALL_USER
 
 GLOBAL PrsGlblInitHC
 EXTERN PrsGlblInitCpp
-HOLYC_COMMAND PrsGlblInitHC,PrsGlblInitCpp,3
+HOLYC_COMMAND PrsGlblInitHC,PrsGlblInitCpp,3,0,HC_CALL_USER
 
 GLOBAL PrsStaticInitHC
 EXTERN PrsStaticInitCpp
-HOLYC_COMMAND PrsStaticInitHC,PrsStaticInitCpp,3
+HOLYC_COMMAND PrsStaticInitHC,PrsStaticInitCpp,3,0,HC_CALL_USER
 
 GLOBAL PrsArrayDimsHC
 EXTERN PrsArrayDimsCpp
-HOLYC_COMMAND PrsArrayDimsHC,PrsArrayDimsCpp,3
+HOLYC_COMMAND PrsArrayDimsHC,PrsArrayDimsCpp,3,0,HC_CALL_USER
 
 GLOBAL PrsTypeHC
 EXTERN PrsTypeCpp
-HOLYC_COMMAND PrsTypeHC,PrsTypeCpp,9
+HOLYC_COMMAND PrsTypeHC,PrsTypeCpp,9,0,HC_CALL_USER
 
 GLOBAL PrsDotDotDotHC
 EXTERN PrsDotDotDotCpp
-HOLYC_COMMAND PrsDotDotDotHC,PrsDotDotDotCpp,3
+HOLYC_COMMAND PrsDotDotDotHC,PrsDotDotDotCpp,3,0,HC_CALL_USER
 
 GLOBAL PrsVarLstHC
 EXTERN PrsVarLstCpp
-HOLYC_COMMAND PrsVarLstHC,PrsVarLstCpp,4,0,1
+HOLYC_COMMAND PrsVarLstHC,PrsVarLstCpp,4,0,HC_CALL_USER|HC_CALL_EXPR
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

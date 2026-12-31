@@ -1596,6 +1596,7 @@ import holyc WinToTopHC WinToTop
 import holyc ScanCode2KeyNameHC ScanCode2KeyName
 import holyc SrcEdLinkHC SrcEdLink
 import holyc QSortI64HC QSortI64
+import holyc QSortHC QSort
 import holyc PostMsgHC PostMsg
 import holyc SleepHC Sleep
 import holyc DocNewHC DocNew

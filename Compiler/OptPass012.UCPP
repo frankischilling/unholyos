@@ -579,10 +579,13 @@ CIntermediateCodeABI *OptPass012Linked(CCmpCtrl &cc,const CCmpCaller &caller,
       push=OptConvert(*i,*a);
       break;
     case IC_BR_ZERO:
-      push=OptBrZeroCpp(cc,*i);
-      break;
-    case IC_BR_NOT_ZERO:
-      push=OptBrNotZeroCpp(cc,*i);
+    case IC_BR_NOT_ZERO: {
+      bool nz=i->base.ic_code==IC_BR_NOT_ZERO;
+      if (frame && frame->execute && CCmpHeap::Active())
+        push=OptBrCall(*frame,cc,*i,nz);
+      else
+        push=nz?OptBrNotZeroCpp(cc,*i):OptBrZeroCpp(cc,*i);
+    }
       break;
     case IC_NOP1:
       if (i->ic_flags&ICF_PUSH_RES) {

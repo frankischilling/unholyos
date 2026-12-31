@@ -2,7 +2,7 @@
 #include "../Kernel/KernelC.UHPP"
 
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),COCCompileHC();
-extern "C" void ExeCmdLineHC();
+extern "C" void ExeCmdLineHC(),LexIncludeStrHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
 extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC();
 extern "C" void CmpFixUpJITAsmHC();
@@ -10,6 +10,27 @@ extern "C" void PrsTypeHC(),PrsGlblInitHC(),PrsExpressionHC(),PrsFunCallHC(),Prs
 
 extern "C" void PrsClassNewHC(),PrsFunNewHC(),HashSrcFileSetHC();
 extern "C" void ClassMemberLstDelHC(),MemberLstDelHC();
+
+extern "C" void PrintWarnHC();
+
+static void PrsUnusedExtern(CCmpCtrl &cc,const CHashClass &cls,const CStmtCaller &caller)
+{
+  if (caller.frame.execute)
+    caller.frame.Call(cc,UnusedExternWarningHC,&cls);
+  else
+    UnusedExternWarningLinked(cc,cls,{UnusedExternWarningHC,&caller});
+}
+
+template<class... T>
+static void PrsPrintWarn(const CStmtCaller &caller,const char *fmt,T... values)
+{
+  if (caller.frame.execute)
+    caller.frame.Invoke(fmt,PrintWarnHC,sizeof...(values),values...);
+  else {
+    const uint64_t args[]{uint64_t(values)...};
+    caller.Warn(fmt,sizeof...(values),args);
+  }
+}
 
 static void PrsSourceLink(CCmpCtrl &cc,CHashSrcSym &sym,int64_t offset,const CStmtCaller &caller)
 {
@@ -33,7 +54,7 @@ CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is
     if (c && !(c->flags&CF_EXTERN))
       c=nullptr;
     if (c && c->sym.hash.use_cnt<3)
-      UnusedExternWarningLinked(cc,*c,{UnusedExternWarningHC,&caller});
+      PrsUnusedExtern(cc,*c,caller);
   }
   if (c) {
     CCmpHeap heap(&caller.frame);
@@ -102,7 +123,7 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
         f=nullptr;
     }
     if (f && f->cls.sym.hash.use_cnt<3)
-      UnusedExternWarningLinked(cc,f->cls,{UnusedExternWarningHC,&caller});
+      PrsUnusedExtern(cc,f->cls,caller);
   }
   if (f) {
     f->used_reg_mask=PRS_FUN_REGS;
@@ -146,13 +167,12 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
   f->cls.size=0;
   if (header_return) {
     if (GetOptionCpp(OPTf_WARN_HEADER_MISMATCH)) {
-      uint64_t arg=reinterpret_cast<uintptr_t>(sym.hash.str);
       if (f->return_class!=header_return) {
-        caller.Warn("Fun Header return mismatch '%s'\n",1,&arg);
+        PrsPrintWarn(caller,"Fun Header return mismatch '%s'\n",sym.hash.str);
         cc.warning_cnt++;
       }
       if (!MemberLstCmp(f->cls.member_lst_and_root,header_lst,header_args)) {
-        caller.Warn("Fun header args mismatch '%s'\n",1,&arg);
+        PrsPrintWarn(caller,"Fun header args mismatch '%s'\n",sym.hash.str);
         cc.warning_cnt++;
       }
     }
@@ -171,9 +191,9 @@ extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *n
   return PrsFunJoinLinked(cc,result,name,flags,{__builtin_frame_address(0),frame});
 }
 
-static CIntermediateCodeABI *PrsBranch(CCmpCtrl &cc,int op,CCodeMisc *label)
+static CIntermediateCodeABI *PrsBranch(const CStmtCaller &caller,CCmpCtrl &cc,int op,CCodeMisc *label)
 {
-  return ICAddCpp(cc,op,reinterpret_cast<int64_t>(label),nullptr);
+  return caller.ICAdd(cc,op,reinterpret_cast<int64_t>(label),nullptr);
 }
 
 extern "C" void AOTStoreCodeU64HC();
@@ -272,9 +292,7 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
       fmt="Unused var\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n";
     if (fmt) {
       auto *file=cc.lex_include_stk;
-      uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),uint64_t(file->line_num),
-                      reinterpret_cast<uintptr_t>(m->str),reinterpret_cast<uintptr_t>(sym.hash.str)};
-      caller.Warn(fmt,4,args);
+      PrsPrintWarn(caller,fmt,file->full_name,file->line_num,m->str,sym.hash.str);
     }
   }
   cc.htc.local_var_lst=cc.htc.fun=nullptr;
@@ -317,8 +335,8 @@ static void PrsFunDecl(CCmpCtrl &cc,CHashClass *c,const char *name,int64_t mode,
       sym.hash.type|=HTF_RESOLVE;
   } else if (import) {
     sym.hash.type|=HTF_IMPORT;
-    sym.import_name=StrNew(kind==PRS0__IMPORT?reinterpret_cast<const char *>(value):sym.hash.str,
-                           CurrentTask()->data_heap);
+    sym.import_name=CCmpHeap(&caller.frame).Copy(
+        kind==PRS0__IMPORT?reinterpret_cast<const char *>(value):sym.hash.str);
   }
 }
 
@@ -336,24 +354,24 @@ static void PrsGlblData(CCmpCtrl &cc,CHashGlblVar &g,bool unknown,const CStmtCal
 {
   bool aot=cc.flags&CCF_AOT_COMPILE;
   if (unknown) {
-    LexPushCpp(cc);
-    LexPushCpp(cc);
+    caller.LexPush(cc);
+    caller.LexPush(cc);
     caller.Lex(cc);
     caller.Parse(cc,PrsGlblInitHC,PrsGlblInitLinked,g,1);
-    LexPopNoRestoreCpp(cc);
+    caller.LexPopNoRestore(cc);
     g.size=uint64_t(g.dim.total_cnt)*g.var_class->size;
     if (aot)
       PrsZeros(cc,g.size);
     else if (sys_var_init_flag)
       MemSet(g.data_addr,sys_var_init_val,g.size);
-    LexPopRestoreCpp(cc);
+    caller.LexPopRestore(cc);
   }
-  LexPushCpp(cc);
+  caller.LexPush(cc);
   caller.Lex(cc);
   caller.Parse(cc,PrsGlblInitHC,PrsGlblInitLinked,g,2);
   if (aot && g.size>0)
     AOTPatchBytes(cc,g.data_addr_rip,g.data_addr,g.size);
-  LexPopNoRestoreCpp(cc);
+  caller.LexPopNoRestore(cc);
 }
 
 static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
@@ -361,7 +379,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
                           const CStmtCaller &caller)
 {
   auto *task=CurrentTask();
-  auto *heap=task->data_heap;
+  CCmpHeap heap(&caller.frame);
   for (;;) {
     const char *name;
     CHashFun *ptr;
@@ -393,8 +411,8 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     auto *old=sym && (sym->sym.hash.type&HTT_GLBL_VAR)?
         reinterpret_cast<CHashGlblVar *>(sym):nullptr;
     bool alias=false;
-    auto *g=static_cast<CHashGlblVar *>(PrsMemory(CAlloc(sizeof(CHashGlblVar),
-                                                        aot?heap:task->code_heap)));
+    auto *g=static_cast<CHashGlblVar *>(PrsMemory(
+        heap.Zero<CHashGlblVar>(aot?nullptr:task->code_heap)));
     auto &h=g->sym.hash;
     h.type=HTT_GLBL_VAR;
     if (kind==PRS0__EXTERN) {
@@ -406,7 +424,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
       g->flags|=GVF_ALIAS;
     } else if (import) {
       h.type|=HTF_IMPORT;
-      g->sym.import_name=StrNew(kind==PRS0__IMPORT?reinterpret_cast<const char *>(value):name,heap);
+      g->sym.import_name=heap.Copy(kind==PRS0__IMPORT?reinterpret_cast<const char *>(value):name);
       g->flags|=GVF_IMPORT;
     } else if (kind==PRS0_EXTERN) {
       if (!aot)
@@ -417,9 +435,9 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
       if (data) {
         if (cc.token=='=')
           caller.Except(cc,"Can't init glbl var on data heap in AOT module ");
-        auto *hg=g->heap_glbl=static_cast<CAOTHeapGlbl *>(PrsMemory(CAlloc(sizeof(CAOTHeapGlbl),heap)));
+        auto *hg=g->heap_glbl=static_cast<CAOTHeapGlbl *>(PrsMemory(heap.Zero<CAOTHeapGlbl>()));
         hg->size=bytes;
-        hg->str=StrNew(name,heap);
+        hg->str=heap.Copy(name);
         hg->next=ctrl.heap_glbls;
         ctrl.heap_glbls=hg;
         g->flags=GVF_DATA_HEAP;
@@ -427,7 +445,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
           caller.Except(cc,"Feature not implemented ");
       } else {
         if (cc.token=='=')
-          g->data_addr=static_cast<uint8_t *>(PrsMemory(CAlloc(bytes,heap)));
+          g->data_addr=static_cast<uint8_t *>(PrsMemory(heap.Zero<uint8_t>(nullptr,bytes)));
         unsigned mask=c->size>=8?7:c->size==4?3:c->size==2?1:0;
         PrsZeros(cc,-ctrl.rip&mask);
         g->data_addr_rip=ctrl.rip;
@@ -452,7 +470,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
         // Only the backing address comes from the native runtime.
         g->data_addr=shared->data;
       } else {
-        g->data_addr=static_cast<uint8_t *>(PrsMemory(MAlloc(bytes,data?heap:task->code_heap)));
+        g->data_addr=static_cast<uint8_t *>(PrsMemory(heap.Alloc(bytes,data?nullptr:task->code_heap)));
         if (data)
           g->flags=GVF_DATA_HEAP;
         if (sys_var_init_flag)
@@ -481,8 +499,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
       PrsGlblData(cc,*g,unknown,caller);
     if (alias) {
       if (old->sym.hash.use_cnt<2) {
-        uint64_t arg=reinterpret_cast<uintptr_t>(old->sym.hash.str);
-        caller.Warn("Unused extern '%s'\n",1,&arg);
+        PrsPrintWarn(caller,"Unused extern '%s'\n",old->sym.hash.str);
         ++cc.warning_cnt;
       }
       old->flags|=GVF_ALIAS;
@@ -525,18 +542,18 @@ static void PrsIf(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,const CStmtCaller &
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
   PrsValue(cc,caller);
   PrsExpect(cc,caller,')',"Missing ')' at ");
-  auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_BR_ZERO,lb);
+  auto *lb=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_BR_ZERO,lb);
   caller.Stmt(cc,tries,stop);
   if (PrsKeyWord(cc)==KW_ELSE) {
     caller.Lex(cc);
-    auto *done=COCMiscNewCpp(cc,CMT_LABEL);
-    PrsBranch(cc,IC_JMP,done);
-    PrsBranch(cc,IC_LABEL,lb);
+    auto *done=caller.COCMiscNew(cc,CMT_LABEL);
+    PrsBranch(caller,cc,IC_JMP,done);
+    PrsBranch(caller,cc,IC_LABEL,lb);
     caller.Stmt(cc,tries,stop);
     lb=done;
   }
-  PrsBranch(cc,IC_LABEL,lb);
+  PrsBranch(caller,cc,IC_LABEL,lb);
 }
 
 extern "C" void PrsIfCpp(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,CExeFrame frame)
@@ -547,15 +564,15 @@ extern "C" void PrsIfCpp(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,CExeFrame fr
 static void PrsWhile(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
 {
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
-  auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_LABEL,lb);
+  auto *lb=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_LABEL,lb);
   PrsValue(cc,caller);
   PrsExpect(cc,caller,')',"Missing ')' at ");
-  auto *done=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_BR_ZERO,done);
+  auto *done=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_BR_ZERO,done);
   caller.Stmt(cc,tries,done);
-  PrsBranch(cc,IC_JMP,lb);
-  PrsBranch(cc,IC_LABEL,done);
+  PrsBranch(caller,cc,IC_JMP,lb);
+  PrsBranch(caller,cc,IC_LABEL,done);
 }
 
 extern "C" void PrsWhileCpp(CCmpCtrl &cc,int64_t tries,CExeFrame frame)
@@ -565,9 +582,9 @@ extern "C" void PrsWhileCpp(CCmpCtrl &cc,int64_t tries,CExeFrame frame)
 
 static void PrsDoWhile(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
 {
-  auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
-  auto *done=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_LABEL,lb);
+  auto *lb=caller.COCMiscNew(cc,CMT_LABEL);
+  auto *done=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_LABEL,lb);
   caller.Stmt(cc,tries,done);
   if (PrsKeyWord(cc)!=KW_WHILE)
     caller.Except(cc,"Missing 'while' at");
@@ -576,8 +593,8 @@ static void PrsDoWhile(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
   PrsValue(cc,caller);
   if (cc.token!=')')
     caller.Except(cc,"Missing ')' at ");
-  PrsBranch(cc,IC_BR_NOT_ZERO,lb);
-  PrsBranch(cc,IC_LABEL,done);
+  PrsBranch(caller,cc,IC_BR_NOT_ZERO,lb);
+  PrsBranch(caller,cc,IC_LABEL,done);
   caller.Lex(cc);
   PrsExpect(cc,caller,';',"Missing ';' at");
 }
@@ -587,34 +604,45 @@ extern "C" void PrsDoWhileCpp(CCmpCtrl &cc,int64_t tries,CExeFrame frame)
   PrsDoWhile(cc,tries,{__builtin_frame_address(0),frame});
 }
 
+extern "C" void COCPopNoFreeHC();
+
 static void PrsFor(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
 {
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
   caller.Stmt(cc,tries,nullptr);
-  auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_LABEL,lb);
+  auto *lb=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_LABEL,lb);
   PrsValue(cc,caller);
-  auto *done=COCMiscNewCpp(cc,CMT_LABEL);
-  PrsBranch(cc,IC_BR_ZERO,done);
+  auto *done=caller.COCMiscNew(cc,CMT_LABEL);
+  PrsBranch(caller,cc,IC_BR_ZERO,done);
   PrsExpect(cc,caller,';',"Missing ';' at");
-  COCPushCpp(cc);
-  COCInitCpp(cc);
+  if (caller.frame.execute) {
+    caller.frame.Call(cc,COCPushHC);
+    caller.frame.Call(cc,COCInitHC);
+  } else {
+    COCPushCpp(cc);
+    COCInitCpp(cc);
+  }
   if (cc.token!=')')
     caller.Stmt(cc,tries,nullptr,0);
-  // Reuse the saved frame for the step. Keep it linked until the body
-  // parses so a throw can unwind the step along with the loop.
-  auto *step=cc.coc.coc_next;
-  const auto loop=*step;
-  *step=cc.coc;
-  step->coc_next=loop.coc_next;
-  cc.coc=loop;
-  cc.coc.coc_next=step;
+  CCodeCtrlABI *step;
+  if (caller.frame.execute) {
+    caller.frame.Call(cc,COCPushHC);
+    step=reinterpret_cast<CCodeCtrlABI *>(caller.frame.Call(cc,COCPopNoFreeHC));
+    caller.frame.Call(cc,COCPopHC);
+  } else {
+    COCPushCpp(cc);
+    step=COCPopNoFreeCpp(cc);
+    COCPopCpp(cc);
+  }
   PrsExpect(cc,caller,')',"Missing ')' at ");
   caller.Stmt(cc,tries,done);
-  cc.coc.coc_next=step->coc_next;
-  COCAppendCpp(cc,step);
-  PrsBranch(cc,IC_JMP,lb);
-  PrsBranch(cc,IC_LABEL,done);
+  if (caller.frame.execute)
+    caller.frame.Call(cc,COCAppendHC,step);
+  else
+    COCAppendCpp(cc,step);
+  PrsBranch(caller,cc,IC_JMP,lb);
+  PrsBranch(caller,cc,IC_LABEL,done);
 }
 
 extern "C" void PrsForCpp(CCmpCtrl &cc,int64_t tries,CExeFrame frame)
@@ -634,51 +662,29 @@ struct CSwitchCase
   CSwitchCase *next;
   CCodeMisc *label;
   int64_t val;
-  // PrsSwitch in PrsStmt.HC never reads ss. Keep the upper endpoint in its slot.
-  union {
-    CSubSwitch *ss;
-    int64_t end;
-  };
+  CSubSwitch *ss;
 };
 
 static_assert(sizeof(CSubSwitch)==32 && offsetof(CSubSwitch,lb_break)==24);
 static_assert(sizeof(CSwitchCase)==32 && offsetof(CSwitchCase,val)==16 &&
-              offsetof(CSwitchCase,ss)==24 && offsetof(CSwitchCase,end)==24);
-
-// The label owns the parser record. COCDel can release both on a HolyC
-// throw even when control never returns to the local switch queues.
-template<class T>
-struct CSwitchLabel
-{
-  CCodeMisc lb;
-  T record;
-};
-
-template<class T>
-CSwitchLabel<T> *PrsSwitchEntry(CCmpCtrl &cc)
-{
-  static_assert(offsetof(CSwitchLabel<T>,lb)==0 && offsetof(CSwitchLabel<T>,record)==88);
-  auto *lb=COCMiscAlloc(cc,CMT_LABEL,sizeof(CSwitchLabel<T>));
-  ++lb->use_cnt;
-  return reinterpret_cast<CSwitchLabel<T> *>(lb);
-}
+              offsetof(CSwitchCase,ss)==24);
 }
 
-static CCodeMisc *PrsSwitchLabel(CCmpCtrl &cc)
+static CCodeMisc *PrsSwitchLabel(CCmpCtrl &cc,const CStmtCaller &caller)
 {
-  auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
+  auto *lb=caller.COCMiscNew(cc,CMT_LABEL);
   ++lb->use_cnt;
   return lb;
 }
 
-static void PrsSubCases(CCmpCtrl &cc,CSubSwitch &head,CCodeMisc *fwd)
+static void PrsSubCases(const CStmtCaller &caller,CCmpCtrl &cc,CSubSwitch &head,CCodeMisc *fwd)
 {
   if (!fwd)
     return;
   for (auto *s=head.next;s!=&head;s=s->next)
     if (s->lb_start)
-      PrsBranch(cc,IC_SUB_CALL,s->lb_start);
-  PrsBranch(cc,IC_LABEL,fwd);
+      PrsBranch(caller,cc,IC_SUB_CALL,s->lb_start);
+  PrsBranch(caller,cc,IC_LABEL,fwd);
 }
 
 static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
@@ -691,33 +697,34 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
     caller.Except(cc,"Expecting '(' or '[' at ");
   caller.Lex(cc);
   QueInit(head.next,head.last);
-  head.lb_break=PrsSwitchLabel(cc);
-  auto *dft=PrsSwitchLabel(cc);
-  auto *jt=COCMiscNewCpp(cc,CMT_JMP_TABLE);
-  jt->begin=PrsSwitchLabel(cc);
+  head.lb_break=PrsSwitchLabel(cc,caller);
+  auto *dft=PrsSwitchLabel(cc,caller);
+  auto *jt=caller.COCMiscNew(cc,CMT_JMP_TABLE);
+  jt->begin=PrsSwitchLabel(cc,caller);
   PrsValue(cc,caller);
   auto *type=cmp.internal_types[RT_I64];
-  auto *sub=ICAddCpp(cc,IC_IMM_I64,0,type);
-  ICAddCpp(cc,IC_SUB,0,type);
-  auto *cmp_value=ICAddCpp(cc,IC_IMM_I64,0,type);
-  PrsBranch(cc,nobound?IC_NOBOUND_SWITCH:IC_SWITCH,jt);
+  auto *sub=caller.ICAdd(cc,IC_IMM_I64,0,type);
+  caller.ICAdd(cc,IC_SUB,0,type);
+  auto *cmp_value=caller.ICAdd(cc,IC_IMM_I64,0,type);
+  PrsBranch(caller,cc,nobound?IC_NOBOUND_SWITCH:IC_SWITCH,jt);
   if (nobound)
     PrsExpect(cc,caller,']',"Missing ']' at ");
   else
     PrsExpect(cc,caller,')',"Missing ')' at ");
   PrsExpect(cc,caller,'{',"Expecting '{' at ");
-  PrsBranch(cc,IC_LABEL,jt->begin);
-  auto *heap=CurrentTask()->data_heap;
+  PrsBranch(caller,cc,IC_LABEL,jt->begin);
+  CCmpHeap heap(&caller.frame);
   for (;;) {
     auto k=PrsKeyWord(cc);
     if (!cc.token || cc.token=='}' || k==KW_END) {
       auto *s=head.last;
-      PrsBranch(cc,IC_LABEL,s->lb_break);
+      PrsBranch(caller,cc,IC_LABEL,s->lb_break);
       if (s==&head) {
         PrsExpect(cc,caller,'}',"Missing '}' at ");
         break;
       }
       QueRem(*s);
+      heap.Release(s);
       if (k!=KW_END)
         caller.Except(cc,"Missing 'end' at ");
       caller.Lex(cc);
@@ -725,28 +732,27 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
     } else if (k==KW_START) {
       caller.Lex(cc);
       PrsExpect(cc,caller,':',"Expecting ':' at ");
-      auto *brk=PrsSwitchEntry<CSubSwitch>(cc);
-      auto *s=&brk->record;
+      auto *s=static_cast<CSubSwitch *>(PrsMemory(heap.Alloc(sizeof(CSubSwitch))));
       QueIns(*s,*head.last);
-      s->lb_break=&brk->lb;
-      auto *fwd=COCMiscNewCpp(cc,CMT_LABEL);
-      auto *jmp=PrsBranch(cc,IC_JMP,fwd);
-      s->lb_start=COCMiscNewCpp(cc,CMT_LABEL);
-      auto *first=PrsBranch(cc,IC_LABEL,s->lb_start);
+      s->lb_break=PrsSwitchLabel(cc,caller);
+      auto *fwd=caller.COCMiscNew(cc,CMT_LABEL);
+      auto *jmp=PrsBranch(caller,cc,IC_JMP,fwd);
+      s->lb_start=caller.COCMiscNew(cc,CMT_LABEL);
+      auto *first=PrsBranch(caller,cc,IC_LABEL,s->lb_start);
       while (cc.token && cc.token!='}') {
         k=PrsKeyWord(cc);
         if (k==KW_END) {
-          OptFreeCpp(jmp);
+          heap.OptFree(jmp);
           break;
         }
         if (k==KW_START || k==KW_CASE || k==KW_DFT) {
           if (cc.coc.coc_head.last==first) {
-            OptFreeCpp(jmp);
+            heap.OptFree(jmp);
             s->lb_start=nullptr;
           } else {
-            ICAddCpp(cc,IC_RET,0,nullptr);
-            PrsBranch(cc,IC_LABEL,fwd);
-            PrsBranch(cc,IC_SUB_CALL,s->lb_start);
+            caller.ICAdd(cc,IC_RET,0,nullptr);
+            PrsBranch(caller,cc,IC_LABEL,fwd);
+            PrsBranch(caller,cc,IC_SUB_CALL,s->lb_start);
           }
           break;
         }
@@ -755,23 +761,21 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
     } else if (k==KW_CASE || k==KW_DFT) {
       CCodeMisc *fwd=nullptr;
       if (head.next!=&head) {
-        fwd=COCMiscNewCpp(cc,CMT_LABEL);
-        PrsBranch(cc,IC_JMP,fwd);
+        fwd=caller.COCMiscNew(cc,CMT_LABEL);
+        PrsBranch(caller,cc,IC_JMP,fwd);
       }
       caller.Lex(cc);
       if (k==KW_DFT) {
-        PrsBranch(cc,IC_LABEL,dft);
+        PrsBranch(caller,cc,IC_LABEL,dft);
         PrsExpect(cc,caller,':',"Expecting ':' at ");
-        PrsSubCases(cc,head,fwd);
+        PrsSubCases(caller,cc,head,fwd);
         have_dft=true;
         continue;
       }
-      // Parse the rest of an oversized switch before reporting the error.
-      // It still needs labels, but no more records for the jump table.
-      auto *entry=lo<=hi && uint64_t(hi)-uint64_t(lo)>=0xFFFF?
-          nullptr:PrsSwitchEntry<CSwitchCase>(cc);
-      PrsBranch(cc,IC_LABEL,entry?&entry->lb:PrsSwitchLabel(cc));
-      PrsSubCases(cc,head,fwd);
+      auto *entry=caller.COCMiscNew(cc,CMT_LABEL);
+      PrsBranch(caller,cc,IC_LABEL,entry);
+      ++entry->use_cnt;
+      PrsSubCases(caller,cc,head,fwd);
       if (cc.token==':')
         start=start==INT64_MIN?0:uint64_t(start)+1;
       else
@@ -791,33 +795,40 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
         lo=start;
       if (end>hi)
         hi=end;
-      if (entry) {
-        auto *item=&entry->record;
-        item->label=&entry->lb;
-        item->val=start;
-        item->end=end;
+      // PrsStmt.HC leaves pending cases on the heap on a throw.
+      // Expand both ascending and descending ranges in increasing order.
+      for (int64_t i=start;;++i) {
+        auto *item=static_cast<CSwitchCase *>(PrsMemory(heap.Alloc(sizeof(CSwitchCase))));
+        item->label=entry;
+        item->val=i;
         item->next=cases;
         cases=item;
+        if (i==end)
+          break;
       }
       start=end;
     } else
       caller.Stmt(cc,tries,head.last->lb_break);
   }
   if (!have_dft)
-    PrsBranch(cc,IC_LABEL,dft);
+    PrsBranch(caller,cc,IC_LABEL,dft);
   auto range=PrsSwitchRange(lo,hi);
   if (!range)
     caller.Except(cc,"switch range error at ");
-  auto **table=static_cast<CCodeMisc **>(PrsMemory(MAlloc((8*range+511)&~511ULL,heap)));
+  auto **table=static_cast<CCodeMisc **>(PrsMemory(heap.Alloc((sizeof(CCodeMisc *)*range+511)&~511ULL)));
   for (uint64_t j=0;j<range;j++)
     table[j]=dft;
   sub->ic_data=lo;
   cmp_value->ic_data=range;
-  for (;cases;cases=cases->next)
-    if (!PrsSwitchFill(table,lo,cases->val,cases->end,dft,cases->label)) {
-      Free(table);
+  while (cases) {
+    auto *next=cases->next;
+    auto &slot=table[cases->val-lo];
+    if (slot!=dft)
       caller.Except(cc,"Duplicate case at ");
-    }
+    slot=cases->label;
+    heap.Release(cases);
+    cases=next;
+  }
   jt->dft=dft;
   jt->jmp_table=table;
   jt->range=range;
@@ -850,12 +861,15 @@ extern "C" void PrsNoWarnCpp(CCmpCtrl &cc,CExeFrame frame)
 void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame)
 {
   auto *task=CurrentTask();
-  auto *heap=task->data_heap;
-  auto *htc=static_cast<CLexHashTableContext *>(PrsMemory(MAlloc(sizeof(cc.htc),heap)));
-  auto *stream=static_cast<CStreamBlk *>(PrsMemory(MAlloc(sizeof(CStreamBlk),heap)));
-  stream->body=StrNew("",heap);
+  CCmpHeap heap(&frame);
+  auto *htc=static_cast<CLexHashTableContext *>(PrsMemory(heap.Alloc(sizeof(cc.htc))));
+  auto *stream=static_cast<CStreamBlk *>(PrsMemory(heap.Alloc(sizeof(CStreamBlk))));
+  stream->body=heap.Copy("");
   QueIns(*stream,*cc.last_stream_blk);
-  COCPushCpp(cc);
+  if (frame.execute)
+    frame.Call(cc,COCPushHC);
+  else
+    COCPushCpp(cc);
   QueInit(cc.coc.coc_next_misc,cc.coc.coc_last_misc);
   MemCpy(htc,&cc.htc,sizeof(cc.htc));
   htc->old_flags=cc.flags;
@@ -878,14 +892,20 @@ void PrsStreamBlk(CCmpCtrl &cc,const CCmpCaller &caller,CExeFrame frame)
   }
   MemCpy(&cc.htc,htc,sizeof(cc.htc));
   cc.flags=(cc.flags&~CCF_EXE_BLK)|(htc->old_flags&(CCF_ASM_EXPRESSIONS|CCF_EXE_BLK|CCF_AOT_COMPILE));
-  Free(htc);
-  COCPopCpp(cc);
-  QueRem(*stream);
-  if (*stream->body)
-    LexIncludeStrCpp(cc,"StreamBlk",stream->body,false);
+  heap.Release(htc);
+  if (frame.execute)
+    frame.Call(cc,COCPopHC);
   else
-    Free(stream->body);
-  Free(stream);
+    COCPopCpp(cc);
+  QueRem(*stream);
+  if (*stream->body) {
+    if (frame.execute)
+      frame.Call(cc,LexIncludeStrHC,"StreamBlk",stream->body,false);
+    else
+      LexIncludeStrCpp(cc,"StreamBlk",stream->body,false);
+  } else
+    heap.Release(stream->body);
+  heap.Release(stream);
   if (frame.execute)
     frame.Call(cc,LexHC);
   else
@@ -905,17 +925,17 @@ static CHashFun *PrsExceptionFun(CCmpCtrl &cc,const char *name,const CCmpCaller 
   return f;
 }
 
-static void PrsExceptionCall(CCmpCtrl &cc,CHashFun &f)
+static void PrsExceptionCall(const CStmtCaller &caller,CCmpCtrl &cc,CHashFun &f)
 {
   auto *type=cmp.internal_types[RT_PTR];
   if (f.cls.flags&CF_EXTERN) {
     ++cc.abs_cnts.externs;
     if (cc.flags&CCF_AOT_COMPILE)
-      ICAddCpp(cc,IC_CALL_IMPORT,reinterpret_cast<int64_t>(&f),type);
+      caller.ICAdd(cc,IC_CALL_IMPORT,reinterpret_cast<int64_t>(&f),type);
     else
-      ICAddCpp(cc,IC_CALL_INDIRECT2,reinterpret_cast<int64_t>(&f.exe_addr),type);
+      caller.ICAdd(cc,IC_CALL_INDIRECT2,reinterpret_cast<int64_t>(&f.exe_addr),type);
   } else
-    ICAddCpp(cc,IC_CALL,reinterpret_cast<int64_t>(f.exe_addr),type);
+    caller.ICAdd(cc,IC_CALL,reinterpret_cast<int64_t>(f.exe_addr),type);
 }
 
 static void PrsTryBlk(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
@@ -924,29 +944,29 @@ static void PrsTryBlk(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
   auto *enter=PrsExceptionFun(cc,"SysTry",caller);
   auto *leave=PrsExceptionFun(cc,"SysUntry",caller);
   cc.flags|=CCF_NO_REG_OPT;
-  auto *handler=COCMiscNewCpp(cc,CMT_LABEL);
-  auto *done=COCMiscNewCpp(cc,CMT_LABEL);
-  auto *untry=COCMiscNewCpp(cc,CMT_LABEL);
+  auto *handler=caller.COCMiscNew(cc,CMT_LABEL);
+  auto *done=caller.COCMiscNew(cc,CMT_LABEL);
+  auto *untry=caller.COCMiscNew(cc,CMT_LABEL);
 
-  ICAddCpp(cc,IC_CALL_START,0,nullptr);
-  ICAddCpp(cc,IC_GET_LABEL,reinterpret_cast<int64_t>(untry),type,ICF_PUSH_RES);
-  ICAddCpp(cc,IC_GET_LABEL,reinterpret_cast<int64_t>(handler),type,ICF_PUSH_RES);
-  PrsExceptionCall(cc,*enter);
-  ICAddCpp(cc,FunPopsArgs(*enter)?IC_ADD_RSP1:IC_ADD_RSP,16,type);
-  ICAddCpp(cc,IC_CALL_END,0,type);
-  ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+  caller.ICAdd(cc,IC_CALL_START,0,nullptr);
+  caller.ICAdd(cc,IC_GET_LABEL,reinterpret_cast<int64_t>(untry),type,ICF_PUSH_RES);
+  caller.ICAdd(cc,IC_GET_LABEL,reinterpret_cast<int64_t>(handler),type,ICF_PUSH_RES);
+  PrsExceptionCall(caller,cc,*enter);
+  caller.ICAdd(cc,FunPopsArgs(*enter)?IC_ADD_RSP1:IC_ADD_RSP,16,type);
+  caller.ICAdd(cc,IC_CALL_END,0,type);
+  caller.ICAdd(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
   caller.Stmt(cc,tries+1,nullptr);
 
-  PrsBranch(cc,IC_LABEL,untry);
-  ICAddCpp(cc,IC_CALL_START,0,nullptr);
-  PrsExceptionCall(cc,*leave);
-  ICAddCpp(cc,IC_CALL_END,0,type);
-  ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
-  PrsBranch(cc,IC_JMP,done);
+  PrsBranch(caller,cc,IC_LABEL,untry);
+  caller.ICAdd(cc,IC_CALL_START,0,nullptr);
+  PrsExceptionCall(caller,cc,*leave);
+  caller.ICAdd(cc,IC_CALL_END,0,type);
+  caller.ICAdd(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+  PrsBranch(caller,cc,IC_JMP,done);
   if (PrsKeyWord(cc)!=KW_CATCH)
     caller.Except(cc,"Missing 'catch' at");
   caller.Lex(cc);
-  PrsBranch(cc,IC_LABEL,handler);
+  PrsBranch(caller,cc,IC_LABEL,handler);
   auto *leave_label=cc.htc.fun ? cc.lb_leave : nullptr;
   bool nested=leave_label && (leave_label->flags&CMF_IN_CATCH);
   if (leave_label)
@@ -954,8 +974,8 @@ static void PrsTryBlk(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
   caller.Stmt(cc,tries+1,nullptr);
   if (leave_label && !nested)
     leave_label->flags&=~CMF_IN_CATCH;
-  ICAddCpp(cc,IC_RET,0,type);
-  PrsBranch(cc,IC_LABEL,done);
+  caller.ICAdd(cc,IC_RET,0,type);
+  PrsBranch(caller,cc,IC_LABEL,done);
 }
 
 extern "C" void PrsTryBlkCpp(CCmpCtrl &cc,int64_t tries,CExeFrame frame)
@@ -1054,15 +1074,16 @@ static bool PrsExternal(CCmpCtrl &cc,int64_t k,int64_t flags,const CStmtCaller &
     caller.frame.Call(cc,PrsGlblVarLstHC,mode,base,value,flags);
   else
     PrsGlblVarLst(cc,mode,base,value,flags,nullptr,{PrsGlblVarLstHC,&caller});
-  Free(const_cast<char *>(import_name));
+  if (import_name)
+    CCmpHeap(&caller.frame).Release(import_name);
   return false;
 }
 
-static CCodeMisc *PrsGotoLabel(CCmpCtrl &cc)
+static CCodeMisc *PrsGotoLabel(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   auto *lb=COCGoToLabelFindCpp(cc,cc.cur_str);
   if (!lb) {
-    lb=COCMiscNewCpp(cc,CMT_GOTO_LABEL);
+    lb=caller.COCMiscNew(cc,CMT_GOTO_LABEL);
     lb->str=const_cast<char *>(cc.cur_str);
     cc.cur_str=nullptr;
   }
@@ -1078,7 +1099,7 @@ static void PrsReturn(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
   if (tries) {
     auto *leave=PrsExceptionFun(cc,"SysUntry",caller);
     for (int64_t i=0;i<tries;i++)
-      PrsExceptionCall(cc,*leave);
+      PrsExceptionCall(caller,cc,*leave);
   }
   auto *result=cc.htc.fun->return_class;
   if (caller.Lex(cc)!=';') {
@@ -1162,9 +1183,9 @@ static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_fl
         case KW_GOTO: {
           if (caller.Lex(cc)!=TK_IDENT)
             caller.Except(cc,"Expecting identifier at ");
-          auto *lb=PrsGotoLabel(cc);
+          auto *lb=PrsGotoLabel(cc,caller);
           ++lb->use_cnt;
-          PrsBranch(cc,IC_JMP,lb);
+          PrsBranch(caller,cc,IC_JMP,lb);
           caller.Lex(cc);
           semi=true;
           break;
@@ -1173,7 +1194,7 @@ static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_fl
           caller.Lex(cc);
           if (!stop)
             caller.Except(cc,"'break' not allowed\n");
-          PrsBranch(cc,IC_JMP,stop);
+          PrsBranch(caller,cc,IC_JMP,stop);
           semi=true;
           break;
         case KW_NO_WARN:
@@ -1213,11 +1234,11 @@ static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_fl
             PrsStmtAsm(cc,caller,flags,true,true);
             flags&=FSF_ASM;
           } else if (!h && !cc.local_var_entry) {
-            auto *lb=PrsGotoLabel(cc);
+            auto *lb=PrsGotoLabel(cc,caller);
             if (lb->flags&CMF_DEFINED)
               caller.Except(cc,"Duplicate goto label at ");
             lb->flags|=CMF_DEFINED;
-            PrsBranch(cc,IC_LABEL,lb);
+            PrsBranch(caller,cc,IC_LABEL,lb);
             if (caller.Lex(cc)!=':')
               caller.Except(cc,"Undefined identifier at ");
             caller.Lex(cc);
