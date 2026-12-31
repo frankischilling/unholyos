@@ -1761,7 +1761,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   adapter_source("MemPagFree","Kernel/Mem/MemPag",true);
   for (const char *name:{"TaskFocusNext","TaskQueIns","TaskQueRem","TaskQueInsChild"})
     adapter_source(name,"Kernel/Sched");
-  for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
+  for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne","JobResScan","JobsHndlr"})
     adapter_source(name,"Kernel/Job",true);
   for (const char *name:{"JobResScan","JobResGet","TaskWait","JobsHndlr"})
     adapter_source(name,"Kernel/Job");

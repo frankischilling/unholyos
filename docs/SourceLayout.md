@@ -2150,11 +2150,11 @@ so the scheduler saves a valid `RBP` when either wait yields.
 back to the waiting HolyC program.
 
 `ScanMsg` and `InputFilterTask` use the dispatch loop in `JobsHndlr`.
-When the loop reaches the requested input, it removes that job before
-releasing the queue lock. This keeps a producer on another CPU from
-changing the queue between dispatch and removal. On one CPU with
-interrupts off, `JobInput` can take an unlocked queue and remove its
-first job directly when the type matches. `ScanMsgHC` also handles
+When a command heads the owner's queue, `JobInput` releases the lock
+and calls `JobsHndlr` through the caller's HolyC frame. It then checks
+the head again. On multiple CPUs it holds the lock while checking and
+removing an input job. On one CPU with interrupts off it can remove a
+matching job directly from an unlocked queue. `ScanMsgHC` also handles
 an empty queue on one CPU after the window manager starts. It checks
 the head again with interrupts off, clears both output slots if present
 and restores the flags. A popup with a parent queue always goes through
@@ -2195,6 +2195,13 @@ skips the assignment to `CJob.res`. For a text job, `ExePutS` in
 `Compiler/CMain.HC` catches `Compiler` and `Break` first and returns zero.
 `Linux/Fixtures/JobOutcomeProbe.HC` seeds the result before dispatch and
 checks what `JobResScan` receives on both the private and master queues.
+
+`JobRunOne` and `InputFilterTask` share the exception handling in
+`Kernel/KernelA.inc`. A callback sees `JobRunOne` and `JobsHndlr` in
+`Caller`. Compiled text also sees the temporary statement, `ExeCmdLine`,
+`ExePutS` and `ExePrint`. A call from `ScanMsg` keeps that frame above
+`JobsHndlr`. The input filter discards the result. Only `JobRunOne`
+writes it back to the job, and only when the call returns.
 
 `Kernel/SerialDev/Message.UCPP` follows `Kernel/SerialDev/Message.HC` when
 `ScanMsg` runs out of messages in a popup. It clears both output arguments
@@ -12155,9 +12162,9 @@ Their fixed System V signatures leave EAX free for the byte offset.
 The variadic HolyC call passes the format, count and values on the stack.
 
 `Kernel/SerialDev/Message.HC::InputFilterTask` catches a throw from
-one request, deletes the job and continues with the next. The adapter
-in `Kernel/SerialDev/Message.asm` restores the saved stack position
-on that path. `Compiler/CMain.HC::ExePutS` and `ExePutS2` call the
+one request, deletes the job and continues with the next. The entry in
+`Kernel/SerialDev/Message.asm` uses the same try frame as `JobRunOne`.
+`Compiler/CMain.HC::ExePutS` and `ExePutS2` call the
 compiler's public `CmpCtrlNew` and `CmpCtrlDel` entries. On a normal
 return the heap logger sees the lexer file, the control record and
 the formatted text released in that order.
@@ -12188,7 +12195,7 @@ the string stays allocated as in the original. The internal C++ sender
 can report failure and reclaims the string in that case.
 
 [JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
-stack balance and release order in 31 cases. It uses a private
+stack balance and release order in 44 cases. It uses a private
 queue and reclaims the text after checking the rejected calls. When
 `JobQueDel` removes two jobs, the heap logger sees `Free` twice per
 job through `JobDel`, including the call with a null string. Another
@@ -12197,6 +12204,9 @@ must see `ExeCmdLine`, `ExePutS`, `ExePrint` and `InputFilterTask` as
 callers, and the filter must unlink itself after the second job.
 Eleven message cases check 32 releases, keyboard description filtering,
 parent lookup, zero-valued modifiers and empty output slots.
+Eight dispatch cases call and throw through both the handler and the
+message loop. Five more check the releases in `JobResScan`, `JobResGet`
+and `JobRunOne` with `JOBf_FREE_ON_COMPLETE`.
 Run `make test-task-output test-task-wait` or compare both
 DVDs with `make run-vmware-doc`.
 

@@ -204,7 +204,7 @@ extern "C" CCPU *CPUStructInitCpp(int64_t num,CCPU *cpu,CTask *seth_task,
   return CPUStructFill(num,cpu,seth_task,frame);
 }
 
-extern "C" [[noreturn]] void CoreAPSethTaskCpp()
+extern "C" [[noreturn]] void CoreAPSethTaskCpp(CExeFrame frame)
 {
   auto *task = CurrentTask();
   for (;;) {
@@ -214,7 +214,7 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
       TaskKillDying();
       JobCtrlAcquire(ctrl,false);
       if (ctrl.next_waiting==reinterpret_cast<CJob *>(&ctrl) ||
-          !JobRunOne(GetRFlags(),&ctrl))
+          !frame.Invoke(reinterpret_cast<void *>(GetRFlags()),JobRunOneHC,&ctrl))
         break;
     }
     asm volatile("cli" : : : "memory");

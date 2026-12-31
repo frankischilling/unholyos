@@ -642,10 +642,12 @@ EXTERN %2
 ; adapter preserves RBX and leaves all its arguments on our stack.
 %define HC_CALL_USER  2
 %define HC_CALL_PRINT 3
+%define HC_CALL_FILTER 4
 ; Directory and path commands mix variadic output with direct heap
 ; calls. A user heap hook can change RBX and the other saved registers.
 %define HC_CALL_PRINT_HEAP 5
 %define HC_CALL_DISK 6
+%define HC_CALL_JOB 7
 ; Combine expression evaluation with the register and stack cleanup mode.
 %define HC_CALL_EXPR 8
 %macro HC_INVOKE_SAVE_REGS 1
@@ -756,6 +758,61 @@ HC_INVOKE_LEAVE:
 .end:
 %endmacro
 
+; JobRunOne and InputFilterTask pass a CJob as the first word with a
+; null target. Keep the catch and both call sites in the caller's frame.
+%define JOBT_CALL 3
+%define CJob_JOB_CODE 0x18
+%define CJob_ADDR 0x30
+%define CJob_FUN_ARG 0x38
+%define CJob_AUX_STR 0x40
+%define CJob_RES 0x58
+
+%macro HC_INVOKE_JOB 1
+	TEST	RDX,RDX
+	JNZ	.dispatch
+	HC_INVOKE_SAVE_REGS HC_CALL_USER
+	PUSH	RDI
+	LEA	RAX,[REL .accepted]
+	PUSH	RAX
+	LEA	RAX,[REL .catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RDX,[RSP]
+%if %1=HC_CALL_JOB
+	CMP	QWORD [RDX+CJob_JOB_CODE],JOBT_CALL
+	JNE	.text_job
+	PUSH	QWORD [RDX+CJob_FUN_ARG]
+	CALL	[RDX+CJob_ADDR]
+	JMP	.store
+.text_job:
+%endif
+	PUSH	QWORD [RDX+CJob_AUX_STR]
+	PUSH	BYTE 1
+	LEA	RAX,[REL .format]
+	PUSH	RAX
+	CALL	KExePrintHC
+	ADD	RSP,24
+%if %1=HC_CALL_JOB
+.store:
+	MOV	RDX,[RSP]
+	MOV	[RDX+CJob_RES],RAX
+%endif
+	JMP	.untry
+.catch:
+	MOV	RAX,[FS:0]
+	MOV	BYTE [RAX+CTask_CATCH_EXCEPT],1
+	RET
+.accepted:
+	CLD
+.untry:
+	ADD	RSP,8
+	CALL	SysUntryHC
+	JMP	HC_INVOKE_LEAVE
+.format:
+	DB	"%s",0
+.dispatch:
+%endmacro
+
 %macro HC_COMMAND_EXECUTE 0-1 0
 .execute:
 %if (%1)=1 || ((%1) & HC_CALL_EXPR)
@@ -765,6 +822,10 @@ HC_INVOKE_LEAVE:
 .nested:
 %endif
 %assign %%mode ((%1) & (HC_CALL_EXPR-1))
+%if %%mode=HC_CALL_JOB || %%mode=HC_CALL_FILTER
+	HC_INVOKE_JOB %%mode
+%assign %%mode HC_CALL_USER
+%endif
 %ifndef HC_SHARED_COMMANDS
 	HC_INVOKE_SAVE_REGS %%mode
 %endif

@@ -1542,16 +1542,21 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
   enter_setup(R"("Wiz link %d %s %s\n",wok,wt,wl;)");
   wait_text("Wiz link 1 Pick.HC FI:Pick.HC");
   enter_setup("Free(wt);Free(wl);Free(wh);");
+  enter_setup(R"("WCT %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;)");
+  const auto tasks=addresses("WCT ");
   enter_setup(R"(wtype=PopUpWidgetType;"Wiz on %d\n",wtype==WIZ_HIGHLIGHT_ON;)");
   wait_text("Text Widgets Menu");
   for (unsigned i=0;i<13;i++)
     key("down");
   key("spc");
-  wait_text("Wiz on 1");
+  wait([&](const Cells &cells) {
+    return cursor_after_prompt(cells,visible(cells),"Wiz on 1",prompt) &&
+           input_ready(tasks,false,TASKF_IDLE|TASKF_CMD_LINE_PMT);
+  },"Widget type selection did not return to the prompt");
   std::cout << "Verified widget footer, canceled links, filename tags and highlight choice\n";
   vm.ResetDeadline(180s);
   constexpr std::string_view tag = "Tag Text      :";
-  enter_setup(R"("WMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  prompt_command(R"("WMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("WMS ", {16, 1, 1});
   OpenDocWidget(1);
   wait_text(tag);
@@ -1725,8 +1730,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
       // An earlier command can leave the prompt visible behind the popup.
       return screen.find(header)==std::string::npos &&
              screen.find("T:/Home>")!=std::string::npos &&
-             input_ready(tasks,false,TASKF_IDLE) &&
-             (ReadPhysical<1>(vm,tasks[0]+offsetof(CTask,task_flags))[0]&TASKF_CMD_LINE_PMT);
+             input_ready(tasks,false,TASKF_IDLE|TASKF_CMD_LINE_PMT);
     }, "The popup did not return keyboard focus to the command prompt");
   };
   const auto select_second = [&](std::string_view header) {

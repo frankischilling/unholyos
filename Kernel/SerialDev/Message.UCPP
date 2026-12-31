@@ -16,11 +16,11 @@ extern "C" void InputFilterTaskCpp(CExeFrame frame)
     __atomic_fetch_and(&task->task_flags,~TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
   for (;;) {
     asm volatile("cli" : : : "memory");
-    auto *job=JobInput(task,JOBT_TEXT_INPUT,old_flags);
+    auto *job=JobInput(task,JOBT_TEXT_INPUT,old_flags,frame);
     if (!job)
       break;
     SetRFlags(old_flags);
-    frame.Invoke("%s",KExePrintHC,1,job->aux_str);
+    frame.Invoke(job,nullptr);
     frame.Invoke(job,JobDelHC);
   }
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
@@ -51,7 +51,7 @@ extern "C" int64_t ScanMsgGuestCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,
     task=nullptr;
   while (task) {
     asm volatile("cli" : : : "memory");
-    auto *job=JobInput(task,JOBT_MSG,old_flags);
+    auto *job=JobInput(task,JOBT_MSG,old_flags,frame);
     if (!job)
       break;
     SetRFlags(old_flags);

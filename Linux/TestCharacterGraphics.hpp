@@ -976,7 +976,7 @@ struct CCharacterGraphicsTest
         ReadPhysical<1>(vm, focus_slot)[0] != task)
       return false;
     return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
-            waiting) != 0;
+            waiting) == waiting;
   }
 
   void training_input(std::array<uint64_t, 3> tasks = {}) {

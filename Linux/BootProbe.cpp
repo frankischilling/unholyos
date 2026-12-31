@@ -1705,7 +1705,7 @@ void BootProbeServeSpawn(CJob *job)
     // Leave pending window messages and other clients' jobs in order.
     QueRem(*job);
     QueIns(*job,*reinterpret_cast<CJob *>(&ctrl.next_waiting));
-    JobRunOne(flags,&ctrl);
+    CallHolyC2(reinterpret_cast<uintptr_t>(JobRunOneHC),flags,reinterpret_cast<uintptr_t>(&ctrl));
   }
   SetRFlags(flags);
 }

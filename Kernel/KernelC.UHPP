@@ -595,7 +595,7 @@ extern "C" int64_t PopUpCpp(const char *src,CTask *parent,CTask **popup_task);
 extern "C" int64_t PopUpPrintCpp(const char *fmt, int64_t argc,
                                   const uint64_t *argv);
 
-extern "C" int64_t JobResGetCpp(CJob *rqst);
+extern "C" int64_t JobResGetCpp(CJob *rqst,CExeFrame frame);
 extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res);
 
 extern "C" CJob *TaskTextCpp(CTask *srv,CTask *master,const char *data,int64_t flags);
@@ -744,7 +744,7 @@ extern "C" void MsInit();
 extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, uint8_t l, uint8_t r);
 
 extern "C" void Core0StartMP();
-extern "C" [[noreturn]] void CoreAPSethTaskCpp();
+extern "C" [[noreturn]] void CoreAPSethTaskCpp(CExeFrame frame);
 // The caller has already checked cpu_num against the active count.
 void MPIntToCPU(uint8_t num,int64_t cpu_num);
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);

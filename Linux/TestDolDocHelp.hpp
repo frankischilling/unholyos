@@ -603,7 +603,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   for (const char *name:{"LoadOneImport","LoadPass1","LoadPass2","LoadKernel"})
     verify_source(std::string("MN:")+name,"Kernel/KLoad.HC.Z");
   verify_source("MN:EdLiteUpdate","Kernel/EdLite.HC.Z");
-  for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
+  for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne","JobsHndlr","JobResScan","JobResGet"})
     verify_source(std::string("MN:")+name,"Kernel/Job.HC.Z");
   for (const char *name:{"KbdCmdSend","KbdCmdRead","KbdCmdFlush","KbdLEDsSet","KbdMsCmdAck",
                          "KbdBuildSC","KbdPktRead","KbdHndlr"})
@@ -826,7 +826,13 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:JobRunOneHC");)");
-  test.wait_text("HOLYC_CPP JobRunOneHC,JobRunOne,2");
+  test.wait_text("HOLYC_COMMAND JobRunOneHC,JobRunOne,2,0,HC_CALL_JOB");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:JobsHndlrHC");)");
+  test.wait_text("HOLYC_COMMAND JobsHndlrHC,JobsHndlr,2,0,HC_CALL_USER");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:JobResScanHC");)");
+  test.wait_text("HOLYC_COMMAND JobResScanHC,JobResScan,2,0,HC_CALL_USER");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KMain.UCPP,SysGrInit");)");
   test.wait_text("bool SysGrInit()");
