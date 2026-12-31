@@ -626,6 +626,7 @@ void DskCacheInvalidateDevice(CBlkDev *bd);
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                           size_t bytes,bool okay);
 bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes);
+void BlkCopy(uint8_t *buf,const uint8_t *src,size_t bytes);
 bool BlkRAMReadRun(CDrv &dv,const uint8_t *dst,int64_t blk,int64_t count);
 
 // Native scopes preserve outer ownership and release without rescheduling.
@@ -1001,8 +1002,6 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
                          bool dvd_align=false);
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
 extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error);
-CFile *FOpenWithCaller(const char *filename,const char *flags,int64_t cnt,
-                       bool dvd_align,uint64_t &error,bool guest,const CDiagnosticCaller &caller);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest=false);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous);
@@ -1064,8 +1063,6 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t CFileNameToCpp(char *dst,const char *src);
 bool IsDotExt(const char *name, char ext);
-bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error,
-                       const CDiagnosticCaller &caller);
 int64_t Del(const char *mask,uint8_t make_mask,uint8_t del_dir,uint8_t print_msg,
             uint64_t *error,const CDiagnosticCaller &caller);
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
@@ -1076,8 +1073,8 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst,CExeFrame frame);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2,CExeFrame frame);
-int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
-                 const char *dvd_aligned);
+extern "C" bool DrvDVDBoot(CDrv &dv,const char *filename);
+bool DrvDVDFile(const CDrv &dv,const char *filename=nullptr);
 extern "C" int64_t CopyTreeCpp(const char *src, const char *dst,
                                 uint8_t no_mask,CExeFrame frame);
 extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags,CExeFrame frame);

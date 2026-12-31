@@ -39,6 +39,41 @@ void ISO1SetNameMode(CDrv &dv,CISONameMode mode)
     *slot=mode;
 }
 
+// RedSeaISO checks transfer failures while it builds the image.
+// A nonempty name also requests DVD alignment for the large loader.
+static char **DrvDVDSlot(const CDrv &dv)
+{
+  auto *table=DrvSlot(&dv)?BlkDevTableState(blkdev):nullptr;
+  return table?&table->dvd_boot[&dv-blkdev.drvs]:nullptr;
+}
+
+extern "C" bool DrvDVDBoot(CDrv &dv,const char *filename)
+{
+  auto *name=StrNew(filename?filename:"",adam_task->data_heap);
+  if (!name)
+    return false;
+  {
+    CMemLock lock(disk_lock_flags);
+    auto **slot=DrvDVDSlot(dv);
+    if (slot && !*slot && dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd &&
+        dv.bd->type==BDT_ISO_FILE_WRITE) {
+      *slot=name;
+      return true;
+    }
+  }
+  Free(name);
+  return false;
+}
+
+bool DrvDVDFile(const CDrv &dv,const char *filename)
+{
+  CMemLock lock(disk_lock_flags);
+  auto **slot=DrvDVDSlot(dv);
+  if (!slot || !*slot) return false;
+  return !filename || !StrCmpCpp(reinterpret_cast<uint8_t *>(*slot),
+                                 reinterpret_cast<const uint8_t *>(filename));
+}
+
 CFATCacheState *DrvFATState(const CDrv &dv)
 {
   if (!DrvSlot(&dv)) return nullptr;
@@ -687,6 +722,10 @@ bool DrvDeleteReady(const CDrv *dv)
 
 void DrvDelete(CDrv &dv,bool discard_cache)
 {
+  if (auto **slot=DrvDVDSlot(dv);slot && *slot) {
+    Free(*slot);
+    *slot=nullptr;
+  }
   ISO1SetNameMode(dv,CISONameMode::None);
   if (discard_cache) DskCacheDiscardDrive(dv);
   DrvResidentClear(dv);

@@ -96,10 +96,16 @@ extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c)
 }
 
 static CClusResult ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                                  int64_t c,int64_t blks,CExeFrame frame,bool file=false)
+                                  int64_t c,int64_t blks,CExeFrame frame,uint64_t file_bytes=0)
 {
   auto transfer=[&](int64_t blk,int64_t n) {
-    return frame.Invoke(dv,dst?BlkReadHC:file?BlkWriteFileHC:BlkWriteHC,dst?dst:src,blk,n);
+    if (file_bytes) {
+      uint64_t bytes=uint64_t(n)*BLK_SIZE;
+      if (n==blks)
+        bytes-=(-file_bytes)%BLK_SIZE;
+      return frame.Invoke(dv,BlkWriteFileHC,src,blk,bytes);
+    }
+    return frame.Invoke(dv,dst?BlkReadHC:BlkWriteHC,dst?dst:src,blk,n);
   };
   switch (dv->fs_type) {
     case FSt_ISO9660:
@@ -136,12 +142,12 @@ static CClusResult ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
           }
         }
         if (!transfer(blk,i)) {
-          if (file) return {0,0};
+          if (file_bytes) return {0,0};
           return {c,DRV_EXCEPT};
         }
         c=frame.Invoke(dv,ClusNumNextHC,c,1);
         if (dst) dst+=i*BLK_SIZE;
-        else src+=i*BLK_SIZE;
+        else if (i<blks) src+=i*BLK_SIZE;
         blks-=i;
       }
       if (blks) return {c,DRV_EXCEPT};
@@ -172,10 +178,10 @@ extern "C" CClusResult ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int
   return ClusBlkTransfer(dv,nullptr,buf,c,blks,frame);
 }
 
-extern "C" CClusResult ClusBlkWriteFileCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t blks,
+extern "C" CClusResult ClusBlkWriteFileCpp(CDrv *dv,const uint8_t *buf,int64_t c,uint64_t bytes,
                                            CExeFrame frame)
 {
-  return ClusBlkTransfer(dv,nullptr,buf,c,blks,frame,true);
+  return ClusBlkTransfer(dv,nullptr,buf,c,(bytes+BLK_SIZE-1)/BLK_SIZE,frame,bytes);
 }
 
 extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cnt,

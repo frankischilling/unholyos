@@ -119,6 +119,7 @@ Free(vm_adam_line);
   start+="\n"+Source("PrivateImages.HC");
   start+="\n"+Source("ISOCommands.HC");
   start+="\n"+Source("ISOLayout.HC");
+  start+="\n"+Source("ISOCopyFrames.HC");
   start+="\n"+Source("FormatProgress.HC");
   start+="\n"+Source("BootRead.HC");
   start+="\n"+Source("BootWrite.HC");
@@ -520,6 +521,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Private images ","FFFFFFFFF FFFFFFFFF 2FF DONE"},
       {"ISO commands ","FFFFFF 1FFFF 1FFFF F DONE"},
       {"ISO layout ","1FFFFFFFF 1FFFFFFFF F 1 1FF DONE"},
+      {"ISO copy ","1F 148 DONE"},
+      {"ISO sectors ","3F 3F DONE"},
       {"Format progress ","FFFFFF DONE"},
       {"Boot readers ","7F 7F 3 3 DONE"},
       {"Boot writes ","3FF 3FF DONE"},{"Kernel choices ","FFFF DONE"},

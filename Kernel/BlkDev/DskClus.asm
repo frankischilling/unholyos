@@ -10,19 +10,19 @@ BITS 64
 
 ; DskClus.HC checks the drive even for an empty request. SysTry saves
 ; R12 before DrvLock returns. Keep the ownership bit in the saved frame.
-; Both write entries use the same HolyC call sites. Save the selected
-; writer beside that bit while SysTry and DrvLock use the registers.
+; Preserve FileWrite's byte length beside that bit. The public
+; ClusBlkWrite always supplies a whole number of sectors.
 %macro CLUS_REQUEST 3
 %1:
 	HC_FRAME_SETUP %3
 %ifidn %1,ClusBlkWriteHC
 EXTERN ClusBlkWriteFileCpp
 GLOBAL ClusBlkWriteHC.file
-	LEA	RAX,[REL %2]
+	XOR	EAX,EAX
 	JMP	SHORT .save
 .file:
 	HC_FRAME_SETUP %3
-	LEA	RAX,[REL ClusBlkWriteFileCpp]
+	HC_FILE_BLOCKS RAX
 .save:
 	PUSH	RAX
 %endif
@@ -63,10 +63,15 @@ GLOBAL ClusBlkWriteHC.file
 	LEA	R8,[REL .execute]
 %endif
 %ifidn %1,ClusBlkWriteHC
-	CALL	[R12+8]
-%else
-	CALL	%2
+	CMP	QWORD [R12+8],0
+	JE	.public
+	MOV	RCX,[R12+8]
+	CALL	ClusBlkWriteFileCpp
+	JMP	.result
+.public:
 %endif
+	CALL	%2
+.result:
 	TEST	RDX,RDX
 	JZ	.normal
 	MOV	RDI,RDX

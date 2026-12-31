@@ -432,8 +432,8 @@ timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 44 targets.
-`TestPlan` assigns two per runner and a third to four runners.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 45 targets.
+`TestPlan` assigns two per runner and a third to five runners.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, search and debugging, source
@@ -442,6 +442,11 @@ It also includes processor services, function records, Progress,
 the database, the supplemental runtime and memory checks, and the
 one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
 still runs all 900,000 allocation and free pairs on either accelerator.
+
+The storage ISO test uses the same accelerator selection. It runs
+`ISOCommands.HC` and `ISOLayout.HC` through all 66 levels of the
+deep directory case. Six local KVM runs with GCC and Clang took
+12.6 to 14.0 seconds. The two TCG runs took 18.1 and 19.0 seconds.
 
 The database boot allows a minute to report kernel entry. In Clang
 run 52876740688 the guest was still loading Adam after 30 seconds. With

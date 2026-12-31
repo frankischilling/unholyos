@@ -118,41 +118,6 @@ extern "C" uint64_t MoveCpp(const char *f1,const char *f2,CExeFrame frame)
   return true;
 }
 
-static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
-                         const char *dst_dir,const char *dvd_aligned,uint64_t &error,
-                         const CDiagnosticCaller &caller)
-{
-  int64_t res=1;
-  auto *heap=CurrentTask()->data_heap;
-  for (;de && !error;de=de->next) {
-    size_t len=StrLen(de->full_name);
-    if (len<src_dir_len)
-      continue;
-    auto *st=reinterpret_cast<char *>(MAlloc(len+dst_dir_len+2,heap));
-    if (!st)
-      continue;
-    MemCpy(st,dst_dir,dst_dir_len);
-    MemCpy(st+dst_dir_len,de->full_name+src_dir_len,len-src_dir_len+1);
-    if (de->attr & RS_ATTR_DIR) {
-      int64_t cnt=0;
-      for (auto *child=de->sub;child;child=child->next)
-        cnt++;
-      const CDiagnosticCaller mk{DirMkHC,&caller};
-      DirMkChecked(st,cnt,&error,&mk);
-      if (!error)
-        res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir,dvd_aligned,error,
-                       {CopyTree2HC,&caller});
-    } else {
-      bool align=dvd_aligned && !StrCmpCpp(reinterpret_cast<const uint8_t *>(st),
-                                           reinterpret_cast<const uint8_t *>(dvd_aligned));
-      if (CopySingleChecked(de->full_name,st,align,error,{CopySingleHC,&caller}))
-        res++;
-    }
-    Free(st);
-  }
-  return res;
-}
-
 extern "C" int64_t CopyTree2Cpp(CDirEntry *tmpde,int64_t src_dir_len,
                                  int64_t dst_dir_len,const char *dst_dir,CExeFrame frame)
 {
@@ -180,57 +145,6 @@ extern "C" int64_t CopyTree2Cpp(CDirEntry *tmpde,int64_t src_dir_len,
     }
     return res;
   });
-}
-
-static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
-                               const char *dvd_aligned,uint64_t &error,
-                               const CDiagnosticCaller &caller)
-{
-  auto &task=*CurrentTask();
-  auto *st1=DirNameAbsChecked(src,task,error);
-  auto *st2=st1 ? DirNameAbsChecked(dst,task,error) : nullptr;
-  size_t i1=st1?StrLen(st1):0;
-  const bool valid=st2 && (StrNCmpCpp(st1,st2,i1) || (st2[i1]!='/' && st2[i1]));
-  Free(st1);
-  Free(st2);
-  if (!valid)
-    return 0;
-
-  bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive,nullptr,&caller);
-  if (!dirc) {
-    if (bad_drive)
-      error=0x767244; // Drv
-    return 0;
-  }
-  auto *de=FilesFindCpp(dirc->mask,FUF_RECURSE);
-  st1=DirCurCpp(nullptr,nullptr);
-  DirContextDelChecked(dirc,true,&caller);
-  int64_t res=0;
-  if (st1 && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive,
-                                       nullptr,&caller))) {
-    st2=DirCurCpp(nullptr,nullptr);
-    if (st2 && WritableFS(*dirc->dv)) {
-      i1=StrLen(st1);
-      size_t i2=StrLen(st2);
-      res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned,error,{CopyTree2HC,&caller});
-    }
-    DirContextDelChecked(dirc,true,&caller);
-    Free(st2);
-  }
-  DirTreeDelCpp(de);
-  Free(st1);
-  if (bad_drive)
-    error=0x767244; // Drv
-  return res;
-}
-
-int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
-                 const char *dvd_aligned)
-{
-  uint64_t error=0;
-  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error,{CopyTreeHC});
-  return error ? 0 : res;
 }
 
 extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask,CExeFrame frame)
