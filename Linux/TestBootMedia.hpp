@@ -196,7 +196,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexSourceInit",
                                                    "LexSourceDel",
                                                    "Lex",
-                                                   "PrsDollarCmdFramed",
+                                                   "PrsDollarCmdResult",
                                                    "MemberMetaDataCpp",
                                                    "AsmHashFind",
                                                    "CmpAsmHashNew",
@@ -594,9 +594,9 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
   } else if (phase==CBootPhase::CompilerOldMenu || phase==CBootPhase::CompilerOldDocument) {
     const bool menu=phase==CBootPhase::CompilerOldMenu;
     const std::string_view current=menu ? "__unholyos_sysv.MenuParseRbp"
-                                        : "__unholyos_sysv.PrsDollarCmdFramed";
+                                        : "__unholyos_sysv.PrsDollarCmdResult";
     const std::string_view prior=menu ? "__unholyos_sysv.MenuParseCtx"
-                                      : "__unholyos_sysv.PrsDollarCmdCaller";
+                                      : "__unholyos_sysv.PrsDollarCmdFramed";
     Check(current.size()==prior.size(),"Changing the parser export would move patch records");
     for (const auto &record:CompilerRecords(image))
       if (record.type==16 && record.name==current) {
@@ -782,7 +782,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteExtents",
       "GrBlot", "GrPlot", "GrPlot3B", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
       "DCNew", "DCAlias", "DCDel", "GRRead", "DCSave", "ExtDft", "FileWrite", "QueCnt",
-      "GRWrite", "DocForm", "DocRemSoftNewLines", "GrPrint",
+      "GRWrite", "DocForm", "DocRemSoftNewLines", "DocDataScan", "DocDataFmt", "GrPrint",
       "CtrlFindUnique", "Mat4x4IdentNew", "Mat4x4RotX", "Mat4x4RotY", "Mat4x4RotZ",
       "Mat4x4Scale", "CtrlInside", "FramePtr", "FramePtrAdd", "FramePtrDel",
       "JobQue", "TaskDerivedValsUpdate", "GridInit", "Yield", "GrLine",

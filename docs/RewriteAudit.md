@@ -1199,13 +1199,16 @@ after each failed reload and restores the original dictionary.
   ending in a newline.
   Native source suffixes go through `DocSourceMode` before the
   original HolyC mask in `Adam/DolDoc/DocRecalc.HC`.
-  The final byte checks the caller chain through Delete, Ctrl+Y,
+  The second mask checks the caller chain through Delete, Ctrl+Y,
   timed undo capture, Alt+Backspace and Ctrl+P. The probe also grows
   a dollar command twice. It checks the buffer address, cursor and
   capacity from inside the allocation and free callbacks.
+  The last mask covers `PrsDollarCmd`. It checks entry allocation after
+  the two lexer calls, the compiled value of `FG,4`, the error entry for
+  an unknown command and the two copies of the checkbox label.
   Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
   The expected results are `Assembler frames 7FFFFFFF DONE` and
-  `Doc output frames 7FFFFFFFFFFFFFFF FF DONE`.
+  `Doc output frames 7FFFFFFFFFFFFFFF FF FF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

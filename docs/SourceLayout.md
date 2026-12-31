@@ -7337,12 +7337,14 @@ provides `PrsDollarCmd` and `Doc2PlainText` through `DocPlain.asm`.
 `DocPlainFlags.asm` supplies the compiler module's flag parsers and
 editor commands. The source links point to the original HolyC files.
 
-`PrsDollarCmd` allocates the entry on the document heap. It calls
-`PrsDollarCmdLinked` in `DocPlainFlags.UCPP` through the compiler import
-at byte offset 64. `CPlainParse` keeps the caller and the HolyC frame
-available while a DolDoc argument runs through `LexExpression` or
-`LexExpressionI64`. The kernel looks up
-`__unholyos_sysv.PrsDollarCmdFramed` for this layout.
+`PrsDollarCmd` calls `PrsDollarCmdLinked` in `DocPlainFlags.UCPP` through
+the compiler import at byte offset 64. The first word of `CPlainParse`
+starts at zero. After `Lex` consumes the command name, the parser
+allocates the entry on the document heap and stores its address there.
+An unknown name also produces an allocated error entry. The record
+keeps the caller and the HolyC frame available to `LexExpression` and
+`LexExpressionI64`. The kernel checks for the private export
+`__unholyos_sysv.PrsDollarCmdResult` before using this layout.
 Rebuild the kernel and compiler together. The module tests put the
 previous private names back one at a time and check that binding fails
 before either parser runs. HolyC calls supply a terminated string.
@@ -7358,15 +7360,23 @@ An attempt to parse before compiler binding or `DocInit` returns a
 `CCmpCtrl`. Command and flag names use `doldoc.hash`. Argument values
 can use the calling task's definitions. The lexer joins adjacent strings.
 The parser evaluates each expression before reading the next argument.
-A thrown exception releases the generated code and returns an error
-entry. The kernel formats lists after the parser returns.
+The parser calls `DocDataScan` and `DocDataFmt` for inline lists
+before `CmpCtrlDel` and `SysUntry`, as in `Adam/DolDoc/DocPlain.HC`.
+Checkbox, list and tree labels pass through `MStrPrint` when they
+need a prefix. `StrNew` copies the result to the document heap.
+The native parser initializes the first byte of a new data tag so
+a scan before the first edit sees an empty string. A thrown expression
+releases its code and produces an error entry. The native cleanup
+record lives on the stack and leaves the heap log unchanged on success.
 
 For a final integer token, `Compiler/PrsExp.HC` emits `IC_IMM_I64`
 with the bits in `cc->cur_i64`, then calls `Lex`. When that token has a
-saved end of input and tracing is off, `DocExpression` takes the same
-bits and advances the lexer without allocating a temporary function.
-An operator, cast, decimal point or subsequent argument takes the full
-compiler path. `DocLiteralProbe.HC` checks both paths, including the
+saved end of input and both tracing and heap logging are off,
+`DocExpression` takes the same bits and advances the lexer without
+allocating a temporary function. Heap callbacks see the full compiler
+path, even for a single integer. Operators, casts, decimal points and
+subsequent arguments also take that path.
+`DocLiteralProbe.HC` checks both paths, including the
 upper bits of `259(U8)`, a cast to `F64` and the order of calls with
 side effects.
 
