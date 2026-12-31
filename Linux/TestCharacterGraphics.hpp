@@ -625,6 +625,15 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
     drain();
 }
 
+static void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=false)
+{
+  TypeTerminalCommand(vm,text,true);
+  if (hold_enter)
+    KeyboardKey(vm,"ret",true);
+  else
+    KeyboardEvents(vm,KeyboardEvent("ret",true)+","+KeyboardEvent("ret",false));
+}
+
 // QMP can accept a second key before the guest has seen the first release.
 // Follow KbdHndlr's counter through each tap, including both Shift events.
 struct CCommandInput

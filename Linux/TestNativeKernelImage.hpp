@@ -45,17 +45,12 @@ static int TestDebugDistro(char **argv)
     if (embedded)
       Check(ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_BOOT_PATCH_TABLE_BASE"),'w')[0]==
             base+4096*BLK_SIZE,"Debug exports did not follow the RAM drive");
-    auto cmd=[&](std::string_view text) {
-      auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
-      GuestTextKeys(text,tap);
-      tap("ret");
-    };
-    cmd("6*7;");
+    TypeGuestLine(vm,"6*7;");
     auto answer=vm.WaitSerial(serial,"A:/>",prompt.size());
     Check(answer.find("ans=0x0000002A=42")!=answer.npos,"Wrong debugger result");
     vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                (dir/"debug.ppm").string()+R"("}})");
-    cmd("G;");
+    TypeGuestLine(vm,"G;");
     const auto boot=vm.Boot(serial,prompt.size()+answer.size());
     Check(boot.find("Exit Dbg")!=boot.npos &&
           boot.find("Original StartOS.HC returned")!=boot.npos,"G did not resume StartOS");

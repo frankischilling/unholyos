@@ -50,14 +50,12 @@ static int TestStartupSpawn(char **argv)
   }
 }
 
-static void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;")
+static void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;",bool hold_enter=false)
 {
   const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
   Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
         "Adam started serving jobs before G");
-  auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
-  GuestTextKeys(command,tap);
-  tap("ret");
+  TypeGuestLine(vm,command,hold_enter);
 }
 
 static int TestInvalidStartupGlobal(CMonitor &vm,const fs::path &serial)

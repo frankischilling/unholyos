@@ -262,9 +262,12 @@ static void TestBoot(const char *qemu, const fs::path &iso,
               "Unexpected debugger entry in Adam startup");
         const auto after=ReadText(serial).rfind(fix)+fix.size();
         vm.WaitSerial(serial,">",after);
-        ResumeStartupDebugger(vm);
+        // A queued Enter release owns a CJob on Adam's heap. Send it
+        // after rollback or when the next debugger is waiting for input.
+        ResumeStartupDebugger(vm,"G;",true);
         const auto resumed=vm.WaitSerial(serial,"Exit Dbg",after);
         output=vm.WaitSerial(serial,failure,after+resumed.find("Exit Dbg"),0s,fix);
+        KeyboardKey(vm,"ret",false);
       }
       if (!expected_fix.empty())
         Check(resumes==1,"Expected one stop in LexExcept for the bad Adam declaration");

@@ -668,8 +668,7 @@ static void DrivePrompts(CMonitor &vm,const fs::path &serial)
     throw std::runtime_error("Prompt did not retry: "+std::string(marker));
   };
   auto type=[&](std::string_view input) {
-    TypeGuestText(vm,input,true);
-    TapGuestKey(vm,"ret",4ms,12ms);
+    TypeGuestLine(vm,input);
   };
   vm.WaitSerial(serial,"probe int(42):");
   type("99");
