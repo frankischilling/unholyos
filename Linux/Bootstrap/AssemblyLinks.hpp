@@ -52,11 +52,12 @@ struct CAssemblyLinks
         if (row.ends_with('\r'))
           row.pop_back();
         if (file.starts_with("Adam/") &&
-            (row.starts_with("HOLYC_CPP") || row.starts_with("MESH_ENTRY"))) {
+            (row.starts_with("HOLYC_CPP") || row.starts_with("HOLYC_COMMAND") ||
+             row.starts_with("MESH_ENTRY"))) {
           std::istringstream fields(row);
           std::string macro,wrapper,body;
           fields>>macro;
-          if ((macro=="HOLYC_CPP" || macro=="MESH_ENTRY") &&
+          if ((macro=="HOLYC_CPP" || macro=="HOLYC_COMMAND" || macro=="MESH_ENTRY") &&
               std::getline(fields>>std::ws,wrapper,',') &&
               std::getline(fields>>std::ws,body,',') && !body.empty() &&
               wrapper==body+(macro=="MESH_ENTRY"?"GuestHC":"HC"))
