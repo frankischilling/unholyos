@@ -1,6 +1,6 @@
 SCREEN_CAST_PROBES := $(addprefix Linux/Fixtures/,ScreenCastVideoProbe.HC \
 	ScreenCastClockProbe.HC ScreenCastAudioProbe.HC ScreenCastDiffProbe.HC \
-	WallPaperProbe.HC)
+	ScreenCastCalls.HC WallPaperProbe.HC)
 
 $(SCREEN_CAST_VIDEO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) \
 		$(COMPILER_MODULE) $(ISO_TOOL) $(SCREEN_CAST_PROBES) Linux/MakeScreenCast.mk

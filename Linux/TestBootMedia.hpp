@@ -776,6 +776,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
       "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteExtents",
       "GrBlot", "GrPlot", "GrPlot3B", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
+      "DCNew", "DCDel", "GRRead", "DCSave", "ExtDft", "FileWrite", "QueCnt",
       "GRWrite", "DocForm", "GrPrint",
       "CtrlFindUnique", "Mat4x4IdentNew", "Mat4x4RotX", "Mat4x4RotY", "Mat4x4RotZ",
       "Mat4x4Scale", "CtrlInside", "FramePtr", "FramePtrAdd", "FramePtrDel",
@@ -891,7 +892,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Date2Struct", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "StrICmpCpp", "ATAPIReadBlks2", "FOpenChecked", "FOpenNew", "FCloseOwned"};
   constexpr std::string_view file_and_capture_imports[]{
-      "DCCopyCpp", "MAllocOrThrowCpp", "DCSaveMovie", "DirContextDelChecked"};
+      "DCSaveMovie", "DirContextDelChecked"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp",

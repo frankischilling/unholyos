@@ -529,10 +529,6 @@ extern "C" bool IntInit1();
 extern "C" void IntInit2();
 extern "C" void IntsInit();
 
-extern "C" void SndShiftCpp(CSndData *head, uint64_t dt);
-extern "C" int64_t AUWriteCpp(const char *filename, CSndData *head,
-                             uint64_t t0_now, uint64_t t0_tS);
-
 bool ATAKeepDevId(CBlkDev &bd,const uint16_t *id);
 bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);

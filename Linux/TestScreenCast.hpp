@@ -109,6 +109,13 @@ inline void CCharacterGraphicsTest::RunScreenCastVideo()
            std::to_string(delta) + ", expected " + std::to_string(expected[i])).c_str());
   }
   std::cout << "AU timestamps matched both sides of a tick and the sub-tick bias\n";
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/ScreenCastCalls.HC"),true);
+  else
+    cmd(R"hc(ExeFile2("::/ScreenCastCalls.HC");0;)hc");
+  wait_text_at_column("SC callers F 75 0 DONE",1,
+                      "Screen capture heap calls or file results differ");
+  std::cout << "Checked 75 capture heap events and their HolyC callers\n";
   cmd("SCVProtected;0;");
   wait_text_at_column("SC protected 7FF DONE",1,
                       "Capture errors, frame deletion or retry differed");

@@ -10,75 +10,116 @@ constexpr size_t GR_FILE_MAX = offsetof(CDC, palette) +
                                GR_WIDTH * GR_HEIGHT;
 static_assert(GR_FILE_MAX == 405816);
 
-extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
+extern "C" void _MALLOC(),_FREE(),DCNewHC(),DCDelHC(),DCCopyHC(),DCSaveHC(),GrBlotHC();
+extern "C" void ExtDftHC(),MStrPrintHC(),FileWriteHC(),SilentHC(),DelHC(),DirTreeDelHC();
+extern "C" void LinkedLstCntHC(),QueCntHC();
+
+struct CMovieFiles
+{
+  CDC *dc_base,*dc=nullptr;
+  CDirEntry *files=nullptr;
+  uint8_t *base=nullptr,*src=nullptr;
+  CArcEncodeCtrl *ctrl=nullptr;
+  char *st=nullptr;
+
+  static void Release(void *owner)
+  {
+    auto &movie=*static_cast<CMovieFiles *>(owner);
+    Free(movie.st);
+    Free(movie.src);
+    DCDelCpp(movie.dc);
+    Free(movie.ctrl);
+    Free(movie.base);
+    DirTreeDelCpp(movie.files);
+    DCDelCpp(movie.dc_base);
+  }
+};
+
+extern "C" int64_t GR2MVCpp(const char *print_fmt,const char *files_find_mask,
                             const char *fu_flags,CExeFrame frame)
 {
   if (!print_fmt || !files_find_mask)
     return 0;
-  auto *dc_base=DCNewCpp(GR_WIDTH,GR_HEIGHT,nullptr,false);
-  const auto flags=FileUtilityFlags("+f+F",fu_flags,frame);
-  auto *files=FileUtilityFind(files_find_mask,flags&FUG_FILES_FIND,frame,dc_base,[](void *p) {
-    DCDelCpp(static_cast<CDC *>(p));
-  });
-  auto &progress = sys_progresses[0];
-  progress.max = LinkedLstCntCpp(files);
-  auto *base=progress.max ? MAllocOrThrowCpp(MV_FILE_MAX) : nullptr;
-  auto *ctrl=base ? reinterpret_cast<CArcEncodeCtrl *>(
-      MAllocOrThrowCpp(sizeof(CArcEncodeCtrl))) : nullptr;
-  auto *entry=files;
-  size_t used = 0;
-  uint64_t file_num=0,error=0;
-  auto write = [&]() {
-    auto *name = MStrPrintCpp(print_fmt, 1, &file_num);
-    auto clus=name ? FileWriteChecked(name,base,used,0,0,error) : 0;
-    Free(name);
-    if (!clus || clus == INVALID_CLUS)
-      return false;
-    ++file_num;
-    used = 0;
-    return true;
-  };
-  if (ctrl) {
-    for (; entry; entry = entry->next) {
-      auto *dc=GRReadCheckedCpp(entry->full_name,nullptr,error);
-      if (!dc)
-        break;
-      GrBlotCpp(dc_base, dc->x0, dc->y0, dc);
-      if (used + GR_FILE_MAX > MV_FILE_MAX) {
-        auto cdt = dc->cdt;
-        DCDelCpp(dc);
-        if (!write())
+  CMovieFiles movie{reinterpret_cast<CDC *>(frame.Invoke(
+      reinterpret_cast<void *>(GR_WIDTH),DCNewHC,GR_HEIGHT,0,0))};
+  return FileCleanupCall(&movie,CMovieFiles::Release,[&]() -> uintptr_t {
+    auto &[dc_base,dc,files,base,src,ctrl,st]=movie;
+    auto flags=FileUtilityFlags("+f+F",fu_flags,frame);
+    files=FileUtilityList(frame,files_find_mask,flags&FUG_FILES_FIND);
+    auto &progress=sys_progresses[0];
+    uint64_t file_num=0;
+    if ((progress.max=frame.Invoke(files,LinkedLstCntHC))) {
+      base=reinterpret_cast<uint8_t *>(frame.Invoke(
+          reinterpret_cast<void *>(MV_FILE_MAX),_MALLOC,0));
+      size_t used=0;
+      auto write=[&]() {
+        st=reinterpret_cast<char *>(frame.Invoke(print_fmt,MStrPrintHC,1,file_num++));
+        frame.Invoke(st,FileWriteHC,base,used,0,0);
+        frame.Invoke(st,_FREE);
+        st=nullptr;
+        used=0;
+      };
+      auto *entry=files;
+      for (;entry;entry=entry->next) {
+        dc=reinterpret_cast<CDC *>(frame.Invoke(entry->full_name,GRReadHC,0));
+        if (!dc)
           break;
-        dc = DCCopyCpp(dc_base, nullptr);
-        dc->cdt = cdt;
+        frame.Invoke(dc_base,GrBlotHC,dc->x0,dc->y0,dc);
+        if (used+GR_FILE_MAX>MV_FILE_MAX) {
+          write();
+          auto cdt=dc->cdt;
+          frame.Invoke(dc,DCDelHC);
+          dc=nullptr;
+          dc=reinterpret_cast<CDC *>(frame.Invoke(dc_base,DCCopyHC,0));
+          dc->cdt=cdt;
+        }
+        // A heap hook sees DCSave's result and its release after DCDel.
+        int64_t size=0;
+        if (__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1)
+          src=reinterpret_cast<uint8_t *>(frame.Invoke(dc,DCSaveHC,&size,DCSF_COMPRESSED));
+        else {
+          if (!ctrl)
+            ctrl=reinterpret_cast<CArcEncodeCtrl *>(frame.Invoke(
+                reinterpret_cast<void *>(sizeof(CArcEncodeCtrl)),_MALLOC,0));
+          size=DCSaveMovie(dc,base+used,MV_FILE_MAX-used,*ctrl);
+        }
+        frame.Invoke(dc,DCDelHC);
+        dc=nullptr;
+        if (src) {
+          if (uint64_t(size)<=MV_FILE_MAX-used)
+            MemCpy(base+used,src,size);
+          else
+            size=0;
+          frame.Invoke(src,_FREE);
+          src=nullptr;
+        }
+        if (!size)
+          break;
+        used+=size;
+        if (flags&FUF_DEL) {
+          auto old_silent=frame.Invoke(reinterpret_cast<void *>(1),SilentHC);
+          frame.Invoke(entry->full_name,DelHC,0,0,true);
+          frame.Invoke(reinterpret_cast<void *>(old_silent),SilentHC);
+        }
+        ++progress.val;
       }
-      auto size=DCSaveMovie(dc,base+used,MV_FILE_MAX-used,*ctrl);
-      DCDelCpp(dc);
-      if (!size)
-        break;
-      used += size;
-      // GR2MV consumes each +d input before flushing the movie.
-      if (flags&FUF_DEL) {
-        auto old_silent=SilentCpp(true);
-        DelCpp(entry->full_name,false,false,true);
-        SilentCpp(old_silent);
-      }
-      ++progress.val;
+      if (!entry && used)
+        write();
+      if (ctrl)
+        frame.Invoke(ctrl,_FREE);
+      ctrl=nullptr;
+      frame.Invoke(base,_FREE);
+      base=nullptr;
     }
-    if (!entry && used)
-      write();
-  }
-  Free(ctrl);
-  Free(base);
-  DirTreeDelCpp(files);
-  DCDelCpp(dc_base);
-  if (error)
-    RaiseHolyC(error);
-  progress.val = progress.max = 0;
-  return file_num;
+    progress.val=progress.max=0;
+    frame.Invoke(files,DirTreeDelHC);
+    files=nullptr;
+    frame.Invoke(dc_base,DCDelHC);
+    return file_num;
+  });
 }
 
-extern "C" void SndShiftCpp(CSndData *head, uint64_t dt)
+extern "C" void SndShiftCpp(CSndData *head, uint64_t dt,CExeFrame frame)
 {
   // The HolyC conditional tests the raw word, including the sign of zero.
   if (dt) {
@@ -88,35 +129,40 @@ extern "C" void SndShiftCpp(CSndData *head, uint64_t dt)
       tmpsd->tS = F64SubBits(tmpsd->tS,dt);
       if (F64CompareBits(tmpsd->tS,tmpsd->last->tS)<0) {
         QueRem(*tmpsd);
-        Free(tmpsd);
+        frame.Invoke(tmpsd,_FREE);
       }
       tmpsd = tmp;
     }
   }
 }
 
-extern "C" int64_t AUWriteCpp(const char *filename, CSndData *head,
-                             uint64_t t0_now, uint64_t t0_tS)
+extern "C" int64_t AUWriteCpp(const char *filename,CSndData *head,
+                             uint64_t t0_now,uint64_t t0_tS,CExeFrame frame)
 {
-  size_t cnt = 1;
-  for (auto *tmpsd = head->next; tmpsd != head; tmpsd = tmpsd->next)
-    cnt++;
-  size_t size = cnt * sizeof(CAUData);
-  auto *st = ExtDftCpp(filename, "AU");
-  auto *base=reinterpret_cast<CAUData *>(MAllocOrThrowCpp(size));
-  auto *dst = base;
-  auto *tmpsd = head;
-  do {
-    dst->cdt = t0_now + ScrnCastCDateDelta(tmpsd->tS,t0_tS);
-    dst->ona = tmpsd->ona;
-    dst++;
-    tmpsd = tmpsd->next;
-  } while (tmpsd != head);
-  uint64_t error;
-  FileWriteChecked(st,reinterpret_cast<uint8_t *>(base),size,0,0,error);
-  Free(base);
-  Free(st);
-  if (error)
-    RaiseHolyC(error);
-  return size;
+  size_t size=(1+frame.Invoke(head,QueCntHC))*sizeof(CAUData);
+  struct CAUFile {
+    char *st;
+    CAUData *base=nullptr;
+  } file{reinterpret_cast<char *>(frame.Invoke(filename,ExtDftHC,"AU"))};
+  return FileCleanupCall(&file,[](void *p) {
+    auto &out=*static_cast<CAUFile *>(p);
+    Free(out.base);
+    Free(out.st);
+  },[&]() {
+    file.base=reinterpret_cast<CAUData *>(frame.Invoke(
+        reinterpret_cast<void *>(size),_MALLOC,0));
+    auto *dst=file.base;
+    auto *tmpsd=head;
+    do {
+      dst->cdt=t0_now+ScrnCastCDateDelta(tmpsd->tS,t0_tS);
+      dst->ona=tmpsd->ona;
+      dst++;
+      tmpsd=tmpsd->next;
+    } while (tmpsd!=head);
+    frame.Invoke(file.st,FileWriteHC,file.base,(dst-file.base)*sizeof(CAUData),0,0);
+    frame.Invoke(file.base,_FREE);
+    file.base=nullptr;
+    frame.Invoke(file.st,_FREE);
+    return size;
+  });
 }

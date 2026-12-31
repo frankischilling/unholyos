@@ -944,8 +944,6 @@ import native FOpenNew __unholyos_sysv.FOpenNew
 import native _Z11FCloseOwnedP5CFile __unholyos_sysv.FCloseOwned
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
-import native DCCopyCpp __unholyos_sysv.DCCopyCpp
-import native MAllocOrThrowCpp __unholyos_sysv.MAllocOrThrowCpp
 import native _Z11DCSaveMovieP3CDCPhmR14CArcEncodeCtrl __unholyos_sysv.DCSaveMovie
 import native _Z20DirContextDelCheckedP11CDirContexthPK17CDiagnosticCaller __unholyos_sysv.DirContextDelChecked
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
@@ -1386,6 +1384,13 @@ import holyc GrPlot3BHC GrPlot3B
 import holyc GrPlot3HC GrPlot3
 import holyc GrFloodFillHC GrFloodFill
 import holyc DCCopyHC DCCopy
+import holyc DCNewHC DCNew
+import holyc DCDelHC DCDel
+import holyc GRReadHC GRRead
+import holyc DCSaveHC DCSave
+import holyc ExtDftHC ExtDft
+import holyc FileWriteHC FileWrite
+import holyc QueCntHC QueCnt
 import holyc Color2StrHC Color2Str
 import holyc GRWriteHC GRWrite
 import holyc DocFormHC DocForm

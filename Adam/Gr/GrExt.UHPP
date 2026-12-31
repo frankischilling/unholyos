@@ -217,10 +217,8 @@ extern "C" void GRReadHC(),DocGRHC();
 CDC *GRRead(const char *filename,CTask *task,const CDiagnosticCaller &caller);
 void DocGR(CDoc *doc,const char *filename,const CDiagnosticCaller &caller);
 extern "C" CDC *GRReadCheckedCpp(const char *filename,CTask *task,uint64_t &error);
-extern "C" CDC *GRReadCpp(const char *filename,CTask *task);
 bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
                  int64_t *size=nullptr,uint64_t *error=nullptr);
-extern "C" int64_t GRWriteCpp(const char *filename,CDC *dc,int64_t dcsf_flags);
 extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                              int64_t h);
 struct CGrSpanFrame

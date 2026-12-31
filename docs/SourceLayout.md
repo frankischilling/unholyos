@@ -2571,17 +2571,24 @@ negative zero, and a NaN in the sound queue.
 `GR2MV` creates its 640 by 480 canvas before scanning `+f+F` in the
 calling task's `ST_FILE_UTIL_FLAGS` list. If that allocation raises
 `OutMem`, the progress counters still have their original values.
-The movie buffer and encoder are allocated only when files match.
+Only a nonempty list needs a movie buffer. After writing the last
+file, the command frees that buffer and clears both progress counters
+before it calls `DirTreeDel` and `DCDel`.
 `Adam/AHash.HC::Who` and `Adam/Opt/Boot/DskISO9660.HC::ISO9660ISO`
 start with `+r`. Each scans the supplied flags afterwards, so the caller
 can clear a default. An unknown default raises `ScanFlag` even if the
 caller passed no flags. `Who` checks the resulting mask and raises
 `FUF` for bits outside its three options.
 
-`GR2MV` reuses one compressor and writes each frame directly into the
-movie buffer. The packed header and palette share the `DCSave` code in
-`Adam/Gr/GrDC.UCPP`. A canvas larger than the remaining buffer gets
-a separate compression pass so it can still fit after encoding.
+With heap logging on, `GR2MV` calls `DCSave`, deletes the source
+context, copies the record into the movie and frees the record. Without
+a hook it can reuse a compressor and write directly into the same
+buffer. Both paths use the header and palette code in
+`Adam/Gr/GrDC.UCPP`. An oversized canvas gets a separate compression
+pass so a small enough result can still fit. On a file split,
+`Adam/Gr/ScrnCast.HC` replaces the current context with the composite.
+The native command also releases the superseded context so a long
+recording does not retain a bitmap for every split.
 
 The HolyC capture functions release their temporary buffers before
 raising a file error. As in `Adam/Gr/ScrnCast.HC::GR2MV`, an exception
@@ -2696,10 +2703,16 @@ As in Terry A. Davis's `Adam/Gr/GrDC.HC` and `Kernel/Compress.HC`,
 The context, pixels and matrix use the destination heap. The LZW
 dictionary uses the caller's heap. A failed allocation raises `OutMem`.
 An unknown compression type or an expanded size above mapped memory
-raises `Compress`. The native `GRRead` also checks the file bounds, and
-the decoder rejects an expanded size that disagrees with the bitmap
-dimensions. `DCSave` copies the compressed bytes straight from the
-encoder buffer into the result.
+raises `Compress`. The native `GRRead` asks `FileRead` for the byte count
+to check the header, palette and stored body before calling `DCLoad`.
+The decoder rejects an expanded size that disagrees with the bitmap
+dimensions. `GRRead` releases the data before the name. `GRWrite`
+releases them in the opposite order.
+
+The HolyC `DCSave` entry calls `CompressBuf` and frees the archive after
+copying its bytes. Kernel callers can copy directly from the encoder
+buffer. Aligned, disjoint pixel data uses the same word copy as
+`BlkCopy`. Unaligned records keep the byte copy.
 
 [DCStorageProbe.HC](../Linux/Fixtures/DCStorageProbe.HC) printed
 `DC storage 1FFF DONE` on the TempleOS V5.03 DVD and UnholyOS. It tests
@@ -11722,10 +11735,10 @@ The search, conversion and reporting commands call `FilesFind` through
 their HolyC entry points. `CopyTree`, `Words`, `Merge`, `GR2MV`, `GR2BMPLst` and
 `ISO9660ISO` already own a directory context, document, list, bitmap or
 path when they search.
-`Adam/ABlkDev/ADskA.UCPP::FileUtilityFind` catches the exception so they
-can release that storage before rethrowing. It passes the original caller
-through the checked call. Both searches in `Merge` now show the same
-stack. Its date warning starts with `&Merge`.
+Most use `Adam/ABlkDev/ADskA.UCPP::FileUtilityFind` to release that
+storage before rethrowing. `GR2MV` keeps one cleanup record from the
+flag scan through the final write. Both searches in `Merge` show the
+same stack. Its date warning starts with `&Merge`.
 
 `Who`, `GodInit`, `Find` and `Merge` reject recognized flags outside
 their own masks. Other commands pass unsupported bits to `FilesFind`.
