@@ -7,7 +7,6 @@ BITS 64
 HC_KERNEL_FRAMES EXTERN
 GLOBAL JobDelHC
 EXTERN _FREE,StrPrintJoinHC
-%define CJob_AUX_STR 0x40
 ; JobDelCpp has two fixed-argument calls. Keep both return sites in
 ; JobDel, even when the first pointer is null and a heap hook is active.
 JobDelHC:
@@ -41,11 +40,11 @@ GLOBAL TaskMsgHC
 EXTERN TaskMsgGuest
 HOLYC_COMMAND TaskMsgHC,TaskMsgGuest,6,0,HC_CALL_USER
 GLOBAL JobResScanHC
-EXTERN JobResScanCpp
-HOLYC_CPP JobResScanHC,JobResScanCpp,2
+EXTERN JobResScan
+HOLYC_COMMAND JobResScanHC,JobResScan,2,0,HC_CALL_USER
 GLOBAL JobResGetHC
 EXTERN JobResGetCpp
-HOLYC_CPP JobResGetHC,JobResGetCpp,1
+HOLYC_COMMAND JobResGetHC,JobResGetCpp,1,0,HC_CALL_USER
 GLOBAL TaskWaitHC
 EXTERN TaskWaitCpp
 HOLYC_CPP TaskWaitHC,TaskWaitCpp,2
@@ -84,11 +83,11 @@ MsgHC:
 	RET	32
 .end:
 GLOBAL JobRunOneHC
-EXTERN JobRunOne
-HOLYC_CPP JobRunOneHC,JobRunOne,2
+EXTERN JobRunOne,SysTryHC,SysUntryHC,KExePrintHC
+HOLYC_COMMAND JobRunOneHC,JobRunOne,2,0,HC_CALL_JOB
 GLOBAL JobsHndlrHC
-EXTERN JobsHndlrCpp
-HOLYC_CPP JobsHndlrHC,JobsHndlrCpp,2
+EXTERN JobsHndlr
+HOLYC_COMMAND JobsHndlrHC,JobsHndlr,2,0,HC_CALL_USER
 GLOBAL PopUpHC
 EXTERN PopUpGuest
 HOLYC_CPP PopUpHC,PopUpGuest,3

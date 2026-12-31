@@ -6,52 +6,8 @@ BITS 64
 HC_KERNEL_FRAMES EXTERN
 
 GLOBAL InputFilterTaskHC
-EXTERN InputFilterTaskCpp,SysTryHC,SysUntryHC
-InputFilterTaskHC:
-	HC_FRAME_SETUP 0
-	MOV	RDI,RBP
-	LEA	RSI,[REL .execute]
-	CALL	InputFilterTaskCpp
-	JMP	HC_RETURN_0
-.execute:
-	HC_INVOKE_SAVE_REGS HC_CALL_USER
-	; Only ExePrint has arguments after the first. Protect that job
-	; and let the filter release it even if its text throws.
-	TEST	RCX,RCX
-	JZ	.delete
-	; SysTry saves the stack address. The nested call can overwrite
-	; these four words, so the catch only discards them.
-	PUSH	R8
-	PUSH	RCX
-	PUSH	RDI
-	PUSH	RDX
-	LEA	RAX,[REL .accepted]
-	PUSH	RAX
-	LEA	RAX,[REL .catch]
-	PUSH	RAX
-	CALL	SysTryHC
-	POP	RDX
-	POP	RDI
-	POP	RCX
-	POP	R8
-	HC_INVOKE_PUSH HC_CALL_PRINT_HEAP
-	CALL	RDX
-	MOV	RSP,RBX
-	JMP	.untry
-.catch:
-	MOV	RAX,[FS:0]
-	MOV	BYTE [RAX+CTask_CATCH_EXCEPT],1
-	RET
-.accepted:
-	CLD
-	ADD	RSP,32
-.untry:
-	CALL	SysUntryHC
-	JMP	HC_INVOKE_LEAVE
-.delete:
-	PUSH	RDI
-	CALL	RDX
-	JMP	HC_INVOKE_LEAVE
+EXTERN InputFilterTaskCpp,SysTryHC,SysUntryHC,KExePrintHC
+HOLYC_COMMAND InputFilterTaskHC,InputFilterTaskCpp,0,0,HC_CALL_FILTER
 
 ; ScanMsg can answer an empty poll with interrupts off on one CPU.
 ; Fall through to JobInput for any queued work or a parent's messages.

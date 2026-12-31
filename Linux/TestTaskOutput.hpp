@@ -32,7 +32,7 @@ constexpr CTextProbe task_output_probes[]{
     {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
      "Input jobs 3F DONE\n",{},true},
     {"job-frames","/JobFrames.HC","","Job frames ","DONE",
-     "Job frames 7FFFFFFF DONE\n",{},true},
+     "Job frames FFFFFFFFFFF DONE\n",{},true},
     {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
      "Job heap 7FFF DONE\n",job_heap_exceptions,true},
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",

@@ -14,7 +14,6 @@ SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
 DeathWait	Kernel/KTask.UCPP	void DeathWaitGuest(
 JobDel	Kernel/Job.UCPP	void JobDelCpp(
 JobQueDel	Kernel/Job.UCPP	static void JobQueDel(
-JobsHndlr	Kernel/Job.UCPP	static int64_t JobsHndlr(
 TaskExe	Kernel/Job.UCPP	static CJob *TaskExe(
 TaskText	Kernel/Job.UCPP	static CJob *TaskText(
 TaskMsg	Kernel/Job.UCPP	static CJob *TaskMsg(

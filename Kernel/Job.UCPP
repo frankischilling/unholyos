@@ -4,7 +4,8 @@
 // Based on Terry A. Davis's public-domain Kernel/Job.HC.
 
 extern "C" void _FREE(),ACAllocHC(),AStrNewHC(),AMAllocIdentHC(),StrPrintJoinHC(),MStrPrintHC();
-extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC();
+extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC(),SuspendHC();
+extern "C" void JobsHndlrHC(),JobResScanHC();
 
 extern "C" void JobDelCpp(CJob *job)
 {
@@ -14,7 +15,9 @@ extern "C" void JobDelCpp(CJob *job)
   }
 }
 
-static_assert(offsetof(CJob,aux_str)==0x40);
+static_assert(offsetof(CJob,job_code)==0x18 && JOBT_CALL==3 &&
+              offsetof(CJob,addr)==0x30 && offsetof(CJob,fun_arg)==0x38 &&
+              offsetof(CJob,aux_str)==0x40 && offsetof(CJob,res)==0x58);
 
 static void JobQueDel(CJob *head,CExeFrame frame)
 {
@@ -299,7 +302,7 @@ extern "C" CJob *TaskMsgGuest(CTask *srv,CTask *master,int64_t code,
   return TaskMsg(srv,master,code,arg1,arg2,flags,frame);
 }
 
-extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res)
+extern "C" uint64_t JobResScan(CJob *rqst,int64_t *res,CExeFrame frame)
 {
   CJob *job = nullptr;
   if (!rqst || (__atomic_load_n(&rqst->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)) {
@@ -318,11 +321,17 @@ extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res)
     *res = job ? job->res : 0;
   if (!job)
     return false;
-  JobDelCpp(job);
+  frame.Invoke(job,JobDelHC);
   return true;
 }
 
-extern "C" int64_t JobResGetCpp(CJob *rqst)
+extern "C" uint64_t JobResScanCpp(CJob *rqst,int64_t *res)
+{
+  return CallHolyC2(reinterpret_cast<uintptr_t>(JobResScanHC),
+                   reinterpret_cast<uintptr_t>(rqst),reinterpret_cast<uintptr_t>(res));
+}
+
+extern "C" int64_t JobResGetCpp(CJob *rqst,CExeFrame frame)
 {
   auto *task = CurrentTask();
   auto **next=&task->srv_ctrl.next_done;
@@ -333,7 +342,7 @@ extern "C" int64_t JobResGetCpp(CJob *rqst)
   }
   __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
   int64_t res;
-  JobResScanCpp(rqst, &res);
+  frame.Invoke(rqst,JobResScanHC,&res);
   return res;
 }
 
@@ -426,7 +435,7 @@ static void JobComplete(CJob *job,CJobCtrl &ctrl)
   __atomic_fetch_or(&job->flags,JOBF_DONE,__ATOMIC_RELEASE);
 }
 
-extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
+extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue,CExeFrame frame)
 {
   auto &ctrl=*queue;
   if (!JobRunnable(ctrl))
@@ -447,30 +456,22 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
       MemCpy(name,job->aux_str,size<sizeof(name)?size:sizeof(name));
     } else
       MemCpy(name,"Unnamed",sizeof("Unnamed"));
-    job->spawned_task=Spawn(reinterpret_cast<uintptr_t>(job->addr),
-        job->fun_arg,name,-1,reinterpret_cast<CTask *>(job->aux1),job->aux2,
-        __atomic_load_n(&job->flags,__ATOMIC_RELAXED),true);
+    job->spawned_task=reinterpret_cast<CTask *>(frame.Invoke(
+        reinterpret_cast<void *>(job->addr),SpawnHC,job->fun_arg,name,-1,
+        job->aux1,job->aux2,__atomic_load_n(&job->flags,__ATOMIC_RELAXED)));
   } else {
     SetRFlags(run_flags);
     __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-    if (job->job_code==JOBT_CALL) {
-      uint64_t result;
-      if (job->addr && CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(job->addr),
-              reinterpret_cast<uintptr_t>(job->fun_arg), &result))
-        job->res = result;
-    } else {
-      auto result=ExePrintText(reinterpret_cast<const char *>(job->aux_str));
-      // ExePutS returns zero for Compiler and Break. Other throws skip the store.
-      if (result.okay || ExePutSCatches(result.exception))
-        job->res=result.value;
-    }
+    // The HolyC entry guards the call and stores res only on return.
+    if (job->job_code!=JOBT_CALL || job->addr)
+      frame.Invoke(job,nullptr);
     SetRFlags(old_flags);
   }
 
   auto *master = job->master_task;
   const auto result = flags & JOBF_EXIT_ON_COMPLETE ? JOB_EXIT : JOB_CONT;
   if (master && !TaskValidateCpp(master)) {
-    JobDelCpp(job);
+    frame.Invoke(job,JobDelHC);
     return result;
   }
   if (master) {
@@ -478,7 +479,7 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
       auto &done=master->srv_ctrl;
       CMemLock lock(reinterpret_cast<uint64_t &>(done.flags));
       if (!TaskValidateCpp(master)) {
-        JobDelCpp(job);
+        frame.Invoke(job,JobDelHC);
         return result;
       }
       JobComplete(job,done);
@@ -486,10 +487,10 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
     if ((flags & JOBF_FOCUS_MASTER) && !(master->win_inhibit & WIF_SELF_FOCUS))
       sys_focus_task = master;
     if (flags & JOBF_WAKE_MASTER)
-      SuspendCpp(master, false);
+      frame.Invoke(master,SuspendHC,false);
   }
   if (flags & JOBF_FREE_ON_COMPLETE)
-    JobDelCpp(job);
+    frame.Invoke(job,JobDelHC);
   else if (!master) {
     auto rflags=JobCtrlLock(ctrl,true);
     JobComplete(job,ctrl);
@@ -499,78 +500,71 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
   return result;
 }
 
-// ScanMsg and InputFilterTask take the first input job under the same
-// lock that stops command dispatch. A popup can read its parent's
-// messages, but only the parent can execute its queued commands.
-static int64_t JobsHndlr(uint64_t run_flags,CTask *task,int64_t code,CJob **input)
+extern "C" int64_t JobsHndlr(uint64_t run_flags,CTask *task,CExeFrame frame)
 {
+  const auto flags=GetRFlags();
   if (!task)
-    task = CurrentTask();
-  int64_t count = 0;
+    task=CurrentTask();
   auto &ctrl=task->srv_ctrl;
-  auto *head=reinterpret_cast<CJob *>(&ctrl.next_waiting);
-  bool run=!input || task==CurrentTask();
+  int64_t count=0;
   for (;;) {
+    asm volatile("cli" : : : "memory");
     JobCtrlAcquire(ctrl,false);
-    auto *job=ctrl.next_waiting;
-    if (job==head)
+    if (ctrl.next_waiting==reinterpret_cast<CJob *>(&ctrl.next_waiting))
       break;
-    if (input && job->job_code==code) {
-      QueRem(*job);
-      *input=job;
+    const auto action=frame.Invoke(reinterpret_cast<void *>(run_flags),JobRunOneHC,&ctrl);
+    if (action==JOB_DONE)
       break;
-    }
-    const auto action=run ? JobRunOne(run_flags,&ctrl) : int64_t(JOB_DONE);
-    if (action==JOB_DONE) {
-      if (!input || code!=JOBT_MSG)
-        break;
-      // ScanMsg retries a nonempty queue. A pop-up must wait for the
-      // owner to remove a command before it can see the next message.
-      JobCtrlUnlock(ctrl);
-      SetRFlags(run_flags);
-      asm volatile("pause; cli" : : : "memory");
-      if (!TaskValidateCpp(task))
-        return count;
-      continue;
-    }
-    if (action == JOB_EXIT &&
-        (!CurrentCPU()->num || task != CurrentCPU()->seth_task))
+    if (action==JOB_EXIT &&
+        (!CurrentCPU()->num || task!=CurrentCPU()->seth_task))
       Exit();
     ++count;
   }
   JobCtrlUnlock(ctrl);
+  SetRFlags(flags);
   return count;
 }
 
 extern "C" int64_t JobsHndlrCpp(uint64_t run_flags,CTask *task)
 {
-  const auto flags=GetRFlags();
-  asm volatile("cli" : : : "memory");
-  const auto count=JobsHndlr(run_flags,task,0,nullptr);
-  SetRFlags(flags);
-  return count;
+  return CallHolyC2(reinterpret_cast<uintptr_t>(JobsHndlrHC),run_flags,
+                   reinterpret_cast<uintptr_t>(task));
 }
 
 extern "C" uint64_t mp_cnt_initial;
 
-// Both callers have interrupts off. On a single CPU the queue cannot
-// change between testing the lock and taking it.
-CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags)
+// Both callers have interrupts off. On one CPU an unlocked queue
+// cannot change during the two pointer stores in QueRem.
+CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags,CExeFrame frame)
 {
   auto &ctrl=task->srv_ctrl;
-  if (__atomic_load_n(&mp_cnt_initial,__ATOMIC_ACQUIRE)==1 &&
-      !__atomic_load_n(&ctrl.flags,__ATOMIC_ACQUIRE)) {
-    auto *first=ctrl.next_waiting;
-    if (first!=reinterpret_cast<CJob *>(&ctrl.next_waiting) && first->job_code==code) {
-      __atomic_store_n(&ctrl.flags,1,__ATOMIC_RELAXED);
-      QueRem(*first);
-      __atomic_store_n(&ctrl.flags,0,__ATOMIC_RELEASE);
-      return first;
+  auto *head=reinterpret_cast<CJob *>(&ctrl.next_waiting);
+  for (;;) {
+    const bool single=__atomic_load_n(&mp_cnt_initial,__ATOMIC_ACQUIRE)==1 &&
+                      !__atomic_load_n(&ctrl.flags,__ATOMIC_ACQUIRE);
+    if (!single)
+      JobCtrlAcquire(ctrl,false);
+    auto *job=ctrl.next_waiting;
+    const bool input=job!=head && job->job_code==code;
+    if (input)
+      QueRem(*job);
+    const bool run=!input && JobRunnable(ctrl) && task==CurrentTask();
+    if (!single)
+      JobCtrlUnlock(ctrl);
+    if (input || job==head)
+      return input ? job : nullptr;
+    if (run)
+      frame.Invoke(reinterpret_cast<void *>(run_flags),JobsHndlrHC,0);
+    else {
+      if (code!=JOBT_MSG)
+        return nullptr;
+      // A popup must let the parent dispatch its own commands.
+      SetRFlags(run_flags);
+      asm volatile("pause; cli" : : : "memory");
+      if (!TaskValidateCpp(task))
+        return nullptr;
     }
   }
-  CJob *job=nullptr;
-  JobsHndlr(run_flags,task,code,&job);
-  return job;
 }
 
 extern "C" void SrvCmdLineHC();

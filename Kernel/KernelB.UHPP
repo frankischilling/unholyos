@@ -146,7 +146,7 @@ extern "C" void SysGetStr2HC();
 extern "C" char *SysGetStr2Cpp(int64_t flags);
 extern "C" void JobCtrlInit(CJobCtrl *ctrl);
 bool JobPost(CJob *job, CTask *task, bool suspend_master = false);
-CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags);
+CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags,CExeFrame frame);
 bool TaskJobIdle(CTask *task,bool input=false);
 inline void JobCtrlAcquire(CJobCtrl &ctrl,bool can_yield)
 {
@@ -172,7 +172,7 @@ inline void JobCtrlUnlock(CJobCtrl &ctrl)
 }
 
 // JOB_DONE leaves the queue locked for the caller's idle check.
-extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *ctrl);
+extern "C" void JobRunOneHC();
 extern "C" void JobQueDel(CJob *head);
 
 // ExeCmdLine and DocEd restore the string through its terminator. A

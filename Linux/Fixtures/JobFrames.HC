@@ -427,6 +427,126 @@ Bool JtRead(I64 mode)
   return ok;
 }
 
+I64 jt_dispatch[8];
+
+I64 JtCallback(I64 mode)
+{
+  I64 i;
+  // The text job has a temporary compiled statement below ExeCmdLine.
+  for (i=0;i<8;i++)
+    jt_dispatch[i]=Caller(i+1+!(mode&2));
+  if (mode&1) throw('JobTag',TRUE);
+  return 42;
+}
+
+Bool JtDispatch(I64 mode)
+{
+  CJob *j;
+  CHash *h;
+  U8 *src,*names[8];
+  I64 i,n=0,off,res=-1,expected=42,flags=GetRFlags,a=0,b=0;
+  Bool ok;
+  if (mode&2) {
+    j=CAlloc(sizeof(CJob));
+    j->job_code=JOBT_CALL;
+    j->ctrl=&Fs->srv_ctrl;
+    j->addr=&JtCallback;
+    j->fun_arg=mode;
+    PUSHFD
+    CLI
+    QueIns(j,&Fs->srv_ctrl.next_waiting);
+    POPFD
+  } else {
+    src=MStrPrint("JtCallback(%d);",mode);
+    j=TaskExe(Fs,NULL,src,1<<JOBf_HIGHEST_PRIORITY);
+    Free(src);
+    if (!j) return FALSE;
+    names[n++]="ExeCmdLine";
+    names[n++]="ExePutS";
+    names[n++]="ExePrint";
+  }
+  names[n++]="JobRunOne";
+  names[n++]="JobsHndlr";
+  j->res=123;
+  MemSet(jt_dispatch,0,sizeof(jt_dispatch));
+  if (mode&4) {
+    names[n++]="ScanMsg";
+    TaskMsg(Fs,NULL,MSG_KEY_DOWN,'A',30,0);
+    ok=ScanMsg(&a,&b,1<<MSG_KEY_DOWN)==MSG_KEY_DOWN && a=='A' && b==30;
+  } else
+    ok=JobsHndlr(flags)==1;
+  names[n++]="JtDispatch";
+  if (mode&1) expected=123;
+  if (!JobResScan(j,&res) || res!=expected || (GetRFlags^flags)&0x200)
+    return FALSE;
+  for (i=0;i<n;i++) {
+    h=FunSegFind(jt_dispatch[i],&off);
+    if (!h || !h->str || off<=0 || StrCmp(h->str,names[i])) return FALSE;
+  }
+  return ok;
+}
+
+Bool JtResult(I64 mode)
+{
+  CJobCtrl ctrl,*queue=&ctrl;
+  CJob *j=CAlloc(sizeof(CJob)),*rqst=j;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  U8 *aux=StrNew("Result"),*path="JobDel JobResScan";
+  I64 i,sp=GetRSP,res=-1;
+  Bool ok=FALSE;
+  QueInit(&ctrl.next_done);
+  QueInit(&ctrl.next_waiting);
+  ctrl.flags=0;
+  if (mode>=2) {
+    queue=&Fs->srv_ctrl;
+    rqst=NULL;
+  }
+  j->ctrl=queue;
+  j->aux_str=aux;
+  jt_count=0;
+  jt_first_three=FALSE;
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0) &&
+      queue->next_done==&queue->next_done) {
+    if (mode==4) {
+      path="JobDel JobRunOne JobsHndlr";
+      j->flags=1<<JOBf_FREE_ON_COMPLETE;
+      j->job_code=JOBT_CALL;
+      j->addr=&JtCallback;
+      j->fun_arg=2;
+      QueIns(j,&queue->next_waiting);
+    } else {
+      j->res=42;
+      j->flags=1<<JOBf_DONE;
+      QueIns(j,&queue->next_done);
+    }
+    jt_task=Fs;
+    ext[EXT_HEAPLOG_MALLOC]=&JtAlloc;
+    ext[EXT_HEAPLOG_FREE]=&JtFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    if (mode==4)
+      ok=JobsHndlr(GetRFlags)==1;
+    else if (mode&1) {
+      path="JobDel JobResScan JobResGet";
+      ok=JobResGet(rqst)==42;
+    } else
+      ok=JobResScan(rqst,&res) && res==42;
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+    jt_task=NULL;
+    ok=ok && !(GetRFlags&0x200) && queue->next_done==&queue->next_done &&
+       queue->last_done==&queue->next_done && !Bt(&queue->flags,JOBCf_LOCKED);
+  } else
+    JobDel(j);
+  POPFD
+  i=jt_count-2;
+  if (!ok || sp!=GetRSP || i<0) return FALSE;
+  return jt_p[i]==aux && jt_p[i+1]==j && !jt_action[i] && !jt_action[i+1] &&
+         JtEntry(i,path,"JtResult") && JtEntry(i+1,path,"JtResult");
+}
+
 U0 JobFrames()
 {
   I64 i,bits=0;
@@ -435,6 +555,10 @@ U0 JobFrames()
   if (JtQueue) bits|=1<<19;
   for (i=0;i<11;i++)
     if (JtRead(i)) bits|=1<<(i+20);
+  for (i=0;i<8;i++)
+    if (JtDispatch(i)) bits|=1<<(i+31);
+  for (i=0;i<5;i++)
+    if (JtResult(i)) bits|=1<<(i+39);
   "Job frames %X DONE\n",bits;
 }
 
