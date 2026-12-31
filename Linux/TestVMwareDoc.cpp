@@ -4,6 +4,17 @@
 #include <chrono>
 #include <thread>
 
+// The DVD probes run before MakeHome. UserCmdLine expects UserStartUp
+// to open its terminal and set DISPLAYf_SHOW before it returns.
+static std::string JobFrames()
+{
+  auto home=Source("DocLinkSources/HomeSys.HC");
+  const auto end=home.find("U0 StartUpTasks()");
+  Check(end!=home.npos && home.find("U0 UserStartUp()")<end &&
+        home.find("U0 SrvStartUp()")<end,"Missing terminal startup hooks");
+  return home.substr(0,end)+Source("JobFrames.HC");
+}
+
 static std::string Startup()
 {
   auto start=StockStartup();
@@ -162,7 +173,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ScreenFrames.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
-  start+="\n"+Source("JobFrames.HC");
+  start+="\n"+JobFrames();
   start+="\n"+Source("MacroInputFrames.HC");
   start+="\n"+Source("HelpFrames.HC");
   start+="\n"+Source("SortFrames.HC");
@@ -567,7 +578,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"DC frames ","3FF DONE"},{"DC copy frames ","3F DONE"},
       {"Screen frames ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},
-      {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFF DONE"},
+      {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
       {"Macro input frames ","1F DONE"},
       {"Help frames ","7F DONE"},
       {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
@@ -666,6 +677,8 @@ try {
   const std::string_view mode=argc>=2?argv[1]:"";
   if (mode=="test" && argc==2)
     TestTimings();
+  else if (mode=="job-frames" && argc==2)
+    std::cout<<JobFrames();
   else if (mode=="wait" && argc==3)
     WaitForDoc(argv[2]);
   else if (mode=="pair" && argc==6) {
@@ -689,7 +702,7 @@ try {
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso image.iso | "
                              "pair stock.iso image.iso native.iso dir | wait serial.log | "
-                             "compare or times stock.log native.log | test");
+                             "compare or times stock.log native.log | job-frames | test");
   return 0;
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';

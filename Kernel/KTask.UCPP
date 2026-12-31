@@ -3,7 +3,7 @@
 #include "KExts.UHPP"
 #include "BlkDev/DskATA.UHPP"
 
-extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC();
+extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC(),SpawnHC(),StrPrintJoinHC();
 extern "C" void _MALLOC(),_FREE(),CAllocHC(),MAllocAlignedHC(),HashTableNewHC(),StrNewHC();
 extern "C" void TaskStkNewHC(),HeapCtrlInitHC(),TaskInitHC() asm("TaskInit");
 extern "C" void TaskDelHC(),HeapCtrlDelHC(),TaskWaitHC(),XTalkHC();
@@ -285,17 +285,26 @@ extern "C" bool UserCmdLineCpp(int64_t)
   return task->put_doc && task->put_doc->doc_signature==DOC_SIGNATURE_VAL;
 }
 
-extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv)
+extern "C" CTask *UserCpp(const char *fmt,int64_t argc,const uint64_t *argv,CExeFrame frame)
 {
-  auto *task = SpawnCpp(reinterpret_cast<uintptr_t>(UserCmdLineHC), nullptr,
-                        nullptr, -1, nullptr, 0, JOBF_ADD_TO_QUE);
+  auto *task=frame.execute?reinterpret_cast<CTask *>(frame.Invoke(
+      reinterpret_cast<void *>(UserCmdLineHC),SpawnHC,0,0,-1,0,0,JOBF_ADD_TO_QUE)):
+      SpawnCpp(reinterpret_cast<uintptr_t>(UserCmdLineHC),nullptr,nullptr,
+               -1,nullptr,0,JOBF_ADD_TO_QUE);
   if (!task)
     return nullptr;
-  TaskWaitCpp(task, false);
+  if (frame.execute)
+    frame.Invoke(task,TaskWaitHC,false);
+  else
+    TaskWaitCpp(task,false);
   if (fmt) {
-    if (auto *text = StrPrintJoin(nullptr, fmt, argc, argv)) {
-      XTalk(task, text, 0, nullptr);
-      Free(text);
+    if (frame.execute) {
+      auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
+      frame.Invoke(task,XTalkHC,st,0);
+      frame.Invoke(st,_FREE);
+    } else if (auto *st=StrPrintJoin(nullptr,fmt,argc,argv)) {
+      XTalk(task,st,0,nullptr);
+      Free(st);
     }
   }
   return task;

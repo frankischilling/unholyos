@@ -28,7 +28,7 @@ XTalkWait	Kernel/Job.UCPP	void XTalkWaitGuest(
 XTalkStr	Kernel/Job.UCPP	void XTalkStrGuest(
 XTalkStrWait	Kernel/Job.UCPP	void XTalkStrWaitGuest(
 PopUp	Kernel/Job.UCPP	static int64_t PopUp(
-PopUpPrint	Kernel/Job.UCPP	static int64_t PopUpPrint(
+PopUpPrint	Kernel/Job.UCPP	int64_t PopUpPrintGuest(
 Adam	Kernel/Job.UCPP	int64_t AdamText(
 sys_task_being_scrn_updated	Kernel/KGlbls.UCPP	*sys_task_being_scrn_updated;
 cpu_structs	Kernel/KGlbls.UCPP	CCPU *cpu_structs;

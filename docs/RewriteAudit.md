@@ -1007,6 +1007,13 @@ a read of the current CPU. The VMware guests printed
 `AC word frames 1FFFF DONE`. This test covers local creation and direct
 deletion. It does not dispatch work to another CPU.
 
+[JobFrames.HC](../Linux/Fixtures/JobFrames.HC) also traces terminal
+creation. A plain `User` makes seven heap calls. With a formatted
+command it makes 25, including a second `Spawn` for the input filter.
+The modal `PopUp` and `PopUpPrint` cases check 11 and 13 calls
+respectively. Each checks the returned value and stack position.
+Both VMware guests returned `Job frames FFFFFFFFFFFFFFF DONE`.
+
 [HeapFrames.HC](../Linux/Fixtures/HeapFrames.HC) fills each allocation
 for `CAlloc(55,Fs)` and `ACAlloc(63)` in the heap hook. The allocator
 in `Kernel/Mem/MAllocFree.HC` can then apply the system heap fill byte.

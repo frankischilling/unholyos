@@ -140,7 +140,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"XTalk","void XTalkGuest("},{"XTalkWait","void XTalkWaitGuest("},
       {"XTalkStr","void XTalkStrGuest("},{"XTalkStrWait","void XTalkStrWaitGuest("},
       {"Adam","int64_t AdamText("},
-      {"PopUp","static int64_t PopUp("},{"PopUpPrint","static int64_t PopUpPrint("}};
+      {"PopUp","static int64_t PopUp("},{"PopUpPrint","int64_t PopUpPrintGuest("}};
   const CAssemblyLinks assembly_links(dvd);
   // Read the two macro arguments from the installed assembly. The
   // HolyC source, assembly entry and C++ callee must all stay reachable.

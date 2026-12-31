@@ -792,7 +792,8 @@ extern "C" void TaskQueInsCpp(CTask *task, CTask *pred);
 extern "C" void TaskQueRemCpp(CTask *task);
 extern "C" uint64_t TaskValidateCpp(CTask *task);
 extern "C" void TaskWaitCpp(CTask *task, uint8_t cmd_line_pmt);
-extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" CTask *UserCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                          CExeFrame frame={});
 extern "C" bool UserCmdLineCpp(int64_t);
 extern "C" void _YIELD();
 extern CTask *adam_task;

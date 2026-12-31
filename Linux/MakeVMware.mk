@@ -214,8 +214,9 @@ VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks U
 VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames MacroInputFrames HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
 VMWARE_DOC_PROBES += LexHeap InitPointers DocIndexChanges
-VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
+VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(filter-out HomeWrappers JobFrames,$(VMWARE_DOC_PROBES)) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocInputSwitch DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
 VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC Linux/Fixtures/DocLinkSources/HomeWrappers.HC
+VMWARE_DOC_FILES += $(BUILD)/Linux/JobFrames.HC
 VMWARE_DOC_FILES += Linux/Fixtures/SupplementalCircuit.HC Linux/Fixtures/CircuitLayout.HC
 VMWARE_CIRCUIT := Home/Supplemental/Sup1CodeScraps/Circuit.HC
 VMWARE_MOVIE := Home/Supplemental/Sup1Utils/FileBMP.HC
@@ -248,6 +249,9 @@ VMWARE_MEM_FILES := $(addprefix Home/Supplemental/Sup1CodeScraps/Mem/,\
 $(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/ReferenceStorage.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+$(BUILD)/Linux/JobFrames.HC: $(BUILD)/Linux/TestVMwareDoc Linux/Fixtures/JobFrames.HC Linux/Fixtures/DocLinkSources/HomeSys.HC
+	$< job-frames > $@
 
 $(BUILD)/vmware-optical.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) Linux/Fixtures/FileBackedRedSeaProbe.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ --file Linux/Fixtures/FileBackedRedSeaProbe.HC
