@@ -12133,11 +12133,29 @@ can still handle a failed post by checking the return value.
 `JobHeapProbe.HC` tests these paths with a private heap in a single-CPU
 guest. Both probes run in `make test-task-output`.
 
-The native index sends `TaskExe`, `TaskText`, `TaskMsg` and `PostMsg`
-to their shared implementations in `Kernel/Job.UCPP`. The `Msg` and
-`PostMsgWait` links open the HolyC entry points that post these jobs.
-`In`, `InStr`, `XTalk` and `Adam` open the routines that process the
-text. The media test checks the definition at each destination.
+The native index sends `JobQueDel`, `TaskExe`, `TaskText`, `TaskMsg`
+and `PostMsg` to their shared implementations in `Kernel/Job.UCPP`.
+The `JobDel`, `Msg` and `PostMsgWait` links open the C++ routines.
+Their adapters in `Kernel/Job.asm` pass the fixed arguments directly
+between HolyC frames. The four `XTalk` links open the entry points
+that serve HolyC callers. `DeathWait` opens the corresponding code in
+`Kernel/KTask.UCPP`. The media test checks each destination.
+
+In Terry A. Davis's `Kernel/Job.HC`, the heap logger sees `ACAlloc`
+allocate the job and `AStrNew` copy the text. A negative message number
+posts a second job for the key release through another call to
+`TaskMsg`. The native commands keep those calls on the HolyC stack.
+`XTalk` and `XTalkWait` give the input filter a command that prints and
+frees a string on Adam's heap. If the servant rejects the command,
+the string stays allocated as in the original. The internal C++ sender
+can report failure and reclaims the string in that case.
+
+[JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
+stack balance and release order in thirteen cases. It uses a private
+queue and reclaims the text after checking the rejected call. When
+`JobQueDel` removes two jobs, the heap logger sees `Free` twice per
+job through `JobDel`, including the call with a null string. Run
+`make test-task-output` or compare both DVDs with `make run-vmware-doc`.
 
 The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
 document from the pinned TempleOS tree. `make test-infile-demos` runs

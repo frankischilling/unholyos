@@ -1,0 +1,226 @@
+// Terry A. Davis's Kernel/Job.HC. The heap logger runs inside the
+// public command, before the job arrives on its servant's queue.
+CTask *jt_task;
+I64 jt_count,jt_action[16],jt_pc[16][10];
+U8 *jt_p[16];
+
+U0 JtSave(U8 *p,I64 action)
+{
+  I64 i,j;
+  if (Fs==jt_task && jt_count<16) {
+    j=jt_count++;
+    jt_action[j]=action;
+    jt_p[j]=p;
+    for (i=0;i<10;i++) jt_pc[j][i]=Caller(i+1);
+  }
+}
+
+U0 JtAlloc(U8 *p)
+{
+  JtSave(p,1);
+}
+
+U0 JtFree(U8 *p)
+{
+  JtSave(p,0);
+}
+
+U8 *JtName(I64 j,I64 i)
+{
+  I64 off;
+  CHash *h=FunSegFind(jt_pc[j][i],&off);
+  if (h && h->str && off>0) return h->str;
+  return "?";
+}
+
+Bool JtSite(I64 j,I64 i,U8 *name)
+{
+  return j<jt_count && !StrCmp(JtName(j,i),name);
+}
+
+Bool JtEntry(I64 j,U8 *path)
+{
+  U8 buf[192];
+  I64 i;
+  if (j>=jt_count || jt_action[j] && !JtSite(j,1,"MAlloc") ||
+      !jt_action[j] && !JtSite(j,1,"Free"))
+    return FALSE;
+  *buf=0;
+  for (i=2;i<10;i++) {
+    if (JtSite(j,i,"JtOne"))
+      return !StrCmp(buf,path);
+    if (StrLen(buf)+StrLen(JtName(j,i))+2>sizeof(buf))
+      return FALSE;
+    if (i>2) CatPrint(buf," ");
+    CatPrint(buf,"%s",JtName(j,i));
+  }
+  return FALSE;
+}
+
+Bool JtPair(I64 j,U8 *name)
+{
+  U8 a[80],b[80];
+  StrPrint(a,"CAlloc ACAlloc %s",name);
+  StrPrint(b,"StrNew AStrNew %s",name);
+  return JtEntry(j,a) && JtEntry(j+1,b);
+}
+
+Bool JtCheck(I64 mode)
+{
+  U8 *name,a[128],b[128];
+  I64 j;
+  if (mode<=1) {
+    name="TaskExe";
+    if (mode) name="TaskText";
+    return jt_count==2 && JtPair(0,name);
+  }
+  if (mode<=4 || mode==12) {
+    name="";
+    if (mode==3) name=" PostMsg";
+    if (mode==4) name=" PostMsg PostMsgWait";
+    if (mode==12) name=" PostMsg Msg";
+    StrPrint(a,"CAlloc ACAlloc TaskMsg%s",name);
+    StrPrint(b,"CAlloc ACAlloc TaskMsg TaskMsg%s",name);
+    return jt_count==2 && JtEntry(0,a) && JtEntry(1,b);
+  }
+  if (mode==10)
+    return jt_count==2 && !jt_action[0] && !jt_action[1] &&
+           JtEntry(0,"JobDel") && JtEntry(1,"JobDel");
+  if (mode==11) {
+    for (j=0;j<4;j++)
+      if (jt_action[j] || !JtEntry(j,"JobDel JobQueDel")) return FALSE;
+    return jt_count==4;
+  }
+  name="XTalk";
+  if (mode==6) name="XTalkWait";
+  if (mode==7) name="XTalkStr";
+  if (mode==8) name="XTalkStrWait";
+  StrPrint(a,"StrPrintJoin %s",name);
+  if (!JtEntry(0,a))
+    return FALSE;
+  StrPrint(b,"TaskText %s",name);
+  if (mode==7 || mode==8)
+    return jt_count==4 && JtPair(1,b) && JtEntry(3,name) && jt_p[3]==jt_p[0];
+  StrPrint(a,"StrNew AStrNew %s",name);
+  if (!JtEntry(1,a))
+    return FALSE;
+  StrPrint(a,"StrPrintJoin MStrPrint %s",name);
+  if (!JtEntry(2,a))
+    return FALSE;
+  StrPrint(a,"StrNew MStrPrint %s",name);
+  if (!JtEntry(3,a))
+    return FALSE;
+  StrPrint(a,"MStrPrint %s",name);
+  if (!JtEntry(4,a) || jt_p[4]!=jt_p[2])
+    return FALSE;
+  j=5;
+  if (mode!=9) {
+    if (!JtPair(j,b))
+      return FALSE;
+    j+=2;
+  }
+  return jt_count==j+2 && JtEntry(j,name) && JtEntry(j+1,name) &&
+         jt_p[j]==jt_p[3] && jt_p[j+1]==jt_p[0];
+}
+
+Bool JtOne(I64 mode)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  CTask *t=CAlloc(sizeof(CTask));
+  CJob *job,*other,*head=&t->srv_ctrl.next_waiting;
+  U0 (*drop)(CJob *);
+  CTask *last;
+  Bool filter;
+  I64 j,sp=GetRSP;
+  Bool ok,shared;
+  U8 *str;
+  // Queue text without starting a second keyboard reader. TaskWait
+  // sees this task at the head of the filter chain.
+  t->task_signature=TASK_SIGNATURE_VAL;
+  t->addr=t;
+  t->gs=Gs;
+  t->last_input_filter_task=Fs;
+  t->next_input_filter_task=t;
+  QueInit(head);
+  if (mode==10 || mode==11) {
+    job=CAlloc(sizeof(CJob));
+    job->aux_str=str=StrNew("JT");
+    if (mode==11) {
+      drop=HashVal(HashFind("JobQueDel",Fs->hash_table,HTT_EXPORT_SYS_SYM));
+      other=CAlloc(sizeof(CJob));
+      QueIns(job,head);
+      QueIns(other,job);
+    }
+  }
+  jt_count=0;
+  jt_task=Fs;
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    ext[EXT_HEAPLOG_MALLOC]=&JtAlloc;
+    ext[EXT_HEAPLOG_FREE]=&JtFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    switch (mode) {
+      case 0: TaskExe(t,NULL,"6*7;",0); break;
+      case 1: TaskText(t,NULL,"6*7;",0); break;
+      case 2: TaskMsg(t,NULL,MSG_KEY_DOWN_UP,'X',0,0); break;
+      case 3: PostMsg(t,MSG_KEY_DOWN_UP,'X',0); break;
+      case 4: PostMsgWait(t,MSG_KEY_DOWN_UP,'X',0); break;
+      case 5: XTalk(t,"J%d",42); break;
+      case 6: XTalkWait(t,"J%d",42); break;
+      case 7: XTalkStr(t,"J%d",42); break;
+      case 8: XTalkStrWait(t,"J%d",42); break;
+      case 9: XTalk(NULL,"J%d",42); break;
+      case 10: JobDel(job); break;
+      case 11: (*drop)(head); break;
+      case 12:
+        last=Fs->last_input_filter_task;
+        Fs->last_input_filter_task=t;
+        filter=LBts(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+        Msg(MSG_KEY_DOWN_UP,'X',0);
+        if (!filter) LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+        Fs->last_input_filter_task=last;
+        break;
+    }
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+  }
+  POPFD
+  jt_task=NULL;
+  ok=sp==GetRSP && JtCheck(mode);
+  if ((mode==10 || mode==11) && (jt_p[0]!=str || jt_p[1]!=job))
+    ok=FALSE;
+  if (mode==11 && (jt_p[2] || jt_p[3]!=other ||
+                   head->next!=head || head->last!=head))
+    ok=FALSE;
+  if (mode==12 && (head->next==head || head->next->msg_code!=MSG_KEY_DOWN ||
+      head->last->msg_code!=MSG_KEY_UP || !Bt(&head->next->flags,JOBf_DONT_FILTER)))
+    ok=FALSE;
+  // The filter normally frees the shared text. A rejected XTalk
+  // leaves it allocated as well. Reclaim it after observing the call.
+  if ((mode==5 || mode==6 || mode==9) && JtSite(1,3,"AStrNew")) {
+    shared=TRUE;
+    for (j=2;j<jt_count;j++)
+      if (!jt_action[j] && jt_p[j]==jt_p[1])
+        shared=FALSE;
+    if (shared) Free(jt_p[1]);
+  }
+  while (head->next!=head) {
+    job=head->next;
+    QueRem(job);
+    JobDel(job);
+  }
+  Free(t);
+  return ok;
+}
+
+U0 JobFrames()
+{
+  I64 i,bits=0;
+  for (i=0;i<13;i++)
+    if (JtOne(i)) bits|=1<<i;
+  "Job frames %X DONE\n",bits;
+}
+
+JobFrames;

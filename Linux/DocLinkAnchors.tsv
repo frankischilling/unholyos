@@ -11,16 +11,22 @@ gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 Spawn	Kernel/KTask.UCPP	CTask *Spawn(
 JobQue	Kernel/MultiProc.UCPP	CJob *JobQue(
 SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
+DeathWait	Kernel/KTask.UCPP	void DeathWaitGuest(
+JobDel	Kernel/Job.UCPP	void JobDelCpp(
+JobQueDel	Kernel/Job.UCPP	static void JobQueDel(
 JobsHndlr	Kernel/Job.UCPP	static int64_t JobsHndlr(
 TaskExe	Kernel/Job.UCPP	static CJob *TaskExe(
 TaskText	Kernel/Job.UCPP	static CJob *TaskText(
 TaskMsg	Kernel/Job.UCPP	static CJob *TaskMsg(
 PostMsg	Kernel/Job.UCPP	static void PostMsg(
-PostMsgWait	Kernel/Job.UCPP	void PostMsgWaitGuest(
-Msg	Kernel/Job.UCPP	void MsgGuest(
+PostMsgWait	Kernel/Job.UCPP	void PostMsgWaitCpp(
+Msg	Kernel/Job.UCPP	void MsgCpp(
 In	Kernel/Job.UCPP	void In(char *text)
 InStr	Kernel/Job.UCPP	bool InStrChecked(
-XTalk	Kernel/Job.UCPP	static bool XTalkText(
+XTalk	Kernel/Job.UCPP	void XTalkGuest(
+XTalkWait	Kernel/Job.UCPP	void XTalkWaitGuest(
+XTalkStr	Kernel/Job.UCPP	void XTalkStrGuest(
+XTalkStrWait	Kernel/Job.UCPP	void XTalkStrWaitGuest(
 PopUp	Kernel/Job.UCPP	static int64_t PopUp(
 PopUpPrint	Kernel/Job.UCPP	static int64_t PopUpPrint(
 Adam	Kernel/Job.UCPP	int64_t AdamText(

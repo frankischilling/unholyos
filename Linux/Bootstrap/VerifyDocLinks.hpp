@@ -131,12 +131,15 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"TakeExcept","_TAKE_EXCEPT:"},{"SaveExceptRegs","_SAVE_EXCEPT_REGS:"},
       {"throw","extern \"C\" void ThrowCpp("},
       {"Spawn","CTask *Spawn("},{"JobQue","CJob *JobQue("},
-      {"SpawnQue","CTask *SpawnQue("},
+      {"SpawnQue","CTask *SpawnQue("},{"DeathWait","void DeathWaitGuest("},
+      {"JobDel","void JobDelCpp("},{"JobQueDel","static void JobQueDel("},
       {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
-      {"PostMsgWait","void PostMsgWaitGuest("},{"Msg","void MsgGuest("},
+      {"PostMsgWait","void PostMsgWaitCpp("},{"Msg","void MsgCpp("},
       {"In","void In(char *text)"},{"InStr","bool InStrChecked("},
-      {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("},
+      {"XTalk","void XTalkGuest("},{"XTalkWait","void XTalkWaitGuest("},
+      {"XTalkStr","void XTalkStrGuest("},{"XTalkStrWait","void XTalkStrWaitGuest("},
+      {"Adam","int64_t AdamText("},
       {"PopUp","static int64_t PopUp("},{"PopUpPrint","static int64_t PopUpPrint("}};
   const CAssemblyLinks assembly_links(dvd);
   // Read the two macro arguments from the installed assembly. The

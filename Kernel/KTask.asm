@@ -154,8 +154,8 @@ GLOBAL BirthWaitHC
 EXTERN BirthWaitCpp
 HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
 GLOBAL DeathWaitHC
-EXTERN DeathWaitCpp
-HOLYC_CPP DeathWaitHC,DeathWaitCpp,2
+EXTERN DeathWaitGuest
+HOLYC_COMMAND DeathWaitHC,DeathWaitGuest,2,0,HC_CALL_PRINT_HEAP
 GLOBAL KillHC
 EXTERN KillCpp
 HOLYC_CPP KillHC,KillCpp,3
