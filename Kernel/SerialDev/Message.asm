@@ -53,18 +53,78 @@ InputFilterTaskHC:
 	CALL	RDX
 	JMP	HC_INVOKE_LEAVE
 
+; ScanMsg can answer an empty poll with interrupts off on one CPU.
+; Fall through to JobInput for any queued work or a parent's messages.
+%define CTask_PARENT_TASK 0x78
+%define CTask_SRV_CTRL 0x3D8
+%define CTask_POPUP_TASK 0x450
+%define CJobCtrl_FLAGS 0x20
+EXTERN mp_cnt_initial,sys_winmgr_task
+%macro SCAN_MSG_EMPTY 0
+	MOV	RAX,[RSP+32]
+	TEST	RAX,RAX
+	JNZ	%%validate
+	MOV	RAX,[FS:0]
+	JMP	%%queue
+%%validate:
+	CMP	RAX,0x7FFFFFFF
+	JA	%%normal
+	CMP	[RAX],RAX
+	JNE	%%normal
+	CMP	DWORD [RAX+CTask_SIGNATURE],0x536B7354
+	JNE	%%normal
+%%queue:
+	; The first read can only select the full routine. Repeat it under
+	; CLI before returning zero so a pending key cannot be overlooked.
+	LEA	RCX,[RAX+CTask_SRV_CTRL]
+	CMP	[RCX],RCX
+	JNE	%%normal
+	PUSHFQ
+	CLI
+	CMP	QWORD [REL mp_cnt_initial],1
+	JNE	%%slow
+	CMP	QWORD [REL sys_winmgr_task],0
+	JE	%%slow
+	CMP	[RCX],RCX
+	JNE	%%slow
+	TEST	BYTE [RCX+CJobCtrl_FLAGS],1
+	JNZ	%%slow
+	MOV	RCX,[RAX+CTask_PARENT_TASK]
+	TEST	RCX,RCX
+	JZ	%%empty
+	CMP	[RCX+CTask_POPUP_TASK],RAX
+	JE	%%slow
+%%empty:
+	XOR	EAX,EAX
+	MOV	RCX,[RSP+16]
+	TEST	RCX,RCX
+	JZ	%%second
+	MOV	[RCX],RAX
+%%second:
+	MOV	RCX,[RSP+24]
+	TEST	RCX,RCX
+	JZ	%%done
+	MOV	[RCX],RAX
+%%done:
+	POPFQ
+	RET	32
+%%slow:
+	POPFQ
+%%normal:
+%endmacro
+
 GLOBAL ScanMsgHC
-EXTERN ScanMsgCpp
-HOLYC_CPP ScanMsgHC,ScanMsgCpp,4
+EXTERN ScanMsgGuestCpp
+HOLYC_COMMAND ScanMsgHC,ScanMsgGuestCpp,4,0,HC_CALL_CHECK|HC_CALL_USER,SCAN_MSG_EMPTY
 GLOBAL FlushMsgsHC
-EXTERN FlushMsgsCpp
-HOLYC_CPP FlushMsgsHC,FlushMsgsCpp,1
+EXTERN FlushMsgsGuestCpp
+HOLYC_COMMAND FlushMsgsHC,FlushMsgsGuestCpp,1,0,HC_CALL_USER
 GLOBAL GetMsgHC
-EXTERN GetMsgCpp
-HOLYC_CPP GetMsgHC,GetMsgCpp,4
+EXTERN GetMsgGuestCpp
+HOLYC_COMMAND GetMsgHC,GetMsgGuestCpp,4,0,HC_CALL_USER
 GLOBAL ScanCharHC
-EXTERN ScanCharCpp
-HOLYC_CPP ScanCharHC,ScanCharCpp,0
+EXTERN ScanCharGuestCpp
+HOLYC_COMMAND ScanCharHC,ScanCharGuestCpp,0,0,HC_CALL_USER
 GLOBAL ScanKeyHC
 EXTERN ScanKeyGuestCpp
 HOLYC_COMMAND ScanKeyHC,ScanKeyGuestCpp,3,0,HC_CALL_USER

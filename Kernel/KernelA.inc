@@ -448,6 +448,25 @@ EXTERN %1
 ; An optional fifth argument runs on the original HolyC stack.
 ; HC_TASK_ARGS appends the native holyc flag after the stack arguments.
 ; A sixth argument gives Spawn a CExeFrame after that flag.
+; Nearby wrappers with the same stack cleanup can jump to one direct
+; branch. Keep each CALL and its return address in the named wrapper.
+; Only direct branches become targets, so there is at most one extra hop.
+%macro HC_ADAPTER_RETURN 1
+%ifdef hc_site_%1
+%ifidn __?SECT?__,hc_section_%1
+	; A short jump measures its signed offset from the following byte.
+%%branch EQU ($-hc_site_%1<=126 ? hc_site_%1 : $)
+	JMP	(%%branch=$ ? %1 : %%branch)
+%xdefine hc_site_%1 %%branch
+%exitmacro
+%endif
+%endif
+%xdefine hc_section_%1 __?SECT?__
+%xdefine hc_site_%1 %%branch
+%%branch:
+	JMP	%1
+%endmacro
+
 %macro HOLYC_CPP 3-6 0
 %1:
 %ifidni %5,HC_TASK_ARGS
@@ -479,9 +498,9 @@ EXTERN %1
 %ifdef HC_SHARED_RETURNS
 %if %3<=HC_MAX_RETURN_ARGS && (%4=0 || %4=1)
 %if %4=1
-	JMP	HC_RETURN_U8_%3
+	HC_ADAPTER_RETURN HC_RETURN_U8_%3
 %else
-	JMP	HC_RETURN_%3
+	HC_ADAPTER_RETURN HC_RETURN_%3
 %endif
 %if %0=6
 	HC_COMMAND_EXECUTE %6
@@ -809,20 +828,21 @@ HC_INVOKE_LEAVE:
 	HC_INVOKE_POP %%mode
 %endmacro
 
-%define HC_CALL_CHECK 4
+%define HC_CALL_CHECK 16
 ; A command can return to HolyC while the parser is still running.
 ; As in HOLYC_CPP, %4 selects a byte result. Mode 1 in %5 lets a null
 ; target run Call(code). Private entries with extra arguments in the
 ; same object can share the public return site named by %6.
 ; HC_CALL_CHECK runs %6 on the original stack before building the frame.
+; The low bits still select which callback registers to save.
 %macro HOLYC_COMMAND 3-6 0,0
 %1:
-%if %0=6 && %5=HC_CALL_CHECK
+%if %0=6 && ((%5) & HC_CALL_CHECK)
 	%6
 %endif
 %ifdef HC_SHARED_COMMANDS
 %ifdef HC_SHARED_RETURNS
-%if %3<=4 && (%0!=6 || %5=HC_CALL_CHECK)
+%if %3<=4 && (%0!=6 || ((%5) & HC_CALL_CHECK))
 	CALL	HC_COMMAND_%3
 %%site:
 	CALL	%2
@@ -872,7 +892,7 @@ HC_INVOKE_LEAVE:
 	HC_FRAME_LEAVE
 	RET	%3*8
 %endif
-%if %0=6 && %5!=HC_CALL_CHECK
+%if %0=6 && !((%5) & HC_CALL_CHECK)
 .execute equ %6 %+ .execute
 %else
 	HC_COMMAND_EXECUTE %5

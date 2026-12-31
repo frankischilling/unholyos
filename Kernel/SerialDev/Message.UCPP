@@ -32,81 +32,110 @@ extern "C" void InputFilterTaskCpp(CExeFrame frame)
   SetRFlags(old_flags);
 }
 
-extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
-                              CTask *task)
+static_assert(offsetof(CTask,addr)==0 && offsetof(CTask,task_signature)==8 &&
+              TASK_SIGNATURE_VAL==0x536B7354 && offsetof(CTask,parent_task)==0x78 &&
+              offsetof(CTask,srv_ctrl)==0x3D8 && offsetof(CTask,popup_task)==0x450);
+static_assert(offsetof(CJobCtrl,next_waiting)==0 && offsetof(CJobCtrl,flags)==0x20);
+
+extern "C" void ScanMsgHC(),FlushMsgsHC(),GetMsgHC(),ScanCharHC(),ScanKeyHC();
+
+extern "C" int64_t ScanMsgGuestCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,
+                                    CTask *task,CExeFrame frame)
 {
   if (!task)
-    task = CurrentTask();
+    task=CurrentTask();
+  const auto old_flags=GetRFlags();
   if (!sys_winmgr_task)
     KbdMsService();
-  auto old_flags = GetRFlags();
-  for (;;) {
-    if (!TaskValidateCpp(task))
-      task = nullptr;
-    while (task) {
-      asm volatile("cli" : : : "memory");
-      auto *job=JobInput(task,JOBT_MSG,old_flags);
-      if (!job)
-        break;
-      SetRFlags(old_flags);
-      auto code = job->msg_code;
-      auto b = job->aux2;
-      if (arg1)
-        *arg1 = job->aux1;
-      if (arg2)
-        *arg2 = b;
-      JobDelCpp(job);
-      if ((mask & (uint64_t{1} << (uint64_t(code) & 63))) &&
-          (code != MSG_KEY_DOWN || !(uint64_t(b) & SCF_KEY_DESC) ||
-           !(task->win_inhibit & WIF_SELF_KEY_DESC)))
-        return code;
-    }
-    if (arg1)
-      *arg1 = 0;
-    if (arg2)
-      *arg2 = 0;
-    auto *parent = task ? task->parent_task : nullptr;
-    if (!parent || parent->popup_task != task)
+  if (!TaskValidateCpp(task))
+    task=nullptr;
+  while (task) {
+    asm volatile("cli" : : : "memory");
+    auto *job=JobInput(task,JOBT_MSG,old_flags);
+    if (!job)
       break;
     SetRFlags(old_flags);
-    task = parent;
+    const auto code=job->msg_code;
+    // Message.HC tests the descriptor after JobDel. Keep a copy of aux2.
+    const auto b=job->aux2;
+    if (arg1)
+      *arg1=job->aux1;
+    if (arg2)
+      *arg2=b;
+    frame.Invoke(job,JobDelHC);
+    if ((code!=MSG_KEY_DOWN || !(uint64_t(b)&SCF_KEY_DESC) ||
+         !(task->win_inhibit&WIF_SELF_KEY_DESC)) &&
+        (mask&(uint64_t{1}<<(uint64_t(code)&63)))) {
+      SetRFlags(old_flags);
+      return code;
+    }
+    SetRFlags(old_flags);
+  }
+  if (arg1)
+    *arg1=0;
+  if (arg2)
+    *arg2=0;
+  auto *parent=task ? task->parent_task : nullptr;
+  if (parent && parent->popup_task==task) {
+    SetRFlags(old_flags);
+    return frame.Invoke(arg1,ScanMsgHC,arg2,mask,parent);
   }
   SetRFlags(old_flags);
   return MSG_NULL;
 }
 
-extern "C" int64_t FlushMsgsCpp(CTask *task)
+extern "C" int64_t ScanMsgCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,CTask *task)
 {
-  int64_t count = 0;
-  while (ScanMsgCpp(nullptr, nullptr, ~uint64_t{1}, task))
+  return CallHolyC4(uintptr_t(ScanMsgHC),uintptr_t(arg1),uintptr_t(arg2),mask,uintptr_t(task));
+}
+
+extern "C" int64_t FlushMsgsGuestCpp(CTask *task,CExeFrame frame)
+{
+  int64_t count=0,arg1=0,arg2;
+  while (frame.Invoke(&arg1,ScanMsgHC,&arg2,~uint64_t{1},task))
     ++count;
   return count;
 }
 
-extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
-                             CTask *task)
+extern "C" int64_t FlushMsgsCpp(CTask *task)
+{
+  return CallHolyC1(uintptr_t(FlushMsgsHC),uintptr_t(task));
+}
+
+extern "C" int64_t GetMsgGuestCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,
+                                   CTask *task,CExeFrame frame)
 {
   if (!task)
-    task = CurrentTask();
-  __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+    task=CurrentTask();
+  __atomic_fetch_and(&task->task_flags,~TASKF_IDLE,__ATOMIC_RELAXED);
   int64_t code;
-  while (!(code = ScanMsgCpp(arg1, arg2, mask, task))) {
-    __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
+  while (!(code=frame.Invoke(arg1,ScanMsgHC,arg2,mask,task))) {
+    __atomic_fetch_or(&task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);
     _YIELD();
   }
-  __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+  __atomic_fetch_and(&task->task_flags,~TASKF_IDLE,__ATOMIC_RELAXED);
   return code;
+}
+
+extern "C" int64_t GetMsgCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,CTask *task)
+{
+  return CallHolyC4(uintptr_t(GetMsgHC),uintptr_t(arg1),uintptr_t(arg2),mask,uintptr_t(task));
+}
+
+extern "C" int64_t ScanCharGuestCpp(CExeFrame frame)
+{
+  int64_t down=0,down_sc,up=0,up_sc;
+  if (!frame.Invoke(&down,ScanMsgHC,&down_sc,1<<MSG_KEY_DOWN,0) || !down)
+    return 0;
+  do
+    frame.Invoke(&up,GetMsgHC,&up_sc,1<<MSG_KEY_UP,0);
+  while (!up);
+  return down;
 }
 
 extern "C" int64_t ScanCharCpp()
 {
-  int64_t down, up;
-  if (!ScanMsgCpp(&down, nullptr, 1 << MSG_KEY_DOWN, nullptr) || !down)
-    return 0;
-  do
-    GetMsgCpp(&up, nullptr, 1 << MSG_KEY_UP, nullptr);
-  while (!up);
-  return down;
+  return CallHolyC0(reinterpret_cast<const uint8_t *>(ScanCharHC));
 }
 
 extern "C" void PutKeyHC(),PutCharsHC(),PrintHC(),GetKeyHC(),GetCharHC(),GetStrHC(),GetSHC();
@@ -114,33 +143,29 @@ extern "C" void _FREE(),StrNewHC();
 
 extern "C" uint64_t ScanKeyGuestCpp(int64_t *ch,int64_t *scan_code,uint8_t echo,CExeFrame frame)
 {
-  int64_t c, sc;
-  bool found = ScanMsgCpp(&c, &sc, 1 << MSG_KEY_DOWN, nullptr);
+  int64_t c=0,sc=0;
+  bool found=frame.Invoke(&c,ScanMsgHC,&sc,1<<MSG_KEY_DOWN,0);
   if (ch)
     *ch = c;
   if (scan_code)
     *scan_code = sc;
-  if (found && echo) {
-    if (frame.execute)
-      frame.Invoke(reinterpret_cast<void *>(c),PutKeyHC,sc);
-    else
-      PutKeyCpp(c,sc);
-  }
+  if (found && echo)
+    frame.Invoke(reinterpret_cast<void *>(c),PutKeyHC,sc);
   return found;
 }
 
 extern "C" uint64_t ScanKeyCpp(int64_t *ch,int64_t *scan_code,uint8_t echo)
 {
-  return ScanKeyGuestCpp(ch,scan_code,echo,{});
+  return CallHolyC3(uintptr_t(ScanKeyHC),uintptr_t(ch),uintptr_t(scan_code),echo);
 }
 
 extern "C" int64_t GetKeyGuestCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor,
                                    CExeFrame frame)
 {
   auto *task = CurrentTask();
-  int64_t ch, sc;
+  int64_t ch=0,sc;
   bool cursor_on = false;
-  while (!ScanKeyCpp(&ch, &sc, false)) {
+  while (!frame.Invoke(&ch,ScanKeyHC,&sc,0)) {
     if (raw_cursor && IsRawCpp() && cnts.time_stamp_freq) {
       bool cursor = (GetTSC() * 5 / uint64_t(cnts.time_stamp_freq)) & 1;
       if (cursor != cursor_on) {

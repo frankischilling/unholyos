@@ -507,11 +507,9 @@ static int64_t JobsHndlr(uint64_t run_flags,CTask *task,int64_t code,CJob **inpu
   if (!task)
     task = CurrentTask();
   int64_t count = 0;
-  auto old_flags = GetRFlags();
   auto &ctrl=task->srv_ctrl;
   auto *head=reinterpret_cast<CJob *>(&ctrl.next_waiting);
   bool run=!input || task==CurrentTask();
-  asm volatile("cli" : : : "memory");
   for (;;) {
     JobCtrlAcquire(ctrl,false);
     auto *job=ctrl.next_waiting;
@@ -522,28 +520,54 @@ static int64_t JobsHndlr(uint64_t run_flags,CTask *task,int64_t code,CJob **inpu
       *input=job;
       break;
     }
-    if (!run)
-      break;
-    auto action=JobRunOne(run_flags,&ctrl);
-    if (action==JOB_DONE)
-      break;
+    const auto action=run ? JobRunOne(run_flags,&ctrl) : int64_t(JOB_DONE);
+    if (action==JOB_DONE) {
+      if (!input || code!=JOBT_MSG)
+        break;
+      // ScanMsg retries a nonempty queue. A pop-up must wait for the
+      // owner to remove a command before it can see the next message.
+      JobCtrlUnlock(ctrl);
+      SetRFlags(run_flags);
+      asm volatile("pause; cli" : : : "memory");
+      if (!TaskValidateCpp(task))
+        return count;
+      continue;
+    }
     if (action == JOB_EXIT &&
         (!CurrentCPU()->num || task != CurrentCPU()->seth_task))
       Exit();
     ++count;
   }
   JobCtrlUnlock(ctrl);
-  SetRFlags(old_flags);
   return count;
 }
 
 extern "C" int64_t JobsHndlrCpp(uint64_t run_flags,CTask *task)
 {
-  return JobsHndlr(run_flags,task,0,nullptr);
+  const auto flags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  const auto count=JobsHndlr(run_flags,task,0,nullptr);
+  SetRFlags(flags);
+  return count;
 }
 
+extern "C" uint64_t mp_cnt_initial;
+
+// Both callers have interrupts off. On a single CPU the queue cannot
+// change between testing the lock and taking it.
 CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags)
 {
+  auto &ctrl=task->srv_ctrl;
+  if (__atomic_load_n(&mp_cnt_initial,__ATOMIC_ACQUIRE)==1 &&
+      !__atomic_load_n(&ctrl.flags,__ATOMIC_ACQUIRE)) {
+    auto *first=ctrl.next_waiting;
+    if (first!=reinterpret_cast<CJob *>(&ctrl.next_waiting) && first->job_code==code) {
+      __atomic_store_n(&ctrl.flags,1,__ATOMIC_RELAXED);
+      QueRem(*first);
+      __atomic_store_n(&ctrl.flags,0,__ATOMIC_RELEASE);
+      return first;
+    }
+  }
   CJob *job=nullptr;
   JobsHndlr(run_flags,task,code,&job);
   return job;

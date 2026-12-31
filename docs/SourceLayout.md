@@ -2152,8 +2152,13 @@ back to the waiting HolyC program.
 `ScanMsg` and `InputFilterTask` use the dispatch loop in `JobsHndlr`.
 When the loop reaches the requested input, it removes that job before
 releasing the queue lock. This keeps a producer on another CPU from
-changing the queue between dispatch and removal. A popup can take
-messages from its parent without running the parent's commands.
+changing the queue between dispatch and removal. On one CPU with
+interrupts off, `JobInput` can take an unlocked queue and remove its
+first job directly when the type matches. `ScanMsgHC` also handles
+an empty queue on one CPU after the window manager starts. It checks
+the head again with interrupts off, clears both output slots if present
+and restores the flags. A popup with a parent queue always goes through
+`ScanMsgGuestCpp`.
 `Linux/Fixtures/JobInputProbe.HC` queues commands between key press and
 release and checks when each result becomes available.
 
@@ -2343,10 +2348,19 @@ no prefix. Other integer add and subtract paths still use XADD, and
 general bitwise assignments use a CMPXCHG loop. Those fallback sequences
 can leave different flags and scratch registers from `BackA.HC`.
 
-`ScanMsg` returns an empty result when a foreign task has an execution or
-text job at the head of its queue. It leaves that job for its owning task
-to run. The reference can keep retrying that entry. The port also reads
-the keyboard description flag before releasing the message allocation.
+When a popup finds a command at the head of its parent's queue,
+`Kernel/SerialDev/Message.HC::ScanMsg` retries until the owner removes it.
+The native loop releases the lock and restores the saved flags between
+attempts. It stops if the owner dies. The owner must be able to run for
+the queue to advance. [TaskKeyQueueProbe.HC](../Linux/Fixtures/TaskKeyQueueProbe.HC)
+checks this on four CPUs. A second CPU dispatches the call and returns 42
+while the popup waits for the following key.
+
+The reference tests `tmpc->aux2` after `JobDel`. The translation saves
+that value first so it can check `SCF_KEY_DESC` without reading a freed
+record. The heap logger sees `JobDel` under `ScanMsg` for discarded and
+accepted messages. It can also see the second `ScanMsg` during a parent
+lookup and the intervening `GetMsg`, `ScanKey` and `GetKey` calls.
 
 `Kernel/Job.UCPP::TaskExeCpp` follows `Kernel/Job.HC::TaskExe` for
 posting source to a servant and resuming the master on completion. The
@@ -11568,6 +11582,12 @@ in `Compiler/OptPass789A.HC::IC_LEAVE`. Each adapter retains its own call
 to C++ and return address. This saves space in the two IDE test kernels
 without changing the DVD loader address or the packed export format.
 
+`HC_ADAPTER_RETURN` lets nearby `HOLYC_CPP` wrappers share the final
+jump to the same cleanup routine. NASM uses a two-byte jump when the
+direct branch lies within 126 bytes of its start in the same section.
+Each short jump leads to a direct branch, so the wrappers never form
+a chain. The call to C++ stays in the original wrapper.
+
 For kernel commands with zero through four arguments, two argument
 registers remain available for `CExeFrame`. The corresponding
 `HC_COMMAND_ENTRY` in `Kernel/KernelA.inc` passes RBP and the address
@@ -12168,14 +12188,17 @@ the string stays allocated as in the original. The internal C++ sender
 can report failure and reclaims the string in that case.
 
 [JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
-stack balance and release order in twenty cases. It uses a private
+stack balance and release order in 31 cases. It uses a private
 queue and reclaims the text after checking the rejected calls. When
 `JobQueDel` removes two jobs, the heap logger sees `Free` twice per
-job through `JobDel`, including the call with a null string. The final
+job through `JobDel`, including the call with a null string. Another
 case queues two requests for the same filter. The first throws. Both
 must see `ExeCmdLine`, `ExePutS`, `ExePrint` and `InputFilterTask` as
-callers, and the filter must unlink itself after the second job. Run
-`make test-task-output` or compare both DVDs with `make run-vmware-doc`.
+callers, and the filter must unlink itself after the second job.
+Eleven message cases check 32 releases, keyboard description filtering,
+parent lookup, zero-valued modifiers and empty output slots.
+Run `make test-task-output test-task-wait` or compare both
+DVDs with `make run-vmware-doc`.
 
 The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
 document from the pinned TempleOS tree. `make test-infile-demos` runs

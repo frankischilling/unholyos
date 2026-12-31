@@ -550,7 +550,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"DC frames ","3FF DONE"},{"DC copy frames ","3F DONE"},
       {"Screen frames ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},
-      {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFF DONE"},
+      {"Heap frames ","7FFF DONE"},{"Job frames ","7FFFFFFF DONE"},
       {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
       {"Sort timing ","DONE"},
       {"Scan flag frames ","3FF DONE"},
