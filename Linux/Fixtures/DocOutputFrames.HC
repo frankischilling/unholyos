@@ -1121,4 +1121,72 @@ I64 DohKeys()
       DohPath("DocPutS DocPrint DocPutKey",6)) ok|=128;
   return ok;
 }
-"Doc output frames %X %X DONE\n",dof_bits,DohKeys;
+
+I64 DohCommands()
+{
+  CDoc *doc;
+  CDocEntry *a=NULL,*b=NULL,*c=NULL;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp;
+  I64 j=0,k=0,tag=0,st,ok=0;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return 0;
+  doc=DocNew;
+  doh_task=Fs;
+  doh_n=doh_pos=0;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    a=PrsDollarCmd(doc,"FG,4");
+    j=doh_n;
+    b=PrsDollarCmd(doc,"NO_CMD");
+    k=doh_n;
+    c=PrsDollarCmd(doc,"CB,\"First\"");
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  st=GetRSP;
+  if (!tag && sp==st && doh_n<512 && a && b && c && j==30) {
+    doh_caller="DohCommands";
+    if (DohPath("CAlloc CmpCtrlNew PrsDollarCmd",sizeof(CCmpCtrl)) &&
+        DohPath("CAlloc LexFilePush CmpCtrlNew PrsDollarCmd",sizeof(CLexFile)) &&
+        DohPath("StrNew CmpCtrlNew PrsDollarCmd",StrLen(blkdev.tmp_filename)+1) &&
+        DohPath("SysTry PrsDollarCmd",sizeof(CExcept))) ok|=1;
+    if (DohPath("Lex PrsDollarCmd",-1) && DohPath("StrNew Lex PrsDollarCmd",3) &&
+        DohPath("CAlloc PrsDollarCmd",sizeof(CDocEntry)) && doh_p[6]==a &&
+        doh_owner[6]==doc->mem_task && a->attr==4) ok|=2;
+    if (DohPath("COCPush LexExpression2Bin LexExpressionI64 PrsDollarCmd",48) &&
+        DohSite(17,2,"COCCompile") && doh_p[17]==doh_p[21]) ok|=4;
+    doh_pos=20;
+    if (DohPath("COCPop LexExpression2Bin LexExpressionI64 PrsDollarCmd",-1) &&
+        DohPath("LexExpressionI64 PrsDollarCmd",-1)) ok|=8;
+    if (DohPath("LexFilePop CmpCtrlDel PrsDollarCmd",-1,-1) &&
+        DohPath("CmpCtrlDel PrsDollarCmd",-1,-1,-1,-1,-1) &&
+        DohPath("SysUntry PrsDollarCmd",-1) && doh_p[0]==doh_p[28] &&
+        doh_p[3]==doh_p[29]) ok|=16;
+    doh_pos=j+6;
+    if (k==j+15 && DohPath("CAlloc PrsDollarCmd",sizeof(CDocEntry)) &&
+        b==doh_p[j+6] && b->type==DOCT_ERROR && !b->de_flags) ok|=32;
+    doh_pos=k+11;
+    if (DohPath("StrPrintJoin MStrPrint PrsDollarCmd",144) &&
+        DohPath("StrNew MStrPrint PrsDollarCmd",10) &&
+        DohPath("MStrPrint PrsDollarCmd",-1) &&
+        DohPath("PrsDollarCmd",-1) && DohPath("StrNew PrsDollarCmd",10) &&
+        DohPath("PrsDollarCmd",-1)) ok|=64;
+    if (doh_n==k+25 && c==doh_p[k+6] && c->tag==doh_p[k+15] &&
+        !StrCmp(c->tag,"[X] First") && c->min_col==1 &&
+        doh_p[k+12]==doh_p[k+16]) ok|=128;
+  }
+  if (a) DocInsEntry(doc,a);
+  if (b) DocInsEntry(doc,b);
+  if (c) DocInsEntry(doc,c);
+  DocDel(doc);
+  return ok;
+}
+"Doc output frames %X %X %X DONE\n",dof_bits,DohKeys,DohCommands;

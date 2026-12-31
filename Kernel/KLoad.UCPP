@@ -513,7 +513,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(LexSourceDel),
     COMPILER_BIND(Lex),
     // Require the live caller frames in CPlainParse and CMenuParse.
-    {"PrsDollarCmdFramed",offsetof(CCompilerImports,PrsDollarCmdLinked)},
+    {"PrsDollarCmdResult",offsetof(CCompilerImports,PrsDollarCmdLinked)},
     COMPILER_BIND(MemberMetaDataCpp),
     COMPILER_BIND(AsmHashFind),
     COMPILER_BIND(CmpAsmHashNew),

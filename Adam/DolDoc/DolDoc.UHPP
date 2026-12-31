@@ -40,13 +40,15 @@ int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context);
 struct CDiagnosticCaller;
 struct CPlainParse
 {
-  CDocEntry &entry;
+  CDocEntry *entry;
   CHeapCtrl *heap;
   CDoc &doc;
   const CDocReadContext *context;
   decltype(&DocBinPtrRst) reset_bin;
   const CDiagnosticCaller &caller;
   CExeFrame frame;
+
+  CDocEntry *NewEntry();
 };
 static_assert(sizeof(CPlainParse)==64);
 
@@ -177,6 +179,16 @@ inline uint8_t *DocEntryAlloc(CDoc &doc,size_t size,CExeFrame frame)
     return reinterpret_cast<uint8_t *>(frame.Invoke(
         reinterpret_cast<void *>(size),_MALLOC,doc.mem_task));
   return MAlloc(size,MemTaskHeap(doc.mem_task));
+}
+
+inline CDocEntry *CPlainParse::NewEntry()
+{
+  if (frame.execute)
+    entry=reinterpret_cast<CDocEntry *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CDocEntry)),CAllocHC,doc.mem_task));
+  else
+    entry=reinterpret_cast<CDocEntry *>(CAlloc(sizeof(CDocEntry),heap));
+  return entry;
 }
 
 inline void DocEntryFree(void *p,CExeFrame frame)

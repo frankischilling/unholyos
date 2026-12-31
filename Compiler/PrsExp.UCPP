@@ -1135,25 +1135,16 @@ extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code,CExeFrame
   return IsLexExpression2BinLinked(cc,code,{__builtin_frame_address(0),frame});
 }
 
-extern "C" void LexExpressionCallHC();
-extern "C" uint64_t LexExpressionCallCpp(const CStmtCaller &caller,const uint8_t *code)
-{
-  return caller.Run(code);
-}
-
 static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type,const CStmtCaller &caller)
 {
   auto *code=caller.Parse(cc,LexExpression2BinHC,LexExpression2BinLinked,type);
   if (!code)
     return 0;
-  // A menu or document can catch an exception thrown by its expression.
-  // Release the compiled block before passing on the original exception.
-  uint64_t value;
-  bool okay=CallHolyC2Checked(uintptr_t(LexExpressionCallHC),uintptr_t(&caller),
-                             uintptr_t(code),&value);
-  Free(code);
-  if (!okay)
-    RethrowHolyC();
+  // An expression can throw into its document or menu. Keep its private
+  // cleanup on the stack so a successful Call has only the source's Free.
+  const auto value=FileCleanupCall(code,[](void *p) { Free(p); },
+                                  [&]() { return caller.Run(code); });
+  CCmpHeap(&caller.frame).Release(code);
   return value;
 }
 

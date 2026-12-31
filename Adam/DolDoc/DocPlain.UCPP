@@ -15,21 +15,15 @@ CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
                         const CDocReadContext *context,const CDiagnosticCaller &caller,
                         CExeFrame frame)
 {
-  auto *heap = MemTaskHeap(doc.mem_task);
-  auto *entry = reinterpret_cast<CDocEntry *>(CAlloc(sizeof(CDocEntry), heap));
-  if (entry) {
-    CPlainParse parse{*entry,heap,doc,context,DocBinPtrRst,caller,frame};
-    if (!doldoc.hash || !(SYS_RUN_LEVEL&RLF_COMPILER) ||
-        !PrsDollarCmdLinked(parse,text,end ? end-text : 0))
-      DocEntryError(*entry);
-    else if ((entry->base.de_flags & DOCEF_LST) &&
-             ((entry->base.de_flags & DOCEF_REMALLOC_DATA) ||
-              !(entry->base.de_flags & DOCEF_DEREF_DATA))) {
-      DocDataScan(doc,*entry);
-      DocDataFmt(doc,*entry);
-    }
-  }
-  return entry;
+  CPlainParse parse{nullptr,MemTaskHeap(doc.mem_task),doc,context,DocBinPtrRst,caller,frame};
+  if (doldoc.hash && (SYS_RUN_LEVEL&RLF_COMPILER) &&
+      PrsDollarCmdLinked(parse,text,end ? end-text : 0))
+    return parse.entry;
+  if (!parse.entry)
+    parse.NewEntry();
+  if (parse.entry)
+    DocEntryError(*parse.entry);
+  return parse.entry;
 }
 
 extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st,CExeFrame frame)

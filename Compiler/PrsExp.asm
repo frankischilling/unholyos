@@ -74,14 +74,10 @@ GLOBAL PrsUnaryModifierHC
 EXTERN PrsUnaryModifierCpp
 HOLYC_COMMAND PrsUnaryModifierHC,PrsUnaryModifierCpp,5,0,HC_CALL_USER
 
-GLOBAL LexExpressionCallHC
-EXTERN LexExpressionCallCpp
-HOLYC_CPP LexExpressionCallHC,LexExpressionCallCpp,2
-
 HOLYC_COMMAND LexExpression2BinHC,LexExpression2BinCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND IsLexExpression2BinHC,IsLexExpression2BinCpp,2
-HOLYC_COMMAND LexExpressionHC,LexExpressionCpp,1,0,1
-HOLYC_COMMAND LexExpressionI64HC,LexExpressionI64Cpp,1,0,1
-HOLYC_COMMAND LexExpressionF64HC,LexExpressionF64Cpp,1,0,1
+HOLYC_COMMAND LexExpressionHC,LexExpressionCpp,1,0,HC_CALL_EXPR|HC_CALL_USER
+HOLYC_COMMAND LexExpressionI64HC,LexExpressionI64Cpp,1,0,HC_CALL_EXPR|HC_CALL_USER
+HOLYC_COMMAND LexExpressionF64HC,LexExpressionF64Cpp,1,0,HC_CALL_EXPR|HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

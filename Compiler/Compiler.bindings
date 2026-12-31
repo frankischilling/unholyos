@@ -521,7 +521,7 @@ export _Z10CmpCtrlNewPKclPcP10CHashTable __unholyos_sysv.CmpCtrlNew
 export CmpCtrlDelCpp __unholyos_sysv.CmpCtrlDelCpp
 export _Z3LexR9CCmpState __unholyos_sysv.Lex
 export LexDefineCpp __unholyos_sysv.LexDefineCpp
-export PrsDollarCmdLinked __unholyos_sysv.PrsDollarCmdFramed
+export PrsDollarCmdLinked __unholyos_sysv.PrsDollarCmdResult
 export PrsLayoutCpp __unholyos_sysv.PrsLayoutCpp
 export CmpBufBinCpp __unholyos_sysv.CmpBufBinCpp
 export MemberMetaDataCpp __unholyos_sysv.MemberMetaDataCpp
@@ -1499,6 +1499,8 @@ import holyc DocPrintHC DocPrint
 import holyc DocEntryNewBaseHC DocEntryNewBase
 import holyc DocEntryNewTagHC DocEntryNewTag
 import holyc DocRemSoftNewLinesHC DocRemSoftNewLines
+import holyc DocDataScanHC DocDataScan
+import holyc DocDataFmtHC DocDataFmt
 import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay

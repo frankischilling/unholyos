@@ -2,6 +2,8 @@
 #include "../../Compiler/CompilerB.UHPP"
 
 extern "C" void PrsDocFlagSingleHC(),PrsDocFlagsHC();
+extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC(),DocDataScanHC(),DocDataFmtHC();
+extern "C" void StrNewHC(),MStrPrintHC();
 
 static int64_t DocLex(CCmpCtrl &cc,CExeFrame frame)
 {
@@ -45,9 +47,11 @@ extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type
 static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
 {
   // PrsExp.HC emits the same 64 bits for either integer type. A saved
-  // EOF rules out operators and casts after the literal.
+  // EOF rules out operators and casts. A heap hook observes the compiler
+  // calls even for a single literal.
   if (cc.token==TK_I64 && cc.last_U16==TK_EOF &&
-      cc.flags==(CCF_DONT_FREE_BUF|CCF_USE_LAST_U16) && !(cc.opts&OPTF_TRACE)) {
+      cc.flags==(CCF_DONT_FREE_BUF|CCF_USE_LAST_U16) &&
+      !(cc.opts&OPTF_TRACE) && !CCmpHeap::Active()) {
     const auto value=cc.cur_i64;
     DocLex(cc,p.frame);
     return value;
@@ -62,7 +66,7 @@ static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
 
 static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
 {
-  auto &e=p.entry;
+  auto &e=*p.entry;
   auto &b=e.base;
   if (!arg && b.tag)
     return true;
@@ -71,20 +75,18 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
   auto *s=LexExtStr(cc,p.frame);
   if (!s)
     return false;
-  const char *prefix="",*suffix="";
+  const char *fmt=nullptr;
   char **dst=&b.tag;
   switch (arg) {
     case 0:
       if (type==DOCT_CHECK_BOX)
-        prefix="[X] ";
+        fmt="[X] %s";
       else if (b.de_flags&DOCEF_LST) {
-        if (*s!='[') {
-          prefix="[";
-          suffix="]";
-        }
+        if (*s!='[')
+          fmt="[%s]";
       } else if (b.de_flags&DOCEF_TREE)
-        prefix="+] ";
-      if (*prefix || (b.de_flags&DOCEF_LST))
+        fmt="+] %s";
+      if (fmt || (b.de_flags&DOCEF_LST))
         b.min_col=1;
       break;
     case 2: dst=&e.aux_str; break;
@@ -94,17 +96,23 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
     case 8: dst=&e.right_macro; break;
     case 10: dst=&e.bin_ptr_link; break;
   }
-  if (*prefix) {
-    size_t pre=StrLen(prefix),len=StrLen(s),post=StrLen(suffix);
-    *dst=reinterpret_cast<char *>(MAlloc(pre+len+post+1,p.heap));
-    if (*dst) {
-      MemCpy(*dst,prefix,pre);
-      MemCpy(*dst+pre,s,len);
-      MemCpy(*dst+pre+len,suffix,post+1);
-    }
-  } else
-    *dst=StrNew(s,p.heap);
-  Free(s);
+  if (fmt) {
+    const uint64_t value=reinterpret_cast<uintptr_t>(s);
+    auto *label=p.frame.execute ?
+        reinterpret_cast<char *>(p.frame.Invoke(fmt,MStrPrintHC,1,s)) :
+        MStrPrintCpp(fmt,1,&value);
+    DocEntryFree(s,p.frame);
+    if (!label)
+      return false;
+    s=label;
+  }
+  auto copy=[&](const char *text) {
+    if (p.frame.execute)
+      return reinterpret_cast<char *>(p.frame.Invoke(text,StrNewHC,p.doc.mem_task));
+    return StrNew(text,p.heap);
+  };
+  *dst=copy(s);
+  DocEntryFree(s,p.frame);
   if (!*dst)
     return false;
   if (arg==2 && type==DOCT_DATA) {
@@ -116,14 +124,17 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
     int64_t bytes=int64_t(e.len)+b.min_col+2;
     if (bytes<=0)
       return false;
-    Free(b.tag);
-    b.tag=reinterpret_cast<char *>(CAlloc(bytes,p.heap));
+    if (b.tag)
+      DocEntryFree(b.tag,p.frame);
+    b.tag=reinterpret_cast<char *>(DocEntryAlloc(p.doc,bytes,p.frame));
+    if (b.tag)
+      *b.tag=0;
     return b.tag;
   }
   if (arg==3 && (b.de_flags&DOCEF_LST) && !b.tag)
-    return (b.tag=StrNew("[]",p.heap))!=nullptr;
+    return (b.tag=copy("[]"))!=nullptr;
   if ((arg==6 || arg==8) && type==DOCT_MACRO && !b.tag)
-    return (b.tag=StrNew(*dst,p.heap))!=nullptr;
+    return (b.tag=copy(*dst))!=nullptr;
   if (arg==10) {
     const auto num=p.reset_bin(p.doc,e,p.context);
     if (num<0)
@@ -135,10 +146,8 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
   return true;
 }
 
-extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
+static bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
 {
-  auto &e=p.entry;
-  auto &b=e.base;
   auto *table=cc.htc.hash_table_lst;
   cc.htc.hash_table_lst=nullptr;
   if (DocLex(cc,p.frame)!=TK_IDENT)
@@ -152,9 +161,13 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
   if (type>=DOCT_ERROR)
     return false;
   DocLex(cc,p.frame);
+  if (!p.NewEntry())
+    return false;
+  auto &e=*p.entry;
+  auto &b=e.base;
   b.type=type|doldoc.dft_type_flags[type];
   b.de_flags=doldoc.dft_de_flags[type];
-  e.raw_type=type==DOCT_CHECK_BOX?RT_I8:RT_I64;
+  e.raw_type=RT_I64;
   e.len=64;
   if (p.frame.execute)
     p.frame.Call(cc,PrsDocFlagsHC,&b.de_flags,&b.type);
@@ -166,7 +179,9 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
       DocLex(cc,p.frame);
     return cc.token!=TK_EOF;
   };
-  if (type==DOCT_HEX_ED) {
+  if (type==DOCT_CHECK_BOX)
+    e.raw_type=RT_I8;
+  else if (type==DOCT_HEX_ED) {
     if (!commas()) return false;
     e.len=DocExpression(cc,p,true);
     if (!commas()) return false;
@@ -224,8 +239,6 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
   }
 }
 
-extern "C" void PrsDollarCmdBodyHC();
-
 extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
 {
   // A zero length means a terminated string, including an empty command
@@ -239,17 +252,46 @@ extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
     buf[len]=0;
     text=buf;
   }
-  auto *cc=CmpCtrlNew(text,CCF_DONT_FREE_BUF);
-  uint64_t result=0;
-  if (cc && !CallHolyC2Checked(reinterpret_cast<uintptr_t>(PrsDollarCmdBodyHC),
-                              reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&p),
-                              &result)) {
-    CmpStreamAbort(*cc,nullptr);
-    COCAbortParse(*cc,nullptr);
-    result=0;
+  auto *cc=p.frame.execute ? reinterpret_cast<CCmpCtrl *>(
+      p.frame.Invoke(text,CmpCtrlNewHC,CCF_DONT_FREE_BUF,nullptr)) :
+      CmpCtrlNew(text,CCF_DONT_FREE_BUF);
+  if (!cc) {
+    if (buf && buf!=local)
+      Free(buf);
+    return false;
   }
-  CmpCtrlDelCpp(cc);
-  if (buf!=local)
+  auto *pending=cc;
+  auto accept=[](void *) { CurrentTask()->catch_except=true; };
+  auto body=[&]() -> uintptr_t {
+    const bool ok=PrsDollarCmdBodyCpp(*cc,p);
+    if (!p.entry)
+      p.NewEntry();
+    if (ok && (p.entry->base.de_flags&DOCEF_LST) &&
+        ((p.entry->base.de_flags&DOCEF_REMALLOC_DATA) ||
+         !(p.entry->base.de_flags&DOCEF_DEREF_DATA))) {
+      if (p.frame.execute) {
+        p.frame.Invoke(&p.doc,DocDataScanHC,p.entry);
+        p.frame.Invoke(&p.doc,DocDataFmtHC,p.entry,DOCM_CANCEL);
+      } else {
+        DocDataScan(p.doc,*p.entry);
+        DocDataFmt(p.doc,*p.entry);
+      }
+    }
+    pending=nullptr;
+    if (p.frame.execute)
+      p.frame.Call(*cc,CmpCtrlDelHC);
+    else
+      CmpCtrlDelCpp(cc);
+    return ok;
+  };
+  const bool result=p.frame.execute ? FileGuardCall(p.frame,cc,accept,body) :
+                                      FileGuardCall(cc,accept,body);
+  if (pending) {
+    CmpStreamAbort(*pending,nullptr);
+    COCAbortParse(*pending,nullptr);
+    CmpCtrlDelCpp(pending);
+  }
+  if (buf && buf!=local)
     Free(buf);
   return result;
 }

@@ -33,7 +33,7 @@ constexpr CTextProbe doc_tree_probes[]{
     {"asm-relocations","/AsmRelocations.HC","","Relocation callers "," DONE",
      "Relocation callers 3FF 1FF DONE\n",{},true},
     {"doc-output-frames","/DocOutputFrames.HC","","Doc output frames "," DONE",
-     "Doc output frames 7FFFFFFFFFFFFFFF FF DONE\n",{},true},
+     "Doc output frames 7FFFFFFFFFFFFFFF FF FF DONE\n",{},true},
     {"sprite-write-frames","/SpriteWriteFrames.HC","","Sprite writer "," DONE",
      "Sprite writer 1FF DONE\n",{},true},
     {"key-output-frames","/KeyOutputFrames.HC","","Key device frames "," DONE",
