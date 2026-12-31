@@ -162,14 +162,17 @@ static int ATAWait(const CBlkDev &bd,uint64_t deadline,uint8_t mask,bool yield=f
 {
   // With IF clear the PIT may stall during early mount. A zero HolyC timeout
   // (UINT64_MAX here) still waits without a time or poll limit.
+  // ATAWriteBlks yields on each missed data request. ATAWaitNotBUSY
+  // takes three samples between yields, including after the last sector.
+  const unsigned samples=yield && mask?1:3;
   unsigned polls=0;
   do {
-    for (unsigned i = 0; i < 3; i++) {
+    for (unsigned i=0;i<samples;i++) {
       uint8_t status = InU8(bd.base0 + ATAR0_STAT);
       if (status == 0xFF)
         return -1;
       if (!(status & ATAS_BSY) &&
-          (!mask || (status & (mask | ATAS_ERR | ATAS_DF))))
+          ((status&mask)==mask || (status&(ATAS_ERR|ATAS_DF))))
         return status;
     }
     // Let the desktop and progress workers run while the channel is busy.
@@ -558,30 +561,44 @@ static uint64_t ATASectorLimit(const CBlkDev &bd)
   return bd.flags&BDF_EXT_SIZE?ATA_LBA48_SECTORS:ATA_LBA28_SECTORS;
 }
 
-static bool ATABlkSel(const CBlkDev &bd,uint64_t lba,uint8_t cnt,uint64_t deadline)
+static bool ATABlkSel(const CBlkDev &bd,uint64_t lba,uint8_t cnt,uint64_t deadline=0)
 {
   const auto limit=bd.flags&BDF_EXT_SIZE?ATA_LBA48_SECTORS:ATA_LBA28_SECTORS;
   if (!cnt || lba>limit-cnt || lba+cnt>uint64_t(bd.max_blk)+1)
     return false;
-  ATASelWait(bd);
-  if (!ATAPIOReady(bd,deadline))
-    return false;
+  // ATABlkSel writes the head register last. If this unit is already
+  // ready there is no need to select it a second time before setup.
+  constexpr auto state=ATAS_BSY|ATAS_DRQ|ATAS_DF|ATAS_DRDY;
+  if ((InU8(bd.base0+ATAR0_STAT)&state)!=ATAS_DRDY ||
+      ((InU8(bd.base0+ATAR0_SEL)>>4)&1)!=bd.unit) {
+    if (!deadline)
+      deadline=ATADeadline(1000);
+    ATASelWait(bd);
+    if (!ATAPIOReady(bd,deadline))
+      return false;
+  }
   ATABlkSelCpp(bd,lba,cnt);
   return true;
 }
 
 static bool ATABlks(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt,bool write)
 {
-  if (!BlkDevRegistered(bd) || !BlkDevLockTarget(bd) ||
+  if (!BlkDevRegistered(bd) || (cnt && !buf) ||
       uint64_t(blk)>UINT64_MAX/BLK_SIZE || uint64_t(cnt)>SIZE_MAX/BLK_SIZE)
     return false;
-  CDiskLock lock(*bd);
-  if (bd->type!=BDT_ATA || !BlkDevRegistered(bd)) return false;
+  auto *owner=BlkDevLockTarget(bd);
+  if (!owner) return false;
+  const bool unlock=BlkDevLockOwner(owner);
   const auto pos=uint64_t(blk)*BLK_SIZE;
   const auto bytes=size_t(cnt)*BLK_SIZE;
-  if (write)
-    return BlkDevWriteBytes(*bd,buf,pos,bytes,nullptr,true);
-  return BlkDevReadBytes(*bd,buf,pos,bytes);
+  bool okay=bd->type==BDT_ATA && BlkDevRegistered(bd) && BlkDevLockTarget(bd)==owner;
+  if (okay)
+    okay=write?BlkDevWriteBytes(*bd,buf,pos,bytes,nullptr,true):ATAReadBytes(*bd,buf,pos,bytes);
+  // ATAReadBlks and ATAWriteBlks call BlkDevUnlock only for their own
+  // acquisition. The controller must be available before the task yields.
+  if (unlock && BlkDevUnlockOwner(owner,false) && okay)
+    _YIELD();
+  return okay;
 }
 
 extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt)
@@ -662,14 +679,14 @@ bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
 static CBlkResult ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,uint8_t cnt,
                                     CBlkWrite mode,unsigned retry)
 {
-  if (!ATABlkSel(bd,lba,cnt,ATADeadline(1000)))
+  if (!ATABlkSel(bd,lba,cnt))
     return CBlkResult::ATAError;
   ATACmdCpp(bd,ATADataCmd(bd,true,retry));
   bd.flags|=BDF_LAST_WAS_WRITE;
   uint16_t port=bd.base0+ATAR0_DATA;
   for (unsigned i=0;i<cnt;i++) {
-    const int status=ATAWait(bd,ATADeadline(1000),ATAS_DRQ,mode!=CBlkWrite::Bytes);
     constexpr auto ready=ATAS_DRDY|ATAS_DRQ;
+    const int status=ATAWait(bd,ATADeadline(1000),ready,mode!=CBlkWrite::Bytes);
     if (status<0 || (status&(ready|ATAS_ERR|ATAS_DF))!=ready)
       return CBlkResult::ATAError;
     // ATAWriteBlks checks DRQ before each sector, including a short final group.
@@ -678,9 +695,9 @@ static CBlkResult ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,u
                  : "+S"(buf), "+c"(U32s_avail)
                  : "d"(port)
                  : "memory");
-    // Allow the next sector's BSY/DRQ transition before polling it.
-    for (unsigned j=0;j<4;j++)
-      InU8(bd.base0+ATAR0_STAT);
+    if (mode==CBlkWrite::Bytes)
+      for (unsigned j=0;j<4;j++)
+        InU8(bd.base0+ATAR0_STAT);
   }
   // DskATA.HC has no deadline on the final ATAWaitNotBUSY. ATAWBlks
   // counts the command even when ERR appears after the last data word.

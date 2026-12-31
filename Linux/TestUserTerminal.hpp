@@ -357,6 +357,11 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_windows({4, 32, 5, 32}, right_pane_geometry);
   wait_text("MENU", false, 1, 4, 4);
   wait_text("[X]", false, 1, 4, 30);
+  const auto mouse=guest_state("ms",left);
+  const auto refresh_count=guest_state("winmgr",left)+offsetof(CWinMgrGlbls,updates);
+  const auto left_button=mouse+offsetof(CMsStateGlbls,lb);
+  const CWindowInput window{vm,mouse+offsetof(CMsStateGlbls,pos),refresh_count,
+                            guest_state("kbd",left)+offsetof(CKbdStateGlbls,down_bitmap)};
   auto set_pointer = [&](int x, int y, bool right_pane = false) {
     auto marker = x * 1000 + y;
     type_cmd("MsSet(" + std::to_string(x) + "," + std::to_string(y) + ");" +
@@ -365,6 +370,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
     reply << "ans=0x" << std::uppercase << std::hex << std::setw(8)
           << std::setfill('0') << marker;
     wait_text(reply.str(), right_pane);
+    window.Position(x,y);
   };
   auto move_pointer = [&](int64_t &mouse_x, int64_t &mouse_y, int64_t x,
                           int64_t y) {
@@ -372,18 +378,16 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       auto dx = std::clamp(x - mouse_x, int64_t(-80), int64_t(80));
       auto dy = std::clamp(y - mouse_y, int64_t(-80), int64_t(80));
       MouseMove(vm, dx * 2, dy * 2);
-      std::this_thread::sleep_for(125ms);
       mouse_x += dx;
       mouse_y += dy;
+      window.Position(mouse_x,mouse_y);
     }
   };
   auto drag = [&](int dx, int dy, const std::array<uint64_t, 4> &expected) {
-    MouseButton(vm, "left", true);
-    std::this_thread::sleep_for(125ms);
+    window.Left(left_button,true);
     MouseMove(vm, dx, dy);
     wait_windows(expected, right_pane_geometry);
-    MouseButton(vm, "left", false);
-    std::this_thread::sleep_for(125ms);
+    window.Left(left_button,false);
   };
   set_pointer(163, 35);
   type_cmd("WinFocus(Fs->last_task);");
@@ -393,7 +397,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_mem(pane + last_task, left,
            "Title drag did not raise the left terminal");
   MouseMove(vm, 16, 16);
-  std::this_thread::sleep_for(125ms);
+  window.Position(195,59);
   wait_windows({7, 35, 7, 34}, right_pane_geometry);
   set_pointer(51, 99);
   drag(32, 32, {9, 37, 9, 36});
@@ -419,13 +423,10 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text("ans=0x00000038=56", true);
   set_pointer(620, 12, true);
   wait_text("[X]", true, 1, 1, 36);
-  MouseButton(vm, "left", true);
-  std::this_thread::sleep_for(125ms);
-  MouseButton(vm, "left", false);
+  window.Left(left_button,true);
+  window.Left(left_button,false);
   wait_mem(winmgr + last_task, left, "Title-bar close did not close the right terminal");
   std::cout << "Title-bar close dismissed the right terminal\n";
-  // The window manager restores focus on its next refresh.
-  std::this_thread::sleep_for(150ms);
   keys({"7", "shift-8", "9", "semicolon", "ret"});
   wait_text("ans=0x0000003F=63");
   type_cmd("DocClear(,1);Type(\"::/Doc/Start.DD\");");
@@ -518,9 +519,6 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   vm.ResetDeadline(27s);
   constexpr uint64_t win_inhibit = 0xC;
-  const auto mouse = guest_state("ms", left);
-  const auto refresh_count = guest_state("winmgr", left) +
-                             offsetof(CWinMgrGlbls, updates);
   const auto old_inhibit = ReadPhysical<1>(vm, left + win_inhibit, 'w');
   type_cmd("DocClear(,1);");
   type_cmd("MsSet(180,152);ms.show=FALSE;");
@@ -556,29 +554,27 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
                              std::to_string(x)+","+std::to_string(y));
   };
   constexpr std::array<uint8_t, 3> yellow{255, 255, 87};
-  const CMenuInput menu{vm,mouse+offsetof(CMsStateGlbls,pos),refresh_count,
-                        guest_state("kbd",left)+offsetof(CKbdStateGlbls,down_bitmap)};
   wait_menu(38, 3, yellow);
-  menu.HoldLeft(mouse+offsetof(CMsStateGlbls,lb));
+  window.Left(left_button,true);
   MouseMove(vm, 176, 36);
   wait_menu(126, 18, yellow);
-  MouseButton(vm, "left", false);
+  window.Left(left_button,false);
   wait_text("Option # 1");
 
   KeyboardKey(vm,"meta_l",true);
-  menu.Position(0,0);
-  menu.Arrow("right",SC_CURSOR_RIGHT,40,0);
-  menu.Arrow("right",SC_CURSOR_RIGHT,88,0);
+  window.Position(0,0);
+  window.Arrow("right",SC_CURSOR_RIGHT,40,0);
+  window.Arrow("right",SC_CURSOR_RIGHT,88,0);
   for (uint64_t y : {8,16,24})
-    menu.Arrow("down",SC_CURSOR_DOWN,88,y);
+    window.Arrow("down",SC_CURSOR_DOWN,88,y);
   wait_menu(126, 26, yellow);
   KeyboardKey(vm,"meta_l",false);
   wait_text("Option # 2");
 
   KeyboardKey(vm,"meta_l",true);
-  menu.Position(0,0);
+  window.Position(0,0);
   for (uint64_t y : {8,16,24})
-    menu.Arrow("down",SC_CURSOR_DOWN,0,y);
+    window.Arrow("down",SC_CURSOR_DOWN,0,y);
   wait_menu(38, 26, yellow);
   KeyboardKey(vm,"meta_l",false);
   wait_text("Cmd:2 ARG1:1C ARG2:201");

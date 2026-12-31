@@ -26,6 +26,13 @@ word 59 reports an active setting. Before the record is available, with
 multiple mode disabled, or on retry after a possible controller reset,
 it uses READ SECTORS and WRITE SECTORS with the same address width.
 
+`ATABlkSel` writes the device and head register last. When the requested
+unit is already selected and ready, the driver can start that sequence
+directly. Switching units or finding a busy drive still requires the
+initial selection and readiness check. A guest write waits for both
+DRDY and DRQ before each sector. It yields on a missed request and
+polls BSY in groups of three after the final word.
+
 ## Controller discovery
 
 `Kernel/BlkDev/DskATAId.HC` tries both units on each IDE channel.
@@ -152,13 +159,23 @@ sectors and low addresses that a truncated transfer would overwrite.
 The large-disk test printed `ATA LBA48 3F` on VMware Workstation 17.6.4
 with BIOS, one CPU, 1 GiB of RAM, the disk on IDE 0:0 and
 `build/ata-lba48-test.iso` on IDE 1:0. QEMU 8.2.2 gave the same result.
-For a QEMU command trace, use a fresh scratch disk with the marker bytes
-from `Linux/TestATAWhole.hpp` and stop after the serial result.
+The same test now pairs the large disk with a 4 MiB disk on IDE 0:1.
+`AtaUnits.HC` writes distinct patterns to sectors 300 through 303 on
+each disk and reads them back in alternating order. The host checks
+the sectors on unit 0 and every byte on unit 1. A second task observes
+the controller after a direct read and write and checks that a caller
+can keep its own lock across both operations. The expected results are
+`ATA release F DONE` and `ATA units 1F DONE`.
+
+For a QEMU command trace, use two fresh scratch disks with the sizes
+and marker bytes from `Linux/TestATAWhole.hpp`. Stop after the serial
+result.
 
 ```sh
 qemu-system-x86_64 -machine pc -cpu qemu64 -smp 1 -m 512 -rtc clock=rt \
   -boot d -cdrom build/ata-lba48-test.iso \
   -drive file=owned.img,if=ide,index=0,format=raw,snapshot=off \
+  -drive file=unit1.img,if=ide,index=1,format=raw,snapshot=off \
   -display none -monitor none -serial file:serial.log \
   -trace enable=ide_bus_exec_cmd,file=ata.log -no-reboot
 ```

@@ -197,10 +197,19 @@ bool BlkDevWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
   if ((bytes && !buf) || ((bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) &&
                          !BlkDevLockTarget(&bd)))
     return false;
+  auto transfer=[&] {
+    const auto result=BlkDevWriteBytesHeld(bd,buf,pos,bytes,fat_origin,nullptr,
+                                           raw_ata?CBlkWrite::ATA:CBlkWrite::Bytes);
+    return result==CBlkResult::Done || (raw_ata && result==CBlkResult::ATAIdleError);
+  };
+  if (raw_ata && bd.type==BDT_ATA) {
+    // ATAWriteBlks owns the controller and keeps the caller's interrupt state.
+    auto *owner=BlkDevLockTarget(&bd);
+    if (owner && DiskLockOwned(owner,CurrentTask()))
+      return transfer();
+  }
   CDiskLock lock(bd);
-  const auto result=BlkDevWriteBytesHeld(bd,buf,pos,bytes,fat_origin,nullptr,
-                       raw_ata ? CBlkWrite::ATA : CBlkWrite::Bytes);
-  return result==CBlkResult::Done || (raw_ata && result==CBlkResult::ATAIdleError);
+  return transfer();
 }
 
 bool FImageWriteBytes(const CBlkDev &image,const uint8_t *buf,uint64_t pos,size_t bytes)

@@ -400,7 +400,7 @@ ATA_WHOLE_ISO := $(BUILD)/ata-whole-test.iso
 ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC Linux/Fixtures/AtaFaultProbe.HC Linux/Fixtures/AtaClusterProbe.HC
 ATA_WHOLE_PROBE += Linux/Fixtures/AtaWriteEntryProbe.HC Linux/Fixtures/AtaStreamProbe.HC Linux/Fixtures/AtaFinalWrite.HC
 ATA_EXT_ISO := $(BUILD)/ata-lba48-test.iso
-ATA_EXT_PROBE := Linux/Fixtures/ATANativeMaxProbe.HC Linux/Fixtures/AtaLBA48Probe.HC
+ATA_EXT_PROBE := Linux/Fixtures/ATANativeMaxProbe.HC Linux/Fixtures/AtaUnits.HC Linux/Fixtures/AtaLBA48Probe.HC
 ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
 ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC Linux/Fixtures/ATAIdentifyProbe.HC \
 	Linux/Fixtures/ATAMountSlots.HC Linux/Fixtures/DriveReplacement.HC Linux/Fixtures/OpticalSetup.HC \

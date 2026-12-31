@@ -677,7 +677,7 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
   wait_text("pull-down menu will appear");
   move_pointer(200, 160, mouse, 0);
 
-  const CMenuInput menu{vm,mouse[0],mouse[1],mouse[2]};
+  const CWindowInput menu{vm,mouse[0],mouse[1],mouse[2]};
   KeyboardKey(vm,"meta_l",true);
   menu.Position(0,0);
   menu.Hold("right",SC_CURSOR_RIGHT);
