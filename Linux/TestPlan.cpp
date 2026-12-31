@@ -416,7 +416,7 @@ static unsigned Weight(std::string_view target)
       {"test-stock-once", 50},
       {"test-storage-files", 5},
       {"test-storage-io", 20},
-      {"test-storage-iso", 10},
+      {"test-storage-iso", 20},
       {"test-storage-lifecycle", 5},
       {"test-stream-context", 10},
       {"test-string-defines", 5},

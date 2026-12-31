@@ -512,12 +512,56 @@ extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
   return reinterpret_cast<CArcCompress *>(res);
 }
 
+extern "C" void ArcDetermineCompressionTypeHC(),ArcCompressBufHC(),ArcFinishCompressionHC();
+
 extern "C" CArcCompress *CompressBufFromHolyC(const uint8_t *src,int64_t size,
-                                             void *mem_task)
+                                             void *mem_task,CExeFrame frame)
 {
-  auto *arc=CompressBufCpp(src,size,mem_task);
-  if (!arc)
-    RaiseHolyC(0x6D654D74754FULL);
-  return arc;
+  if (uint64_t(size)>uint64_t(INT64_MAX)/8-sizeof(CArcCompress) || (size && !src))
+    frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
+  auto type=frame.Invoke(src,ArcDetermineCompressionTypeHC,size);
+  auto *c=reinterpret_cast<CArcCtrl *>(frame.Invoke(nullptr,ArcCtrlNewHC,type));
+  struct CEncode {
+    CArcCtrl *ctrl;
+    uint8_t *buf=nullptr,*result=nullptr;
+  } state{c};
+  auto res=FileCleanupCall(&state,[](void *p) {
+    auto &s=*static_cast<CEncode *>(p);
+    Free(s.result);
+    Free(s.buf);
+    Free(s.ctrl);
+  },[&]() -> uintptr_t {
+    const size_t capacity=size+sizeof(CArcCompress);
+    c->src_size=size;
+    c->src_buf=src;
+    c->dst_size=capacity<<3;
+    c->dst_buf=state.buf=reinterpret_cast<uint8_t *>(
+        frame.Invoke(reinterpret_cast<void *>(capacity),CAllocHC,0));
+    c->dst_pos=sizeof(CArcCompress)<<3;
+    frame.Invoke(c,ArcCompressBufHC);
+    const bool encoded=frame.Invoke(c,ArcFinishCompressionHC) && c->src_pos==c->src_size;
+    const size_t n=encoded?(c->dst_pos+7)>>3:capacity;
+    state.result=reinterpret_cast<uint8_t *>(
+        frame.Invoke(reinterpret_cast<void *>(n),_MALLOC,mem_task));
+    if (encoded) {
+      // The last width change can count one more byte of zero padding.
+      MemCpy(state.result,c->dst_buf,n>capacity?capacity:n);
+      if (n>capacity)
+        state.result[capacity]=0;
+    } else {
+      MemCpy(state.result+sizeof(CArcCompress),src,size);
+      type=CT_NONE;
+    }
+    auto *arc=reinterpret_cast<CArcCompress *>(state.result);
+    arc->compression_type=type;
+    arc->compressed_size=n;
+    arc->expanded_size=size;
+    state.buf=nullptr;
+    frame.Invoke(c->dst_buf,_FREE);
+    state.ctrl=nullptr;
+    frame.Invoke(c,ArcCtrlDelHC);
+    return uintptr_t(arc);
+  });
+  return reinterpret_cast<CArcCompress *>(res);
 }
 #endif

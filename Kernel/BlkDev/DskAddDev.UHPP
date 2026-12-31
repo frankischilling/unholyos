@@ -25,6 +25,7 @@ struct CBlkDevTableState
   CDrv *drives;
   CFATCacheState fat_cache[DRVS_NUM];
   CISONameMode iso_names[DRVS_NUM];
+  char *dvd_boot[DRVS_NUM];
 };
 
 extern CBlkDevTableState *blkdev_tables;

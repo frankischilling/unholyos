@@ -103,7 +103,6 @@ static auto ExpectedAssembly(bool kernel)
         "END_FOCUS_USER","RESTORE_FS_TASK"});
     group("Kernel/KTask.asm",{"Exit"});
     group("Kernel/MultiProc.asm",{"COREAP_START"});
-    group("Kernel/BlkDev/DskCFile.asm",{"FileCleanup"});
     group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});
     group("Kernel/PCIBIOS.asm",{"FarCall32"});
     group("Kernel/Mem/MemPhysical.asm",{"Scale2Mem"});
@@ -279,9 +278,12 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
   if (kernel_map) {
     for (auto name:{"__unholyos_sysv.F64ArgBits","__unholyos_sysv.F64SqrtBits"})
       document_entries.emplace(name,"Kernel/KMathA.asm");
-    document_entries.emplace("__unholyos_sysv.FileGuard","Kernel/BlkDev/DskCFile.asm");
+    for (auto name:{"__unholyos_sysv.FileGuard","__unholyos_sysv.FileCleanup"})
+      document_entries.emplace(name,"Kernel/BlkDev/DskCFile.asm");
     document_entries.emplace("__unholyos_sysv.DocPutCpp","Adam/DolDoc/DocDblBuf.UCPP");
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    for (auto name:{"ClusNumNext","ClusBlkRead","ClusBlkWrite"})
+      document_entries.emplace(name,"Kernel/BlkDev/DskClus.asm");
     for (auto name:{"BlkRead","BlkWrite","StrPrintJoin"})
       document_entries.emplace(name,"Kernel/KUtils.asm");
     for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
@@ -395,6 +397,11 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     contiguous("BlkRead","BlkWrite");
     contiguous("BlkWrite","BlkWriteZero");
     contiguous("StrPrintJoin","StrPrint");
+    contiguous("ClusNumNext","ClusBlkRead");
+    contiguous("ClusBlkRead","ClusBlkWrite");
+    // The file writer shares the public catch and execute labels.
+    auto [start,end]=public_ranges.at("ClusBlkWrite");
+    Check(end-start==252,"Truncated ClusBlkWrite adapter");
   } else {
     CNativeBodyMatch body{};
     constexpr uintptr_t load=0x23456000;

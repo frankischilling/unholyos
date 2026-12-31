@@ -178,7 +178,7 @@ extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
     if (!tmpc)
       tmpc=NextLRU(blkdev.cache_ctrl);
     DskCacheQueRem(tmpc);
-    MemCpy(tmpc->body,buf,BLK_SIZE);
+    BlkCopy(tmpc->body,buf,BLK_SIZE);
     tmpc->dv=dv;
     tmpc->blk=blk;
     DskCacheQueIns(tmpc);
@@ -314,7 +314,7 @@ CCacheClusterRun DskCacheClusterRun(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cn
       i++;
     i-=i%spc;
     for (int64_t j=0;j<i;j++)
-      MemCpy(buf+j*BLK_SIZE,hits[j]->body,BLK_SIZE);
+      BlkCopy(buf+j*BLK_SIZE,hits[j]->body,BLK_SIZE);
     return {i,i!=0};
   } else {
     // RCache ignores interior sectors when both ends miss.
@@ -340,7 +340,7 @@ extern "C" void RCacheCpp(CDrv *dv,uint8_t **_buf,int64_t *_blk,
     auto *tmpc=DskCacheFind(dv,*_blk);
     if (!tmpc)
       break;
-    MemCpy(*_buf,tmpc->body,BLK_SIZE);
+    BlkCopy(*_buf,tmpc->body,BLK_SIZE);
     (*_cnt)--;
     *_buf+=BLK_SIZE;
     *_blk=int64_t(uint64_t(*_blk)+1);
@@ -349,7 +349,7 @@ extern "C" void RCacheCpp(CDrv *dv,uint8_t **_buf,int64_t *_blk,
     auto *tmpc=DskCacheFind(dv,int64_t(uint64_t(*_blk)+*_cnt-1));
     if (!tmpc)
       break;
-    MemCpy(*_buf+(*_cnt-1)*BLK_SIZE,tmpc->body,BLK_SIZE);
+    BlkCopy(*_buf+(*_cnt-1)*BLK_SIZE,tmpc->body,BLK_SIZE);
     (*_cnt)--;
   }
 }

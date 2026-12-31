@@ -501,7 +501,7 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-doc-clipboard test-stock-once test-tour-basics test-tour-links \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
-                test-supplemental-memory test-boot-database test-tour-search \
+                test-supplemental-memory test-storage-iso test-boot-database test-tour-search \
                 test-tour-debugging test-task-report test-statement-diagnostics
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
@@ -632,7 +632,8 @@ test-boot-ram-hd: $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 test: test-boot-ram-dvd test-boot-ram-hd
 
-$(BUILD)/Linux/TestDiskForwarding: Linux/TestDiskForwarding.cpp $(BUILD)/Kernel/BlkDev/DskCFile.o \
+$(BUILD)/Linux/TestDiskForwarding: Linux/TestDiskForwarding.cpp $(BUILD)/Kernel/BlkDev/DskBlk.o \
+		$(BUILD)/Kernel/BlkDev/DskCFile.o \
 		$(BUILD)/Kernel/BlkDev/DskBlkDev.o Kernel/KernelB.UHPP $(KERNEL_A_HEADERS) Linux/MakeDistroTests.mk
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -no-pie -Wl,--gc-sections -o $@ $< $(filter %.o,$^)

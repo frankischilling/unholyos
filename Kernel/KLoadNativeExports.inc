@@ -70,7 +70,7 @@
       KERNEL_EXPORT("RedSeaISO9660Write", reinterpret_cast<uintptr_t>(RedSeaISO9660Write))
       KERNEL_EXPORT("ISO1NameMode", reinterpret_cast<uintptr_t>(ISO1NameMode))
       KERNEL_EXPORT("MountedDrive", reinterpret_cast<uintptr_t>(MountedDrive))
-      KERNEL_EXPORT("CopyTree", reinterpret_cast<uintptr_t>(CopyTree))
+      KERNEL_EXPORT("DrvDVDBoot", reinterpret_cast<uintptr_t>(DrvDVDBoot))
       KERNEL_EXPORT("DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp))
       KERNEL_EXPORT("DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp))
       KERNEL_EXPORT("FOpenCpp", reinterpret_cast<uintptr_t>(FOpenCpp))
@@ -166,6 +166,7 @@
       KERNEL_EXPORT("FileReadCheckedCpp", reinterpret_cast<uintptr_t>(FileReadCheckedCpp))
       KERNEL_EXPORT("FileReadAtCpp", reinterpret_cast<uintptr_t>(FileReadAtCpp))
       KERNEL_EXPORT("FileGuard", reinterpret_cast<uintptr_t>(FileGuard))
+      KERNEL_EXPORT("FileCleanup", reinterpret_cast<uintptr_t>(FileCleanup))
       KERNEL_EXPORT("FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp))
       KERNEL_EXPORT("FileUtilityFind", reinterpret_cast<uintptr_t>(FileUtilityFind))

@@ -680,14 +680,24 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   // live image extent under the backing lock after that lookup.
   const bool mounted=write && DrvHasImageDependents(*f->dv);
   if (mounted && found) {
-    CDiskLock lock(*f->dv);
-    if (FImagePrefixDevice(*f)) {
+    bool prefix;
+    {
+      CDiskLock lock(*f->dv);
+      prefix=FImagePrefixDevice(*f)!=nullptr;
+    }
+    if (prefix) {
       f->flags|=FF_WRITE|FF_IMAGE_PREFIX;
       f->max_blk=f->de.size/BLK_SIZE-1;
-      Free(full_name);
+      if (call) {
+        call->name=nullptr;
+        call->frame.Invoke(full_name,_FREE);
+      } else
+        Free(full_name);
       return f;
     }
   }
+  if (write && call && f->dv->bd && f->dv->bd->type==BDT_ISO_FILE_WRITE)
+    dvd_align=DrvDVDFile(*f->dv,full_name);
   const bool protect=write && guest && FileWriteProtected(*f->dv);
   const bool unsupported=write && guest && !dvd_align && !ReadableFS(*f->dv);
   if (write && ((!protect && !unsupported && !WritableFS(*f->dv)) || mounted)) {
@@ -737,16 +747,10 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   return nullptr;
 }
 
-CFile *FOpenWithCaller(const char *filename,const char *flags,int64_t cnt,
-                       bool dvd_align,uint64_t &error,bool guest,const CDiagnosticCaller &caller)
-{
-  return FOpen2(filename,flags,cnt,dvd_align,error,guest,caller,nullptr);
-}
-
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest)
 {
-  return FOpenWithCaller(filename,flags,cnt,dvd_align,error,guest,{FOpenHC});
+  return FOpen2(filename,flags,cnt,dvd_align,error,guest,{FOpenHC},nullptr);
 }
 
 CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
@@ -846,7 +850,8 @@ static uint64_t FClose2(CFile *f,CExeFrame frame,const CDiagnosticCaller &caller
   if (FImageMounted(f))
     return 0x656C6946; // File: the block device owns this handle.
   if (f->flags&FF_IMAGE_PREFIX) {
-    FDel(f);
+    if (frame.execute) FDelGuest(f,frame);
+    else FDel(f);
     return 0;
   }
   if (f->dv && (f->flags&(FF_WRITE|FF_BUF_DIRTY|FF_NEEDS_WRITE)) &&

@@ -359,6 +359,13 @@ uninitialized. The rewrite prints the same error and returns zero.
 all four block offsets, a tree of 66 subdirectories and the exception
 stacks from image creation, slot selection and `ATAMount`.
 
+[ISOCopyFrames.HC](../Linux/Fixtures/ISOCopyFrames.HC) puts a 65,539-byte
+file in a subdirectory, builds a DVD and copies the same file to a
+compressed name. It checks 148 allocations and frees by requested size
+and caller, including the two `FClose` calls, the loader's temporary
+sector and the compression control. It compares the payload at block
+92 with the source and reads back the compressed copy and its timestamp.
+
 The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offsets without inserting alignment padding. As a result, `CISODirEntry` occupies 34 bytes and `CISOPriDesc` occupies 2,044 bytes. Its `root_dir_record` starts at byte 152, `publisher_id` at byte 314, and `file_structure_version` at byte 877. C++ representations need packed fields and assertions for these sizes and offsets.
 
 `RedSeaISO9660` passes the address of the entire `root_dir_record` to `FillU32Palindrome`, so the root-cluster palindrome starts at byte 152. The writer and its media checks must use that location. The reference allocates and writes a full 2,048-byte sector with `CAlloc(DVD_BLK_SIZE)`, leaving four zero bytes after the descriptor. These details follow from source review; boot and compatibility evidence belongs in [Boot.md](Boot.md).
@@ -6645,11 +6652,11 @@ is in `DskStrA.UCPP`, and native HolyC receives the typed `FileRead`,
 It reads the source before opening the destination, including when both
 names refer to the same file. `CopySingle` rejects that case first.
 
-The raw stream copy closes both of its private handles before reporting a
-destination close failure. The whole-file copy passes the write exception
-back to `CopySingle` after freeing the decoded source. `Copy` and
-`CopyTree` can then release their directory records before throwing.
-`FClose` still allows the HolyC caller to retry with its own handle.
+The raw copy calls `FSize` on the input and closes the output first.
+On an exception, `FileCleanup` releases the remaining private handles
+and buffer. The whole-file copy frees its decoded source on a write
+exception. `Copy` and `CopyTree` release their directory records.
+A caller that supplied its own handle can retry `FClose`.
 
 On a protected destination, `DskCopy.HC::CopySingle` tries to open the
 output before it prints the copy message. Replacing an existing file
@@ -6664,9 +6671,12 @@ The terminal menu in `Adam/DolDoc/DocTerm.HC` uses the same `Copy`,
 `Move` calls `Copy` before deleting the source. Each directory adds a
 `CopyTree2` frame. Both copy paths reach the HolyC `CopySingle` entry
 and use the stream's current cluster on successive 64 KiB transfers.
-The ISO builder uses a separate checked path for boot file alignment.
-That path checks block I/O return values the original loop ignores.
-Either path can leave a partial destination after a failed write.
+The ISO builder calls the same `CopyTree` entry. `DrvDVDBoot` records
+the name of a large boot file on the output drive so `FOpen` can align
+that file. During image creation `CopySingle` checks both block transfer
+results. A short copy drops the tree count below the expected total.
+Ordinary copies ignore the status as in `DskCopy.HC`. A thrown error
+can still leave a partial destination.
 
 [CopyCalls.HC](../Linux/Fixtures/CopyCalls.HC) checks the saved return
 addresses and frame chain on protected RedSea and FAT32 RAM disks.
@@ -6999,6 +7009,13 @@ zero byte. The existing bounded decoder rejects invalid streams.
 as soon as it sees a byte with the high bit set. The HolyC entry and
 `ArcCompressBuf` share that scan, including the seven-bit result for
 empty input.
+
+The guest `CompressBuf` calls `ArcCtrlNew`, `ArcCompressBuf`,
+`ArcFinishCompression` and `ArcCtrlDel` through their HolyC entries.
+The zeroed work area holds the input size plus the 17-byte header.
+If the last code crosses the end at a width change, the encoder
+supplies the final zero byte without reading beyond that area.
+The result allocation uses the caller's heap.
 
 The piece-by-piece API uses the 98,456-byte `CArcCtrl` record and
 16-byte `CArcEntry` from `Kernel/KernelA.HH`. HolyC looks up the
@@ -8910,6 +8927,15 @@ nonresident write removes the cached copy. The direct filesystem calls
 leave the caller's directory alone. Through `FileWrite`, the exception
 leaves the task in the destination directory.
 
+A short last sector still passes through `BlkWrite`. The private file
+entries in `KUtils.asm` and `DskClus.asm` save the readable byte length
+and put the sector count in the HolyC frame. If the allocation covers
+the final sector, the writer copies its padding. Otherwise it stages
+only that sector and fills the unreadable bytes with zero. The drive
+lock and exception frame span both transfers. `ISOCopyFrames.HC`
+checks the buffers and counts on both filesystems for 1, 511, 512,
+513 and 2,051 bytes, including two starting addresses for the last size.
+
 The C++ callers that report HolyC exceptions use `FileWriteChecked`.
 They release paths and temporary archives before raising. Private
 image restoration keeps its own allocation and rollback path.
@@ -9599,6 +9625,11 @@ and trailing blocks at each layer. The
 [VMware test](VMware.md#compare-storage-document-configuration-and-graphics-behavior)
 checks all 24 three-sector cases.
 
+`BlkCopy` uses `REP MOVSQ` for aligned, disjoint RAM and cache transfers
+whose size is a multiple of eight. Overlapping or unaligned spans keep
+the forward byte order of `MemCpy`. The forwarding test compares 1,089
+combinations of source, destination and length against that byte loop.
+
 `make test-disk-forwarding` links the guest routines into a host test.
 It checks each possible depth, changes the flags and stream length
 at each level, and tries valid and invalid controller links.
@@ -9691,8 +9722,10 @@ transactional rollback.
 
 `Adam/Opt/Boot/DskISORedSea.UCPP` calculates the tree's extent, mounts
 the image, calls `CopyTree`, refreshes the descriptors if the root moved,
-patches stage-one boot data in place and detaches the image. A direct
-call to `RedSeaISO9660` opens
+calls `RedSeaISO9660Stage1` and verifies the loader bytes before
+calling `DrvDel` and `BlkDevDel` in that order. The mounted image
+handle releases its names and buffer through the guest's `Free` entry.
+A direct call to `RedSeaISO9660` opens
 a separate output handle. The native writer preserves the mounted stream's
 block position under the device lock. Creating a writable image writes
 its descriptors. Reformatting the mounted volume leaves the prefix alone.
@@ -14026,9 +14059,14 @@ The 5.03 DVD opens `Kernel/KHashB.HC`. The native instruction at that
 address changes as the kernel grows. [DocNativeLinks.HC](../Linux/Fixtures/DocNativeLinks.HC)
 checks the loaded address and reads the line the editor opens.
 The assembly ranges for `FileGuard` and `FileCleanup` include the
-exception handlers at the ends of both routines. `FileGuard` is a
-kernel export and `FileCleanup` is private. Addresses in both routines
+exception handlers at the ends of both routines. Both kernel exports
 open `Kernel/BlkDev/DskCFile.asm`.
+
+`ClusNumNext`, `ClusBlkRead` and `ClusBlkWrite` in
+`Kernel/BlkDev/DskClus.asm` include the catch, unlock and callback code
+after the main call. When the guide address landed on the return from
+the `ClusBlkWrite` handler, an unsized label left that instruction
+outside the source map. The map test checks both ends of each routine.
 
 The adapter for `LexExcept` keeps the call to `RaiseHolyC` in its
 public range. The instruction after that call opens the `UD2` in

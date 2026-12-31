@@ -428,6 +428,15 @@ HC_ENTRY_%+%%argc:
 	HC_FRAME_ARGS %1
 %endmacro
 
+; The private FileWrite entries receive a byte length. Keep it in %1
+; and expose the sector count to the HolyC caller and its heap hooks.
+%macro HC_FILE_BLOCKS 1
+	MOV	%1,RCX
+	ADD	RCX,BLK_SIZE-1
+	SHR	RCX,9
+	MOV	[RBP+40],RCX
+%endmacro
+
 ; DefineLstLoad records its caller. Give every CDefineListInit a separate
 ; return address even when the host compiler would merge the final calls.
 %macro HC_DEFINE_LISTS 2

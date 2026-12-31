@@ -922,7 +922,7 @@ import native _Z4FDelP5CFile __unholyos_sysv.FDel
 import native _Z18RedSeaISO9660WriteR4CDrv __unholyos_sysv.RedSeaISO9660Write
 import native _Z12ISO1NameModeRK4CDrv __unholyos_sysv.ISO1NameMode
 import native _Z12MountedDrivec __unholyos_sysv.MountedDrive
-import native _Z8CopyTreePKcS0_hS0_ __unholyos_sysv.CopyTree
+import native DrvDVDBoot __unholyos_sysv.DrvDVDBoot
 import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
 import native FOpenCpp __unholyos_sysv.FOpenCpp
@@ -1113,6 +1113,7 @@ import native FileReadCpp __unholyos_sysv.FileReadCpp
 import native FileReadCheckedCpp __unholyos_sysv.FileReadCheckedCpp
 import native FileReadAtCpp __unholyos_sysv.FileReadAtCpp
 import native FileGuard __unholyos_sysv.FileGuard
+import native FileCleanup __unholyos_sysv.FileCleanup
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp
 import native FixSetCpp __unholyos_sysv.FixSetCpp
 import native GetStrCpp __unholyos_sysv.GetStrCpp
@@ -1473,6 +1474,7 @@ import holyc DskChgHC DskChg
 import holyc DrvNextFreeLetHC DrvNextFreeLet
 import holyc DrvMakeFreeSlotHC DrvMakeFreeSlot
 import holyc BlkDevNextFreeSlotHC BlkDevNextFreeSlot
+import holyc DrvDelHC DrvDel
 import holyc BlkDevDelHC BlkDevDel
 import holyc BlkDevAddHC BlkDevAdd
 import holyc Let2BlkDevHC Let2BlkDev

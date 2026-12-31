@@ -60,6 +60,26 @@ static void ImageTime(CBlkDev &bd,CBlkDev *base,size_t depth,bool write)
               depth,write?"write":"read",separate[mid],combined[mid]);
 }
 
+static void CheckBlockCopies()
+{
+  // Compare the exact forward byte order of DskCache.HC and DskBlk.HC,
+  // including a source that aliases a cache entry being replaced.
+  alignas(8) std::array<uint8_t,4*BLK_SIZE> expected{},actual{};
+  constexpr size_t offsets[]{0,1,7,8,31,511,512,513,520,528,1024};
+  constexpr size_t lengths[]{0,1,7,8,9,BLK_SIZE-1,BLK_SIZE,BLK_SIZE+1,2*BLK_SIZE};
+  for (auto src:offsets)
+    for (auto dst:offsets)
+      for (auto n:lengths) {
+        for (size_t i=0;i<expected.size();i++)
+          expected[i]=uint8_t(i*37+i/13);
+        actual=expected;
+        for (size_t i=0;i<n;i++)
+          expected[dst+i]=expected[src+i];
+        BlkCopy(actual.data()+dst,actual.data()+src,n);
+        Check(actual==expected,"block copy order",n);
+      }
+}
+
 int main(int argc,char **argv)
 {
   const bool timing=argc==2 && std::string_view(argv[1])=="--timing";
@@ -67,6 +87,7 @@ int main(int argc,char **argv)
     std::fputs("Usage: TestDiskForwarding [--timing]\n",stderr);
     return 2;
   }
+  CheckBlockCopies();
   static_assert(BLKDEVS_NUM==DRVS_NUM);
   CBlkDev devices[BLKDEVS_NUM]{};
   CDrv drives[DRVS_NUM]{};

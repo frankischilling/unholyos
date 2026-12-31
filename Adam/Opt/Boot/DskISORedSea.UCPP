@@ -93,6 +93,7 @@ extern "C" void FillU32PalindromeCpp(CPalindromeU32 *dst,int64_t d)
 extern "C" uint8_t BDVD_START[],BDVD_OFFSETS[];
 extern "C" void DirNameAbsHC(),IsDirHC(),PrintErrHC(),DrvNextFreeLetHC();
 extern "C" void DrvMakeFreeSlotHC(),BlkDevNextFreeSlotHC(),BlkDevAddHC(),BlkDevDelHC();
+extern "C" void CopyTreeHC(),DrvDelHC(),RedSeaISO9660Stage1HC(),CAllocHC(),_FREE();
 extern "C" char *ExtChgCpp(const char *name,const char *ext);
 
 extern "C" uint8_t *BootDVDTemplate(CBootDVDLayout *layout)
@@ -156,19 +157,25 @@ static bool RedSeaISOLoader(uint8_t *loader,const CDirEntry &de,const char *stag
 extern "C" void RedSeaISO9660Stage1Cpp(const char *iso_filename,const char *stage2_filename,
                                         CExeFrame frame)
 {
-  CDirEntry de;
-  if (!stage2_filename || !frame.Invoke(stage2_filename,FileFindHC,&de,0))
-    return;
-  Free(de.full_name);
-  uint8_t loader[DVD_BLK_SIZE];
-  if (!RedSeaISOLoader(loader,de,stage2_filename))
-    return;
-  CISOOutput out{reinterpret_cast<CFile *>(frame.Invoke(iso_filename,FOpenHC,"wc+",0))};
-  if (!out.file) return;
-  FileGuardCall(&out,CISOOutput::Release,[&]() {
-    frame.Invoke(out.file,FBlkWriteHC,loader,ISO_LOADER_LBA*DVD_BLK_SIZE/BLK_SIZE,
-                 DVD_BLK_SIZE/BLK_SIZE);
-    frame.Invoke(out.file,FCloseHC);
+  CISOOutput out{};
+  FileCleanupCall(&out,CISOOutput::Release,[&]() {
+    CDirEntry de;
+    out.buf=reinterpret_cast<uint8_t *>(
+        frame.Invoke(reinterpret_cast<void *>(DVD_BLK_SIZE),CAllocHC,0));
+    if (stage2_filename && frame.Invoke(stage2_filename,FileFindHC,&de,0)) {
+      Free(de.full_name);
+      out.file=reinterpret_cast<CFile *>(frame.Invoke(iso_filename,FOpenHC,"wc+",0));
+      if (out.file) {
+        if (RedSeaISOLoader(out.buf,de,stage2_filename))
+          frame.Invoke(out.file,FBlkWriteHC,out.buf,ISO_LOADER_LBA*DVD_BLK_SIZE/BLK_SIZE,
+                       DVD_BLK_SIZE/BLK_SIZE);
+        frame.Invoke(out.file,FCloseHC);
+        out.file=nullptr;
+      }
+    }
+    auto *buf=out.buf;
+    out.buf=nullptr;
+    frame.Invoke(buf,_FREE);
     return 0;
   });
 }
@@ -233,7 +240,7 @@ static size_t RedSeaBlocks(uint64_t bytes)
   return bytes/BLK_SIZE+(bytes%BLK_SIZE!=0);
 }
 
-static bool RedSeaISO9660Stage1(CDrv &dv,const char *stage2_filename)
+static bool RedSeaISOCheckStage1(CDrv &dv,const char *stage2_filename)
 {
   if (!stage2_filename)
     return true;
@@ -246,9 +253,14 @@ static bool RedSeaISO9660Stage1(CDrv &dv,const char *stage2_filename)
   if (de.size<0 || (de.size && (de.clus<0 || de.clus>dv.bd->max_blk ||
       RedSeaBlocks(de.size)>uint64_t(dv.bd->max_blk-de.clus)+1)))
     return false;
-  uint8_t loader[DVD_BLK_SIZE];
-  return RedSeaISOLoader(loader,de,stage2_filename) &&
-         BlkDevWriteBytes(*dv.bd,loader,ISO_LOADER_LBA*DVD_BLK_SIZE,sizeof(loader));
+  uint8_t loader[DVD_BLK_SIZE],written[DVD_BLK_SIZE];
+  if (!RedSeaISOLoader(loader,de,stage2_filename) ||
+      !BlkDevReadBytes(*dv.bd,written,ISO_LOADER_LBA*DVD_BLK_SIZE,sizeof(written)))
+    return false;
+  for (size_t i=0;i<sizeof(written);i++)
+    if (written[i]!=loader[i])
+      return false;
+  return true;
 }
 
 struct CISOCount
@@ -299,15 +311,30 @@ static bool RedSeaISOFilesFind(CDrv &dv,const char *src_dir,CDirEntry *&tree)
   return FilesFindReadDir(dv,src_dir,"*",FUF_RECURSE,nullptr,tree,size);
 }
 
+struct CISOCreate
+{
+  CDirEntry *tree;
+  char *src,*out,*out_path,*stage2,*stage2_dest;
+
+  static void Release(void *p)
+  {
+    auto &image=*static_cast<CISOCreate *>(p);
+    Free(image.stage2_dest);
+    DirTreeDelCpp(image.tree);
+    Free(image.stage2);
+    Free(image.out_path);
+    Free(image.out);
+    Free(image.src);
+  }
+};
+
 static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
                         const char *stage2_filename,bool fold,char letter,CBlkDev *bd,
-                        CExeFrame frame)
+                        CExeFrame frame,CISOCreate &image)
 {
-  CDirEntry *tree=nullptr;
-  if (!RedSeaISOFilesFind(src,src_dir,tree)) {
-    DirTreeDelCpp(tree);
+  auto &tree=image.tree;
+  if (!RedSeaISOFilesFind(src,src_dir,tree))
     return 0;
-  }
   CISOCount count;
   size_t root_blocks=0,res=0;
   if (RedSeaISOCount(tree,count,root_blocks,stage2_filename,fold) &&
@@ -338,7 +365,7 @@ static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
         bd->init_root_dir_blks=root_blocks;
         if (frame.Invoke(bd,BlkDevAddHC,INT64_MIN,true,true)==1) {
           char dest[]{letter,':','/',0};
-          char *stage2_dest=nullptr;
+          auto &stage2_dest=image.stage2_dest;
           if (stage2) {
             size_t prefix=StrLen(src_dir);
             if (prefix==3)
@@ -356,12 +383,16 @@ static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
           auto *dv=MountedDrive(letter);
           // BlkDevAdd has already written the descriptors with this root.
           const auto root=dv?dv->root_clus:0;
-          const char *dvd_aligned=align?stage2_dest:nullptr;
-          bool okay=dv && (!stage2 || stage2_dest) &&
-              CopyTree(src_dir,dest,true,dvd_aligned)==int64_t(count.entries+1) &&
-              (dv->root_clus==root || RedSeaISO9660Write(*dv)) &&
-              RedSeaISO9660Stage1(*dv,stage2_dest);
-          Free(stage2_dest);
+          bool okay=dv && dv->bd==bd && (!stage2 || stage2_dest) &&
+              DrvDVDBoot(*dv,align?stage2_dest:nullptr) &&
+              frame.Invoke(src_dir,CopyTreeHC,dest,true)==count.entries+1 &&
+              (dv->root_clus==root || RedSeaISO9660Write(*dv));
+          if (okay) {
+            frame.Invoke(out_name,RedSeaISO9660Stage1HC,stage2_dest);
+            okay=RedSeaISOCheckStage1(*dv,stage2_dest);
+          }
+          if (dv && dv->bd==bd)
+            frame.Invoke(dv,DrvDelHC);
           frame.Invoke(bd,BlkDevDelHC);
           if (okay)
             res=content;
@@ -376,7 +407,6 @@ static size_t RedSeaISO(CDrv &src,const char *src_dir,const char *out_name,
       }
     }
   }
-  DirTreeDelCpp(tree);
   return res;
 }
 
@@ -394,25 +424,30 @@ extern "C" int64_t RedSeaISOCpp(const char *iso_filename,const char *src_dir,
     frame.Invoke("'%s' is not a dir.\n",PrintErrHC,1,src_dir);
     return 0;
   }
-  auto &task=*CurrentTask();
-  auto *src=reinterpret_cast<char *>(frame.Invoke(src_dir,DirNameAbsHC));
-  auto *out=ExtChgCpp(iso_filename?iso_filename:blkdev.dft_iso_c_filename,
-                      "ISO.C");
-  auto *out_path=out?FileNameAbs(out,task):nullptr;
-  auto *stage2=stage2_filename?FileNameAbs(stage2_filename,task):nullptr;
-  size_t res=0;
-  auto *dv=src && *src && src[1]==':'?PathDrive(task,src[0]):nullptr;
-  auto *target=out_path && *out_path && out_path[1]==':'?PathDrive(task,out_path[0]):nullptr;
-  if (dv && target && ReadableFS(*dv) && WritableFS(*target) &&
-      (target!=dv || !RedSeaISOContains(out_path+2,src+2,dv->fs_type==FSt_FAT32)) &&
-      (!stage2_filename ||
-       (stage2 && *stage2 && stage2[1]==':' && PathDrive(task,stage2[0])==dv &&
-        RedSeaISOContains(stage2+2,src+2,dv->fs_type==FSt_FAT32))))
-    res=RedSeaISO(*dv,src,out_path,stage2,dv->fs_type==FSt_FAT32,letter,bd,frame);
-  Free(stage2);
-  Free(out_path);
-  Free(out);
-  Free(src);
+  CISOCreate image{};
+  auto res=FileCleanupCall(&image,CISOCreate::Release,[&]() -> uintptr_t {
+    auto &src=image.src;
+    auto &out=image.out;
+    auto &out_path=image.out_path;
+    auto &stage2=image.stage2;
+    auto &task=*CurrentTask();
+    src=reinterpret_cast<char *>(frame.Invoke(src_dir,DirNameAbsHC));
+    out=ExtChgCpp(iso_filename?iso_filename:blkdev.dft_iso_c_filename,
+                        "ISO.C");
+    out_path=out?FileNameAbs(out,task):nullptr;
+    stage2=stage2_filename?FileNameAbs(stage2_filename,task):nullptr;
+    size_t res=0;
+    auto *dv=src && *src && src[1]==':'?PathDrive(task,src[0]):nullptr;
+    auto *target=out_path && *out_path && out_path[1]==':'?PathDrive(task,out_path[0]):nullptr;
+    if (dv && target && ReadableFS(*dv) && WritableFS(*target) &&
+        (target!=dv || !RedSeaISOContains(out_path+2,src+2,dv->fs_type==FSt_FAT32)) &&
+        (!stage2_filename ||
+         (stage2 && *stage2 && stage2[1]==':' && PathDrive(task,stage2[0])==dv &&
+          RedSeaISOContains(stage2+2,src+2,dv->fs_type==FSt_FAT32))))
+      res=RedSeaISO(*dv,src,out_path,stage2,dv->fs_type==FSt_FAT32,letter,bd,frame,image);
+    return res;
+  });
+  CISOCreate::Release(&image);
   return res;
 }
 
