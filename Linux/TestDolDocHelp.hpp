@@ -221,7 +221,7 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.snapshot("doldoc-find-link");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2");)");
-  test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
+  test.wait_text("HOLYC_COMMAND DocGoToLineHC,DocGoToLineCpp");
   test.snapshot("doldoc-wrapper-link");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:DocUndoDel");)");
@@ -1240,7 +1240,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("char *Doc2PlainTextCpp(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPlain.asm,Doc2PlainTextHC:2");)");
-  test.wait_text("HOLYC_CPP Doc2PlainTextHC,Doc2PlainTextCpp,2");
+  test.wait_text("HOLYC_COMMAND Doc2PlainTextHC,Doc2PlainTextFrameCpp,2");
   test.key("shift-esc");
   verify_source("MN:PopUpRangeF64","Adam/DolDoc/DocPopUp.HC.Z");
   test.enter_setup(R"(Ed("MN:PopUp2");)");
@@ -1728,8 +1728,8 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   if (pairs.find("Native link pairs 21 DONE")==pairs.npos)
     throw std::runtime_error("Wrong native source link\n"+pairs);
   std::cout<<"Verified 21 translated bodies, 18 C++ adapters and three assembly entries\n";
-  test.cmd(R"("Doc read and movement %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom");)");
-  test.wait_text("Doc read and movement 3");
+  test.cmd(R"("Doc body links %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom")+NativeLinkPair("Doc2PlainText");)");
+  test.wait_text("Doc body links 4");
   test.cmd(R"("Settings body %d\n",NativeLinkPair("SettingsPop");)");
   test.wait_text("Settings body 1");
   test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);

@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the December 31 DVD builds, both compilers produced 3,629
+source lines. In the December 31 DVD builds, both compilers produced 3,631
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 459 names that open
@@ -373,8 +373,8 @@ can open the instruction search while `MN:InstEntryFindCpp` opens the
 adapter that supplies a 15-byte reader. A live HolyC declaration still
 takes precedence. [DocBodyLinksProbe.HC](../Linux/Fixtures/DocBodyLinksProbe.HC)
 temporarily clears each live link to check the fallback, restores it
-and reads both source lines from the DVD. The media check also keeps
-links to adapters with their own processing, such as `Doc2PlainText`.
+and reads both source lines from the DVD. For `Doc2PlainText`, a separate
+check opens the shared formatter and both of its adapters.
 
 The native fallback also opens a unique NASM or C++ macro at its
 definition. For example, `MN:AMATH_INVERSE` opens `Adam/AMath.inc`.
@@ -1190,11 +1190,18 @@ after each failed reload and restores the original dictionary.
   an unused attachment, verifies the tag on the sprite and follows the
   unused buffer back to `DocBinsValidate` in `Adam/DolDoc/DocBin.HC`.
   It also checks the path to `DocTop` and the last ten releases.
+  A save test checks 231 calls during link formatting, `DocSave` and
+  `DocWrite`, followed by the release of the write buffer. It compares
+  the 69 bytes on disk with the in-memory document and checks all 32
+  values of each shift field. The line tests follow the graphics
+  context through `DocGoToLine`, replace text, fill a blank line and
+  restore an undo record. The expected file contains three lines
+  ending in a newline.
   Native source suffixes go through `DocSourceMode` before the
   original HolyC mask in `Adam/DolDoc/DocRecalc.HC`.
   Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
   The expected results are `Assembler frames 7FFFFFFF DONE` and
-  `Doc output frames 7FFFFFFFFFFFF DONE`.
+  `Doc output frames 7FFFFFFFFFFFFFFF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

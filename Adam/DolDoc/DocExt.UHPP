@@ -9,7 +9,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc,int64_t dof_flags);
 extern "C" int64_t DocEntryRunCpp(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
                                   int64_t *has_action);
 extern "C" void DocFormBwdCpp(CDoc *doc,uint64_t giveup);
-extern "C" bool DocGoToLineCpp(CDoc *doc,int64_t line_num);
+extern "C" bool DocGoToLineCpp(CDoc *doc,int64_t line_num,CExeFrame frame={});
 extern "C" void DocBinsValidateCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc,const uint8_t *src,int64_t size);
 extern "C" CDocEntryBase *DocPutLine(CDoc *doc,CDocEntryBase *entry,CExeFrame frame);

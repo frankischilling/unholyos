@@ -1,14 +1,21 @@
 #include "DolDoc.UHPP"
 
-extern "C" bool DocGoToLineCpp(CDoc *doc, int64_t line_num)
+extern "C" void DocRecalcHC(),DocCenterHC();
+
+extern "C" bool DocGoToLineCpp(CDoc *doc,int64_t line_num,CExeFrame frame)
 {
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return false;
   CDocLock lock(*doc);
   doc->x = 0;
   doc->y = uint64_t(line_num) - 1;
-  DocRecalc(*doc, RECALCt_FIND_CURSOR);
-  DocCenterCpp(doc, RECALCt_NORMAL);
+  if (frame.execute) {
+    frame.Invoke(doc,DocRecalcHC,RECALCt_FIND_CURSOR);
+    frame.Invoke(doc,DocCenterHC,RECALCt_NORMAL);
+  } else {
+    DocRecalc(*doc,RECALCt_FIND_CURSOR);
+    DocCenterCpp(doc,RECALCt_NORMAL);
+  }
   return uint64_t(doc->cur_entry->y) == uint64_t(line_num) - 1;
 }
 

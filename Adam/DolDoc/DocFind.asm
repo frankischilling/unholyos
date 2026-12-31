@@ -9,7 +9,7 @@ EXTERN PopUpReplaceSkipAllCancelCpp,EdFindReplace,EdGoToLine
 
 SECTION .text
 BITS 64
-HOLYC_CPP DocGoToLineHC,DocGoToLineCpp,2,1
+HOLYC_COMMAND DocGoToLineHC,DocGoToLineCpp,2,1
 HOLYC_CPP DocFindHC,DocFindCpp,4,1
 HOLYC_CPP DocAnchorFindHC,DocAnchorFindCpp,2,1
 HOLYC_CPP EdFindNextHC,EdFindNextCpp,1

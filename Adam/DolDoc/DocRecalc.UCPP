@@ -31,6 +31,8 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
 }
 
 extern "C" void DocEntryDelHC(),DocWordWrapDelHC(),FilesFindMatchHC(),StrNewHC();
+extern "C" void DocSplitTagHC(),DocWordWrapAddHC(),MAllocIdentHC();
+extern "C" void DCAliasHC(),DCDelHC(),DocRecalcHC();
 
 [[gnu::noinline]]
 static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
@@ -94,50 +96,74 @@ extern "C" int64_t DocWordWrapDelCpp(CDoc &doc,CDocEntryBase &entry,
   return len;
 }
 
-extern "C" CDocEntryBase *DocSplitTagCpp(CDoc &doc,CDocEntryBase &entry,int64_t col,
-                                         int64_t x,int64_t y,int64_t type)
+static CDocEntryBase *NewBreak(CDoc &doc,int64_t type,uint64_t flags,int64_t x,
+                                int64_t y,int64_t line,CExeFrame frame)
 {
-  const bool text = entry.Type() == DOCT_TEXT && entry.tag && col > 0;
-  auto &prev = text ? entry : *entry.last;
-  // Base entries have no data pointer for DocEntryDel to free.
+  return reinterpret_cast<CDocEntryBase *>(
+      frame.Invoke(&doc,DocEntryNewBaseHC,type,flags,x,y,line));
+}
+
+extern "C" CDocEntryBase *DocSplitTagCpp(CDoc &doc,CDocEntryBase &entry,int64_t col,
+                                         int64_t x,int64_t y,int64_t type,CExeFrame frame)
+{
+  const bool text=entry.Type()==DOCT_TEXT && entry.tag && col>0;
+  auto &prev=text ? entry : *entry.last;
+  // A base entry has no data pointer for DocEntryDel to free.
   const auto flags=prev.de_flags&~(DOCEG_HAS_ARG|DOCEF_REMALLOC_DATA);
-  auto *split=DocEntryNewBase(doc,type|(prev.type&0xFFFFFF00),flags,x,y,prev.page_line_num);
-  if (!split)
+  const auto kind=type|(prev.type&0xFFFFFF00);
+  CDocEntryBase *split=nullptr;
+  // The native find loop can return on allocation failure. Reserve its marker first.
+  if (!frame.execute && !(split=DocEntryNewBase(doc,kind,flags,x,y,prev.page_line_num)))
     return nullptr;
-  const auto len=text ? DocReadTagLen(entry.tag) : 0;
-  if (text && uint64_t(col)<len) {
-    auto *heap=MemTaskHeap(doc.mem_task);
-    auto *suffix=reinterpret_cast<CDocEntryBase *>(MAllocIdentCpp(&entry,doc.mem_task));
-    auto *tail=reinterpret_cast<char *>(MAlloc(len-col+1,heap));
-    auto *prefix=reinterpret_cast<char *>(MAlloc(col+1,heap));
-    if (!suffix || !tail || !prefix) {
-      Free(prefix);
-      Free(tail);
+  if (text && uint64_t(col)<DocReadTagLen(entry.tag)) {
+    auto *suffix=frame.execute ? reinterpret_cast<CDocEntryBase *>(
+        frame.Invoke(&entry,MAllocIdentHC,doc.mem_task)) :
+        reinterpret_cast<CDocEntryBase *>(MAllocIdentCpp(&entry,doc.mem_task));
+    auto copy=[&](const char *s) {
+      return frame.execute ? reinterpret_cast<char *>(frame.Invoke(s,StrNewHC,doc.mem_task)) :
+                             StrNew(s,MemTaskHeap(doc.mem_task));
+    };
+    if (!suffix || !(suffix->tag=copy(entry.tag+col))) {
       Free(suffix);
       Free(split);
       return nullptr;
     }
-    MemCpy(tail,entry.tag+col,len-col+1);
-    suffix->tag=tail;
     suffix->de_flags=(entry.de_flags&~DOCEG_HAS_ALLOC)|DOCEF_TAG;
-    MemCpy(prefix,entry.tag,col);
-    prefix[col]=0;
-    Free(entry.tag);
-    entry.tag=prefix;
-    DocEntryInsert(*suffix, *entry.next);
-    if (doc.cur_entry == &entry && doc.cur_col >= col) {
-      doc.cur_entry = suffix;
-      doc.cur_col -= col;
+    auto insert=[&] {
+      DocEntryInsert(*suffix,*entry.next);
+      if (doc.cur_entry==&entry && doc.cur_col>=col) {
+        doc.cur_entry=suffix;
+        doc.cur_col-=col;
+      }
+    };
+    if (frame.execute)
+      insert();
+    char saved=entry.tag[col];
+    entry.tag[col]=0;
+    auto *prefix=copy(entry.tag);
+    if (!prefix && !frame.execute) {
+      entry.tag[col]=saved;
+      Free(suffix->tag);
+      Free(suffix);
+      Free(split);
+      return nullptr;
     }
+    if (!frame.execute)
+      insert();
+    DocEntryFree(entry.tag,frame);
+    entry.tag=prefix;
   }
-  split->settings = prev.settings;
-  DocEntryInsert(*split, *prev.next);
+  if (frame.execute)
+    split=NewBreak(doc,kind,flags,x,y,prev.page_line_num,frame);
+  split->settings=prev.settings;
+  DocEntryInsert(*split,*prev.next);
   return split;
 }
 
 extern "C" CDocEntryBase *DocWordWrapAddCpp(CDoc &doc,CDocEntryBase &entry,
                                             int64_t &len,int64_t left,
-                                            int64_t right_margin,int64_t x,int64_t y)
+                                            int64_t right_margin,int64_t x,int64_t y,
+                                            CExeFrame frame)
 {
   int64_t i=int64_t(uint64_t(right_margin)+1-x-left);
   const auto left_margin=entry.settings.left_margin;
@@ -153,8 +179,9 @@ extern "C" CDocEntryBase *DocWordWrapAddCpp(CDoc &doc,CDocEntryBase &entry,
           i = j + 1;
           break;
         }
-      if (i>0 && i<len && DocSplitTagCpp(doc,entry,i,x,y,DOCT_SOFT_NEW_LINE)) {
-        len = i;
+      if (i>0 && i<len) {
+        frame.Invoke(&doc,DocSplitTagHC,&entry,i,x,y,DOCT_SOFT_NEW_LINE);
+        len=DocReadTagLen(entry.tag);
         return nullptr;
       }
     }
@@ -167,9 +194,9 @@ extern "C" CDocEntryBase *DocWordWrapAddCpp(CDoc &doc,CDocEntryBase &entry,
       entry.last->Type() != DOCT_CURSOR_MOVEMENT) {
     const auto flags = entry.de_flags & (DOCEF_HIGHLIGHT | DOCG_BL_IV_UL |
                                          DOCEF_SKIP | DOCEF_FILTER_SKIP);
-    auto *newline = DocEntryNewBase(
+    auto *newline=NewBreak(
         doc, DOCT_SOFT_NEW_LINE | (entry.type & 0xFFFFFF00), DOCEF_WORD_WRAP | flags,
-        x,y,entry.last->page_line_num);
+        x,y,entry.last->page_line_num,frame);
     if (newline) {
       newline->settings=entry.settings;
       DocEntryInsert(*newline, entry);
@@ -451,19 +478,18 @@ static uint32_t DocMaxCol(const CDocEntryBase &entry, uint8_t type,
 }
 
 [[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc,CDocEntryBase &entry,
-    int64_t &len,int32_t x,int32_t y,int32_t page_line)
+    int64_t &len,int32_t x,int32_t y,int32_t page_line,CExeFrame frame)
 {
   const bool after = entry.Type() == DOCT_TEXT && doc.cur_col >= len;
   if (entry.Type() == DOCT_TEXT && 0 < doc.cur_col && doc.cur_col < len &&
       !(entry.de_flags & ~DOCG_PLAIN_ENTRY) && !(entry.type & DOCG_BL_IV_UL)) {
-    const auto col=doc.cur_col;
-    auto *cursor=DocSplitTagCpp(doc,entry,col,x,y,DOCT_CURSOR);
-    if (cursor)
-      len=col;
+    auto *cursor=reinterpret_cast<CDocEntryBase *>(
+        frame.Invoke(&doc,DocSplitTagHC,&entry,doc.cur_col,x,y,DOCT_CURSOR));
+    len=DocReadTagLen(entry.tag);
     return cursor;
   }
-  auto *cursor=DocEntryNewBase(doc,DOCT_CURSOR|(entry.type&0xFFFFFF00),
-      entry.de_flags&~(DOCEG_HAS_ARG|DOCEF_REMALLOC_DATA),x,y,page_line);
+  auto *cursor=NewBreak(doc,DOCT_CURSOR|(entry.type&0xFFFFFF00),
+      entry.de_flags&~(DOCEG_HAS_ARG|DOCEF_REMALLOC_DATA),x,y,page_line,frame);
   if (cursor) {
     cursor->settings = entry.settings;
     DocEntryInsert(*cursor, *(after ? entry.next : &entry));
@@ -660,6 +686,12 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     full_refresh = updates_cnt % (fps_10 + 1) == 0 ||
                    (doc.flags & (DOCF_DO_FULL_REFRESH | DOCF_BWD_MOVEMENT));
   }
+  CDC *sprite_dc=nullptr;
+  if (task && (screen || find_cursor)) {
+    sprite_dc=reinterpret_cast<CDC *>(frame.Invoke(gr.dc2,DCAliasHC,task));
+    if (sprite_dc)
+      sprite_dc->depth_buf=nullptr;
+  }
   const bool border_doc = doc.flags & DOCF_BORDER_DOC;
   const bool has_cursor = !border_doc && (recalc_flags & RECALCF_HAS_CURSOR);
   const bool scroll_bars = has_cursor && !(doc.flags & DOCF_NO_SCROLL_BARS);
@@ -691,7 +723,6 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
   const int64_t y_plot_top =
       y0 - (screen && !border_doc ? task->scroll_y / FONT_HEIGHT : 0);
   const int64_t y_plot_bottom = screen ? y_plot_top + task->win_height - 1 : 0;
-  CDC *sprite_dc = nullptr;
   int32_t *depth_buf = nullptr;
   auto &head = doc.head;
   auto *best_entry = &head;
@@ -863,8 +894,8 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
       page_line=doc.page_line_num;
     }
     if (full_refresh && task && len > 0 && (doc.flags & DOCF_WORD_WRAP)) {
-      if (auto *newline=DocWordWrapAddCpp(doc,*entry,len,win_left,
-                                          right_margin+win_left,x,y)) {
+      if (auto *newline=reinterpret_cast<CDocEntryBase *>(frame.Invoke(
+            &doc,DocWordWrapAddHC,entry,&len,win_left,right_margin+win_left,x,y))) {
         entry = newline;
         entry->settings = settings;
         type = DOCT_SOFT_NEW_LINE;
@@ -897,7 +928,7 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     if (at_cursor) {
       cursor_y=entry->y;
       if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
-        added_cursor=DocAddCursor(doc,*entry,len,x,y,page_line);
+        added_cursor=DocAddCursor(doc,*entry,len,x,y,page_line,frame);
     }
     if (tag_len && (entry->de_flags & (DOCEF_TREE | DOCEF_HAS_BIN) ||
                     type == DOCT_CHECK_BOX || sprite)) {
@@ -924,11 +955,6 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     int64_t sprite_dist = INT64_MAX;
     if (sprite && full->bin_data && task && gr.dc2 &&
         (draw_entry || find_entry) && (SYS_RUN_LEVEL & RLF_VGA)) {
-      if (!sprite_dc) {
-        sprite_dc = DCAliasCpp(gr.dc2, task);
-        if (sprite_dc)
-          sprite_dc->depth_buf = nullptr;
-      }
       if (sprite_dc) {
         DCRstCpp(sprite_dc);
         sprite_dc->flags &= ~(DCF_DONT_DRAW | DCF_LOCATE_NEAREST);
@@ -1229,14 +1255,11 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
   }
   if (task && (doc.flags & DOCF_HAS_SONG))
     __atomic_fetch_or(&task->task_flags, TASKF_HAS_SONG, __ATOMIC_RELAXED);
-  if (sprite_dc)
-    DCDelCpp(sprite_dc);
-  frame.Invoke(depth_buf,_FREE);
   if (full_refresh) {
-    if (clear_entry) {
-      DocDelToEntry(doc, clear_entry,
-                    (clear_entry->de_flags & DOCEF_HOLD) != 0);
-      return DocRecalc(doc, recalc_flags);
+    if (doc.cur_entry==&head && (recalc_flags&RECALCF_ADD_CURSOR)) {
+      auto *cursor=NewBreak(doc,DOCT_CURSOR,0,x,y,page_line,frame);
+      cursor->settings=settings;
+      DocEntryInsert(*cursor,head);
     }
     if (doc.min_x > doc.max_x)
       doc.min_x = doc.max_x = 0;
@@ -1254,11 +1277,6 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
         best_d = distance;
         best_col = 0;
       }
-    }
-    if (doc.cur_entry == &head && (recalc_flags & RECALCF_ADD_CURSOR)) {
-      // Visiting a cursor inserted after the final tag moves the caret to the head.
-      int64_t len = 0;
-      DocAddCursor(doc,head,len,x,y,page_line);
     }
     if (task && (doc.flags & DOCF_SIZE_MIN)) {
       const int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);
@@ -1321,10 +1339,16 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     }
   }
   if (full_refresh) {
-    const auto excess = int64_t(uint64_t(num_entries) - uint64_t(doc.max_entries));
-    if (excess > 1024 && DocDelToNum(doc, excess))
-      return DocRecalc(doc, recalc_flags);
+    const auto excess=int64_t(uint64_t(num_entries)-uint64_t(doc.max_entries));
+    if (clear_entry) {
+      DocDelToEntry(doc,clear_entry,(clear_entry->de_flags&DOCEF_HOLD)!=0);
+      frame.Invoke(&doc,DocRecalcHC,recalc_flags);
+    } else if (excess>1024 && DocDelToNum(doc,excess))
+      frame.Invoke(&doc,DocRecalcHC,recalc_flags);
   }
+  if (sprite_dc)
+    frame.Invoke(sprite_dc,DCDelHC);
+  frame.Invoke(depth_buf,_FREE);
   return true;
 }
 
@@ -1332,8 +1356,6 @@ extern "C" uint64_t DocRecalcCpp(CDoc *doc,uint64_t recalc_flags,CExeFrame frame
 {
   return doc && DocRecalc(*doc,recalc_flags,frame);
 }
-
-extern "C" void DocRecalcHC();
 
 bool DocRecalc(CDoc &doc,uint64_t recalc_flags)
 {

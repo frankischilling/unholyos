@@ -1353,7 +1353,7 @@ import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
 import native _Z14DocCaptureUndoR4CDocb9CExeFrame __unholyos_sysv.DocCaptureUndo
-import native _Z14DocUndoRestoreR4CDoc __unholyos_sysv.DocUndoRestore
+import native _Z14DocUndoRestoreR4CDoc9CExeFrame __unholyos_sysv.DocUndoRestore
 import native DocUndoDelCpp __unholyos_sysv.DocUndoDelCpp
 import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInsert
 import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
@@ -1402,6 +1402,7 @@ import holyc GrPlot3HC GrPlot3
 import holyc GrFloodFillHC GrFloodFill
 import holyc DCCopyHC DCCopy
 import holyc DCNewHC DCNew
+import holyc DCAliasHC DCAlias
 import holyc DCDelHC DCDel
 import holyc GRReadHC GRRead
 import holyc DCSaveHC DCSave
@@ -1459,11 +1460,13 @@ import holyc PutFileLinkHC PutFileLink
 import holyc StrNewHC StrNew
 import holyc StrLastRemHC StrLastRem
 import holyc DocTopHC DocTop
+import holyc DocCenterHC DocCenter
 import holyc DocReadHC DocRead
 import holyc DocDelHC DocDel
 import holyc FilesFindMatchHC FilesFindMatch
 import holyc DocPrintHC DocPrint
 import holyc DocPutKeyHC DocPutKey
+import holyc DocEntryNewBaseHC DocEntryNewBase
 import holyc DocEntryNewTagHC DocEntryNewTag
 import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut

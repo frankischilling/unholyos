@@ -311,7 +311,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "ACHashAdd","ACSingleFileAdd","AsmPrsInsFlags","BMP24Color","BMPRead",
            "BlkDevsRelease","BlkPoolAdd","BlkPoolInit","ChkCodePtr","ChkPtr",
            "ClassMemberLstDel","ClassRep2","Date2Struct","DayOfWeek","DirLongNameFill","DirTreeDel",
-           "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
+           "Doc2PlainText","DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
            "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
            "DocRst","DocSave","DocTop","DocBottom","DocType","DocUnlock","DrvsRelease",
            "EdLineDown","EdLineUp","FAT32Cd","ISO1Cd","RedSeaCd",
@@ -377,8 +377,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("EdLinkCvtHC"),"EdLinkCvtHC:");
   check(destination("Ed"),"bool EdGuestCpp(");
   check(destination("Plain"),"bool PlainGuestCpp(");
-  Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
-          "Lost Doc2PlainText allocation and sizing logic");
+  check(destination("Doc2PlainText"),"static char *Doc2PlainText(");
+  check(destination("Doc2PlainTextFrameCpp"),"char *Doc2PlainTextFrameCpp(");
+  check(destination("DocSaveFrameCpp"),"uint8_t *DocSaveFrameCpp(");
   assembly_links.CheckCallers(destination,check);
   for (const std::string name:{"DrvChk","BlkDevChk","Let2BlkDev","DrvIsWritable"}) {
     check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");

@@ -49,8 +49,8 @@ extern "C" CDocEntry *PrsDollarCmdReadCpp(CDoc &doc,const char *st,
 
 void CDocOut::Put(const void *bytes, size_t size)
 {
-  if (dst && size)
-    MemCpy(dst + len, bytes, size);
+  if (dst && size && len<=capacity && size<=capacity-len)
+    MemCpy(dst+len,bytes,size);
   len += size;
 }
 
@@ -153,9 +153,11 @@ static int64_t EntryNumber(const CDocEntryBase &base, unsigned index)
   case 9:
     return entry.bin_num;
   case 12:
-    return (base.type >> 16) & 31;
-  case 13:
-    return (base.type >> 21) & 31;
+  case 13: {
+    // DocPlain.HC extends bit 4 with the 32-bit literal 0xFFFFFFF0.
+    uint32_t shift=(base.type>>(index==12 ? 16 : 21))&31;
+    return shift&16 ? shift|0xFFFFFFF0u : shift;
+  }
   case 14:
     return entry.scroll_len;
   default:
@@ -163,83 +165,155 @@ static int64_t EntryNumber(const CDocEntryBase &base, unsigned index)
   }
 }
 
-void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
+extern "C" void MStrPrintHC(),StrNewHC();
+
+static char *Doc2PlainText(CDocOut &out,const CDoc &doc,const CDocEntryBase &base,
+                           CExeFrame frame)
 {
-  auto type = base.Type();
-  if (type >= DOCT_ERROR) {
-    out.Put(DefineSubCpp(DOCT_ERROR,"ST_DOC_CMDS"));
-    return;
-  }
-  bool named = doc.flags & DOCF_COLOR_NAMES;
-  const auto &entry = reinterpret_cast<const CDocEntry &>(base);
-  int64_t attr = HasAttribute(type) ? entry.attr : DOC_DFT;
-  if (type == DOCT_FOREGROUND && named && 0 <= attr && attr < 16) {
-    out.Put(DefineSubCpp(attr,"ST_COLORS"));
-    attr = DOC_DFT;
-  } else {
-    out.Put(DefineSubCpp(type,"ST_DOC_CMDS"));
-  }
-  uint64_t flags = base.de_flags & ~DOCG_TRANSIENT;
-  uint64_t defaults = doldoc.dft_de_flags[type];
-  uint64_t changed = flags ^ defaults;
-  for (unsigned i = 0; i < 62; i++) {
-    uint64_t bit = 1ull << i;
-    if ((changed & bit) && (!(flags & bit) || !(DOCG_ARGS & bit))) {
-      out.Put(flags & bit ? '+' : '-');
-      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
-    }
-  }
-  uint32_t shifted = (base.type ^ doldoc.dft_type_flags[type]) & DOCG_BL_IV_UL;
-  for (unsigned i = 28; i < 32; i++) {
-    if (shifted & (1u << i)) {
-      out.Put(base.type & (1u << i) ? '+' : '-');
-      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
-    }
-  }
-  if (type == DOCT_HEX_ED) {
-    out.Put(',');
-    out.Number(entry.len);
-    out.Put(',');
-    out.Number(entry.hex_ed_width);
-  } else if (attr != DOC_DFT) {
-    out.Put(',');
-    if (named && type >= DOCT_FOREGROUND && type <= DOCT_DFT_BACKGROUND &&
-        0 <= attr && attr < 16)
-      out.Put(DefineSubCpp(attr,"ST_COLORS"));
+  const auto type=base.Type();
+  const auto &entry=reinterpret_cast<const CDocEntry &>(base);
+  const bool named=doc.flags&DOCF_COLOR_NAMES;
+  int64_t attr=HasAttribute(type) ? entry.attr : DOC_DFT;
+  const char *cmd;
+  if (type==DOCT_FOREGROUND && named && 0<=attr && attr<16) {
+    cmd=DefineSubCpp(attr,"ST_COLORS");
+    attr=DOC_DFT;
+  } else
+    cmd=DefineSubCpp(type>=DOCT_ERROR ? unsigned(DOCT_ERROR) : type,"ST_DOC_CMDS");
+
+  // A HolyC caller can follow each temporary buffer through the heap hooks.
+  char *buf=nullptr;
+  if (frame.execute)
+    buf=reinterpret_cast<char *>(frame.Invoke(cmd,StrNewHC,nullptr));
+  else
+    out.Put(cmd);
+  auto append=[&](const char *fmt,int argc,uint64_t n=0,const char *list=nullptr) {
+    auto *prev=buf;
+    if (argc==1)
+      buf=reinterpret_cast<char *>(frame.Invoke(fmt,MStrPrintHC,1,prev));
+    else if (argc==2)
+      buf=reinterpret_cast<char *>(frame.Invoke(fmt,MStrPrintHC,2,prev,n));
     else
-      out.Number(attr);
-  }
-  uint64_t args = flags & DOCG_ARGS;
-  while (args) {
-    unsigned i = __builtin_ctzll(args);
-    args &= args - 1;
-    const char *str = EntryString(base, i);
-    if (i==0) {
-      const auto same=[&](const char *other) {
-        return str && other && !StrCmpCpp(reinterpret_cast<const uint8_t *>(str),
-                                          reinterpret_cast<const uint8_t *>(other));
-      };
-      if (type==DOCT_DATA ||
-          (type==DOCT_MACRO && (((flags&DOCEF_LEFT_MACRO) && same(entry.left_macro)) ||
-                               ((flags&DOCEF_RIGHT_MACRO) && same(entry.right_macro)))) ||
-          ((flags&DOCEF_LST) && (flags&DOCEF_DEFINE) && same("[]")))
+      buf=reinterpret_cast<char *>(frame.Invoke(fmt,MStrPrintHC,3,prev,n,list));
+    frame.Invoke(prev,_FREE);
+  };
+  auto flag=[&](unsigned i,bool set) {
+    if (frame.execute)
+      append(set ? "%s+%Z" : "%s-%Z",3,i,"ST_DOC_FLAGS");
+    else {
+      out.Put(set ? '+' : '-');
+      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
+    }
+  };
+  if (type<DOCT_ERROR) {
+    uint64_t flags=base.de_flags&~DOCG_TRANSIENT;
+    const uint64_t defaults=doldoc.dft_de_flags[type];
+    uint64_t changed=(flags^defaults)&~(flags&DOCG_ARGS)&((1ull<<62)-1);
+    while (changed) {
+      const unsigned i=__builtin_ctzll(changed);
+      changed&=changed-1;
+      flag(i,flags&(1ull<<i));
+    }
+    uint32_t shifted=(base.type^doldoc.dft_type_flags[type])&DOCG_BL_IV_UL;
+    while (shifted) {
+      const unsigned i=__builtin_ctz(shifted);
+      shifted&=shifted-1;
+      flag(i,base.type&(1u<<i));
+    }
+    if (frame.execute)
+      append("%s,",1);
+    auto number=[&](int64_t n) {
+      if (frame.execute)
+        append("%s%d,",2,n);
+      else {
+        out.Put(',');
+        out.Number(n);
+      }
+    };
+    if (type==DOCT_HEX_ED) {
+      number(entry.len);
+      number(entry.hex_ed_width);
+    } else if (attr!=DOC_DFT) {
+      if (named && type>=DOCT_FOREGROUND && type<=DOCT_DFT_BACKGROUND &&
+          0<=attr && attr<16) {
+        if (frame.execute)
+          append("%s%Z,",3,attr,"ST_COLORS");
+        else {
+          out.Put(',');
+          out.Put(DefineSubCpp(attr,"ST_COLORS"));
+        }
+      } else
+        number(attr);
+    }
+    uint64_t args=base.de_flags&DOCG_ARGS;
+    while (args) {
+      const unsigned i=__builtin_ctzll(args);
+      args&=args-1;
+      const char *str=EntryString(base,i);
+      if (!i) {
+        const auto same=[&](const char *other) {
+          return base.tag && other && !StrCmpCpp(reinterpret_cast<const uint8_t *>(base.tag),
+                                                 reinterpret_cast<const uint8_t *>(other));
+        };
+        if (type==DOCT_DATA ||
+            (type==DOCT_MACRO && (((flags&DOCEF_LEFT_MACRO) && same(entry.left_macro)) ||
+                                  ((flags&DOCEF_RIGHT_MACRO) && same(entry.right_macro)))) ||
+            ((flags&DOCEF_LST) && (flags&DOCEF_DEFINE) && same("[]"))) {
+          if (frame.execute)
+            frame.Invoke(nullptr,_FREE);
+          continue;
+        }
+      }
+      if (i==11 && (entry.raw_type==(type==DOCT_CHECK_BOX ? 4 : 10) || entry.raw_type>=16))
         continue;
+      const bool quote=i==0 || i==2 || i==3 || i==4 || i==6 || i==8 || i==10;
+      const bool tag=!i && (defaults&DOCEF_TAG);
+      if (frame.execute) {
+        static const char *const formats[]{
+          "%sT=\"%$Q\",","%sLEN=%d,","%sA=\"%$Q\",","%sD=\"%$Q\",",
+          "%sHTML=\"%$Q\",","%sLE=%d,","%sLM=\"%$Q\",","%sRE=%d,",
+          "%sRM=\"%$Q\",","%sBI=%d,","%sBP=\"%$Q\",","%sRT=%Z,",
+          "%sSX=%d,","%sSY=%d,","%sSCX=%d,","%sU=0x%X,"
+        };
+        if (i==11)
+          append(formats[i],3,entry.raw_type,"ST_RAW_TYPES");
+        else
+          append(tag ? "%s\"%$Q\"," : formats[i],2,quote ? uintptr_t(str) : EntryNumber(base,i));
+      } else {
+        out.Put(',');
+        if (!tag) {
+          out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
+          out.Put('=');
+        }
+        if (quote)
+          out.Quote(str);
+        else if (i==11)
+          out.Put(DefineSubCpp(entry.raw_type,"ST_RAW_TYPES"));
+        else
+          out.Number(EntryNumber(base,i),i==15);
+      }
     }
-    if (i == 11 && (entry.raw_type == (type == DOCT_CHECK_BOX ? 4 : 10) ||
-                    entry.raw_type >= 16))
-      continue;
-    out.Put(',');
-    if (i || !(defaults & DOCEF_TAG)) {
-      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
-      out.Put('=');
-    }
-    if (i == 0 || i == 2 || i == 3 || i == 4 || i == 6 || i == 8 || i == 10)
-      out.Quote(str);
-    else if (i == 11)
-      out.Put(DefineSubCpp(entry.raw_type,"ST_RAW_TYPES"));
-    else
-      out.Number(EntryNumber(base, i), i == 15);
+    if (frame.execute)
+      buf[StrLen(buf)-1]=0;
   }
+  if (!frame.execute)
+    return nullptr;
+  auto *text=reinterpret_cast<char *>(frame.Invoke(buf,StrNewHC,doc.mem_task));
+  frame.Invoke(buf,_FREE);
+  return text;
+}
+
+void Doc2PlainText(CDocOut &out,const CDoc &doc,const CDocEntryBase &entry)
+{
+  Doc2PlainText(out,doc,entry,{});
+}
+
+extern "C" char *Doc2PlainTextFrameCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame)
+{
+  if (!doc || !entry)
+    return nullptr;
+  CDocOut out;
+  return Doc2PlainText(out,*doc,*entry,frame);
 }
 
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry)

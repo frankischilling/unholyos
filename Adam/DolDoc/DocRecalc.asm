@@ -12,8 +12,8 @@ BITS 64
 HOLYC_CPP DocHighlightHC,DocHighlightCpp,4
 HOLYC_COMMAND DocWordWrapDelHC,DocWordWrapDelCpp,8,0,HC_CALL_USER
 HOLYC_CPP DocRecalcXYHC,DocRecalcXYCpp,12
-HOLYC_CPP DocSplitTagHC,DocSplitTagCpp,6
-HOLYC_CPP DocWordWrapAddHC,DocWordWrapAddCpp,7
+HOLYC_COMMAND DocSplitTagHC,DocSplitTagCpp,6,0,HC_CALL_USER
+HOLYC_COMMAND DocWordWrapAddHC,DocWordWrapAddCpp,7
 HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
 HOLYC_COMMAND DocRecalcHC,DocRecalcCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocEntryRunHC,DocEntryRun,4,0,HC_CALL_USER

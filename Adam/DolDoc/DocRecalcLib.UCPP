@@ -108,14 +108,18 @@ extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame)
   DocTop(*doc,frame);
 }
 
-extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags)
+extern "C" void DocCenterCpp(CDoc *doc,int64_t recalc_flags,CExeFrame frame)
 {
   if (!(doc=DocRecalcTarget(doc)))
     return;
   CDocLock lock(*doc);
-  DocRecalc(*doc, recalc_flags);
-  if (!(doc->flags & DOCF_BORDER_DOC))
-    doc->top_line_num = doc->y - ((doc->win_task->win_height + 1) >> 1);
+  auto *task=doc->win_task;
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(doc,doc_imports.DocRecalc,recalc_flags);
+  else
+    DocRecalc(*doc,recalc_flags);
+  if (task && !(doc->flags&DOCF_BORDER_DOC))
+    doc->top_line_num=doc->y-((task->win_height+1)>>1);
 }
 
 static void DocBottom(CDoc &doc)

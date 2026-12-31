@@ -298,7 +298,7 @@ void DocEntryDel(CDoc &doc,CDocEntryBase &entry)
   DocEntryDelCpp(&doc,&entry,{});
 }
 
-static void DocEntryRemove(CDoc &doc,CDocEntryBase *entry,CExeFrame frame)
+void DocEntryRemove(CDoc &doc,CDocEntryBase *entry,CExeFrame frame)
 {
   if (frame.execute && doc_imports.DocEntryDel)
     frame.Invoke(&doc,doc_imports.DocEntryDel,entry);

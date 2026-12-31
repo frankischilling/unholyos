@@ -214,17 +214,22 @@ static bool PlainEntry(const CDocEntryBase &entry)
          !(entry.type & DOCG_BL_IV_UL);
 }
 
-static size_t SaveDoc(CDocOut &out, const CDoc &doc)
+extern "C" void Doc2PlainTextHC();
+
+static size_t SaveDoc(CDocOut &out,CDoc &doc,bool write,CExeFrame frame)
 {
-  const auto &head = doc.head;
+  auto &head=doc.head;
   size_t page_break_extra=0;
   bool escape_dollars =
       !(doc.flags & DOCG_PLAIN) || (doc.flags & DOCF_DBL_DOLLARS);
-  for (auto *entry = head.next; entry != &head; entry = entry->next) {
+  for (CDocEntryBase *next,*entry=head.next;entry!=&head;entry=next) {
+    next=entry->next;
     if (DocDataEntry(*entry))
       continue;
     switch (entry->Type()) {
     case DOCT_CURSOR:
+      if (write)
+        DocEntryRemove(doc,entry,frame);
       out.Put(CH_CURSOR);
       break;
     case DOCT_TAB:
@@ -258,8 +263,17 @@ static size_t SaveDoc(CDocOut &out, const CDoc &doc)
     default: {
       const auto start=out.len;
       out.Put('$');
-      Doc2PlainText(out, doc, *entry);
-      out.Put('$');
+      if (frame.execute && (write || entry->Type()!=DOCT_PAGE_BREAK)) {
+        auto *st=reinterpret_cast<char *>(frame.Invoke(&doc,Doc2PlainTextHC,entry));
+        out.Put(st);
+        out.Put('$');
+        frame.Invoke(st,_FREE);
+      } else {
+        // A page break counts as one byte on pass one. Reserve the full markup
+        // without calling the guest formatter until pass two.
+        Doc2PlainText(out,doc,*entry);
+        out.Put('$');
+      }
       if (entry->Type()==DOCT_PAGE_BREAK)
         page_break_extra+=out.len-start-1;
       break;
@@ -277,32 +291,49 @@ static size_t SaveDoc(CDocOut &out, const CDoc &doc)
   return out.len-page_break_extra-(doc.bin_head.next==&doc.bin_head);
 }
 
-uint8_t *DocSave(CDoc &doc, size_t *size)
+static uint8_t *DocSave(CDoc &doc,size_t *size,CExeFrame frame)
 {
   CDocLock lock(doc);
-  if (!(doc.flags & DOCG_PLAIN))
-    DocBinsValidate(doc);
-  const auto recalc_flags = doc.flags & DOCF_NO_CURSOR ? RECALCt_NORMAL : RECALCF_ADD_CURSOR;
-  DocRecalc(doc, recalc_flags);
-  if (doc.head.next->Type() == DOCT_CURSOR)
-    DocEntryDel(doc, *doc.head.next);
+  if (!(doc.flags&DOCG_PLAIN)) {
+    if (frame.execute)
+      frame.Invoke(&doc,DocBinsValidateHC);
+    else
+      DocBinsValidate(doc);
+  }
+  bool cursor=!(doc.flags&DOCF_NO_CURSOR);
+  const auto flags=cursor ? RECALCF_ADD_CURSOR : RECALCt_NORMAL;
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(&doc,doc_imports.DocRecalc,flags);
+  else
+    DocRecalc(doc,flags);
+  if (cursor && doc.head.next->Type()==DOCT_CURSOR)
+    DocEntryRemove(doc,doc.head.next,frame);
   CDocOut measure;
-  SaveDoc(measure, doc);
-  auto *data = MAlloc(measure.len, CurrentTask()->data_heap);
+  const auto reported=SaveDoc(measure,doc,false,frame);
+  auto *data=frame.execute ? reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(measure.len),_MALLOC,nullptr)) :
+      MAlloc(measure.len,CurrentTask()->data_heap);
   if (data) {
-    CDocOut out(data);
-    const auto reported=SaveDoc(out, doc);
+    CDocOut out(data,measure.len);
+    SaveDoc(out,doc,true,frame);
+    if (out.len!=measure.len) {
+      DocEntryFree(data,frame);
+      return nullptr;
+    }
     if (size)
       *size=reported;
   }
-  if (recalc_flags)
-    for (auto *entry = doc.head.next; entry != &doc.head;) {
-      auto *next = entry->next;
-      if (entry->Type() == DOCT_CURSOR)
-        DocEntryDel(doc, *entry);
-      entry = next;
-    }
   return data;
+}
+
+uint8_t *DocSave(CDoc &doc,size_t *size)
+{
+  return DocSave(doc,size,{});
+}
+
+extern "C" uint8_t *DocSaveFrameCpp(CDoc *doc,size_t *size,CExeFrame frame)
+{
+  return doc && doc->doc_signature==DOC_SIGNATURE_VAL ? DocSave(*doc,size,frame) : nullptr;
 }
 
 extern "C" uint8_t *DocSaveCpp(CDoc *doc, size_t *size)
@@ -339,10 +370,8 @@ static uint64_t DocWrite(CDoc *doc,uint8_t prompt,CExeFrame frame,uint64_t *erro
   if (error)
     FileWriteChecked(doc->filename.name,data,size,0,doc->file_attr,*error);
   else
-    FileGuardCall(data,Free,[&] {
-      return frame.Invoke(doc->filename.name,FileWriteHC,data,size,0,doc->file_attr);
-    });
-  Free(data);
+    frame.Invoke(doc->filename.name,FileWriteHC,data,size,0,doc->file_attr);
+  DocEntryFree(data,frame);
   return !error || !*error;
 }
 
@@ -464,21 +493,26 @@ bool DocCaptureUndo(CDoc &doc,bool force,CExeFrame frame)
                  time_stamp <= int64_t(uint64_t(doc.undo_head.last->time_stamp) + interval)))
     return false;
 
-  auto *undo = reinterpret_cast<CDocUndo *>(CAlloc(sizeof(CDocUndo), MemTaskHeap(doc.mem_task)));
+  auto *undo=frame.execute ? reinterpret_cast<CDocUndo *>(
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CDocUndo)),CAllocHC,doc.mem_task)) :
+      reinterpret_cast<CDocUndo *>(CAlloc(sizeof(CDocUndo),MemTaskHeap(doc.mem_task)));
   if (!undo)
     return false;
-  const auto flags = doc.flags;
-  doc.flags &= ~DOCF_NO_CURSOR;
-  size_t size;
-  undo->body=frame.execute ? reinterpret_cast<uint8_t *>(frame.Invoke(&doc,DocSaveHC,&size)) :
-                             DocSave(doc,&size);
+  undo->time_stamp=time_stamp;
+  const auto flags=doc.flags;
+  doc.flags&=~DOCF_NO_CURSOR;
+  if (frame.execute)
+    undo->body=reinterpret_cast<uint8_t *>(frame.Invoke(&doc,DocSaveHC,&undo->size));
+  else {
+    size_t size=0;
+    undo->body=DocSave(doc,&size);
+    undo->size=size;
+  }
   doc.flags = flags;
   if (!undo->body) {
     DocUndoDel(undo);
     return false;
   }
-  undo->time_stamp = time_stamp;
-  undo->size = size;
   QueIns(*undo, *doc.undo_head.last);
   doc.flags &= ~DOCF_UNDO_DIRTY;
   doc.undo_cnt++;
@@ -494,7 +528,9 @@ bool DocCaptureUndo(CDoc &doc,bool force,CExeFrame frame)
   return true;
 }
 
-void DocUndoRestore(CDoc &doc)
+extern "C" void DocRstHC(),DocLoadHC();
+
+void DocUndoRestore(CDoc &doc,CExeFrame frame)
 {
   CDocLock lock(doc);
   auto *undo = doc.undo_head.last;
@@ -502,13 +538,22 @@ void DocUndoRestore(CDoc &doc)
     QueRem(*undo);
     auto *next = doc.undo_head.next, *last = doc.undo_head.last;
     QueInit(doc.undo_head.next, doc.undo_head.last);
-    const auto flags = (undo->doc_flags & ~DOCF_BREAK_UNLOCKED) |
-                       (doc.flags & DOCF_BREAK_UNLOCKED);
-    DocRst(doc, true);
-    doc.flags = flags & ~DOCF_NO_CURSOR;
-    DocLoadCpp(&doc, undo->body, undo->size);
-    doc.flags = flags;
-    DocUndoDel(undo);
+    if (frame.execute)
+      frame.Invoke(&doc,DocRstHC,true);
+    else
+      DocRst(doc,true);
+    const auto flags=frame.execute ? uint64_t(undo->doc_flags) :
+        (undo->doc_flags&~DOCF_BREAK_UNLOCKED)|(doc.flags&DOCF_BREAK_UNLOCKED);
+    doc.flags=flags&~DOCF_NO_CURSOR;
+    if (frame.execute)
+      frame.Invoke(&doc,DocLoadHC,undo->body,undo->size);
+    else
+      DocLoadCpp(&doc,undo->body,undo->size);
+    doc.flags=flags;
+    if (frame.execute && doc_imports.DocUndoDel)
+      frame.Invoke(&doc,doc_imports.DocUndoDel,undo);
+    else
+      DocUndoDel(undo);
     doc.undo_head.next = next;
     doc.undo_head.last = last;
   }
@@ -516,7 +561,7 @@ void DocUndoRestore(CDoc &doc)
   doc.flags &= ~DOCF_UNDO_DIRTY;
 }
 
-extern "C" void DocTypeHC();
+extern "C" void DocTypeHC(),DocPrintHC(),DocInsDocHC(),FilesFindMatchHC(),DocDelHC();
 
 static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
                         const CDiagnosticCaller &caller,CExeFrame frame={})
@@ -525,24 +570,46 @@ static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return 0;
-  if (FilesFindMatch(name,FILEMASK_TXT) || DocNativeSource(name)) {
+  auto match=[&](const char *mask) {
+    return frame.execute ? bool(frame.Invoke(name,FilesFindMatchHC,mask,0)) :
+                           FilesFindMatch(name,mask);
+  };
+  // DocNativeSource handles the additional native suffixes, including .Z.
+  if (match(HOLYC_SOURCE_MASK ";*.DD*;*.TXT*") || DocNativeSource(name)) {
     const CDiagnosticCaller read{DocReadHC,&caller};
     auto *source=frame.execute ? reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0)) :
                                 DocRead(name,0,nullptr,nullptr,nullptr,true,&read);
     if (!source)
       return 0;
-    const bool inserted=DocInsDoc(*doc,*source);
-    if (inserted && IsRawCpp())
-      DocDump(source,100000);
-    DocDelCpp(source);
-    if (!inserted)
+    if (frame.execute)
+      frame.Invoke(doc,DocInsDocHC,source);
+    else if (!DocInsDoc(*doc,*source)) {
+      DocDelCpp(source);
       return 0;
-  } else if (FilesFindMatch(name,FILEMASK_GR))
-    DocGR(doc,name,{DocGRHC,&caller});
-  else
+    }
+    if (IsRawCpp()) {
+      if (frame.execute && doc_imports.DocDump)
+        frame.Invoke(source,doc_imports.DocDump,100000);
+      else
+        DocDump(source,100000);
+    }
+    if (frame.execute)
+      frame.Invoke(source,DocDelHC);
+    else
+      DocDelCpp(source);
+  } else if (match(FILEMASK_GR)) {
+    if (frame.execute)
+      frame.Invoke(doc,DocGRHC,name);
+    else
+      DocGR(doc,name,{DocGRHC,&caller});
+  } else
     return 0;
-  const uint64_t args[]{uint64_t(trailing_new_lines),'\n'};
-  DocPrintCpp(doc,"%h*c",2,args);
+  if (frame.execute)
+    frame.Invoke(doc,DocPrintHC,"%h*c",2,trailing_new_lines,'\n');
+  else {
+    const uint64_t args[]{uint64_t(trailing_new_lines),'\n'};
+    DocPrintCpp(doc,"%h*c",2,args);
+  }
   return 1;
 }
 
