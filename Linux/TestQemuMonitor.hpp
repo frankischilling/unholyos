@@ -73,6 +73,13 @@ public:
                     false,false,true);
   }
 
+  static CMonitor ATAUnits(const char *qemu,const fs::path &iso,const fs::path &dir,
+                           const fs::path &master,const fs::path &slave,bool reference)
+  {
+    return CMonitor(qemu,iso,dir,"pc","512",false,master,true,reference,false,{},"1",{},
+                    false,false,false,{},slave);
+  }
+
   static CMonitor BootHD(const char *qemu,const fs::path &disk,const fs::path &dir,
                          const fs::path &floppy)
   {
@@ -86,7 +93,7 @@ public:
            bool allow_reboot=false, const fs::path &disk_fault={},
            CMonitorCPU cpu="1", const fs::path &optical_fault={},
            bool serial_socket=false, bool paste_socket=false,bool empty_primary=false,
-           const fs::path &floppy={})
+           const fs::path &floppy={},const fs::path &primary_slave={})
       : optical_errors(!optical_fault.empty()),sockets(debugcon || serial_socket || paste_socket),
         log(dir/"qemu.log"),deadline(Clock::now()+30s)
   {
@@ -133,6 +140,18 @@ public:
       if (!disk_fault.empty())
         ata += ",rerror=report,werror=report";
     }
+    std::string slave;
+    if (!primary_slave.empty()) {
+      Check(!disk.empty() && !iso.empty() && persistent_disk && !allow_reboot,
+            "The IDE pair needs two scratch disks and a boot DVD");
+      slave="file=";
+      for (char ch:fs::absolute(primary_slave).string()) {
+        slave+=ch;
+        if (ch==',') slave+=ch;
+      }
+      slave+=",if=ide,index=1,format=raw,snapshot=off";
+    }
+    const char *slave_option=slave.empty()?nullptr:"-drive";
     const auto serial_log = (dir / "serial.log").string();
     std::string serial = "file:" + serial_log;
     if (serial_socket) {
@@ -191,7 +210,7 @@ public:
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
                "-qmp", "stdio", "-debugcon", debug.c_str(), "-gdb",
-               gdb_server.c_str(), no_reboot,
+               gdb_server.c_str(), no_reboot,slave_option,slave.c_str(),
                static_cast<char *>(nullptr));
         _exit(127);
       }
@@ -206,7 +225,7 @@ public:
         execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
                "-rtc",rtc,"-boot","d",optical_option,optical_value,"-drive",ata.c_str(),
                "-display","none","-monitor","none","-serial",serial.c_str(),
-               "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
+               "-qmp","stdio",no_reboot,slave_option,slave.c_str(),static_cast<char *>(nullptr));
         _exit(127);
       }
       if (paste_socket) {

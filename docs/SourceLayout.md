@@ -5987,9 +5987,17 @@ block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
 lock. Each sector uses 128 doublewords, matching `RepOutU32` in
 `Kernel/BlkDev/DskATA.HC`. `BlkWrite` uses the live `max_writes`.
 The driver waits for the final BSY to clear without an extra FLUSH
-CACHE command. Guest writes yield after three unsuccessful status
-samples so the desktop and `ACProgressTask` can run. A native byte
-write can run before the scheduler starts and polls with PAUSE.
+CACHE command. As in `ATAWriteBlks`, a guest write checks DRDY and
+DRQ before each sector and yields on each miss. The final busy wait
+checks BSY three times before yielding. Early native byte writes can
+run before the scheduler starts and poll with PAUSE.
+
+A direct `ATAReadBlks` or `ATAWriteBlks` keeps the caller's interrupt
+state during the transfer. If the call acquired the controller lock,
+it releases it and yields on success, as `BlkDevUnlock` does in
+`Kernel/BlkDev/DskBlkDev.HC`. A caller that already held the lock
+keeps it. `AtaUnits.HC` checks both cases with a second task on the
+same CPU and alternates transfers between two disks on one channel.
 
 [The ATA probes](ATA.md#persistent-pio-errors) check the command
 counts, final ERR and cached data on a failed write. Whole-file

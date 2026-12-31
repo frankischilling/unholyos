@@ -56,7 +56,7 @@ static void KeyboardKey(CMonitor &vm,const char *name,bool down)
   KeyboardEvents(vm,KeyboardEvent(name,down));
 }
 
-struct CMenuInput
+struct CWindowInput
 {
   CMonitor &vm;
   uint64_t pos,updates,bitmap;
@@ -68,13 +68,16 @@ struct CMenuInput
     },"expected pointer at "+std::to_string(x)+","+std::to_string(y));
   }
 
-  void HoldLeft(uint64_t button) const
+  void Left(uint64_t button,bool down) const
   {
-    MouseButton(vm,"left",true);
-    Wait([&] { return ReadPhysical<1>(vm,button,'b')[0]; },"missing mouse press");
+    MouseButton(vm,"left",down);
+    const auto seen=[&] { return ReadPhysical<1>(vm,button,'b')[0]==uint64_t(down); };
+    Wait(seen,down?"missing mouse press":"missing mouse release");
+    // WinMgrTask can be partway through a refresh at the transition.
+    // Give it a complete pass to enter or leave the border or menu loop.
     const auto start=ReadPhysical<1>(vm,updates)[0];
-    Wait([&] { return ReadPhysical<1>(vm,updates)[0]-start>=2; },
-         "no refresh while holding the mouse button");
+    Wait([&] { return seen() && ReadPhysical<1>(vm,updates)[0]-start>=2; },
+         down?"no refresh with the mouse down":"no refresh after release");
   }
 
   void Hold(const char *key,uint8_t scan) const
@@ -108,7 +111,7 @@ private:
       std::this_thread::sleep_for(10ms);
     }
     auto xy=ReadPhysical<2>(vm,pos);
-    throw std::runtime_error("PullDownMenu.HC "+error+", pointer at "+
+    throw std::runtime_error("Window input "+error+", pointer at "+
                              std::to_string(xy[0])+","+std::to_string(xy[1]));
   }
 };

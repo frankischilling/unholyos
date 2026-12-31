@@ -43,7 +43,9 @@ static int TestATALBA48(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe native[]{
       {"ata-native-max","/ATANativeMaxProbe.HC","","ATA native ","DONE",
-       "ATA native 1000000FF 100 100000100 DONE\n",{},true}};
+       "ATA native 1000000FF 100 100000100 DONE\n",{},true},
+      {"ata-units","/AtaUnits.HC","","ATA release ","ATA units 1F DONE",
+       "ATA release F DONE\nATA units 1F DONE\n",{},true}};
   static constexpr std::string_view exceptions[]{"BlkDev"};
   constexpr CTextProbe probe{
       "ata-lba48", "/AtaLBA48Probe.HC", "", "ATA LBA48 ",
@@ -57,6 +59,7 @@ static int TestATALBA48(int argc,char **argv,bool reference)
       Check(fs::create_directory(dir),"ATA capture directory already exists");
     if (!reference) {
       VerifyHostModuleMedia(argv[3],"Linux/Fixtures/ATANativeMaxProbe.HC","ATANativeMaxProbe.HC");
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AtaUnits.HC","AtaUnits.HC");
       VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AtaLBA48Probe.HC","AtaLBA48Probe.HC");
     }
     constexpr uint64_t last=0x1000000FF,first=0xFFFFFFF,blk=512;
@@ -68,14 +71,23 @@ static int TestATALBA48(int argc,char **argv,bool reference)
     out.put(char(0x96));
     out.close();
     Check(bool(out),"Could not create sparse ATA image");
-    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,disk,true,reference);
+    const auto slave=dir/"unit1.img";
+    Bytes expected(8192*blk);
+    expected[expected.size()-blk]=0x6A;
+    expected.back()=0x95;
+    std::ofstream second(slave,std::ios::binary);
+    second.write(reinterpret_cast<const char *>(expected.data()),expected.size());
+    second.close();
+    Check(bool(second),"Could not create the second ATA disk");
+    auto vm=CMonitor::ATAUnits(argv[2],argv[3],dir,disk,slave,reference);
     vm.Connect();
     if (reference)
       DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,
                              false,false,false,false,native);
     else {
       const auto output=vm.Boot(dir/"serial.log");
-      CheckBootSourceProbe(output,native[0],dir);
+      for (const auto &test:native)
+        CheckBootSourceProbe(output,test,dir);
       CheckBootSourceProbe(output,probe,dir);
     }
     vm.Quit();
@@ -89,6 +101,13 @@ static int TestATALBA48(int argc,char **argv,bool reference)
       if (!in || data!=Bytes(blk,value))
         throw std::runtime_error("Wrong data at LBA "+std::to_string(lba));
     };
+    sector(299,0);
+    for (unsigned i=0;i<4;i++) {
+      sector(300+i,0x31+i);
+      std::fill_n(expected.begin()+(300+i)*blk,blk,0x41+i);
+    }
+    sector(304,0);
+    Check(FileRead(slave)==expected,"Wrong bytes on IDE unit 1");
     sector(first-1,0);
     for (unsigned i=0;i<130;i++)
       sector(first+i,reference?0:i+1);
