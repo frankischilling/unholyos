@@ -1021,6 +1021,22 @@ The modal `PopUp` and `PopUpPrint` cases check 11 and 13 calls
 respectively. Each checks the returned value and stack position.
 Both VMware guests returned `Job frames FFFFFFFFFFFFFFF DONE`.
 
+[HomeFrames.HC](../Linux/Fixtures/HomeFrames.HC) checks the user and
+servant startup hooks in Terry A. Davis's `HomeSys.HC`. Both guests
+returned `Home frames 33F 3FF DONE`. The test follows `DocTermNew`
+and both scrollbar allocations back to the startup hook. It also
+checks that only the user hook runs `Type` and `Dir`. The view angle
+control keeps its identity on a second call and releases its state
+before the control itself.
+
+On one VMware CPU with 1 GiB, both systems ran the same probes from
+a RAM directory containing one seven-byte file. The traces matched
+3,028 heap calls in `SrvStartUp` and 4,101 in `UserStartUp` by caller,
+order and the allocation associated with each free. The larger native DVD
+directories account for 19 differences in `RedSeaFileFind` buffer size.
+Thirteen requests grew from 1,536 to 2,048 bytes and six grew from
+6,656 to 7,680.
+
 [HeapFrames.HC](../Linux/Fixtures/HeapFrames.HC) fills each allocation
 for `CAlloc(55,Fs)` and `ACAlloc(63)` in the heap hook. The allocator
 in `Kernel/Mem/MAllocFree.HC` can then apply the system heap fill byte.

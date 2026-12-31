@@ -334,13 +334,7 @@ static int64_t ACDDefBlocks()
   return arc.expanded_size / BLK_SIZE + (arc.expanded_size % BLK_SIZE != 0);
 }
 
-// HomeSys imports this native entry. HolyC callers enter ACInitHC directly.
-extern "C" void ACInitCpp(const char *mask)
-{
-  CallHolyC1(reinterpret_cast<uintptr_t>(ACInitHC),reinterpret_cast<uintptr_t>(mask));
-}
-
-extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
+extern "C" void ACInitCpp(const char *mask,CExeFrame frame)
 {
   // ACInit.HC resolves the device before changing the active dictionary.
   auto *bd=Let2BlkDevCpp(0,true);

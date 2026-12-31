@@ -1228,14 +1228,14 @@ HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
 HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
 HOLYC_CPP CtrlInsideRectHC,CtrlInsideRectCpp,3,1
 HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
-HOLYC_CPP WinScrollsInitHC,WinScrollsInitCpp,1
+HOLYC_COMMAND WinScrollsInitHC,WinScrollsInitCpp,1,0,HC_CALL_USER
 HOLYC_CPP WinDerivedScrollValsUpdateHC,WinDerivedScrollValsUpdateCpp,1
 HOLYC_CPP DrawWinScrollHC,DrawWinScrollCpp,2
 HOLYC_CPP LeftClickHWinScrollHC,LeftClickHWinScrollCpp,4
 HOLYC_CPP LeftClickVWinScrollHC,LeftClickVWinScrollCpp,4
 HOLYC_CPP WheelChangeWinScrollHC,WheelChangeWinScrollCpp,2
-HOLYC_CPP ViewAnglesNewHC,ViewAnglesNewCpp,1
-HOLYC_CPP ViewAnglesDelHC,ViewAnglesDelCpp,1
+HOLYC_COMMAND ViewAnglesNewHC,ViewAnglesNewCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND ViewAnglesDelHC,ViewAnglesDelCpp,1,0,HC_CALL_USER
 HOLYC_CPP DrawViewAnglesCtrlHC,DrawViewAnglesCtrlCpp,2
 HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
 HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4

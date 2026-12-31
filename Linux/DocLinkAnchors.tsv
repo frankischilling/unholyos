@@ -149,3 +149,9 @@ DocTermNew	Adam/DolDoc/DocTerm.UCPP	void DocTermNewGuestCpp(
 MenuNewSub	Adam/MenuParse.UCPP	static void MenuNewSub(CCmpCtrl &cc,
 FMRebuildDoc	Adam/ABlkDev/FileMgr.UCPP	static void FMRebuildDoc(CDoc *&doc,
 WinMgrTask	Adam/WinMgr.asm	WinMgrTaskEntry:
+UserStartUp	HomeSys.UCPP	void UserStartUpCpp(
+SrvStartUp	HomeSys.UCPP	void SrvStartUpCpp(
+StartUpTasks	HomeSys.UCPP	bool StartUpTasks(
+WinScrollsInit	Adam/Ctrls/CtrlsA.UCPP	WinScrollsInitCpp(CTask *task,CExeFrame frame)
+ViewAnglesNew	Adam/Ctrls/CtrlsA.UCPP	ViewAnglesNewCpp(CTask *task,CExeFrame frame)
+ViewAnglesDel	Adam/Ctrls/CtrlsA.UCPP	ViewAnglesDelCpp(CTask *task,CExeFrame frame)

@@ -175,6 +175,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
   start+="\n"+JobFrames();
+  start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
   start+="\n"+Source("HelpFrames.HC");
   start+="\n"+Source("SortFrames.HC");
@@ -581,6 +582,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Screen frames ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
+      {"Home frames ","33F 3FF DONE"},
       {"Macro input frames ","1F DONE"},
       {"Help frames ","7F DONE"},
       {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
