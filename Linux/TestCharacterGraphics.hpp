@@ -1253,6 +1253,37 @@ struct CCharacterGraphicsTest
     click_pixel((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
   }
 
+  // The popup can span two screen captures. Its footer lines up with
+  // the command column, so a partial PolyPoint cannot stand in for Point.
+  static size_t sprite_menu_cell(std::string_view screen, std::string_view menu,
+                                 std::string_view label) {
+    const auto header = screen.find(menu);
+    const auto footer = screen.find("Right-Click to get back to this menu.", header);
+    if (footer == screen.npos)
+      return screen.npos;
+    const auto col = footer % 81;
+    for (auto row = header / 81 + 1; row < footer / 81; ++row) {
+      const auto start = row * 81 + col;
+      const auto cell = screen.substr(start, label.size() + 1);
+      if (cell.size() > label.size() && cell.starts_with(label) && cell.back() == ' ')
+        return start;
+    }
+    return screen.npos;
+  }
+
+  void click_sprite_menu(std::string_view menu, std::string_view label,
+                         const std::array<uint64_t, 3> &mouse) {
+    size_t pos = std::string::npos;
+    const auto failure = "Missing " + std::string(menu) + " item " + std::string(label);
+    wait(
+        [&](const Cells &cells) {
+          pos = sprite_menu_cell(visible(cells), menu, label);
+          return pos != std::string::npos;
+        },
+        failure.c_str());
+    click_cell(pos, mouse);
+  }
+
   void click_link(std::string_view label,const std::array<uint64_t,3> &mouse) {
     // HelpIndex can move while its popup opens. Check the link again
     // after moving the pointer, before sending either button event.
