@@ -340,7 +340,7 @@ EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
 EXTERN OnceExeTryCpp
-EXTERN DocPrint,DocBinsValidateCpp,DocPutKey
+EXTERN DocPrint,DocBinsValidateGuestCpp,DocPutKey
 EXTERN DocDisplayCpp,DocBorderCpp
 EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 EXTERN CtrlFindUniqueCpp
@@ -848,7 +848,7 @@ HOLYC_COMMAND Str2DateHC,Str2DateGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP Str2F64HC,Str2F64Cpp,2
 HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP HelpHC,HelpCpp,0
-HOLYC_CPP DocTopHC,DocTopCpp,1
+HOLYC_COMMAND DocTopHC,DocTopCpp,1,0,HC_CALL_USER
 HOLYC_CPP DocMaxHC,DocMaxCpp,1
 HOLYC_CPP DocEdHC,DocEdCpp,2
 HOLYC_COMMAND EdHC,EdGuestCpp,2,1
@@ -1352,7 +1352,7 @@ DOC_TREE_PRINT DocTreeWriteHC,DocTreeWriteCpp,4
 DOC_TREE_PRINT DocTreeAppendHC,DocTreeAppendCpp,4
 DOC_TREE_PRINT DocTreeFWriteHC,DocTreeFWriteCpp,3
 DOC_TREE_PRINT DocTreeFAppendHC,DocTreeFAppendCpp,3
-HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
+HOLYC_COMMAND DocBinsValidateHC,DocBinsValidateGuestCpp,1,0,HC_CALL_USER
 HOLYC_PRINT DocPrintHC,DocPrint,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP RawPutCharHC,RawPutChar,1
 HOLYC_CPP VGAFlushHC,VGAFlush,0

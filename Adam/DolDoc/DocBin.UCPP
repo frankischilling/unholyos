@@ -1,22 +1,24 @@
 #include "DolDoc.UHPP"
 
+extern "C" void StrNewHC();
 extern "C" void RawPrintCpp(int64_t ms,const char *fmt,int64_t argc,
                             const uint64_t *argv);
 
-void DocBinFree(CDocBin &bin)
+void DocBinFree(CDocBin &bin,CExeFrame frame,bool free_tag)
 {
   bin.last->next = bin.next;
   bin.next->last = bin.last;
-  Free(bin.tag);
-  Free(bin.data);
-  Free(&bin);
+  if (free_tag)
+    DocEntryFree(bin.tag,frame);
+  DocEntryFree(bin.data,frame);
+  DocEntryFree(&bin,frame);
 }
 
-extern "C" void DocBinDel(CDoc *doc, CDocBin *bin)
+extern "C" void DocBinDel(CDoc *doc,CDocBin *bin,CExeFrame frame)
 {
   if (doc && bin && bin->use_cnt) {
     if (!--bin->use_cnt)
-      DocBinFree(*bin);
+      DocBinFree(*bin,frame);
   } else
     RawPrintCpp(3000,"DocBinDel",0,nullptr);
 }
@@ -57,13 +59,13 @@ CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag)
   return bin;
 }
 
-void DocBinsValidate(CDoc &doc)
+static void DocBinsValidate(CDoc &doc,CExeFrame frame)
 {
   CDocLock lock(doc);
   for (auto *bin = doc.bin_head.next; bin != &doc.bin_head; bin = bin->next) {
     bin->use_cnt = bin->tmp_use_cnt = 0;
     bin->renum_num = -1;
-    Free(bin->tag);
+    DocEntryFree(bin->tag,frame);
     bin->tag = nullptr;
   }
   uint32_t renum = 0;
@@ -75,7 +77,11 @@ void DocBinsValidate(CDoc &doc)
     entry->bin_data = bin;
     if (!bin) {
       RawPrintCpp(3000,"Bin Not Found",0,nullptr);
-      DocEntryError(*entry);
+      if (frame.execute) {
+        entry->base.type=DOCT_ERROR;
+        entry->base.de_flags=0;
+      } else
+        DocEntryError(*entry);
       continue;
     }
     if (base->de_flags & DOCEF_BIN_PTR_LINK)
@@ -84,13 +90,14 @@ void DocBinsValidate(CDoc &doc)
       bin->renum_num = ++renum;
     entry->bin_num = bin->renum_num;
     if (!bin->tag && (base->de_flags & DOCEF_TAG) && base->tag && *base->tag)
-      bin->tag = StrNew(base->tag, MemTaskHeap(doc.mem_task));
+      bin->tag=frame.execute?reinterpret_cast<char *>(frame.Invoke(base->tag,StrNewHC,doc.mem_task)):
+          StrNew(base->tag,MemTaskHeap(doc.mem_task));
   }
   doc.cur_bin_num = 1;
   for (auto *bin = doc.bin_head.next; bin != &doc.bin_head;) {
     auto *next = bin->next;
     if (!bin->use_cnt)
-      DocBinFree(*bin);
+      DocBinFree(*bin,frame,false);
     else {
       bin->num = bin->renum_num;
       if (bin->num >= doc.cur_bin_num)
@@ -98,6 +105,11 @@ void DocBinsValidate(CDoc &doc)
     }
     bin = next;
   }
+}
+
+void DocBinsValidate(CDoc &doc)
+{
+  DocBinsValidate(doc,{});
 }
 
 int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context)
@@ -150,8 +162,13 @@ extern "C" int64_t DocBinPtrRstCpp(CDoc *doc,CDocEntry *doc_e)
   return DocBinPtrRst(*doc,*doc_e,nullptr);
 }
 
+extern "C" void DocBinsValidateGuestCpp(CDoc *doc,CExeFrame frame)
+{
+  if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
+    DocBinsValidate(*doc,frame);
+}
+
 extern "C" void DocBinsValidateCpp(CDoc *doc)
 {
-  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL)
-    DocBinsValidate(*doc);
+  DocBinsValidateGuestCpp(doc,{});
 }

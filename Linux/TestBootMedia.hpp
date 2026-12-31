@@ -884,7 +884,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
       "RawCpp", "PutCharsCpp", "FlushMsgsCpp", "DocEntryDelCpp",
-      "DocUndoRestore", "DocUndoDel", "EdUndoFilter", "DocFormCpp",
+      "DocUndoRestore", "DocUndoDelCpp", "EdUndoFilter", "DocFormCpp",
       "DocCanLock", "DocDelToEntry", "DocDelToNum", "DocBorderLstDraw", "DocFormBwd",
       "DocDataList", "DocDataScan", "HashFindPrehashedCpp", "In", "InStrChecked",
       "MAllocIdentCpp", "MusicSettingsRstCpp", "DCDepthBufAllocCpp", "DCRstCpp",
@@ -932,7 +932,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
       "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
       "FramePtrDelCpp", "MAllocCpp"};
-  Check(native_imports == 145 + std::size(editor_imports) +
+  Check(native_imports == 146 + std::size(editor_imports) +
             std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
@@ -1047,7 +1047,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
             import_names.contains("__unholyos_sysv.DocUndoCntSet") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
-            import_names.contains("__unholyos_sysv.DocInsEntry") &&
+            import_names.contains("__unholyos_sysv.DocEntryCopyCpp") &&
+            import_names.contains("__unholyos_sysv.DocInsEntryCpp") &&
             import_names.contains("__unholyos_sysv.DocBinDel") &&
             !import_names.contains("__unholyos_sysv.DocSplitTagCpp") &&
             !import_names.contains("__unholyos_sysv.DocRecalc") &&

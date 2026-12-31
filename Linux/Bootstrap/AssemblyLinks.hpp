@@ -159,6 +159,10 @@ struct CAssemblyLinks
                                  "SettingsPop","SPutChar","OutStr","MPrintQ","MPrintq",
                                  "Char2KeyName","ScanCode2KeyName"})
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
+    for (const std::string name:{"DocRst","DocNew","DocDel","DocTop","DocRemSoftNewLines",
+                                 "DocInsDoc","DocEntryCopy","DocInsEntry","DocBinDel","DocUndoDel",
+                                 "DocBinsValidate","DocRead","DocLoad"})
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

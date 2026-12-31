@@ -1,10 +1,13 @@
 #include "DocSource.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../Gr/GrExt.UHPP"
+
+extern "C" void DocNewHC(),DocTopHC(),FileNameAbsHC(),DocRemSoftNewLinesHC(),DocBinsValidateHC();
 
 constexpr size_t DOC_BIN_HEADER_BYTES =
     offsetof(CDocBin, data) - offsetof(CDocBin, num);
 
-static void LoadBins(CDoc &doc, const uint8_t *src, size_t size)
+static void LoadBins(CDoc &doc,const uint8_t *src,size_t size,CExeFrame frame)
 {
   while (size >= DOC_BIN_HEADER_BYTES) {
     uint32_t bytes;
@@ -13,17 +16,18 @@ static void LoadBins(CDoc &doc, const uint8_t *src, size_t size)
     if (bytes > available && bytes - available != 1)
       return;
     size_t stored = bytes < available ? bytes : available;
-    auto *hc = MemTaskHeap(doc.mem_task);
-    auto *bin = reinterpret_cast<CDocBin *>(CAlloc(sizeof(CDocBin), hc));
+    auto *bin=frame.execute?reinterpret_cast<CDocBin *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CDocBin)),CAllocHC,doc.mem_task)):
+        reinterpret_cast<CDocBin *>(CAlloc(sizeof(CDocBin),MemTaskHeap(doc.mem_task)));
     if (!bin)
       return;
-    bin->data = MAlloc(bytes, hc);
+    MemCpy(&bin->num,src,DOC_BIN_HEADER_BYTES);
+    src+=DOC_BIN_HEADER_BYTES;
+    bin->data=DocEntryAlloc(doc,bytes,frame);
     if (!bin->data) {
-      Free(bin);
+      DocEntryFree(bin,frame);
       return;
     }
-    MemCpy(&bin->num, src, DOC_BIN_HEADER_BYTES);
-    src += DOC_BIN_HEADER_BYTES;
     MemCpy(bin->data, src, stored);
     if (stored < bytes)
       bin->data[stored] = 0; // FileRead supplies this byte after the file.
@@ -56,11 +60,18 @@ static void DocLoad(CDoc &doc,const uint8_t *src,size_t size,
     else
       DocPutS(doc,reinterpret_cast<const char *>(src),text,context);
     if (text < size)
-      LoadBins(doc, src + text + 1, size - text - 1);
+      LoadBins(doc,src+text+1,size-text-1,frame);
   }
-  if (!(doc.flags & DOCG_PLAIN))
-    DocBinsValidate(doc);
-  DocTop(doc);
+  if (!(doc.flags&DOCG_PLAIN)) {
+    if (frame.execute)
+      frame.Invoke(&doc,DocBinsValidateHC);
+    else
+      DocBinsValidate(doc);
+  }
+  if (frame.execute)
+    frame.Invoke(&doc,DocTopHC);
+  else
+    DocTop(doc);
 }
 
 extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size)
@@ -87,19 +98,36 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
 {
   if (read_error)
     *read_error=0;
+  CDoc *doc=nullptr;
+  if (frame.execute) {
+    doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,task));
+    doc->flags|=flags;
+  }
   if (!name)
     name=blkdev.tmp_filename;
-  uint64_t error;
-  auto *path=FileNameAbsChecked(name,*CurrentTask(),0,error);
-  for (auto *read = parent; path && read; read = read->parent)
+  uint64_t error=0;
+  // DocFile.HC leaves the task's document and path allocated on a throw.
+  // Only the checked native read returns an error to clean up here.
+  auto *path=frame.execute?reinterpret_cast<char *>(frame.Invoke(name,FileNameAbsHC,0)):
+      FileNameAbsChecked(name,*CurrentTask(),0,error);
+  for (auto *read=parent;path && read;read=read->parent)
     if (!StrCmpCpp(reinterpret_cast<uint8_t *>(path),
                    reinterpret_cast<const uint8_t *>(read->name))) {
-      Free(path);
+      DocEntryFree(path,frame);
+      DocDelCpp(doc);
       return nullptr;
     }
-  auto *doc = DocNewCpp(path, task);
+  if (!doc)
+    doc=DocNewCpp(path,task);
   if (doc) {
-    doc->flags |= flags;
+    if (frame.execute && path) {
+      size_t n=StrLen(path);
+      if (n>=sizeof(doc->filename.name))
+        n=sizeof(doc->filename.name)-1;
+      MemCpy(doc->filename.name,path,n);
+      doc->filename.name[n]=0;
+    } else
+      doc->flags|=flags;
     // Source dollars (including NASM $ and $$) are literal text.
     const bool source=DocSourceMode(doc->filename.name)!=DocSource::Default;
     if (source)
@@ -107,14 +135,9 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
     size_t size = 0;
     const auto *file=source_name?source_name:path;
     uint8_t *src=nullptr;
-    if (path && frame.execute) {
-      struct CRead { CDoc *doc; char *path; } read{doc,path};
-      src=reinterpret_cast<uint8_t *>(FileGuardCall(&read,[](void *p) {
-        auto &c=*static_cast<CRead *>(p);
-        Free(c.path);
-        DocDelCpp(c.doc);
-      },[&] { return frame.Invoke(file,FileReadHC,&size,&doc->file_attr); }));
-    } else if (path)
+    if (path && frame.execute)
+      src=reinterpret_cast<uint8_t *>(frame.Invoke(file,FileReadHC,&size,&doc->file_attr));
+    else if (path)
       src=caller ? FileReadAtCpp(file,&size,&doc->file_attr,error,*caller) :
                    FileReadCheckedCpp(file,&size,&doc->file_attr,error);
     if (src && size <= INT64_MAX) {
@@ -140,9 +163,10 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
           DirContextDelChecked(dirc,true,caller);
       }
     }
-    Free(src);
+    if (src)
+      DocEntryFree(src,frame);
   }
-  Free(path);
+  DocEntryFree(path,frame);
   if (error && (guest || read_error)) {
     DocDelCpp(doc);
     if (guest)
@@ -338,7 +362,7 @@ extern "C" uint64_t DocWriteGuestCpp(CDoc *doc,uint8_t prompt,CExeFrame frame)
   return DocWrite(doc,prompt,frame);
 }
 
-bool DocInsDoc(CDoc &doc, CDoc &source)
+static bool DocInsDoc(CDoc &doc,CDoc &source,CExeFrame frame)
 {
   CDocLock lock_source(source);
   CDocLock lock(doc);
@@ -355,21 +379,27 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
     doc.cur_bin_num = bin_num;
     return false;
   };
-  for (auto *entry = source.head.next; entry != &source.head;
-       entry = entry->next) {
-    if (entry->Type() == DOCT_SOFT_NEW_LINE)
-      continue;
-    auto *copy = DocEntryCopy(doc, *entry);
-    if (!copy)
-      return discard();
-    DocEntryInsert(*copy, staged);
-  }
-  DocRemSoftNewLines(doc);
+  // A native caller can report allocation failure and can insert a
+  // document into itself. Stage those copies before changing the queue.
+  const bool direct=frame.execute && doc_imports.DocEntryCopy && &doc!=&source;
+  if (!direct)
+    for (auto *entry=source.head.next;entry!=&source.head;entry=entry->next) {
+      if (entry->Type()==DOCT_SOFT_NEW_LINE)
+        continue;
+      auto *copy=DocEntryCopy(doc,*entry);
+      if (!copy)
+        return discard();
+      DocEntryInsert(*copy,staged);
+    }
+  if (frame.execute)
+    frame.Invoke(&doc,DocRemSoftNewLinesHC,nullptr);
+  else
+    DocRemSoftNewLines(doc);
   auto *position=doc.cur_entry;
   const int64_t col=doc.cur_col;
   if (position->Type()==DOCT_TEXT && col>position->min_col) {
     if (col<position->max_col) {
-      auto *suffix=DocEntryNewTag(doc,*position,position->tag+col);
+      auto *suffix=DocEntryTagCall(doc,*position,position->tag+col,frame);
       if (!suffix)
         return discard();
       position->tag[col]=0;
@@ -380,24 +410,46 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
     } else
       doc.cur_entry=position->next;
   }
-  if (staged.next!=&staged) {
+  if (direct) {
+    for (auto *entry=source.head.next;entry!=&source.head;entry=entry->next) {
+      if (entry->Type()==DOCT_SOFT_NEW_LINE)
+        continue;
+      auto *copy=reinterpret_cast<CDocEntryBase *>(frame.Invoke(&doc,doc_imports.DocEntryCopy,entry));
+      if (!copy)
+        return false;
+      DocEntryInsert(*copy,*doc.cur_entry);
+    }
+  } else if (staged.next!=&staged) {
     auto *prev=doc.cur_entry->last;
     staged.next->last=prev;
     staged.last->next=doc.cur_entry;
     prev->next=staged.next;
     doc.cur_entry->last=staged.last;
   }
-  DocRecalc(doc);
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(&doc,doc_imports.DocRecalc,RECALCt_NORMAL);
+  else
+    DocRecalc(doc);
   return true;
 }
 
-extern "C" void DocInsDocCpp(CDoc *doc, CDoc *source)
+bool DocInsDoc(CDoc &doc,CDoc &source)
+{
+  return DocInsDoc(doc,source,{});
+}
+
+extern "C" void DocInsDocFrameCpp(CDoc *doc,CDoc *source,CExeFrame frame)
 {
   if (!doc)
     doc = DocPut();
   if (doc && source && doc->doc_signature == DOC_SIGNATURE_VAL &&
       source->doc_signature == DOC_SIGNATURE_VAL)
-    DocInsDoc(*doc, *source);
+    DocInsDoc(*doc,*source,frame);
+}
+
+extern "C" void DocInsDocCpp(CDoc *doc,CDoc *source)
+{
+  DocInsDocFrameCpp(doc,source,{});
 }
 
 bool DocCaptureUndo(CDoc &doc,bool force,CExeFrame frame)

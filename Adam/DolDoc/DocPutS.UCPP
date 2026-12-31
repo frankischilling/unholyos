@@ -22,6 +22,15 @@ static char *DocPutSAlloc(size_t size,CExeFrame frame)
   return reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
 }
 
+static bool PutEntry(CDoc &doc,CDocEntryBase &entry,CExeFrame frame)
+{
+  if (frame.execute && doc_imports.DocInsEntry) {
+    frame.Invoke(&doc,doc_imports.DocInsEntry,&entry);
+    return true;
+  }
+  return DocInsEntry(doc,entry);
+}
+
 static bool PutBase(CDoc &doc,CExeFrame frame,uint8_t type,const char *text=nullptr,
                     size_t size=0,uint32_t skip=0,uint32_t columns=0)
 {
@@ -68,7 +77,7 @@ static bool PutBase(CDoc &doc,CExeFrame frame,uint8_t type,const char *text=null
     entry->tag=tag;
     entry->max_col=columns ? columns : len;
   }
-  const bool inserted=DocInsEntry(doc,*entry);
+  const bool inserted=PutEntry(doc,*entry,frame);
   if (src)
     DocEntryFree(src,frame);
   if (!inserted) {
@@ -205,7 +214,7 @@ static CDocEntryBase *DocPutS(CDoc &doc,const char *src,size_t size,
         entry=reinterpret_cast<CDocEntry *>(frame.Invoke(&doc,PrsDollarCmdReadHC,body,context));
       else
         entry=PrsDollarCmd(doc,body,closing,context,parse);
-      const bool inserted=entry && DocInsEntry(doc,entry->base);
+      const bool inserted=entry && PutEntry(doc,entry->base,frame);
       DocEntryFree(clean,frame);
       if (!entry)
         break;

@@ -1,8 +1,11 @@
 #include "DolDoc.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
 static_assert(offsetof(CDocEntry,base)==0);
 
-extern "C" void EdLeftClickLinkHC();
+extern "C" void EdLeftClickLinkHC(),DocRstHC(),DocRemSoftNewLinesHC(),DocTopHC();
+extern "C" void MAllocIdentHC(),StrNewHC();
+extern "C" void RawPrintCpp(int64_t ms,const char *fmt,int64_t argc,const uint64_t *argv);
 
 bool DocCanLock(const CDoc &doc)
 {
@@ -163,8 +166,12 @@ static size_t DocEntryPayload(CDocEntryBase &base,bool discard,
     payload(entry->right_macro);
   if (base.de_flags & DOCEF_BIN_PTR_LINK)
     payload(entry->bin_ptr_link);
-  if (doc && (base.de_flags & DOCEF_HAS_BIN))
-    DocBinDel(doc,entry->bin_data);
+  if (doc && (base.de_flags & DOCEF_HAS_BIN)) {
+    if (frame.execute && doc_imports.DocBinDel)
+      frame.Invoke(doc,doc_imports.DocBinDel,entry->bin_data);
+    else
+      DocBinDel(doc,entry->bin_data);
+  }
   if (base.de_flags & DOCEF_REMALLOC_DATA)
     payload(entry->data);
   return bytes;
@@ -175,10 +182,15 @@ extern "C" size_t DocEntrySizeCpp(CDoc *, CDocEntryBase *entry)
   return entry ? MSize2(entry)+DocEntryPayload(*entry,false) : 0;
 }
 
+extern "C" void DocUndoDelCpp(CDoc *,CDocUndo *undo,CExeFrame frame)
+{
+  DocEntryFree(undo->body,frame);
+  DocEntryFree(undo,frame);
+}
+
 void DocUndoDel(CDocUndo *undo)
 {
-  Free(undo->body);
-  Free(undo);
+  DocUndoDelCpp(nullptr,undo,{});
 }
 
 void DocUndoCntSet(CDoc &doc)
@@ -189,57 +201,74 @@ void DocUndoCntSet(CDoc &doc)
     doc.undo_cnt++;
 }
 
-CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry)
+extern "C" CDocEntryBase *DocEntryCopyCpp(CDoc &doc,const CDocEntryBase &entry,CExeFrame frame)
 {
-  auto *copy =
-      reinterpret_cast<CDocEntry *>(MAllocIdentCpp(&entry, doc.mem_task));
+  auto *task=doc.mem_task;
+  auto ident=[&](const void *src) {
+    if (frame.execute)
+      return reinterpret_cast<uint8_t *>(frame.Invoke(src,MAllocIdentHC,task));
+    return MAllocIdentCpp(src,task);
+  };
+  auto *copy=reinterpret_cast<CDocEntry *>(ident(&entry));
   if (!copy)
     return nullptr;
-  copy->base.next = copy->base.last = &copy->base;
-  copy->base.de_flags = 0;
-  auto dup = [&]<class T>(uint64_t flag, T *&field) {
-    if (!(entry.de_flags & flag))
+  copy->base.next=copy->base.last=&copy->base;
+  uint64_t owned=0;
+  auto dup=[&]<class T>(uint64_t flag,T *&field) {
+    if (!(entry.de_flags&flag))
       return true;
-    if (field) {
-      field = reinterpret_cast<T *>(MAllocIdentCpp(field, doc.mem_task));
-      if (!field)
-        return false;
-    }
-    copy->base.de_flags |= flag;
+    if (field && !(field=reinterpret_cast<T *>(ident(field))))
+      return false;
+    owned|=flag;
     return true;
   };
-  bool okay = dup(DOCEF_TAG, copy->base.tag);
-  if (okay && MSize(&entry) >= sizeof(CDocEntry)) {
-    okay = dup(DOCEF_AUX_STR, copy->aux_str) &&
-           dup(DOCEF_DEFINE, copy->define_str) &&
-           dup(DOCEF_HTML_LINK, copy->html_link) &&
-           dup(DOCEF_LEFT_MACRO, copy->left_macro) &&
-           dup(DOCEF_RIGHT_MACRO, copy->right_macro) &&
-           dup(DOCEF_BIN_PTR_LINK, copy->bin_ptr_link) &&
-           dup(DOCEF_REMALLOC_DATA, copy->data);
-    if (okay && (entry.de_flags & DOCEF_HAS_BIN)) {
-      auto *old = copy->bin_data;
-      const auto *title =
-          (entry.de_flags & DOCEF_TAG) ? copy->base.tag : nullptr;
-      auto *bin = old && doc.cur_bin_num < INT32_MAX
-                      ? DocBinCopy(doc, *old, title)
-                      : nullptr;
-      okay = bin != nullptr;
-      if (bin) {
-        bin->num = doc.cur_bin_num++;
-        QueIns(*bin, *doc.bin_head.last);
-        copy->bin_data = bin;
-        copy->bin_num = bin->num;
+  bool okay=dup(DOCEF_TAG,copy->base.tag);
+  CDocBin *bin=nullptr;
+  if (okay && MSize(&entry)>=sizeof(CDocEntry)) {
+    okay=dup(DOCEF_AUX_STR,copy->aux_str) &&
+         dup(DOCEF_DEFINE,copy->define_str) &&
+         dup(DOCEF_HTML_LINK,copy->html_link) &&
+         dup(DOCEF_LEFT_MACRO,copy->left_macro) &&
+         dup(DOCEF_RIGHT_MACRO,copy->right_macro) &&
+         dup(DOCEF_BIN_PTR_LINK,copy->bin_ptr_link);
+    if (okay && (entry.de_flags&DOCEF_HAS_BIN)) {
+      auto *old=copy->bin_data;
+      const auto *tag=entry.de_flags&DOCEF_TAG?entry.tag:nullptr;
+      if (frame.execute && old) {
+        bin=reinterpret_cast<CDocBin *>(ident(old));
+        bin->data=ident(old->data);
+        copy->bin_num=doc.cur_bin_num;
+        bin->num=doc.cur_bin_num++;
+        copy->bin_data=bin;
+        bin->tag=tag && *tag?reinterpret_cast<char *>(frame.Invoke(tag,StrNewHC,task)):nullptr;
+      } else if (old && doc.cur_bin_num<INT32_MAX && (bin=DocBinCopy(doc,*old,tag))) {
+        bin->num=doc.cur_bin_num++;
+        copy->bin_data=bin;
+        copy->bin_num=bin->num;
       }
+      okay=bin!=nullptr;
+      if (bin)
+        QueIns(*bin,*doc.bin_head.last);
     }
+    if (okay)
+      okay=dup(DOCEF_REMALLOC_DATA,copy->data);
   }
   if (!okay) {
-    DocEntryPayload(copy->base, true);
+    if (bin) {
+      DocBinFree(*bin);
+      doc.cur_bin_num--;
+    }
+    copy->base.de_flags=owned;
+    DocEntryPayload(copy->base,true);
     Free(copy);
     return nullptr;
   }
-  copy->base.de_flags = entry.de_flags;
   return &copy->base;
+}
+
+CDocEntryBase *DocEntryCopy(CDoc &doc,const CDocEntryBase &entry)
+{
+  return DocEntryCopyCpp(doc,entry,{});
 }
 
 void DocEntryError(CDocEntry &entry)
@@ -250,21 +279,31 @@ void DocEntryError(CDocEntry &entry)
   entry.base.de_flags = 0;
 }
 
-extern "C" void DocEntryDelCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame)
+extern "C" void DocEntryDelCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame)
 {
-  if (&entry == &doc.head)
+  if (!doc || entry==&doc->head) {
+    RawPrintCpp(3000,"DocEntryDel",0,nullptr);
     return;
-  if (doc.cur_entry == &entry)
-    doc.cur_entry = entry.next;
-  entry.last->next = entry.next;
-  entry.next->last = entry.last;
-  DocEntryPayload(entry,true,&doc,frame);
-  DocEntryFree(&entry,frame);
+  }
+  if (doc->cur_entry==entry)
+    doc->cur_entry=entry->next;
+  entry->last->next=entry->next;
+  entry->next->last=entry->last;
+  DocEntryPayload(*entry,true,doc,frame);
+  DocEntryFree(entry,frame);
 }
 
 void DocEntryDel(CDoc &doc,CDocEntryBase &entry)
 {
-  DocEntryDelCpp(doc,entry,{});
+  DocEntryDelCpp(&doc,&entry,{});
+}
+
+static void DocEntryRemove(CDoc &doc,CDocEntryBase *entry,CExeFrame frame)
+{
+  if (frame.execute && doc_imports.DocEntryDel)
+    frame.Invoke(&doc,doc_imports.DocEntryDel,entry);
+  else
+    DocEntryDel(doc,*entry);
 }
 
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before)
@@ -275,7 +314,7 @@ void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before)
   before.last = &entry;
 }
 
-void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
+static void DocRemSoftNewLines(CDoc &doc,CDocEntryBase *start,CExeFrame frame)
 {
   CDocLock lock(doc);
   for (auto *entry = start ? start : doc.head.next; entry != &doc.head;) {
@@ -285,7 +324,7 @@ void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
         doc.cur_entry = next;
         doc.cur_col = next->min_col;
       }
-      DocEntryDel(doc, *entry);
+      DocEntryRemove(doc,entry,frame);
     } else if (start && entry->Type() == DOCT_NEW_LINE) {
       break;
     }
@@ -293,15 +332,20 @@ void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
   }
 }
 
-extern "C" void DocRemSoftNewLinesCpp(CDoc *doc,CDocEntryBase *entry)
+void DocRemSoftNewLines(CDoc &doc,CDocEntryBase *start)
+{
+  DocRemSoftNewLines(doc,start,{});
+}
+
+extern "C" void DocRemSoftNewLinesCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame)
 {
   if (!doc)
     doc=DocPut();
   if (doc)
-    DocRemSoftNewLines(*doc,entry);
+    DocRemSoftNewLines(*doc,entry,frame);
 }
 
-bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
+extern "C" bool DocInsEntryCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame)
 {
   CDocLock lock(doc);
   auto *position = doc.cur_entry;
@@ -316,7 +360,7 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
     } else if (column && position->tag &&
                !(position->de_flags & (DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
                                        DOCEF_HTML_LINK | DOCEF_BIN_PTR_LINK))) {
-      auto *suffix = DocEntryNewTag(doc,*position,position->tag+column);
+      auto *suffix=DocEntryTagCall(doc,*position,position->tag+column,frame);
       if (!suffix)
         return false;
       position->tag[column] = 0;
@@ -328,24 +372,40 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
   DocEntryInsert(entry, *position);
   doc.cur_entry = position;
   doc.cur_col = position->min_col;
-  if (position != &doc.head)
-    DocRemSoftNewLines(doc,position);
+  if (position!=&doc.head) {
+    if (frame.execute)
+      frame.Invoke(&doc,DocRemSoftNewLinesHC,position);
+    else
+      DocRemSoftNewLines(doc,position);
+  }
   return true;
 }
 
-void DocRst(CDoc &doc, bool is_old)
+bool DocInsEntry(CDoc &doc,CDocEntryBase &entry)
+{
+  return DocInsEntryCpp(doc,entry,{});
+}
+
+static void DocRst(CDoc &doc,bool is_old,CExeFrame frame)
 {
   CDocLock lock(doc);
   if (is_old) {
-    while (doc.head.next != &doc.head)
-      DocEntryDel(doc, *doc.head.next);
+    for (auto *entry=doc.head.next;entry!=&doc.head;) {
+      auto *next=entry->next;
+      DocEntryRemove(doc,entry,frame);
+      entry=next;
+    }
     for (auto *undo = doc.undo_head.next; undo != &doc.undo_head;) {
       auto *next = undo->next;
-      DocUndoDel(undo);
+      if (frame.execute && doc_imports.DocUndoDel)
+        frame.Invoke(&doc,doc_imports.DocUndoDel,undo);
+      else
+        DocUndoDel(undo);
       undo = next;
     }
-    while (doc.bin_head.next != &doc.bin_head)
-      DocBinFree(*doc.bin_head.next);
+    // DocRst frees just the data and record of each unclaimed bin.
+    while (doc.bin_head.next!=&doc.bin_head)
+      DocBinFree(*doc.bin_head.next,frame,!frame.execute);
   }
   doc.flags &= DOCF_BREAK_UNLOCKED;
   doc.head.next = doc.head.last = &doc.head;
@@ -368,65 +428,95 @@ void DocRst(CDoc &doc, bool is_old)
   doc.head.x = doc.head.y = doc.head.page_line_num = 0;
   doc.head.min_col = doc.head.max_col = 0;
   doc.head.settings = doc.settings_head;
-  doc.cur_entry = &doc.head;
-  doc.cur_col = doc.x = doc.y = doc.line_start_col = doc.top_line_num = 0;
-  DocRecalc(doc);
+  if (frame.execute && doc.doc_signature==DOC_SIGNATURE_VAL)
+    frame.Invoke(&doc,DocTopHC);
+  else
+    DocTop(doc);
 }
 
-extern "C" void DocRstCpp(CDoc *doc, uint8_t is_old)
+void DocRst(CDoc &doc,bool is_old)
+{
+  DocRst(doc,is_old,{});
+}
+
+extern "C" void DocRstCpp(CDoc *doc,uint8_t is_old,CExeFrame frame)
 {
   if (!doc)
-    doc = DocPut();
-  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL)
-    DocRst(*doc, is_old);
+    doc=DocPut();
+  // DocNew sets the signature after DocRst. DocDel clears it before DocRst.
+  if (doc)
+    DocRst(*doc,is_old,frame);
 }
 
-extern "C" CDoc *DocNewCpp(const char *filename, CTask *task)
+extern "C" CDoc *DocNewFrameCpp(const char *filename,CTask *task,CExeFrame frame)
 {
   if (!task)
-    task = CurrentTask();
-  auto *hc = MemTaskHeap(task);
-  auto *doc = reinterpret_cast<CDoc *>(CAlloc(sizeof(CDoc), hc));
+    task=CurrentTask();
+  auto alloc=[&](size_t size) {
+    if (frame.execute)
+      return reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(size),CAllocHC,task));
+    return CAlloc(size,MemTaskHeap(task));
+  };
+  auto *doc=reinterpret_cast<CDoc *>(alloc(sizeof(CDoc)));
   if (!doc)
     return nullptr;
-  doc->find_replace =
-      reinterpret_cast<CEdFindText *>(CAlloc(sizeof(CEdFindText), hc));
-  doc->dollar_buf_size = 84;
-  doc->dollar_buf = reinterpret_cast<char *>(MAlloc(doc->dollar_buf_size, hc));
-  if (!doc->find_replace || !doc->dollar_buf) {
-    Free(doc->find_replace);
-    Free(doc->dollar_buf);
-    Free(doc);
+  if (!filename)
+    filename=blkdev.tmp_filename?blkdev.tmp_filename:DFT_TMP_FILENAME;
+  size_t len=StrLen(filename);
+  if (len>=sizeof(doc->filename.name))
+    len=sizeof(doc->filename.name)-1;
+  MemCpy(doc->filename.name,filename,len);
+  doc->find_replace=reinterpret_cast<CEdFindText *>(alloc(sizeof(CEdFindText)));
+  if (!doc->find_replace) {
+    DocEntryFree(doc,frame);
     return nullptr;
   }
-  if (!filename)
-    filename = blkdev.tmp_filename ? blkdev.tmp_filename : DFT_TMP_FILENAME;
-  size_t len = StrLen(filename);
-  if (len >= sizeof(doc->filename.name))
-    len = sizeof(doc->filename.name) - 1;
-  MemCpy(doc->filename.name, filename, len);
-  doc->find_replace->scan_fwd = doc->find_replace->match_case =
-      doc->find_replace->pmt = true;
-  doc->mem_task = doc->win_task = task;
-  doc->left_click_link = reinterpret_cast<uintptr_t>(EdLeftClickLinkHC);
-  doc->max_entries = INT64_MAX;
-  DocRst(*doc, false);
-  doc->doc_signature = DOC_SIGNATURE_VAL;
+  doc->find_replace->scan_fwd=doc->find_replace->match_case=doc->find_replace->pmt=true;
+  doc->left_click_link=reinterpret_cast<uintptr_t>(EdLeftClickLinkHC);
+  doc->dollar_buf_size=84;
+  doc->dollar_buf=reinterpret_cast<char *>(frame.execute?
+      frame.Invoke(reinterpret_cast<void *>(doc->dollar_buf_size),_MALLOC,task):
+      uintptr_t(MAlloc(doc->dollar_buf_size,MemTaskHeap(task))));
+  if (!doc->dollar_buf) {
+    DocEntryFree(doc->find_replace,frame);
+    DocEntryFree(doc,frame);
+    return nullptr;
+  }
+  doc->max_entries=INT64_MAX;
+  doc->mem_task=doc->win_task=task;
+  if (frame.execute)
+    frame.Invoke(doc,DocRstHC,0);
+  else
+    DocRst(*doc,false);
+  doc->doc_signature=DOC_SIGNATURE_VAL;
   return doc;
 }
 
-extern "C" void DocDelCpp(CDoc *doc)
+extern "C" CDoc *DocNewCpp(const char *filename,CTask *task)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+  return DocNewFrameCpp(filename,task,{});
+}
+
+extern "C" void DocDelFrameCpp(CDoc *doc,CExeFrame frame)
+{
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return;
   DocLock(*doc);
   __atomic_store_n(&doc->doc_signature,0,__ATOMIC_RELEASE);
   WinDocReleaseForget(doc,nullptr);
-  DocRst(*doc, true);
-  Free(doc->find_replace);
-  Free(doc->dollar_buf);
+  if (frame.execute)
+    frame.Invoke(doc,DocRstHC,1);
+  else
+    DocRst(*doc,true);
+  DocEntryFree(doc->find_replace,frame);
+  DocEntryFree(doc->dollar_buf,frame);
   DocUnlock(*doc);
-  Free(doc);
+  DocEntryFree(doc,frame);
+}
+
+extern "C" void DocDelCpp(CDoc *doc)
+{
+  DocDelFrameCpp(doc,{});
 }
 
 extern "C" size_t DocSizeCpp(CDoc *doc)
