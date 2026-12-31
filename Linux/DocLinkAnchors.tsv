@@ -21,8 +21,9 @@ TaskMsg	Kernel/Job.UCPP	static CJob *TaskMsg(
 PostMsg	Kernel/Job.UCPP	static void PostMsg(
 PostMsgWait	Kernel/Job.UCPP	void PostMsgWaitCpp(
 Msg	Kernel/Job.UCPP	void MsgCpp(
-In	Kernel/Job.UCPP	void In(char *text)
-InStr	Kernel/Job.UCPP	bool InStrChecked(
+In	Kernel/Job.UCPP	void InGuest(
+InStr	Kernel/Job.UCPP	void InStrGuest(
+InFile	Kernel/Job.UCPP	void InFileGuest(
 XTalk	Kernel/Job.UCPP	void XTalkGuest(
 XTalkWait	Kernel/Job.UCPP	void XTalkWaitGuest(
 XTalkStr	Kernel/Job.UCPP	void XTalkStrGuest(

@@ -16,7 +16,7 @@ GLOBAL CmpJoinBufferHC:function (CmpJoinInlineHC-CmpJoinBufferHC)
 GLOBAL CmpJoinInlineHC:function (CmpJoinHC-CmpJoinInlineHC)
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
-EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,RaiseHolyC
+EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,_FREE,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp,CmpLoadDefinesHC
 
@@ -80,8 +80,10 @@ HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 	CALL	%2
 .free:
 	MOV	[RSP+8],RAX
-	MOV	RDI,[RSP]
-	CALL	_Z4FreePv
+	PUSH	RBX
+	PUSH	QWORD [RSP+8]
+	CALL	_FREE
+	POP	RBX
 	MOV	RAX,[RSP+8]
 	HC_FRAME_LEAVE
 	RET
@@ -130,11 +132,11 @@ HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 	RET
 %endmacro
 
-HOLYC_COMMAND ExePutSHC,ExePutSCpp,4
+HOLYC_COMMAND ExePutSHC,ExePutSCpp,4,0,HC_CALL_USER
 EXE_PRINT ExePrintHC,ExePutSHC
 EXE_FILE ExeFileHC,ExePutSHC
 RUN_FILE RunFileHC,ExeFileHC
-HOLYC_COMMAND ExePutS2HC,ExePutS2Cpp,3
+HOLYC_COMMAND ExePutS2HC,ExePutS2Cpp,3,0,HC_CALL_USER
 EXE_PRINT ExePrint2HC,ExePutS2HC
 EXE_FILE ExeFile2HC,ExePutS2HC
 RUN_FILE RunFile2HC,ExeFile2HC

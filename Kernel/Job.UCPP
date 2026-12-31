@@ -4,7 +4,7 @@
 // Based on Terry A. Davis's public-domain Kernel/Job.HC.
 
 extern "C" void _FREE(),ACAllocHC(),AStrNewHC(),AMAllocIdentHC(),StrPrintJoinHC(),MStrPrintHC();
-extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC(),JobDelHC();
+extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC();
 
 extern "C" void JobDelCpp(CJob *job)
 {
@@ -754,6 +754,34 @@ extern "C" void XTalkWaitGuest(CTask *task,const char *fmt,int64_t argc,
   frame.Invoke(task,TaskWaitHC,false);
 }
 
+extern "C" void InStrHC(),ExtDftHC(),Drv2LetHC();
+
+extern "C" void InStrGuest(char *buf,CExeFrame frame)
+{
+  auto *task=CurrentTask();
+  if (task->task_flags&TASKF_INPUT_FILTER_TASK)
+    frame.Invoke("%s",KExePrintHC,1,buf);
+  else
+    frame.Invoke(task,TaskTextHC,0,buf,JOBF_HIGHEST_PRIORITY);
+  frame.Invoke(buf,_FREE);
+}
+
+extern "C" void InFileGuest(const char *filename,CExeFrame frame)
+{
+  auto *name=reinterpret_cast<char *>(frame.Invoke(filename,ExtDftHC,"IN.Z"));
+  auto *task=CurrentTask();
+  auto letter=frame.Invoke(task->cur_dv,Drv2LetHC);
+  frame.Invoke("Cd(\"%C:%s\");;#include \"%s\"",InStrHC,3,letter,task->cur_dir,name);
+  frame.Invoke(name,_FREE);
+}
+
+extern "C" void InGuest(char *buf,CExeFrame frame)
+{
+  auto *st=reinterpret_cast<char *>(frame.Invoke(buf,AStrNewHC));
+  frame.Invoke("\"%%s\",%d;Free(%d);",InStrHC,2,st,st);
+  frame.Invoke(buf,_FREE);
+}
+
 bool InStrChecked(char *src)
 {
   if (!src)
@@ -789,8 +817,8 @@ extern "C" void InFileCpp(const char *filename)
                         reinterpret_cast<uintptr_t>(task->cur_dir),
                         reinterpret_cast<uintptr_t>(name)};
   auto *src = MStrPrintCpp("Cd(\"%C:%s\");;#include \"%s\"", 3, args);
-  Free(name);
   InStr(src);
+  Free(name);
 }
 
 void In(char *text)

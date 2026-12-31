@@ -6,7 +6,7 @@ BITS 64
 
 HC_KERNEL_FRAMES EXTERN
 GLOBAL JobDelHC
-EXTERN _FREE
+EXTERN _FREE,StrPrintJoinHC
 %define CJob_AUX_STR 0x40
 ; JobDelCpp has two fixed-argument calls. Keep both return sites in
 ; JobDel, even when the first pointer is null and a heap hook is active.
@@ -111,14 +111,14 @@ GLOBAL XTalkWaitHC
 EXTERN XTalkWaitGuest
 HOLYC_PRINT XTalkWaitHC,XTalkWaitGuest,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
 GLOBAL InStrHC
-EXTERN InStrCpp
-HOLYC_PRINT InStrHC,InStrCpp,1
+EXTERN InStrGuest
+HOLYC_PRINT InStrHC,InStrGuest,1,HC_JOIN,HC_CALL_PRINT_HEAP
 GLOBAL InFileHC
-EXTERN InFileCpp
-HOLYC_CPP InFileHC,InFileCpp,1
+EXTERN InFileGuest
+HOLYC_COMMAND InFileHC,InFileGuest,1,0,HC_CALL_PRINT_HEAP
 GLOBAL InHC
-EXTERN InCpp
-HOLYC_PRINT InHC,InCpp,1
+EXTERN InGuest
+HOLYC_PRINT InHC,InGuest,1,HC_JOIN,HC_CALL_PRINT_HEAP
 GLOBAL XTalkStrHC
 EXTERN XTalkStrGuest
 HOLYC_PRINT XTalkStrHC,XTalkStrGuest,2,HC_PRINT_FRAME,HC_CALL_USER

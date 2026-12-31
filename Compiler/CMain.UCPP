@@ -1124,6 +1124,7 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
 }
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
+extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC();
 extern "C" void ExePutSBodyHC();
 
 extern "C" void ExePutSHC(),UserTaskContHC(),ExeDocHC();
@@ -1205,7 +1206,11 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
                          CExeFrame frame)
 {
   auto *task=CurrentTask();
-  auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
+  if (!filename)
+    filename=blkdev.tmp_filename;
+  auto *cc=frame.execute ?
+      reinterpret_cast<CCmpCtrl *>(frame.Invoke(src,CmpCtrlNewHC,flags|CCF_DONT_FREE_BUF,filename)) :
+      CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename);
   ExeQueue(*task,*cc,htc);
   uint64_t result=0;
   const CExeBody body{nullptr,caller,frame};
@@ -1224,7 +1229,10 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
   QueRem(*cc);
   if (htc && cc->htc.next==htc->next)
     cc->htc.next=nullptr;
-  CmpCtrlDelCpp(cc);
+  if (frame.execute)
+    frame.Call(*cc,CmpCtrlDelHC);
+  else
+    CmpCtrlDelCpp(cc);
   return result;
 }
 
