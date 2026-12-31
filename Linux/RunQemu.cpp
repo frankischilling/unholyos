@@ -46,7 +46,8 @@ int main(int argc,char **argv)
   const char *allow=std::getenv("CI_KVM_ACL");
   if (allow && std::string_view(allow)=="1")
     for (int i=1;i<argc;i++)
-      if (std::string_view(argv[i])=="pc,accel=kvm:tcg") {
+      if (std::string_view(argv[i])=="pc,accel=kvm" ||
+          std::string_view(argv[i])=="pc,accel=kvm:tcg") {
         AllowKVM();
         break;
       }

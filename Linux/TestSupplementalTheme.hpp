@@ -99,9 +99,8 @@ static void VerifySupplementalTheme(CCharacterGraphicsTest &test)
   // Replay DrawIt offscreen at fixed beats after normal playback has finished.
   // Reset the seven birds' offsets and random seed for each independent frame.
   // The original DVD gives different title rasters on KVM and TCG.
-  // TestDistroBoot confirms the requested accelerator through QMP.
-  const auto *accel=std::getenv("FRAME_ACCEL");
-  const bool kvm=accel && std::string_view(accel)=="kvm";
+  // Use the accelerator QEMU selected after any fallback.
+  const bool kvm=vm.KvmEnabled();
   struct CThemeFrame
   {
     unsigned beat;

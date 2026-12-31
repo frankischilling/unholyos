@@ -507,13 +507,18 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-doc-tree test-doc-find test-doc-graphics test-terminal-file-menu \
                  test-doc-undo test-asm-float test-asm-grammar test-rip-address test-uasm-jit \
                  test-uasm-funrep test-format-missing-args test-compiler-parser-warning \
-                 test-extern-import-option test-aot-data-heap test-menu-diagnostic
+                 test-extern-import-option test-aot-data-heap test-menu-diagnostic \
+                 test-demo-tic-tac-toe
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
+                test-sprite-code test-sprite-text test-sprite-geometry test-sprite-curves \
+                test-sprite-interpolation test-sprite-mesh test-grab-mouse \
+                test-doc-sprite-hit test-doc-sprite-mesh test-ostest-games \
+                test-gr-models test-supplemental-theme \
                 $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-fixed-point-lecture test-ostest-apps test-tour-macros \
                 test-ostest-prefix-titanium test-source-map test-processor-services \
@@ -684,6 +689,16 @@ $(BUILD)/Linux/TestFAT32Reads: Linux/TestFAT32Reads.cpp Kernel/BlkDev/FileSysFAT
 .PHONY: test-fat32-reads
 test-fat32-reads: $(BUILD)/Linux/TestFAT32Reads $(FAT_DISK)
 	$< $(FAT_DISK)
+
+$(BUILD)/Linux/TestQemuStart: Linux/TestQemuStart.cpp Linux/TestQemuStart.hpp Linux/MakeDistroTests.mk
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: test-qemu-start
+test-qemu-start: $(BUILD)/Linux/TestQemuStart
+	$<
+
+test: test-qemu-start
 
 .PHONY: test-menu-diagnostic
 test-menu-diagnostic: $(TEST_ISO) $(BOOT_TEST)

@@ -406,9 +406,9 @@ int main(int argc, char **argv)
       if (!reference && geometry)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",
                               "Demo/Graphics");
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                  reference);
-      vm.Connect();
+      const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
+      vm.Connect(accel);
       DriveCharacterGraphics(
           vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
           false, false, false, false, false, false, false, false, {}, {},
