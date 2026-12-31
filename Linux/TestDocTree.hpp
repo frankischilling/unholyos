@@ -20,6 +20,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Command frames 1FFF DONE\n",{},true},
     {"exe-heap-frames","/ExeHeapFrames.HC","","Command heap frames "," DONE",
      "Command heap frames 7F 7F DONE\n",{},true},
+    {"cmp-heap-frames","/CmpHeapFrames.HC","","Cmp heap frames "," DONE",
+     "Cmp heap frames 1FF 1FF DONE\n",compiler_exception,true},
     {"stream-callers","/StreamCallers.HC","","Stream callers "," DONE",
      "Stream callers 7FFFFF DONE\n",{},true},
     {"init-callers","/InitCallers.HC","","Initializer callers "," DONE",

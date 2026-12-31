@@ -12,8 +12,6 @@ EXTERN LexStmt2BinCpp
 GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
 EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
 GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
-GLOBAL CmpJoinBufferHC:function (CmpJoinInlineHC-CmpJoinBufferHC)
-GLOBAL CmpJoinInlineHC:function (CmpJoinHC-CmpJoinInlineHC)
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,_FREE,RaiseHolyC
@@ -22,26 +20,51 @@ EXTERN CInitBootCpp,CInitCpp,CmpLoadDefinesHC
 
 HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3,0,HC_CALL_USER
 
-; CmpJoin owns a different part of a failed parse for each caller.
-; Pass CJoinOwner privately and keep the public frame and return PC.
-CmpJoinBufferHC:
-	MOV	EAX,1
-	JMP	CmpJoinHC.enter
-CmpJoinInlineHC:
-	MOV	EAX,2
-	JMP	CmpJoinHC.enter
-CmpJoinHC:
-	XOR	EAX,EAX
-.enter:
-	HC_FRAME_SETUP 4
-	MOV	R8,RBP
-	LEA	R9,[REL .execute]
-	SUB	RSP,16
-	MOV	[RSP],RAX
-	CALL	CmpJoinCpp
-	HC_FRAME_LEAVE
-	RET	32
-	HC_COMMAND_EXECUTE
+HOLYC_COMMAND CmpJoinHC,CmpJoinCpp,4,0,HC_CALL_USER
+; CMain.HC installs the catch on CmpJoin itself. Both the flags and
+; the compiler are visible through that frame while LexPutPos runs.
+GLOBAL CmpJoinTry:function (CmpJoinTry.end-CmpJoinTry)
+EXTERN LexPutPosHC
+CmpJoinTry:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	RBX
+	PUSH	RSI
+	LEA	RAX,[REL .accepted]
+	PUSH	RAX
+	LEA	RAX,[REL .catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RDI,[RBP+16]
+	MOV	RSI,[RBP+24]
+	MOV	RDX,[RSP]
+	CALL	CmpJoinBodyCpp
+	MOV	EBX,1
+	JMP	.done
+.catch:
+	MOV	RAX,[FS:0]
+	MOV	RCX,'Compiler'
+	CMP	[RAX+CTask_EXCEPT_CH],RCX
+	JNE	.return
+	TEST	BYTE [RBP+24],1	; CMPF_ASM_BLK
+	JNZ	.return
+	PUSH	QWORD [RBP+16]
+	CALL	LexPutPosHC
+	MOV	RAX,[FS:0]
+	MOV	BYTE [RAX+CTask_CATCH_EXCEPT],1
+.return:
+	RET
+.accepted:
+	CLD
+	XOR	EBX,EBX
+.done:
+	CALL	SysUntryHC
+	MOV	EAX,EBX
+	ADD	RSP,8
+	POP	RBX
+	POP	RBP
+	RET
+.end:
 
 HOLYC_COMMAND CmpBufHC,CmpBufCpp,5
 HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,3

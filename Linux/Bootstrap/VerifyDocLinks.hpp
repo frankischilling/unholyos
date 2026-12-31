@@ -208,10 +208,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(destination(name)==destination(name+"Linked"),"Wrong parser body for "+name);
     check(destination(name),name+"Linked(");
     check(destination(name+"Cpp"),name+"Cpp(");
-    if (name=="CmpJoin")
-      check(destination("CmpJoinHC"),"CmpJoinHC:");
-    else
-      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
   }
   for (const std::string name:{"PrsAsmImm","PrsAsmArg","PrsAsmDefine","PrsBinFile","AsmResolve"}) {
     check(destination(name),name+"(");

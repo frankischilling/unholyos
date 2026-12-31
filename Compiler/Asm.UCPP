@@ -615,11 +615,6 @@ static void PrsBinFile(CCmpCtrl &cc,const CStmtCaller &caller)
 }
 
 extern "C" void AsmLineLstCpp(CCmpCtrl &cc);
-extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name);
-extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
-extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
-                                         CHashClass *c,int64_t flags);
-
 static CHashExport *AsmNewSym(CCmpCtrl &cc,const CStmtCaller &caller)
 {
   auto *sym=CCmpHeap(&caller.frame).Zero<CHashExport>();
@@ -652,22 +647,17 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CStmtCaller &caller)
     caller.Except(cc,"attempt to define import at ");
   sym->val=ctrl.rip;
   caller.Lex(cc);
-  if (cc.token!=':' && (cc.token!=TK_DBL_COLON || (h.type&HTF_LOCAL))) {
-    if (fresh)
-      HashDel(&h);
+  if (cc.token!=':' && (cc.token!=TK_DBL_COLON || (h.type&HTF_LOCAL)))
     caller.Except(cc,"Expecting ':' at ");
-  }
   if (fresh) {
     const bool local=h.str[0]=='@' && h.str[1]=='@';
-    if (local && cc.token==TK_DBL_COLON) {
-      HashDel(&h);
+    if (local && cc.token==TK_DBL_COLON)
       caller.Except(cc,"No local glbl exports at ");
-    }
     HashAdd(&h,local ? cc.htc.local_hash_table : cc.htc.glbl_hash_table);
     if (cc.htc.local_var_lst) {
       auto *lb=COCGoToLabelFindCpp(cc,h.str);
       if (!lb) {
-        lb=COCMiscNewCpp(cc,CMT_ASM_LABEL);
+        lb=caller.COCMiscNew(cc,CMT_ASM_LABEL);
         lb->str=CCmpHeap(&caller.frame).Copy(h.str);
         if (!lb->str)
           RaiseHolyC(0x6D654D74754FULL);
@@ -677,7 +667,7 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CStmtCaller &caller)
       lb->flags|=CMF_DEFINED;
       lb->rip=ctrl.rip;
       ++lb->use_cnt;
-      ICAddCpp(cc,IC_LABEL,reinterpret_cast<int64_t>(lb),nullptr,0);
+      caller.ICAdd(cc,IC_LABEL,reinterpret_cast<int64_t>(lb),nullptr);
     }
   }
   if (cc.token==TK_DBL_COLON) {

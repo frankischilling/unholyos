@@ -4,9 +4,20 @@
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),COCCompileHC();
 extern "C" void ExeCmdLineHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
-extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC(),CmpJoinInlineHC();
+extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC();
 extern "C" void CmpFixUpJITAsmHC();
 extern "C" void PrsTypeHC(),PrsGlblInitHC(),PrsExpressionHC(),PrsFunCallHC(),PrsNoWarnHC();
+
+extern "C" void PrsClassNewHC(),PrsFunNewHC(),HashSrcFileSetHC();
+extern "C" void ClassMemberLstDelHC(),MemberLstDelHC();
+
+static void PrsSourceLink(CCmpCtrl &cc,CHashSrcSym &sym,int64_t offset,const CStmtCaller &caller)
+{
+  if (caller.frame.execute && CCmpHeap::Active())
+    caller.frame.Call(cc,HashSrcFileSetHC,&sym,offset);
+  else
+    HashSrcFileSetCpp(&cc,&sym,offset);
+}
 
 // Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
@@ -25,18 +36,21 @@ CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is
       UnusedExternWarningLinked(cc,*c,{UnusedExternWarningHC,&caller});
   }
   if (c) {
-    Free(const_cast<char *>(c->sym.src_link));
-    Free(const_cast<char *>(c->sym.idx));
-    c->sym.src_link=c->sym.idx=nullptr;
+    CCmpHeap heap(&caller.frame);
+    heap.Release(c->sym.src_link);
+    c->sym.src_link=nullptr;
+    heap.Release(c->sym.idx);
+    c->sym.idx=nullptr;
   } else {
-    c=PrsClassNewCpp();
+    c=caller.frame.execute && CCmpHeap::Active() ?
+        reinterpret_cast<CHashClass *>(caller.frame.Invoke0(PrsClassNewHC)) : PrsClassNewCpp();
     c->sym.hash.str=cc.cur_str;
     cc.cur_str=nullptr;
     HashAdd(&c->sym.hash,table);
   }
   if (is_extern) {
     __atomic_fetch_or(&c->flags,CF_EXTERN,__ATOMIC_SEQ_CST);
-    HashSrcFileSetCpp(&cc,&c->sym,0);
+    PrsSourceLink(cc,c->sym,0,caller);
     caller.Lex(cc);
     return c;
   }
@@ -44,7 +58,7 @@ CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is
   if (flags&FSF_PUBLIC)
     c->sym.hash.type|=HTF_PUBLIC;
   c->sym.hash.use_cnt=0;
-  HashSrcFileSetCpp(&cc,&c->sym,cc.last_U16=='\n'?-1:0);
+  PrsSourceLink(cc,c->sym,cc.last_U16=='\n'?-1:0,caller);
   if (caller.Lex(cc)==':') {
     if (caller.Lex(cc)!=TK_IDENT || !cc.hash_entry || !(cc.hash_entry->type&HTT_CLASS))
       caller.Except(cc,"Invalid class at ");
@@ -76,6 +90,7 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
   CHashClass *header_return=nullptr;
   CMemberLst *header_lst=nullptr;
   int64_t header_args=0;
+  CCmpHeap heap(&caller.frame);
   if (name) {
     if (cc.flags&CCF_AOT_COMPILE) {
       f=reinterpret_cast<CHashFun *>(HashFind(name,table,HTT_FUN));
@@ -91,17 +106,24 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
   }
   if (f) {
     f->used_reg_mask=PRS_FUN_REGS;
-    Free(const_cast<char *>(f->cls.sym.src_link));
-    Free(const_cast<char *>(f->cls.sym.idx));
-    f->cls.sym.src_link=f->cls.sym.idx=nullptr;
-    Free(const_cast<char *>(name));
+    heap.Release(f->cls.sym.src_link);
+    f->cls.sym.src_link=nullptr;
+    heap.Release(f->cls.sym.idx);
+    f->cls.sym.idx=nullptr;
+    heap.Release(name);
     header_args=f->arg_cnt;
     header_lst=f->cls.member_lst_and_root;
     header_return=f->return_class;
     f->cls.member_lst_and_root=nullptr;
-    ClassMemberLstDel(&f->cls);
+    if (heap.frame)
+      heap.frame->Invoke(&f->cls,ClassMemberLstDelHC);
+    else
+      ClassMemberLstDel(&f->cls);
   } else {
-    f=static_cast<CHashFun *>(PrsMemory(PrsFunNew()));
+    f=heap.frame ? reinterpret_cast<CHashFun *>(heap.frame->Invoke0(PrsFunNewHC)) :
+        PrsFunNewCpp();
+    f->used_reg_mask=PRS_FUN_REGS;
+    f->clobbered_reg_mask=REGG_CLOBBERED+REGG_STK_TMP;
     f->cls.sym.hash.str=name;
     f->exe_addr=cc.flags&CCF_AOT_COMPILE?reinterpret_cast<uint8_t *>(cc.aotc->rip):
                                         reinterpret_cast<uint8_t *>(UndefinedExternHC);
@@ -114,7 +136,7 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
   sym.hash.type=(sym.hash.type&~HTF_PUBLIC)|((flags&FSF_PUBLIC)?HTF_PUBLIC:0);
   f->return_class=result;
   sym.hash.use_cnt=0;
-  HashSrcFileSetCpp(&cc,&sym,0);
+  PrsSourceLink(cc,sym,0,caller);
   caller.Parse(cc,PrsVarLstHC,PrsVarLstLinked,f->cls,PRS1B_FUN_ARG<<8,0);
   f->arg_cnt=f->cls.member_cnt;
   if (f->arg_cnt && f->arg_cnt<=INT16_MAX/8 && !(f->cls.flags&FF_DOT_DOT_DOT))
@@ -134,7 +156,10 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
         cc.warning_cnt++;
       }
     }
-    MemberLstDelCpp(header_lst);
+    if (heap.frame)
+      heap.frame->Invoke(header_lst,MemberLstDelHC);
+    else
+      MemberLstDelCpp(header_lst);
   }
   return f;
 }
@@ -186,38 +211,46 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
   cc.flags&=~CCF_NO_REG_OPT;
   auto *f=cc.htc.local_var_lst=cc.htc.fun=
       caller.Parse(cc,PrsFunJoinHC,PrsFunJoinLinked,result,name,flags);
-  COCPushCpp(cc);
+  if (caller.frame.execute)
+    caller.frame.Call(cc,COCPushHC);
+  else
+    COCPushCpp(cc);
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
   COCInitCpp(cc);
-  ICAddCpp(cc,IC_ENTER,0,nullptr);
+  caller.ICAdd(cc,IC_ENTER,0,nullptr);
   auto *saved=cc.lb_leave;
-  cc.lb_leave=COCMiscNewCpp(cc,CMT_LABEL);
+  cc.lb_leave=caller.COCMiscNew(cc,CMT_LABEL);
   cc.flags&=~CCF_HAS_RETURN;
   caller.Stmt(cc,0,nullptr,0);
   if (cc.max_line<cc.min_line)
     cc.max_line=cc.min_line;
   if (result->size && !(cc.flags&CCF_HAS_RETURN))
     caller.WarnLex(cc,"Function should return val ");
-  PrsBranch(cc,IC_LABEL,cc.lb_leave);
+  caller.ICAdd(cc,IC_LABEL,reinterpret_cast<int64_t>(cc.lb_leave),nullptr);
   bool catch_return=cc.lb_leave->flags&CMF_CATCH_RETURN;
   cc.lb_leave->flags&=~CMF_CATCH_RETURN;
   cc.lb_leave=saved;
-  ICAddCpp(cc,IC_LEAVE,0,result,catch_return?ICF_CATCH_RETURN:0);
+  caller.ICAdd(cc,IC_LEAVE,0,result,catch_return?ICF_CATCH_RETURN:0);
   f->cls.size&=~7LL;
   auto &sym=f->cls.sym;
-  CDbgInfo *dbg=nullptr;
   int64_t size;
+  auto compile=[&] {
+    if (caller.frame.execute)
+      return reinterpret_cast<uint8_t *>(caller.frame.Call(cc,COCCompileHC,&size,&sym.dbg_info,nullptr));
+    CDbgInfo *dbg=nullptr;
+    auto *code=COCCompileLinked(cc,&size,&dbg,nullptr,{COCCompileHC,&caller});
+    sym.dbg_info=dbg;
+    return code;
+  };
   if (cc.flags&CCF_AOT_COMPILE) {
     f->exe_addr=reinterpret_cast<uint8_t *>(cc.aotc->rip);
     sym.hash.type|=HTF_EXPORT|HTF_RESOLVE;
-    if (auto *code=COCCompileLinked(cc,&size,&dbg,nullptr,{COCCompileHC,&caller}))
-      PrsStoreCode(cc,code,size);
-    sym.dbg_info=dbg;
+    if (auto *code=compile())
+      PrsStoreCode(cc,code,size,caller.frame);
   } else {
     auto trace=cc.opts&OPTF_TRACE;
     cc.opts&=~OPTF_TRACE;
-    f->exe_addr=COCCompileLinked(cc,&size,&dbg,nullptr,{COCCompileHC,&caller});
-    sym.dbg_info=dbg;
+    f->exe_addr=compile();
     if (trace) {
       cc.opts|=trace;
       UnCpp(f->exe_addr,size,64);
@@ -225,7 +258,10 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
     SysSymImportsResolveCpp(sym.hash.str,0);
   }
   __atomic_fetch_and(&f->cls.flags,~CF_EXTERN,__ATOMIC_SEQ_CST);
-  COCPopCpp(cc);
+  if (caller.frame.execute)
+    caller.frame.Call(cc,COCPopHC);
+  else
+    COCPopCpp(cc);
   for (auto *m=f->cls.member_lst_and_root;m;m=m->next) {
     const char *fmt=nullptr;
     if (m->flags&MLF_NO_UNUSED_WARN) {
@@ -431,7 +467,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     h.str=name;
     g->size=bytes;
     g->dim.total_cnt=count;
-    HashSrcFileSetCpp(&cc,&g->sym,cc.last_U16=='\n'?-1:0);
+    PrsSourceLink(cc,g->sym,cc.last_U16=='\n'?-1:0,caller);
     if (ptr) {
       g->fun_ptr=ptr;
       g->flags|=GVF_FUN;
@@ -932,17 +968,14 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CStmtCaller &caller,int64_t &flags,boo
 {
   bool shared=(cc.flags&CCF_AOT_COMPILE) || cc.aot_depth;
   auto opt=single?CMPF_ONE_ASM_INS:0;
-  auto join=[&](bool nested) {
-    if (caller.frame.execute) {
-      auto entry=nested?CmpJoinInlineHC:CmpJoinHC;
-      return reinterpret_cast<CAOTABI *>(caller.frame.Call(cc,entry,CMPF_ASM_BLK|opt,nullptr,0));
-    }
-    return CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller},
-                         nested?CJoinOwner::Inline:CJoinOwner::Caller);
+  auto join=[&] {
+    if (caller.frame.execute)
+      return reinterpret_cast<CAOTABI *>(caller.frame.Call(cc,CmpJoinHC,CMPF_ASM_BLK|opt,nullptr,0));
+    return CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller});
   };
   if (inline_asm) {
-    if (auto *aot=join(cc.aot && (cc.flags&CCF_AOT_COMPILE)))
-      ICAddCpp(cc,IC_ASM,reinterpret_cast<int64_t>(aot),nullptr);
+    if (auto *aot=join())
+      caller.ICAdd(cc,IC_ASM,reinterpret_cast<int64_t>(aot),nullptr);
     if (!single)
       caller.Lex(cc);
     return;
@@ -954,7 +987,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CStmtCaller &caller,int64_t &flags,boo
     if (!single && (cc.flags&CCF_AOT_COMPILE) && cc.aot_depth==1)
       caller.Lex(cc);
   } else {
-    if (auto *aot=join(false)) {
+    if (auto *aot=join()) {
       // Top-level asm owns a separate buffer. Inline asm is part of the
       // enclosing function, and ORG names caller storage.
       auto *code=aot->buf;
@@ -1052,11 +1085,11 @@ static void PrsReturn(CCmpCtrl &cc,int64_t tries,const CStmtCaller &caller)
     if (!result->size)
       caller.WarnLex(cc,"Function should NOT return val ");
     PrsValue(cc,caller);
-    ICAddCpp(cc,IC_RETURN_VAL,0,result);
+    caller.ICAdd(cc,IC_RETURN_VAL,0,result);
     cc.flags|=CCF_HAS_RETURN;
   } else if (result->size)
     caller.WarnLex(cc,"Function should return val ");
-  PrsBranch(cc,IC_JMP,cc.lb_leave);
+  caller.ICAdd(cc,IC_JMP,reinterpret_cast<int64_t>(cc.lb_leave),nullptr);
 }
 
 static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_flags,

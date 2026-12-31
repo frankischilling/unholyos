@@ -332,10 +332,12 @@ uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *s
   if (!ok && CurrentTask()->except_ch!=COMPILER_ERROR)
     RethrowHolyC();
   if (!stack) {
-    bool unbalanced=ps->ptr;
-    heap.Release(ps);
-    if (unbalanced)
+    if (ps->ptr) {
+      if (!caller.frame.execute && (cc.flags&CCF_KERNEL_IMAGE))
+        heap.Release(ps);
       caller.Except(cc,"Compiler Parse Error at ");
+    }
+    heap.Release(ps);
   }
   if (ok) {
     if (end)
