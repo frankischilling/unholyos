@@ -20,7 +20,7 @@ EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,_FREE,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp,CmpLoadDefinesHC
 
-HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3
+HOLYC_COMMAND LexStmt2BinHC,LexStmt2BinCpp,3,0,HC_CALL_USER
 
 ; CmpJoin owns a different part of a failed parse for each caller.
 ; Pass CJoinOwner privately and keep the public frame and return PC.
@@ -133,6 +133,52 @@ HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 %endmacro
 
 HOLYC_COMMAND ExePutSHC,ExePutSCpp,4,0,HC_CALL_USER
+
+; Use ExePutS's RBP for both handlers and the two compiler calls.
+; RDI is the HolyC frame, RSI the queued compiler and RDX the result.
+GLOBAL ExePutSTry:function (ExePutSTry.end-ExePutSTry)
+EXTERN SysTryHC,SysUntryHC,LexHC,ExeCmdLineHC
+ExePutSTry:
+	PUSH	RBP
+	MOV	RBP,RDI
+	PUSH	RBX		; CExcept restores R12 through R15, but omits RBX.
+	PUSH	RDX
+	LEA	RAX,[REL .accepted]
+	PUSH	RAX
+	LEA	RAX,[REL .catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	PUSH	RSI
+	CALL	LexHC
+	PUSH	RSI
+	CALL	ExeCmdLineHC
+	POP	RDX
+	MOV	[RDX],RAX
+	MOV	EBX,1
+	JMP	.done
+.catch:
+	MOV	RAX,[FS:0]
+	MOV	RCX,'Compiler'
+	CMP	[RAX+CTask_EXCEPT_CH],RCX
+	JE	.accept
+	MOV	RCX,'Break'
+	CMP	[RAX+CTask_EXCEPT_CH],RCX
+	JNE	.return
+.accept:
+	MOV	BYTE [RAX+CTask_CATCH_EXCEPT],1
+.return:
+	RET
+.accepted:
+	CLD
+	ADD	RSP,8
+	XOR	EBX,EBX
+.done:
+	CALL	SysUntryHC
+	MOV	EAX,EBX
+	POP	RBX
+	POP	RBP
+	RET
+.end:
 EXE_PRINT ExePrintHC,ExePutSHC
 EXE_FILE ExeFileHC,ExePutSHC
 RUN_FILE RunFileHC,ExeFileHC

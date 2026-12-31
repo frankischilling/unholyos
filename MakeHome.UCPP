@@ -79,7 +79,7 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
     pending = next;
   }
   bool resolved=false;
-  if (ExePutSCpp(decls,nullptr,CCF_JUST_LOAD,nullptr)) {
+  if (CallHolyC4(uintptr_t(ExePutSHC),uintptr_t(decls),0,CCF_JUST_LOAD,0)) {
     // ExePutS assigns the temporary document to each declaration. Link the
     // verified adapters to the definitions a user would edit in TempleOS.
     unsigned i=0;

@@ -1290,6 +1290,12 @@ after each failed reload and restores the original dictionary.
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [ExeHeapFrames.HC](../Linux/Fixtures/ExeHeapFrames.HC) compiles
+  `42;` with both command entries. It tracks the title and machine code
+  through allocation and release, the two final `ICAdd` calls, the first
+  optimizer pass and three queue releases. It also checks that only
+  `ExePutS` installs its own handler. Both guests printed
+  `Command heap frames 7F 7F DONE` in VMware.
 - [StreamFrames.HC](../Linux/Fixtures/StreamFrames.HC) checks 42
   executions of `#exe` in fresh tasks. An uncaught tag leaves the
   interrupted compiler on the queue, even during the first `Lex` call.

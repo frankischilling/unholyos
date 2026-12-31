@@ -204,6 +204,9 @@ GLOBAL ExeCmdLineCall
 EXTERN _CALL
 ExeCmdLineCall:
 	HC_CALL_CODE
+GLOBAL ExeCmdLineHeap
+ExeCmdLineHeap:
+	HC_COMMAND_EXECUTE HC_CALL_USER
 ; Keep the late-bound LexStmt2Bin call inside the ExeCmdLine address range.
 GLOBAL ExeCmdLineLex,__exe_cmd_line_asm_end
 CALL_HOLYC_CALLBACK ExeCmdLineLex,3,R8

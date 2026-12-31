@@ -151,13 +151,19 @@ static CIntermediateCodeABI *PrsBranch(CCmpCtrl &cc,int op,CCodeMisc *label)
   return ICAddCpp(cc,op,reinterpret_cast<int64_t>(label),nullptr);
 }
 
-void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size)
+extern "C" void AOTStoreCodeU64HC();
+
+void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size,CExeFrame frame)
 {
-  if (cc.aotc->lst) {
+  CCmpHeap heap(&frame);
+  if (cc.aotc->lst || heap.frame) {
     for (int64_t j=0;j<size;j+=8) {
       uint64_t q=0;
       MemCpy(&q,code+j,size-j<8?size-j:8);
-      AOTStoreCodeU64Cpp(cc,q);
+      if (heap.frame)
+        frame.Call(cc,AOTStoreCodeU64HC,q);
+      else
+        AOTStoreCodeU64Cpp(cc,q);
     }
   } else {
     AOTStoreBytes(cc,code,size);
@@ -166,7 +172,7 @@ void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size)
       AOTStoreBytes(cc,reinterpret_cast<uint8_t *>(&zero),8-(size&7));
     }
   }
-  Free(code);
+  heap.Release(code);
 }
 
 // Temporary flags on this function's leave label, cleared before optimization.

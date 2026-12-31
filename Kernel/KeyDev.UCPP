@@ -267,20 +267,22 @@ extern "C" uint64_t PutKeyCpp(int64_t ch,int64_t sc)
   return PutKey(ch,sc,{});
 }
 
-extern "C" bool KDInputFilterPutKeyCpp(int64_t ch, int64_t sc)
+extern "C" void MsgHC();
+
+extern "C" bool KDInputFilterPutKeyCpp(int64_t ch,int64_t sc,CExeFrame frame)
 {
   if (!(CurrentTask()->task_flags & TASKF_INPUT_FILTER_TASK))
     return false;
-  MsgCpp(MSG_KEY_DOWN, ch, sc, 0);
+  frame.Invoke(reinterpret_cast<void *>(MSG_KEY_DOWN),MsgHC,ch,sc,0);
   return true;
 }
 
-extern "C" bool KDInputFilterPutSCpp(const uint8_t *text)
+extern "C" bool KDInputFilterPutSCpp(const uint8_t *text,CExeFrame frame)
 {
   if (!(CurrentTask()->task_flags & TASKF_INPUT_FILTER_TASK))
     return false;
   while (*text)
-    MsgCpp(MSG_KEY_DOWN, *text++, 0, 0);
+    frame.Invoke(reinterpret_cast<void *>(MSG_KEY_DOWN),MsgHC,*text++,0,0);
   return true;
 }
 

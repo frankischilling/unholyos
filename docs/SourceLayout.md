@@ -10033,6 +10033,20 @@ declarations and error recovery. A missing `catch` exercises both paths.
 The linked parser raises `Compiler` and restores the enclosing command
 queue. The indexed parser reports a failed statement without a JIT throw.
 
+The catch and untry labels in `Compiler/CMain.asm` use the original
+`ExePutS` frame. The catch accepts `Compiler` and `Break`. Other tags
+reach the enclosing handler while the interrupted compiler is still
+queued. The adapter saves RBX because the exception record restores
+R12 through R15 and leaves RBX to the caller. `ExePutS2` calls `Lex`
+and `ExeCmdLine` directly.
+
+`Kernel/KTask.UCPP` uses `StrNew` and `Free` on the command frame for
+the saved title. A title that fills the field without a terminator uses
+a bounded copy. The input filter sends both individual keys and each
+byte of a string through `Msg`, as in `Kernel/KeyDev.HC`. A heap hook
+can follow those messages through `TaskMsg`, `PostMsg` and `Msg` back
+to the filter.
+
 Four source entries in `Linux/Fixtures/ProbeAOT.LST` carry the
 `indexed` prefix. `RegisterAllocationNativeProbe.HC` checks the indexed
 emitter's frame slots. `AddressFoldNativeProbe.HC` inspects the bytes of

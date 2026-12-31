@@ -43,17 +43,21 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file);
 class CExeCmdLineTitle
 {
 public:
-  explicit CExeCmdLineTitle(CTask &task,const CExeContext *context=nullptr)
-    : task(task),title_src(task.title_src)
+  explicit CExeCmdLineTitle(CTask &task,const CExeContext *context=nullptr,CExeFrame caller={})
+    : task(task),frame(caller),title_src(task.title_src)
   {
     // ExeCmdLine saves a string on this task's heap, even for a locked
     // title. Bound the copy when HolyC fills the whole field.
     size_t size=0;
     while (size<sizeof(task.task_title) && task.task_title[size++]) {}
-    title=MAlloc(size,task.data_heap);
-    if (!title)
-      RaiseHolyC(0x6D654D74754FULL);
-    MemCpy(title,task.task_title,size);
+    if (frame.execute && !task.task_title[size-1])
+      title=reinterpret_cast<uint8_t *>(frame.Invoke(task.task_title,StrNewHC,nullptr));
+    else {
+      title=MAlloc(size,task.data_heap);
+      if (!title)
+        RaiseHolyC(0x6D654D74754FULL);
+      MemCpy(title,task.task_title,size);
+    }
     if (context && context->saved_title)
       *context->saved_title=title;
     if (title_src!=TTS_LOCKED_CONST)
@@ -63,7 +67,10 @@ public:
   ~CExeCmdLineTitle()
   {
     TaskTitleRestore(task,title_src,title);
-    Free(title);
+    if (frame.execute)
+      frame.Invoke(title,_FREE);
+    else
+      Free(title);
   }
 
   void Update(const CLexFile *file)
@@ -74,6 +81,7 @@ public:
 
 private:
   CTask &task;
+  CExeFrame frame;
   uint8_t title_src,*title;
 };
 
@@ -155,6 +163,8 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
   }
 }
 
+extern "C" uint64_t ExeCmdLineHeap(const void *,const uintptr_t *,void (*)(),size_t,
+                                    const uint64_t *);
 extern "C" uint8_t *ExeCmdLineLex(uintptr_t lex_stmt,CCmpCtrl *cc,int64_t *type,
                                   int64_t flags,const uintptr_t *frame);
 extern "C" uint64_t ExeCmdLineCall(const uint8_t *machine,const uintptr_t *frame);
@@ -175,7 +185,8 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
     if (!lex_stmt)
       RaiseHolyC(COMPILER_ERROR);
   }
-  CExeCmdLineTitle title(task,context);
+  const CExeFrame caller{frame,frame?ExeCmdLineHeap:nullptr};
+  CExeCmdLineTitle title(task,context,caller);
   uint64_t result = 0;
   while (cc->token != TK_EOF &&
          (cc->token != '}' || !(cc->flags & CCF_EXE_BLK))) {
@@ -196,8 +207,12 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *contex
       result=frame ? ExeCmdLineCall(machine,frame) : CallHolyC0(machine);
       ExeCmdLineAnswer(task,*cc,result,type,start);
     }
-    if (!(cc->flags & CCF_HAS_MISC_DATA))
-      Free(machine);
+    if (!(cc->flags & CCF_HAS_MISC_DATA)) {
+      if (frame)
+        caller.Invoke(machine,_FREE);
+      else
+        Free(machine);
+    }
   }
   return cc->flags & CCF_JUST_LOAD ? !cc->error_cnt : result;
 }

@@ -52,8 +52,8 @@ HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
 HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4
 HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
 HOLYC_CPP KDRawPutSHC,KDRawPutSCpp,1,1
-HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
-HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1
+HOLYC_COMMAND KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1,HC_CALL_USER
+HOLYC_COMMAND KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1,HC_CALL_USER
 HOLYC_CPP CtrlAltDelHC,CtrlAltDelCpp,1
 HOLYC_CPP CtrlAltCHC,CtrlAltCCpp,1
 HOLYC_CPP CtrlAltDHC,CtrlAltDCpp,1
