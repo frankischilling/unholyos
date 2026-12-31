@@ -23,29 +23,7 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
     click_cell(visible(wait_text(label)).find(label), mouse);
   };
   const auto choose_main = [&](std::string_view label) {
-    size_t pos = std::string::npos;
-    const auto failure = "Missing drawing menu item " + std::string(label);
-    wait(
-        [&](const Cells &cells) {
-          const auto screen = visible(cells);
-          const auto header = screen.find("Sprite Main Menu");
-          const auto footer =
-              screen.find("Right-Click to get back to this menu.", header);
-          if (footer == std::string::npos)
-            return false;
-          const auto col = footer % 81;
-          for (size_t row = header / 81 + 1; row < footer / 81; ++row) {
-            const auto start = row * 81 + col;
-            if (screen.compare(start, label.size(), label) == 0 &&
-                screen[start + label.size()] == ' ') {
-              pos = start;
-              return true;
-            }
-          }
-          return false;
-        },
-        failure.c_str());
-    click_cell(pos, mouse);
+    click_sprite_menu("Sprite Main Menu", label, mouse);
   };
   const auto wait_for_action = [&](std::string_view title) {
     const auto failure =

@@ -21,6 +21,9 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   const auto choose = [&](std::string_view label) {
     click_cell(visible(wait_text(label)).find(label), mouse);
   };
+  const auto bitmap = [&](std::string_view label) {
+    click_sprite_menu("Sprite BitMap Menu", label, mouse);
+  };
   // Undo and Trim reopen the same menu. The old pixels can outlive the
   // popup, and the next task can reuse its address.
   const auto menu_task = [&](uint64_t previous) {
@@ -41,7 +44,7 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   };
   const auto reopen_menu = [&](std::string_view label) {
     const auto previous = menu_task(UINT64_MAX);
-    choose(label);
+    bitmap(label);
     menu_task(previous);
   };
   const auto mode = [&](std::string_view label) {
@@ -56,7 +59,7 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
               reinterpret_cast<const char *>(data.data()), sizeof(data));
           return title.starts_with(label) && title[label.size()] == '\0';
         },
-        "The bitmap tool did not take mouse input");
+        ("The bitmap tool did not take mouse input for " + std::string(label)).c_str());
   };
 
   vm.ResetDeadline(220s);
@@ -81,36 +84,33 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
     click(25, 24, true);
     wait_text("Sprite BitMap Menu");
   };
-  choose("Convert to BitMap or Edit BitMap");
+  click_sprite_menu("Sprite Main Menu", "+] Convert to BitMap or Edit BitMap", mouse);
   wait_text("Background Color");
   choose("WHITE");
   wait_text("Use These Extents");
   choose("Drag-Out New Extents");
   mode("BitMap");
   drag(24, 23, 8, 9);
-  wait_text("Sprite BitMap Menu");
-  choose("Color        ");
+  bitmap("Color");
   choose("BLUE");
-  wait_text("Sprite BitMap Menu");
-  choose("Point");
+  bitmap("Point");
   mode("Point");
   click(23, 22);
   reopen();
   reopen_menu("Undo");
-  choose("Rect");
+  bitmap("Rect");
   mode("Rect");
   drag(13, 11, 15, 13);
   reopen();
-  choose("Copy to Clip");
+  bitmap("Copy to Clip");
   mode("Copy");
   drag(12, 10, 16, 14);
-  wait_text("Sprite BitMap Menu");
-  choose("Paste Transparent Clip");
+  bitmap("Paste Transparent Clip");
   mode("Paste Transparent");
   click(18, 16);
   reopen();
   reopen_menu("Trim to Extents");
-  choose("Exit  Sprite");
+  bitmap("Exit  Sprite");
   const auto capture_sprite = [&](const char *name) {
     wait(
         [&](const Cells &cells) {
@@ -158,18 +158,17 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   x0 = int64_t(ReadPhysical<1>(vm, anchor[0])[0]);
   y0 = int64_t(ReadPhysical<1>(vm, anchor[1])[0]);
   choose("(10,10):3W,2H");
-  choose("Convert to BitMap or Edit BitMap");
+  click_sprite_menu("Sprite Main Menu", "+] Convert to BitMap or Edit BitMap", mouse);
   wait_text("Background Color");
   choose("WHITE");
   choose("Use These Extents");
-  wait_text("Sprite BitMap Menu");
-  choose("Point");
+  bitmap("Point");
   mode("Point");
   click(12, 11);
   reopen();
-  choose("Abort Sprite");
+  bitmap("Abort Sprite");
   wait_text("Convert to BitMap or Edit BitMap");
-  choose("Exit  Sprite");
+  click_sprite_menu("Sprite Main Menu", "Exit  Sprite", mouse);
   const auto replaced = capture_sprite("sprite-bitmap-abort.bin");
   constexpr size_t replacement_point = header + 8 * 4;
   Check(replaced.size() == replacement_point + 10 && replaced[0] == 23 &&
@@ -202,14 +201,14 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
 
   cmd("SpriteBitMapDirectProbe;");
   reopen_menu("Trim to Extents");
-  choose("+] Sprite Main Menu");
+  bitmap("+] Sprite Main Menu");
   wait_text("Bitmap direct 1");
   std::cout << "The direct bitmap menu trimmed its image and restored the entry flags\n";
 
   vm.ResetDeadline(160s);
   cmd("DocClear(,1);SpriteBitMapCancelProbe;");
   reopen_menu("Trim to Extents");
-  choose("Line ");
+  bitmap("Line");
   mode("Line");
   key("shift-esc");
   wait_text("Trim cancel -1 13 24 14 25");
