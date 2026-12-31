@@ -1830,8 +1830,10 @@ static void CheckBootSourceProbe(const std::string &serial,
   file << output;
   file.close();
   Check(bool(file), "Could not record source probe output");
-  std::cout << output;
+  if (output != probe.expected)
+    std::cerr << probe.source << " expected " << probe.expected << "observed " << output;
   Check(output == probe.expected, "Source probe output differs from TempleOS");
+  std::cout << output;
 }
 
 static void CheckClassRecordRecovery(std::string_view serial)

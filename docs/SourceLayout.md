@@ -14219,9 +14219,10 @@ after the main call. When the guide address landed on the return from
 the `ClusBlkWrite` handler, an unsized label left that instruction
 outside the source map. The map test checks both ends of each routine.
 
-The adapter for `LexExcept` keeps the call to `RaiseHolyC` in its
-public range. The instruction after that call opens the `UD2` in
-`Compiler/CExcept.asm`. The next byte starts the private `LexBootDbg`.
+The adapter for `LexExcept` keeps its print callback and the call to
+`ThrowHC` in its public range. The probe opens the push at offset 120,
+the call at 127 and the last byte of `UD2` at 133 in
+`Compiler/CExcept.asm`. Offset 134 starts the private `LexBootDbg`.
 The same probe checks the final instructions in `BlkRead`, `BlkWrite`,
 `StrPrintJoin` and the idle loop before `SYS_IDLE_PT`. A leading
 `HC_FRAME_SETUP` can point to `Kernel/KernelA.inc` in the assembler's

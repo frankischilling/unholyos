@@ -157,10 +157,11 @@ Bool NativeAssemblyRows()
     NativeCodeRow(&StrPrint,-29,0xE9,utils,"HC_INVOKE_LEAVE") &&
     NativeCodeRow(&StrPrint,-24,0x55,utils,"PUSH") &&
     NativeCodeRow(&StrPrint,-1,0xC3,utils,"RET") &&
-    NativeCodeRow(&LexExcept,41,0x55,ex,"PUSH") &&
-    NativeCodeRow(&LexExcept,51,0x0B,ex,"UD2") &&
-    NativeCodeRow(&LexExcept,52,0x6A,ex,"PUSH") &&
-    NativeCodeRow(&LexExcept,60,0xC3,ex,"RET");
+    NativeCodeRow(&LexExcept,120,0x55,ex,"PUSH") &&
+    NativeCodeRow(&LexExcept,127,0xE8,ex,"ThrowHC") &&
+    NativeCodeRow(&LexExcept,133,0x0B,ex,"UD2") &&
+    NativeCodeRow(&LexExcept,134,0x6A,ex,"PUSH") &&
+    NativeCodeRow(&LexExcept,142,0xC3,ex,"RET");
 }
 
 // KExcept records the jump after the C++ call. The whole E9 instruction
