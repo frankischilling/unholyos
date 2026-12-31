@@ -724,7 +724,7 @@ struct CCharacterGraphicsTest
   {
     // Each editor probe checks the terminal echo or the resulting document.
     const bool field=(desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics) &&
-                     (name=="ret" || name=="tab" || name=="esc" || name=="end");
+                     (name=="ret" || name=="tab" || name=="end");
     if (!reference && (field || (verify_editor_input && (name=="ret" || name=="shift-esc"))) &&
         hold==35ms && interval==65ms) {
       std::string events;

@@ -381,6 +381,8 @@ seconds with both compilers, `test-sprite-drawing` took 43 seconds
 and `test-doc-graphics` took 45 to 48 seconds. Each Elephant Walk
 pose prints a distinct marker after drawing. The previous pose can
 still be on screen when the test starts reading the shared bitmap.
+Escape retains its normal press and release timing. Sending both events
+in one packet lost the mesh editor's last rotation on both compilers.
 
 The terminal driver sends up to eight scan codes together and checks
 the guest's keyboard FIFO before sending more. It keeps Shift and its
@@ -389,15 +391,22 @@ timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 39 targets.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 40 targets.
 `TestPlan` assigns one to each runner before placing a second.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, source maps and two OS suite
 tests. It also includes processor services, function records, Progress,
-the supplemental runtime and memory checks, and the one- and four-CPU
-runs of PredatorPrey and PoleZeros. The memory check still runs all
-900,000 allocation and free pairs on either accelerator.
+the database, the supplemental runtime and memory checks, and the
+one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
+still runs all 900,000 allocation and free pairs on either accelerator.
+
+The database boot allows a minute to report kernel entry. In Clang
+run 52876740688 the guest was still loading Adam after 30 seconds. With
+KVM, local database runs took 16 to 18 seconds including the form edits.
+The supplemental key help test waits for a result after `PressKeyHelp`
+returns. The source window can disappear while the editor still has
+keyboard focus.
 
 The native kernel image test requests acceleration when it packs and
 boots the DVD, checks account and configuration settings and opens
