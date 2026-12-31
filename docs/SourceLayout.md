@@ -694,12 +694,12 @@ The reference has calls in both directions across this module boundary.
 `HashDel` in `Kernel/KHashB.HC` explicitly imports
 `ClassMemberLstDel` from the compiler. Those responsibilities remain
 in their original subsystems. `Kernel/KExts.UHPP` declares the
-38-field dispatch record and checks its 304-byte layout. `KExts.asm`
+40-field dispatch record and checks its 320-byte layout. `KExts.asm`
 uses only `R11` to check the table and target before tail-jumping.
 An unbound call raises `UndefExt`. A bound call preserves arguments
 and the stack.
 
-`LoadCompilerImports` in `Kernel/KLoad.UCPP` finds the 37 functions,
+`LoadCompilerImports` in `Kernel/KLoad.UCPP` finds the 39 functions,
 `cmp` and the initialization status in one pass over the export records.
 It accepts only unique, module-owned relative exports within the
 payload. The full `cmp` record and the zeroed status word must fit at
@@ -3947,6 +3947,11 @@ starts and stops the pane task and raises it without changing keyboard focus.
 HolyC can call `SettingsPop2(task,tmpse)` to restore the display settings
 without removing the saved record. `SettingsPop` calls the same helper on
 each side of the refresh, as in Terry A. Davis's `Adam/TaskSettings.HC`.
+It restores the cursor, highlight and scroll flags one bit at a time.
+`Adam/TaskSettings.asm` supplies the three HolyC entries. A push calls
+`CAlloc` and `DirCur` with the selected task. A pop removes the record
+before calling `Cd`. The guest heap hooks see the settings commands as
+the callers of the directory and memory routines.
 
 `WinBorder` in `Adam/Win.UCPP` preserves the one-cell geometry changes
 and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
@@ -10887,8 +10892,11 @@ For a direct `OutStr` call, a field that fits in both the destination
 and a `STR_LEN` stack buffer can be written in eight-byte chunks with
 a byte tail. This reduces writes to small heap buffers that can share
 a page with generated code. Overlapping strings keep the forward byte
-order of `Kernel/StrPrint.HC`. Growing fields still call `SPutChar` at
-each byte so the allocation changes at the same cursor offsets.
+order of `Kernel/StrPrint.HC`. A field that needs more space calls
+`SPutChar` at the first byte beyond each allocation. `StrPrintJoin`
+passes the live stack frame through `OutStr` when the field grows.
+For `%Q` and `%q`, the heap hooks see `MPrintQ` or `MPrintq` allocate
+the first buffer and `StrPrintJoin` release it after printing.
 
 `make test-strings` runs `PrintBufProbe.HC`, `SortEntryProbe.HC` and
 `SegEntryProbe.HC` from source and as compiled modules. The source
@@ -12348,6 +12356,14 @@ point, `Kernel/FunSeg.UCPP` looks up the first address in the retained
 HolyC table. Offsets within the adapter have no corresponding HolyC
 line. A startup failure restores the compiled entry points before
 discarding the private namespace.
+
+The training and task settings routines live in `Compiler.BIN`.
+AutoComplete calls the two key map families through `Kernel/KExts.asm`.
+For a key description, `KeyMapKeyPrint` calls `KeyMapKeyMStrPrint`,
+then prints and frees the result. `Char2KeyName` and `ScanCode2KeyName`
+use the original `StrNew` and `Free` callers when constructing the name.
+`TipOfDay` opens the source document and creates the destination before
+it sends the word wrap command to the output document.
 
 `TipOfDay` in `Adam/Training.UCPP` uses the same random draw and selects the same
 star-delimited DolDoc section. Counting the sections first avoids the

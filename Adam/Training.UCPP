@@ -3,24 +3,28 @@
 
 extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
 extern "C" void RebootHC(), UserHC(), WinToTopHC();
-extern "C" void PostMsgCpp(CTask *task, int64_t code, int64_t arg1,
-                           int64_t arg2, int64_t flags);
+extern "C" void ScanCode2KeyNameHC(),SrcEdLinkHC(),MStrPrintHC(),PrintHC();
+extern "C" void KeyMapKeyMStrPrintHC(),KeyMapKeyPrintHC(),KeyMapCtrlAltFamilyHC();
+extern "C" void KMCompareHC(),KeyMapFamily2HC(),KeyMapFamilyHC();
+extern "C" void PutKeyHC(),PostMsgHC(),RefreshHC(),SleepHC(),QSortI64HC(),DocMaxHC();
+extern "C" void DocReadHC(),DocNewHC(),DocPutHC(),DocDelHC();
+extern "C" void DocEntryCopyHC(),DocInsEntryHC(),DocInsDocHC();
 
 extern "C" char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
-                                    const char *desc, CTask *task)
+                                    const char *desc, CTask *task,CExeFrame frame)
 {
+  auto *caller=CurrentTask();
+  auto *old_hash=caller->hash_table;
   int64_t width = 9;
   if (sc & SCF_CTRL) width += 5;
   if (sc & SCF_ALT) width += 4;
   if (sc & (SCF_SHIFT | SCF_NO_SHIFT)) width += 6;
-  auto *name = ScanCode2KeyNameCpp(sc);
+  auto *name=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(sc),ScanCode2KeyNameHC));
   if (!name)
     return nullptr;
-  auto *caller = CurrentTask();
-  auto *old_hash = caller->hash_table;
   if (TaskValidateCpp(task))
     caller->hash_table = task->hash_table;
-  auto *link = SrcEdLink(hndlr, 256);
+  auto *link=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(hndlr),SrcEdLinkHC,256,0));
   caller->hash_table = old_hash;
   int64_t color = BLACK;
   if (!StrNCmpCpp(desc, "Edit", 4))
@@ -29,13 +33,10 @@ extern "C" char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
     color = GREEN;
   else if (!StrNCmpCpp(desc, "Cmd ", 4))
     color = RED;
-  const uint64_t args[]{uint64_t(width), reinterpret_cast<uintptr_t>(name),
-                        uint64_t(color), reinterpret_cast<uintptr_t>(desc),
-                        reinterpret_cast<uintptr_t>(link)};
-  auto *res =
-      MStrPrintCpp("%-*s $FG,%d$$TX+UL+L+PU,\"%$Q\",A=\"%s\"$$FG$\n", 5, args);
-  Free(name);
-  Free(link);
+  auto *res=reinterpret_cast<char *>(frame.Invoke(
+      "%-*s $FG,%d$$TX+UL+L+PU,\"%$Q\",A=\"%s\"$$FG$\n",MStrPrintHC,5,width,name,color,desc,link));
+  frame.Invoke(name,_FREE);
+  frame.Invoke(link,_FREE);
   if (res)
     for (auto *p = res; *p; p++)
       if (*p == ' ')
@@ -44,35 +45,35 @@ extern "C" char *KeyMapKeyMStrPrint(int64_t sc, uintptr_t hndlr,
 }
 
 extern "C" void KeyMapKeyPrint(int64_t sc, uintptr_t hndlr, const char *desc,
-                               CTask *task = nullptr)
+                               CTask *task,CExeFrame frame)
 {
-  auto *text = KeyMapKeyMStrPrint(sc, hndlr, desc, task);
-  PutS(text);
-  Free(text);
+  auto *text=reinterpret_cast<char *>(frame.Invoke(
+      reinterpret_cast<void *>(sc),KeyMapKeyMStrPrintHC,hndlr,desc,task));
+  frame.Invoke("%s",PrintHC,1,text);
+  frame.Invoke(text,_FREE);
 }
 
-extern "C" void KeyMapCtrlAltFamily(uint8_t no_shift, uint8_t shift)
+extern "C" void KeyMapCtrlAltFamily(uint8_t no_shift,uint8_t shift,CExeFrame frame)
 {
+  auto print=[&](int64_t sc,uintptr_t hndlr,const char *desc) {
+    frame.Invoke(reinterpret_cast<void *>(sc),KeyMapKeyPrintHC,hndlr,desc,0);
+  };
   const auto flags =
       SCF_CTRL | SCF_ALT | (no_shift && shift ? SCF_NO_SHIFT : 0);
   if (no_shift) {
-    KeyMapKeyPrint(SC_DELETE | flags, reinterpret_cast<uintptr_t>(RebootHC),
-                   "Cmd /Reboot");
-    KeyMapKeyPrint(SC_ESC | flags, reinterpret_cast<uintptr_t>(UserHC),
-                   "Cmd /Terminal Window");
-    KeyMapKeyPrint(SC_TAB | flags, reinterpret_cast<uintptr_t>(WinToTopHC),
-                   "Cmd /Next Focus Task");
+    print(SC_DELETE|flags,reinterpret_cast<uintptr_t>(RebootHC),"Cmd /Reboot");
+    print(SC_ESC|flags,reinterpret_cast<uintptr_t>(UserHC),"Cmd /Terminal Window");
+    print(SC_TAB|flags,reinterpret_cast<uintptr_t>(WinToTopHC),"Cmd /Next Focus Task");
   }
   for (int64_t i = 0; i < 26; i++) {
-    auto callback = keydev.fp_ctrl_alt_cbs[i];
-    if (!callback)
+    if (!keydev.fp_ctrl_alt_cbs[i])
       continue;
-    const auto sc = Char2ScanCodeCpp(i + 'a', 0);
     if (no_shift && keydev.ctrl_alt_no_shift_descs[i])
-      KeyMapKeyPrint(sc | flags, callback, keydev.ctrl_alt_no_shift_descs[i]);
+      print(Char2ScanCodeCpp(i+'a',0)+flags,keydev.fp_ctrl_alt_cbs[i],
+            keydev.ctrl_alt_no_shift_descs[i]);
     if (shift && keydev.ctrl_alt_shift_descs[i])
-      KeyMapKeyPrint(sc | SCF_CTRL | SCF_ALT | SCF_SHIFT,
-                     callback, keydev.ctrl_alt_shift_descs[i]);
+      print(Char2ScanCodeCpp(i+'a',0)+SCF_CTRL+SCF_ALT+SCF_SHIFT,
+            keydev.fp_ctrl_alt_cbs[i],keydev.ctrl_alt_shift_descs[i]);
   }
 }
 
@@ -100,54 +101,53 @@ extern "C" int64_t KMCompare(int64_t left, int64_t right)
                    reinterpret_cast<const uint8_t *>(b));
 }
 
-extern "C" void KeyMapFamily2(int64_t *entries, CTask *task, int64_t scf)
+extern "C" void KeyMapFamily2(int64_t *entries,CTask *task,int64_t scf,CExeFrame frame)
 {
   for (int64_t i = 0; i < 256; i++) {
     const auto sc = scf | i | SCF_KEY_DESC;
     const auto ch = ScanCode2CharCpp(sc);
-    SetKeyDescription("");
+    *keydev.desc=0;
+    keydev.hndlr=0;
     if (TaskValidateCpp(task) && !(task->win_inhibit & WIF_SELF_KEY_DESC)) {
       if (task == CurrentTask())
-        PutKeyCpp(ch, sc);
+        frame.Invoke(reinterpret_cast<void *>(uintptr_t(ch)),PutKeyHC,sc);
       else
-        PostMsgCpp(task, MSG_KEY_DOWN, ch, sc, 0);
-      RefreshCpp(0,true,reinterpret_cast<uintptr_t>(entries));
-      SleepCpp(1);
+        frame.Invoke(task,PostMsgHC,MSG_KEY_DOWN,ch,sc,0);
+      frame.Invoke(nullptr,RefreshHC,true);
+      frame.Invoke(reinterpret_cast<void *>(1),SleepHC);
     }
     if (*keydev.desc && StrNCmpCpp(keydev.desc, "Char  /", 7))
-      entries[i] = reinterpret_cast<int64_t>(
-          KeyMapKeyMStrPrint(sc, keydev.hndlr, keydev.desc, task));
+      entries[i]=frame.Invoke(reinterpret_cast<void *>(sc),KeyMapKeyMStrPrintHC,
+                              keydev.hndlr,keydev.desc,task);
   }
 }
 
 extern "C" void KeyMapFamily(CTask *task, int64_t scf, uint8_t no_shift,
-                             uint8_t shift)
+                             uint8_t shift,CExeFrame frame)
 {
   int64_t count = 0;
-  auto *entries = reinterpret_cast<int64_t *>(
-      CAlloc(512 * sizeof(int64_t), CurrentTask()->data_heap));
+  auto *entries=reinterpret_cast<int64_t *>(frame.Invoke(
+      reinterpret_cast<void *>(512*sizeof(int64_t)),CAllocHC,0));
   if (!entries)
     return;
   if (no_shift) {
-    KeyMapFamily2(entries, task, uint64_t(scf) + (shift ? SCF_NO_SHIFT : 0));
+    frame.Invoke(entries,KeyMapFamily2HC,task,uint64_t(scf)+(shift?SCF_NO_SHIFT:0));
     count += 256;
   }
   if (shift) {
-    KeyMapFamily2(entries + count, task, uint64_t(scf) + SCF_SHIFT);
+    frame.Invoke(entries+count,KeyMapFamily2HC,task,uint64_t(scf)+SCF_SHIFT);
     count += 256;
   }
-  QSortI64Native(entries, count, KMCompare);
+  frame.Invoke(entries,QSortI64HC,count,KMCompareHC);
   for (int64_t i = 0; i < count; i++)
     if (auto *text = reinterpret_cast<char *>(entries[i])) {
-      PutS(text);
-      Free(text);
+      frame.Invoke("%s",PrintHC,1,text);
+      frame.Invoke(text,_FREE);
     }
-  Free(entries);
+  frame.Invoke(entries,_FREE);
 }
 
-extern "C" int64_t DocMaxCpp(int64_t entries);
-
-extern "C" void KeyMapCpp(CTask *task)
+extern "C" void KeyMapCpp(CTask *task,CExeFrame frame)
 {
   if (!task)
     task = CurrentTask();
@@ -155,11 +155,11 @@ extern "C" void KeyMapCpp(CTask *task)
     return;
   const auto old = __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC,
                                       __ATOMIC_RELAXED);
-  DocMaxCpp(INT64_MAX);
-  KeyMapFamily(task, 0, true, true);
-  KeyMapFamily(task, SCF_CTRL, true, true);
-  KeyMapFamily(task, SCF_ALT, true, true);
-  KeyMapCtrlAltFamily(true, true);
+  frame.Invoke(reinterpret_cast<void *>(INT64_MAX),DocMaxHC);
+  frame.Invoke(task,KeyMapFamilyHC,0,true,true);
+  frame.Invoke(task,KeyMapFamilyHC,SCF_CTRL,true,true);
+  frame.Invoke(task,KeyMapFamilyHC,SCF_ALT,true,true);
+  frame.Invoke(reinterpret_cast<void *>(1),KeyMapCtrlAltFamilyHC,true);
   if (TaskValidateCpp(task)) {
     if (old & WIF_SELF_KEY_DESC)
       __atomic_fetch_or(&task->win_inhibit, WIF_SELF_KEY_DESC,
@@ -168,7 +168,7 @@ extern "C" void KeyMapCpp(CTask *task)
       __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC,
                          __ATOMIC_RELAXED);
   }
-  PutS("\nKeyMap Completed.\n");
+  frame.Invoke("\nKeyMap Completed.\n",PrintHC,0);
 }
 
 static bool TipStart(const CDocEntryBase &entry)
@@ -176,22 +176,26 @@ static bool TipStart(const CDocEntryBase &entry)
   return entry.Type() == DOCT_TEXT && entry.tag && *entry.tag == '*';
 }
 
-extern "C" void TipOfDayCpp(const char *tip_file)
+extern "C" void TipOfDayCpp(const char *tip_file,CExeFrame frame)
 {
   const auto random = RandU16Cpp();
-  auto *doc=DocReadCall(tip_file,0,__builtin_frame_address(0));
-  PutS("$WW,1$\n");
-  if (!doc)
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(tip_file,DocReadHC,0));
+  auto *tip=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
+  frame.Invoke("$WW,1$\n",PrintHC,0);
+  if (!doc || !tip) {
+    if (tip)
+      frame.Invoke(tip,DocDelHC);
+    if (doc)
+      frame.Invoke(doc,DocDelHC);
     return;
+  }
 
   auto *head = &doc->head;
   unsigned count = 0;
   for (auto *entry = head->next; entry != head; entry = entry->next)
     count += TipStart(*entry);
 
-  auto *out = DocPut();
-  auto *tip = count && out ? DocNewCpp(nullptr, nullptr) : nullptr;
-  if (tip) {
+  if (count) {
     auto *entry = head->next;
     auto index = random % count;
     while (!TipStart(*entry) || index--)
@@ -199,18 +203,19 @@ extern "C" void TipOfDayCpp(const char *tip_file)
     bool copied = true;
     do {
       if (entry->Type() != DOCT_ERROR) {
-        auto *copy = DocEntryCopy(*tip, *entry);
+        auto *copy=reinterpret_cast<CDocEntryBase *>(frame.Invoke(tip,DocEntryCopyHC,entry));
         if (!copy) {
           copied = false;
           break;
         }
-        DocInsEntry(*tip, *copy);
+        frame.Invoke(tip,DocInsEntryHC,copy);
       }
       entry = entry->next;
     } while (entry != head && !TipStart(*entry));
     if (copied)
-      DocInsDoc(*out, *tip);
-    DocDelCpp(tip);
+      if (auto *out=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC)))
+        frame.Invoke(out,DocInsDocHC,tip);
   }
-  DocDelCpp(doc);
+  frame.Invoke(tip,DocDelHC);
+  frame.Invoke(doc,DocDelHC);
 }

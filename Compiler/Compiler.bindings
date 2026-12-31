@@ -625,6 +625,18 @@ export Code2SpriteElemHC Code2SpriteElem
 export Code2SpriteHC Code2Sprite
 export Sprite2SpriteQueHC Sprite2SpriteQue
 export SpriteQue2SpriteHC SpriteQue2Sprite
+export KeyMapKeyMStrPrintHC KeyMapKeyMStrPrint
+export KeyMapKeyPrintHC KeyMapKeyPrint
+export KeyMapCtrlAltFamilyHC KeyMapCtrlAltFamily
+export KMComparePrepareHC KMComparePrepare
+export KMCompareHC KMCompare
+export KeyMapFamily2HC KeyMapFamily2
+export KeyMapFamilyHC KeyMapFamily
+export KeyMapHC KeyMap
+export TipOfDayHC TipOfDay
+export SettingsPushHC SettingsPush
+export SettingsPop2HC SettingsPop2
+export SettingsPopHC SettingsPop
 export SpriteSetSettingsHC SpriteSetSettings
 export SpriteEdUpdateHC SpriteEdUpdate
 export SpriteSetOriginHC SpriteSetOrigin
@@ -895,6 +907,12 @@ import native LineCpp __unholyos_sysv.LineCpp
 import native LstSub __unholyos_sysv.LstSub
 import native MsSetCpp __unholyos_sysv.MsSetCpp
 import native MsgCpp __unholyos_sysv.MsgCpp
+import native Char2ScanCodeCpp __unholyos_sysv.Char2ScanCodeCpp
+import native ScanCode2CharCpp __unholyos_sysv.ScanCode2CharCpp
+import native RandU16Cpp __unholyos_sysv.RandU16Cpp
+import native CdGuestCpp __unholyos_sysv.CdGuestCpp
+import native GrPaletteSetCpp __unholyos_sysv.GrPaletteSetCpp
+import native _Z13DirCurCheckedPK5CTaskPvPm __unholyos_sysv.DirCurChecked
 import native ScanCode2KeyNameCpp __unholyos_sysv.ScanCode2KeyNameCpp
 import native TaskRegAddr __unholyos_sysv.TaskRegAddr
 import native ViewCpp __unholyos_sysv.ViewCpp
@@ -1049,8 +1067,6 @@ import native DocPrintCpp __unholyos_sysv.DocPrintCpp
 import native DocPutLineCpp __unholyos_sysv.DocPutLineCpp
 import native DocPutLine __unholyos_sysv.DocPutLine
 import native DocReadCpp __unholyos_sysv.DocReadCpp
-import native SettingsPushCpp __unholyos_sysv.SettingsPushCpp
-import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
 import native IsDotCCpp __unholyos_sysv.IsDotCCpp
 import native PressAKeyCpp __unholyos_sysv.PressAKeyCpp
 import native DskChgCpp __unholyos_sysv.DskChgCpp
@@ -1452,8 +1468,6 @@ import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
 import holyc Cd2DirEntryHC Cd2DirEntry
-import holyc SettingsPushHC SettingsPush
-import holyc SettingsPopHC SettingsPop
 import holyc MenuFilePushHC MenuFilePush
 import holyc WinZBufUpdateHC WinZBufUpdate
 import holyc RefreshHC Refresh
@@ -1540,6 +1554,16 @@ import holyc InsReregHC InsRereg
 import holyc PressAKeyHC PressAKey
 import holyc OnceHC Once
 import holyc YorNHC YorN
+import holyc UserHC User
+import holyc WinToTopHC WinToTop
+import holyc ScanCode2KeyNameHC ScanCode2KeyName
+import holyc SrcEdLinkHC SrcEdLink
+import holyc QSortI64HC QSortI64
+import holyc PostMsgHC PostMsg
+import holyc SleepHC Sleep
+import holyc DocNewHC DocNew
+import holyc DocInsDocHC DocInsDoc
+import holyc DocMaxHC DocMax
 import holyc RebootHC Reboot
 
 import data SYS_CODE_BP SYS_CODE_BP
@@ -1614,4 +1638,6 @@ import data sys_var_init_val SYS_VAR_INIT_VAL
 import data sys_num_spawned_tasks sys_num_spawned_tasks
 import data sys_winmgr_task sys_winmgr_task
 import data text text
+import data ac ac
+import data keydev keydev
 import data winmgr winmgr

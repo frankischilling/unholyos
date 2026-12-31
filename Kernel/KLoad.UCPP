@@ -544,6 +544,8 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(ExePrint),
     COMPILER_BIND(Copy),
     COMPILER_BIND(Move),
+    COMPILER_BIND(KeyMapCtrlAltFamily),
+    COMPILER_BIND(KeyMapFamily),
     COMPILER_BIND(cmp),
 #undef COMPILER_BIND
     {"__unholyos_compiler.CInitStatus",sizeof(CCompilerImports)}

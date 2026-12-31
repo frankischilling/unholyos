@@ -148,7 +148,6 @@ GLOBAL MenuDelHC
 GLOBAL MenuPushHC
 GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
-GLOBAL SettingsPushHC,SettingsPopHC
 GLOBAL DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
@@ -363,7 +362,6 @@ EXTERN MenuDelCpp
 EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
-EXTERN SettingsPushCpp,SettingsPop
 EXTERN DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
@@ -1186,6 +1184,13 @@ GLOBAL StrPrintJoinHC.pointer
 	POP	RBP
 	RET
 
+; Keep nested allocations and their releases in StrPrintJoin's frame.
+GLOBAL StrPrintJoinHC.execute
+.execute:
+	CALL	HC_INVOKE_USER
+	CALL	RDX
+	JMP	HC_INVOKE_LEAVE
+
 ; %S and %Z call the named lookup with StrPrintJoin's HolyC frame.
 GLOBAL StrPrintJoinHC.definition
 .definition:
@@ -1239,8 +1244,6 @@ HOLYC_CPP MenuDelHC,MenuDelCpp,1
 HOLYC_COMMAND MenuPushHC,MenuPushCpp,1
 HOLYC_COMMAND MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
-HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
-HOLYC_CPP SettingsPopHC,SettingsPop,2,0,{MOV RDX,R14}
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0
 HOLYC_CPP TextCharHC,TextCharCpp,5
 HOLYC_CPP TextLenStrHC,TextLenStrCpp,6
@@ -1935,9 +1938,8 @@ HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
 HOLYC_COMMAND DocPutSHC,DocPutSCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocPutSBoundedHC,DocPutSBoundedCpp,4,0,HC_CALL_USER,DocPutSHC
 %define HC_SHARED_RETURNS
-EXTERN SettingsPop2,TermBttnNew,WallPaperInitCpp
-GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
-HOLYC_CPP SettingsPop2HC,SettingsPop2,2
+EXTERN TermBttnNew,WallPaperInitCpp
+GLOBAL TermBttnNewHC,WallPaperInitHC
 HOLYC_CPP TermBttnNewHC,TermBttnNew,0
 HOLYC_CPP WallPaperInitHC,WallPaperInitCpp,0
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

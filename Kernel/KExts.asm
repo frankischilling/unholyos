@@ -52,6 +52,9 @@ COMPILER_IMPORT KCopyHC,280
 COMPILER_IMPORT KMoveHC,288
 COMPILER_IMPORT KScrnCastCDateDelta,296
 
+COMPILER_IMPORT KKeyMapCtrlAltFamilyHC,304
+COMPILER_IMPORT KKeyMapFamilyHC,312
+
 STATIC CompilerImport:function (CompilerImport.end-CompilerImport)
 CompilerImport:
 		MOV	R11,[REL compiler_imports]

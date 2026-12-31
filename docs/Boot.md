@@ -8257,6 +8257,18 @@ cmp build/training-stock/sort.bin build/training-native/sort.bin
 cmp build/training-stock/tips.bin build/training-native/tips.bin
 ```
 
+[TrainingFrames.HC](../Linux/Fixtures/TrainingFrames.HC) runs in
+`test-doc-tree` and in both VMware document guests. It checks eleven
+heap calls while formatting a Ctrl-Alt-Tab description, the print
+caller in `TipOfDay`, and 16 allocations and releases while saving and
+restoring task settings at the root of drive B. The quote test escapes
+255 double quotes and reads them back. It checks 24 heap events,
+including the 289- and 593-byte requests from `SPutChar`. Three bare `%s`
+fields have 145, 144 and 143 bytes. The first grows in `OutStr`, the
+second grows in `StrPrintJoin` when it writes the NUL and the last fits.
+The test checks all 16 heap calls. Both systems reported
+`Training frames 7F 0 DONE`.
+
 `make test-key-map` boots `build/key-map-test.iso` and runs
 `KeyMapProbe.HC`. The probe checks output-hook priority and replacement,
 character and string interception, and description queries against the

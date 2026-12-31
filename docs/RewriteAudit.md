@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the December 30 DVD builds, both compilers produced 3,611
+source lines. In the December 31 DVD builds, both compilers produced 3,622
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 459 names that open
@@ -88,7 +88,10 @@ the same name. The assembly entry calls the C++ function directly.
 The checker follows that call to a second definition, requires executable
 code under the callee's name and rejects prototypes and empty bodies.
 The DVD check reads the two macro arguments again from the installed
-assembly. For example, the editor opens all three of these links.
+assembly. Both `HOLYC_CPP` and `HOLYC_COMMAND` call their second
+argument. For example, `KeyMapFamily` opens the original HolyC body,
+`KeyMapFamilyHC` opens the command adapter and `KeyMapFamilyCpp` opens
+its C++ callee. The drawing routines follow the same rule.
 
 | Manual name | File | Line |
 | --- | --- | ---: |
@@ -726,7 +729,9 @@ Linux/make_tosz
   window. In `Adam/TaskSettings.HC`, a failed push leaves the settings
   stack intact. A pop removes the entry before changing directories.
   If `Cd` raises an exception, the remaining settings stay unchanged.
-  The C++ push frees the unpublished record on failure.
+  A native caller frees its unpublished record if `DirCurChecked` fails.
+  The HolyC entry calls `CAlloc` and `DirCur` in order. A `Drv` exception
+  leaves the record unlinked as in the original routine.
 - `Kernel/BlkDev/MakeBlkDev.HC` omits the pinned reference's
   `FileSysISO.HC`. UnholyOS uses its directory traversal and
   single-byte name rules for read-only Joliet volumes. Other ordinary

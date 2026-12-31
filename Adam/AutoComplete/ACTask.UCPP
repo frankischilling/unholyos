@@ -198,11 +198,13 @@ extern "C" void ACTaskCtrlCpp(int64_t sc, int64_t last_sc, CTask *focus_task,
     if (sc & SCF_ALT) {
       ACDocRstCpp(27,3);
       if (key_desc)
-        KeyMapFamily(original_focus_task, 0, !shift, shift);
-      KeyMapCtrlAltFamily(!shift, shift);
+        CallHolyC4(reinterpret_cast<uintptr_t>(KKeyMapFamilyHC),
+                   reinterpret_cast<uintptr_t>(original_focus_task),0,!shift,shift);
+      CallHolyC2(reinterpret_cast<uintptr_t>(KKeyMapCtrlAltFamilyHC),!shift,shift);
     } else if (key_desc) {
       ACDocRstCpp(27,3);
-      KeyMapFamily(original_focus_task, SCF_CTRL, !shift, shift);
+      CallHolyC4(reinterpret_cast<uintptr_t>(KKeyMapFamilyHC),
+                 reinterpret_cast<uintptr_t>(original_focus_task),SCF_CTRL,!shift,shift);
     }
   }
   ACDocShow();
@@ -215,7 +217,8 @@ extern "C" void ACTaskAltCpp(int64_t sc, int64_t last_sc, CTask *,
       !(original_focus_task->win_inhibit & WIF_SELF_KEY_DESC)) {
     bool shift = sc & SCF_SHIFT;
     ACDocRstCpp(27,3);
-    KeyMapFamily(original_focus_task, SCF_ALT, !shift, shift);
+    CallHolyC4(reinterpret_cast<uintptr_t>(KKeyMapFamilyHC),
+               reinterpret_cast<uintptr_t>(original_focus_task),SCF_ALT,!shift,shift);
   }
   ACDocShow();
 }

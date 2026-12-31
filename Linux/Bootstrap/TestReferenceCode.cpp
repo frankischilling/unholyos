@@ -224,13 +224,15 @@ static void TestLinks()
   auto menu=[](const std::string &row) {
     return CLinks::Definition({row,"int Next() {return 1;}"},1,"MenuNew",true);
   };
-  auto mesh=[](std::string_view row) {
+  auto callee=[](std::string_view row) {
     return AssemblyEntry(row).guest;
   };
-  if (mesh("MESH_ENTRY MeshInitGuestHC, MeshInit, 2")!="MeshInit" ||
-      !mesh("MESH_ENTRY MeshInitGuestHC, MeshInit2, 2").empty() ||
-      !mesh("MESH_ENTRY MeshInitGuestHC, MeshInit").empty() ||
-      !mesh("MESH_ENTRY MeshInitHC, MeshInit, 2").empty() ||
+  if (callee("HOLYC_COMMAND KeyMapFamilyHC,KeyMapFamily,4,0,HC_CALL_PRINT_HEAP")!="KeyMapFamily" ||
+      !callee("HOLYC_COMMAND KeyMapFamilyHC,KeyMapFamily2,3").empty() ||
+      callee("MESH_ENTRY MeshInitGuestHC, MeshInit, 2")!="MeshInit" ||
+      !callee("MESH_ENTRY MeshInitGuestHC, MeshInit2, 2").empty() ||
+      !callee("MESH_ENTRY MeshInitGuestHC, MeshInit").empty() ||
+      !callee("MESH_ENTRY MeshInitHC, MeshInit, 2").empty() ||
       CLinks::Definition({"void MeshInit();","void Next() {return;}"},1,"MeshInit",false) ||
       CLinks::Definition({"void MeshInitCpp() {MeshInit();}"},1,"MeshInit",false))
     throw std::runtime_error("Invalid C++ translation link");

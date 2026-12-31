@@ -4,7 +4,9 @@ extern "C" const char *JoinDefinition(uintptr_t rbp,const char *name,uint64_t in
                                        bool sub) asm("StrPrintJoinHC.definition");
 extern "C" char *JoinPointer(uintptr_t rbp,char *buf,uintptr_t addr,int64_t width,
                               uint64_t flags) asm("StrPrintJoinHC.pointer");
-extern "C" void _FREE();
+extern "C" uint64_t JoinInvoke(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *)
+    asm("StrPrintJoinHC.execute");
+extern "C" void _MALLOC(),_FREE(),SPutCharHC(),OutStrHC(),MPrintQHC(),MPrintqHC();
 extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64DivBits(uint64_t a, uint64_t b);
@@ -35,6 +37,13 @@ struct CPrintArgs
     if (frame)
       ThrowNativeCpp(STR_PRINT_ERROR,0,frame);
     RaiseHolyC(STR_PRINT_ERROR);
+  }
+
+  CExeFrame Caller() const
+  {
+    if (guest)
+      return {reinterpret_cast<const uintptr_t *>(*frame),JoinInvoke};
+    return {};
   }
 
   uint64_t Take()
@@ -79,17 +88,41 @@ struct CPrintArgs
 class CPrintOut
 {
 public:
-  explicit CPrintOut(char *dst,size_t size=SIZE_MAX,char *buf=nullptr)
-      : data(buf ? buf : dst), initial(dst), capacity(buf ? STR_LEN : dst ? size : 0)
+  explicit CPrintOut(char *dst,size_t size=SIZE_MAX,char *buf=nullptr,CExeFrame caller={})
+      : data(buf?buf:dst), initial(dst), capacity(buf?STR_LEN:dst?size:0), frame(caller)
   {
-    if (!data)
-      Reserve(STR_LEN);
+    if (!data) {
+      if (frame.execute) {
+        data=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(STR_LEN),_MALLOC,0));
+        capacity=MSize(data);
+      } else
+        Reserve(STR_LEN);
+    }
   }
 
   void Put(char ch)
   {
-    if (ok && (length<capacity || Reserve(1)))
-      data[length++] = ch;
+    if (!ok)
+      return;
+    if (length==capacity && !initial && frame.execute) {
+      auto *dst=data+length;
+      frame.Invoke(&dst,SPutCharHC,uint8_t(ch),&data);
+      length=dst-data;
+      capacity=MSize(data);
+    } else if (length<capacity || Reserve(1))
+      data[length++]=ch;
+  }
+
+  void Pair(char a,char b)
+  {
+    if (ok && capacity-length>=2) {
+      const char pair[]{a,b};
+      __builtin_memcpy(data+length,pair,2);
+      length+=2;
+    } else {
+      Put(a);
+      Put(b);
+    }
   }
 
   void Put(const char *src, size_t size)
@@ -100,6 +133,11 @@ public:
       return;
     }
     while (size) {
+      if (length==capacity && !initial && frame.execute) {
+        Put(*src++);
+        size--;
+        continue;
+      }
       size_t n=Chunk(size);
       if (!n) return;
       MemCpy(data+length,src,n);
@@ -112,6 +150,11 @@ public:
   void Fill(char ch, size_t count)
   {
     while (count) {
+      if (length==capacity && !initial && frame.execute) {
+        Put(ch);
+        count--;
+        continue;
+      }
       size_t n=Chunk(count);
       if (!n) return;
       MemSet(data+length,ch,n);
@@ -131,12 +174,41 @@ public:
     return data;
   }
 
+  // Only a growing field calls SPutChar through OutStr. Copy a field
+  // that fits without crossing the HolyC adapter for each character.
+  bool GrowField(const char *text,CPrintFmt fmt,size_t count)
+  {
+    if (count<=capacity-length || initial || !frame.execute)
+      return false;
+    OutField(text,fmt);
+    return true;
+  }
+
+  // An exact fit grows on the NUL in StrPrintJoin. A longer bare %s
+  // grows in OutStr, whose caller must still see the original pointer.
+  char *FinishString(const char *text)
+  {
+    if (text[STR_LEN])
+      OutField(text,{});
+    else
+      length=STR_LEN;
+    return Finish();
+  }
+
   bool Good() const
   {
     return ok;
   }
 
 private:
+  void OutField(const char *text,CPrintFmt fmt)
+  {
+    auto *dst=data+length;
+    frame.Invoke(text,OutStrHC,&data,&dst,fmt.width,fmt.flags);
+    length=dst-data;
+    capacity=MSize(data);
+  }
+
   // SPutChar grows at the first byte past MSize, including the final NUL.
   // Copy whole spans up to that boundary without changing heap requests.
   size_t Chunk(size_t count)
@@ -178,20 +250,20 @@ private:
   char *data;
   char *initial;
   size_t length = 0, capacity;
+  CExeFrame frame;
   bool ok = true;
 };
 
-extern "C" void SPutCharCpp(char **_dst,char ch,char **_buf)
+extern "C" void SPutCharCpp(char **_dst,char ch,char **_buf,CExeFrame frame)
 {
   auto *dst=*_dst;
   if (_buf) {
     auto *buf=*_buf;
     const size_t i=uintptr_t(dst)-uintptr_t(buf);
     if (i>=MSize(buf)) {
-      auto *next=reinterpret_cast<char *>(MAlloc(2*i+1,CurrentTask()->data_heap));
-      if (!next) RaiseHolyC(0x6D654D74754F); // OutMem
+      auto *next=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(2*i+1),_MALLOC,0));
       if (i) MemCpy(next,buf,i);
-      Free(buf);
+      frame.Invoke(buf,_FREE);
       dst=next+i;
       *_buf=next;
     }
@@ -200,7 +272,7 @@ extern "C" void SPutCharCpp(char **_dst,char ch,char **_buf)
   *_dst=dst;
 }
 
-extern "C" void OutStrCpp(const char *ptr,char **_buf,char **_dst,int64_t len,int64_t flags)
+extern "C" void OutStrCpp(const char *ptr,char **_buf,char **_dst,int64_t len,int64_t flags,CExeFrame frame)
 {
   int64_t i=ptr?StrLen(ptr):0;
   if ((flags&PRTF_TRUNCATE) && i>len) i=len;
@@ -225,12 +297,38 @@ extern "C" void OutStrCpp(const char *ptr,char **_buf,char **_dst,int64_t len,in
     *_dst=dst+count;
     return;
   }
-  // Preserve forward reads on overlap and growth at each allocation boundary.
-  if (!(flags&PRTF_LEFT_JUSTIFY))
-    for (int64_t j=i;j<len;j++) SPutCharCpp(_dst,' ',_buf);
-  for (int64_t j=0;j<i;j++) SPutCharCpp(_dst,*ptr++,_buf);
-  if (flags&PRTF_LEFT_JUSTIFY)
-    for (int64_t j=i;j<len;j++) SPutCharCpp(_dst,' ',_buf);
+  // Keep the forward byte order for overlap. On growth, read the next
+  // byte before SPutChar calls the heap hook, as the reference does.
+  size_t left=size>=pos?size-pos:0;
+  auto write=[&](const char *text,int64_t n) {
+    while (n>0) {
+      if (left) {
+        const size_t part=left<uint64_t(n)?left:uint64_t(n);
+        if (!text)
+          MemSet(*_dst,' ',part);
+        else {
+          if (overlap)
+            for (size_t j=0;j<part;j++)
+              (*_dst)[j]=text[j];
+          else
+            MemCpy(*_dst,text,part);
+          text+=part;
+        }
+        *_dst+=part;
+        left-=part;
+        n-=part;
+      } else {
+        frame.Invoke(_dst,SPutCharHC,text?uint8_t(*text++):' ',_buf);
+        left=MSize(*_buf)-(*_dst-*_buf);
+        n--;
+      }
+    }
+  };
+  if (!(flags&PRTF_LEFT_JUSTIFY) && len>i)
+    write(nullptr,len-i);
+  write(ptr,i);
+  if ((flags&PRTF_LEFT_JUSTIFY) && len>i)
+    write(nullptr,len-i);
 }
 
 static void OutStr(CPrintOut &out, const char *text, CPrintFmt fmt)
@@ -239,6 +337,8 @@ static void OutStr(CPrintOut &out, const char *text, CPrintFmt fmt)
   if ((fmt.flags & PRTF_TRUNCATE) && len > width)
     len = width;
   size_t pad = width > len ? width - len : 0;
+  if (out.GrowField(text,fmt,len+pad))
+    return;
   if (!(fmt.flags & PRTF_LEFT_JUSTIFY))
     out.Fill(' ', pad);
   out.Put(text, len);
@@ -416,32 +516,34 @@ static void OutQuote(CPrintOut &out, const char *text, unsigned flags)
     unsigned char ch = *text;
     switch (ch) {
     case '$':
-      out.Put(flags & PRTF_DOLLAR ? "\\d" : "$$", 2);
+      if (flags&PRTF_DOLLAR)
+        out.Pair('\\','d');
+      else
+        out.Pair('$','$');
       break;
     case '%':
-      out.Put('%');
-      if (flags & PRTF_SLASH)
+      if (flags&PRTF_SLASH)
+        out.Pair('%','%');
+      else
         out.Put('%');
       break;
     case '\n':
-      out.Put("\\n", 2);
+      out.Pair('\\','n');
       break;
     case '\r':
-      out.Put("\\r", 2);
+      out.Pair('\\','r');
       break;
     case '\t':
-      out.Put("\\t", 2);
+      out.Pair('\\','t');
       break;
     case '"':
     case '\\':
-      out.Put('\\');
-      out.Put(ch);
+      out.Pair('\\',ch);
       break;
     default:
       if (ch < 0x1F || ch == 0x7F) {
-        out.Put("\\x", 2);
-        out.Put(Digit(ch >> 4, true));
-        out.Put(Digit(ch & 15, true));
+        out.Pair('\\','x');
+        out.Pair(Digit(ch>>4,true),Digit(ch&15,true));
       } else {
         out.Put(ch);
       }
@@ -512,16 +614,16 @@ static void OutUnquote(CPrintOut &out, const char *text, unsigned flags)
   }
 }
 
-extern "C" char *MPrintQCpp(const char *ptr,int64_t flags)
+extern "C" char *MPrintQCpp(const char *ptr,int64_t flags,CExeFrame frame={})
 {
-  CPrintOut out(nullptr);
+  CPrintOut out(nullptr,SIZE_MAX,nullptr,frame);
   OutQuote(out,ptr,flags);
   return out.Finish();
 }
 
-extern "C" char *MPrintqCpp(const char *ptr,int64_t flags)
+extern "C" char *MPrintqCpp(const char *ptr,int64_t flags,CExeFrame frame={})
 {
-  CPrintOut out(nullptr);
+  CPrintOut out(nullptr,SIZE_MAX,nullptr,frame);
   OutUnquote(out,ptr,flags);
   return out.Finish();
 }
@@ -817,7 +919,10 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   case 'q':
   case 'Q': {
     auto *src = reinterpret_cast<const char *>(args.Take());
-    allocated=kind=='Q'?MPrintQCpp(src,fmt.flags):MPrintqCpp(src,fmt.flags);
+    if (args.guest)
+      allocated=reinterpret_cast<char *>(args.Caller().Invoke(src,kind=='Q'?MPrintQHC:MPrintqHC,fmt.flags));
+    else
+      allocated=kind=='Q'?MPrintQCpp(src,fmt.flags):MPrintqCpp(src,fmt.flags);
     text = allocated;
     break;
   }
@@ -866,8 +971,12 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
     return;
   }
   OutStr(out, text, fmt);
-  if (allocated)
-    Free(allocated);
+  if (allocated) {
+    if (args.guest)
+      args.Caller().Invoke(allocated,_FREE);
+    else
+      Free(allocated);
+  }
 }
 
 static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc,
@@ -877,7 +986,7 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
   CPrintArgs args{argv,argc,0,frame,guest};
   if (!fmt)
     args.Missing();
-  CPrintOut out(dst,size,buf);
+  CPrintOut out(dst,size,buf,args.Caller());
   while (*fmt && !args.error && out.Good()) {
     char ch = *fmt++;
     if (ch != '%') {
@@ -889,8 +998,11 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
       char kind=*fmt++;
       auto *s=kind=='s'?reinterpret_cast<const char *>(args.Take())
                        :args.Definition(kind=='Z');
-      if (s)
-        out.Put(s,StrLen(s));
+      if (s) {
+        size_t len=StrLen(s);
+        if (!out.GrowField(s,{},len))
+          out.Put(s,len);
+      }
       continue;
     }
     // SpriteElem2Summary and directory reports print bare decimal fields.
@@ -952,6 +1064,7 @@ static_assert(STR_LEN==144);
 extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,int64_t argc,
                                                      const uint64_t *argv,char *buf)
 {
+  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
   if (buf && argc>0 && argv && fmt[0]=='%' && fmt[1]=='s' && !fmt[2]) {
     const auto *src=reinterpret_cast<const char *>(*argv);
     if (!src) {
@@ -961,8 +1074,12 @@ extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,i
     for (size_t i=0;i<STR_LEN;i++)
       if (!(buf[i]=src[i]))
         return buf;
+    CPrintArgs args{argv,argc,0,frame,true};
+    CPrintOut out(nullptr,SIZE_MAX,buf,args.Caller());
+    auto *result=out.FinishString(src);
+    asm volatile("" : "+r"(result));
+    return result;
   }
-  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
   auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame,buf,true);
   asm volatile("" : "+r"(result));
   return result;
