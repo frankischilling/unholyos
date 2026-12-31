@@ -399,6 +399,14 @@ or `InStr`. In both cases the trace leads to `DocEntryRun`. The probe
 also checks stack balance, ownership of the document, the command
 byte and the action result.
 
+[MacroInputFrames.HC](../Linux/Fixtures/MacroInputFrames.HC) checks
+the suffixes sent by the symbol and dictionary completion commands,
+two repetitions of a recorded character and the two jobs delivered
+to a second task. It checks the calls to `Cmd2MT`, `SysMacro2Str`,
+`InStr` and `XTalkStrWait`. With logging off it compares the text for
+all 512 bits of `char_bmp_macro` and nine integer boundary cases
+against `StrPrint`. Both VMware guests returned `Macro input frames 1F DONE`.
+
 In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
 `Cd` skips the restoration of the silent flag. The caller sees the
 exception before `FileFind` tries another spelling or clears the result.

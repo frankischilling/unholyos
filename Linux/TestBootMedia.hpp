@@ -776,6 +776,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
       "HashFind", "In", "InStr", "PopUp",
+      "SysMacroStripKey", "PlaySysMacro", "EdMacroUtil", "PostMsgWait",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3",
@@ -895,8 +896,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Sprite3", "TextBorderCpp", "TextCharCpp", "TextLenAttrCpp", "TextLenAttrStrCpp",
       "TextLenStrCpp", "StrPrintBuf",
       "AdamFileCpp", "ClipCopyCpp", "ClipCutCpp", "ClipPasteCpp", "DocMenuCpp",
-      "EdMacroUtilCpp", "PlaySysMacroCpp", "PopUpFileCpp", "PostMsgWaitCpp",
-      "SysMacroStripKeyCpp", "DocFormFwd", "DocFormEntry", "DirFileChecked",
+      "PopUpFileCpp", "DocFormFwd", "DocFormEntry", "DirFileChecked",
       "DocPutPlainText", "DocLinkFileChecked", "DocEntryLinkChecked", "DirContextNewChecked",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutLine", "CallHolyC2", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{

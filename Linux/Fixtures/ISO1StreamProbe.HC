@@ -48,12 +48,25 @@ U0 ISO1StreamProbe(CDrv *dv)
 ISO1StreamProbe(Let2Drv('T'));
 
 #ifdef ISO1_NATIVE
+// Caller names can put the last letter beyond the terminal's right edge.
+I64 ISO1ErrorCount()
+{
+  U8 *doc=DocSave(DocPut),*p=doc,*msg="File System Not Supported";
+  I64 n=0;
+  while (p=StrMatch(msg,p)) {
+    n++;
+    p+=StrLen(msg);
+  }
+  Free(doc);
+  return n;
+}
+
 // The C drive here is the disposable FAT32 test image.
 U0 ISO1CopyProbe(CDrv *dv)
 {
   U8 *src="T:/Stream.BIN",*dst="C:/Stream.BIN",*buf;
   CDrv *fat=Let2Drv('C');
-  I64 flags=fat->bd->flags,res=0,i,size;
+  I64 flags=fat->bd->flags,res=0,i,size,errors;
   fat->bd->flags&=~BDF_READ_ONLY;
   if (CopySingle(src,dst)) {
     buf=FileRead(dst,&size);
@@ -66,7 +79,9 @@ U0 ISO1CopyProbe(CDrv *dv)
     Del(dst,,,FALSE);
   }
   fat->bd->flags=flags;
+  errors=ISO1ErrorCount;
   if (!Del(src,,,FALSE) && FileFind(src) && Fs->cur_dv==dv) res|=2;
+  if (ISO1ErrorCount==errors+1) res|=16;
   buf=MAlloc(DVD_BLK_SIZE);
   DrvLock(dv);
   try {

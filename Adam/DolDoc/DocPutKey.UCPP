@@ -9,6 +9,8 @@ extern "C" void GodBiblePassageHC(),GodBitsInsHC(),GodDoodleHC(),GodSongHC(),God
 extern "C" void EdFindNextHC(),EdFindPairedHC(),EdFindReplaceHC(),EdGoToLineHC();
 
 extern "C" void DocPrintHC(),DocPrintPartialHC();
+extern "C" void SysMacroStripKeyHC(),EdMacroUtilHC(),PostMsgWaitHC();
+extern "C" void ACFillInHC(),ACDFillinHC(),ACManHC(),ACDDefHC(),PlaySysMacroHC();
 
 static int64_t EdPageRow(const CDoc &doc)
 {
@@ -163,9 +165,9 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     if (AutoCompleteCpp(true)) {
       auto choice = key - SC_F1 + 1;
       if (sc & SCF_SHIFT)
-        ACMan(choice, CurrentTask());
+        frame.Invoke(reinterpret_cast<void *>(uintptr_t(choice)),ACManHC,CurrentTask());
       else
-        ACFillIn(choice);
+        invoke(ACFillInHC,choice);
     }
     DocLock(*doc);
     return;
@@ -174,9 +176,9 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     if (AutoCompleteCpp(true)) {
       DocUnlock(*doc);
       if (sc & SCF_SHIFT)
-        ACDDef(ch - '0', CurrentTask());
+        frame.Invoke(reinterpret_cast<void *>(ch-'0'),ACDDefHC,CurrentTask());
       else
-        ACDFillin(ch - '0');
+        invoke(ACDFillinHC,ch-'0');
       DocLock(*doc);
     }
     return;
@@ -192,11 +194,11 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     if (sc & SCF_SHIFT) {
       auto *task = __atomic_load_n(&sys_macro_task, __ATOMIC_ACQUIRE);
       if (TaskValidateCpp(task))
-        PostMsgWaitCpp(task, MSG_KEY_DOWN_UP, CH_SHIFT_ESC, 0, 0);
-      SysMacroStripKeyCpp(&sys_macro_head, ch, sc);
-      PlaySysMacroCpp(1);
+        frame.Invoke(task,PostMsgWaitHC,MSG_KEY_DOWN_UP,CH_SHIFT_ESC,0,0);
+      frame.Invoke(&sys_macro_head,SysMacroStripKeyHC,ch,sc);
+      invoke(PlaySysMacroHC,1);
     } else {
-      EdMacroUtilCpp();
+      frame.Invoke0(EdMacroUtilHC);
     }
     DocLock(*doc);
     return;

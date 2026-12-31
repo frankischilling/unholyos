@@ -5,7 +5,7 @@
 #include "../../Compiler/CompilerA.UHPP"
 
 extern "C" void TermRightClickLinkHC(),KCopyHC(),KMoveHC(),DelHC(),TypeHC();
-extern "C" void InFileCpp(const char *filename);
+extern "C" void InFileHC();
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 void DocBorderStatus(CDoc &border, CDoc &doc, void (*callback)(),
@@ -256,7 +256,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFram
       }
       PrintCpp("InFile(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
       WinZBufUpdateCpp();
-      InFileCpp(st);
+      frame.Invoke(st,InFileHC);
       res = true;
       break;
     default:
