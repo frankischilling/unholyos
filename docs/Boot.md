@@ -284,13 +284,20 @@ make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products 
   test-aot-typed-asm-import test-aot-module-order
 ```
 
-The sprite, spline, DolDoc graphics, file manager and terminal file
-menu tests read the mouse packet timestamp every 15 ms while moving.
-They check the final position twice. Two changes to `winmgr.updates`
-allow the driver to continue after a full refresh. If a drag or menu
-stops the counter, the pause ends at the old time limit. The release
-check also follows `ms.left_dbl_time` or `ms.right_dbl_time` through
-the double-click interval. The stock DVD keeps its original timing.
+The sprite, spline, file manager, terminal file menu and several DolDoc
+tests read the mouse packet timestamp every 15 ms while moving. They
+check the final position twice. Between checks the driver looks for
+the same coordinates in `ms_last`. In `Adam/WinMgr.HC`, `WinQueIPMsgs`
+copies the mouse state there after posting the messages. The driver
+checks the button release there too. It keeps the original time limits
+when a menu stops the updates. Drags still wait for a full refresh,
+measured by two changes to `winmgr.updates`. The release check follows
+`ms.left_dbl_time` or `ms.right_dbl_time` through the double-click
+interval. The stock DVD keeps its original timing.
+
+The terminal file menu, document search, assembler renumbering and
+Run key tests send Enter and its release together once the terminal
+echoes a setup command. The editor shortcuts keep their original timing.
 In the Code Tools test, the driver checks that the error popup owns
 focus and is waiting for input before clicking OKAY. It also checks
 that the editor regains focus at the error line.
@@ -321,10 +328,15 @@ across separate runners before it balances the other guests.
 In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
 but missed the 30-second kernel deadline. The two RAM boot targets and
-the packed kernel drive check also boot four CPUs. With 500 targets and
-565 TestBoot commands, the 18 multicore targets and the installer use
-19 separate runners. Estimated work totals 425 to 430 seconds per shard
-across the four Make slots.
+the packed kernel drive check also boot four CPUs. The transform demo,
+task report, heap log and memory report each boot one CPU and then four.
+
+The 500 targets still issue 565 TestBoot commands. The planner spreads
+the installer and 22 targets that can run four CPUs alongside other
+guests across 20 runners. Three runners get a second such target late
+in their list. CPURep runs its four-CPU worker check after the other
+guests exit. Each runner has 415 to 420 seconds of estimated work across
+four Make slots.
 
 The first December 30 estimates came from 14 GCC and Clang runs.
 They covered the PRs for #1568 through #1572 and the main builds of #1569
@@ -367,7 +379,7 @@ It starts the fixed-point lecture, processor services and four-CPU
 PredatorPrey early in case the runner needs software emulation.
 
 The two PR runs and two main runs for #1591 put the median for the
-single- and four-CPU reboot pair at 77 seconds. The planner allows 75.
+single- and four-CPU reboot pair at 77 seconds. Its weight was 75.
 The database, mount and storage weights use local runs with batched
 keyboard input. The cold database test still boots twice and compares
 both saved records with their expected contents.
@@ -379,6 +391,13 @@ to update estimates that moved by at least ten seconds after rounding.
 It allows 50 seconds for the two dictionary write failures. Those tests
 trace every data sector and check both FAT copies after a permanent
 failure.
+
+Across eight GCC and Clang runs for #1602 and #1603, six rounded
+medians differed from their weights by at least 15 seconds. The planner
+allows 120 seconds for installation, 110 for the packed kernel, 65 for
+storage, 50 for reboot and 30 each for the RAM boot from disk and the
+clipboard. Installation still starts first. The search chapter also
+starts early in case its runner falls back to software emulation.
 
 The graphics driver moves up to 120 pixels per axis between targets.
 It keeps 40-pixel steps during drags and waits for the mouse packet
@@ -398,12 +417,13 @@ timing. The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 40 targets.
-`TestPlan` assigns one to each runner before placing a second.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 44 targets.
+`TestPlan` assigns two per runner and a third to four runners.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
-three startup memory sizes, tour macros, source maps and two OS suite
-tests. It also includes processor services, function records, Progress,
+three startup memory sizes, tour macros, search and debugging, source
+maps, task reports, statement diagnostics and two OS suite tests.
+It also includes processor services, function records, Progress,
 the database, the supplemental runtime and memory checks, and the
 one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
 still runs all 900,000 allocation and free pairs on either accelerator.
@@ -420,7 +440,7 @@ boots the DVD, checks account and configuration settings and opens
 the embedded debugger. Its RAM drive and memory size checks keep their
 usual settings. On one host with the GCC build, `--native-kernel-pack`
 took 57.1 seconds under TCG and 29.4 under KVM. The planner allows
-145 seconds for the target, including the subsequent boots.
+110 seconds for the target, including the subsequent boots.
 
 Nine desktop targets use the same accelerator selection. The clipboard
 test boots twice, for the editor and the original `Rev.HC`. The Once

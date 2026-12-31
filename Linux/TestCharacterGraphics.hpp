@@ -625,13 +625,18 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
     drain();
 }
 
+static void TerminalEnter(CMonitor &vm)
+{
+  KeyboardEvents(vm,KeyboardEvent("ret",true)+","+KeyboardEvent("ret",false));
+}
+
 static void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=false)
 {
   TypeTerminalCommand(vm,text,true);
   if (hold_enter)
     KeyboardKey(vm,"ret",true);
   else
-    KeyboardEvents(vm,KeyboardEvent("ret",true)+","+KeyboardEvent("ret",false));
+    TerminalEnter(vm);
 }
 
 // QMP can accept a second key before the guest has seen the first release.
@@ -722,7 +727,7 @@ struct CCharacterGraphicsTest
   const bool extern_import = desktop == CDesktopTest::ExternImportOption ||
                              desktop == CDesktopTest::ExternImportOptionJIT;
   unsigned disc_changes=0;
-  uint64_t pointer_updates=0;
+  uint64_t pointer_updates=0,last_pointer=0;
 
   bool in_memory(uint64_t addr, uint64_t size) {
     return addr && size <= memory_limit && addr <= memory_limit - size;
@@ -851,6 +856,13 @@ struct CCharacterGraphicsTest
 
   bool verify_editor_input=false;
 
+  bool quick_setup() const
+  {
+    return !reference && (desktop==CDesktopTest::TerminalFileMenu ||
+                          desktop==CDesktopTest::DocFind || desktop==CDesktopTest::DocRenumAsm ||
+                          desktop==CDesktopTest::DocRunKey);
+  }
+
   void enter_setup(std::string_view line) {
     if (verify_editor_input && line.starts_with("Ed(") && prompt.size()+line.size()<78) {
       prompt_command(std::string(line));
@@ -858,7 +870,10 @@ struct CCharacterGraphicsTest
     }
     type_command(line);
     wait_text(line);
-    key("ret");
+    if (quick_setup())
+      TerminalEnter(vm);
+    else
+      key("ret");
   }
 
   void refresh_disc()
@@ -1077,7 +1092,7 @@ struct CCharacterGraphicsTest
                           desktop == CDesktopTest::SpriteResourceActions ||
                           desktop == CDesktopTest::DocGraphics ||
                           desktop == CDesktopTest::FileManager ||
-                          desktop == CDesktopTest::TerminalFileMenu);
+                          quick_setup());
   }
 
   void settle_pointer(std::chrono::milliseconds limit)
@@ -1099,6 +1114,14 @@ struct CCharacterGraphicsTest
     } while (Clock::now()<until);
   }
 
+  // WinQueIPMsgs copies the mouse state after posting the input messages.
+  uint64_t sampled_pointer()
+  {
+    if (!last_pointer)
+      last_pointer=ReadBootExport(vm,"ms_last");
+    return last_pointer;
+  }
+
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
     static_assert(offsetof(CMsStateGlbls,pos)==0 && offsetof(CMsStateGlbls,timestamp)==128);
@@ -1110,7 +1133,17 @@ struct CCharacterGraphicsTest
     for (unsigned i=0;i<90 && Clock::now()<deadline;i++) {
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
-        settle_pointer(100ms);
+        if (quick_pointer() && !(coords[buttons]&0xFFFF)) {
+          const auto last=sampled_pointer();
+          const auto until=Clock::now()+100ms;
+          do {
+            auto xy=ReadPhysical<2>(vm,last);
+            if (xy[0]==coords[0] && xy[1]==coords[1])
+              break;
+            std::this_thread::sleep_for(5ms);
+          } while (Clock::now()<until);
+        } else
+          settle_pointer(100ms);
         coords=ReadPhysical<buttons+1>(vm,mouse[0]);
         if (std::abs(x - int64_t(coords[0])) <= tolerance &&
             std::abs(y - int64_t(coords[1])) <= tolerance)
@@ -1141,11 +1174,11 @@ struct CCharacterGraphicsTest
   void pointer_button(bool down, const std::array<uint64_t, 3> &mouse,
                       bool right = false) {
     MouseButton(vm, right ? "right" : "left", down);
-    unsigned i = 0;
-    while (bool(ReadPhysical<1>(vm, mouse[right ? 2 : 1], 'b')[0]) != down &&
-           ++i < 100)
-      std::this_thread::sleep_for(25ms);
-    if (i == 100) {
+    const auto interval=quick_pointer()?5ms:25ms;
+    auto attempts=2500ms/interval;
+    while (bool(ReadPhysical<1>(vm, mouse[right ? 2 : 1], 'b')[0]) != down && --attempts)
+      std::this_thread::sleep_for(interval);
+    if (!attempts) {
       const auto pos = ReadPhysical<2>(vm, mouse[0]);
       const auto button = right ? "right" : "left";
       const auto action = down ? "press" : "release";
@@ -1179,7 +1212,11 @@ struct CCharacterGraphicsTest
     const auto state = mouse[0] - offsetof(CMsStateGlbls, pos);
     const auto deadline = state + (right ? offsetof(CMsStateGlbls, right_dbl_time)
                                         : offsetof(CMsStateGlbls, left_dbl_time));
-    settle_pointer(100ms);
+    const auto last=sampled_pointer()+(right ? offsetof(CMsStateGlbls,rb)
+                                             : offsetof(CMsStateGlbls,lb));
+    const auto released=Clock::now()+100ms;
+    while (ReadPhysical<1>(vm,last,'b')[0] && Clock::now()<released)
+      std::this_thread::sleep_for(5ms);
     const auto until=Clock::now()+400ms;
     while (ReadPhysical<1>(vm,deadline)[0] && Clock::now()<until)
       std::this_thread::sleep_for(12ms);
