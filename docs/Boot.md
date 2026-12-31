@@ -336,8 +336,9 @@ task report, heap log and memory report each boot one CPU and then four.
 The 501 targets issue 566 TestBoot commands. The two longest installs
 and the two Adam groups each run apart from the 22 targets that can
 boot four CPUs alongside other guests. CPURep runs its four-CPU worker
-check after the other guests exit. The planner assigns 420 to 425
-seconds of estimated work to each runner, excluding setup and queue time.
+check after the other guests exit. The installer gets the first
+runner. The other 19 runners each get 405 to 410 seconds of estimated
+work across four Make slots, excluding setup and queue time.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
 Five jobs failed across both compilers, including both keyboard shortcut
@@ -432,6 +433,23 @@ storage, 50 for reboot and 30 each for the RAM boot from disk and the
 clipboard. Installation still starts first. The search chapter also
 starts early in case its runner falls back to software emulation.
 
+The two workflows on the merge of #1614 and the four PR and main
+workflows for #1615 recorded 566 TestBoot commands each. For each target,
+we took the median of its six timings and rounded it to five seconds.
+This changed 53 estimates by at least ten seconds, including disk cache
+checks, the two installers and the packed kernel. Bling and CPURep keep
+their four-slot estimates.
+
+In the GCC and Clang runs for #1616, VMInstallWiz spent 119 and 114
+seconds on the first partition while other tests ran. The second took
+41 and 46 seconds. The installer writes one sector per IDE command.
+On a local host the GCC check took 244 seconds alongside other guests
+and 130 seconds alone. Clang took 182 and 155 seconds.
+
+The planner gives the installer a runner when its estimate reaches
+the average time per Make slot. With fewer runners, the installer
+still starts first and shares its runner.
+
 The graphics driver moves up to 120 pixels per axis between targets.
 It keeps 40-pixel steps during drags and waits for the mouse packet
 timestamp to advance. The sprite editor and DolDoc graphics tests
@@ -451,7 +469,8 @@ line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
 `CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 89 targets.
-`TestPlan` assigns four per runner and a fifth to nine runners.
+Of the 19 runners that share these tests, six get four accelerated
+targets and 13 get five.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, search and debugging, source
