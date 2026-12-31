@@ -677,46 +677,22 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuPointer()
   wait_text("pull-down menu will appear");
   move_pointer(200, 160, mouse, 0);
 
-  const auto position = [&](uint64_t x, uint64_t y) {
-    wait([&](const Cells &) {
-      return ReadPhysical<2>(vm, mouse[0]) == std::array<uint64_t, 2>{x, y};
-    }, "The keyboard menu did not expose its expected pointer position");
-  };
-  const auto arrow = [&](const char *name) {
-    KeyboardKey(vm, name, true);
-    std::this_thread::sleep_for(125ms);
-    KeyboardKey(vm, name, false);
-  };
+  const CMenuInput menu{vm,mouse[0],mouse[1],mouse[2]};
+  KeyboardKey(vm,"meta_l",true);
+  menu.Position(0,0);
+  menu.Hold("right",SC_CURSOR_RIGHT);
+  MouseMove(vm,40,18);
+  menu.Position(220,169);
 
-  KeyboardKey(vm, "meta_l", true);
-  position(0, 0);
-  KeyboardKey(vm, "right", true);
-  const auto updates = ReadPhysical<1>(vm, mouse[1])[0];
-  const auto right_word = mouse[2] + SC_CURSOR_RIGHT / 32 * sizeof(uint32_t);
-  wait([&](const Cells &) {
-    return (ReadPhysical<1>(vm, right_word, 'w')[0] &
-            (1U << (SC_CURSOR_RIGHT % 32))) &&
-           ReadPhysical<1>(vm, mouse[1])[0] >= updates + 2;
-  }, "The keyboard menu did not wait for the held Right key");
-  MouseMove(vm, 40, 18);
-  position(220, 169);
-
-  KeyboardKey(vm, "right", false);
-  position(40, 0);
-  arrow("down");
-  position(40, 8);
-  arrow("down");
-  position(40, 16);
-  arrow("down");
-  position(40, 0);
-  arrow("right");
-  position(88, 0);
-  for (uint64_t y : {8, 16, 24}) {
-    arrow("down");
-    position(88, y);
-  }
-  KeyboardKey(vm, "meta_l", false);
-  position(200, 160);
+  KeyboardKey(vm,"right",false);
+  menu.Position(40,0);
+  for (uint64_t y : {8,16,0})
+    menu.Arrow("down",SC_CURSOR_DOWN,40,y);
+  menu.Arrow("right",SC_CURSOR_RIGHT,88,0);
+  for (uint64_t y : {8,16,24})
+    menu.Arrow("down",SC_CURSOR_DOWN,88,y);
+  KeyboardKey(vm,"meta_l",false);
+  menu.Position(200,160);
   wait_text("ption # 2");
   key("esc");
   cmd(R"("\n  Keyboard menu returned\n";0;)");

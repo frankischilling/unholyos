@@ -510,6 +510,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                         "text 0x22cc259f6558ab8f, sprite 0xc37e51fd8b8a58ba, "
                         "heap 0x0000000000000001") != std::string::npos,
             "The DolDoc source probe did not match TempleOS");
+      Check(output.find("AOT constants 0x00000000000fffff")!=std::string::npos,
+            "The early compiler lost an AOT constant or accepted a global");
       Check(output.find("native expressions 0x000000000000002a, "
                         "hash 0x452a7a6d75541fd2, heap 0x0000000000000001, "
                         "rejected 0x0000000000000001\r\n"

@@ -3947,9 +3947,16 @@ WD nested classes WDRecord WDRecord
 WD byte classes U8 U8
 ```
 
-The GCC and Clang guests must match each line, and the existing
-integer-word string default check must still report `F`. The reference
-mode compiles the same fixture with its project headers:
+[WordDefaultProbe.HC](../Linux/Fixtures/WordDefaultProbe.HC) also calls
+`WDComputed` with all eight arguments omitted, then supplies alternate
+arguments on two calls. The original DVD and both builds print
+`WD computed FF AA 55 DONE` in JIT and AOT mode. The mask checks
+integer and floating-point calculations, bit scans, string offsets
+and conversion to an integer.
+
+The GCC and Clang guests must match each line. The integer-word string
+default check must also report `F`. The reference mode compiles the
+same fixture with its project headers.
 
 ```sh
 make -j4 test-word-defaults
