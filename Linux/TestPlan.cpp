@@ -30,7 +30,7 @@ static unsigned Weight(std::string_view target)
   // Round hosted medians to five seconds. Boot.md records the runs and
   // explains the extra time allowed for software emulation.
   // Count every boot in the recipe and estimate host-only work locally.
-  // Bling and CPURep run alone, so charge them for all six Make slots.
+  // Bling and CPURep run alone, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-ac-callbacks", 10},
       {"test-account-home", 5},
@@ -77,8 +77,8 @@ static unsigned Weight(std::string_view target)
       {"test-bitmap-points", 20},
       {"test-bitmap-transform", 20},
       {"test-black-diamond", 10},
-      {"test-bling", 65},
-      {"test-bling-include", 65},
+      {"test-bling", 45},
+      {"test-bling-include", 45},
       {"test-bmp-codecs", 10},
       {"test-boot-case-3072", 15},
       {"test-boot-case-4608", 10},
@@ -132,7 +132,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-warning", 20},
       {"test-computed-scalar-deref", 5},
       {"test-core-language-demos", 25},
-      {"test-cpu-rep", 60},
+      {"test-cpu-rep", 40},
       {"test-curve-native", 15},
       {"test-dc-callback-identity", 10},
       {"test-dc-native", 20},
@@ -277,7 +277,7 @@ static unsigned Weight(std::string_view target)
       {"test-key-map", 5},
       {"test-keyboard-callbacks", 15},
       {"test-keyboard-lookup", 20},
-      {"test-keyboard-shortcuts", 20},
+      {"test-keyboard-shortcuts", 30},
       {"test-keyboard-sound-demos", 15},
       {"test-language-templates", 15},
       {"test-late-imports", 5},
@@ -421,7 +421,7 @@ static unsigned Weight(std::string_view target)
       {"test-stream-context", 10},
       {"test-string-defines", 5},
       {"test-strings", 5},
-      {"test-strut", 15},
+      {"test-strut", 20},
       {"test-sun-moon", 15},
       {"test-sup1-after-egypt", 20},
       {"test-sup1-b17", 10},
@@ -502,7 +502,7 @@ static unsigned Weight(std::string_view target)
       {"test-user-terminal", 20},
       {"test-utility-commands", 10},
       {"test-vga-sprite-animations", 15},
-      {"test-vmware-catalog-media", 10},
+      {"test-vmware-catalog-media", 20},
       {"test-vmware-clock-reader", 5},
       {"test-vmware-dvd", 5},
       {"test-vmware-fat-media", 5},

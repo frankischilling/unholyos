@@ -66,7 +66,7 @@ jobs:
         run: |
           qemu="$RUNNER_TEMP/qemu-tools/RunQemu"
           ccache --zero-stats
-          jobs=6
+          jobs=4
           build=(make -rR -j"$jobs" --output-sync=target QEMU="$qemu" CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER")
           "${build[@]}" build/Linux/TestPlan
           "${build[@]}" -qp test > "$RUNNER_TEMP/make-db" || test "$?" -eq 1

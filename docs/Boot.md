@@ -246,7 +246,7 @@ the cache when the test moves to another shard.
 Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
-files track changes to their headers. Each shard runs up to six Make jobs
+files track changes to their headers. Each shard runs up to four Make jobs
 while guests boot or wait for input. Make runs both Bling tests and
 `test-cpu-rep` one at a time after the other guests on their runners finish.
 The original Bling program discards a frame if its first 20 rows take
@@ -321,7 +321,7 @@ make -rR -j4 --output-sync=target test-sprite-code test-sprite-drawing \
 `Linux/TestPlan.cpp` assigns every prerequisite of `make test` to one
 shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
-weights cover all six Make slots. New targets default to 20 seconds.
+weights cover all four Make slots. New targets default to 20 seconds.
 
 Four-CPU guests compete with installation tests and the repeated boots
 in the Adam failure tests. The planner tracks the estimated time for
@@ -338,6 +338,14 @@ and the two Adam groups each run apart from the 22 targets that can
 boot four CPUs alongside other guests. CPURep runs its four-CPU worker
 check after the other guests exit. The planner assigns 420 to 425
 seconds of estimated work to each runner, excluding setup and queue time.
+
+Runs 52921737763 and 52921737772 tried six Make jobs per runner.
+Five jobs failed across both compilers, including both keyboard shortcut
+runs. The slowest successful jobs took 204 and 210 seconds. We kept four
+Make jobs per runner. The shortcut driver now checks for key release
+after a VGA flush. The startup test waits for the window to reach column
+78 before checking a full line from `Tips.DD`. The catalog gives
+AutoComplete 30 seconds from the start of its own check.
 
 Two local groups of 29 and 32 TestBoot commands ran on four cores per
 compiler with QEMU 8.2.2. The table gives elapsed seconds after building
@@ -443,7 +451,7 @@ line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
 `CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 89 targets.
-`TestPlan` assigns two per runner and a third to five runners.
+`TestPlan` assigns four per runner and a fifth to nine runners.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
 three startup memory sizes, tour macros, search and debugging, source
