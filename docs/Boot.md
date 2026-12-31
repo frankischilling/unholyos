@@ -121,6 +121,13 @@ exiting. Adam then finishes the script and starts the server.
 None of these scripts reaches Home startup. Their serial logs
 are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
+The startup prompts and debugger accept batches of up to eight PS/2 scan
+codes. The driver waits for the keyboard FIFO to record each batch before
+pressing Enter. When Adam rejects a source file, it measures both heaps
+before starting the job server. The driver holds Enter until the rollback
+report or the next debugger stop. Otherwise the queued key release can
+leave a 128-byte message on Adam's heap during that measurement.
+
 ### Original Adam startup
 
 Set `TEMPLEOS_STARTUP_ROOT` to an unpacked source archive of Terry A. Davis's
