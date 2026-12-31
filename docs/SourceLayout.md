@@ -591,8 +591,9 @@ scratch. Its inline frames omit the extra push and pop.
 `HC_KERNEL_FRAMES` makes the same entry and return sequences available
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
-message adapters in `Kernel/SerialDev/`. The kernel shares these frames
-across `Adam/ABlkDev/ADskA.asm`, `ADskB.asm` and the RedSea ISO writer.
+message adapters in `Kernel/SerialDev/`. The file commands in
+`Adam/ABlkDev/ADskA.asm`, `ADskB.asm` and the RedSea ISO writer also
+use these helpers.
 The kernel entries in
 `PCIBIOS.asm`, `Win.asm`, `WinMgr.asm`, `DocNew.asm`, `DocFile.asm`,
 `DocForm.asm` and `DocPopUp.asm` use the same frame helpers. This removes
@@ -693,19 +694,18 @@ The reference has calls in both directions across this module boundary.
 `HashDel` in `Kernel/KHashB.HC` explicitly imports
 `ClassMemberLstDel` from the compiler. Those responsibilities remain
 in their original subsystems. `Kernel/KExts.UHPP` declares the
-34-field native dispatch record using the actual function-pointer
-types and checks its 272-byte layout. `KExts.asm` uses only `R11` to
-check the table and target before tail-jumping. An unbound call raises
-`UndefExt`; a bound call preserves arguments and the stack.
+38-field dispatch record and checks its 304-byte layout. `KExts.asm`
+uses only `R11` to check the table and target before tail-jumping.
+An unbound call raises `UndefExt`. A bound call preserves arguments
+and the stack.
 
-`LoadCompilerImports` in `Kernel/KLoad.UCPP` matches the 33 functions
-in one pass over the export records. It uses the field offsets checked
-in `KExts.UHPP` and accepts only unique, module-owned relative exports
-within the payload. It validates the
-full aligned status word and its initial zero value, along with all
-33 functions and `cmp`, before `KExts.UCPP` allocates the table in Adam's heap and
-publishes it once under `CMemLock`. The table uses Adam's heap. An
-unresolved or already-started module is rejected.
+`LoadCompilerImports` in `Kernel/KLoad.UCPP` finds the 37 functions,
+`cmp` and the initialization status in one pass over the export records.
+It accepts only unique, module-owned relative exports within the
+payload. The full `cmp` record and the zeroed status word must fit at
+aligned addresses. Only then does `KExts.UCPP` allocate the table
+on Adam's heap and publish it once under `CMemLock`.
+An unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
 bodies returning `CExeResult`. The 24-byte record holds the value at
 offset 0, the exception tag at 8 and the `okay`, `parse_error` and
@@ -6856,7 +6856,13 @@ It also checks that `Zip` and `Unzip` free the temporary names they
 pass to `Move` and restore the original file contents after both moves.
 
 `Adam/ABlkDev/ADskA.asm` supplies the HolyC stack entries for `Copy`
-through `Touch`. The four private routines `CopyTree2`, `DelTreeDirs`,
+through `Touch`. Following the includes in `Adam/MakeAdam.HC`,
+the native file commands and `Gr/ScrnCast` now load with Adam in
+`Compiler.BIN`. The kernel-side callers in `ACInit` and `DocTerm` reach
+`Copy` and `Move` through tail jumps that preserve the HolyC caller.
+`WinMgr` uses the same table for the screen capture clock conversion.
+
+The four private routines `CopyTree2`, `DelTreeDirs`,
 `DelTreeFiles` and `TouchFile` are callable by name. The DVD builder passes
 a separate alignment argument to the native copy routine. The HolyC
 `CopyTree2` still takes four arguments and removes 32 bytes on return.

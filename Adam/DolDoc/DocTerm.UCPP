@@ -4,7 +4,7 @@
 #include "../Ctrls/CtrlsA.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-extern "C" void TermRightClickLinkHC(),CopyHC(),MoveHC(),DelHC(),TypeHC();
+extern "C" void TermRightClickLinkHC(),KCopyHC(),KMoveHC(),DelHC(),TypeHC();
 extern "C" void InFileCpp(const char *filename);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
@@ -214,7 +214,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFram
       if (StrLen(st) < sizeof(fn.name)) {
         StrCpyCpp(fn.name, st);
         if (DocFileNameForm(fn)) {
-          res=frame.Invoke(st,action==RIGHT_COPY?CopyHC:MoveHC,fn.name);
+          res=frame.Invoke(st,action==RIGHT_COPY?KCopyHC:KMoveHC,fn.name);
           break;
         }
       }

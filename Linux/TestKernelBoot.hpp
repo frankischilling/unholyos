@@ -179,9 +179,12 @@ struct CCompilerState
 };
 
 static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
-                                 const CBootSymbols &symbols, uint64_t owner)
+                                 const CBootSymbols &symbols, uint64_t owner,
+                                 CBootPhase phase)
 {
-  const auto addr = symbols.exports.at("cmp"),
+  const bool missing=phase==CBootPhase::CompilerMissingGlobals;
+  Check(symbols.exports.contains("cmp")!=missing,"Unexpected compiler globals export");
+  const auto addr = symbols.exports.at(missing?"!mp":"cmp"),
              uasm = symbols.exports.at("uasm");
   Check(addr >= state.payload_begin && addr + 536 <= state.payload_end &&
             uasm >= state.payload_begin && uasm + 56 <= state.payload_end,
@@ -496,6 +499,16 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                 controls[i]>=base && controls[i]<image+patch,
             "A compiler control reverse import points outside its loaded module");
     }
+    constexpr const char *commands[]{
+        "ExePrint","Copy","Move","__unholyos_sysv.ScrnCastCDateDelta"};
+    static_assert(offsetof(CCompilerImports,ExePrint)+sizeof(commands)==sizeof(CCompilerImports));
+    const auto entries=ReadPhysical<std::size(commands)>(vm,bindings+offsetof(CCompilerImports,ExePrint));
+    for (size_t i=0;i<std::size(commands);i++) {
+      auto found=symbols.exports.find(commands[i]);
+      Check(found!=symbols.exports.end() && entries[i]==found->second &&
+            entries[i]>=base && entries[i]<image+patch,
+            "A public Adam command or screen clock points outside its loaded module");
+    }
     Check(globals != symbols.exports.end() && tail[0] == globals->second &&
               tail[0] >= base && tail[0] < image + patch &&
               code_tools != symbols.exports.end() && tail[1] == code_tools->second &&
@@ -536,7 +549,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   result.payload_end = image + patch;
   result.init_started = CompilerBound(phase);
   result.initialized = CompilerInitialized(phase);
-  VerifyCompilerTables(vm,result,symbols,owner);
+  VerifyCompilerTables(vm,result,symbols,owner,phase);
   result.unresolved = unresolved;
   std::cout << "Verified compiler module " << size << " bytes, " << records.size()
             << " patch records, imports " << (bindings ? 16 : 0)

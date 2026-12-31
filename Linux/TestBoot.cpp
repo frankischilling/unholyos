@@ -1782,7 +1782,7 @@ int main(int argc, char **argv)
       CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),memory,false,{},false,
                   reference,false,{},TextProbeCPU(mode));
       vm.Connect(accel);
-      const bool combined_storage=mode=="--storage-services";
+      const bool combined_storage=mode=="--storage-services" || mode=="--storage-iso";
       if (combined_storage || mode=="--database")
         vm.ResetDeadline(60s);
       else if (mode=="--processor-services" || mode=="--function-records")

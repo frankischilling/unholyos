@@ -36,8 +36,8 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KDefine.asm Kernel/EdLite.asm Kernel/KMain.asm \
 	Kernel/FunSeg.asm Kernel/QSort.asm Kernel/StrPrint.asm \
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
-	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Menu.asm Adam/Win.asm \
-	Adam/ASnd.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrComposites.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
+	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) Adam/Training.asm Adam/Menu.asm Adam/Win.asm \
+	Adam/ASnd.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrComposites.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
 	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocChar.asm Adam/DolDoc/DocInit.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocForm.asm Adam/DolDoc/DocPlain.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm
 CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
 	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
@@ -47,12 +47,11 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Kernel/PCIBIOS.UCPP $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.UCPP \
 	Adam/AMouse.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Training.UCPP Adam/ASnd.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/God/GodExt.UCPP Adam/TaskSettings.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
 	Adam/Gr/GrBitMap.UCPP Adam/Gr/GrPrimatives.UCPP Adam/Gr/GrComposites.UCPP Adam/Gr/GrScrn.UCPP Adam/Gr/GrEnd.UCPP Adam/Gr/GrTextBase.UCPP \
-	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP Adam/Gr/ScrnCast.UCPP \
+	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP \
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
 	Adam/DolDoc/DocPlain.UCPP Adam/DolDoc/DocBin.UCPP Adam/DolDoc/DocPutS.UCPP Adam/DolDoc/DocFile.UCPP Adam/DolDoc/DocClipBoard.UCPP Adam/DolDoc/DocTree.UCPP \
 	Adam/DolDoc/DocChar.UCPP Adam/DolDoc/DocPutKey.UCPP Adam/DolDoc/DocMacro.UCPP Adam/DolDoc/DocInit.UCPP Adam/DolDoc/MakeDoc.UCPP \
 	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocTerm.UCPP \
-	$(ADAM_BLKDEV_SRC) \
 	$(KERNEL_BOOT_SRC) StartOS.UCPP
 CXX_SRC += Compiler/CHashSize.UCPP
 CXX_SRC += Adam/HostPaste.UCPP
@@ -62,7 +61,7 @@ COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm C
 COMPILER_ASM_SRC += Compiler/Asm.asm Compiler/AsmInit.asm Compiler/CInit.asm Compiler/AsmLib.asm Compiler/AsmResolve.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Compiler/PrsStmt.asm Compiler/PrsVar.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocPlainFlags.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
 COMPILER_ASM_SRC += Compiler/UAsm.asm Adam/MenuParse.asm HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += Compiler/OptPass789A.asm Compiler/BackC.asm Compiler/BackB.asm Compiler/BackFB.asm Compiler/BackFA.asm Compiler/BackA.asm Compiler/OptPass012.asm Compiler/OptPass4.asm Compiler/OptPass3.asm Compiler/OptPass6.asm Compiler/OptPass5.asm Compiler/BackLib.asm $(COMPILER_UTILS_ASM)
-COMPILER_ASM_SRC += Adam/Gr/GrInitA.asm Adam/Gr/GrPalette.asm Adam/Gr/GrInitB.asm Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm Adam/ADefine.asm
+COMPILER_ASM_SRC += Adam/Gr/GrInitA.asm Adam/Gr/GrPalette.asm Adam/Gr/GrInitB.asm Adam/Gr/GrBitMapDepth.asm Adam/Gr/ScrnCast.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm Adam/ADefine.asm
 COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/MakeAdam.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
 COMPILER_ASM_SRC += Adam/CPURep.asm Adam/AutoComplete/ACDictGen.asm
 COMPILER_ASM_SRC += Adam/AHash.asm Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
@@ -78,7 +77,7 @@ COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocFind.UC
 COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.UCPP Adam/Ctrls/MakeCtrls.UCPP Adam/God/MakeGod.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP
 COMPILER_CXX_SRC += HomeWrappers.UCPP HomeKeyPlugIns.UCPP $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
-COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/WinRegistry.UCPP
+COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/Gr/ScrnCast.UCPP Adam/WinRegistry.UCPP
 COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP Adam/TaskRep.UCPP Adam/AMathODE.UCPP
 COMPILER_CXX_SRC += Adam/CPURep.UCPP Adam/AutoComplete/ACDictGen.UCPP
 COMPILER_CXX_SRC += Adam/AHash.UCPP Adam/InFile.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/ADbg.UCPP

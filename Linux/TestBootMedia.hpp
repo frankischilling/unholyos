@@ -56,6 +56,9 @@ enum class CBootPhase
   CompilerUnavailable,
   CompilerInvalid,
   CompilerMissingExport,
+  CompilerMissingGlobals,
+  CompilerMissingCopy,
+  CompilerInvalidMove,
   CompilerOldMenu,
   CompilerOldDocument,
   CompilerInvalidExport,
@@ -338,6 +341,8 @@ constexpr std::string_view compiler_public_names[]{
     "ACTaskNormal", "ACTaskCtrl", "ACTaskAlt",
     "DocBinFindNum", "DocBinFindTag", "DocBinPtrRst",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
+    "Copy", "Move", "CopyTree2", "CopyTree", "DelTreeDirs", "DelTreeFiles", "DelTree",
+    "TouchFile", "Touch", "GR2MV", "SndShift", "AUWrite",
     "PopUpDiffMenu", "DiffEntriesCompare", "DiffSel", "DiffSub", "DiffBins", "ZRepCompare",
     "PopUpFindMenu", "FindFile",
     "MGFind", "Merge2",
@@ -595,6 +600,9 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
       }
     throw std::runtime_error("Missing private parser export "+std::string(current));
   } else if (phase == CBootPhase::CompilerMissingExport ||
+             phase == CBootPhase::CompilerMissingGlobals ||
+             phase == CBootPhase::CompilerMissingCopy ||
+             phase == CBootPhase::CompilerInvalidMove ||
              phase == CBootPhase::CompilerInvalidExport ||
              phase == CBootPhase::CompilerUnresolvedImport ||
              phase == CBootPhase::CompilerUnknownDocImport) {
@@ -611,9 +619,16 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
           continue;
         image[record.name_offset] = '!';
       } else {
-        if (record.type != 16 || record.name != "__unholyos_sysv.AsmHashLoad")
+        std::string_view name="__unholyos_sysv.AsmHashLoad";
+        if (phase==CBootPhase::CompilerMissingGlobals)
+          name=compiler_glbls_name;
+        else if (phase==CBootPhase::CompilerMissingCopy)
+          name="Copy";
+        else if (phase==CBootPhase::CompilerInvalidMove)
+          name="Move";
+        if (record.type!=16 || record.name!=name)
           continue;
-        if (phase == CBootPhase::CompilerMissingExport)
+        if (phase!=CBootPhase::CompilerInvalidExport && phase!=CBootPhase::CompilerInvalidMove)
           image[record.name_offset] = '!';
         else {
           image[record.offset] = 17;
@@ -774,8 +789,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocPutKey", "DocEntryNewTag", "DocDel", "Print",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
-      "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "Move", "CopyTree",
-      "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
+      "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "CopySingle",
+      "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "DirContextNew", "DirContextDel",
+      "DirNew", "LinkedLstCnt", "Now", "ScanFlags", "StrFirstRem", "StrPrintFlags", "throw",
       "DefineLstLoad", "DefinePrint", "Str2Date", "HashDel",
       "HashTableNew", "HashTableDel", "HashSrcFileSet",
       "DrvNextFreeLet", "DrvMakeFreeSlot", "BlkDevNextFreeSlot", "DrvDel", "BlkDevDel",
@@ -874,9 +890,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "RedSeaISODescriptors", "FDel", "RedSeaISO9660Write", "ISO1NameMode", "MountedDrive", "DrvDVDBoot",
       "Date2Struct", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "StrICmpCpp", "ATAPIReadBlks2", "FOpenChecked", "FOpenNew", "FCloseOwned"};
+  constexpr std::string_view file_and_capture_imports[]{
+      "DCCopyCpp", "MAllocOrThrowCpp", "DCSaveMovie", "DirContextDelChecked"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",
-      "DirTreeDelCpp", "FileUtilityFind", "FileUtilityFlags", "DocReadCpp", "DocReadAtCpp", "DocWriteChecked",
+      "DirTreeDelCpp",
+      "DocReadCpp", "DocReadAtCpp", "DocWriteChecked",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"tSCpp", "RegWriteCpp"};
   constexpr std::string_view float_imports[]{
@@ -909,6 +928,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
+            std::size(file_and_capture_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
             std::ranges::all_of(utility_imports, [&](auto name) {
@@ -957,6 +977,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("FilesFind") &&
             import_names.contains("__unholyos_sysv.RethrowHolyC") &&
             std::ranges::all_of(iso_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            std::ranges::all_of(file_and_capture_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(doc_conversion_imports, [&](auto name) {
@@ -1108,6 +1131,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocEntryRunCpp",
                                          "__unholyos_sysv.EdHexInsCpp",
                                          "__unholyos_sysv.DocDump",
+                                         "__unholyos_sysv.ScrnCastCDateDelta",
                                          "__unholyos_sysv.DocPrintPartialData",
                                          "__unholyos_sysv.DocLinkPathsChecked",
                                          "__unholyos_sysv.DocLinkSymbol",

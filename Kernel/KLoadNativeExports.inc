@@ -169,8 +169,10 @@
       KERNEL_EXPORT("FileCleanup", reinterpret_cast<uintptr_t>(FileCleanup))
       KERNEL_EXPORT("FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp))
-      KERNEL_EXPORT("FileUtilityFind", reinterpret_cast<uintptr_t>(FileUtilityFind))
-      KERNEL_EXPORT("FileUtilityFlags", reinterpret_cast<uintptr_t>(FileUtilityFlags))
+      KERNEL_EXPORT("DCCopyCpp", reinterpret_cast<uintptr_t>(DCCopyCpp))
+      KERNEL_EXPORT("MAllocOrThrowCpp", reinterpret_cast<uintptr_t>(MAllocOrThrowCpp))
+      KERNEL_EXPORT("DCSaveMovie", reinterpret_cast<uintptr_t>(DCSaveMovie))
+      KERNEL_EXPORT("DirContextDelChecked", reinterpret_cast<uintptr_t>(DirContextDelChecked))
       KERNEL_EXPORT("FixSetCpp", reinterpret_cast<uintptr_t>(FixSetCpp))
       KERNEL_EXPORT("Free", reinterpret_cast<uintptr_t>(Free))
       KERNEL_EXPORT("GetStrCpp", reinterpret_cast<uintptr_t>(GetStrCpp))

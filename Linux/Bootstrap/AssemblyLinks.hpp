@@ -27,7 +27,7 @@ struct CAssemblyLinks
         "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
         "DocLineReadHC","DocLineWriteHC","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
         "CompilerImport","CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
-        "half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
+        "ScrnCastCDateDelta","half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
         "BHD_ERROR","BHD_GET_RIP","BHD_LOADING","BHD_PRINT","BMHD_GET_RIP",
         "BMHD_OLD_CS_RIP","BMHD2_GETCHAR","BMHD2_OLD_CS_RIP","BMHD2_PAGE"};
     for (const std::string prefix:{"BHD_","BMHD_","BMHD2_"})
@@ -118,8 +118,10 @@ struct CAssemblyLinks
     RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==190+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==193+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("KExePrintHC") && sites.contains("CompilerImport") &&
+                         sites.contains("KCopyHC") && sites.contains("KMoveHC") &&
+                         sites.contains("KScrnCastCDateDelta") && sites.contains("ScrnCastCDateDelta") &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
@@ -144,6 +146,10 @@ struct CAssemblyLinks
       check(target,name+"(");
     }
     check(destination("KExePrintHC"),"COMPILER_IMPORT KExePrintHC,272");
+    check(destination("KCopyHC"),"COMPILER_IMPORT KCopyHC,280");
+    check(destination("KMoveHC"),"COMPILER_IMPORT KMoveHC,288");
+    check(destination("KScrnCastCDateDelta"),"COMPILER_IMPORT KScrnCastCDateDelta,296");
+    check(destination("ScrnCastCDateDelta"),"ScrnCastCDateDelta:");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

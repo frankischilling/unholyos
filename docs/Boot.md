@@ -447,6 +447,9 @@ The storage ISO test uses the same accelerator selection. It runs
 `ISOCommands.HC` and `ISOLayout.HC` through all 66 levels of the
 deep directory case. Six local KVM runs with GCC and Clang took
 12.6 to 14.0 seconds. The two TCG runs took 18.1 and 19.0 seconds.
+A concurrent GCC run reached `ISOLayout.HC` but exceeded 30 seconds
+for the pair. Each successful program now renews the 30-second wait,
+with a one-minute limit for the full boot.
 
 The database boot allows a minute to report kernel entry. In Clang
 run 52876740688 the guest was still loading Adam after 30 seconds. With
@@ -4154,6 +4157,14 @@ to stop inside it. It runs `Dr` and `Uf` in the debugger and uses
 `G2` to resume. The Ctrl+Alt+D probe calls the original IRQ handler
 when the interrupted instruction is in DbgDemo. Pressing the key
 during idle time can send the reference debugger into the Window Manager.
+
+In GCC run 52917207160, the terminal still saw a held modifier before
+a command. The UnholyOS test now sends each debugger shortcut's three
+presses and three releases in one QMP request. Before typing again it
+checks that all six scan codes reached the keyboard FIFO, the handler
+drained it and Shift, Ctrl and Alt are clear. The reference test keeps
+the timed key presses.
+
 The test also starts a worker to complete a simulated mouse installation
 attempt and checks that the debugger yields to it, enters the prompt in
 single-user mode, and displays the original fault message.

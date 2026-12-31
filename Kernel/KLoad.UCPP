@@ -442,25 +442,6 @@ bool LoadPass2(CLoadedModule &module)
   return true;
 }
 
-static uintptr_t CompilerExport(const CLoadedModule &module, const char *name,
-                                size_t size, size_t payload)
-{
-  uintptr_t result = 0;
-  for (size_t i = 0; i < module.count; ++i) {
-    const auto &record = module.records[i];
-    if ((!IsExport(record.type) && !IsHeap(record.type)) ||
-        StrCmpCpp(reinterpret_cast<const uint8_t *>(record.name),
-                  reinterpret_cast<const uint8_t *>(name)))
-      continue;
-    if (result ||
-        (record.type != IET_REL32_EXPORT && record.type != IET_REL64_EXPORT) ||
-        record.value > payload || size > payload - record.value)
-      return 0;
-    result = reinterpret_cast<uintptr_t>(ModuleBase(module) + record.value);
-  }
-  return result;
-}
-
 // The compiler starts with the DolDoc imports in Compiler/CExts.HC
 // pending. A missing kernel function must still stop the module.
 static bool CompilerDocImports(CLoadedModule &module)
@@ -514,13 +495,14 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   if (payload > UINTPTR_MAX - reinterpret_cast<uintptr_t>(ModuleBase(module)))
     return false;
 
-  // The C++ imports share a prefix. Scan the patch records once for the
-  // functions, keeping their offsets tied to the checked ABI in KExts.UHPP.
+  // Read the module's export records once. Public HolyC calls keep
+  // their stack arguments. Only the C++ entries carry the SysV prefix.
   static constexpr char prefix[]="__unholyos_sysv.";
-  static constexpr struct __attribute__((packed)) {
+  struct __attribute__((packed)) Binding {
     const char *name;
     uint16_t offset;
-  } bindings[]{
+  };
+  static constexpr Binding sysv[]{
 #define COMPILER_BIND(name) {#name,offsetof(CCompilerImports,name)}
     COMPILER_BIND(AsmHashLoad),
     COMPILER_BIND(LexStmt2Bin),
@@ -556,55 +538,60 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(CmpCtrlDelCpp),
     COMPILER_BIND(ExeCmdLineRun),
     {"MenuParseRbp",offsetof(CCompilerImports,MenuParseCpp)},
-#undef COMPILER_BIND
+    COMPILER_BIND(ScrnCastCDateDelta),
   };
-  constexpr size_t count=sizeof(bindings)/sizeof(*bindings);
-  static_assert(count<64 && (count+2)*sizeof(uintptr_t)==sizeof(CCompilerImports));
+  static constexpr Binding direct[]{
+    COMPILER_BIND(ExePrint),
+    COMPILER_BIND(Copy),
+    COMPILER_BIND(Move),
+    COMPILER_BIND(cmp),
+#undef COMPILER_BIND
+    {"__unholyos_compiler.CInitStatus",sizeof(CCompilerImports)}
+  };
+  constexpr size_t native=sizeof(sysv)/sizeof(*sysv),plain=sizeof(direct)/sizeof(*direct);
+  constexpr size_t count=native+plain;
+  static_assert(count<64 && (count-1)*sizeof(uintptr_t)==sizeof(CCompilerImports));
   CCompilerImports imports{};
+  const uint8_t *init_status=nullptr;
   uint64_t found=0;
   for (size_t i=0;i<module.count;i++) {
     const auto &rec=module.records[i];
-    if ((!IsExport(rec.type) && !IsHeap(rec.type)) ||
-        StrNCmpCpp(rec.name,prefix,sizeof(prefix)-1))
+    if (!IsExport(rec.type) && !IsHeap(rec.type))
       continue;
-    auto *name=rec.name+sizeof(prefix)-1;
-    for (size_t j=0;j<count;j++) {
+    const bool cpp=!StrNCmpCpp(rec.name,prefix,sizeof(prefix)-1);
+    auto *name=cpp?rec.name+sizeof(prefix)-1:rec.name;
+    const Binding *bindings=cpp?sysv:direct;
+    for (size_t j=0;j<(cpp?native:plain);j++) {
       if (*name!=*bindings[j].name ||
           StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
                     reinterpret_cast<const uint8_t *>(bindings[j].name)))
         continue;
-      auto bit=uint64_t{1}<<j;
+      auto bit=uint64_t{1}<<((cpp?0:native)+j);
       if ((found&bit) || (rec.type!=IET_REL32_EXPORT && rec.type!=IET_REL64_EXPORT) ||
           rec.value>=payload)
         return false;
       auto address=ModuleBase(module)+rec.value;
-      __builtin_memcpy(reinterpret_cast<uint8_t *>(&imports)+bindings[j].offset,
-                       &address,sizeof(address));
+      const size_t offset=bindings[j].offset;
+      if (offset==sizeof(imports)) {
+        if (sizeof(int64_t)>payload-rec.value || uintptr_t(address)%alignof(int64_t))
+          return false;
+        init_status=address;
+      } else {
+        if (offset==offsetof(CCompilerImports,cmp) &&
+            (sizeof(CCmpGlbls)>payload-rec.value || uintptr_t(address)%alignof(CCmpGlbls)))
+          return false;
+        __builtin_memcpy(reinterpret_cast<uint8_t *>(&imports)+offset,&address,sizeof(address));
+      }
       found|=bit;
       break;
     }
   }
-  if (found!=(uint64_t{1}<<count)-1)
-    return false;
-
-  // The filter calls the same variadic HolyC entry as InStr.
-  auto print=CompilerExport(module,"ExePrint",1,payload);
-  if (!print)
-    return false;
-  imports.ExePrint=reinterpret_cast<void (*)()>(print);
-  auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);
-  if (cmp_addr % alignof(CCmpGlbls))
-    return false;
-  imports.cmp = reinterpret_cast<const CCmpGlbls *>(cmp_addr);
-  auto address = CompilerExport(module, "__unholyos_compiler.CInitStatus",
-                                sizeof(int64_t), payload);
-  if (!address || address % alignof(int64_t) ||
-      ReadWidth(reinterpret_cast<const uint8_t *>(address), sizeof(int64_t)) ||
+  if (found!=(uint64_t{1}<<count)-1 || !init_status || ReadWidth(init_status,sizeof(int64_t)) ||
       !CompilerImportsPublish(imports))
     return false;
   compiler_code_base=reinterpret_cast<uintptr_t>(ModuleBase(module));
   compiler_code_limit=compiler_code_base+payload;
-  status = reinterpret_cast<const int64_t *>(address);
+  status=reinterpret_cast<const int64_t *>(init_status);
   return true;
 }
 
