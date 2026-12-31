@@ -232,7 +232,7 @@ extern "C" uint64_t Str2DateCpp(const char *src)
   return Str2DateGuestCpp(src,{});
 }
 
-extern "C" void DefineMatchHC();
+extern "C" void DefineMatchHC(),ThrowHC();
 
 extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
                             const uint64_t *argv,CExeFrame frame)
@@ -379,5 +379,9 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
   }
   return src;
 fail:
+  if (frame.execute) {
+    frame.Invoke(reinterpret_cast<const void *>(scan_error),ThrowHC,0);
+    return src;
+  }
   ThrowNativeCpp(scan_error,0,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }

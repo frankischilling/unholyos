@@ -6,60 +6,25 @@ extern "C" void DirContextNewHC(),DirContextDelHC(),RedSeaFilesDelHC(),FAT32File
 extern "C" void FBlkReadHC(),FBlkWriteHC(),FCloseHC(),FileReadHC(),FileWriteHC();
 extern "C" void FileAttrHC(),FSizeHC(),_STRCMP(),PrintHC(),PrintErrHC();
 
-struct CFileCopy
-{
-  CExeFrame frame;
-  CFile *in=nullptr,*out=nullptr;
-  uint8_t *buf=nullptr;
-  char *first=nullptr,*second=nullptr;
-
-  static void Release(void *context)
-  {
-    auto &copy=*static_cast<CFileCopy *>(context);
-    // A throw leaves the directory and any partial file on disk.
-    Free(copy.first);
-    Free(copy.second);
-    FDel(copy.out);
-    FDel(copy.in);
-    Free(copy.buf);
-  }
-
-  void Close(CFile *&f)
-  {
-    frame.Invoke(f,FCloseHC);
-    f=nullptr;
-  }
-
-  template<class T> void Drop(T *&p)
-  {
-    auto *ptr=p;
-    p=nullptr;
-    frame.Invoke(ptr,_FREE);
-  }
-};
-
 extern "C" bool CopySingleZCpp(const char *f1,const char *f2,CExeFrame frame)
 {
-  CFileCopy copy{frame};
-  return FileCleanupCall(&copy,CFileCopy::Release,[&]() -> uintptr_t {
-    CDirEntry de;
-    size_t size;
-    uint64_t attr=0,date;
-    if (frame.Invoke(f1,FileFindHC,&de,FUF_JUST_FILES)) {
-      frame.Invoke(de.full_name,_FREE);
-      copy.buf=reinterpret_cast<uint8_t *>(frame.Invoke(f1,FileReadHC,&size,&attr));
-      attr=frame.Invoke(f2,FileAttrHC,attr);
-      if (copy.buf) {
-        frame.Invoke("Copying %s to %s\n",PrintHC,2,f1,f2);
-        MemCpy(&date,&de.datetime,sizeof(date));
-        auto c=frame.Invoke(f2,FileWriteHC,copy.buf,size,date,attr);
-        copy.Drop(copy.buf);
-        return c!=0;
-      }
+  CDirEntry de;
+  size_t size;
+  uint64_t attr=0,date;
+  if (frame.Invoke(f1,FileFindHC,&de,FUF_JUST_FILES)) {
+    frame.Invoke(de.full_name,_FREE);
+    auto *buf=reinterpret_cast<uint8_t *>(frame.Invoke(f1,FileReadHC,&size,&attr));
+    attr=frame.Invoke(f2,FileAttrHC,attr);
+    if (buf) {
+      frame.Invoke("Copying %s to %s\n",PrintHC,2,f1,f2);
+      MemCpy(&date,&de.datetime,sizeof(date));
+      auto c=frame.Invoke(f2,FileWriteHC,buf,size,date,attr);
+      frame.Invoke(buf,_FREE);
+      return c!=0;
     }
-    frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f1);
-    return false;
-  });
+  }
+  frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f1);
+  return false;
 }
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
@@ -68,59 +33,56 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame)
 {
   if (!f1 || !f2)
     return false;
-  CFileCopy copy{frame};
-  return FileCleanupCall(&copy,CFileCopy::Release,[&]() -> uintptr_t {
-    copy.first=reinterpret_cast<char *>(frame.Invoke(f1,FileNameAbsHC,0));
-    copy.second=reinterpret_cast<char *>(frame.Invoke(f2,FileNameAbsHC,0));
-    auto attr1=frame.Invoke(f1,FileAttrHC,0);
-    auto attr2=frame.Invoke(f2,FileAttrHC,0);
-    const bool valid=copy.first && copy.second && frame.Invoke(copy.first,_STRCMP,copy.second);
-    copy.Drop(copy.first);
-    copy.Drop(copy.second);
-    if (!valid)
-      return false;
-    if (attr1!=attr2)
-      return frame.Invoke(f1,CopySingleZHC,f2);
-    copy.buf=reinterpret_cast<uint8_t *>(frame.Invoke(
-        reinterpret_cast<void *>(COPY_BUF_BLKS*BLK_SIZE),_MALLOC,0));
-    if (!copy.buf)
-      return false;
-    copy.in=reinterpret_cast<CFile *>(frame.Invoke(
-        f1,FOpenHC,attr1&RS_ATTR_CONTIGUOUS?"rc":"r",0));
-    bool res=false;
-    if (copy.in) {
-      auto size=int64_t(frame.Invoke(copy.in,FSizeHC));
-      int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
-      copy.out=reinterpret_cast<CFile *>(frame.Invoke(
-          f2,FOpenHC,attr2&RS_ATTR_CONTIGUOUS?"wc":"w",cnt));
-      if (copy.out) {
-        frame.Invoke("Copying %s to %s\n",PrintHC,2,f1,f2);
-        // A failed transfer must keep the DVD builder from publishing
-        // an incomplete image. Ordinary CopySingle ignores the status.
-        auto *dv=copy.out->dv;
-        bool image=dv && dv->bd && dv->bd->type==BDT_ISO_FILE_WRITE && DrvDVDFile(*dv);
-        while (cnt>0) {
-          auto n=cnt>COPY_BUF_BLKS?COPY_BUF_BLKS:cnt;
-          if (!frame.Invoke(copy.in,FBlkReadHC,copy.buf,FFB_NEXT_BLK,n) && image) break;
-          if (!frame.Invoke(copy.out,FBlkWriteHC,copy.buf,FFB_NEXT_BLK,n) && image) break;
-          cnt-=n;
-        }
-        res=!cnt;
-        if (res) {
-          copy.out->flags|=FF_USE_OLD_DATETIME;
-          copy.out->de.datetime=copy.in->de.datetime;
-          copy.out->de.size=size;
-          copy.out->de.attr=frame.Invoke(f2,FileAttrHC,copy.in->de.attr);
-        }
-        copy.Close(copy.out);
-      } else
-        frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f2);
-      copy.Close(copy.in);
+  auto *first=reinterpret_cast<char *>(frame.Invoke(f1,FileNameAbsHC,0));
+  auto *second=reinterpret_cast<char *>(frame.Invoke(f2,FileNameAbsHC,0));
+  auto attr1=frame.Invoke(f1,FileAttrHC,0);
+  auto attr2=frame.Invoke(f2,FileAttrHC,0);
+  const bool valid=first && second && frame.Invoke(first,_STRCMP,second);
+  frame.Invoke(first,_FREE);
+  frame.Invoke(second,_FREE);
+  if (!valid)
+    return false;
+  if (attr1!=attr2)
+    return frame.Invoke(f1,CopySingleZHC,f2);
+  auto *buf=reinterpret_cast<uint8_t *>(frame.Invoke(
+      reinterpret_cast<void *>(COPY_BUF_BLKS*BLK_SIZE),_MALLOC,0));
+  if (!buf)
+    return false;
+  auto *in=reinterpret_cast<CFile *>(frame.Invoke(
+      f1,FOpenHC,attr1&RS_ATTR_CONTIGUOUS?"rc":"r",0));
+  bool res=false;
+  if (in) {
+    auto size=int64_t(frame.Invoke(in,FSizeHC));
+    int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
+    auto *out=reinterpret_cast<CFile *>(frame.Invoke(
+        f2,FOpenHC,attr2&RS_ATTR_CONTIGUOUS?"wc":"w",cnt));
+    if (out) {
+      frame.Invoke("Copying %s to %s\n",PrintHC,2,f1,f2);
+      // A failed transfer must keep the DVD builder from publishing
+      // an incomplete image. Ordinary CopySingle ignores the status.
+      auto *dv=out->dv;
+      bool image=dv && dv->bd && dv->bd->type==BDT_ISO_FILE_WRITE && DrvDVDFile(*dv);
+      while (cnt>0) {
+        auto n=cnt>COPY_BUF_BLKS?COPY_BUF_BLKS:cnt;
+        if (!frame.Invoke(in,FBlkReadHC,buf,FFB_NEXT_BLK,n) && image) break;
+        if (!frame.Invoke(out,FBlkWriteHC,buf,FFB_NEXT_BLK,n) && image) break;
+        cnt-=n;
+      }
+      res=!cnt;
+      if (res) {
+        out->flags|=FF_USE_OLD_DATETIME;
+        out->de.datetime=in->de.datetime;
+        out->de.size=size;
+        out->de.attr=frame.Invoke(f2,FileAttrHC,in->de.attr);
+      }
+      frame.Invoke(out,FCloseHC);
     } else
-      frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f1);
-    copy.Drop(copy.buf);
-    return res;
-  });
+      frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f2);
+    frame.Invoke(in,FCloseHC);
+  } else
+    frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,f1);
+  frame.Invoke(buf,_FREE);
+  return res;
 }
 
 int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,

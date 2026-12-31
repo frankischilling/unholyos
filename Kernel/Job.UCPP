@@ -5,7 +5,7 @@
 
 extern "C" void _FREE(),ACAllocHC(),AStrNewHC(),AMAllocIdentHC(),StrPrintJoinHC(),MStrPrintHC();
 extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC(),SuspendHC();
-extern "C" void JobsHndlrHC(),JobResScanHC();
+extern "C" void JobsHndlrHC(),JobResScanHC(),TaskExeHC(),AdamHC(),PrintHC();
 
 extern "C" void JobDelCpp(CJob *job)
 {
@@ -671,9 +671,44 @@ extern "C" int64_t AdamCpp(const char *fmt,int64_t argc,const uint64_t *argv)
   return Adam(fmt,argc,argv,false);
 }
 
-extern "C" int64_t AdamGuest(const char *fmt,int64_t argc,const uint64_t *argv)
+extern "C" int64_t AdamGuest(char *buf,CExeFrame frame)
 {
-  return Adam(fmt,argc,argv,true);
+  auto *task=CurrentTask();
+  const bool local=task==adam_task;
+  if (!local)
+    frame.Invoke(adam_task,TaskWaitHC,false);
+  auto *job=reinterpret_cast<CJob *>(frame.Invoke(adam_task,TaskExeHC,task,buf,
+                                                 local?0:JOBF_WAKE_MASTER));
+  int64_t res=0;
+  if (job) {
+    if (local)
+      frame.Invoke(reinterpret_cast<void *>(GetRFlags()),JobsHndlrHC,0);
+    frame.Invoke(job,JobResScanHC,&res);
+  }
+  frame.Invoke(buf,_FREE);
+  return res;
+}
+
+static void AdamSend(char *text,CExeFrame frame)
+{
+  if (CurrentTask()==adam_task)
+    frame.Invoke("%s",PrintHC,1,text);
+  else if (!IsSingleUserCpp())
+    frame.Invoke("\"%%s\",%d;",AdamHC,1,text);
+  frame.Invoke(text,_FREE);
+}
+
+extern "C" void AdamLogGuest(char *buf,CExeFrame frame)
+{
+  AdamSend(buf,frame);
+}
+
+extern "C" void AdamErrGuest(char *buf,CExeFrame frame)
+{
+  auto *text=reinterpret_cast<char *>(frame.Invoke("$LTRED$$BK,1$ERROR:$FG$$BK,0$ %s",
+                                                  MStrPrintHC,1,buf));
+  AdamSend(text,frame);
+  frame.Invoke(buf,_FREE);
 }
 
 static void AdamPutS(const char *text)

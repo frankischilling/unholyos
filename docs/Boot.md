@@ -739,7 +739,10 @@ build/Linux/TestBoot --doc-key-swap-reference qemu-system-x86_64 \
 `make test-task-output` boots the same test ISO and checks `AdamLog`
 and `AdamErr` from a user task and from Adam. A HolyC keyboard output
 hook verifies the formatted text and the executing task. The test
-also checks suppression in single-user mode.
+also checks suppression in single-user mode. The job frame probe checks
+52 paths. Its eight logging and exception cases follow the format
+buffers, the job sent to Adam, both frees in `JobDel`, a quiet throw,
+`PutExcept` and the callers of direct and pending breaks.
 
 ```sh
 build/Linux/TestBoot --task-output-reference qemu-system-x86_64 \

@@ -5,7 +5,7 @@ GLOBAL SysTryHC,ThrowHC,RaiseHolyC
 GLOBAL TestExcept:function (TestExcept.end-TestExcept)
 GLOBAL _TEST_EXCEPT,_TAKE_EXCEPT,_SAVE_EXCEPT_REGS
 GLOBAL PutExceptHC,SysUntryHC,BreakHC,BreakLockHC,BreakUnlockHC
-EXTERN PutExceptCpp,BreakCpp,BreakLockCpp,BreakUnlockCpp
+EXTERN PutExceptGuest,BreakGuest,BreakLockCpp,BreakUnlockGuest
 GLOBAL CallHolyC0Checked,CallHolyC1Checked,CallHolyC2Checked,CallHolyC3Checked,CallHolyC4Checked
 GLOBAL CallHolyC1ResultChecked
 EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,ThrowNativeCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
@@ -39,7 +39,7 @@ _SAVE_EXCEPT_REGS:
 	POP	RBP
 	RET	8
 
-HOLYC_CPP PutExceptHC,PutExceptCpp,1
+HOLYC_COMMAND PutExceptHC,PutExceptGuest,1,0,HC_CALL_PRINT
 
 STRUC CTryStk
 .rbp:		RESQ	1
@@ -99,6 +99,8 @@ ThrowHC:
 	MOV	RDX,RBP
 	CALL	ThrowCpp
 	JMP	HC_RETURN_2
+GLOBAL ThrowHC.execute
+	HC_COMMAND_EXECUTE HC_CALL_PRINT_HEAP
 
 ; A declined catch returns on the throw stack. Free the old handler
 ; from the original HolyC frame before trying the next one.
@@ -167,9 +169,9 @@ TakeExcept:
 	JMP	QWORD [RAX+CExcept_HNDLR_UNTRY]
 .end:
 
-HOLYC_CPP BreakHC,BreakCpp,0
+HOLYC_COMMAND BreakHC,BreakGuest,0,0,HC_CALL_USER
 HOLYC_CPP BreakLockHC,BreakLockCpp,1,1
-HOLYC_CPP BreakUnlockHC,BreakUnlockCpp,1,1
+HOLYC_COMMAND BreakUnlockHC,BreakUnlockGuest,1,1,HC_CALL_USER
 
 %macro CALL_HOLYC_CHECKED 3-4 0
 %1:

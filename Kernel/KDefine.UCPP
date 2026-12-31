@@ -145,6 +145,14 @@ const char *DefineSub(int64_t index, const char *name, bool &defined)
                                                    : nullptr;
 }
 
+extern "C" void PrintHC(),ThrowHC();
+
+extern "C" void UndefinedDefineGuest(const char *name,CExeFrame frame)
+{
+  frame.Invoke("$LTRED$$BK,1$ERROR:$FG$$BK,0$ Undefined Define: '%s'.\n",PrintHC,1,name);
+  frame.Invoke(reinterpret_cast<const void *>(UNDEF_DEFINE_ERROR),ThrowHC,0);
+}
+
 extern "C" [[noreturn]] void UndefinedDefine(const char *name)
 {
   const uint64_t args[]{reinterpret_cast<uintptr_t>(ST_ERR_ST),

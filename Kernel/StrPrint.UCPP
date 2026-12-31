@@ -6,6 +6,7 @@ extern "C" char *JoinPointer(uintptr_t rbp,char *buf,uintptr_t addr,int64_t widt
                               uint64_t flags) asm("StrPrintJoinHC.pointer");
 extern "C" uint64_t JoinInvoke(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *)
     asm("StrPrintJoinHC.execute");
+extern "C" void ThrowHC();
 extern "C" void _MALLOC(),_FREE(),SPutCharHC(),OutStrHC(),MPrintQHC(),MPrintqHC();
 extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
@@ -30,10 +31,12 @@ struct CPrintArgs
   bool guest=false;
   const char *undefined=nullptr;
 
-  [[noreturn]] void Missing() const
+  void Missing() const
   {
-    // The throws in StrPrint.HC belong to StrPrintJoin. Its frame
-    // returns to the adapter, which still points at the original caller.
+    if (guest) {
+      Caller().Invoke(reinterpret_cast<const void *>(STR_PRINT_ERROR),ThrowHC,0);
+      return;
+    }
     if (frame)
       ThrowNativeCpp(STR_PRINT_ERROR,0,frame);
     RaiseHolyC(STR_PRINT_ERROR);
@@ -48,8 +51,10 @@ struct CPrintArgs
 
   uint64_t Take()
   {
-    if (!argv || count <= 0)
+    if (!argv || count <= 0) {
       Missing();
+      return 0;
+    }
     count--;
     return *argv++;
   }
@@ -67,8 +72,10 @@ struct CPrintArgs
   {
     // %Z checks both words before reading the index.
     const int64_t n=sub?2:1;
-    if (!argv || count<n)
+    if (!argv || count<n) {
       Missing();
+      return nullptr;
+    }
     auto index=sub?*argv:0;
     auto *name=reinterpret_cast<const char *>(argv[n-1]);
     argv+=n;
@@ -984,8 +991,10 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
                               char *buf=nullptr,bool guest=false)
 {
   CPrintArgs args{argv,argc,0,frame,guest};
-  if (!fmt)
+  if (!fmt) {
     args.Missing();
+    return dst;
+  }
   CPrintOut out(dst,size,buf,args.Caller());
   while (*fmt && !args.error && out.Good()) {
     char ch = *fmt++;
@@ -1025,8 +1034,10 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
     }
     auto spec = PrintFlags(fmt, args);
     // A missing width or precision leaves the supplied buffer unterminated.
-    if (args.error)
+    if (args.error) {
       args.Missing();
+      return dst;
+    }
     if (!*fmt)
       break;
     OutFormatted(out, *fmt++, spec, args, dst != nullptr);
@@ -1038,6 +1049,7 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
     if (args.undefined)
       UndefinedDefine(args.undefined);
     args.Missing();
+    return dst;
   }
   return result;
 }

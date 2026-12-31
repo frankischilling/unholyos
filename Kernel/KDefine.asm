@@ -4,7 +4,7 @@
 GLOBAL DefineLoadHC,DefineLstLoadHC,UndefinedDefineHC,DefineHC,DefineSubHC
 GLOBAL DefineCntHC,DefineMatchHC,DefinePrintHC,SysDefinesLoadHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
-EXTERN DefineLoadGuestCpp,DefineLstLoadGuestCpp,UndefinedDefine,DefinePrintCpp
+EXTERN DefineLoadGuestCpp,DefineLstLoadGuestCpp,UndefinedDefineGuest,DefinePrintCpp
 EXTERN SYS_HASH_FIND1,LstMatchHC
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 
@@ -15,7 +15,7 @@ HC_KERNEL_FRAMES EXTERN
 HOLYC_COMMAND DefineLoadHC,DefineLoadGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DefineLstLoadHC,DefineLstLoadGuestCpp,2,0,HC_CALL_PRINT_HEAP
 
-HOLYC_CPP UndefinedDefineHC,UndefinedDefine,1
+HOLYC_COMMAND UndefinedDefineHC,UndefinedDefineGuest,1,0,HC_CALL_PRINT_HEAP
 
 ; Keep the return from UndefinedDefine inside the lookup that failed.
 ; SYS_HASH_FIND1 preserves RSI and reports a miss with ZF set.
