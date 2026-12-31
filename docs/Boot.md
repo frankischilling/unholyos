@@ -222,7 +222,7 @@ controller, the kernel cannot mount the DVD. Select Clang with
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
-The GCC and Clang workflows each request 28 parallel jobs. Each shard
+The GCC and Clang workflows each request 20 parallel jobs. Each shard
 asks `TestPlan --inputs` for the build prerequisites of its first eight
 tests. One Make invocation queues those files and all the tests. A test
 can start as soon as its prerequisites are ready and a slot opens,
@@ -323,20 +323,26 @@ shard. The scheduler starts the longest tests first. Estimates include
 all TestBoot commands in a recipe. Bling and CPURep run alone, so their
 weights cover all four Make slots. New targets default to 20 seconds.
 
-The planner separates the four-CPU guests, disk installation tests
-and Adam failure tests before balancing the other guests.
+Four-CPU guests compete with installation tests and the repeated boots
+in the Adam failure tests. The planner tracks the estimated time for
+these targets separately and assigns each to the runner with the least
+such work so far.
 In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
 but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. The transform demo,
 task report, heap log and memory report each boot one CPU and then four.
 
-The 501 targets issue 566 TestBoot commands. Each job gets one of
-the 22 targets that can boot four CPUs alongside other guests, one
-of four disk installations, or one of the two Adam failure tests.
-CPURep runs its four-CPU worker check after the other guests exit.
-Each runner has 300 seconds of estimated work across four Make slots.
-These estimates exclude setup and queue time.
+The 501 targets issue 566 TestBoot commands. The two longest installs
+and the two Adam groups each run apart from the 22 targets that can
+boot four CPUs alongside other guests. CPURep runs its four-CPU worker
+check after the other guests exit. Each runner has 420 seconds of
+estimated work across four Make slots, excluding setup and queue time.
+
+Runs 52899036304 and 52899036285 tried 28 jobs per compiler. Only 40
+jobs started in the first wave. GCC took 281 seconds and Clang took
+241 seconds, including the wait for the other 16 jobs. Keeping both
+workflows at 20 jobs lets them start together when 40 runners are free.
 
 Eight GCC and Clang runs for #1606 and #1607 supplied the latest timings.
 The supplemental installation took up to 112 seconds on a runner that

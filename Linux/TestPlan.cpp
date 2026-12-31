@@ -652,7 +652,7 @@ int main(int argc,char **argv) try
   };
   std::vector<Shard> shards(shard_count);
   for (const auto &target:tests) {
-    // A four-CPU guest can delay disk writes and repeated DVD boots.
+    // Spread the measured time for four-CPU guests, installs and repeated DVD boots.
     const bool heavy=FourCPUs(target) || target=="test-native-install-wizard" ||
                      target=="test-supplemental-install" ||
                      target=="test-partition-boot-install" ||
@@ -664,7 +664,8 @@ int main(int argc,char **argv) try
       return std::tuple{heavy?s.heavy:0U,accelerated?s.accelerated:0U,s.seconds};
     });
     shard.accelerated+=accelerated;
-    shard.heavy+=heavy;
+    if (heavy)
+      shard.heavy+=Weight(target);
     if (!shard.targets.empty())
       shard.targets+=' ';
     shard.targets+=target;
