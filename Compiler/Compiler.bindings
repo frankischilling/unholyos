@@ -570,6 +570,19 @@ export DocDmHC DocDm
 export DBlkHC DBlk
 export DClusHC DClus
 export DumpHC Dump
+export CopyHC Copy
+export MoveHC Move
+export CopyTree2HC CopyTree2
+export CopyTreeHC CopyTree
+export DelTreeDirsHC DelTreeDirs
+export DelTreeFilesHC DelTreeFiles
+export DelTreeHC DelTree
+export TouchFileHC TouchFile
+export TouchHC Touch
+export GR2MVHC GR2MV
+export SndShiftHC SndShift
+export AUWriteHC AUWrite
+export ScrnCastCDateDelta __unholyos_sysv.ScrnCastCDateDelta
 export highlight_hash_type_colors highlight_hash_type_colors
 export DocHighlightHC DocHighlight
 export DocWordWrapDelHC DocWordWrapDel
@@ -931,8 +944,10 @@ import native FOpenNew __unholyos_sysv.FOpenNew
 import native _Z11FCloseOwnedP5CFile __unholyos_sysv.FCloseOwned
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
-import native FileUtilityFind __unholyos_sysv.FileUtilityFind
-import native FileUtilityFlags __unholyos_sysv.FileUtilityFlags
+import native DCCopyCpp __unholyos_sysv.DCCopyCpp
+import native MAllocOrThrowCpp __unholyos_sysv.MAllocOrThrowCpp
+import native _Z11DCSaveMovieP3CDCPhmR14CArcEncodeCtrl __unholyos_sysv.DCSaveMovie
+import native _Z20DirContextDelCheckedP11CDirContexthPK17CDiagnosticCaller __unholyos_sysv.DirContextDelChecked
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
 import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked
@@ -1466,9 +1481,16 @@ import holyc PutCharsHC PutChars
 import holyc PrintHC Print
 import holyc SilentHC Silent
 import holyc LoadHC Load
-import holyc MoveHC Move
-import holyc CopyTreeHC CopyTree
-import holyc CopyHC Copy
+import holyc CopySingleHC CopySingle
+import holyc DirContextDelHC DirContextDel
+import holyc DirContextNewHC DirContextNew
+import holyc DirNewHC DirNew
+import holyc LinkedLstCntHC LinkedLstCnt
+import holyc NowHC Now
+import holyc ScanFlagsHC ScanFlags
+import holyc StrFirstRemHC StrFirstRem
+import holyc StrPrintFlagsHC StrPrintFlags
+import holyc ThrowHC throw
 import holyc MsgHC Msg
 import holyc DskChgHC DskChg
 import holyc DrvNextFreeLetHC DrvNextFreeLet
@@ -1503,7 +1525,6 @@ import holyc Let2BlkDevTypeHC Let2BlkDevType
 import holyc DrvHC Drv
 import holyc PutExceptHC PutExcept
 import holyc FlushMsgsHC FlushMsgs
-import holyc DelTreeHC DelTree
 import holyc DelHC Del
 import holyc DirMkHC DirMk
 import holyc PopUpCancelOkHC PopUpCancelOk

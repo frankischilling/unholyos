@@ -53,9 +53,11 @@ struct CCompilerImports
   decltype(&::ExeCmdLineRun) ExeCmdLineRun;
   decltype(&::MenuParseCpp) MenuParseCpp;
   void (*ExePrint)();
+  void (*Copy)(),(*Move)();
+  int64_t (*ScrnCastCDateDelta)(uint64_t,uint64_t);
 };
 
-static_assert(sizeof(CCompilerImports) == 280);
+static_assert(sizeof(CCompilerImports) == 304);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -91,6 +93,9 @@ static_assert(offsetof(CCompilerImports, CmpCtrlDelCpp) == 248);
 static_assert(offsetof(CCompilerImports, ExeCmdLineRun) == 256);
 static_assert(offsetof(CCompilerImports, MenuParseCpp) == 264);
 static_assert(offsetof(CCompilerImports, ExePrint) == 272);
+static_assert(offsetof(CCompilerImports, Copy) == 280);
+static_assert(offsetof(CCompilerImports, Move) == 288);
+static_assert(offsetof(CCompilerImports, ScrnCastCDateDelta) == 296);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

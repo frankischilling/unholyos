@@ -48,6 +48,9 @@ COMPILER_IMPORT MenuParseCpp,264
 
 ; Forward the inline HolyC arguments without adding a caller.
 COMPILER_IMPORT KExePrintHC,272
+COMPILER_IMPORT KCopyHC,280
+COMPILER_IMPORT KMoveHC,288
+COMPILER_IMPORT KScrnCastCDateDelta,296
 
 STATIC CompilerImport:function (CompilerImport.end-CompilerImport)
 CompilerImport:

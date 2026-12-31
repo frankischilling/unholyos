@@ -3,9 +3,10 @@
 `Linux/Bootstrap/MakeBIN.cpp` converts a combined x86-64 ELF relocatable object into
 the TOSB format used by TempleOS. It provides a host build path for C++20
 and NASM components without changing the guest loader's records. The
-Makefile now builds the compiler as `build/Compiler/Compiler.BIN` and
-packages it at `/Compiler/Compiler.BIN`. Adam and the boot probes remain
-in the host-linked kernel image. Both GCC and Clang builds passed the
+Makefile builds the compiler as `build/Compiler/Compiler.BIN` and
+packages it at `/Compiler/Compiler.BIN`. That module also contains
+parts of Adam and Home. The boot probes and the rest of the native
+Adam code still link into the kernel. Both GCC and Clang builds passed the
 boot and startup matrices, including execution through the separate
 compiler and a cold boot of the ISO built inside the guest.
 
@@ -319,13 +320,13 @@ Those responsibilities stay in their reference subsystems. The native
 the reference uses `Call(machine_code)` at that point.
 
 `Kernel/KExts.UHPP`, `KExts.UCPP`, and `KExts.asm` implement the native
-calls back into the compiler. The 34 fields in `CCompilerImports` hold
-33 function pointers and the address of `cmp`. Assertions check the
-272-byte size and every slot offset. Each assembly entry checks the
-published table and its target using `R11`, then tail-jumps without
+calls from the kernel image into the compiler module. The 38 fields in
+`CCompilerImports` hold 37 function pointers and the address of `cmp`.
+Assertions check the 304-byte size and every slot offset. Each assembly
+entry checks the published table and its target using `R11`, then tail-jumps without
 changing arguments or the stack. An unavailable entry raises the
 existing `UndefExt` exception. This is a C++ adaptation of the compiler
-imports enabled by `Kernel/Kernel.PRJ`; it follows the advice to check
+imports enabled by `Kernel/Kernel.PRJ`. It follows the advice to check
 function pointers at the start of `Kernel/KExts.HC`.
 
 The private `ExePutS` and `ExeFile` exports name their actual native
@@ -337,14 +338,22 @@ integer result. Binding the private names to `ExePutSCpp` or
 `ExeFileCpp` would cross incompatible return conventions.
 
 `LoadCompilerImports` in `Kernel/KLoad.UCPP` inspects the loaded
-module's own records. It requires all 34 targets to be unique relative
-exports inside that module's payload. The status export must contain
+module's own records once for all 38 targets and the initialization
+status. It matches the public names `ExePrint`, `Copy` and `Move` directly.
+The C++ entries, including `ScrnCastCDateDelta`, use the
+`__unholyos_sysv.` prefix. Each target must be a unique relative export
+inside the module's payload. The binder checks the size and alignment
+of the entire `cmp` record. The status export must contain
 eight aligned bytes and initially hold zero. The binder rejects unknown
 imports, a module that already started, heap or immediate exports under
 those names, duplicate names and invalid bounds before publication.
 After validation, `CompilerImportsPublish` copies the complete typed
 table under `CMemLock` and publishes its pointer with a release store.
 A later publication is rejected.
+
+`test-compiler-failures-module` boots a separate DVD for each damaged
+module. The binder must reject a missing `cmp` or `Copy` and an absolute
+`Move` before publishing the table or running the entry point.
 
 `Kernel/KMain.UCPP` loads the compiler after PS/2 setup and before
 Adam's palette and DolDoc definitions, graphics contexts, the window

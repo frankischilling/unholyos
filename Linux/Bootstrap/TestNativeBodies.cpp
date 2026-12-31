@@ -103,7 +103,6 @@ static auto ExpectedAssembly(bool kernel)
         "END_FOCUS_USER","RESTORE_FS_TASK"});
     group("Kernel/KTask.asm",{"Exit"});
     group("Kernel/MultiProc.asm",{"COREAP_START"});
-    group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});
     group("Kernel/PCIBIOS.asm",{"FarCall32"});
     group("Kernel/Mem/MemPhysical.asm",{"Scale2Mem"});
     group("Kernel/SerialDev/Mouse.asm",{"MsScalePos","MsUnscalePos","MsSnapPos","MsHardScale",
@@ -112,7 +111,6 @@ static auto ExpectedAssembly(bool kernel)
     group("Adam/Snd/SndMusic.asm",{"MusicAdvanceBeat","MusicNoteTicks","MusicNoteEnd",
         "MusicAddCorrection"});
     group("Adam/Snd/SndEffects.asm",{"SoundEffectSweepOna"});
-    group("Adam/Gr/ScrnCast.asm",{"ScrnCastCDateDelta"});
     group("Adam/Gr/GrSpritePlot.asm",{"SpriteAngleBlend"});
     group("Adam/Gr/GrAsm.asm",{"GrBlot3Outside","GrUpdateLine64","GrUpdateLine64FlushCache",
         "GrUpdateVGAWords","GrUpdateVGAFlushPlane","DCBlotColor4","IsPixCovered0Cpp",
@@ -139,6 +137,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Compiler/CMain.asm",{"CmpJoinBufferHC","CmpJoinInlineHC"});
     group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
+    group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});
     group("Adam/God/MakeGod.asm",{"GodCallHolyC1","GodCallHolyC2"});
     group("Adam/Opt/Boot/BootRAM.asm",{"_HI_CALL","_HI_MEMCPY","HiCallCpp","HiMemCpyCpp"});
     group("Compiler/OptPass012.asm",{"OptSignedDivide"});
@@ -293,6 +292,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Adam/Gr/GrTextBase.asm");
   } else {
     document_entries.emplace("LexExcept","Compiler/CExcept.asm");
+    document_entries.emplace("__unholyos_sysv.ScrnCastCDateDelta","Adam/Gr/ScrnCast.asm");
     for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
                     "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
       document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");

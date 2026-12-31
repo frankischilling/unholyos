@@ -3,7 +3,7 @@
 #include "AutoComplete.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void ACScanFilesHC(),ACProgressTaskHC(),MoveHC(),AutoCompleteHC(),SpawnHC();
+extern "C" void ACScanFilesHC(),ACProgressTaskHC(),KMoveHC(),AutoCompleteHC(),SpawnHC();
 extern "C" void ACAllocHC(),AStrNewHC(),FilesFindHC(),FileReadHC(),PrintHC(),_FREE(),DirTreeDelHC();
 extern "C" void AMAllocHC(),MStrUtilHC(),FileFindHC(),HashTableDelHC(),HashTableNewHC();
 
@@ -367,7 +367,7 @@ extern "C" void ACInitGuestCpp(const char *mask,CExeFrame frame)
     }
     uint64_t moved;
     auto returned = CallHolyC2Checked(
-        reinterpret_cast<uintptr_t>(MoveHC),
+        reinterpret_cast<uintptr_t>(KMoveHC),
         reinterpret_cast<uintptr_t>(ACD_DEF_FILENAME_Z),
         reinterpret_cast<uintptr_t>(ACD_DEF_FILENAME), &moved);
     if (task) {

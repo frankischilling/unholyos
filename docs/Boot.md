@@ -447,6 +447,9 @@ The storage ISO test uses the same accelerator selection. It runs
 `ISOCommands.HC` and `ISOLayout.HC` through all 66 levels of the
 deep directory case. Six local KVM runs with GCC and Clang took
 12.6 to 14.0 seconds. The two TCG runs took 18.1 and 19.0 seconds.
+A concurrent GCC run reached `ISOLayout.HC` but exceeded 30 seconds
+for the pair. Each successful program now renews the 30-second wait,
+with a one-minute limit for the full boot.
 
 The database boot allows a minute to report kernel entry. In Clang
 run 52876740688 the guest was still loading Adam after 30 seconds. With

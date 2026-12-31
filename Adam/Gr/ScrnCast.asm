@@ -1,6 +1,5 @@
 BITS 64
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 SECTION .text
 
 GLOBAL GR2MVHC,SndShiftHC,AUWriteHC

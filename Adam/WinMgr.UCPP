@@ -579,6 +579,7 @@ static void WinBorderMouse(CTask *task)
 }
 
 extern "C" void WinMgrTaskEntry();
+extern "C" decltype(ScrnCastCDateDelta) KScrnCastCDateDelta;
 
 static void WinScrnCast()
 {
@@ -602,7 +603,7 @@ static void WinScrnCast()
   // A snapshot owns the pixels copied from the live screen alias.
   frame->flags &= ~DCF_ALIAS;
   frame->alias = nullptr;
-  frame->cdt = scrncast.t0_now + ScrnCastCDateDelta(time,scrncast.t0_tS);
+  frame->cdt = scrncast.t0_now + KScrnCastCDateDelta(time,scrncast.t0_tS);
   uint64_t args[] = {frame->cdt};
   auto *name = MStrPrintCpp(scrncast.print_fmt, 1, args);
   bool saved = name && GRWriteFile(name, frame, DCSF_COMPRESSED);
