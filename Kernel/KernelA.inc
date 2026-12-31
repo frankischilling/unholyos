@@ -131,6 +131,7 @@
 %define CTask_FAULT_NUM		0x440
 %define CTask_FAULT_ERR_CODE	0x448
 %define CTask_LAST_EXCEPT	0x320
+%define CTask_EXCEPT_CH		0x330
 %define CTask_CATCH_EXCEPT	0x378
 %define CTask_HASH_TABLE	0x3D0
 %define CTask_LAST_FUN		0x410

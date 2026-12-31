@@ -3,6 +3,7 @@
 #include "CompilerB.UHPP"
 
 extern "C" void LexStmt2BinHC(),PrsStmtHC(),COCCompileHC(),ExeCmdLineHC();
+extern "C" void COCInitHC(),COCPopNoFreeHC(),QueDelHC();
 
 static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
                               const CExeContext *context,const CCmpCaller &caller,
@@ -12,9 +13,16 @@ static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
     *type=RT_I64;
   auto *res=reinterpret_cast<uint8_t *>(INVALID_PTR);
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
-  if (cc.aot_depth==2)
-    COCPushCpp(cc);
-  COCInitCpp(cc);
+  if (cc.aot_depth==2) {
+    if (frame.execute)
+      frame.Call(cc,COCPushHC);
+    else
+      COCPushCpp(cc);
+  }
+  if (frame.execute)
+    frame.Call(cc,COCInitHC);
+  else
+    COCInitCpp(cc);
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
   const auto assembly=frame.execute ? frame.Call(cc,PrsStmtHC,0,0,flags) :
@@ -22,26 +30,34 @@ static uint8_t *LexStmtLinked(CCmpCtrl &cc,int64_t *type,int64_t flags,
   if (!assembly) {
     if (head.next!=end) {
       head.last->ic_flags&=~ICF_RES_NOT_USED;
-      ICAddCpp(cc,IC_RETURN_VAL2,0,nullptr);
-      ICAddCpp(cc,IC_RET,0,nullptr);
+      const CStmtCaller stmt(frame.rbp,frame);
+      stmt.ICAdd(cc,IC_RETURN_VAL2,0,nullptr);
+      stmt.ICAdd(cc,IC_RET,0,nullptr);
       int64_t size;
-      res=COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
+      res=frame.execute ?
+          reinterpret_cast<uint8_t *>(frame.Call(cc,COCCompileHC,&size,nullptr,type)) :
+          COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
       if (res && (cc.flags&CCF_AOT_COMPILE)) {
         auto rip=cc.aotc->rip;
-        PrsStoreCode(cc,res,size);
+        PrsStoreCode(cc,res,size,frame);
         res=reinterpret_cast<uint8_t *>(rip);
       }
     }
   } else if (cc.aot_depth==2)
     COCAbortParse(cc,cc.coc.coc_next);
+  else if (frame.execute)
+    frame.Invoke(&head.next,QueDelHC,false);
   else {
     QueDelCpp(reinterpret_cast<CQue *>(&head.next),false);
     QueInit(head.next,head.last);
   }
-  // COCPop restores the function's queues. The inner labels belong to
-  // the block and the saved queues already point at their own sentinels.
-  if (cc.aot_depth==2)
-    COCPopCpp(cc);
+  if (cc.aot_depth==2) {
+    if (frame.execute) {
+      auto *saved=reinterpret_cast<CCodeCtrlABI *>(frame.Call(cc,COCPopNoFreeHC));
+      frame.Call(cc,COCAppendHC,saved);
+    } else
+      COCPopCpp(cc);
+  }
   return res;
 }
 
@@ -1126,8 +1142,9 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
 extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC();
 extern "C" void ExePutSBodyHC();
+extern "C" bool ExePutSTry(const uintptr_t *rbp,CCmpCtrl *cc,uint64_t *result);
 
-extern "C" void ExePutSHC(),UserTaskContHC(),ExeDocHC();
+extern "C" void UserTaskContHC(),ExeDocHC();
 
 struct CExeBody
 {
@@ -1202,45 +1219,34 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
 }
 
 static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
-                         const CLexHashTableContext *htc,bool propagate,const CCmpCaller &caller,
-                         CExeFrame frame)
+                         const CLexHashTableContext *htc,bool propagate,CExeFrame frame)
 {
   auto *task=CurrentTask();
   if (!filename)
     filename=blkdev.tmp_filename;
-  auto *cc=frame.execute ?
-      reinterpret_cast<CCmpCtrl *>(frame.Invoke(src,CmpCtrlNewHC,flags|CCF_DONT_FREE_BUF,filename)) :
-      CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename);
+  auto *cc=reinterpret_cast<CCmpCtrl *>(
+      frame.Invoke(src,CmpCtrlNewHC,flags|CCF_DONT_FREE_BUF,filename));
   ExeQueue(*task,*cc,htc);
   uint64_t result=0;
-  const CExeBody body{nullptr,caller,frame};
-  if (propagate)
-    result=ExePutSBodyCpp(*cc,body);
-  else if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
-                              reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&body),
-                              &result)) {
-    // In CMain.HC a propagated exception leaves the compiler queued.
-    // This includes a throw while Lex is executing a #exe block.
-    if (!ExePutSCatches(task->except_ch))
-      RethrowHolyC();
+  if (propagate) {
+    frame.Call(*cc,LexHC);
+    result=frame.Call(*cc,ExeCmdLineHC);
+  } else if (!ExePutSTry(frame.rbp,cc,&result)) {
+    // Only Compiler and Break return here. A declined catch leaves cc queued.
     QueRem(*cc);
     return 0;
   }
   QueRem(*cc);
   if (htc && cc->htc.next==htc->next)
     cc->htc.next=nullptr;
-  if (frame.execute)
-    frame.Call(*cc,CmpCtrlDelHC);
-  else
-    CmpCtrlDelCpp(cc);
+  frame.Call(*cc,CmpCtrlDelHC);
   return result;
 }
 
 extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
                               const CLexHashTableContext *htc,CExeFrame frame)
 {
-  return ExeSource(src,filename,flags,htc,false,
-                   CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
+  return ExeSource(src,filename,flags,htc,false,frame);
 }
 
 // ExeFile and ExeFile2 hold both strings until the nested call returns.
@@ -1264,8 +1270,7 @@ extern "C" CExeInclude ExeFileCpp(const char *name)
 
 extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags,CExeFrame frame)
 {
-  return ExeSource(src,filename,flags,nullptr,true,
-                   CCmpCaller::Adapter(__builtin_frame_address(0)),frame);
+  return ExeSource(src,filename,flags,nullptr,true,frame);
 }
 
 extern "C" CLexHashTableContext *StreamExePrintCpp(char *source,const uintptr_t *frame)
