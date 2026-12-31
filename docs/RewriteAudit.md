@@ -124,7 +124,7 @@ The [VMware symbol comparison](VMware.md#compare-live-symbols-after-makehome)
 reads both running systems after `MakeHome`. It compares 14,106 visible
 records, including callback signatures, frames for 1,562 functions,
 1,043 instruction forms and the source lines for 42 help files. The
-native DVD has 964 additional records, including 696 loader exports.
+native DVD has 987 additional records, including 719 loader exports.
 
 Of the functions present on both DVDs, 555 have a different local
 frame or argument register assignment and 534 omit local registers
@@ -136,8 +136,8 @@ must match the stock frame, argument registers and used mask.
 The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
 for every visible manual name. On Workstation it then calls
 `Ed(link,EDF_BAIL)` to load the requested document and find the line.
-The native DVD opened 5,679 links in 384 installed files. Of those,
-3,316 matched indexed definitions and 2,342 matched stock HolyC locations.
+The native DVD opened 5,702 links in 384 installed files. Of those,
+3,339 matched indexed definitions and 2,342 matched stock HolyC locations.
 The other 21 were declarations in the installed DVD and sound sources.
 The stock Home table lacks those names. Of 4,928 names on the stock DVD,
 four failed lookup and ten pointed to missing temporary documents.

@@ -895,7 +895,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "TextLenStrCpp", "StrPrintBuf",
       "AdamFileCpp", "ClipCopyCpp", "ClipCutCpp", "ClipPasteCpp", "DocMenuCpp",
       "EdMacroUtilCpp", "PlaySysMacroCpp", "PopUpFileCpp", "PostMsgWaitCpp",
-      "SysMacroStripKeyCpp", "DocFormFwd", "DocFormKey", "DocFormEntry", "DirFileChecked",
+      "SysMacroStripKeyCpp", "DocFormFwd", "DocFormEntry", "DirFileChecked",
       "DocPutPlainText", "DocLinkFileChecked", "DocEntryLinkChecked", "DirContextNewChecked",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutLine", "CallHolyC2", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{

@@ -7508,20 +7508,25 @@ exposes `CDocEntryBase.user_data` on the base and derived records.
 entries. Shift updates the selection on traversed entries, including soft
 wraps and indents. Ctrl moves to the edge of the displayed row. Form navigation
 runs when the cursor changes entries.
-`Adam/DolDoc/DocNew.UCPP::DocEntryNewTag` copies the suffix tag, its length,
-formatting, and position fields as in `DocNew.HC`. When flags refer to fields
-in `CDocEntry`, the C++ copy reserves that record's storage and leaves the
-payload zeroed.
+
+`Adam/DolDoc/DocNew.UCPP::DocEntryNewTag` calls `DocEntryNewBase` for an
+88-byte record even when the source entry has action or resource flags.
+It copies the flags, position and settings, then owns a separate tag.
+`EdCharIns` replaces the flags when it inserts plain text. The size and
+deletion paths check for a full record before following extra pointers.
+`DocNew.asm` pushes the six arguments in the original order and keeps
+the allocation calls inside the two entries for heap callbacks.
 
 `Compiler/RuntimeDocEdit.inc` declares the HolyC interfaces for editing,
 terminal input and tree operations. `EdCharIns(ch,sc,doc)`, `EdCharDel(doc)`,
 `ChkDollarBufSize(doc)` and `EdLineDel(doc)` use the stack adapters in
 `Adam/DolDoc/DocChar.asm`. The cursor and line adapters live in the
 same file. `Adam/DolDoc/DocPutKey.asm` supplies the two keyboard entries.
-`DocPutKey` calls `DocCaptureUndo` before dispatch and again on ordinary
-Backspace. Alt+Backspace calls `DocUndoRestore`. The two character
-operations acquire the document lock when called directly and leave a
-caller's lock intact. Line deletion keeps entries marked `DOCEF_FILTER_SKIP`.
+With undo enabled, `DocPutKey` calls `DocCaptureUndo` before dispatch
+and again on ordinary Backspace. Alt+Backspace calls `DocUndoRestore`.
+The two character operations acquire the document lock when called
+directly and leave a caller's lock intact. Line deletion keeps entries
+marked `DOCEF_FILTER_SKIP`.
 The first dollar opens a command. At two bytes short of capacity,
 `ChkDollarBufSize` doubles the recorded size before allocation. Both
 heap callbacks see the old buffer. The pointer changes after `Free`.
@@ -7551,13 +7556,21 @@ advance through `DocFormFwd`. Overstrike also advances when the cursor
 starts on non-field text. Hex entries process character input before
 the Tab branch, as in `DocChar.HC`.
 
+In a form, `DocPutKey.HC` sends printable keys to `EdCharIns` at the
+current entry. Space runs the checkbox action. Shift+Space inserts a
+space, Shift+Enter inserts a newline and Ctrl+Enter inserts a page break.
+The direct key handler leaves a pending dollar command intact on Escape.
+`DocOutputFrames.HC` checks 18 form cases and the tag and entry sizes
+for six kinds of flags on a button.
+
 Data fields use the same `EdCharIns` path inside and outside forms. The
 data entry keeps its recorded width on overstrike when an underscore
 terminator moves to the right. Insertion updates the width, and growth of
 a `DOCEF_REMALLOC_DATA` field allocates both its tag and backing data using
-the `DocChar.HC` sizes. The C++ path acquires both allocations before
-releasing the old buffers. `DOCEF_UPDATE_DATA` controls scanning the edited
-tag back into the field value.
+the `DocChar.HC` sizes. After copying the tag and freeing the old one,
+`EdDataIns` updates the length and releases the old data before allocating
+its replacement. `DOCEF_UPDATE_DATA` controls scanning the edited tag back
+into the field value.
 
 `Adam/DolDoc/DocForm.UCPP::DocDataFmt` follows the empty-buffer and tag
 growth rules in `Adam/DolDoc/DocForm.HC`. A new dynamic data buffer sets the

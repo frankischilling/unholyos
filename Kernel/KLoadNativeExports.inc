@@ -199,7 +199,6 @@
       KERNEL_EXPORT("PostMsgWaitCpp", reinterpret_cast<uintptr_t>(PostMsgWaitCpp))
       KERNEL_EXPORT("SysMacroStripKeyCpp", reinterpret_cast<uintptr_t>(SysMacroStripKeyCpp))
       KERNEL_EXPORT("DocFormFwd", reinterpret_cast<uintptr_t>(DocFormFwd))
-      KERNEL_EXPORT("DocFormKey", reinterpret_cast<uintptr_t>(DocFormKey))
       KERNEL_EXPORT("DocFormEntry", reinterpret_cast<uintptr_t>(DocFormEntry))
       KERNEL_EXPORT("DirFileChecked", reinterpret_cast<uintptr_t>(DirFileChecked))
       KERNEL_EXPORT("DocPutPlainText", reinterpret_cast<uintptr_t>(DocPutPlainText))

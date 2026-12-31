@@ -73,18 +73,21 @@ extern "C" bool IsEditableTextCpp(const CDocEntryBase *entry)
   return IsEditableText(*entry);
 }
 
-static CDocEntryBase *DocEntryCAlloc(CDoc &doc,size_t size,CExeFrame frame)
-{
-  if (frame.execute)
-    return reinterpret_cast<CDocEntryBase *>(frame.Invoke(
-        reinterpret_cast<void *>(size),CAllocHC,doc.mem_task));
-  return reinterpret_cast<CDocEntryBase *>(CAlloc(size,MemTaskHeap(doc.mem_task)));
-}
+static_assert(offsetof(CDocEntryBase,type)==24 && offsetof(CDocEntryBase,page_line_num)==28 &&
+              offsetof(CDocEntryBase,de_flags)==32 && offsetof(CDocEntryBase,x)==40 &&
+              offsetof(CDocEntryBase,y)==44);
+extern "C" CDocEntryBase *DocTagBase(CDoc &,const uintptr_t *,const CDocEntryBase &)
+    asm("DocEntryNewTagHC.base");
+extern "C" CDocEntryBase *DocBaseAlloc(size_t,const uintptr_t *,CTask *)
+    asm("DocEntryNewBaseHC.allocate");
+extern "C" char *DocTagAlloc(size_t,const uintptr_t *,CTask *)
+    asm("DocEntryNewTagHC.allocate");
 
 extern "C" CDocEntryBase *DocEntryNewBaseCpp(CDoc &doc,uint32_t type,uint64_t flags,
     int32_t x,int32_t y,int32_t page_line_num,CExeFrame frame)
 {
-  auto *entry=DocEntryCAlloc(doc,sizeof(CDocEntryBase),frame);
+  auto *entry=frame.execute ? DocBaseAlloc(sizeof(CDocEntryBase),frame.rbp,doc.mem_task) :
+      reinterpret_cast<CDocEntryBase *>(CAlloc(sizeof(CDocEntryBase),MemTaskHeap(doc.mem_task)));
   if (entry) {
     entry->type = type;
     entry->de_flags=flags|DocEntryFlags(entry->Type());
@@ -104,34 +107,23 @@ CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags,
 extern "C" CDocEntryBase *DocEntryNewTagCpp(CDoc &doc,const CDocEntryBase &entry,
                                              const char *tag,CExeFrame frame)
 {
-  // Action and resource flags can refer to fields beyond the base record.
-  constexpr uint64_t extended=DOCEF_LEFT_EXP|DOCEF_RIGHT_EXP|DOCEF_LEFT_CB|
-      DOCEF_RIGHT_CB|DOCEF_LEFT_MACRO|DOCEF_RIGHT_MACRO|DOCEF_AUX_STR|
-      DOCEF_DEFINE|DOCEF_HTML_LINK|DOCEF_BIN_PTR_LINK|DOCEF_HAS_BIN|
-      DOCEF_REMALLOC_DATA|DOCEF_TAG_CB|DOCEF_SCROLLING_X;
   const auto len=StrLen(tag);
-  CDocEntryBase *res;
-  if (frame.execute && !(entry.de_flags&extended))
-    res=reinterpret_cast<CDocEntryBase *>(frame.Invoke(&doc,DocEntryNewBaseHC,
-        entry.type,entry.de_flags,entry.x,entry.y,entry.page_line_num));
-  else {
-    const size_t size=entry.de_flags&extended?sizeof(CDocEntry):sizeof(CDocEntryBase);
-    res=DocEntryCAlloc(doc,size,frame);
-    if (!res)
-      return nullptr;
-    res->type=entry.type;
-    res->x=entry.x;
-    res->y=entry.y;
-    res->page_line_num=entry.page_line_num;
-  }
+  auto *res=frame.execute ? DocTagBase(doc,frame.rbp,entry) :
+      DocEntryNewBase(doc,entry.type,entry.de_flags,entry.x,entry.y,entry.page_line_num);
+  if (!res)
+    return nullptr;
   res->de_flags=entry.de_flags;
   res->max_col=len;
-  res->tag=reinterpret_cast<char *>(DocEntryAlloc(doc,len+1,frame));
+  res->tag=frame.execute ? DocTagAlloc(len+1,frame.rbp,doc.mem_task) :
+      reinterpret_cast<char *>(DocEntryAlloc(doc,len+1,{}));
   if (!res->tag) {
     DocEntryFree(res,frame);
     return nullptr;
   }
-  MemCpy(res->tag,tag,len+1);
+  if (len==1)
+    __builtin_memcpy(res->tag,tag,2);
+  else
+    MemCpy(res->tag,tag,len+1);
   res->settings=entry.settings;
   return res;
 }
@@ -154,6 +146,11 @@ static size_t DocEntryPayload(CDocEntryBase &base,bool discard,
   };
   if (base.de_flags & DOCEF_TAG)
     payload(base.tag);
+  // DocEntryNewTag copies the flags but owns only the base record and tag.
+  constexpr uint64_t extra=DOCEF_AUX_STR|DOCEF_DEFINE|DOCEF_HTML_LINK|DOCEF_LEFT_MACRO|
+      DOCEF_RIGHT_MACRO|DOCEF_BIN_PTR_LINK|DOCEF_HAS_BIN|DOCEF_REMALLOC_DATA;
+  if (!(base.de_flags&extra) || MSize(&base)<sizeof(CDocEntry))
+    return bytes;
   if (base.de_flags & DOCEF_AUX_STR)
     payload(entry->aux_str);
   if (base.de_flags & DOCEF_DEFINE)

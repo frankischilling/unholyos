@@ -512,7 +512,8 @@ static void EdTextIns(CDoc &doc,int64_t ch,CExeFrame frame)
 
 static void EdCharInsDone(CDoc &doc,CExeFrame frame)
 {
-  frame.Invoke(&doc,DocRemSoftNewLinesHC,doc.cur_entry);
+  if (doc.cur_entry!=&doc.head)
+    frame.Invoke(&doc,DocRemSoftNewLinesHC,doc.cur_entry);
   auto *entry=doc.cur_entry;
   if ((entry->de_flags&DOCEF_UPDATE_DATA) &&
       (entry->Type()==DOCT_DATA || entry->Type()==DOCT_CHECK_BOX))
