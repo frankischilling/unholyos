@@ -5205,8 +5205,9 @@ the DVD loader's memory limit and use the existing DolDoc lock exports.
 `DocLineRead` and `DocLineWrite` link into the same module from
 `DocFileLines.UCPP`. Both open the document in plain-text-with-tabs mode
 and use one-based line numbers. Reads copy text into the requested
-task's heap. Writes replace a text tag or insert text at the selected
-entry, then save the document and return `NULL`.
+task's heap. When a line starts with text, `DocLineWrite` frees the old
+tag before it calls `StrNew`. Otherwise it inserts text with `DocPrint`.
+It then calls `DocTop`, saves the document and returns `NULL`.
 
 `Adam/DolDoc/DocRecalc.UCPP` follows `DocWordWrapDel`, `DocSplitTag`, and
 `DocWordWrapAdd` in `DocRecalc.HC` for ordinary editable text. `$WW,1$`
@@ -5218,7 +5219,10 @@ cursor position permits rejoining the fragments before reflow.
 HolyC can call all five helpers from Terry A. Davis's `DocRecalc.HC`.
 `DocSplitTag` uses the caller's coordinates for a cursor, search marker
 or soft break. It copies the settings and page number from the entry
-before the break. The two text fragments own separate tags. The native
+before the break. The HolyC entry links the suffix and moves the cursor
+before it terminates the prefix. The next call to `StrNew` sees both
+fragments. The native find loop reserves its marker before it changes
+the list so it can report a failed allocation. The native
 base entry also clears `DOCEF_REMALLOC_DATA` because the short record
 has no data pointer for `DocEntryDel` to free.
 
@@ -5299,8 +5303,10 @@ first plot. Thin offscreen paths can read eight directions from three
 bytes at a time. Transforms and writes that overlap the directions
 still read each step after the previous plot. `SPT_TEXT` goes through
 `GrPrint3` so the first glyph cannot change the remaining text.
-`DocRecalc.UCPP` draws sprite entries through a task alias of `gr.dc2`
-during screen refresh.
+In `DocRecalc.UCPP`, screen refresh and cursor search call `DCAlias`
+on `gr.dc2` before scanning the entries. The alias belongs to the
+window task even when the document has no sprites. `DCDel` runs after
+any recursive layout pass and before the depth buffer is released.
 Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.
 The two flood-fill elements pass through `GrFloodFill3`; the boundary-color
 variant clears the secondary color for that element and restores it before
@@ -7386,6 +7392,10 @@ a throw against TempleOS.
 unambiguous prefix can select the type. The saved entry uses its canonical
 name. `DocPlainNamesProbe.HC` temporarily loads replacement lists and
 checks the text before and after it removes the replacements.
+For `SX` and `SY`, `Adam/DolDoc/DocPlain.HC::Doc2PlainText` extends
+bit 4 through bit 31 of the five-bit shift. A shift of minus one saves
+as `4294967295`. The HolyC call uses `MStrPrint` for each flag and
+argument and copies the final string into the document owner's heap.
 
 `PrsDollarCmd` encloses list labels in brackets. For inline data it scans
 the label and formats the resulting index, so an alias displays its
@@ -12819,7 +12829,7 @@ kernel's remaining editor entries. All twelve functions in
 `Adam/DolDoc/DocFind.HC` have their HolyC entries in `DocFind.asm` and
 their C++ bodies in `DocFind.UCPP`. Both files build into `Compiler.BIN`.
 `MN:DocGoToLine` opens the HolyC definition. The adapter link
-`FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2` opens its `HOLYC_CPP`
+`FF:::/Adam/DolDoc/DocFind.asm,DocGoToLineHC:2` opens its `HOLYC_COMMAND`
 line after the global declaration.
 
 `EdReplace` saves the whole `CEdFindText` record and clears the live
@@ -13199,11 +13209,13 @@ passes the address and byte count to `SrcEdLink`.
 
 `DocFile.UCPP::DocTypeCpp` follows `Adam/DolDoc/DocFile.HC::DocType`
 through `DocRead` and `DocInsDoc` for text or `DocGR` for a graphic.
-Both paths print the trailing newlines with one `%h*c` call. A bad
-drive or archive raises `Drv` or `Compress` before changing the
-destination. `DocLineWrite` releases its temporary document before
-propagating a write exception. On a read-only disk, the current
-directory remains the destination directory after `BlkDev`.
+Both paths print the trailing newlines with one `%h*c` call. `DocType`
+passes the original text mask to `FilesFindMatch` and uses `DocNativeSource`
+for native suffixes. A bad drive or archive raises `Drv` or `Compress`
+before changing the destination. On a read-only disk, `FileWrite`
+raises `BlkDev` before `DocWrite` frees its buffer or `DocLineWrite`
+deletes the document. The current directory remains the destination
+directory.
 
 `DocFile.UCPP::DocCaptureUndo` checks `DOCF_ALLOW_UNDO` before taking
 the document lock. It compares signed TSC timestamps, following
@@ -13213,8 +13225,9 @@ task still owns the lock, as in the original call to `DocWrite` before
 `DocUnlock`. [DocFileErrors.HC](../Linux/Fixtures/DocFileErrors.HC) tests
 both lock states and the file errors on a disposable RAM drive.
 Alt-Backspace restores from the document's undo queue, and
-the file editor shows its count in the border. Restore keeps the break-lock
-bit from the current `DocLock` acquisition. As in
+the file editor shows its count in the border. The HolyC entry to
+`DocUndoRestore` restores the saved flags after `DocLoad`. The direct
+C++ editor call keeps the break-lock bit from its current lock. As in
 `Adam/DolDoc/DocNew.HC::DocUnlock`, releasing a document also delivers a
 pending Break if the document took the task's break lock. The document
 has already been unlocked when the guest catches Break. `DocBreakProbe.HC`
@@ -13300,7 +13313,11 @@ and skips header and footer adjustment when they leave no content rows.
 `DocFile.UCPP::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
 which counts a page break as one byte and emits its full markup.
 UnholyOS allocates for the full output. Length-based callers such as
-`DocWrite` still use the shorter count.
+`DocWrite` still use the shorter count. After `RECALCF_ADD_CURSOR`,
+`DocSave` drops a cursor at the start of the document. It deletes each
+remaining cursor as it writes that byte. A HolyC caller sees the
+calls to `Doc2PlainText` in both passes, except that page breaks need
+only the second call.
 The two save passes process ordinary text in spans. For escaped text,
 each span ends at the next dollar that needs to be doubled. The DVD's
 original `MenuSprite.HC` and `NumBible.HC` exercise embedded sprite

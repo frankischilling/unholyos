@@ -122,7 +122,7 @@ struct CDocImports
   uintptr_t GodBiblePassage,GodBitsIns,GodDoodle,GodSong,GodWord;
   uintptr_t CmpCtrlNew,CmpCtrlDel,ClassMemberLstDel;
   void (*DocEntryDel)(),(*DocEntryCopy)(),(*DocUndoDel)(),(*DocBinDel)();
-  void (*DocRecalc)(),(*DocInsEntry)();
+  void (*DocRecalc)(),(*DocInsEntry)(),(*DocDump)();
 };
 
 extern CDocImports doc_imports;

@@ -33,7 +33,7 @@ bool DocImportsBind(CHashTable *table)
       "EdFindPaired","EdFindReplace","EdGoToLine",
       "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord",
       "CmpCtrlNew","CmpCtrlDel","ClassMemberLstDel",
-      "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry"};
+      "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry","DocDump"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -55,6 +55,7 @@ bool DocImportsBind(CHashTable *table)
                reinterpret_cast<decltype(doc_imports.DocUndoDel)>(entries[29]),
                reinterpret_cast<decltype(doc_imports.DocBinDel)>(entries[30]),
                reinterpret_cast<decltype(doc_imports.DocRecalc)>(entries[31]),
-               reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[32])};
+               reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[32]),
+               reinterpret_cast<decltype(doc_imports.DocDump)>(entries[33])};
   return true;
 }

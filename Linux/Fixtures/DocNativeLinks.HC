@@ -374,8 +374,8 @@ U0 DocNativeLinks()
   if (NativeAdamRow("DocHighlight","DocHighlight",,TRUE,FALSE)) bits|=1;
   if (NativeAdamRow("DocWordWrapDel","DocRecalc",TRUE,TRUE,FALSE)) bits|=2;
   if (NativeAdamRow("DocRecalcXY","DocRecalc",,TRUE)) bits|=4;
-  if (NativeAdamRow("DocSplitTag","DocRecalc",,TRUE)) bits|=8;
-  if (NativeAdamRow("DocWordWrapAdd","DocRecalc",,TRUE)) bits|=16;
+  if (NativeAdamRow("DocSplitTag","DocRecalc",TRUE,TRUE)) bits|=8;
+  if (NativeAdamRow("DocWordWrapAdd","DocRecalc",TRUE,TRUE)) bits|=16;
   if (NativeAdamRow("DocTmpAttr","DocRecalc",,TRUE)) bits|=32;
   if (NativeAdamRow("DocRecalc","DocRecalc",TRUE,TRUE,FALSE)) bits|=64;
   if (NativeAdamRow("DocEntryRun","DocRun",TRUE,TRUE,FALSE)) bits|=128;
@@ -384,3 +384,41 @@ U0 DocNativeLinks()
 }
 
 DocNativeLinks;
+
+// The dollar command must stay literal when DocType inserts a source file.
+U0 NativeSourceType()
+{
+  I64 i,ok=0;
+  CDoc *doc;
+  CDocEntry *e;
+  U8 *name,*src="$$LK,\"sample\",A=\"MN:Ed\"$$";
+  U8 *ext[10];
+  ext[0]="UCPP";
+  ext[1]="UHPP";
+  ext[2]="UCPP.Z";
+  ext[3]="UHPP.Z";
+  ext[4]="cpp";
+  ext[5]="hpp";
+  ext[6]="asm";
+  ext[7]="inc";
+  ext[8]="uCpP";
+  ext[9]="uHpP.Z";
+  for (i=0;i<10;i++) {
+    name=MStrPrint("B:/SrcType.%s",ext[i]);
+    if (FileFind(name) || !FileWrite(name,src,StrLen(src))) {
+      Free(name);
+      break;
+    }
+    doc=DocNew;
+    if (DocType(doc,name,0)) {
+      e=doc->head.next;
+      if (e!=doc && e->next==doc && e->type_u8==DOCT_TEXT && !StrCmp(e->tag,src))
+        Bts(&ok,i);
+    }
+    DocDel(doc);
+    Del(name,,,FALSE);
+    Free(name);
+  }
+  "Native source text %X DONE\n",ok;
+}
+NativeSourceType;

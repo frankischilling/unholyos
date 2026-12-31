@@ -1,20 +1,16 @@
 #include "DolDoc.UHPP"
 
 static_assert((DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR)==10);
-extern "C" void DocLineTop(CDoc *doc);
-extern "C" void DocWriteHC();
+extern "C" void DocGoToLineHC(),DocTopHC(),DocWriteHC(),DocPrintHC(),DocDelHC(),StrNewHC();
 
-extern "C" char *DocLineReadCpp(CDoc *doc,int64_t line,CTask *mem_task)
+extern "C" char *DocLineReadCpp(CDoc *doc,int64_t line,CTask *mem_task,CExeFrame frame)
 {
-  char *res=nullptr;
   if (!doc)
     return nullptr;
-  bool found=DocGoToLineCpp(doc,line) && doc->cur_entry->Type()==DOCT_TEXT;
-  if (found)
-    res=StrNew(doc->cur_entry->tag,MemTaskHeap(mem_task));
-  DocDelCpp(doc);
-  if (found && !res)
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  char *res=nullptr;
+  if (frame.Invoke(doc,DocGoToLineHC,line) && doc->cur_entry->Type()==DOCT_TEXT)
+    res=reinterpret_cast<char *>(frame.Invoke(doc->cur_entry->tag,StrNewHC,mem_task));
+  frame.Invoke(doc,DocDelHC);
   return res;
 }
 
@@ -22,23 +18,15 @@ extern "C" char *DocLineWriteCpp(CDoc *doc,int64_t line,const char *st,CExeFrame
 {
   if (!doc)
     return nullptr;
-  if (DocGoToLineCpp(doc,line)) {
+  if (frame.Invoke(doc,DocGoToLineHC,line)) {
     if (doc->cur_entry->Type()==DOCT_TEXT) {
-      auto *text=StrNew(st,MemTaskHeap(doc->mem_task));
-      if (!text) {
-        DocDelCpp(doc);
-        return nullptr;
-      }
-      Free(doc->cur_entry->tag);
-      doc->cur_entry->tag=text;
-    } else {
-      const uint64_t arg=reinterpret_cast<uintptr_t>(st);
-      DocPrintCpp(doc,"%s",1,&arg);
-    }
-    DocLineTop(doc);
-    FileGuardCall(doc,[](void *p) { DocDelCpp(static_cast<CDoc *>(p)); },
-                  [&] { return frame.Invoke(doc,DocWriteHC,false); });
+      frame.Invoke(doc->cur_entry->tag,_FREE);
+      doc->cur_entry->tag=reinterpret_cast<char *>(frame.Invoke(st,StrNewHC,nullptr));
+    } else
+      frame.Invoke(doc,DocPrintHC,"%s",1,st);
+    frame.Invoke(doc,DocTopHC);
+    frame.Invoke(doc,DocWriteHC,false);
   }
-  DocDelCpp(doc);
+  frame.Invoke(doc,DocDelHC);
   return nullptr;
 }

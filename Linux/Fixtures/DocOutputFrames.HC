@@ -212,12 +212,12 @@ CDoc *DohDataDoc()
 // Terry A. Davis's Adam/DolDoc/DocPutS.HC.
 // Observe the guest's allocations and releases on the caller's stack.
 CTask *doh_task;
-CTask *doh_owner[384];
-I64 doh_n,doh_req[384],doh_pc[384][8];
-U8 *doh_p[384];
+CTask *doh_owner[512];
+I64 doh_n,doh_req[512],doh_pc[512][8];
+U8 *doh_p[512];
 
 // Heap hooks run before MAlloc returns to the caller.
-CDoc *doh_life;
+CDoc *doh_life=NULL,*doh_save=NULL;
 I64 doh_seen,doh_pos;
 U0 DohState(I64 j)
 {
@@ -241,7 +241,7 @@ U0 DohState(I64 j)
 U0 DohAlloc(U8 *p)
 {
   I64 i,j,*bp=GetRBP;
-  if (Fs==doh_task && doh_n<384) {
+  if (Fs==doh_task && doh_n<512) {
     j=doh_n++;
     doh_p[j]=p;
     bp=*bp;
@@ -253,6 +253,15 @@ U0 DohAlloc(U8 *p)
       doh_owner[j]=NULL;
     }
     if (doh_life) DohState(j);
+    if (doh_save && (j==37 || j==39) &&
+        doh_save->head.next->next==doh_p[35] &&
+        doh_save->cur_entry==doh_p[35] && !doh_save->cur_col &&
+        doh_save->cur_entry->tag==doh_p[36] &&
+        !StrCmp(doh_save->head.next->tag,"a") &&
+        !StrCmp(doh_save->cur_entry->tag,"bc")) {
+      if (j==37) doh_seen|=1;
+      if (j==39 && doh_save->head.next->tag==doh_p[37]) doh_seen|=2;
+    }
     for (i=0;i<8;i++) doh_pc[j][i]=Caller(i);
   }
 }
@@ -260,7 +269,7 @@ U0 DohAlloc(U8 *p)
 U0 DohFree(U8 *p)
 {
   I64 i,j;
-  if (Fs==doh_task && doh_n<384) {
+  if (Fs==doh_task && doh_n<512) {
     j=doh_n++;
     doh_p[j]=p;
     doh_req[j]=-1;
@@ -694,7 +703,7 @@ U0 DohRead()
   ext[EXT_HEAPLOG_FREE]=f;
   doh_task=NULL;
   Del(file,,,FALSE);
-  if (sp!=GetRSP || tag || finish<14 || doh_n>=384) return;
+  if (sp!=GetRSP || tag || finish<14 || doh_n>=512) return;
   doh_caller="DohRead";
   doh_pos=0;
   if (DohPath("CAlloc DocNew DocRead",sizeof(CDoc),sizeof(CEdFindText)) &&
@@ -728,4 +737,291 @@ U0 DohRead()
     Bts(&dof_bits,50);
 }
 DohRead;
+
+// MStrPrint allocates a temporary join buffer, then an exact string.
+// Quoting a tag or link also calls MPrintQ.
+Bool DohJoin(I64 size,Bool quote=FALSE)
+{
+  I64 n=doh_pos;
+  if (!DohPath("StrPrintJoin MStrPrint",144)) return FALSE;
+  if (quote && (!DohPath("MPrintQ StrPrintJoin MStrPrint",144) ||
+                !DohPath("StrPrintJoin MStrPrint",-1) ||
+                doh_p[n+1]!=doh_p[n+2])) return FALSE;
+  return DohPath("StrNew MStrPrint",size) && DohPath("MStrPrint",-1) &&
+         doh_p[n]==doh_p[doh_pos-1] && DohPath("",-1);
+}
+
+Bool DohPlain(Bool link,U8 *caller)
+{
+  I64 j=doh_pos,last=5;
+  if (link) last=54;
+  doh_caller="Doc2PlainText";
+  if (!DohPath("StrNew",3) || !DohSite(j,4,caller) || !DohJoin(4))
+    return FALSE;
+  if (link) {
+    if (!DohJoin(12,TRUE) || !DohJoin(27,TRUE) ||
+        !DohJoin(41) || !DohJoin(55)) return FALSE;
+  } else if (!DohJoin(6)) return FALSE;
+  return DohPath("StrNew",last) && DohPath("",-1) &&
+         doh_p[doh_pos-1]==doh_p[doh_pos-5];
+}
+
+Bool DohMarkup(U8 *caller)
+{
+  I64 i;
+  for (i=0;i<2;i++) {
+    if (!DohPlain(!i,"DocSave")) return FALSE;
+    doh_caller=caller;
+    if (!DohPath("DocSave",-1) || doh_p[doh_pos-3]!=doh_p[doh_pos-1])
+      return FALSE;
+  }
+  return TRUE;
+}
+
+Bool DohSavePass(U8 *caller,Bool join)
+{
+  I64 cursor;
+  doh_caller=caller;
+  if (!DohPath("FilesFindMatch DocRecalc DocSave",25,25,16,16,-1,-1,-1,-1))
+    return FALSE;
+  if (join && (!DohPath("DocWordWrapDel DocRecalc DocSave",4,-1) ||
+      !DohPath("DocEntryDel DocWordWrapDel DocRecalc DocSave",-1,-1)))
+    return FALSE;
+  if (!DohPath("MAllocIdent DocSplitTag DocRecalc DocSave",sizeof(CDocEntryBase)) ||
+      !DohPath("StrNew DocSplitTag DocRecalc DocSave",3,2) ||
+      !DohPath("DocSplitTag DocRecalc DocSave",-1)) return FALSE;
+  cursor=doh_pos;
+  return DohPath("CAlloc DocEntryNewBase DocSplitTag DocRecalc DocSave",
+             sizeof(CDocEntryBase)) &&
+         DohPath("DocRecalc DocSave",-1,-1,-1,-1,-1) &&
+         DohMarkup(caller) && DohPath("DocSave",70) &&
+         DohPath("DocEntryDel DocSave",-1) &&
+         doh_p[cursor]==doh_p[doh_pos-1] && DohMarkup(caller);
+}
+
+U0 DohSave()
+{
+  CDoc *doc;
+  CDocEntry *e,*link;
+  U8 *file="B:/SaveTrace.DD",*plain=NULL,*saved=NULL,*read,*expect,*sp,
+    *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  I64 size=0,n=0,tag=0;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0) || FileFind(file)) return;
+  doc=DocNew(file);
+  DocPrint(doc,"abc$$LK,\"Entry\",A=\"MN:DocSave\"$$$$RED$$done");
+  e=doc->head.next;
+  link=e->next;
+  if (link->type_u8!=DOCT_LINK) {
+    DocDel(doc);
+    return;
+  }
+  link->de_flags|=DOCEF_SHIFTED_X|DOCEF_SHIFTED_Y;
+  link->type|=0x1F<<16|0x10<<21;
+  doc->cur_entry=e;
+  doc->cur_col=1;
+  doh_n=doh_pos=doh_seen=0;
+  doh_save=doc;
+  doh_task=Fs;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    plain=Doc2PlainText(doc,link);
+    saved=DocSave(doc,&size);
+    DocWrite(doc);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  doh_save=NULL;
+  if (GetRSP==sp && !tag && doh_n>231 && doh_n<512) {
+    if (DohPlain(TRUE,"DohSave") && doh_pos==27 && plain==doh_p[25])
+      Bts(&dof_bits,51);
+    if (DohSavePass("DohSave",FALSE) && doh_pos==127 && saved==doh_p[85])
+      Bts(&dof_bits,52);
+    if (DohSavePass("DocWrite",TRUE) && doh_pos==231 &&
+        DohSite(doh_n-1,2,"DocWrite") && doh_p[doh_n-1]==doh_p[189])
+      Bts(&dof_bits,53);
+    if (doh_seen==3) Bts(&dof_bits,54);
+    if (!StrCmp(plain,"LK,\"Entry\",A=\"MN:DocSave\",SX=4294967295,SY=4294967280"))
+      Bts(&dof_bits,55);
+    expect=MStrPrint("a%cbc$$%s$$$$FG,4$$done",CH_CURSOR,plain);
+    if (size==69 && StrLen(expect)==69 && !MemCmp(saved,expect,70))
+      Bts(&dof_bits,56);
+    read=FileRead(file,&n);
+    if (read && n==size && !MemCmp(read,saved,n))
+      Bts(&dof_bits,57);
+    Free(read);
+    Free(expect);
+  }
+  if (FileFind(file)) Del(file,,,FALSE);
+  Free(saved);
+  Free(plain);
+  DocDel(doc);
+}
+DohSave;
+
+// DocPlain.HC fills bits 4 through 31 when a five-bit shift is negative.
+U0 DohShifts()
+{
+  CDoc *doc=DocNew;
+  CDocEntry *e;
+  U8 *text,*expect;
+  I64 i,x,y;
+  Bool ok=TRUE;
+  DocPrint(doc,"$$LK,\"Entry\",A=\"MN:DocSave\"$$");
+  e=doc->head.next;
+  if (e->type_u8==DOCT_LINK) {
+    e->de_flags|=DOCEF_SHIFTED_X|DOCEF_SHIFTED_Y;
+    for (i=0;i<32;i++) {
+      x=i;
+      y=31-i;
+      e->type=e->type&~0x03FF0000|x<<16|y<<21;
+      if (x>=16) x+=0x100000000-32;
+      if (y>=16) y+=0x100000000-32;
+      expect=MStrPrint("LK,\"Entry\",A=\"MN:DocSave\",SX=%d,SY=%d",x,y);
+      text=Doc2PlainText(doc,e);
+      if (StrCmp(text,expect)) ok=FALSE;
+      Free(text);
+      Free(expect);
+    }
+    if (ok) Bts(&dof_bits,58);
+  }
+  DocDel(doc);
+}
+DohShifts;
+
+Bool DohLine(U8 *file,I64 line)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp,*text=NULL;
+  I64 j,tag=0,st;
+  Bool ok;
+  doh_n=0;
+  doh_task=Fs;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    switch (line) {
+      case 0: text=DocLineRead(file,1); break;
+      case 1: text=DocLineWrite(file,1,"new"); break;
+      case 2: text=DocLineWrite(file,2,"two"); break;
+    }
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  st=GetRSP;
+  ok=!tag && sp==st && doh_n<512;
+  if (line) {
+    doh_caller="DocLineWrite";
+    ok=ok && !text;
+  } else {
+    doh_caller="DocLineRead";
+    ok=ok && text && !StrCmp(text,"hello");
+  }
+  Free(text);
+  if (!ok) return FALSE;
+  for (j=0;j+11<doh_n;j++)
+    if (DohSite(j,2,"DCAlias")) {
+      doh_pos=j;
+      if (!DohPath("DCAlias DocRecalc DocGoToLine",sizeof(CDC),128) ||
+          !DohPath("DocRecalc DocGoToLine",-1,-1) ||
+          !DohPath("DCDel DocRecalc DocGoToLine",-1,-1,-1) ||
+          doh_p[j+4]!=doh_p[j+1] || doh_p[j+5] || doh_p[j+6]!=doh_p[j] ||
+          !DohPath("DocRecalc DocGoToLine",-1) ||
+          !DohPath("DocRecalc DocCenter DocGoToLine",-1,-1,-1)) return FALSE;
+      if (!line) return DohPath("StrNew",6);
+      if (line==1)
+        return DohPath("",-1) && DohPath("StrNew",4) &&
+          DohPath("DocRecalc DocTop",-1,-1,-1) &&
+          DohPath("DocRecalc DocSave DocWrite",-1,-1,-1) &&
+          DohPath("DocSave DocWrite",12);
+      return DohPath("StrPrintJoin DocPrint",144) &&
+        DohPath("CAlloc DocEntryNewBase DocPutS DocPrint",sizeof(CDocEntryBase)) &&
+        DohPath("DocPutS DocPrint",4,4,-1) && DohPath("DocPrint",-1) &&
+        DohPath("DocRecalc DocTop",-1,-1,-1,-1) &&
+        DohPath("DocRecalc DocSave DocWrite",-1,-1,-1,-1) &&
+        DohPath("DocSave DocWrite",15);
+    }
+  return FALSE;
+}
+
+Bool DohUndo(U8 *file)
+{
+  CDoc *doc=DocNew("B:/SaveTrace.DD");
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp;
+  I64 j=0,k=0,tag=0,st;
+  Bool ok=FALSE;
+  doh_n=doh_pos=0;
+  doh_task=Fs;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ok=DocType(doc,file);
+    j=doh_n;
+    doc->flags|=DOCF_ALLOW_UNDO;
+    ok=ok && DocCaptureUndo(doc,TRUE);
+    k=doh_n;
+    DocUndoRestore(doc);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  st=GetRSP;
+  ok=ok && !tag && sp==st && doh_n<512 && k==j+16 && doh_n>=k+2 &&
+     !doc->undo_cnt && !StrCmp(doc->head.next->tag,"new");
+  DocDel(doc);
+  doh_caller="DohUndo";
+  if (!ok || !DohPath("FilesFindMatch DocType",38,38,17,17,-1,-1,-1,-1))
+    return FALSE;
+  doh_pos=j;
+  doh_caller="DocCaptureUndo";
+  if (!DohPath("CAlloc",sizeof(CDocUndo)) ||
+      !DohPath("FilesFindMatch DocRecalc DocSave",25,25,16,16,-1,-1,-1,-1) ||
+      !DohPath("DocRecalc DocSave",-1,-1,-1) ||
+      !DohPath("CAlloc DocEntryNewBase DocRecalc DocSave",sizeof(CDocEntryBase)) ||
+      !DohPath("DocRecalc DocSave",-1) || !DohPath("DocSave",17) ||
+      !DohPath("DocEntryDel DocSave",-1) || doh_p[k-1]!=doh_p[k-4])
+    return FALSE;
+  doh_caller="DohUndo";
+  doh_pos=doh_n-2;
+  return DohPath("DocUndoDel DocUndoRestore",-1,-1) &&
+    doh_p[doh_n-2]==doh_p[k-2] && doh_p[doh_n-1]==doh_p[j];
+}
+
+U0 DohLines()
+{
+  I64 i;
+  U8 *file="B:/LineTrace.TXT",*s="hello\n\nworld\n",*read;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0) ||
+      FileFind(file) || !FileWrite(file,s,StrLen(s))) return;
+  for (i=0;i<3;i++)
+    if (DohLine(file,i)) Bts(&dof_bits,59+i);
+  read=FileRead(file);
+  if (read && !StrCmp(read,"new\ntwo\nworld\n") && DohUndo(file))
+    Bts(&dof_bits,62);
+  Free(read);
+  Del(file,,,FALSE);
+}
+DohLines;
 "Doc output frames %X DONE\n",dof_bits;

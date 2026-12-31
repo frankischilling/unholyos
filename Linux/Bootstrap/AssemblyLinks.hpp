@@ -119,7 +119,8 @@ struct CAssemblyLinks
     RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==195+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
+                         !sites.contains("DocLineTop") &&
                          sites.contains("KExePrintHC") && sites.contains("CompilerImport") &&
                          sites.contains("KCopyHC") && sites.contains("KMoveHC") &&
                          sites.contains("KScrnCastCDateDelta") && sites.contains("ScrnCastCDateDelta") &&
@@ -161,7 +162,9 @@ struct CAssemblyLinks
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
     for (const std::string name:{"DocRst","DocNew","DocDel","DocTop","DocRemSoftNewLines",
                                  "DocInsDoc","DocEntryCopy","DocInsEntry","DocBinDel","DocUndoDel",
-                                 "DocBinsValidate","DocRead","DocLoad"})
+                                 "DocBinsValidate","DocRead","DocLoad","DocSave","Doc2PlainText",
+                                 "DocSplitTag","DocWordWrapAdd","DocUndoRestore",
+                                 "DocGoToLine","DocCenter"})
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");

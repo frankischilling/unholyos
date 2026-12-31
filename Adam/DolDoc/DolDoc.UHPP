@@ -135,7 +135,7 @@ void DocUndoCntSet(CDoc &doc);
 bool DocCaptureUndo(CDoc &doc,bool force=false,CExeFrame frame={});
 bool DocPutPlainText(CDoc &doc,const char *src,size_t size);
 void HostPasteText(CDoc &doc);
-void DocUndoRestore(CDoc &doc);
+void DocUndoRestore(CDoc &doc,CExeFrame frame={});
 void DocRst(CDoc &doc, bool is_old);
 extern "C" void DocFlagsToggleCpp(CDoc &doc, uint64_t tog_flags);
 extern "C" void DocDelCpp(CDoc *doc);
@@ -201,6 +201,7 @@ extern "C" CDocEntryBase *DocEntryCopyCpp(CDoc &doc,const CDocEntryBase &entry,C
 extern "C" bool DocInsEntryCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame);
 extern "C" void DocEntryDelCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
+void DocEntryRemove(CDoc &doc,CDocEntryBase *entry,CExeFrame frame);
 void DocEntryError(CDocEntry &entry);
 
 struct CDocHexResult
@@ -219,7 +220,7 @@ bool DocInsEntry(CDoc &doc, CDocEntryBase &entry);
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before);
 void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start = nullptr);
 extern "C" CDocEntryBase *DocSplitTagCpp(CDoc &doc,CDocEntryBase &entry,int64_t col,
-                                         int64_t x,int64_t y,int64_t type);
+                                         int64_t x,int64_t y,int64_t type,CExeFrame frame={});
 bool ClipBoardInit();
 extern "C" void ClipDelCpp();
 extern "C" void ClipCopyCpp(CDoc *doc);
@@ -280,7 +281,7 @@ void DocTop(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame={});
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
-extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
+extern "C" void DocCenterCpp(CDoc *doc,int64_t recalc_flags,CExeFrame frame={});
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
 extern "C" bool DocCursorCpp(uint8_t show, CDoc *doc);
 extern "C" bool DocHighlightCursorCpp(uint8_t show, CDoc *doc);
@@ -391,7 +392,7 @@ extern "C" CDocBin *DocBinFindTag(CDoc &doc,const char *tag);
 class CDocOut
 {
 public:
-  explicit CDocOut(uint8_t *dst = nullptr) : dst(dst)
+  explicit CDocOut(uint8_t *dst=nullptr,size_t capacity=SIZE_MAX) : dst(dst),capacity(capacity)
   {
   }
   void Put(const void *bytes, size_t size);
@@ -403,6 +404,7 @@ public:
 
 private:
   uint8_t *dst;
+  size_t capacity;
 };
 
 void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &entry);
