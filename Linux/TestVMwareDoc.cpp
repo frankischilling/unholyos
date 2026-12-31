@@ -164,6 +164,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HeapFrames.HC");
   start+="\n"+Source("JobFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
+  start+="\n"+Source("HelpFrames.HC");
   start+="\n"+Source("SortFrames.HC");
   start+="\n"+Source("SortTime.HC");
   start+="\n"+Source("ScanFlagFrames.HC");
@@ -568,6 +569,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFF DONE"},
       {"Macro input frames ","1F DONE"},
+      {"Help frames ","7F DONE"},
       {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
       {"Sort timing ","DONE"},
       {"Scan flag frames ","3FF DONE"},

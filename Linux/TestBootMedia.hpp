@@ -775,7 +775,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   CheckCompilerTemplates(expected,records);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
-      "HashFind", "In", "InStr", "PopUp",
+      "HashFind", "In", "InStr", "PopUp", "MStrUtil", "DocType", "TaskWait", "XTalkWait", "Kill",
       "SysMacroStripKey", "PlaySysMacro", "EdMacroUtil", "PostMsgWait",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
@@ -931,8 +931,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GetSCpp", "Let2BlkDevTypeCpp", "Let2LetCpp",
       "Str2I64Cpp", "mount_flags"};
   constexpr std::string_view report_imports[]{
-      "DocTypeCpp", "HashEntrySizeCpp", "HashTypeNumCpp", "StrUtilCpp",
-      "XTalkWaitCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
+      "HashEntrySizeCpp", "HashTypeNumCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
   constexpr std::string_view editor_imports[]{
       "RefreshCpp", "DocDataFmtCpp", "SpriteElem2SummaryCpp", "DocHighlightCursorCpp",
       "DocPutCpp", "BlinkCpp", "ScanMsgCpp", "Mat4x4MulXYZCpp", "Mat4x4NormSqr65536Cpp",
