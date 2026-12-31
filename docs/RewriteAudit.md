@@ -1290,6 +1290,11 @@ after each failed reload and restores the original dictionary.
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [FixHeapFrames.HC](../Linux/Fixtures/FixHeapFrames.HC) checks the
+  five heap calls made by `FixSet` in `Kernel/EdLite.HC`. Only the last
+  two run under `SEMA_FIX`. The test checks the file link on each heap
+  and restores the previous link. Both guests returned
+  `Fix heap frames 7F DONE` in VMware.
 - [CmpHeapFrames.HC](../Linux/Fixtures/CmpHeapFrames.HC) checks which
   of the first 12 allocations remain after a failed compile and a
   successful retry. The failure throws `Compiler` directly because

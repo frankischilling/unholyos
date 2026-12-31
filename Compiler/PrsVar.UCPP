@@ -96,7 +96,7 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
           ICAddCpp(cc,IC_IMM_I64,dst-*base,c+1);
           ICAddCpp(cc,IC_ADD,0,c+1);
           if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,true,nullptr))
-            RaiseHolyC(COMPILER_ERROR);
+            caller.ThrowCompiler();
           auto *i=cc.coc.coc_head.last;
           if (i->base.ic_code==IC_END_EXP) {
             i->base.ic_code=IC_NOP1;
@@ -111,7 +111,7 @@ static void PrsVarInitLinked(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim 
       } else {
         LexPopNoRestoreCpp(cc);
         if (!code)
-          RaiseHolyC(COMPILER_ERROR);
+          caller.ThrowCompiler();
         auto value=caller.Run(code);
         if (!(cc.flags&CCF_HAS_MISC_DATA) || pass==1)
           Free(code);
@@ -500,7 +500,7 @@ static void PrsDefault(CCmpCtrl &cc,CMemberLst &m,const CStmtCaller &caller)
     cc.flags&=~CCF_HAS_MISC_DATA;
     auto *code=caller.Parse(cc,LexExpression2BinHC,LexExpression2BinLinked,&type);
     if (!code)
-      RaiseHolyC(COMPILER_ERROR);
+      caller.ThrowCompiler();
     m.dft_val=PrsConvertValue(caller.Run(code),type,*OptClassFwd(m.member_class));
     if (cc.flags&CCF_HAS_MISC_DATA) {
       auto *s=StrNew(reinterpret_cast<const char *>(m.dft_val),CurrentTask()->data_heap);
@@ -624,7 +624,7 @@ void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
             LexPopRestoreCpp(cc);
             caller.Lex(cc);
             if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,true,nullptr))
-              RaiseHolyC(COMPILER_ERROR);
+              caller.ThrowCompiler();
             m->use_cnt=0;
             cc.flags|=CCF_DONT_MAKE_RES;
           } else

@@ -1,6 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 BITS 64
+EXTERN _FREE,_MALLOC
 SECTION .text
 GLOBAL UndefinedExternHC
 GLOBAL LexExceptHC:function (LexBootDbg-LexExceptHC)
@@ -8,25 +9,32 @@ GLOBAL LexPutTokenHC,LexPutLineHC,LexPutPosHC,LexWarnHC
 EXTERN UndefinedExternCpp,LexExceptEntryCpp
 EXTERN LexPutTokenCpp,LexPutLineCpp,LexPutPosCpp,LexWarnCpp
 
-HOLYC_CPP LexPutTokenHC,LexPutTokenCpp,1
-HOLYC_CPP LexPutLineHC,LexPutLineCpp,2
-HOLYC_CPP LexPutPosHC,LexPutPosCpp,1
-HOLYC_CPP LexWarnHC,LexWarnCpp,2
+HOLYC_COMMAND LexPutTokenHC,LexPutTokenCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND LexPutLineHC,LexPutLineCpp,2,0,HC_CALL_USER
+GLOBAL LexPutPosHC.execute
+HOLYC_COMMAND LexPutPosHC,LexPutPosCpp,1,0,HC_CALL_PRINT_HEAP
+GLOBAL LexWarnHC.execute
+HOLYC_COMMAND LexWarnHC,LexWarnCpp,2,0,HC_CALL_PRINT_HEAP
+
 LexExceptHC:
 	HC_FRAME_SETUP 2
 	CALL	LexExceptEntryCpp
 	HC_FRAME_LEAVE
 	RET	16
 
+GLOBAL LexExceptHC.execute
+	HC_COMMAND_EXECUTE HC_CALL_PRINT_HEAP
 GLOBAL LexExceptHC.raise
-EXTERN RaiseHolyC
+EXTERN ThrowHC
 
 ; Keep the throw return address in LexExcept. RSI points to the
 ; linked parser frames, which KExcept walks before entering the catch.
 LexExceptHC.raise:
 	PUSH	RBP
 	MOV	RBP,RSI
-	CALL	RaiseHolyC
+	PUSH	0
+	PUSH	RDI
+	CALL	ThrowHC
 	UD2
 
 GLOBAL LexBootDbg:function (LexBootDbg.end-LexBootDbg)
@@ -67,7 +75,9 @@ UndefinedExternHC:
 	AND	RSP,-16
 	CALL	UndefinedExternCpp
 	MOV	RDI,'UndefExt'
-	CALL	RaiseHolyC
+	PUSH	0
+	PUSH	RDI
+	CALL	ThrowHC
 	UD2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

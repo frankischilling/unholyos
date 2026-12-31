@@ -1059,7 +1059,6 @@ import native WinTileVertCpp __unholyos_sysv.WinTileVertCpp
 import native WinToTopCpp __unholyos_sysv.WinToTopCpp
 import native WinZBufUpdateCpp __unholyos_sysv.WinZBufUpdateCpp
 import native _Z5XTalkP5CTaskPKclPKm __unholyos_sysv.XTalk
-import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native ATAPIDiscPacketCpp __unholyos_sysv.ATAPIDiscPacketCpp
 import native _Z14ATAPIReadBytesR7CBlkDevPhmm __unholyos_sysv.ATAPIReadBytes
 import native _Z14ATAPIReadBlks2R7CBlkDevPhjjb __unholyos_sysv.ATAPIReadBlks2
@@ -1161,6 +1160,8 @@ import native FileGuard __unholyos_sysv.FileGuard
 import native FileCleanup __unholyos_sysv.FileCleanup
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp
 import native FixSetCpp __unholyos_sysv.FixSetCpp
+import holyc FixSetHC FixSet
+import holyc AdamErrHC AdamErr
 import native GetStrCpp __unholyos_sysv.GetStrCpp
 import native QueVectU8NewCpp __unholyos_sysv.QueVectU8NewCpp
 import native QueVectU8PutCpp __unholyos_sysv.QueVectU8PutCpp
@@ -1171,7 +1172,6 @@ import native I64MulF64Bits __unholyos_sysv.I64MulF64Bits
 import native IsRawCpp __unholyos_sysv.IsRawCpp
 import native RawCpp __unholyos_sysv.RawCpp
 import native PutCharsCpp __unholyos_sysv.PutCharsCpp
-import native FlushMsgsCpp __unholyos_sysv.FlushMsgsCpp
 import holyc RawDrHC RawDr
 import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp

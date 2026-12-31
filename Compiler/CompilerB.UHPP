@@ -240,7 +240,7 @@ extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullp
                               int64_t flags=CMPF_PRS_SEMICOLON,CExeFrame frame={});
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
                         const CExeContext *context,const CCmpCaller *outer=nullptr);
-extern "C" void LexHC(),PrsStmtHC();
+extern "C" void LexHC(),PrsStmtHC(),ThrowHC();
 
 // Keep the current HolyC frame through a statement's nested calls. A
 // retained command belongs to its native caller and uses that context.
@@ -251,6 +251,14 @@ struct CStmtCaller : CCmpCaller
   using CCmpCaller::CCmpCaller;
   CStmtCaller(const void *bp,CExeFrame frame)
     : CCmpCaller(CCmpCaller::Adapter(bp)),frame(frame) {}
+
+  void ThrowCompiler() const
+  {
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<void *>(COMPILER_ERROR),ThrowHC,0);
+    else
+      RaiseHolyC(COMPILER_ERROR);
+  }
 
   CIntermediateCodeABI *ICAdd(CCmpCtrl &cc,int64_t op,int64_t arg,CHashClass *c,
                               int64_t flags=0) const

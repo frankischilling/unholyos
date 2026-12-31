@@ -3720,12 +3720,16 @@ types of its definition in `Compiler/CMisc.HC`.
 `CompilerB.HH` declares `LexPutLine` as `U0`. The adapter still returns
 the next source position in RAX, as the implementation does when called
 from the original assembler. `LexPutToken` sends the opening quote and
-displayable character tokens through `PutChars`. For a string source,
-`LexPutLine` calls `PutKey` directly for each nonzero byte, as the
-single iteration of `PutChars` does. The final newline uses `PutChars`.
-Document sources use `DocPutLine`. `LexWarn` applies the caller's format
-string and increments the active compiler's warning count. `HashEntrySize2`
-exposes the same per-entry accounting used by `HashTableSize2`.
+displayable character tokens through `PutChars`. The HolyC entry for
+`LexPutLine` calls `PutChars` for each byte up to the line ending and
+once for the newline. Document sources use `DocPutLine`.
+`LexWarn` calls `PrintWarn` and prints the current function or source
+position before incrementing the warning count. `LexExcept` calls
+`PrintErr`, records the position and flushes messages before calling
+`throw`. A failed nested expression also calls `throw` from the parser
+that requested the expression. The caller names in the exception log
+come from those HolyC frames. `HashEntrySize2` exposes the same per-entry
+accounting used by `HashTableSize2`.
 
 `LexStmt2Bin` follows the public declaration in `CompilerB.HH` and
 passes the caller's compiler record to the linked statement parser.
@@ -7859,6 +7863,19 @@ opens an empty buffer and waits for the first key.
 yield while waiting for `SEMA_FIX`. They release the semaphore before
 opening an editor or moving the cursor. A task waiting on the same CPU
 must give the owner a chance to finish updating `dbg.fix_file_line`.
+
+In `Kernel/EdLite.HC`, `FixSet` formats the link before it takes the lock.
+It frees the old link under the lock and calls `AStrNew` for a separate
+copy on Adam's heap. The formatted string remains on the caller's heap,
+even when Adam is the caller. `Fix` copies the saved link with `StrNew`
+while holding the lock.
+
+Native diagnostics have their own cleanup rules. The indexed parser
+and Adam's loader before DolDoc starts release the temporary string so
+a failed source load retains only the debugger's copy. The kernel image writer compiles
+generated input with no file to reopen. It leaves the previous editor
+location alone.
+
 `Kernel/FunSeg.UCPP` follows `FunSeg.HC` for `E` and `Man`, which use
 `EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
 adapters preserve the reference arguments and defaults.
