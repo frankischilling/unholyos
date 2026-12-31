@@ -1443,8 +1443,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--marker-membership")) {
       test.vm.ResetDeadline(180s);
-      test.type("WinMax;AutoComplete(0);",false);
-      test.key("ret");
+      test.prepare_graphics_upload();
       test.upload(fs::absolute("Linux/Fixtures/MarkerMembershipProbe.HC"),true,true,true);
       const auto fields=test.addresses("MMRESULT ",{48,200,8},4000);
       const auto results=ReadPhysical<6>(test.vm,fields[0]);

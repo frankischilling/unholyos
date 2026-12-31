@@ -3,8 +3,7 @@
 static void VerifyWindowPoints(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);", false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/WindowPointsProbe.HC"), true, true,
               true);
   const auto fields = test.addresses("WINDOWPTS ", {72, 104, 72}, 1200);

@@ -17,6 +17,11 @@ inline void CCharacterGraphicsTest::RunFileManager()
   wait_text("File picker ready");
   enter_setup(R"(Cd("B:/Pick");)");
   wait_text("B:/Pick>");
+  enter_setup(R"("FMDC %X %X %X\n",&Fs->put_doc,&sys_clip_doc,Fs;)");
+  const auto docs = addresses("FMDC ");
+  std::array<uint64_t,3> tasks{};
+  if (!reference)
+    tasks={docs[2],ReadBootExport(vm,"sys_focus_task"),docs[2]+offsetof(CTask,popup_task)};
 
   // The file command also starts with the directory name. Wait for the
   // current input, its printed result and a fresh prompt before typing again.
@@ -65,19 +70,17 @@ inline void CCharacterGraphicsTest::RunFileManager()
   wait([&](const Cells &cells) {
     const auto text = visible(cells);
     return text.find("Pick file and press <ESC>") == std::string::npos &&
-           text.find("B:/Pick>\"Cancel") != std::string::npos;
+           text.find("B:/Pick>\"Cancel") != std::string::npos &&
+           input_ready(tasks,false,TASKF_IDLE);
   }, "Cancelling the picker did not restore the terminal input");
-  cmd("OK\\n\";");
+  type_command("OK\\n\";");
+  wait_text("B:/Pick>\"CancelOK\\n\";");
+  key("ret");
   wait_text("CancelOK ");
   std::cout << "F4 inserted a filename, Shift-F4 inserted a directory, and cancel kept the input\n";
 
   enter_setup(R"("FMMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("FMMS ", {16, 1, 1});
-  enter_setup(R"("FMDC %X %X %X\n",&Fs->put_doc,&sys_clip_doc,Fs;)");
-  const auto docs = addresses("FMDC ");
-  std::array<uint64_t,3> tasks{};
-  if (!reference)
-    tasks={docs[2],ReadBootExport(vm,"sys_focus_task"),docs[2]+offsetof(CTask,popup_task)};
   const auto read_ptr = [&](uint64_t address) { return ReadPhysical<1>(vm, address)[0]; };
   const auto has_tag = [&](uint64_t entry, std::string_view name) {
     if (!in_memory(entry, sizeof(CDocEntryBase)))

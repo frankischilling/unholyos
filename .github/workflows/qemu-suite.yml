@@ -77,13 +77,10 @@ jobs:
             # RunQemu checks access before each accelerated boot.
             export CI_KVM_ACL=1
           fi
-          # Prepare two rounds so a long disk test can start when the first guest exits.
+          # Queue inputs for two rounds. Start each test when its own files are ready.
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs*2}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"
-          if (( ${#files[@]} )); then
-            "${build[@]}" "${files[@]}"
-          fi
-          "${build[@]}" CI_SHARD=1 "${tests[@]}"
+          "${build[@]}" CI_SHARD=1 "${files[@]}" "${tests[@]}"
       - name: Report compiler cache use
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache

@@ -107,12 +107,17 @@ static std::string ReadText(const fs::path &path)
   return out.str();
 }
 
+static std::string ProgramFinish(const char *path, char checks)
+{
+  return std::string("UnholyOS: finished ") + path +
+         ", checks 0x000000000000000" + checks + "\r\n";
+}
+
 static std::string_view ProgramOutput(std::string_view serial, const char *path,
                                      char checks = '3')
 {
   auto start = std::string("UnholyOS: executing ") + path + "\r\n";
-  auto finish = std::string("UnholyOS: finished ") + path +
-                ", checks 0x000000000000000" + checks + "\r\n";
+  auto finish = ProgramFinish(path, checks);
   auto begin = serial.find(start);
   Check(begin != std::string::npos,
         (std::string("Missing execution marker for ") + path).c_str());

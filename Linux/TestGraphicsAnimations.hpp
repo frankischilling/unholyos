@@ -335,8 +335,7 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
 static void MeasureGlyphs(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);",false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true,true,true);
   test.upload(fs::absolute("Linux/Fixtures/GlyphBench.HC"),true,true,true);
   const auto fields=test.addresses("GLYPHRESULT ",{24,120,32},2000);

@@ -8,9 +8,10 @@ static int TestDebugDistro(char **argv)
   const auto dir=fs::absolute(argv[4]),serial=dir/"serial.log";
   try {
     fs::create_directories(dir);
-    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,true);
+    const char *accel=embedded?std::getenv("FRAME_ACCEL"):nullptr;
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,true);
     vm.ResetDeadline(90s);
-    vm.Connect();
+    vm.Connect(accel);
     const auto prompt=vm.WaitSerial(serial,"A:/>");
     const auto fault=prompt.find("Fault:0x32 Dbg");
     const auto ip=prompt.find("RIP:",fault);
@@ -95,8 +96,10 @@ static void TestAccountDVD(const char *qemu,const fs::path &dir,const std::strin
   const auto memory=std::to_string(mib);
   const auto run=dir/(name+"-"+memory);
   fs::create_directories(run);
-  CMonitor vm(qemu,dir/(name+".ISO.C"),run,"pc",memory.c_str(),false,{},false,true);
-  vm.Connect();
+  const char *accel=std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,dir/(name+".ISO.C"),run,FrameMachine(accel),memory.c_str(),
+              false,{},false,true);
+  vm.Connect(accel);
   const auto boot=vm.Boot(run/"serial.log");
   auto test=OriginalKernelTerminal(vm,run,boot,false);
   test.memory_limit=uint64_t(mib)<<20;
@@ -159,8 +162,9 @@ static void TestConfiguredKernel(const char *qemu,const fs::path &dir)
 {
   const auto configured=dir/"Configured.ISO.C",third=dir/"configured";
   fs::create_directories(third);
-  CMonitor next(qemu,configured,third,"pc","512",false,{},false,true);
-  next.Connect();
+  const char *accel=std::getenv("FRAME_ACCEL");
+  CMonitor next(qemu,configured,third,FrameMachine(accel),"512",false,{},false,true);
+  next.Connect(accel);
   const auto log=next.Boot(third/"serial.log");
   auto live=OriginalKernelTerminal(next,third,log,false);
   live.base=ReadPhysical<1>(next,ReadBootExport(next,"gr")+offsetof(CGrGlbls,text_base))[0];
@@ -219,6 +223,7 @@ static int TestNativeKernelImage(int argc,char **argv)
         TestPackedAccounts(argv[2],dir);
       return 0;
     }
+    const char *accel=std::getenv("FRAME_ACCEL");
     const auto first=dir/"first",second=dir/"second";
     const auto image=dir/"KernelBuild.ISO.C";
     fs::create_directories(first);
@@ -236,8 +241,8 @@ static int TestNativeKernelImage(int argc,char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     {
-      CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
-      vm.Connect();
+      CMonitor vm(argv[2],argv[3],first,FrameMachine(accel),"512",false,{},false,true);
+      vm.Connect(accel);
       const auto boot=vm.Boot(first/"serial.log");
       auto test=OriginalKernelTerminal(vm,first,boot,false);
       test.WaitDesktop("T:/Home>");
@@ -297,8 +302,8 @@ static int TestNativeKernelImage(int argc,char **argv)
       vm.Quit();
     }
     fs::create_directories(second);
-    CMonitor vm(argv[2],image,second,"pc","512",false,{},false,true);
-    vm.Connect();
+    CMonitor vm(argv[2],image,second,FrameMachine(accel),"512",false,{},false,true);
+    vm.Connect(accel);
     const auto boot=vm.Boot(second/"serial.log");
     auto test=OriginalKernelTerminal(vm,second,boot,false);
     // Production kernels omit the test-only serial text-buffer address.

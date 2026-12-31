@@ -111,8 +111,7 @@ static void DriveLines(CMonitor &vm, const fs::path &serial)
   Check(visible, "Lines.HC did not reach the VGA display");
   vm.Command(
       R"({"execute":"human-monitor-command","arguments":{"command-line":"sendkey x 65"}})");
-  auto done = vm.WaitSerial(
-      serial, "UnholyOS: finished /Lines.HC, checks 0x0000000000000001");
+  auto done = vm.WaitSerial(serial, ProgramFinish("/Lines.HC", '1'));
   CheckProgramOutput(done, "/Lines.HC", "", '1');
   Check(ReadPhysical<1>(vm, canvas)[0] == UINT64_MAX,
         "Lines.HC did not clear its bitmap on exit");
@@ -543,8 +542,7 @@ static void DriveExceptions(CMonitor &vm, const fs::path &serial)
   vm.Hmp("sendkey n 65");
   vm.WaitSerial(serial, "2 (y or n)? ");
   vm.Hmp("sendkey y 65");
-  auto done = vm.WaitSerial(
-      serial, "UnholyOS: finished /Exceptions.HC, checks 0x0000000000000001");
+  auto done = vm.WaitSerial(serial, ProgramFinish("/Exceptions.HC", '1'));
   auto start = done.find("UnholyOS: executing /Exceptions.HC\r\n");
   auto inner = done.find("D2 hndlr\nCh:Point2:", start);
   auto outer = done.find("Demo hndlr\nCh:Point2:", start);

@@ -712,7 +712,6 @@ struct CCharacterGraphicsTest
                               compiler_warning;
   const bool extern_import = desktop == CDesktopTest::ExternImportOption ||
                              desktop == CDesktopTest::ExternImportOptionJIT;
-  bool quick_commands = true;
   unsigned disc_changes=0;
   uint64_t pointer_updates=0;
 
@@ -724,7 +723,7 @@ struct CCharacterGraphicsTest
            std::chrono::milliseconds interval = 65ms)
   {
     // Each editor probe checks the terminal echo or the resulting document.
-    if (verify_editor_input && !reference && quick_commands &&
+    if (verify_editor_input && !reference &&
         (name=="ret" || name=="shift-esc") && hold==35ms && interval==65ms) {
       std::string events;
       AppendTerminalKey(events,name);
@@ -735,21 +734,17 @@ struct CCharacterGraphicsTest
 
   void type(std::string_view text, bool command = false)
   {
-    TypeGuestText(vm, text, command && !reference && quick_commands);
+    TypeGuestText(vm, text, command && !reference);
   }
 
   void type_command(std::string_view text)
   {
-    // Send shortcuts and held keys through the editor's usual input path.
-    const bool batch=verify_editor_input || desktop==CDesktopTest::SpriteCode ||
-        desktop==CDesktopTest::DocGraphics || desktop==CDesktopTest::DocClipboard ||
-        desktop==CDesktopTest::DocFind || desktop==CDesktopTest::FileManager ||
-        desktop==CDesktopTest::DocWidgetContent || desktop==CDesktopTest::DocWidgetControls ||
-        desktop==CDesktopTest::SpriteResourceActions || desktop==CDesktopTest::TerminalFileMenu;
-    if (!reference && quick_commands && (desktop==CDesktopTest::None || batch))
-      TypeTerminalCommand(vm,text,batch);
+    // Only the command line uses grouped key events. Held keys and
+    // shortcuts still go through the normal keyboard path.
+    if (reference)
+      type(text);
     else
-      type(text, true);
+      TypeTerminalCommand(vm,text,true);
   }
 
   void cmd(std::string_view text)
@@ -1295,6 +1290,34 @@ struct CCharacterGraphicsTest
     return ReadText(output);
   }
 
+  void prepare_graphics_upload()
+  {
+    constexpr char setup[]="WinMax;AutoComplete(0);";
+    if (reference) {
+      type(setup);
+      key("ret");
+      return;
+    }
+    // Once can print the answer to its last question before the terminal
+    // is ready. Wait for the active prompt on both sides of WinMax.
+    const auto focus=ReadBootExport(vm,"sys_focus_task");
+    const auto ready=[&] {
+      const auto task=ReadPhysical<1>(vm,focus)[0];
+      if (!in_memory(task,sizeof(CTask)))
+        return false;
+      const auto flags=ReadPhysical<1>(vm,task+offsetof(CTask,task_flags))[0];
+      constexpr uint64_t mask=TASKF_IDLE|TASKF_CMD_LINE_PMT;
+      return (flags&mask)==mask;
+    };
+    wait([&](const Cells &) {return ready();},"Waiting for the graphics terminal");
+    enter_setup(setup);
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      const auto pos=text.rfind(setup);
+      return pos!=text.npos && text.find("/Home>",pos)!=text.npos && ready();
+    },"WinMax did not return to the prompt before the graphics upload");
+  }
+
   void upload(const fs::path &source, bool clear = false,
                     bool execute = true, bool confirm_input = false) {
     auto expected = FileRead(source);
@@ -1304,7 +1327,7 @@ struct CCharacterGraphicsTest
     auto send=[&](std::string_view line) {
       // Wait for the command echo before submitting transfer setup on the
       // rewrite. The stock DVD keeps its original keyboard intervals.
-      if (confirm_input && !reference && quick_commands)
+      if (confirm_input && !reference)
         enter_setup(line);
       else
         cmd(line);
