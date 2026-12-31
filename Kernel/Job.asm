@@ -6,11 +6,25 @@ BITS 64
 
 HC_KERNEL_FRAMES EXTERN
 GLOBAL JobDelHC
-EXTERN JobDelCpp
-HOLYC_CPP JobDelHC,JobDelCpp,1
+EXTERN _FREE
+%define CJob_AUX_STR 0x40
+; JobDelCpp has two fixed-argument calls. Keep both return sites in
+; JobDel, even when the first pointer is null and a heap hook is active.
+JobDelHC:
+	HC_FRAME_ENTER
+	MOV	RAX,[RBP+16]
+	TEST	RAX,RAX
+	JZ	.done
+	PUSH	RAX
+	PUSH	QWORD [RAX+CJob_AUX_STR]
+	CALL	_FREE
+	CALL	_FREE
+.done:	HC_FRAME_LEAVE
+	RET	8
+.end:
 GLOBAL JobQueDelHC
-EXTERN JobQueDel
-HOLYC_CPP JobQueDelHC,JobQueDel,1
+EXTERN JobQueDelGuest
+HOLYC_COMMAND JobQueDelHC,JobQueDelGuest,1,0,HC_CALL_USER
 GLOBAL JobCtrlInitHC
 EXTERN JobCtrlInit
 HOLYC_CPP JobCtrlInitHC,JobCtrlInit,1
@@ -19,13 +33,13 @@ EXTERN TaskRstAwaitingMsgCpp
 HOLYC_CPP TaskRstAwaitingMsgHC,TaskRstAwaitingMsgCpp,1
 GLOBAL TaskExeHC
 EXTERN TaskExeGuest
-HOLYC_CPP TaskExeHC,TaskExeGuest,4
+HOLYC_COMMAND TaskExeHC,TaskExeGuest,4,0,HC_CALL_USER
 GLOBAL TaskTextHC
-EXTERN TaskTextCpp
-HOLYC_CPP TaskTextHC,TaskTextCpp,4
+EXTERN TaskTextGuest
+HOLYC_COMMAND TaskTextHC,TaskTextGuest,4,0,HC_CALL_USER
 GLOBAL TaskMsgHC
 EXTERN TaskMsgGuest
-HOLYC_CPP TaskMsgHC,TaskMsgGuest,6
+HOLYC_COMMAND TaskMsgHC,TaskMsgGuest,6,0,HC_CALL_USER
 GLOBAL JobResScanHC
 EXTERN JobResScanCpp
 HOLYC_CPP JobResScanHC,JobResScanCpp,2
@@ -37,13 +51,38 @@ EXTERN TaskWaitCpp
 HOLYC_CPP TaskWaitHC,TaskWaitCpp,2
 GLOBAL PostMsgHC
 EXTERN PostMsgGuest
-HOLYC_CPP PostMsgHC,PostMsgGuest,5
+HOLYC_COMMAND PostMsgHC,PostMsgGuest,5,0,HC_CALL_USER
 GLOBAL PostMsgWaitHC
-EXTERN PostMsgWaitGuest
-HOLYC_CPP PostMsgWaitHC,PostMsgWaitGuest,5
+; Forward the original HolyC arguments directly to PostMsg and TaskWait.
+PostMsgWaitHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [RBP+48]
+	PUSH	QWORD [RBP+40]
+	PUSH	QWORD [RBP+32]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	PostMsgHC
+	PUSH	BYTE 0
+	PUSH	QWORD [RBP+16]
+	CALL	TaskWaitHC
+	POP	RBP
+	RET	40
+.end:
+
 GLOBAL MsgHC
-EXTERN MsgGuest
-HOLYC_CPP MsgHC,MsgGuest,4
+MsgHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	QWORD [RBP+40]
+	PUSH	QWORD [RBP+32]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	PUSH	QWORD [FS:0]
+	CALL	PostMsgHC
+	POP	RBP
+	RET	32
+.end:
 GLOBAL JobRunOneHC
 EXTERN JobRunOne
 HOLYC_CPP JobRunOneHC,JobRunOne,2
@@ -66,11 +105,11 @@ GLOBAL AdamErrHC
 EXTERN AdamErrCpp
 HOLYC_PRINT AdamErrHC,AdamErrCpp,1
 GLOBAL XTalkHC
-EXTERN XTalkCpp
-HOLYC_PRINT XTalkHC,XTalkCpp,2
+EXTERN XTalkGuest
+HOLYC_PRINT XTalkHC,XTalkGuest,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
 GLOBAL XTalkWaitHC
-EXTERN XTalkWaitCpp
-HOLYC_PRINT XTalkWaitHC,XTalkWaitCpp,2
+EXTERN XTalkWaitGuest
+HOLYC_PRINT XTalkWaitHC,XTalkWaitGuest,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
 GLOBAL InStrHC
 EXTERN InStrCpp
 HOLYC_PRINT InStrHC,InStrCpp,1
@@ -81,10 +120,10 @@ GLOBAL InHC
 EXTERN InCpp
 HOLYC_PRINT InHC,InCpp,1
 GLOBAL XTalkStrHC
-EXTERN XTalkStrCpp
-HOLYC_PRINT XTalkStrHC,XTalkStrCpp,2
+EXTERN XTalkStrGuest
+HOLYC_PRINT XTalkStrHC,XTalkStrGuest,2,HC_PRINT_FRAME,HC_CALL_USER
 GLOBAL XTalkStrWaitHC
-EXTERN XTalkStrWaitCpp
-HOLYC_PRINT XTalkStrWaitHC,XTalkStrWaitCpp,2
+EXTERN XTalkStrWaitGuest
+HOLYC_PRINT XTalkStrWaitHC,XTalkStrWaitGuest,2,HC_PRINT_FRAME,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

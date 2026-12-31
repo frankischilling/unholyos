@@ -6,7 +6,7 @@
 extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC();
 extern "C" void _MALLOC(),_FREE(),CAllocHC(),MAllocAlignedHC(),HashTableNewHC(),StrNewHC();
 extern "C" void TaskStkNewHC(),HeapCtrlInitHC(),TaskInitHC() asm("TaskInit");
-extern "C" void TaskDelHC(),HeapCtrlDelHC();
+extern "C" void TaskDelHC(),HeapCtrlDelHC(),TaskWaitHC(),XTalkHC();
 
 extern "C" void ExitLogCpp(const uintptr_t *frame)
 {
@@ -476,17 +476,27 @@ extern "C" int64_t BirthWaitCpp(CTask **_task,int64_t task_num)
   }
 }
 
-extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit)
+extern "C" void DeathWaitGuest(CTask **_task,uint8_t send_exit,CExeFrame frame)
 {
   if (send_exit) {
     auto *task=__atomic_load_n(_task,__ATOMIC_ACQUIRE);
     if (TaskValidateCpp(task)) {
-      TaskWaitCpp(task,true);
-      XTalk(__atomic_load_n(_task,__ATOMIC_ACQUIRE),"Exit;\n",0,nullptr);
+      if (frame.execute) {
+        frame.Invoke(task,TaskWaitHC,true);
+        frame.Invoke(__atomic_load_n(_task,__ATOMIC_ACQUIRE),XTalkHC,"Exit;\n",0);
+      } else {
+        TaskWaitCpp(task,true);
+        XTalk(__atomic_load_n(_task,__ATOMIC_ACQUIRE),"Exit;\n",0,nullptr);
+      }
     }
   }
   while (TaskValidateCpp(__atomic_load_n(_task,__ATOMIC_ACQUIRE)))
     _YIELD();
+}
+
+extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit)
+{
+  DeathWaitGuest(_task,send_exit,{});
 }
 
 void TaskLock(CTask *task)
