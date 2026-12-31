@@ -42,18 +42,39 @@ Bool NativeLinkPair(U8 *name,U8 *base)
   return ok;
 }
 
+Bool NativeTrainingBytes(U8 *pc,I64 size,U8 *name)
+{
+  U8 *link,*sig=MStrPrint("HOLYC_CPP %sHC,",name);
+  I64 i;
+  Bool ok=TRUE;
+  for (i=0;i<size;i++) {
+    link=SrcEdLink(pc+i,1);
+    if (!link || !NativeLinkRow(link,":/Adam/Training.asm",sig)) ok=FALSE;
+    Free(link);
+  }
+  Free(sig);
+  return ok;
+}
+
 // Adam compiled this function before binding it to Training.asm.
 // Check both bodies even when DolDocOverview's address moves elsewhere.
-Bool NativeTrainingRow(U8 *name)
+Bool NativeTrainingRow(U8 *name,U8 *shared=NULL)
 {
   CHashFun *f=HashFind(name,Fs->hash_table,HTT_FUN);
-  U8 *pc,*link,*sig,*src,*old;
-  I64 i;
+  U8 *pc,*link,*sig,*src,*old,*jump;
+  I64 size=15;
   Bool ok;
   if (!f || !f->dbg_info) return FALSE;
   pc=f->exe_addr;
   old=f->dbg_info->body[0];
-  if (!old || old==pc || *pc!=0xE8 || pc[5]!=0xE8 || pc[10]!=0xE9) return FALSE;
+  if (!old || old==pc || *pc!=0xE8 || pc[5]!=0xE8) return FALSE;
+  jump=pc+10;
+  if (shared) {
+    if (*jump!=0xEB || jump[1]<128) return FALSE;
+    size=12;
+    jump=pc+size+jump[1]-256;
+  }
+  if (*jump!=0xE9) return FALSE;
   sig=MStrPrint("%s(",name);
   link=MStrPrint("MN:%s",name);
   ok=NativeLinkRow(link,":/Adam/Training.HC",sig);
@@ -64,13 +85,8 @@ Bool NativeTrainingRow(U8 *name)
   src=SrcFileName(old,1);
   if (!src || !StrMatch(":/Adam/Training.HC",src)) ok=FALSE;
   Free(src);Free(sig);
-  sig=MStrPrint("HOLYC_CPP %sHC,",name);
-  for (i=1;i<=14;i++) {
-    link=SrcEdLink(pc+i,1);
-    if (!link || !NativeLinkRow(link,":/Adam/Training.asm",sig)) ok=FALSE;
-    Free(link);
-  }
-  Free(sig);
+  if (!NativeTrainingBytes(pc+1,size-1,name)) ok=FALSE;
+  if (shared && !NativeTrainingBytes(jump,5,shared)) ok=FALSE;
   return ok;
 }
 
@@ -349,9 +365,9 @@ U0 DocNativeLinks()
   if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea",TRUE,TRUE)==15) bits|=128;
   "Kernel label rows %X DONE\n",bits;
   bits=0;
-  if (NativeTrainingRow("KeyMapFamily")) bits|=1;
+  if (NativeTrainingRow("KeyMapFamily","KeyMapKeyMStrPrint")) bits|=1;
   if (NativeTrainingRow("KeyMap")) bits|=2;
-  if (NativeTrainingRow("TipOfDay")) bits|=4;
+  if (NativeTrainingRow("TipOfDay","KeyMap")) bits|=4;
   "Training rows %X DONE\n",bits;
   bits=0;
   if (NativeAdamRow("GodInit","HolySpirit",TRUE)) bits|=1;
