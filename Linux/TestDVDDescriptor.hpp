@@ -411,8 +411,8 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   test.wait_text("ISO3 scan FF DONE");
   test.wait_text("ISO stream 3FF DONE");
   if (!reference) {
-    test.wait_text("File System Not Supported");
-    test.wait_text("ISO copy F DONE");
+    test.wait_text("ERROR: File System");
+    test.wait_text("ISO copy 1F DONE");
   }
   test.cmd("ISOFileBoundary(Let2Drv('C'));");
   test.wait_text("ISO boundary FF DONE");
