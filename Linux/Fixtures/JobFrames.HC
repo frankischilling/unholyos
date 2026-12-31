@@ -42,7 +42,7 @@ Bool JtSite(I64 j,I64 i,U8 *name)
   return j<jt_count && !StrCmp(JtName(j,i),name);
 }
 
-Bool JtEntry(I64 j,U8 *path)
+Bool JtEntry(I64 j,U8 *path,U8 *caller="JtOne")
 {
   U8 buf[192];
   I64 i;
@@ -51,7 +51,7 @@ Bool JtEntry(I64 j,U8 *path)
     return FALSE;
   *buf=0;
   for (i=2;i<10;i++) {
-    if (JtSite(j,i,"JtOne"))
+    if (JtSite(j,i,caller))
       return !StrCmp(buf,path);
     if (StrLen(buf)+StrLen(JtName(j,i))+2>sizeof(buf))
       return FALSE;
@@ -326,12 +326,115 @@ Bool JtQueue()
   return TRUE;
 }
 
+Bool JtRead(I64 mode)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  CTask *t=CAlloc(sizeof(CTask)),*p=CAlloc(sizeof(CTask)),*q;
+  CJob *head;
+  I64 j,sp=GetRSP,a=-1,b=-1,res=-1,n=2;
+  U8 *path="JobDel ScanMsg";
+  Bool ok=FALSE;
+  t->task_signature=p->task_signature=TASK_SIGNATURE_VAL;
+  t->addr=t;
+  p->addr=p;
+  t->gs=p->gs=Gs;
+  QueInit(&t->srv_ctrl.next_waiting);
+  QueInit(&p->srv_ctrl.next_waiting);
+  q=t;
+  if (mode>=4) q=Fs;
+  head=&q->srv_ctrl.next_waiting;
+  PUSHFD
+  CLI
+  // Only the character and key functions need the current task's queue.
+  if (q==Fs) FlushMsgs;
+  if (!mode) {
+    t->win_inhibit=WIF_SELF_KEY_DESC;
+    TaskMsg(q,NULL,MSG_CMD,1,2,1<<JOBf_DONT_FILTER);
+    TaskMsg(q,NULL,MSG_KEY_DOWN,32,SCF_KEY_DESC|57,1<<JOBf_DONT_FILTER);
+  }
+  if (mode!=10) {
+    if (mode==4)
+      TaskMsg(q,NULL,MSG_KEY_DOWN,0,42,1<<JOBf_DONT_FILTER);
+    else
+      TaskMsg(q,NULL,MSG_KEY_DOWN,'A',30,1<<JOBf_DONT_FILTER);
+  }
+  if (mode==5)
+    TaskMsg(q,NULL,MSG_KEY_UP,0,42|SCF_KEY_UP,1<<JOBf_DONT_FILTER);
+  if (mode==1 || mode==2 || mode==5)
+    TaskMsg(q,NULL,MSG_KEY_UP,'A',30|SCF_KEY_UP,1<<JOBf_DONT_FILTER);
+  if (mode==2) {
+    t->popup_task=p;
+    p->parent_task=t;
+  }
+  jt_count=0;
+  jt_first_three=FALSE;
+  jt_task=Fs;
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    ext[EXT_HEAPLOG_MALLOC]=&JtAlloc;
+    ext[EXT_HEAPLOG_FREE]=&JtFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    switch (mode) {
+      case 0: res=ScanMsg(&a,&b,1<<MSG_KEY_DOWN,t); break;
+      case 1: res=FlushMsgs(t); break;
+      case 2: res=GetMsg(&a,&b,1<<MSG_KEY_UP,p); break;
+      case 3: res=ScanMsg(&a,&b,1<<MSG_KEY_UP,t); break;
+      case 4: case 5: res=ScanChar; break;
+      case 6: case 10: res=ScanKey(&a,&b); break;
+      case 7: res=GetKey(&b); break;
+      case 8: res=GetChar(&b,FALSE); break;
+      case 9: res=ScanMsg; break;
+    }
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+  }
+  ok=head->next==head && head->last==head && !(GetRFlags&0x200);
+  POPFD
+  ok=ok && sp==GetRSP;
+  jt_task=NULL;
+  switch (mode) {
+    case 0: n=6;ok=ok && res==MSG_KEY_DOWN && a=='A' && b==30; break;
+    case 1:
+      path="JobDel ScanMsg FlushMsgs";
+      n=4;
+      ok=ok && res==2;
+      break;
+    case 2:
+      path="JobDel ScanMsg ScanMsg GetMsg";
+      n=4;
+      ok=ok && res==MSG_KEY_UP && a=='A' && b==(30|SCF_KEY_UP);
+      break;
+    case 3: ok=ok && !res && !a && !b; break;
+    case 4: path="JobDel ScanMsg ScanChar";ok=ok && !res; break;
+    case 5:
+      path="JobDel ScanMsg ScanChar";
+      n=6;
+      ok=ok && res=='A';
+      break;
+    case 6: path="JobDel ScanMsg ScanKey";ok=ok && res && a=='A' && b==30; break;
+    case 7: path="JobDel ScanMsg ScanKey GetKey";ok=ok && res=='A' && b==30; break;
+    case 8: path="JobDel ScanMsg ScanKey GetKey GetChar";ok=ok && res=='A' && b==30; break;
+    case 9: ok=ok && res==MSG_KEY_DOWN; break;
+    case 10: n=0;ok=ok && !res && !a && !b; break;
+  }
+  if (jt_count!=n) ok=FALSE;
+  for (j=0;j<jt_count;j++) {
+    if (mode==5 && j==2) path="JobDel ScanMsg GetMsg ScanChar";
+    if (jt_action[j] || !JtEntry(j,path,"JtRead")) ok=FALSE;
+  }
+  Free(p);
+  Free(t);
+  return ok;
+}
+
 U0 JobFrames()
 {
   I64 i,bits=0;
   for (i=0;i<19;i++)
     if (JtOne(i)) bits|=1<<i;
   if (JtQueue) bits|=1<<19;
+  for (i=0;i<11;i++)
+    if (JtRead(i)) bits|=1<<(i+20);
   "Job frames %X DONE\n",bits;
 }
 

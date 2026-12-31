@@ -32,7 +32,7 @@ constexpr CTextProbe task_output_probes[]{
     {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
      "Input jobs 3F DONE\n",{},true},
     {"job-frames","/JobFrames.HC","","Job frames ","DONE",
-     "Job frames FFFFF DONE\n",{},true},
+     "Job frames 7FFFFFFF DONE\n",{},true},
     {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
      "Job heap 7FFF DONE\n",job_heap_exceptions,true},
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
@@ -73,4 +73,4 @@ constexpr CTextProbe task_queue_smp[]{
     {"spawn-dispatch","/SpawnDispatchProbe.HC","","Spawn dispatch ","DONE",
      "Spawn dispatch FFF DONE\n",{},true},
     {"key-queue-smp", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
-     "Key queue 1F 1/4 DONE\n", {}, true}};
+     "Key queue 3F 1/4 DONE\n", {}, true}};
