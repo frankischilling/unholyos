@@ -140,9 +140,86 @@ I64 PagePoolHeapProbe()
   return checks;
 }
 
+// Terry A. Davis's Kernel/Mem/MemPag.HC uses two extra pages per large
+// class. A request exactly two above a power of two takes the next class.
+I64 PagePoolClassProbe()
+{
+  static I64 asks[8]={1,61,255,256,257,258,513,514};
+  static I64 sizes[8]={1,61,255,258,258,514,514,1026};
+  static I64 order[4]={4,3,6,5};
+  I64 i,cnt=2887,left=cnt,checks=0,flags=GetRFlags;
+  U8 *arena=MAllocAligned(cnt*MEM_PAG_SIZE,MEM_PAG_SIZE),*p;
+  CBlkPool *bp=CAlloc(sizeof(CBlkPool));
+  CHeapCtrl *hc=HeapCtrlInit(,Fs,bp);
+  CMemBlk *m[8],*again[4],*big,*head=&hc->next_mem_blk;
+
+  BlkPoolAdd(bp,arena,cnt);
+  CLI
+  for (i=0;i<8;i++) {
+    left-=sizes[i];
+    m[i]=MemPagAlloc(asks[i],bp);
+    if (m[i]!=arena+left*MEM_PAG_SIZE || m[i]->pags!=sizes[i] ||
+        bp->used_u8s!=(cnt-left)*MEM_PAG_SIZE)
+      goto done;
+  }
+  if (!left && !bp->mem_free_lst && !MemPagAlloc(2,bp))
+    checks|=1;
+  for (i=0;i<8;i++)
+    MemPagFree(m[i],bp);
+  if (!bp->used_u8s && bp->free_pag_hash[1]==m[0] &&
+      bp->free_pag_hash[61]==m[1] && bp->free_pag_hash[255]==m[2] &&
+      bp->free_pag_hash2[8]==m[4] && m[4]->next==m[3] &&
+      bp->free_pag_hash2[9]==m[6] && m[6]->next==m[5] &&
+      bp->free_pag_hash2[10]==m[7])
+    checks|=2;
+
+  // A small request skips classes 8 and 9 when the free list is empty.
+  big=MemPagAlloc(2,bp);
+  if (big==m[7] && !bp->free_pag_hash2[10] && !MemPagAlloc(2,bp) &&
+      bp->used_u8s==1026*MEM_PAG_SIZE)
+    checks|=4;
+  for (i=0;i<4;i++) {
+    again[i]=MemPagAlloc(256,bp);
+    if (again[i]!=m[order[i]])
+      goto done;
+  }
+  if (!MemPagAlloc(256,bp) && bp->used_u8s==(cnt-317)*MEM_PAG_SIZE)
+    checks|=8;
+
+  for (i=0;i<64;i++) {
+    p=MAlloc(30752,hc);
+    if (p!=m[1](U8 *)+sizeof(CMemBlk)+offset(CMemUsed.start) ||
+        MSize(p)!=61*MEM_PAG_SIZE-sizeof(CMemBlk)-offset(CMemUsed.start) ||
+        hc->next_mem_blk!=m[1] || hc->last_mem_blk!=m[1] ||
+        m[1]->next!=head || m[1]->last!=head ||
+        hc->alloced_u8s!=61*MEM_PAG_SIZE ||
+        hc->used_u8s!=hc->alloced_u8s-sizeof(CMemBlk))
+      goto done;
+    Free(p);
+    if (hc->next_mem_blk!=head || hc->last_mem_blk!=head ||
+        hc->used_u8s || hc->alloced_u8s || bp->free_pag_hash[61]!=m[1] ||
+        m[1]->mb_signature!=MBS_UNUSED_SIGNATURE_VAL)
+      goto done;
+  }
+  checks|=16;
+  MemPagFree(big,bp);
+  for (i=0;i<4;i++)
+    MemPagFree(again[i],bp);
+  if (!bp->used_u8s && !(GetRFlags&0x200) &&
+      !Bt(&bp->locked_flags,BPlf_LOCKED) && !Bt(&hc->locked_flags,HClf_LOCKED))
+    checks|=32;
+done:
+  SetRFlags(flags);
+  HeapCtrlDel(hc);
+  Free(bp);
+  Free(arena);
+  return checks;
+}
+
 U0 PagePoolProbe()
 {
   I64 small=PagePoolSmallProbe(),large=PagePoolLargeProbe(),heap=PagePoolHeapProbe();
-  "Page pool %X %X %X DONE\n",small,large,heap;
+  I64 classes=PagePoolClassProbe();
+  "Page pool %X %X %X %X DONE\n",small,large,heap,classes;
 }
 PagePoolProbe;
