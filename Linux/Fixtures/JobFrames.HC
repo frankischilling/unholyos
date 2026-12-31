@@ -661,11 +661,105 @@ Bool JtLog(I64 mode)
          jt_p[j+1]==jt_p[j+4] && jt_p[j+2]==jt_p[j+3];
 }
 
+Bool JtSpawnPath(I64 j,U8 *tail)
+{
+  I64 i;
+  U8 path[128];
+  for (i=0;i<7;i++) {
+    switch (i) {
+      case 0: StrCpy(path,"CAlloc"); break;
+      case 1: StrCpy(path,"CAlloc ACAlloc HeapCtrlInit"); break;
+      case 2: StrCpy(path,"MAllocAligned TaskInit"); break;
+      case 3:
+      case 4: StrCpy(path,"CAlloc HashTableNew TaskInit"); break;
+      case 5: StrCpy(path,"TaskStkNew TaskInit"); break;
+      case 6: StrCpy(path,"StrNew TaskInit"); break;
+    }
+    CatPrint(path," Spawn %s",tail);
+    if (!JtEntry(j+i,path,"JtTerminal")) return FALSE;
+  }
+  return TRUE;
+}
+
+Bool JtTerminal(I64 mode)
+{
+  CTask *task=NULL,*child=NULL;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],name[96];
+  I64 sp=GetRSP,res=0,j;
+  Bool ok=FALSE;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  jt_first_three=FALSE;
+  jt_task=Fs;
+  jt_count=0;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&JtAlloc;
+    ext[EXT_HEAPLOG_FREE]=&JtFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    switch (mode) {
+      case 0: task=User; break;
+      case 1: task=User("%d;\n",19); break;
+      case 2: res=PopUp("3*7;",Fs,&child); break;
+      case 3: res=PopUpPrint("%d+2;",41); break;
+    }
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ok=TRUE;
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  jt_task=NULL;
+  if (task) {
+    TaskWait(task);
+    ok=ok && TaskValidate(task);
+    Kill(task);
+  }
+  if (!ok || GetRSP!=sp || child || Fs->popup_task) return FALSE;
+  if (mode<2) {
+    if (!task || !JtSpawnPath(0,"User")) return FALSE;
+    if (!mode) return jt_count==7;
+    return jt_count==25 && JtEntry(7,"StrPrintJoin User","JtTerminal") &&
+      JtEntry(8,"StrPrintJoin XTalk User","JtTerminal") &&
+      JtEntry(9,"StrNew AStrNew XTalk User","JtTerminal") &&
+      JtEntry(10,"StrPrintJoin MStrPrint XTalk User","JtTerminal") &&
+      JtEntry(11,"StrNew MStrPrint XTalk User","JtTerminal") &&
+      JtEntry(12,"MStrPrint XTalk User","JtTerminal") && jt_p[10]==jt_p[12] &&
+      JtEntry(13,"CAlloc ACAlloc TaskText XTalk User","JtTerminal") &&
+      JtEntry(14,"StrNew AStrNew TaskText XTalk User","JtTerminal") &&
+      JtSpawnPath(15,"TaskText XTalk User") &&
+      JtEntry(22,"XTalk User","JtTerminal") && jt_p[11]==jt_p[22] &&
+      JtEntry(23,"XTalk User","JtTerminal") && jt_p[8]==jt_p[23] &&
+      JtEntry(24,"User","JtTerminal") && jt_p[7]==jt_p[24];
+  }
+  j=0;
+  if (mode==2) {
+    if (res!=21 || jt_count!=11 || !JtSpawnPath(0,"PopUp")) return FALSE;
+  } else {
+    if (res!=43 || jt_count!=13 || !JtSpawnPath(1,"PopUp PopUpPrint") ||
+        !JtEntry(0,"StrPrintJoin PopUpPrint","JtTerminal") ||
+        !JtEntry(12,"PopUpPrint","JtTerminal") || jt_p[0]!=jt_p[12]) return FALSE;
+    j=1;
+  }
+  StrCpy(name,"CAlloc ACAlloc TaskExe PopUp");
+  if (j) CatPrint(name," PopUpPrint");
+  if (!JtEntry(j+7,name,"JtTerminal")) return FALSE;
+  StrCpy(name,"StrNew AStrNew TaskExe PopUp");
+  if (j) CatPrint(name," PopUpPrint");
+  if (!JtEntry(j+8,name,"JtTerminal")) return FALSE;
+  StrCpy(name,"JobDel JobResScan PopUp");
+  if (j) CatPrint(name," PopUpPrint");
+  return JtEntry(j+9,name,"JtTerminal") && JtEntry(j+10,name,"JtTerminal") &&
+         jt_p[j+8]==jt_p[j+9] && jt_p[j+7]==jt_p[j+10];
+}
+
 U0 JtLogCases(I64 *bits)
 {
   I64 i;
   for (i=0;i<12;i++)
     if (JtLog(i)) *bits|=1<<(i+44);
+  for (i=0;i<4;i++)
+    if (JtTerminal(i)) *bits|=1<<(i+56);
 }
 
 U0 JobFrames()

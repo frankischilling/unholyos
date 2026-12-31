@@ -12401,7 +12401,7 @@ the string stays allocated as in the original. The internal C++ sender
 can report failure and reclaims the string in that case.
 
 [JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
-stack balance and release order in 52 cases. It uses a private
+stack balance and release order in 60 cases. It uses a private
 queue and reclaims the text after checking the rejected calls. When
 `JobQueDel` removes two jobs, the heap logger sees `Free` twice per
 job through `JobDel`, including the call with a null string. Another
@@ -12418,6 +12418,14 @@ quiet throws, direct and pending breaks, and `PutExcept`. Four more
 trace the first format buffer on errors in `DirNameAbs`, `StrScan`,
 `Define` and `StrPrint`. On the startup DVD Adam runs the job queue
 while a child makes these calls.
+
+Four terminal cases trace `Spawn` from `User`, `PopUp` and `PopUpPrint`.
+They also follow the input filter that `XTalk` starts for a formatted
+command. The VMware document tests run before `MakeHome`. Both DVDs
+load the original `UserStartUp` and `SrvStartUp` definitions from
+`HomeSys.HC` for this test. Without `UserStartUp`, `UserCmdLine`
+enters the debugger when it checks the display flag.
+
 Run `make test-task-output test-task-wait` or compare both
 DVDs with `make run-vmware-doc`.
 
@@ -14345,6 +14353,8 @@ editor preserves dollar signs in C++ and assembly.
 
 `Kernel/Job.UCPP` follows `Kernel/Job.HC` for `PopUp` and `PopUpPrint`.
 The servant enters `SrvCmdLine` and runs the standard execute job.
+The `PopUpPrint` link goes to `PopUpPrintGuest`, where the HolyC
+caller waits for `PopUp` and releases the formatted command.
 HolyC calls to `PopUp`, `PopUpPrint` and `Adam` propagate `OutMem` from
 task creation or job allocation. A failed spawn leaves the caller's
 popup pointer unchanged. Native startup and diagnostic callers can

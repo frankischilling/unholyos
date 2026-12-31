@@ -1044,8 +1044,11 @@ HC_INVOKE_LEAVE:
 	LEA	RSI,[RBP+24]
 %elif %3=1
 	LEA	RDX,[RBP+32]
-%if %4
+%ifnidni %4,0
 	MOV	RCX,RBP
+%endif
+%ifidni %4,HC_PRINT_FRAME
+	LEA	R8,[REL .execute]
 %endif
 %else
 	LEA	RCX,[RBP+40]

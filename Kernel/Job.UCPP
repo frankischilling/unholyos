@@ -5,7 +5,7 @@
 
 extern "C" void _FREE(),ACAllocHC(),AStrNewHC(),AMAllocIdentHC(),StrPrintJoinHC(),MStrPrintHC();
 extern "C" void TaskMsgHC(),TaskTextHC(),TaskWaitHC(),SpawnHC(),SuspendHC();
-extern "C" void JobsHndlrHC(),JobResScanHC(),TaskExeHC(),AdamHC(),PrintHC();
+extern "C" void JobsHndlrHC(),JobResScanHC(),TaskExeHC(),PopUpHC(),KillHC(),AdamHC(),PrintHC();
 
 extern "C" void JobDelCpp(CJob *job)
 {
@@ -562,72 +562,76 @@ CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags,CExeFrame frame)
 
 extern "C" void SrvCmdLineHC();
 
-static int64_t PopUp(const char *src,CTask *parent,CTask **popup_task,bool holyc)
+static int64_t PopUp(const char *src,CTask *parent,CTask **popup_task,CExeFrame frame)
 {
   // Job.HC leaves the output alone until TaskExe returns.
-  if (!holyc && popup_task)
+  if (!frame.execute && popup_task)
     *popup_task=nullptr;
   if (!src)
     return 0;
   static constexpr char name[TASK_NAME_LEN]="Servant";
-  auto *task=Spawn(reinterpret_cast<uintptr_t>(SrvCmdLineHC),nullptr,
-                   name,-1,parent,0,JOBF_ADD_TO_QUE,holyc);
+  auto *task=frame.execute?reinterpret_cast<CTask *>(frame.Invoke(
+      reinterpret_cast<void *>(SrvCmdLineHC),SpawnHC,0,name,-1,parent,0,JOBF_ADD_TO_QUE)):
+      SpawnCpp(reinterpret_cast<uintptr_t>(SrvCmdLineHC),nullptr,name,
+               -1,parent,0,JOBF_ADD_TO_QUE);
   if (!task)
     return 0;
+  auto *caller=CurrentTask();
+  if (parent)
+    caller->popup_task=task;
+  auto flags=parent?JOBF_WAKE_MASTER|JOBF_FOCUS_MASTER:
+                    JOBF_EXIT_ON_COMPLETE|JOBF_FREE_ON_COMPLETE;
+  auto *job=frame.execute?reinterpret_cast<CJob *>(
+      frame.Invoke(task,TaskExeHC,parent,src,flags)):TaskExe(task,parent,src,flags,false);
+  if (popup_task && (job || parent))
+    *popup_task=task;
   if (!parent) {
-    if (TaskExe(task,nullptr,src,JOBF_EXIT_ON_COMPLETE|JOBF_FREE_ON_COMPLETE,holyc)) {
-      if (popup_task)
-        *popup_task = task;
-    } else
+    if (!job)
       KillTask(task);
     return 0;
   }
-  auto *caller = CurrentTask();
-  caller->popup_task = task;
-  auto *job=TaskExe(task,parent,src,JOBF_WAKE_MASTER|JOBF_FOCUS_MASTER,holyc);
+  int64_t res=0;
+  if (job) {
+    if (frame.execute)
+      frame.Invoke(job,JobResScanHC,&res);
+    else
+      JobResScanCpp(job,&res);
+  }
+  caller->popup_task=nullptr;
+  if (frame.execute)
+    frame.Invoke(task,KillHC,true,false);
+  else
+    KillTask(task);
   if (popup_task)
-    *popup_task = task;
-  int64_t res = 0;
-  if (job)
-    JobResScanCpp(job, &res);
-  caller->popup_task = nullptr;
-  KillTask(task);
-  if (popup_task)
-    *popup_task = nullptr;
+    *popup_task=nullptr;
   return res;
 }
 
 extern "C" int64_t PopUpCpp(const char *src,CTask *parent,CTask **popup_task)
 {
-  return PopUp(src,parent,popup_task,false);
+  return PopUp(src,parent,popup_task,{});
 }
 
-extern "C" int64_t PopUpGuest(const char *src,CTask *parent,CTask **popup_task)
+extern "C" int64_t PopUpGuest(const char *src,CTask *parent,CTask **popup_task,CExeFrame frame)
 {
-  return PopUp(src,parent,popup_task,true);
-}
-
-static int64_t PopUpPrint(const char *fmt,int64_t argc,const uint64_t *argv,bool holyc)
-{
-  auto *src=StrPrintJoin(nullptr,fmt,argc,argv);
-  if (!src) {
-    if (holyc)
-      RaiseHolyC(0x6D654D74754FULL);
-    return 0;
-  }
-  auto res=PopUp(src,CurrentTask(),nullptr,holyc);
-  Free(src);
-  return res;
+  return PopUp(src,parent,popup_task,frame);
 }
 
 extern "C" int64_t PopUpPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  return PopUpPrint(fmt,argc,argv,false);
+  auto *src=StrPrintJoin(nullptr,fmt,argc,argv);
+  if (!src)
+    return 0;
+  auto res=PopUpCpp(src,CurrentTask(),nullptr);
+  Free(src);
+  return res;
 }
 
-extern "C" int64_t PopUpPrintGuest(const char *fmt,int64_t argc,const uint64_t *argv)
+extern "C" int64_t PopUpPrintGuest(char *buf,CExeFrame frame)
 {
-  return PopUpPrint(fmt,argc,argv,true);
+  auto res=frame.Invoke(buf,PopUpHC,CurrentTask(),0);
+  frame.Invoke(buf,_FREE);
+  return res;
 }
 
 int64_t AdamText(const char *src,bool holyc)
