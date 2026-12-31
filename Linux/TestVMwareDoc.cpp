@@ -28,6 +28,7 @@ Free(vm_adam_line);
   start+="\n"+Source("CommandFrames.HC");
   start+="\n"+Source("ExeHeapFrames.HC");
   start+="\n"+Source("CmpHeapFrames.HC");
+  start+="\n"+Source("FixHeapFrames.HC");
   start+="\n"+Source("StreamCallers.HC");
   start+="\n"+Source("InitCallers.HC");
   start+="\n"+Source("EmbeddedCallers.HC");
@@ -445,6 +446,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
       {"Command frames ","1FFF DONE"},{"Command heap frames ","7F 7F DONE"},
       {"Cmp heap frames ","1FF 1FF DONE"},
+      {"Fix heap frames ","7F DONE"},
       {"Stream callers ","7FFFFF DONE"},
       {"Initializer callers ","7FFFFFFFFF DONE"},
       {"Embedded callers ","3FFFFFFFF DONE"},

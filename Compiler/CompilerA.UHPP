@@ -141,8 +141,8 @@ extern "C" void LexBackupLastChar(CCmpCtrl &cc);
 bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root = nullptr,
                   CDocEntryBase *entry = nullptr, uint32_t col = 0);
 int64_t LexGetChar(CCmpCtrl &cc);
-const char *LexPutLine(const CLexFile &file, const char *start);
-void LexPutPos(const CCmpCtrl &cc);
+const char *LexPutLine(const CLexFile &file,const char *start,CExeFrame frame={});
+void LexPutPos(const CCmpCtrl &cc,CExeFrame frame={});
 void LexWarn(CCmpCtrl &cc, const char *message = nullptr);
 void ParenWarning(CCmpCtrl &cc);
 void LexExceptReport(const CCmpCtrl &cc, const char *message);

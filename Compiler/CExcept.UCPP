@@ -2,125 +2,130 @@
 #include "../Adam/DolDoc/DocExt.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                            const uintptr_t *frame);
-extern "C" void PrintWarnCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                             const uintptr_t *frame);
-extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void FixSetCpp(const char *filename, int64_t line);
+extern "C" void PrintErrHC(),PrintWarnHC(),FlushMsgsHC();
+extern "C" void FixSetHC(),AdamErrHC(),PutFileLinkHC(),PrintHC(),PutCharsHC(),DocPutLineHC();
+extern "C" void LexPutTokenHC(),LexPutLineHC(),LexPutPosHC();
+using CLexExecute=uint64_t(const void *,const uintptr_t *,void (*)(),size_t,const uint64_t *);
+extern "C" CLexExecute LexExceptExecute asm("LexExceptHC.execute");
+extern "C" CLexExecute LexWarnExecute asm("LexWarnHC.execute");
+extern "C" CLexExecute LexPutPosExecute asm("LexPutPosHC.execute");
 
-extern "C" void LexPutTokenCpp(const CCmpCtrl &cc)
+extern "C" void LexPutTokenCpp(const CCmpCtrl &cc,CExeFrame frame)
 {
-  PutCharsCpp('"');
-  const auto token = cc.token;
-  const uint64_t str = reinterpret_cast<uintptr_t>(cc.cur_str);
-  const uint64_t integer = cc.cur_i64;
+  frame.Invoke(reinterpret_cast<void *>('"'),PutCharsHC);
+  const auto token=cc.token;
   switch (token) {
   case TK_IDENT:
   case TK_STR:
-    PrintCpp("%s", 1, &str);
+    frame.Invoke("%s",PrintHC,1,cc.cur_str);
     break;
   case TK_I64:
-    PrintCpp("INT:%X", 1, &integer);
+    frame.Invoke("INT:%X",PrintHC,1,cc.cur_i64);
     break;
   case TK_CHAR_CONST:
-    PrintCpp("U8:%X", 1, &integer);
+    frame.Invoke("U8:%X",PrintHC,1,cc.cur_i64);
     break;
   case TK_F64:
-    PrintCpp("FLOAT:%e", 1, &cc.cur_f64);
+    frame.Invoke("FLOAT:%e",PrintHC,1,cc.cur_f64);
     break;
   case '\n':
-    PutS("<NEW_LINE>");
+    frame.Invoke("<NEW_LINE>",PrintHC,0);
     break;
   default:
-    if (uint64_t(token) < 512 &&
-        (char_bmp_displayable[token / 32] >> (token & 31) & 1)) {
-      PutCharsCpp(token);
-    } else {
-      const uint64_t value = token;
-      PrintCpp("T:%X", 1, &value);
-    }
-    break;
+    if (uint64_t(token)<512 && (char_bmp_displayable[token/32]>>(token&31)&1))
+      frame.Invoke(reinterpret_cast<void *>(token),PutCharsHC);
+    else
+      frame.Invoke("T:%X",PrintHC,1,token);
   }
-  PutS("\" ");
+  frame.Invoke("\" ",PrintHC,0);
 }
 
-const char *LexPutLine(const CLexFile &file, const char *start)
+const char *LexPutLine(const CLexFile &file,const char *start,CExeFrame frame)
 {
   if (!start)
     return nullptr;
-  if (file.flags & LFSF_DOC) {
-    auto *entry = reinterpret_cast<CDocEntryBase *>(const_cast<char *>(start));
-    return reinterpret_cast<const char *>(DocPutLineCpp(file.doc, entry));
+  if (file.flags&LFSF_DOC) {
+    auto *entry=reinterpret_cast<CDocEntryBase *>(const_cast<char *>(start));
+    if (frame.execute)
+      return reinterpret_cast<const char *>(frame.Invoke(file.doc,DocPutLineHC,entry));
+    return reinterpret_cast<const char *>(DocPutLineCpp(file.doc,entry));
   }
-
-  auto *p = start;
-  // Each source byte takes exactly one iteration of PutChars.
-  while (*p && *p!='\r' && *p!='\n')
-    PutKeyCpp(uint8_t(*p++),0);
-  if (char eol = *p) {
+  auto *p=start;
+  while (*p && *p!='\r' && *p!='\n') {
+    auto ch=uint8_t(*p++);
+    if (frame.execute)
+      frame.Invoke(reinterpret_cast<void *>(ch),PutCharsHC);
+    else
+      PutKeyCpp(ch,0);
+  }
+  if (char eol=*p) {
     ++p;
-    if ((*p == '\r' || *p == '\n') && *p != eol)
+    if ((*p=='\r' || *p=='\n') && *p!=eol)
       ++p;
   }
-  PutCharsCpp('\n');
+  if (frame.execute)
+    frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
+  else
+    PutCharsCpp('\n');
   return p;
 }
 
-extern "C" const char *LexPutLineCpp(const CCmpCtrl &cc, const char *start)
+extern "C" const char *LexPutLineCpp(const CCmpCtrl &cc,const char *start,CExeFrame frame)
 {
-  return cc.lex_include_stk ? LexPutLine(*cc.lex_include_stk, start) : nullptr;
+  return cc.lex_include_stk ? LexPutLine(*cc.lex_include_stk,start,frame) : nullptr;
 }
 
-void LexPutPos(const CCmpCtrl &cc)
+void LexPutPos(const CCmpCtrl &cc,CExeFrame frame)
 {
-  LexPutTokenCpp(cc);
-  if (const auto *file = cc.lex_include_stk) {
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
-                          uint64_t(file->line_num)};
-    FixSetCpp(file->full_name,file->line_num);
-    if (IsRawCpp())
-      PrintCpp("%s,%d ", 2, args);
-    else {
-      PutFileLinkCpp(file->full_name, nullptr, file->line_num, false);
-      AdamErrCpp("%s,%d\n", 2, args);
-      PutCharsCpp(' ');
+  const bool native=!frame.execute;
+  if (native)
+    frame={nullptr,LexPutPosExecute};
+  frame.Invoke(&cc,LexPutTokenHC);
+  if (const auto *file=cc.lex_include_stk) {
+    // The image writer's temporary source has no file for Fix to open.
+    if (!(cc.flags&CCF_KERNEL_IMAGE)) {
+      if (native || (CurrentTask()==adam_task && !(SYS_RUN_LEVEL&RLF_DOC)))
+        FixSetCpp(file->full_name,file->line_num);
+      else
+        frame.Invoke(file->full_name,FixSetHC,file->line_num);
     }
-    LexPutLine(*file, file->line_start);
+    if (IsRawCpp())
+      frame.Invoke("%s,%d ",PrintHC,2,file->full_name,file->line_num);
+    else {
+      frame.Invoke(file->full_name,PutFileLinkHC,nullptr,file->line_num,false);
+      frame.Invoke("%s,%d\n",AdamErrHC,2,file->full_name,file->line_num);
+      frame.Invoke(reinterpret_cast<void *>(' '),PutCharsHC);
+    }
+    frame.Invoke(&cc,LexPutLineHC,file->line_start);
   }
 }
 
-extern "C" void LexPutPosCpp(const CCmpCtrl &cc)
+extern "C" void LexPutPosCpp(const CCmpCtrl &cc,CExeFrame frame)
 {
-  LexPutPos(cc);
+  LexPutPos(cc,frame);
+}
+
+extern "C" void LexWarnCpp(CCmpCtrl &cc,const char *message,CExeFrame frame)
+{
+  if (message)
+    frame.Invoke(message,PrintWarnHC,0);
+  if (const auto *fun=cc.htc.fun) {
+    const auto &symbol=fun->cls.sym;
+    frame.Invoke("in fun '%s'.\n",PrintHC,1,symbol.hash.str);
+    if (IsRawCpp())
+      frame.Invoke("%s\n",PrintHC,1,symbol.src_link);
+    else {
+      frame.Invoke("$LK,\"%s\"$\n",PrintHC,1,symbol.src_link);
+      frame.Invoke("%s\n",AdamErrHC,1,symbol.src_link);
+    }
+  } else
+    frame.Invoke(&cc,LexPutPosHC);
+  cc.warning_cnt++;
 }
 
 void LexWarn(CCmpCtrl &cc,const char *message)
 {
-  if (message)
-    PrintWarnCpp(message,0,nullptr,nullptr);
-  if (const auto *fun=cc.htc.fun) {
-    const auto &symbol = fun->cls.sym;
-    const uint64_t name = reinterpret_cast<uintptr_t>(symbol.hash.str);
-    const uint64_t link = reinterpret_cast<uintptr_t>(symbol.src_link);
-    PrintCpp("in fun '%s'.\n", 1, &name);
-    if (IsRawCpp())
-      PrintCpp("%s\n", 1, &link);
-    else {
-      PrintCpp("$LK,\"%s\"$\n", 1, &link);
-      AdamErrCpp("%s\n", 1, &link);
-    }
-  } else
-    LexPutPos(cc);
-  cc.warning_cnt++;
-}
-
-extern "C" void LexWarnCpp(CCmpCtrl &cc,const char *message)
-{
-  // Keep this frame live until PrintWarn has walked back through LexWarnHC.
-  if (message)
-    PrintWarnCpp(message,0,nullptr,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
-  LexWarn(cc,nullptr);
+  LexWarnCpp(cc,message,{nullptr,LexWarnExecute});
 }
 
 extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC();
@@ -139,28 +144,25 @@ void ParenWarning(CCmpCtrl &cc)
   ParenWarningLinked(cc,{ParenWarningHC,&ops});
 }
 
-static void LexExceptAt(const CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
+static void LexExceptAt(const CCmpCtrl &cc,const char *message,CExeFrame frame)
 {
   if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
     RawCpp(true);
-    PutS("Note: Still in boot phase.\n");
+    frame.Invoke("Note: Still in boot phase.\n",PrintHC,0);
   }
-  const uint64_t args[]{reinterpret_cast<uintptr_t>(CurrentTask()),
-                        reinterpret_cast<uintptr_t>(message)};
-  if (message) {
-    if (caller)
-      caller->Error(message,0,nullptr);
-    else
-      PrintErrCpp("%s",1,args+1,nullptr);
-  }
+  if (message)
+    frame.Invoke(message,PrintErrHC,0);
   if (!IsRawCpp())
-    AdamErrCpp("Task:%08X %s\n", 2, args);
-  LexPutPos(cc);
+    frame.Invoke("Task:%08X %s\n",AdamErrHC,2,CurrentTask(),message);
+  if (frame.rbp)
+    frame.Invoke(&cc,LexPutPosHC);
+  else
+    LexPutPos(cc);
 }
 
 void LexExceptReport(const CCmpCtrl &cc,const char *message)
 {
-  LexExceptAt(cc,message,nullptr);
+  LexExceptAt(cc,message,{nullptr,LexExceptExecute});
 }
 
 extern "C" void LexExceptHC();
@@ -168,11 +170,11 @@ extern "C" void LexBootDbg(const char *msg);
 extern "C" [[noreturn]] void LexRaise(uint64_t tag,const uintptr_t *frames)
     asm("LexExceptHC.raise");
 
-static void LexError(CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
+static void LexError(CCmpCtrl &cc,const char *message,CExeFrame frame)
 {
-  LexExceptAt(cc,message,caller);
+  LexExceptAt(cc,message,frame);
   cc.error_cnt++;
-  FlushMsgsCpp(CurrentTask());
+  frame.Invoke(nullptr,FlushMsgsHC);
   if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))
     LexBootDbg("Type \"Fix;\"");
 }
@@ -181,8 +183,8 @@ static void LexError(CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
 // callers unwind through the compiler exception frame after the same report.
 void CCmpCaller::ErrorLex(CCmpCtrl &cc,const char *message) const
 {
-  const CCmpCaller caller{LexExceptHC,this};
-  LexError(cc,message,&caller);
+  uintptr_t frames[TASK_EXCEPT_CALLERS-1][2];
+  LexError(cc,message,{Frames(frames),LexExceptExecute});
 }
 
 [[noreturn]] void CCmpCaller::Except(CCmpCtrl &cc,const char *message) const
@@ -194,15 +196,16 @@ void CCmpCaller::ErrorLex(CCmpCtrl &cc,const char *message) const
 
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc,const char *message)
 {
-  LexError(cc,message,nullptr);
+  LexError(cc,message,{nullptr,LexExceptExecute});
   LexRaise(COMPILER_ERROR,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }
 
 extern "C" [[noreturn]] void LexExceptEntryCpp(CCmpCtrl &cc,const char *message)
 {
   const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
-  LexError(cc,message,&caller);
-  LexRaise(COMPILER_ERROR,reinterpret_cast<const uintptr_t *>(caller.adapter[0]));
+  const auto *rbp=reinterpret_cast<const uintptr_t *>(caller.adapter[0]);
+  LexError(cc,message,{rbp,LexExceptExecute});
+  LexRaise(COMPILER_ERROR,rbp);
 }
 
 extern "C" void UndefinedExternCpp(uint64_t caller)
@@ -214,8 +217,8 @@ extern "C" void LexWarnHC(),UnusedExternWarningHC();
 
 void CCmpCaller::WarnLex(CCmpCtrl &cc,const char *message) const
 {
-  CCmpCaller{LexWarnHC,this}.Warn(message,0,nullptr);
-  LexWarn(cc,nullptr);
+  uintptr_t frames[TASK_EXCEPT_CALLERS-1][2];
+  LexWarnCpp(cc,message,{Frames(frames),LexWarnExecute});
 }
 
 void UnusedExternWarningLinked(CCmpCtrl &cc,const CHashClass &cls,const CCmpCaller &caller)

@@ -544,7 +544,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
         caller.ICAdd(cc,IC_IMM_I64,value,m->member_class);
     } else {
       if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
-        RaiseHolyC(COMPILER_ERROR);
+        caller.ThrowCompiler();
       PrsCodePush(cc,heap);
       const CCmpCaller pass{OptPass012HC,&caller};
       cc.pass=0;
@@ -579,7 +579,7 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
         }
         COCInitCpp(cc);
         if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,ps))
-          RaiseHolyC(COMPILER_ERROR);
+          caller.ThrowCompiler();
         PrsCodePush(cc,heap);
         first=false;
         ++argc;
@@ -882,7 +882,7 @@ static int64_t PrsUnaryTermLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local
       PrsPrec(*max_prec,PREC_TERM);
       bool define=cc.lex_include_stk->flags&LFSF_DEFINE;
       if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,paren,false,&ps))
-        RaiseHolyC(COMPILER_ERROR);
+        caller.ThrowCompiler();
       if (define)
         *paren=0;
       if (cc.token!=')')
@@ -1065,7 +1065,7 @@ static int64_t PrsUnaryModifierLinked(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **l
       caller.ICAdd(cc,IC_IMM_I64,stride,c);
       auto old=cc.flags;
       if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,false,&ps))
-        RaiseHolyC(COMPILER_ERROR);
+        caller.ThrowCompiler();
       cc.flags=(cc.flags&~CCF_FUN_EXP)|(old&CCF_FUN_EXP);
       if (cc.token!=']')
         caller.Except(cc,"Missing ']' at ");

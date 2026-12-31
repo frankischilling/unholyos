@@ -2,6 +2,7 @@
 #include "../Adam/DolDoc/DolDoc.UHPP"
 
 extern "C" void FileReadHC(),FileWriteHC(),EdLiteHC(),EdHC(),EdLiteFileLineHC();
+extern "C" void MStrPrintHC(),AStrNewHC(),StrNewHC(),_FREE();
 
 struct CLine
 {
@@ -355,34 +356,41 @@ bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw,CExeFrame frame)
     return false;
   const auto edit=raw ? EdLiteFileLineHC : EdHC;
   const auto res=FileGuardCall(link,Free,[&] { return frame.Invoke(link,edit,edf_dof_flags); });
-  Free(link);
+  frame.Invoke(link,_FREE);
   return res;
 }
 
+static char *FixSet(const char *filename,int64_t line,CExeFrame frame)
+{
+  auto *st=reinterpret_cast<char *>(frame.Invoke("FL:%s,%d",MStrPrintHC,2,filename,line));
+  {
+    CYieldLock lock(sys_semas[SEMA_FIX]);
+    frame.Invoke(dbg.fix_file_line,_FREE);
+    dbg.fix_file_line=reinterpret_cast<char *>(frame.Invoke(st,AStrNewHC));
+  }
+  return st;
+}
+
+extern "C" void FixSetGuestCpp(const char *filename,int64_t line,CExeFrame frame)
+{
+  // EdLite.HC leaves the formatted string on the caller's heap.
+  FixSet(filename,line,frame);
+}
+
+extern "C" uint64_t FixSetExecute(const void *,const uintptr_t *,void (*)(),size_t,
+                                   const uint64_t *) asm("FixSetHC.execute");
+
 extern "C" void FixSetCpp(const char *filename, int64_t line)
 {
-  uint64_t args[]{reinterpret_cast<uintptr_t>(filename), uint64_t(line)};
-  auto *link = MStrPrintCpp("FL:%s,%d", 2, args);
-  if (!link)
-    return;
-  if (CurrentTask()->data_heap != adam_task->data_heap) {
-    auto *copy = StrNew(link, adam_task->data_heap);
-    Free(link);
-    if (!copy)
-      return;
-    link = copy;
-  }
-  CYieldLock lock(sys_semas[SEMA_FIX]);
-  Free(dbg.fix_file_line);
-  dbg.fix_file_line = link;
+  // The native parser can roll back its private source after an error.
+  Free(FixSet(filename,line,{nullptr,FixSetExecute}));
 }
 
 extern "C" bool FixCpp(int64_t edf_dof_flags,CExeFrame frame)
 {
   auto *st = [&] {
     CYieldLock lock(sys_semas[SEMA_FIX]);
-    return dbg.fix_file_line ? StrNew(dbg.fix_file_line, CurrentTask()->data_heap)
-                            : nullptr;
+    return reinterpret_cast<char *>(frame.Invoke(dbg.fix_file_line,StrNewHC,0));
   }();
   return EdFreeLink(st,edf_dof_flags,IsRawCpp(),frame);
 }

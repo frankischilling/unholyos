@@ -508,7 +508,7 @@ extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
 static void PrsValue(CCmpCtrl &cc,const CStmtCaller &caller,bool end=false)
 {
   if (!caller.Parse(cc,PrsExpressionHC,PrsExpressionLinked,nullptr,end,nullptr))
-    RaiseHolyC(COMPILER_ERROR);
+    caller.ThrowCompiler();
 }
 
 extern "C" void PrsIfHC(),PrsWhileHC(),PrsDoWhileHC(),PrsForHC(),PrsSwitchHC(),PrsTryBlkHC();
