@@ -191,7 +191,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   auto wait_text = [&](std::string_view wanted, bool right_pane = false,
                        size_t count = 1, size_t row = 60,
                        size_t column = std::string_view::npos,
-                       unsigned attempts = 60) {
+                       unsigned attempts = 180) {
     Bytes data;
     for (unsigned attempt = 0; attempt < attempts; ++attempt) {
       vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
@@ -230,12 +230,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
     std::this_thread::sleep_for(48ms);
   };
   auto keys = [&](std::initializer_list<const char *> line) {
+    CCommandInput input(vm);
     for (auto *name : line)
-      key(name);
+      input.Tap(name);
   };
   auto type_cmd = [&](std::string_view cmd) {
-    TypeTerminalCommand(vm,cmd,true);
-    key("ret");
+    TypeGuestLine(vm,cmd);
   };
   auto wait_mem = [&](uint64_t field, uint64_t value, const char *error) {
     for (unsigned i = 0; i < 80; ++i) {

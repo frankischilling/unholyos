@@ -333,7 +333,7 @@ but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. The transform demo,
 task report, heap log and memory report each boot one CPU and then four.
 
-The 501 targets issue 566 TestBoot commands. The two longest installs
+The 503 targets issue 568 TestBoot commands. The two longest installs
 and the two Adam groups each run apart from the 22 targets that can
 boot four CPUs alongside other guests. CPURep runs its four-CPU worker
 check after the other guests exit. The installer gets the first
@@ -483,17 +483,25 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 130 targets.
-Three runners get six accelerated targets each and 16 get seven.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 142 targets.
+Ten runners get seven accelerated targets each and nine get eight.
 The installer keeps its own runner. `TestPlan --kvm` tells the workflow
 when to allow access to `/dev/kvm`. The list includes the DolDoc links,
-fixed-point lecture,
-three startup memory sizes, tour macros, search and debugging, source
-maps, task reports, statement diagnostics and three OS suite tests.
-It also includes processor services, function records, Progress,
-the database, the supplemental runtime and memory checks, and the
-one- and four-CPU runs of PredatorPrey and PoleZeros. The memory check
-still runs all 900,000 allocation and free pairs on either accelerator.
+fixed-point lecture, startup and desktop checks at three memory sizes,
+tour macros, search and debugging, source maps, task reports, statement
+diagnostics and three OS suite tests. It also includes processor services,
+function records, Progress, the database, supplemental runtime and memory,
+and the one- and four-CPU runs of PredatorPrey and PoleZeros. The memory
+check runs all 900,000 allocation and free pairs on either accelerator.
+
+The two IDE configuration checks, three sprite tests and desktop
+fallbacks can use KVM. So can the Adam source edits and the window
+setup failure. Early compiler failures, q35, secondary-slave and no-HPET
+cases keep their machine settings.
+`AOTBlocksProbe.HC` saves the flags and disables interrupts for its
+single-CPU heap check. It restores the flags before printing the mask.
+This keeps timer interrupts from switching tasks while the listing
+uses Adam's output document.
 
 The 59 targets in `CI_TEXT_TESTS` run 91 TestBoot commands per compiler.
 That list is part of `CI_KVM_TESTS`, so the planner counts their time and
@@ -515,7 +523,11 @@ FontEd waits for the selection colors on the letter
 `a` before painting. The first pixel of both glyph zero and `a` is
 blank, so the background color alone cannot identify the selected
 letter. Both file search forms must show the expected name beside
-FIND while FILE MASK is visible.
+FIND while FILE MASK is visible. The native test waits for all six
+Ctrl-Shift-F keyboard events before cancelling the form. It waits for
+the cursor at the Adam prompt before starting FindWiz again. The widget
+tests wait for the release of Ctrl-L and count both events for each
+Down key in the menu. They still check the saved DolDoc bytes.
 
 The supplemental installer and the floating-point branch tests keep
 software emulation. In two local KVM trials the installer ran out of
@@ -617,11 +629,20 @@ fallbacks. Each workflow reports its shard results directly.
 
 After QEMU stops at idle, the boot checks read 64 KiB blocks of usable
 E820 RAM above the first MiB with `pmemsave`. The test keeps up to 64 MiB
-per stopped guest and discards the blocks before resuming. Reads across
-a block boundary, narrower reads and device accesses still use `xp`.
-An instrumented run compared every cached result with a second read
-through `xp` on the same stopped guest. The 3072 MiB, 4608 MiB,
-secondary-slave and q35 cases all matched.
+per stopped guest and discards the blocks before resuming. A 64-bit read
+can span adjacent blocks. When a block is unavailable, the monitor reads
+the whole request with `xp`. Narrower reads and device accesses use `xp`
+directly. The 3072 MiB test compares three words starting three bytes
+before a block boundary with 24 separate bytes from `xp`. It checks
+that the cache rejects addresses below a megabyte and ranges that wrap.
+
+The Adam source check sorts each heap's blocks, rejects overlaps and
+uses a binary search to find each allocation. It checks the entire
+allocation against that block and reads the header from the same stopped
+guest. This saves a second dump of each heap block. An earlier instrumented
+run compared every cached result with a second read through `xp` on the
+same stopped guest. The 3072 MiB, 4608 MiB, secondary-slave and q35 cases
+all matched.
 
 Live guest tests look up individual exports using `SYS_HASH_STR` from
 `Kernel/KHashA.HC`. They read the matching bucket in each table and
@@ -8230,25 +8251,30 @@ pinned DVD.
 
 ## Stock DVD startup
 
-`make test-stock-once` boots `build/stock-once-test.iso` twice. One run
-declines installation and the tour, opens Help Index with F1, and
-opens About TempleOS from inside it with Shift-F1. The other declines
-installation, selects the original first tour chapter, opens the help
-pane, performs the six modifier-key holds, and returns to the tour
-menu and then the home prompt. Both runs start with Terry A. Davis's
-unmodified `Once.HC` from the DVD root. The harness checks the bytes of
-the startup script, the startup and help documents, and all thirteen
-tour scripts against the pinned sources included in the checkout.
+`make test-stock-once` runs three fresh boots of `build/stock-once-test.iso`.
+All three start with Terry A. Davis's unmodified `Once.HC` from the DVD
+root. Each run checks the bytes of the script, the startup and help
+documents, and all thirteen tour scripts against the pinned sources.
 
-The test uses QEMU 8.2.2 with `-machine pc -cpu qemu64 -m 512 -boot d`
-and the default single CPU. GCC and Clang both pass. The same prompts
-and tour menu were captured on the pinned TempleOS DVD in that VM
-configuration. These runs cover declining the installer and opening and
-closing the tour menu. The test also runs `Seed(12345);TipOfDay;` on
+* `test-stock-once-decline` declines the installer and tour, opens Help
+  Index with F1, and opens About TempleOS with Shift-F1.
+* `test-stock-once-tour` declines installation, runs the first tour
+  chapter and performs six modifier-key holds in the help pane.
+  It returns to the prompt and checks AutoComplete and the dictionary.
+* `test-stock-once-install` opens the installer, checks the guide and
+  declines the installation and tour. The disk installation tests run
+  separately.
+
+With two Make jobs and KVM on one host, the three runs took about 9,
+38 and 3 seconds in that order with both GCC and Clang. The planner
+allows 10, 40 and 5 seconds respectively. The `--stock-once` driver
+option still runs all three in sequence and accepts an evidence directory.
+
+The default QEMU 8.2.2 command uses `-machine pc -cpu qemu64 -m 512 -boot d`
+and one CPU. The pinned TempleOS DVD showed the same prompts and tour menu
+in that configuration. The decline test runs `Seed(12345);TipOfDay;` on
 the unmodified `Tips.DD` and checks the same tip about switching between
 the standard and Cyrillic fonts that appears in the reference guest.
-The modifier key-description pane, the installer wizard, and the
-remaining tour chapters still need work.
 
 The stock startup files and documentation are by Terry A. Davis.
 `Once.HC` matches blob `d8b4d0d621ed6b3ee8d3d5001b5a00815d541461` and

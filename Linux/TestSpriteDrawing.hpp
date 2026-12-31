@@ -316,9 +316,10 @@ static int TestSpriteDrawing(int argc, char **argv, bool reference)
                               "SpriteBitMapCancelProbe.HC");
       }
     }
-    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                reference, false, {}, argc == 6 ? argv[5] : "1");
-    vm.Connect();
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,
+                reference,false,{},argc==6?argv[5]:"1");
+    vm.Connect(accel);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
     CCharacterGraphicsTest test{.vm = vm,
                                 .dir = dir,

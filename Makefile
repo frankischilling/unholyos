@@ -1523,9 +1523,11 @@ test-once: $(ONCE_TEST_ISO) $(BOOT_TEST)
 
 test: test-once
 
-.PHONY: test-stock-once
-test-stock-once: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --stock-once "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
+STOCK_ONCE_TESTS := $(addprefix test-stock-once-,decline tour install)
+.PHONY: test-stock-once $(STOCK_ONCE_TESTS)
+test-stock-once: $(STOCK_ONCE_TESTS)
+$(STOCK_ONCE_TESTS): test-stock-once-%: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --stock-once-$* "$(QEMU)" $(STOCK_ONCE_TEST_ISO)
 
 .PHONY: test-tour-basics
 test-tour-basics: $(STOCK_ONCE_TEST_ISO) $(BOOT_TEST)
@@ -1569,7 +1571,7 @@ test-file-manager: $(TEST_ISO) $(BOOT_TEST)
 
 test: test-file-manager
 
-test: test-stock-once
+test: $(STOCK_ONCE_TESTS)
 
 .PHONY: test-dictionary-install
 test-dictionary-install: $(TEST_ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)

@@ -1473,10 +1473,7 @@ inline void CCharacterGraphicsTest::OpenDocWidget(unsigned row)
   enter_setup("wd=DocNew;DocEd(wd,DOF_WIN_MAX);");
   wait_text("Line:0001");
   key("ctrl-l");
-  wait_text("Text Widgets Menu");
-  for (unsigned i = 0; i < row; i++)
-    key("down");
-  key("spc");
+  SelectDocWidget(row);
 }
 
 inline void CCharacterGraphicsTest::SaveDocWidget(const char *name, std::string_view markup,
@@ -1547,10 +1544,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
   enter_setup(R"("WCT %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;)");
   const auto tasks=addresses("WCT ");
   enter_setup(R"(wtype=PopUpWidgetType;"Wiz on %d\n",wtype==WIZ_HIGHLIGHT_ON;)");
-  wait_text("Text Widgets Menu");
-  for (unsigned i=0;i<13;i++)
-    key("down");
-  key("spc");
+  SelectDocWidget(13);
   wait([&](const Cells &cells) {
     return cursor_after_prompt(cells,visible(cells),"Wiz on 1",prompt) &&
            input_ready(tasks,false,TASKF_IDLE|TASKF_CMD_LINE_PMT);

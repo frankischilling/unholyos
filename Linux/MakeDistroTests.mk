@@ -510,12 +510,16 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-extern-import-option test-aot-data-heap test-menu-diagnostic
 
 # TestPlan reads this same list from the Make database for shard placement.
-CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
+CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
+                test-compiler-failures-desktop test-compiler-failures-adam-core \
+                test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
+                test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
+                $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-fixed-point-lecture test-ostest-apps test-tour-macros \
                 test-ostest-prefix-titanium test-source-map test-processor-services \
                 test-function-records-source test-progress test-supplemental-runtime \
                 $(PREDATOR_PREY_TESTS) $(POLE_ZEROS_TESTS) \
-                test-doc-clipboard test-stock-once test-tour-basics test-tour-links \
+                test-doc-clipboard $(STOCK_ONCE_TESTS) test-tour-basics test-tour-links \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
                 test-supplemental-memory test-storage-iso test-boot-database test-tour-search \

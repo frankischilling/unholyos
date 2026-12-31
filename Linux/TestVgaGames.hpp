@@ -283,7 +283,7 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
     std::this_thread::sleep_for(65ms);
   };
   auto type_cmd = [&](std::string_view cmd) {
-    TypeTerminalCommand(vm,cmd);
+    TypeTerminalCommand(vm,cmd,true);
     key("ret");
   };
   Bytes cells;

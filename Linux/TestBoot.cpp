@@ -264,8 +264,9 @@ int main(int argc, char **argv)
     return TestDocClipboard(argc, argv, mode.ends_with("-reference"));
   if (argc == 6 && mode == "--boot-startup")
     return TestStartupBoot(argv[2], argv[3], argv[4], argv[5]);
-  if ((argc == 4 || argc == 5) && mode == "--stock-once")
-    return TestStockOnce(argc, argv);
+  if ((argc==4 || argc==5) && (mode=="--stock-once" || mode=="--stock-once-decline" ||
+                              mode=="--stock-once-tour" || mode=="--stock-once-install"))
+    return TestStockOnce(argc,argv,mode);
   if (const auto desktop = StockDesktopMode(mode); desktop != CDesktopTest::None)
     return TestStockDesktop(argc, argv, mode.ends_with("-reference"), desktop);
   if ((argc == 4 || argc == 5) &&
