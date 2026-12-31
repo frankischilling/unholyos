@@ -896,6 +896,22 @@ export EdFindReplaceHC EdFindReplace
 export EdReplaceHC EdReplace
 export EdGoToLineHC EdGoToLine
 export EdUndoFilterHC EdUndoFilter
+export DocInitHC DocInit
+export EdCurU8HC EdCurU8
+export EdCursorLeftHC EdCursorLeft
+export EdCursorRightHC EdCursorRight
+export EdLineUpHC EdLineUp
+export EdLineDownHC EdLineDown
+export EdCharDelHC EdCharDel
+export ChkDollarBufSizeHC ChkDollarBufSize
+export EdCharInsHC EdCharIns
+export EdLineDelHC EdLineDel
+export DocPutKeyHC DocPutKey
+export KDDocPutKeyHC KDDocPutKey
+export EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
+export _Z12EdCursorLeftR4CDocl __unholyos_sysv.EdCursorLeft
+export _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
+export DocPutKeyCpp __unholyos_sysv.DocPutKeyCpp
 export DocGetStr2HC DocGetStr2
 
 import native CatPrintCpp __unholyos_sysv.CatPrintCpp
@@ -1272,6 +1288,24 @@ import native DocBorderLstDraw __unholyos_sysv.DocBorderLstDraw
 import native DocDelToEntry __unholyos_sysv.DocDelToEntry
 import native DocDelToNum __unholyos_sysv.DocDelToNum
 import native _Z10DocFormBwdR4CDocb __unholyos_sysv.DocFormBwd
+import native AdamFileCpp __unholyos_sysv.AdamFileCpp
+import native ClipCopyCpp __unholyos_sysv.ClipCopyCpp
+import native ClipCutCpp __unholyos_sysv.ClipCutCpp
+import native ClipPasteCpp __unholyos_sysv.ClipPasteCpp
+import native DocMenuCpp __unholyos_sysv.DocMenuCpp
+import native EdMacroUtilCpp __unholyos_sysv.EdMacroUtilCpp
+import native PlaySysMacroCpp __unholyos_sysv.PlaySysMacroCpp
+import native PopUpFileCpp __unholyos_sysv.PopUpFileCpp
+import native PostMsgWaitCpp __unholyos_sysv.PostMsgWaitCpp
+import native SysMacroStripKeyCpp __unholyos_sysv.SysMacroStripKeyCpp
+import native _Z10DocFormFwdR4CDocb __unholyos_sysv.DocFormFwd
+import native _Z10DocFormKeyR4CDocll __unholyos_sysv.DocFormKey
+import native _Z12DocFormEntryRK13CDocEntryBase __unholyos_sysv.DocFormEntry
+import native _Z14DirFileCheckedPKcS0_S0_Rm __unholyos_sysv.DirFileChecked
+import native _Z15DocPutPlainTextR4CDocPKcm __unholyos_sysv.DocPutPlainText
+import native _Z18DocLinkFileCheckedPKcP5CTaskRm __unholyos_sysv.DocLinkFileChecked
+import native _Z19DocEntryLinkCheckedP4CDocP13CDocEntryBaseRm __unholyos_sysv.DocEntryLinkChecked
+import native _Z20DirContextNewCheckedPKchhhPbPmPK17CDiagnosticCaller __unholyos_sysv.DirContextNewChecked
 import native _Z11DocDataListRK4CDocRK9CDocEntry __unholyos_sysv.DocDataList
 import native _Z11DocDataScanR4CDocR9CDocEntry __unholyos_sysv.DocDataScan
 import native HashFindPrehashedCpp __unholyos_sysv.HashFindPrehashedCpp
@@ -1294,8 +1328,6 @@ import native TextLenAttrStrCpp __unholyos_sysv.TextLenAttrStrCpp
 import native TextLenStrCpp __unholyos_sysv.TextLenStrCpp
 import native DocWriteCpp __unholyos_sysv.DocWriteCpp
 import native _Z15DocWriteCheckedP4CDochRm __unholyos_sysv.DocWriteChecked
-import native EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
-import native _Z12EdCursorLeftR4CDocl __unholyos_sysv.EdCursorLeft
 import native _Z12EdUndoFilterR4CDoc __unholyos_sysv.EdUndoFilter
 import native FileFindCpp __unholyos_sysv.FileFindCpp
 import native FileNameAbsCpp __unholyos_sysv.FileNameAbsCpp
@@ -1351,14 +1383,12 @@ import native _Z10SerialPutSPKc __unholyos_sysv.SerialPutS
 import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
 import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
-import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
 import native _Z14DocCaptureUndoR4CDocb9CExeFrame __unholyos_sysv.DocCaptureUndo
 import native _Z14DocUndoRestoreR4CDoc9CExeFrame __unholyos_sysv.DocUndoRestore
 import native DocUndoDelCpp __unholyos_sysv.DocUndoDelCpp
 import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInsert
 import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
 import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines
-import native DocPutKeyCpp __unholyos_sysv.DocPutKeyCpp
 import holyc _HASH_ADD_AFTER HashAddAfter
 import native CallHolyC2 __unholyos_sysv.CallHolyC2
 import native CallHolyC3 __unholyos_sysv.CallHolyC3
@@ -1453,6 +1483,7 @@ import holyc LinkedLstDelHC LinkedLstDel
 import holyc QueDelHC QueDel
 import holyc HashDelHC HashDel
 import holyc HashTableNewHC HashTableNew
+import holyc HashDefineLstAddHC HashDefineLstAdd
 import holyc HashTableDelHC HashTableDel
 import holyc HashSrcFileSetHC HashSrcFileSet
 import holyc MStrPrintHC MStrPrint
@@ -1465,9 +1496,9 @@ import holyc DocReadHC DocRead
 import holyc DocDelHC DocDel
 import holyc FilesFindMatchHC FilesFindMatch
 import holyc DocPrintHC DocPrint
-import holyc DocPutKeyHC DocPutKey
 import holyc DocEntryNewBaseHC DocEntryNewBase
 import holyc DocEntryNewTagHC DocEntryNewTag
+import holyc DocRemSoftNewLinesHC DocRemSoftNewLines
 import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
@@ -1635,6 +1666,8 @@ import data ode_update ode_update
 import data scrncast scrncast
 import data sys_focus_task sys_focus_task
 import data sys_clip_doc sys_clip_doc
+import data sys_macro_head sys_macro_head
+import data sys_macro_task sys_macro_task
 import data sys_task_being_scrn_updated sys_task_being_scrn_updated
 import data sys_os_version sys_os_version
 import data sys_var_init_flag SYS_VAR_INIT_FLAG

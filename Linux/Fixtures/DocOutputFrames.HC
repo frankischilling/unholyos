@@ -238,12 +238,25 @@ U0 DohState(I64 j)
   }
 }
 
+CDoc *doh_key=NULL;
+I64 doh_size[4],doh_ptr[4];
+U8 *doh_buf[4];
+U0 DohGrowth(I64 j)
+{
+  if (0<=j<4) {
+    doh_size[j]=doh_key->dollar_buf_size;
+    doh_ptr[j]=doh_key->dollar_buf_ptr;
+    doh_buf[j]=doh_key->dollar_buf;
+  }
+}
+
 U0 DohAlloc(U8 *p)
 {
   I64 i,j,*bp=GetRBP;
   if (Fs==doh_task && doh_n<512) {
     j=doh_n++;
     doh_p[j]=p;
+    if (doh_key) DohGrowth(j-doh_seen);
     bp=*bp;
     if (ChkPtr(bp+3)) {
       doh_req[j]=bp[2];
@@ -272,6 +285,7 @@ U0 DohFree(U8 *p)
   if (Fs==doh_task && doh_n<512) {
     j=doh_n++;
     doh_p[j]=p;
+    if (doh_key) DohGrowth(j-doh_seen);
     doh_req[j]=-1;
     for (i=0;i<8;i++) doh_pc[j][i]=Caller(i);
   }
@@ -1024,4 +1038,87 @@ U0 DohLines()
   Del(file,,,FALSE);
 }
 DohLines;
-"Doc output frames %X DONE\n",dof_bits;
+
+I64 DohKeys()
+{
+  CDoc *doc;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp,*buf;
+  I64 i,j,k,undo,fmt,tag=0,st,ok=0;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return 0;
+  doc=DocNew;
+  DocPrint(doc,"abc\nsecond\n");
+  DocRecalc(doc);
+  doc->cur_entry=doc->head.next->next;
+  doc->cur_col=doc->cur_entry->min_col;
+  doc->flags|=DOCF_DONT_SWAP_OUT;
+  doh_task=Fs;
+  doh_n=doh_pos=0;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    DocPutKey(doc,0,SC_DELETE);
+    j=doh_n;
+    doc->cur_entry=doc->head.next;
+    doc->y=doc->cur_entry->y;
+    DocPutKey(doc,CH_CTRLY,SCF_CTRL);
+    k=doh_n;
+    doc->flags|=DOCF_ALLOW_UNDO|DOCF_UNDO_DIRTY;
+    doc->undo_head.time_stamp=GetTSC-(cnts.time_stamp_freq<<5);
+    DocPutKey(doc,'a',0);
+    undo=doh_n;
+    DocPutKey(doc,CH_BACKSPACE,SCF_ALT);
+    doc->flags&=~DOCF_ALLOW_UNDO;
+    buf=doc->dollar_buf;
+    doh_seen=doh_n;
+    doh_key=doc;
+    DocPutKey(doc,'$$',0);
+    for (i=0;i<300;i++) DocPutKey(doc,'x',0);
+    doh_key=NULL;
+    if (doh_n==doh_seen+4 && doc->dollar_buf_ptr==301 &&
+        doc->dollar_buf_size==336 && doc->dollar_buf==doh_p[doh_seen+2] &&
+        doc->dollar_buf[0]=='$$' && doc->dollar_buf[300]=='x') ok|=1;
+    DocRst(doc,TRUE);
+    fmt=doh_n;
+    DocPutKey(doc,CH_CTRLP,SCF_CTRL);
+    if (doc->flags&DOCF_SUPERSCRIPT_MODE) ok|=2;
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  doh_key=NULL;
+  st=GetRSP;
+  DocDel(doc);
+  if (tag || sp!=st || doh_n>=512) return 0;
+  doh_caller="DohKeys";
+  if (j==1 && k==3 && DohPath("DocEntryDel EdCharDel DocPutKey",-1) &&
+      DohPath("DocEntryDel EdLineDel DocPutKey",-1,-1)) ok|=4;
+  doh_pos=k;
+  if (DohPath("CAlloc DocCaptureUndo DocPutKey",sizeof(CDocUndo)) &&
+      undo>k+3 && doh_seen>undo+2) {
+    doh_pos=undo;
+    if (DohPath("DocEntryDel DocRst DocUndoRestore DocPutKey",-1,-1,-1)) ok|=8;
+    doh_pos=doh_seen-2;
+    if (DohPath("DocUndoDel DocUndoRestore DocPutKey",-1,-1) &&
+        doh_p[doh_seen-1]==doh_p[k]) ok|=16;
+  }
+  doh_pos=doh_seen;
+  if (DohPath("ChkDollarBufSize EdCharIns DocPutKey",168,-1,336,-1) &&
+      doh_p[doh_seen+1]==buf && doh_p[doh_seen+3]==doh_p[doh_seen]) ok|=32;
+  for (i=0;i<2;i++)
+    if (doh_ptr[i]!=82 || doh_size[i]!=168 || doh_buf[i]!=buf ||
+        doh_ptr[i+2]!=166 || doh_size[i+2]!=336 ||
+        doh_buf[i+2]!=doh_p[doh_seen]) break;
+  if (i==2) ok|=64;
+  doh_pos=fmt;
+  if (DohPath("StrPrintJoin DocPrint DocPutKey",144) &&
+      DohPath("DocPutS DocPrint DocPutKey",6)) ok|=128;
+  return ok;
+}
+"Doc output frames %X %X DONE\n",dof_bits,DohKeys;

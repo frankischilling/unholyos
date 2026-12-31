@@ -115,12 +115,11 @@ struct CDocImports
   void (*DocPrintPartialData)(CDoc *doc,const char *text);
   char *(*DocLinkPaths)(const char *name,char **edit_name,uint64_t &error);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
-  uintptr_t DocHelpIdx,Lex,PrsDocFlags,DocPrintPartial;
-  uintptr_t MountFile;
-  uintptr_t DocGoToLine,DocFind,DocAnchorFind,EdFindNext,EdFindPaired,EdFindReplace,EdGoToLine;
-  // GodExt.HC declares these calls before DolDoc loads.
-  uintptr_t GodBiblePassage,GodBitsIns,GodDoodle,GodSong,GodWord;
-  uintptr_t CmpCtrlNew,CmpCtrlDel,ClassMemberLstDel;
+  uintptr_t DocHelpIdx,DocPrintPartial,MountFile;
+  uintptr_t DocGoToLine,DocFind,DocAnchorFind;
+  uintptr_t DocInit,KDDocPutKey;
+  void (*DocPutKey)(CDoc *doc,int64_t ch,int64_t sc);
+  uintptr_t ClassMemberLstDel;
   void (*DocEntryDel)(),(*DocEntryCopy)(),(*DocUndoDel)(),(*DocBinDel)();
   void (*DocRecalc)(),(*DocInsEntry)(),(*DocDump)();
 };

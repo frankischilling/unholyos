@@ -8727,6 +8727,14 @@ at the root.
 
 ## DolDoc text and formatting shortcuts
 
+`make test-doc-tree` runs `DohKeys` in `DocOutputFrames.HC`. It deletes a
+newline and a row, edits the remaining text and restores it with
+Alt+Backspace. Heap callbacks check the live caller names, then observe
+an 84-byte command buffer grow to 168 and 336 bytes. Ctrl+P must call
+`DocPrint` from `DocPutKey` and leave the stack balanced. The combined
+line ends in `7FFFFFFFFFFFFFFF FF DONE`. `make run-vmware-doc` checks
+the same line in both guests.
+
 `DocPlainToggleProbe.HC` drives the Ctrl+T and Ctrl+Shift+T actions
 through `DocPutKey`. It checks the visible source of a color command,
 the saved bytes after a full-document round trip, conversion of a

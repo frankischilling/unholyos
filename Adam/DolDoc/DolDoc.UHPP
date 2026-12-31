@@ -85,7 +85,6 @@ inline bool DocDataEntry(const CDocEntryBase &entry)
   return type<DOCT_TYPES_NUM && ((doldoc.type_flags_data[0]>>type)&1);
 }
 extern const char doc_commands[],doc_flags[],doc_defaults[];
-extern "C" bool DocInit();
 bool DolDocHelpInit();
 char *DocSupplementalSource(const char *path,bool check_original);
 bool DocHelpRegister(const char *index,const char *file,const char *source,
@@ -263,6 +262,7 @@ static_assert(sizeof(CMacroTmp)==168 && offsetof(CMacroTmp,next)==0 &&
 extern "C" CMacroTmp *Cmd2MTCpp(const CJob *tmpc);
 extern "C" void PlaySysMacroCpp(uint64_t n);
 extern "C" void EdMacroUtilCpp();
+extern "C" int64_t DocMenuCpp(CDoc *doc,int64_t dof_flags);
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);
 void EdUndoFilter(CDoc &doc);
 extern "C" int64_t DocGetKeyCpp(int64_t *sc);
@@ -273,10 +273,10 @@ void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);
 void EdLineUp(CDoc &doc,int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
-extern "C" void EdCharDel(CDoc &doc);
-extern "C" bool ChkDollarBufSize(CDoc &doc);
-extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame={});
-extern "C" void EdLineDel(CDoc &doc);
+extern "C" void EdCharDel(CDoc &doc,CExeFrame frame);
+extern "C" bool ChkDollarBufSize(CDoc &doc,CExeFrame frame);
+extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame);
+extern "C" void EdLineDel(CDoc &doc,CExeFrame frame);
 void DocTop(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame={});
 extern "C" void DocBottomCpp(CDoc *doc);
