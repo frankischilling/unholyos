@@ -578,10 +578,17 @@ bool BlkDevUnlockOwnerHeld(CBlkDev *bd,bool rst);
 bool DrvLockBoth(CDrv *dv,CBlkDev *target);
 bool DrvLockOwner(CDrv *dv);
 bool DrvUnlockOwner(CDrv *dv);
-extern "C" void DrvBlkDevDelCpp(CBlkDev *bd);
+// Detach all matching slots under the table locks. Run HolyC heap
+// callbacks only after releasing both locks.
+struct CDetachedDrives
+{
+  size_t count=0;
+  CDrv drvs[DRVS_NUM];
+};
+
 // Lifecycle helpers require mount_flags and disk_lock_flags held.
 bool DrvDeleteReady(const CDrv *dv);
-void DrvDelete(CDrv &dv,bool discard_cache=true);
+void DrvDelete(CDrv &dv,bool discard_cache=true,CDrv *detached=nullptr);
 bool BlkDevDeleteReady(const CBlkDev *bd);
 void BlkDevDelete(CBlkDev &bd);
 bool BlkDevSameBacking(const CBlkDev &a,const CBlkDev &b);
@@ -708,8 +715,6 @@ bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *o
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                         bool okay,const CDrv *origin,bool guest);
 extern "C" uint8_t blkdev_text_attr[6],drv_text_attr[3];
-extern "C" void UnmountCpp(uint8_t drv_let);
-extern "C" uint64_t MountFileCpp(const char *filename);
 bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
                      size_t bytes);
 bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,

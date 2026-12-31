@@ -1,11 +1,8 @@
 #include "DskPrt.UHPP"
 #include "../../Kernel/BlkDev/DskAddDev.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-extern "C" uint64_t YorNCpp();
-extern "C" int64_t GetI64Cpp(const char *msg,int64_t dft,int64_t lo,int64_t hi);
-extern "C" void FmtHC();
-extern "C" uint64_t MountCpp(uint8_t caller_is_prtdsk);
+extern "C" void PrintHC(),PutCharsHC(),YorNHC(),GetI64HC(),AreYouSureHC(),_MALLOC(),_FREE();
+extern "C" void MountHC(),FmtHC(),Let2BlkDevHC(),Let2LetHC();
 
 namespace {
 
@@ -30,68 +27,82 @@ void DskPrtEntry(CMasterBoot &mbr,size_t slot,uint8_t head,uint8_t type,
 }
 
 // Port of Adam/ABlkDev/DskPrt.HC by Terry A. Davis.
-extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
+extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv,
+                              CExeFrame frame)
 {
-  PutS("This command does not play well\n"
-       "with other operating systems.\n"
-       "You really should use another\n"
-       "operating system's partitioner.\n"
-       "If you use this, it may, in fact,\n"
-       "make your hard drive impossible\n"
-       "to repartition with other operating\n"
-       "until you set block zero to zero\n"
-       "with $LK,\"BootMHDZero\",A=\"MN:BootMHDZero\"$()\n\n\n"
-       "Continue");
-  if (!argc && !YorNCpp())
+  frame.Invoke("This command does not play well\n"
+               "with other operating systems.\n"
+               "You really should use another\n"
+               "operating system's partitioner.\n"
+               "If you use this, it may, in fact,\n"
+               "make your hard drive impossible\n"
+               "to repartition with other operating\n"
+               "until you set block zero to zero\n"
+               "with $LK,\"BootMHDZero\",A=\"MN:BootMHDZero\"$()\n\n\n"
+               "Continue",PrintHC,0);
+  if (!argc && !frame.Invoke0(YorNHC))
     return 0;
-  PutS("\n");
-  auto *bd=drv_let?Let2BlkDevCpp(drv_let,false):nullptr;
-  if (!bd) {
-    drv_let=MountCpp(true);
-    if (drv_let)
-      bd=Let2BlkDevCpp(drv_let,false);
-  }
+  frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
+  if (drv_let && !frame.Invoke(reinterpret_cast<void *>(drv_let),Let2BlkDevHC,false))
+    drv_let=0;
+  if (!drv_let && !(drv_let=frame.Invoke(reinterpret_cast<void *>(1),MountHC)))
+    return 0;
+  auto *bd=reinterpret_cast<CBlkDev *>(
+      frame.Invoke(reinterpret_cast<void *>(drv_let),Let2BlkDevHC,false));
   if (!bd || bd->type!=BDT_ATA || bd->max_blk<0)
     return 0;
   if (bd->flags&BDF_READ_ONLY) {
-    PutS("Drive Read Only\n");
+    frame.Invoke("Drive Read Only\n",PrintHC,0);
     return 0;
   }
 
-  auto first=Let2LetCpp(bd->first_drv_let);
+  int64_t first=frame.Invoke(reinterpret_cast<void *>(bd->first_drv_let),Let2LetHC);
   if (first<'C' || first>'L')
     return 0;
-  CPlannedDrv head{&head,&head,0,false},plan['L'-'C'+1];
+  CPlannedDrv head{&head,&head,0,false};
+  auto done=[&](int64_t result) {
+    while (head.next!=&head) {
+      auto *tmppp=head.next;
+      head.next=tmppp->next;
+      head.next->last=&head;
+      frame.Invoke(tmppp,_FREE);
+    }
+    return result;
+  };
   bool pri=true;
   int64_t pri_cnt=0,cur_arg=0,drv_let2=first;
   int64_t total=bd->max_blk+1,remaining=FloorDrv(total);
   size_t count=0;
   while (remaining>=ROUND_DRV_TO) {
     if (drv_let2>'L')
-      return 0;
-    auto *tmppp=&plan[count];
-    uint64_t args[]={uint64_t(drv_let2),uint64_t(remaining-DRV_HEADER),
-                     uint64_t(remaining-DRV_HEADER)};
-    PrintCpp("$RED$Partition %C$FG$\n",1,args);
-    tmppp->pri=false;
-    if (pri) {
-      PutS("Primary Partition");
-      tmppp->pri=argc>cur_arg || YorNCpp();
-      if (tmppp->pri)
-        pri_cnt++;
-      pri=tmppp->pri && pri_cnt<3;
-    }
-    PrintCpp("\nBlocks Remaining:%d (0x%X)\n",2,args+1);
+      return done(0);
+    auto *tmppp=reinterpret_cast<CPlannedDrv *>(
+        frame.Invoke(reinterpret_cast<void *>(sizeof(CPlannedDrv)),_MALLOC,0));
     do {
+      frame.Invoke("$RED$Partition %C$FG$\n",PrintHC,1,drv_let2);
+      tmppp->pri=false;
+      if (pri) {
+        frame.Invoke("Primary Partition",PrintHC,0);
+        tmppp->pri=argc>cur_arg || frame.Invoke0(YorNHC);
+        if (tmppp->pri)
+          pri_cnt++;
+        pri=tmppp->pri && pri_cnt<3;
+      }
+      frame.Invoke("\nBlocks Remaining:%d (0x%X)\n",PrintHC,2,
+                   remaining-DRV_HEADER,remaining-DRV_HEADER);
       if (argc>cur_arg) {
-        int64_t blocks=F64ToI64(F64MulBits(argv[cur_arg++],F64FromI64(total)),
-                                 0x0C00);
-        if (blocks<=0)
-          return 0;
+        int64_t blocks=F64ToI64(F64MulBits(argv[cur_arg++],F64FromI64(total)),0x0C00);
+        if (blocks<=0) {
+          frame.Invoke(tmppp,_FREE);
+          return done(0);
+        }
         tmppp->size=blocks>=remaining?remaining:CeilDrv(blocks);
-      } else
-        tmppp->size=CeilDrv(GetI64Cpp("Size in Blocks  :",remaining-DRV_HEADER,
-                                       1,remaining-DRV_HEADER)+DRV_HEADER);
+      } else {
+        int64_t blocks=frame.Invoke("Size in Blocks  :",GetI64HC,
+                                    remaining-DRV_HEADER,INT64_MIN,INT64_MAX);
+        tmppp->size=blocks<=-DRV_HEADER || blocks>remaining-DRV_HEADER?
+                     0:CeilDrv(blocks+DRV_HEADER);
+      }
     } while (tmppp->size<ROUND_DRV_TO || tmppp->size>remaining);
     tmppp->last=head.last;
     tmppp->next=&head;
@@ -102,20 +113,19 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
     count++;
   }
 
-  PutS("\n\n!!! Repartition Drive !!!\n\n");
+  frame.Invoke("\n\n!!! Repartition Drive !!!\n\n",PrintHC,0);
   auto *tmppp=head.next;
   drv_let2=first;
   while (tmppp!=&head) {
-    const uint64_t args[]={uint64_t(drv_let2),uint64_t(tmppp->size)};
-    PrintCpp("Drive %C:%08X ",2,args);
-    PutS(tmppp->pri?"Primary\n":"Logical\n");
+    frame.Invoke("Drive %C:%08X ",PrintHC,2,drv_let2,tmppp->size);
+    frame.Invoke(tmppp->pri?"Primary\n":"Logical\n",PrintHC,0);
     tmppp=tmppp->next;
     drv_let2++;
   }
-  if (!argc && !AreYouSureCpp())
-    return total;
+  if (!argc && !frame.Invoke0(AreYouSureHC))
+    return done(total);
   if (!count || !pri_cnt)
-    return 0;
+    return done(0);
 
   CATAPartitionTable tables['L'-'C'+1];
   MemSet(tables,0,sizeof(tables));
@@ -148,8 +158,8 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
   }
 
   if (!ATARepartition(*bd,tables,table_count,count))
-    return 0;
+    return done(0);
   for (int64_t i=first;i<drv_let2;i++)
-    CallHolyC4(uintptr_t(FmtHC),i,true,false,FSt_FAT32);
-  return total;
+    frame.Invoke(reinterpret_cast<void *>(i),FmtHC,true,false,FSt_FAT32);
+  return done(total);
 }

@@ -414,7 +414,7 @@ extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
 extern "C" uint64_t FileAttrCpp(const char *name,uint64_t attr);
 
 extern "C" CBlkDev *BlkDevChkCpp(CBlkDev *bd,uint8_t except);
-extern "C" void BlkDevDelCpp(CBlkDev *bd);
+extern "C" void BlkDevDelCpp(CBlkDev *bd,CExeFrame frame);
 extern "C" uint64_t BlkDevLockCpp(CBlkDev *bd);
 CBlkDev *BlkDevNextFreeSlot(uint8_t first_drv_let,uint32_t type);
 extern "C" CBlkDev *BlkDevNextFreeSlotCpp(uint8_t first_drv_let,int64_t type);
@@ -436,7 +436,7 @@ extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cn
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2,CExeFrame frame);
 extern "C" uint64_t Drv2LetCpp(CDrv *dv);
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except);
-extern "C" void DrvDelCpp(CDrv *dv);
+extern "C" void DrvDelCpp(CDrv *dv,CExeFrame frame);
 extern "C" uint64_t DrvLockCpp(CDrv *dv);
 extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let);
 extern "C" char *DrvModelNumCpp(uint8_t drv_let);

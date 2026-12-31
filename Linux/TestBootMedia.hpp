@@ -805,6 +805,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirNew", "LinkedLstCnt", "Now", "ScanFlags", "StrFirstRem", "StrPrintFlags", "throw",
       "DefineLstLoad", "DefinePrint", "Str2Date", "HashDel",
       "HashTableNew", "HashTableDel", "HashDefineLstAdd", "HashSrcFileSet",
+      "GetChar", "GetS", "GetI64", "AreYouSure", "ATARep", "ATARepFind",
+      "Str2I64", "StrCpy", "StrPrint", "DrvRep", "Let2Let", "AStrNew",
       "DrvNextFreeLet", "DrvMakeFreeSlot", "BlkDevNextFreeSlot", "DrvDel", "BlkDevDel",
       "Msg", "DskChg", "BlkDevAdd", "Let2BlkDev", "Fmt", "DirNameAbs", "FileFind", "IsDir",
       "Let2BlkDevType", "Drv", "FileNameAbs", "PutExcept",
@@ -925,11 +927,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   constexpr std::string_view mount_imports[]{
-      "ATARepCpp", "ATARepFindCpp", "ATARepartition", "AreYouSureCpp",
-      "BlkDevAddImage", "BlkDevDelCpp", "BlkDevNextFreeSlot",
-      "DrvNextFreeLet", "DrvRepCpp",
-      "GetSCpp", "Let2BlkDevTypeCpp", "Let2LetCpp",
-      "Str2I64Cpp", "mount_flags"};
+      "ATARepartition", "Str2I64Cpp", "mount_flags"};
   constexpr std::string_view report_imports[]{
       "HashEntrySizeCpp", "HashTypeNumCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
   constexpr std::string_view editor_imports[]{

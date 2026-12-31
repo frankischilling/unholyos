@@ -869,8 +869,11 @@ Linux/make_tosz
   the controller while the reader still owns three drives.
   [ImageErrors.HC](../Linux/Fixtures/ImageErrors.HC) checks nested
   read and write failures, including the HolyC callers saved by
-  `Clus2Blk`, `BlkRead` and `BlkWrite` throws. Persistent
-  hardware errors, media changes with open streams and concurrent
+  `Clus2Blk`, `BlkRead` and `BlkWrite` throws.
+  [MountFrames.HC](../Linux/Fixtures/MountFrames.HC) checks the callers
+  of the pathname allocations and the order of frees in `Unmount`.
+  The internal image open still uses a native stream owned by Adam.
+  Persistent hardware errors, media changes with open streams and concurrent
   operations across CPUs need further comparison. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
   48-bit PIO and whole-drive tests. `Fmt` can initialize mounted logical volumes.
