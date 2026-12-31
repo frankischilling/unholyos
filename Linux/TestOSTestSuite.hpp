@@ -106,8 +106,13 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   if (split) {
     test.cmd(R"(ExeFile("B:/Defs.HC");)");
     test.cmd(R"("TSPROG %X %X %X\n",&ts_i,progress3_desc,adam_task;)");
-  } else
+  } else {
+    // BattleLines sets the wheel to 25. If the first change reaches the
+    // scrollbar during Exit, the redraw can move the caret between keys.
+    test.cmd(R"(MsSet(,,25);Refresh(2,TRUE);DocBottom;"TS wheel %d\n",ms.pos.z;)");
+    test.wait_text("TS wheel 25");
     test.cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
+  }
   const auto progress=test.addresses("TSPROG ",{8,48,1});
   const auto tasks=[&] {return OSTestTasks(test,progress[2]);};
   const auto initial_tasks=tasks();
