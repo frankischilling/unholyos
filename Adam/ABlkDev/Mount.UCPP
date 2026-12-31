@@ -165,7 +165,7 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
     if (_doc)
       cnt++;
     else {
-      cnt=DocResult(ExeDoc(*doc,0,true));
+      cnt=CallHolyC2(reinterpret_cast<uintptr_t>(ExeDocHC),reinterpret_cast<uintptr_t>(doc),0);
       if (cnt && whole_drv) {
         auto *dv=Let2DrvCpp(drv_let,false);
         if (dv && dv->bd && dv->bd->type==BDT_ATA && dv->bd->first_drv_let==drv_let &&
@@ -176,6 +176,7 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
           DskPrtCpp(drv_let,1,size);
         }
       }
+      DocDelCpp(doc);
     }
     total+=cnt;
   } while ((cnt && !caller_is_prtdsk) || (!total && _doc));

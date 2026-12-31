@@ -1,360 +1,300 @@
 #include "DolDoc.UHPP"
-#include "../../Compiler/CompilerA.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
-// As in StrFirstRem(path,"/",part), consume exactly one separator.
-// A second trailing slash leaves a nonempty remainder after the last name.
-static size_t TreePart(const char *&path)
-{
-  const char *part=path;
-  while (*path && *path!='/')
-    path++;
-  const size_t len=path-part;
-  if (*path)
-    path++;
-  return len;
-}
-
-static bool TreeName(const CDocEntryBase &entry,const char *name,size_t len)
-{
-  const char *tag=entry.tag;
-  return (entry.de_flags&DOCEF_TREE) && tag && tag[0] && tag[1] && tag[2] &&
-         !StrNCmpCpp(tag+3,name,len) && !tag[3+len];
-}
+extern "C" void StrNewHC(),_MALLOC(),_FREE(),StrFirstRemHC(),_STRCMP(),StrPrintJoinHC();
+extern "C" void DocLockHC(),DocUnlockHC(),DocReadHC(),DocDelHC(),DocPrintHC(),DocWriteHC();
+extern "C" void DocCutHC(),DocCopyHC(),DrvIsWritableHC(),ExeDocHC();
+extern "C" void DocTreeFindHC(),DocTreeMakeHC(),DocTreeWriteJoinHC(),DocTreeAppendJoinHC();
+extern "C" void DocTreeExeHC(),ExeCmdLineHC();
 
 static int64_t TreeIndent(const CDocEntryBase &entry)
 {
   return reinterpret_cast<const CDocEntry &>(entry).attr;
 }
 
-// RegCnt includes both indent entries. Count them while locating the end.
-int64_t DocTreeFindCnt(CDoc *doc,const char *path,CDocEntryBase **tree,
-                       CDocEntryBase **start,CDocEntryBase **end)
+static bool TreeName(const CDocEntryBase &entry,const char *name,CExeFrame frame)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !path)
-    return 0;
-  CDocLock lock(*doc);
-  auto *head = &doc->head;
-  if (tree)
-    *tree = head;
-  if (start)
-    *start = head;
-  if (end)
-    *end = head;
-  int64_t indent = 0, level = 0;
-  auto *entry = head->next;
-  while (*path && entry!=head) {
-    const auto *part=path;
-    const auto len=TreePart(path);
-    if (!len)
-      continue;
-    while (entry != head) {
-      if (entry->Type() == DOCT_INDENT)
-        indent += TreeIndent(*entry);
-      else if (indent==level && TreeName(*entry,part,len)) {
-        if (*path)
-          break;
-        if (tree)
-          *tree = entry;
-        while (entry != head && entry->Type() != DOCT_INDENT)
-          entry = entry->next;
-        if (entry != head) {
-          indent = TreeIndent(*entry);
-          if (start)
-            *start = entry;
-          int64_t count=2;
-          for (entry=entry->next;entry!=head && indent>0;entry=entry->next,count++)
-            if (entry->Type() == DOCT_INDENT &&
-                (indent += TreeIndent(*entry)) <= 0) {
-              if (end)
-                *end = entry;
-              return count;
-            }
-        }
-        return 0;
-      }
-      entry = entry->next;
-    }
-    level += 2;
-  }
-  return 0;
+  const char *tag=entry.tag;
+  return entry.de_flags&DOCEF_TREE && tag && tag[0] && tag[1] && tag[2] &&
+         !frame.Invoke(tag+3,_STRCMP,name);
 }
 
 extern "C" uint64_t DocTreeFindCpp(CDoc *doc,const char *path,CDocEntryBase **tree,
-                                   CDocEntryBase **start,CDocEntryBase **end)
+                                    CDocEntryBase **start,CDocEntryBase **end,CExeFrame frame)
 {
-  return DocTreeFindCnt(doc,path,tree,start,end)!=0;
-}
-
-extern "C" uint64_t DocTreeFFindCpp(const char *name, const char *path)
-{
-  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
-  bool found = DocTreeFindCpp(doc, path, nullptr, nullptr, nullptr);
-  DocDelCpp(doc);
-  return found;
-}
-
-static bool DocTreeInsert(CDoc &doc,const char *missing)
-{
-  if (!*missing)
-    return true;
-  auto *names=StrNew(missing,CurrentTask()->data_heap);
-  if (!names)
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !path)
     return false;
-
-  // DocInsEntry copies the position and settings from the closing indent
-  // (or the head). Keep the original neighbors for allocation failure.
-  auto *before=doc.cur_entry,*prev=before->last;
-  for (auto *next=names;*next;) {
-    auto *part=next;
-    while (*next && *next!='/')
-      next++;
-    if (*next)
-      *next++=0;
-    if (!*part)
-      continue;
-    const uint64_t arg=reinterpret_cast<uintptr_t>(part);
-    auto *open=DocPrintCpp(&doc,"$TR+C,\"%s\"$\n$ID,2$",1,&arg);
-    auto *close=DocPrintCpp(&doc,"$ID,-2$",0,nullptr);
-    if ((!open || !close) && !(doc.flags&DOCG_PLAIN)) {
-      while (prev->next!=before)
-        DocEntryDel(doc,*prev->next);
-      doc.cur_entry=before;
-      doc.cur_col=0;
-      Free(names);
-      return false;
-    }
-    doc.cur_entry=close;
-    doc.cur_col=0;
-    // Plain text prints the literal commands and returns no command entry.
-    if (!close)
-      break;
-  }
-  Free(names);
-  return true;
-}
-
-// A heading can exist without a complete indent pair. DocTreeMake then
-// reports FALSE, but DocTreeWriteJoin still prints at the chosen cursor.
-bool DocTreeMake(CDoc &doc,const char *path,bool *created)
-{
-  CDocLock lock(doc);
-  auto *head=&doc.head,*entry=head->next;
-  const char *missing=path;
-  int64_t indent=0,parent=INT64_MIN,level=0;
-  if (created)
-    *created=true;
-  doc.cur_entry=head;
-  doc.cur_col=0;
-  while (*path && entry!=head) {
-    const auto *part=path;
-    const auto len=TreePart(path);
-    if (!len)
-      continue;
-    while (entry!=head) {
-      if (entry->Type()==DOCT_INDENT) {
-        indent+=TreeIndent(*entry);
-        if (indent==parent) {
-          doc.cur_entry=entry;
-          return DocTreeInsert(doc,missing);
+  int64_t i=0,k=0;
+  auto *st1=reinterpret_cast<char *>(frame.Invoke(path,StrNewHC,0));
+  auto *st2=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(StrLen(path)+1),
+                                                   _MALLOC,0));
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  auto *head=&doc->head,*doc_e=head->next;
+  bool res=false;
+  if (tree)
+    *tree=head;
+  if (start)
+    *start=head;
+  if (end)
+    *end=head;
+  while (*st1 && doc_e!=head) {
+    frame.Invoke(st1,StrFirstRemHC,"/",st2);
+    if (*st2) {
+      while (doc_e!=head) {
+        if (doc_e->Type()==DOCT_INDENT)
+          i+=TreeIndent(*doc_e);
+        else if (i==k && TreeName(*doc_e,st2,frame)) {
+          if (*st1)
+            break;
+          if (tree)
+            *tree=doc_e;
+          while (doc_e!=head && doc_e->Type()!=DOCT_INDENT)
+            doc_e=doc_e->next;
+          if (doc_e!=head) {
+            i=TreeIndent(*doc_e);
+            if (start)
+              *start=doc_e;
+            doc_e=doc_e->next;
+            while (doc_e!=head && i>0) {
+              if (doc_e->Type()==DOCT_INDENT) {
+                i+=TreeIndent(*doc_e);
+                if (i<=0) {
+                  if (end)
+                    *end=doc_e;
+                  res=true;
+                  break;
+                }
+              }
+              doc_e=doc_e->next;
+            }
+          }
+          goto ft_done;
         }
-      } else if (indent==level && TreeName(*entry,part,len)) {
-        missing=path;
-        parent=indent;
-        if (*path)
-          break;
-        if (created)
-          *created=false;
+        doc_e=doc_e->next;
       }
-      entry=entry->next;
+      k+=2;
     }
-    level+=2;
   }
-  return DocTreeInsert(doc,missing);
+ft_done:
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
+  frame.Invoke(st1,_FREE);
+  frame.Invoke(st2,_FREE);
+  return res;
 }
 
-extern "C" uint64_t DocTreeMakeCpp(CDoc *doc,const char *path)
+extern "C" uint64_t DocTreeFFindCpp(const char *name,const char *path,CExeFrame frame)
 {
-  bool created;
-  return doc && doc->doc_signature==DOC_SIGNATURE_VAL && path &&
-         DocTreeMake(*doc,path,&created) && created;
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0));
+  const bool res=frame.Invoke(doc,DocTreeFindHC,path,0,0,0);
+  frame.Invoke(doc,DocDelHC);
+  return res;
 }
 
-static void DocTreePrint(CDoc &doc,char *text,uint8_t write,uint64_t &error)
+extern "C" uint64_t DocTreeMakeCpp(CDoc *doc,const char *path,CExeFrame frame)
 {
-  DocPutS(doc,text,StrLen(text));
-  if (write && DrvIsWritableCpp(doc.filename.name[0],false))
-    DocWriteChecked(&doc,false,error);
-}
-
-static bool DocTreeWriteJoin(CDoc &doc,const char *path,uint8_t write,uint64_t &error,
-                             const char *fmt,int64_t argc,const uint64_t *argv)
-{
-  auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
-  if (!text)
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !path)
     return false;
-  const bool unlock_doc=DocLock(doc);
-  CDocEntryBase *start,*end;
-  const bool found=DocTreeFindCpp(&doc,path,nullptr,&start,&end);
-  if (found) {
-    DocCutCpp(&doc,start->next,end->last);
-    doc.cur_entry=start->next;
-    doc.cur_col=doc.cur_entry->min_col;
+  int64_t i=0,j=INT64_MIN,k=0;
+  auto *st1=reinterpret_cast<char *>(frame.Invoke(path,StrNewHC,0));
+  auto *st2=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(StrLen(path)+1),
+                                                   _MALLOC,0));
+  auto *st3=reinterpret_cast<char *>(frame.Invoke(path,StrNewHC,0));
+  bool res=true;
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  auto *head=&doc->head,*doc_e=head->next;
+  doc->cur_entry=head;
+  doc->cur_col=0;
+  while (*st1 && doc_e!=head) {
+    frame.Invoke(st1,StrFirstRemHC,"/",st2);
+    if (*st2) {
+      while (doc_e!=head) {
+        if (doc_e->Type()==DOCT_INDENT) {
+          i+=TreeIndent(*doc_e);
+          if (i==j) {
+            doc->cur_entry=doc_e;
+            doc->cur_col=0;
+            goto mt_done;
+          }
+        } else if (i==k && TreeName(*doc_e,st2,frame)) {
+          frame.Invoke(st3,_FREE);
+          st3=reinterpret_cast<char *>(frame.Invoke(st1,StrNewHC,0));
+          j=i;
+          if (!*st1)
+            res=false;
+          else
+            break;
+        }
+        doc_e=doc_e->next;
+      }
+      k+=2;
+    }
   }
-  if (found || (DocTreeMake(doc,path) && doc.cur_entry))
-    DocTreePrint(doc,text,write,error);
-  if (!error && unlock_doc)
-    DocUnlock(doc);
-  Free(text);
-  return found;
+mt_done:
+  if (res) {
+    while (*st3) {
+      frame.Invoke(st3,StrFirstRemHC,"/",st2);
+      if (*st2) {
+        frame.Invoke(doc,DocPrintHC,"$TR+C,\"%s\"$\n$ID,2$",1,st2);
+        doc->cur_entry=reinterpret_cast<CDocEntryBase *>(frame.Invoke(doc,DocPrintHC,"$ID,-2$",0));
+        doc->cur_col=0;
+        if (!doc->cur_entry) // Plain text has no indent entry.
+          break;
+      }
+    }
+  }
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
+  frame.Invoke(st1,_FREE);
+  frame.Invoke(st2,_FREE);
+  frame.Invoke(st3,_FREE);
+  return res;
 }
 
-static bool DocTreeAppendJoin(CDoc &doc,const char *path,uint8_t write,uint64_t &error,
-                              const char *fmt,int64_t argc,const uint64_t *argv)
+static void DocTreePrint(CDoc *doc,const char *buf,uint8_t write,bool unlock_doc,CExeFrame frame)
 {
-  auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
-  if (!text)
+  if (doc->cur_entry)
+    frame.Invoke(doc,DocPrintHC,"%s",1,buf);
+  // A write exception leaves the caller's document locked and its text allocated.
+  if (doc->cur_entry && write &&
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(doc->filename.name[0])),DrvIsWritableHC,false))
+    frame.Invoke(doc,DocWriteHC,false);
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
+  frame.Invoke(buf,_FREE);
+}
+
+extern "C" uint64_t DocTreeWriteJoin(CDoc *doc,const char *path,uint8_t write,
+                                      const char *fmt,int64_t argc,const uint64_t *argv,
+                                      CExeFrame frame)
+{
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !path)
     return false;
-  const bool unlock_doc=DocLock(doc);
-  CDocEntryBase *end;
-  const bool found=DocTreeFindCpp(&doc,path,nullptr,nullptr,&end);
-  if (found) {
-    doc.cur_entry=end;
-    doc.cur_col=end->min_col;
-  }
-  if (found || (DocTreeMake(doc,path) && doc.cur_entry))
-    DocTreePrint(doc,text,write,error);
-  if (!error && unlock_doc)
-    DocUnlock(doc);
-  Free(text);
-  return found;
+  CDocEntryBase *tree,*start,*end;
+  auto *buf=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  const bool res=frame.Invoke(doc,DocTreeFindHC,path,&tree,&start,&end);
+  if (res) {
+    frame.Invoke(doc,DocCutHC,start->next,end->last);
+    doc->cur_entry=start->next;
+    doc->cur_col=doc->cur_entry->min_col;
+  } else
+    frame.Invoke(doc,DocTreeMakeHC,path);
+  DocTreePrint(doc,buf,write,unlock_doc,frame);
+  return res;
+}
+
+extern "C" uint64_t DocTreeAppendJoin(CDoc *doc,const char *path,uint8_t write,
+                                       const char *fmt,int64_t argc,const uint64_t *argv,
+                                       CExeFrame frame)
+{
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !path)
+    return false;
+  CDocEntryBase *tree,*start,*end;
+  auto *buf=reinterpret_cast<char *>(frame.Invoke(nullptr,StrPrintJoinHC,fmt,argc,argv));
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  const bool res=frame.Invoke(doc,DocTreeFindHC,path,&tree,&start,&end);
+  if (res) {
+    doc->cur_entry=end;
+    doc->cur_col=doc->cur_entry->min_col;
+  } else
+    frame.Invoke(doc,DocTreeMakeHC,path);
+  DocTreePrint(doc,buf,write,unlock_doc,frame);
+  return res;
 }
 
 extern "C" uint64_t DocTreeWriteCpp(CDoc *doc,const char *path,uint8_t write,
-                                     const char *fmt,int64_t argc,const uint64_t *argv)
+                                     const char *fmt,int64_t argc,const uint64_t *argv,
+                                     CExeFrame frame)
 {
-  uint64_t error=0;
-  const bool found=doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
-      DocTreeWriteJoin(*doc,path,write,error,fmt,argc,argv);
-  if (error)
-    RaiseHolyC(error);
-  return found;
+  return frame.Invoke(doc,DocTreeWriteJoinHC,path,write,fmt,argc,argv);
 }
 
 extern "C" uint64_t DocTreeAppendCpp(CDoc *doc,const char *path,uint8_t write,
-                                      const char *fmt,int64_t argc,const uint64_t *argv)
+                                      const char *fmt,int64_t argc,const uint64_t *argv,
+                                      CExeFrame frame)
 {
-  uint64_t error=0;
-  const bool found=doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
-      DocTreeAppendJoin(*doc,path,write,error,fmt,argc,argv);
-  if (error)
-    RaiseHolyC(error);
-  return found;
+  return frame.Invoke(doc,DocTreeAppendJoinHC,path,write,fmt,argc,argv);
 }
 
-extern "C" uint64_t DocTreeFWriteCpp(const char *name, const char *path,
-                                      const char *fmt, int64_t argc,
-                                      const uint64_t *argv)
+extern "C" uint64_t DocTreeFWriteCpp(const char *name,const char *path,const char *fmt,
+                                      int64_t argc,const uint64_t *argv,CExeFrame frame)
 {
-  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
-  uint64_t error=0;
-  const bool found=doc && path && fmt &&
-      DocTreeWriteJoin(*doc,path,true,error,fmt,argc,argv);
-  DocDelCpp(doc);
-  if (error)
-    RaiseHolyC(error);
-  return found;
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0));
+  const bool res=frame.Invoke(doc,DocTreeWriteJoinHC,path,true,fmt,argc,argv);
+  frame.Invoke(doc,DocDelHC);
+  return res;
 }
 
-extern "C" uint64_t DocTreeFAppendCpp(const char *name, const char *path,
-                                       const char *fmt, int64_t argc,
-                                       const uint64_t *argv)
+extern "C" uint64_t DocTreeFAppendCpp(const char *name,const char *path,const char *fmt,
+                                       int64_t argc,const uint64_t *argv,CExeFrame frame)
 {
-  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
-  uint64_t error=0;
-  const bool found=doc && path && fmt &&
-      DocTreeAppendJoin(*doc,path,true,error,fmt,argc,argv);
-  DocDelCpp(doc);
-  if (error)
-    RaiseHolyC(error);
-  return found;
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0));
+  const bool res=frame.Invoke(doc,DocTreeAppendJoinHC,path,true,fmt,argc,argv);
+  frame.Invoke(doc,DocDelHC);
+  return res;
 }
 
-// DocTree.HC attaches the document above CmpCtrlNew's temporary file.
-// LexFilePop can delete it before the last statement executes.
-CExeResult ExeDoc(CDoc &doc,int64_t flags,bool dispose,CExeFrame frame)
+static void ExeDocCatch(void *)
 {
-  CExeResult result{};
-  const bool unlock=DocLock(doc);
-  bool consumed=false;
-  if (auto *cc=CmpCtrlNew(nullptr,flags|CCF_DONT_FREE_BUF)) {
-    auto *task=CurrentTask();
-    if (task->last_cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc))
-      cc->opts=task->last_cc->opts;
-    QueIns(*cc,*task->last_cc);
-    auto *root=cc->lex_include_stk;
-    if (LexAttachDoc(*cc,doc)) {
-      consumed=cc->lex_include_stk->flags&LFSF_DOC;
-      result.okay=ExeCmdLineRun(*cc,result.value,&result.exception,CExeInput::Document,frame);
-      result.threw=!result.okay;
-      result.parse_error=cc->error_cnt!=0;
-      if (ExeRethrow(result))
-        return result;
-      if (result.threw && cc->lex_include_stk!=root)
-        consumed=false;
-    }
-    QueRem(*cc);
-    // A caught Break or Compiler leaves the interrupted compiler alive.
-    if (!result.threw)
-      CmpCtrlDelCpp(cc);
-  }
-  if (!consumed) {
-    if (dispose)
-      DocDelCpp(&doc);
-    else if (unlock)
-      DocUnlock(doc);
-  }
-  return result;
-}
-
-uint64_t DocResult(CExeResult result)
-{
-  if (ExeRethrow(result))
-    RethrowHolyC();
-  return result.value;
+  auto *task=CurrentTask();
+  if (ExePutSCatches(task->except_ch))
+    task->catch_except=true;
 }
 
 extern "C" uint64_t ExeDocCpp(CDoc *doc,int64_t flags,CExeFrame frame)
 {
-  return doc && doc->doc_signature == DOC_SIGNATURE_VAL
-             ? DocResult(ExeDoc(*doc,flags,false,frame)) : 0;
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
+    return 0;
+  uint64_t res=0;
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  auto *cc=reinterpret_cast<CCmpCtrl *>(
+      frame.Invoke(nullptr,compiler_imports->CmpCtrlNewHC,flags|CCF_DONT_FREE_BUF,0));
+  auto *task=CurrentTask();
+  if (task->last_cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+    cc->opts=task->last_cc->opts;
+  QueIns(*cc,*task->last_cc);
+  auto *root=cc->lex_include_stk;
+  frame.Call(*cc,compiler_imports->LexAttachDocHC,0,doc,0,0,0);
+  bool consumed=cc->lex_include_stk->flags&LFSF_DOC;
+  const bool okay=FileGuardCall(frame,nullptr,ExeDocCatch,[&]() {
+    frame.Call(*cc,compiler_imports->LexHC);
+    res=frame.Call(*cc,ExeCmdLineHC);
+    return true;
+  });
+  QueRem(*cc);
+  // LexFilePop can delete the attached document before the last statement runs.
+  // Compiler and Break leave the interrupted compiler alive.
+  if (okay)
+    frame.Call(*cc,compiler_imports->CmpCtrlDelHC);
+  else if (cc->lex_include_stk!=root)
+    consumed=false;
+  if (unlock_doc && !consumed)
+    frame.Invoke(doc,DocUnlockHC);
+  return res;
 }
 
-CExeResult DocTreeExe(CDoc *doc, const char *path)
+extern "C" uint64_t DocTreeExeCpp(CDoc *doc,const char *path,CExeFrame frame)
 {
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
-    return {};
-  // A nested DocTreeExe or RegExe sees the caller as the source owner.
-  const bool unlock=DocLock(*doc);
-  CDocEntryBase *tree,*end;
-  CExeResult result{};
-  if (DocTreeFindCpp(doc,path,&tree,nullptr,&end))
-    if (auto *copy=DocCopyCpp(doc,tree,end))
-      result=ExeDoc(*copy,0,true);
-  if (unlock && !ExeRethrow(result))
-    DocUnlock(*doc);
-  return result;
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
+    return 0;
+  const bool unlock_doc=frame.Invoke(doc,DocLockHC);
+  CDocEntryBase *tree,*start,*end;
+  uint64_t res=0;
+  if (frame.Invoke(doc,DocTreeFindHC,path,&tree,&start,&end)) {
+    auto *copy=reinterpret_cast<CDoc *>(frame.Invoke(doc,DocCopyHC,tree,end));
+    res=frame.Invoke(copy,ExeDocHC,0);
+    frame.Invoke(copy,DocDelHC);
+  }
+  if (unlock_doc)
+    frame.Invoke(doc,DocUnlockHC);
+  return res;
 }
 
-extern "C" uint64_t DocTreeExeCpp(CDoc *doc, const char *path)
+extern "C" uint64_t DocTreeFExeCpp(const char *name,const char *path,CExeFrame frame)
 {
-  return DocResult(DocTreeExe(doc, path));
-}
-
-extern "C" uint64_t DocTreeFExeCpp(const char *name, const char *path)
-{
-  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
-  auto result = DocTreeExe(doc, path);
-  if (!ExeRethrow(result))
-    DocDelCpp(doc);
-  return DocResult(result);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(name,DocReadHC,0));
+  const auto res=frame.Invoke(doc,DocTreeExeHC,path);
+  frame.Invoke(doc,DocDelHC);
+  return res;
 }

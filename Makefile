@@ -213,7 +213,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/I
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,DocKeySwapProbe.HC DocCharProbe.HC DocLinkTypesProbe.HC DocLiveLinksProbe.HC DocAnswerProbe.HC)
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC)
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
-TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC HomeFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
+TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC HomeFrames.HC RegistryFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC SpriteSyntaxProbe.HC ExpressionCallerProbe.HC OptimizerCallerProbe.HC \
                JobOutcomeProbe.HC JobInputProbe.HC JobClockProbe.HC PopupScanProbe.HC ZeroTagProbe.HC LexThrowProbe.HC)
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)

@@ -501,14 +501,15 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     }
     constexpr const char *commands[]{
         "ExePrint","Copy","Move","__unholyos_sysv.ScrnCastCDateDelta",
-        "KeyMapCtrlAltFamily","KeyMapFamily"};
+        "KeyMapCtrlAltFamily","KeyMapFamily",
+        "CmpCtrlNew","CmpCtrlDel","LexAttachDoc","Lex"};
     static_assert(offsetof(CCompilerImports,ExePrint)+sizeof(commands)==sizeof(CCompilerImports));
     const auto entries=ReadPhysical<std::size(commands)>(vm,bindings+offsetof(CCompilerImports,ExePrint));
     for (size_t i=0;i<std::size(commands);i++) {
       auto found=symbols.exports.find(commands[i]);
       Check(found!=symbols.exports.end() && entries[i]==found->second &&
             entries[i]>=base && entries[i]<image+patch,
-            "A public Adam command or screen clock points outside its loaded module");
+            "A compiler command or screen clock points outside its loaded module");
     }
     Check(globals != symbols.exports.end() && tail[0] == globals->second &&
               tail[0] >= base && tail[0] < image + patch &&

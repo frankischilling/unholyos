@@ -124,7 +124,6 @@ GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
 GLOBAL AOnceFlushHC,OnceFlushHC,AOnceHC,OnceHC,AOnceDrvHC,OnceDrvHC,OnceExeHC
-GLOBAL OnceExeTryHC
 GLOBAL DocPrintHC,DocBinsValidateHC
 GLOBAL DocDisplayHC,DocBorderHC
 GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
@@ -194,7 +193,7 @@ GLOBAL Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4NewHC,Mat4x4RotXHC,Mat4x4RotYHC
 GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC
 EXTERN RebootCpp
-EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
+EXTERN OneTimePopUpCpp,RegOneTimePopUpGuestCpp
 EXTERN CtrlAltWCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
 EXTERN DocPutSCpp,KDDocPutSCpp,DocPutSBoundedCpp
@@ -337,7 +336,7 @@ EXTERN RegCacheCpp,RegInitCpp
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
-EXTERN OnceExeTryCpp
+EXTERN DocTreeWriteJoin,DocTreeAppendJoin
 EXTERN DocPrint,DocBinsValidateGuestCpp
 EXTERN DocDisplayCpp,DocBorderCpp
 EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
@@ -1293,8 +1292,8 @@ HOLYC_CPP FirstDayOfMonHC,FirstDayOfMonCpp,1
 HOLYC_CPP LastDayOfMonHC,LastDayOfMonCpp,1
 HOLYC_CPP FirstDayOfYearHC,FirstDayOfYearCpp,1
 HOLYC_CPP LastDayOfYearHC,LastDayOfYearCpp,1
-HOLYC_CPP DocCutHC,DocCutCpp,3
-HOLYC_CPP DocCopyHC,DocCopyCpp,3
+HOLYC_COMMAND DocCutHC,DocCutCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND DocCopyHC,DocCopyCpp,3,0,HC_CALL_USER
 HOLYC_CPP ClipDelHC,ClipDelCpp,0
 HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
 HOLYC_CPP ClipCutHC,ClipCutCpp,1
@@ -1307,29 +1306,28 @@ HOLYC_COMMAND EdInsCapturedMacroHC,EdInsCapturedMacroCpp,0,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP PopUpMacroMenuHC,PopUpMacroMenuCpp,0
 HOLYC_COMMAND MacroTaskHC,MacroTaskCpp,1,0,HC_CALL_USER
 HOLYC_CPP EdMacroUtilHC,EdMacroUtilCpp,0
-HOLYC_CPP DocTreeFindHC,DocTreeFindCpp,5
-HOLYC_CPP DocTreeFFindHC,DocTreeFFindCpp,2
-HOLYC_CPP DocTreeMakeHC,DocTreeMakeCpp,2
-HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
-HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
-HOLYC_COMMAND ExeDocHC,ExeDocCpp,2
-HOLYC_CPP DocTreeExeHC,DocTreeExeCpp,2
-HOLYC_CPP DocTreeFExeHC,DocTreeFExeCpp,2
-HOLYC_CPP RegCacheHC,RegCacheCpp,0
-HOLYC_CPP RegDftHC,RegDftCpp,3
-HOLYC_CPP RegExeHC,RegExeCpp,1
-HOLYC_PRINT RegWriteHC,RegWriteCpp,2
-HOLYC_CPP RegCntHC,RegCntCpp,1
-HOLYC_PRINT RegAppendHC,RegAppendCpp,2
-HOLYC_CPP RegInitHC,RegInitCpp,0
-HOLYC_CPP AOnceFlushHC,AOnceFlushCpp,0
-HOLYC_CPP OnceFlushHC,OnceFlushCpp,0
-HOLYC_PRINT AOnceHC,AOnceCpp,1
-HOLYC_PRINT OnceHC,OnceCpp,1
-HOLYC_PRINT AOnceDrvHC,AOnceDrvCpp,2
-HOLYC_PRINT OnceDrvHC,OnceDrvCpp,2
-HOLYC_CPP OnceExeTryHC,OnceExeTryCpp,0
-HOLYC_CPP OnceExeHC,OnceExeCpp,0
+HOLYC_COMMAND DocTreeFindHC,DocTreeFindCpp,5,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DocTreeFFindHC,DocTreeFFindCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DocTreeMakeHC,DocTreeMakeCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DocTreeWriteJoinHC,DocTreeWriteJoin,6,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DocTreeAppendJoinHC,DocTreeAppendJoin,6,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND ExeDocHC,ExeDocCpp,2,0,HC_CALL_DISK
+HOLYC_COMMAND DocTreeExeHC,DocTreeExeCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DocTreeFExeHC,DocTreeFExeCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND RegCacheHC,RegCacheCpp,0,0,HC_CALL_USER
+HOLYC_COMMAND RegDftHC,RegDftCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND RegExeHC,RegExeCpp,1,0,HC_CALL_USER
+HOLYC_PRINT RegWriteHC,RegWriteCpp,2,HC_PRINT_FRAME,HC_CALL_USER
+HOLYC_COMMAND RegCntHC,RegCntCpp,1,0,HC_CALL_USER
+HOLYC_PRINT RegAppendHC,RegAppendCpp,2,HC_PRINT_FRAME,HC_CALL_USER
+HOLYC_COMMAND RegInitHC,RegInitCpp,0,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND AOnceFlushHC,AOnceFlushCpp,0,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND OnceFlushHC,OnceFlushCpp,0,0,HC_CALL_PRINT_HEAP
+HOLYC_PRINT AOnceHC,AOnceCpp,1,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
+HOLYC_PRINT OnceHC,OnceCpp,1,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
+HOLYC_PRINT AOnceDrvHC,AOnceDrvCpp,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
+HOLYC_PRINT OnceDrvHC,OnceDrvCpp,2,HC_PRINT_FRAME,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND OnceExeHC,OnceExeCpp,0,0,HC_CALL_DISK
 ; Fixed arguments followed by the HolyC inline variadic arguments.
 %macro DOC_TREE_PRINT 3
 %1:
@@ -1344,8 +1342,11 @@ HOLYC_CPP OnceExeHC,OnceExeCpp,0
 %else
 	LEA	R8,[RBP+48]
 %endif
-	HC_FRAME_INVOKE %2
+	AND	RSP,-16
+	HC_FRAME_STACK 6,1
+	CALL	%2
 	JMP	HC_RETURN_0
+	HC_COMMAND_EXECUTE HC_CALL_USER
 %endmacro
 DOC_TREE_PRINT DocTreeWriteHC,DocTreeWriteCpp,4
 DOC_TREE_PRINT DocTreeAppendHC,DocTreeAppendCpp,4
@@ -1385,11 +1386,11 @@ HOLYC_CPP SoundEffectTaskHC,SoundEffectTaskCpp,1
 HOLYC_CPP NoiseHC,NoiseCpp,3
 HOLYC_CPP SweepHC,SweepCpp,3
 HOLYC_COMMAND PutFileLinkHC,PutFileLinkGuestCpp,4,0,HC_CALL_PRINT_HEAP
-HOLYC_CPP OneTimePopUpHC,OneTimePopUpCpp,3
-HOLYC_CPP RegOneTimePopUpHC,RegOneTimePopUpCpp,2
-HOLYC_CPP InsRegHC,InsRegCpp,2
-HOLYC_CPP InsReregHC,InsReregCpp,1
-HOLYC_CPP InsUnregHC,InsUnregCpp,1
+HOLYC_COMMAND OneTimePopUpHC,OneTimePopUpCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND RegOneTimePopUpHC,RegOneTimePopUpGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND InsRegHC,InsRegCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND InsReregHC,InsReregCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND InsUnregHC,InsUnregCpp,1,0,HC_CALL_USER
 %undef HC_SHARED_RETURNS
 
 CALL_HOLYC_CALLBACK CallHolyC1,1

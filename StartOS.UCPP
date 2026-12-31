@@ -124,7 +124,7 @@ bool StartOS()
   if (RegInit()) {
     __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_REGISTRY,__ATOMIC_RELEASE);
     if (!ins_reg.registered)
-      InsUnregCpp(0);
+      CallHolyC1(reinterpret_cast<uintptr_t>(InsUnregHC),0);
   } else
     SerialPutS("UnholyOS: Could not initialize the registry\r\n");
   if (!WallPaperInit())

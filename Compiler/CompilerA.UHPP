@@ -1288,7 +1288,7 @@ constexpr bool ExeRethrow(const CExeResult &result)
   return result.threw && !ExePutSCatches(result.exception);
 }
 
-enum class CExeInput : uint8_t { Tokens,Text,Document,Terminal };
+enum class CExeInput : uint8_t { Tokens,Text,Terminal=3 };
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                               CExeInput input,CExeFrame frame={});
 CExeResult ExeCmdLineChecked(CCmpCtrl &cc);
@@ -1299,9 +1299,7 @@ CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
 CExeResult ExeFile(const char *name, int64_t flags = 0,
                    const CExeGlblAlias *glbl_alias = nullptr);
-CExeResult ExeDoc(CDoc &doc,int64_t flags=0,bool dispose=false,CExeFrame frame={});
-uint64_t DocResult(CExeResult result);
-CExeResult DocTreeExe(CDoc *doc, const char *path);
+extern "C" void ExeDocHC();
 extern "C" void ExePutSHC();
 
 bool CmpLoadDefines();
