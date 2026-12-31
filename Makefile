@@ -26,7 +26,10 @@ KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
 # Save low memory except in FunSeg, where Clang extracts a three-instruction
 # lookup into a call for every record in the hash table.
-KERNEL_CXXFLAGS += $(if $(filter-out Kernel/FunSeg.UCPP,$<),-mllvm -enable-machine-outliner=always)
+KERNEL_CXXFLAGS += $(if $(filter-out Kernel/FunSeg.UCPP,$<),-mllvm -enable-machine-outliner=always -mllvm -enable-gvn-hoist)
+# Hoist common expressions and share branch endings below the DVD loader.
+# Keep jump tables for large switches such as the sprite dispatcher.
+KERNEL_CXXFLAGS += -mllvm -min-jump-table-entries=16 -mllvm -tail-merge-size=1
 endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \

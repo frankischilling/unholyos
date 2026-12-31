@@ -1,7 +1,7 @@
 #include "../KernelB.UHPP"
 #include "DskAddDev.UHPP"
 
-extern "C" void BlkWriteHC(),DrvFATBlkCleanHC();
+extern "C" void BlkWriteHC(),DrvFATBlkCleanHC(),CAllocHC(),_FREE();
 
 // The writer already holds both locks and its SysTry record. Flush
 // the selected sector through the same BlkWrite as a writable drive.
@@ -509,7 +509,10 @@ uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt,CExeFrame frame)
     if (!BlkDevChkCpp(dv->bd,false))
       return 0x7665446B6C42; // BlkDev
   }
-  auto *z=CAlloc(ZERO_BUF_SIZE*BLK_SIZE,CurrentTask()->data_heap);
+  constexpr auto bytes=ZERO_BUF_SIZE*BLK_SIZE;
+  auto *z=frame.execute?reinterpret_cast<uint8_t *>(
+              frame.Invoke(reinterpret_cast<void *>(bytes),CAllocHC,0)):
+            CAlloc(bytes,CurrentTask()->data_heap);
   if (!z)
     return 0x6D654D74754F; // OutMem
   auto &progress=sys_progresses[0];
@@ -532,8 +535,9 @@ uint64_t BlkWriteZeroChecked(CDrv *dv,int64_t blk,int64_t cnt,CExeFrame frame)
     }
     return 0;
   };
-  auto exception=frame.execute?FileGuardCall(z,[](void *p) { Free(p); },clear):clear();
-  Free(z);
+  auto exception=frame.execute?FileCleanupCall(z,[](void *p) { Free(p); },clear):clear();
+  if (frame.execute) frame.Invoke(z,_FREE);
+  else Free(z);
   // A throw from BlkWrite leaves the last completed count on screen.
   if (show_progress && !exception) {
     *progress.desc=0;

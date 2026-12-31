@@ -574,7 +574,7 @@ extern "C" void DrvRepCpp();
 extern "C" CATARep *ATARepFindCpp(CATARep *head,int64_t needle_num);
 extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val);
 
-extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type);
+extern "C" void FmtCpp(int64_t drv_let,uint8_t quick,uint8_t confirm,int64_t type,CExeFrame frame);
 
 extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit);
 

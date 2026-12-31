@@ -10,7 +10,7 @@ EXTERN DskCacheInvalidateGuestCpp,DskChgGuestCpp,DrvGuestCpp
 EXTERN DrvModelNumGuestCpp,DrvSerialNumGuestCpp,DrvRepGuestCpp
 GLOBAL DrvFATBlkAllocHC,DrvFATBlkCleanHC,DrvFATBlkSetHC
 EXTERN DrvFATBlkAllocCpp,DrvFATBlkCleanCpp,DrvFATBlkSetCpp
-EXTERN BlkWriteHC,RaiseHolyC
+EXTERN BlkWriteHC,RaiseHolyC,SysTryHC,SysUntryHC
 
 SECTION .text
 BITS 64
@@ -71,7 +71,7 @@ DrvFATBlkAllocHC:
 	LEA	RDX,[REL .execute]
 	CALL	DrvFATBlkAllocCpp
 	FAT_RESULT 1
-	HC_COMMAND_EXECUTE
+	HC_COMMAND_EXECUTE HC_CALL_USER
 
 DrvFATBlkCleanHC:
 	HC_FRAME_SETUP 2
@@ -143,7 +143,7 @@ Let2LetHC:
 	JMP	HC_RETURN_1
 
 HOLYC_CPP Let2BlkDevTypeHC,Let2BlkDevTypeCpp,1,0,DRV_CURRENT
-HOLYC_COMMAND DskCacheInvalidateHC,DskCacheInvalidateGuestCpp,1
+HOLYC_COMMAND DskCacheInvalidateHC,DskCacheInvalidateGuestCpp,1,0,HC_CALL_DISK
 HOLYC_COMMAND DskChgHC,DskChgGuestCpp,1
 HOLYC_CPP DrvMapHC,DrvMapCpp,2,0,DRV_CURRENT
 HOLYC_COMMAND DrvHC,DrvGuestCpp,1,0,HC_CALL_USER

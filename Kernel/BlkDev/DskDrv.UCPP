@@ -626,23 +626,26 @@ bool DrvFreeListValid(CDrv &dv)
   return last==dv.last_free;
 }
 
-static void DrvFreeListRelease(CDrv &dv)
+extern "C" void _FREE(),AMAllocHC();
+
+static void DrvFreeListRelease(CDrv &dv,CExeFrame frame={})
 {
   if (auto *state=DrvFATState(dv))
     state->retry_first=state->retry_end=0;
   auto *head=DrvFreeListHead(dv);
   for (auto *p=dv.next_free;p && p!=head;) {
     auto *next=p->next;
-    Free(p);
+    if (frame.execute) frame.Invoke(p,_FREE);
+    else Free(p);
     p=next;
   }
   // FileSysRedSea.HC::RedSeaFreeFreeLst leaves last_free unchanged.
   dv.next_free=nullptr;
 }
 
-void DrvFreeListDiscard(CDrv &dv)
+void DrvFreeListDiscard(CDrv &dv,CExeFrame frame)
 {
-  if (!DrvSlot(&dv) || DrvFreeListValid(dv)) DrvFreeListRelease(dv);
+  if (!DrvSlot(&dv) || DrvFreeListValid(dv)) DrvFreeListRelease(dv,frame);
 }
 
 void DrvFreeListClear(CDrv &dv)
@@ -804,20 +807,14 @@ static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk
   return 0;
 }
 
-static bool DrvFATBuffer(CDrv &dv)
-{
-  Free(dv.cur_fat_blk);
-  dv.cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
-  if (!dv.cur_fat_blk) return false;
-  dv.cur_fat_blk_num=0;
-  dv.fat_blk_dirty=0;
-  return true;
-}
-
 extern "C" uint64_t DrvFATBlkAllocCpp(CDrv *dv,CExeFrame frame)
 {
   frame.Invoke(dv,DrvChkHC,1);
-  if (!DrvFATBuffer(*dv)) return 0x6D654D74754F; // OutMem
+  frame.Invoke(dv->cur_fat_blk,_FREE);
+  dv->cur_fat_blk=reinterpret_cast<uint32_t *>(
+      frame.Invoke(reinterpret_cast<void *>(BLK_SIZE),AMAllocHC));
+  dv->cur_fat_blk_num=0;
+  dv->fat_blk_dirty=0;
   return DrvFATGuestRead(*dv,0,0,dv->fat1,frame);
 }
 
@@ -1083,7 +1080,7 @@ extern "C" void DskCacheInvalidateGuestCpp(CDrv *dv,CExeFrame frame)
     } else if (bd->flags&BDF_READ_CACHE)
       // The block cache and Adam's HTT_FILE entries have separate lifetimes.
       DskCacheInvalidate2Cpp(dv);
-  });
+  },true);
 }
 
 static void DrvResetTray(CBlkDev &bd)
@@ -1118,7 +1115,7 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
 }
 
 extern "C" void DrvHC(),DskChgHC();
-extern "C" void _FREE(),StrNewHC();
+extern "C" void StrNewHC();
 
 static bool DrvRoot(CDrv &dv,const CDiagnosticCaller &caller)
 {

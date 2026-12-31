@@ -12,7 +12,7 @@ extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
 extern "C" void RedSeaFreeFreeLstGuestCpp(CDrv *dv,CExeFrame frame)
 {
   CDrvInit init{dv,frame};
-  init.Run([&]() { DrvFreeListDiscard(*dv); });
+  init.Run([&]() { DrvFreeListDiscard(*dv,frame); },true);
 }
 
 static bool RedSeaSignature(const CRedSeaBoot &br)
@@ -20,7 +20,7 @@ static bool RedSeaSignature(const CRedSeaBoot &br)
   return br.signature==MBR_PT_REDSEA && br.signature2==0xAA55;
 }
 
-bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot,bool formatting)
+bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
 {
   CRedSeaBoot boot;
   if (unformatted) *unformatted=false;
@@ -40,7 +40,7 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot,bool formatting)
       boot.bitmap_sects >= boot.sects ||
       // DrvFATBlkSet indexes bits from data_area, after the bitmap sectors.
       (boot.sects-boot.bitmap_sects-1)/(8*BLK_SIZE)>=boot.bitmap_sects ||
-      (boot.root_clus<first+boot.bitmap_sects && !(formatting && !boot.root_clus)) ||
+      boot.root_clus<first+boot.bitmap_sects ||
       boot.root_clus >= first + boot.sects)
     return false;
   if (dv.next_free) {
@@ -75,7 +75,7 @@ extern "C" void RedSeaInitCpp(CDrv *dv,CExeFrame frame)
     dv->root_clus=br.root_clus;
     dv->fat1=dv->fat2=uint64_t(dv->drv_offset)+1;
     frame.Invoke(dv,DrvFATBlkAllocHC);
-  });
+  },true);
 }
 
 extern "C" void Let2DrvHC(),BlkReadHC();
@@ -105,133 +105,139 @@ static bool RedSeaWriteDevice(const CDrv &dv,bool format_ata=false)
          uint64_t(dv.size) <= uint64_t(dv.bd->max_blk) + 1 - dv.drv_offset;
 }
 
-// RedSeaFmt reserves one cluster and then the root in a cleared bitmap.
-// Each allocation publishes its changes through DrvFATBlkClean.
-static bool RedSeaFormatAlloc(CDrv &dv,size_t used)
+static void RedSeaBootInit(CRedSeaBoot &br,CDrv &dv)
 {
-  constexpr int64_t bits=BLK_SIZE*8;
-  for (int64_t c=dv.data_area;used;c+=bits) {
-    if (DrvFATBlkSelect(dv,c,3)) return false;
-    auto n=used<bits?used:bits;
-    auto *map=reinterpret_cast<uint8_t *>(dv.cur_fat_blk);
-    MemSet(map,0xFF,n/8);
-    if (n&7) map[n/8]|=(1U<<(n&7))-1;
-    dv.fat_blk_dirty|=1;
-    if (DrvFATBlkFlush(dv,3)) return false;
-    used-=n;
-  }
-  return true;
+  br.signature=MBR_PT_REDSEA;
+  br.signature2=0xAA55;
+  br.drv_offset=dv.drv_offset;
+  br.sects=dv.size;
+  br.bitmap_sects=(br.sects+BLK_SIZE*8-1)/(BLK_SIZE*8);
+  const auto cycles=GetTSC();
+  br.unique_id=cycles^Now();
 }
 
-static bool RedSeaFormat(CDrv &dv,size_t root_blocks,bool quick,CDrv *cache_slot)
+static void RedSeaRoot(CRedSeaDirEntry *dir,uint64_t root,size_t blocks)
 {
-  constexpr size_t clusters_per_bitmap_block = 8 * BLK_SIZE;
-  const bool published=cache_slot==&dv;
-  const bool ata_partition=dv.bd && dv.bd->type==BDT_ATA;
-  if ((ata_partition && (!published || dv.drv_offset<=0)) || !root_blocks ||
-      !RedSeaWriteDevice(dv,ata_partition) || (dv.fat_blk_dirty & 1) ||
-      !DrvFreeListValid(dv))
-    return false;
-  uint64_t blocks = dv.size;
-  // RedSeaFmt uses the FAT32 MBR type. RedSeaInit reads the volume signature.
-  if (ata_partition) {
-    uint64_t partition_size;
-    if (!DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size))
-      return false;
-    if (dv.fs_type==FSt_FAT32) blocks=partition_size;
-  }
-  uint64_t map_blocks =
-      (blocks + clusters_per_bitmap_block - 1) / clusters_per_bitmap_block;
-  if (!map_blocks || root_blocks >= blocks ||
-      map_blocks + 1 > blocks - root_blocks)
-    return false;
-  if (!DrvFATWriteAllowed(dv.bd, uint64_t(dv.drv_offset) * BLK_SIZE,
-                          blocks * BLK_SIZE))
-    return false;
-  if (ata_partition && !DrvTypeSet(dv,MBR_PT_FAT32a,true)) return false;
-  if (published) DrvResidentClear(dv);
-  dv.fs_type=FSt_REDSEA;
-  dv.size=blocks;
-  uint64_t root = dv.drv_offset + map_blocks + 1;
-  CRedSeaBoot boot{};
-  boot.signature = MBR_PT_REDSEA;
-  boot.signature2 = 0xAA55;
-  boot.drv_offset = dv.drv_offset;
-  boot.sects = blocks;
-  boot.bitmap_sects = map_blocks;
-  uint32_t lo, hi;
-  asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
-  uint64_t date = Now();
-  boot.unique_id = ((uint64_t(hi) << 32) | lo) ^ date;
-  auto write=[&](const void *data,int64_t blk,int64_t cnt=1) {
-    if (published) return BlkWriteFormatted(dv,data,blk,cnt);
-    auto *buf=static_cast<const uint8_t *>(data);
-    if (!BlkDevWriteBytes(*dv.bd,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return false;
-    if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,cnt);
-    return true;
-  };
-  if (published) {
-    if (BlkWriteZeroChecked(&dv,dv.drv_offset,quick?map_blocks+1:blocks) ||
-        !write(&boot,dv.drv_offset) ||
-        !RedSeaInit(dv,nullptr,&dv,true) || !DrvFATCacheInit(dv,&dv) ||
-        !RedSeaFormatAlloc(dv,1) || !RedSeaFormatAlloc(dv,root_blocks+1))
-      return false;
-  } else {
-    // BlkDevAdd has not published this drive. The empty map sectors
-    // precede the two allocations in the cache, as in RedSeaFreeLstBuild.
-    DrvFATCacheReset(dv);
-    DskCacheInvalidateDevice(dv.bd);
-    uint64_t used=root_blocks+1;
-    uint8_t map[BLK_SIZE]{};
-    const auto occupied=1+root_blocks/clusters_per_bitmap_block;
-    for (uint64_t i=occupied;i<map_blocks;i++)
-      if (!write(map,dv.drv_offset+1+i)) return false;
-    for (uint64_t i=0;i<occupied;i++) {
-      const auto n=used<clusters_per_bitmap_block?used:clusters_per_bitmap_block;
-      MemSet(map,0,sizeof(map));
-      MemSet(map,0xFF,n/8);
-      if (n&7) map[n/8]=(1U<<(n&7))-1;
-      if (!write(map,dv.drv_offset+1+i)) return false;
-      used-=n;
-    }
-  }
-  boot.root_clus=root;
-  if (!write(&boot,dv.drv_offset)) return false;
-  CRedSeaDirEntry dir[BLK_SIZE / sizeof(CRedSeaDirEntry)]{};
-  dir[0].attr = dir[1].attr = RS_ATTR_DIR | RS_ATTR_CONTIGUOUS;
-  dir[0].name[0] = dir[1].name[0] = dir[1].name[1] = '.';
-  dir[0].clus = dir[1].clus = root;
-  dir[0].size = root_blocks * BLK_SIZE;
+  dir[0].attr=dir[1].attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
+  dir[0].name[0]=dir[1].name[0]=dir[1].name[1]='.';
+  dir[0].clus=dir[1].clus=root;
+  dir[0].size=blocks*BLK_SIZE;
   dir[0].datetime=Now();
   dir[1].datetime=Now();
-  auto *buf=CAlloc(root_blocks*BLK_SIZE,CurrentTask()->data_heap);
-  if (!buf) return false;
-  MemCpy(buf,dir,sizeof(dir));
-  const bool okay=write(buf,root,root_blocks);
-  Free(buf);
-  return okay && RedSeaInit(dv,nullptr,cache_slot) &&
-         (!published || DrvFATCacheInit(dv,&dv));
+}
+
+static bool RedSeaFormatRoom(CDrv &dv,const CRedSeaBoot &br,uint64_t root_blocks)
+{
+  return br.bitmap_sects && root_blocks && root_blocks<br.sects &&
+         br.bitmap_sects+1<=br.sects-root_blocks &&
+         DrvFATWriteAllowed(dv.bd,br.drv_offset*BLK_SIZE,br.sects*BLK_SIZE);
 }
 
 bool RedSeaFormatRAM(CDrv &dv,size_t root_blocks,CDrv *cache_slot)
 {
   CDiskLock lock(dv);
-  return RedSeaFormat(dv,root_blocks,true,cache_slot);
+  if (!RedSeaWriteDevice(dv) || dv.bd->type==BDT_ATA ||
+      (dv.fat_blk_dirty&1) || !DrvFreeListValid(dv)) return false;
+  dv.fs_type=FSt_REDSEA;
+  CRedSeaBoot boot{};
+  RedSeaBootInit(boot,dv);
+  if (!RedSeaFormatRoom(dv,boot,root_blocks)) return false;
+  const uint64_t map_blocks=boot.bitmap_sects;
+  constexpr auto clusters_per_bitmap_block=BLK_SIZE*8;
+  auto write=[&](const void *data,int64_t blk,int64_t cnt=1) {
+    auto *buf=static_cast<const uint8_t *>(data);
+    if (!BlkDevWriteBytes(*dv.bd,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return false;
+    if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,cnt);
+    return true;
+  };
+  // BlkDevAdd has not published this drive. The empty map sectors
+  // precede the two allocations in the cache, as in RedSeaFreeLstBuild.
+  DrvFATCacheReset(dv);
+  DskCacheInvalidateDevice(dv.bd);
+  uint64_t used=root_blocks+1;
+  uint8_t map[BLK_SIZE]{};
+  const auto occupied=1+root_blocks/clusters_per_bitmap_block;
+  for (uint64_t i=occupied;i<map_blocks;i++)
+    if (!write(map,dv.drv_offset+1+i)) return false;
+  for (uint64_t i=0;i<occupied;i++) {
+    const auto n=used<clusters_per_bitmap_block?used:clusters_per_bitmap_block;
+    MemSet(map,0,sizeof(map));
+    MemSet(map,0xFF,n/8);
+    if (n&7) map[n/8]=(1U<<(n&7))-1;
+    if (!write(map,dv.drv_offset+1+i)) return false;
+    used-=n;
+  }
+  boot.root_clus=dv.drv_offset+map_blocks+1;
+  if (!write(&boot,dv.drv_offset)) return false;
+  auto *dir=reinterpret_cast<CRedSeaDirEntry *>(
+      CAlloc(root_blocks*BLK_SIZE,CurrentTask()->data_heap));
+  if (!dir) return false;
+  RedSeaRoot(dir,boot.root_clus,root_blocks);
+  const bool okay=write(dir,boot.root_clus,root_blocks);
+  Free(dir);
+  return okay && RedSeaInit(dv,nullptr,cache_slot);
 }
 
-bool RedSeaFormatDrive(CDrv &dv,bool quick)
-{
-  if (!dv.bd) return false;
-  auto root=dv.bd->init_root_dir_blks;
-  return RedSeaFormat(dv,root>0?root:1,quick,&dv);
-}
+extern "C" void CAllocHC(),_FREE(),BlkWriteZeroHC(),BlkWriteHC(),RedSeaInitHC(),ClusAllocHC();
 
-extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick)
+extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick,CExeFrame frame)
 {
-  auto *dv=DrvFmtLock(drv_let,FSt_REDSEA,quick);
-  const bool okay=RedSeaFormatDrive(*dv,quick);
-  DrvUnlockCpp(dv,false);
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  auto *br=reinterpret_cast<CRedSeaBoot *>(
+      frame.Invoke(reinterpret_cast<void *>(BLK_SIZE),CAllocHC,0));
+  auto *dv=reinterpret_cast<CDrv *>(
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(drv_let)),Let2DrvHC,true));
+  CRedSeaDirEntry *root_dir=nullptr;
+  CDrvInit io{dv,frame};
+  FileGuardCall(frame,&io,CDrvInit::Release,[&]() {
+    io.Lock();
+    io.unlock=true; // RedSeaFmt always calls DrvUnlock, even for a nested lock.
+    if (!dv->bd || DrvHasImageDependents(*dv)) io.Fail();
+    auto *state=DrvFATState(*dv);
+    const bool ata=dv->bd->type==BDT_ATA;
+    const bool protected_file=FileWriteProtected(*dv) &&
+        (dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_WRITE);
+    if (!protected_file && (!RedSeaWriteDevice(*dv,ata) ||
+        (dv->fat_blk_dirty&1) || !DrvFreeListValid(*dv))) io.Fail();
+    if (ata) {
+      uint64_t blocks;
+      if (!DrvTypeSet(*dv,MBR_PT_FAT32a,false,&blocks)) io.Fail();
+      if (dv->fs_type==FSt_FAT32) dv->size=blocks;
+    }
+    auto n=dv->bd->init_root_dir_blks;
+    const uint64_t root_blocks=n>0?n:1;
+    RedSeaBootInit(*br,*dv);
+    if (!protected_file) {
+      if (!RedSeaFormatRoom(*dv,*br,root_blocks) ||
+          (ata && !DrvTypeSet(*dv,MBR_PT_FAT32a,true))) io.Fail();
+      DrvResidentClear(*dv);
+      if (dv->fis) DrvFATInfoDrop(*dv);
+    }
+    dv->fs_type=FSt_REDSEA;
+    frame.Invoke(dv,BlkWriteZeroHC,dv->drv_offset,quick?br->bitmap_sects+1:dv->size);
+    frame.Invoke(dv,BlkWriteHC,br,dv->drv_offset,1);
+    frame.Invoke(dv,RedSeaInitHC);
+
+    // The first allocation reserves the bitmap's own cluster. The
+    // second supplies the root written to the final boot sector.
+    io.reset=[](CDrv *drive) {
+      if (auto *s=DrvFATState(*drive)) s->formatting=false;
+    };
+    if (state) state->formatting=true;
+    frame.Invoke(dv,ClusAllocHC,0,1,false);
+    br->root_clus=frame.Invoke(dv,ClusAllocHC,0,root_blocks,false);
+    if (state) state->formatting=false;
+    io.reset=nullptr;
+    frame.Invoke(dv,BlkWriteHC,br,dv->drv_offset,1);
+    root_dir=reinterpret_cast<CRedSeaDirEntry *>(
+        frame.Invoke(reinterpret_cast<void *>(root_blocks*BLK_SIZE),CAllocHC,0));
+    RedSeaRoot(root_dir,br->root_clus,root_blocks);
+    frame.Invoke(dv,BlkWriteHC,root_dir,br->root_clus,root_blocks);
+    frame.Invoke(dv,RedSeaInitHC);
+    CDrvInit::Release(&io);
+    return 0;
+  });
+  frame.Invoke(br,_FREE);
+  frame.Invoke(root_dir,_FREE);
 }
 
 static bool RedSeaExtent(const CDrv &dv, uint64_t clus, uint64_t bytes)
@@ -300,7 +306,7 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
           DrvReadBytes(dv, buf, entry.clus * BLK_SIZE + pos, bytes));
 }
 
-extern "C" void _FREE(),AMAllocHC(),BlkWriteHC(),RedSeaFreeClusHC();
+extern "C" void AMAllocHC(),RedSeaFreeClusHC(),RedSeaFreeLstBuildHC();
 
 size_t CFileLookup::RedSeaDirectory(int64_t dir,bool dot)
 {
@@ -429,7 +435,7 @@ static bool RedSeaCleanBitmap(CDrv &dv)
           (dv.bd->flags&BDF_INITIALIZED) && DrvFreeListValid(dv) && DrvFATClean(dv,3));
 }
 
-static bool RedSeaFreeLstBuild(CDrv &dv)
+static bool RedSeaFreeLstBuild(CDrv &dv,CExeFrame frame={})
 {
   if (!adam_task || dv.fs_type!=FSt_REDSEA || dv.spc!=1 ||
       !dv.bd || dv.drv_offset<0 || dv.size<=0 || dv.data_area<dv.drv_offset ||
@@ -451,7 +457,9 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
       return false;
     }
     if (last!=first) {
-      auto *p=reinterpret_cast<CFreeLst *>(MAlloc(sizeof(CFreeLst),adam_task->data_heap));
+      auto *p=frame.execute?reinterpret_cast<CFreeLst *>(
+          frame.Invoke(reinterpret_cast<void *>(sizeof(CFreeLst)),AMAllocHC)):
+          reinterpret_cast<CFreeLst *>(MAlloc(sizeof(CFreeLst),adam_task->data_heap));
       if (!p) {
         DrvFreeListClear(dv);
         return false;
@@ -470,12 +478,12 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
   return true;
 }
 
-extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv)
+extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv,CExeFrame frame)
 {
-  const bool unlock=DrvLockCpp(dv);
-  const bool okay=RedSeaFreeLstBuild(*dv);
-  if (unlock) DrvUnlockCpp(dv,false);
-  if (!okay) RaiseHolyC(0x767244); //Drv
+  CDrvInit io{dv,frame};
+  io.Run([&]() {
+    if (!RedSeaFreeLstBuild(*dv,frame)) io.Fail();
+  },true);
 }
 
 // Maintain the reference's queue order. Free merges the first adjacent
@@ -642,19 +650,31 @@ static CFreeLst *RedSeaBestFree(CDrv &dv,uint64_t blocks,uint64_t align_mask)
   return best;
 }
 
+// A drive installed in let_to_drv by HolyC can live outside blkdev.drvs.
+// In that case RedSeaInit publishes the provisional boot record directly.
+static bool RedSeaFormatting(const CDrv &dv,const CFATCacheState *state)
+{
+  if (state) return state->formatting;
+  return !dv.root_clus && dv.spc==1 && dv.bd && dv.bd->type!=BDT_ATA &&
+         dv.fat1==dv.drv_offset+1 && dv.fat2==dv.fat1 &&
+         dv.data_area>dv.drv_offset && RedSeaWriteDevice(dv);
+}
+
 // Clusters chosen from the mounted drive's free list belong to the
 // writer until the final bitmap sector has reached the disk.
 static uint64_t RedSeaAllocRun(CDrv &dv,uint64_t blocks,uint64_t align_mask,CExeFrame frame={})
 {
   auto *best=RedSeaBestFree(dv,blocks,align_mask);
-  if (!best || best->start<=dv.data_area) return INVALID_CLUS;
+  if (!best || best->start<dv.data_area) return INVALID_CLUS;
   const uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
-  if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
+  auto *state=DrvFATState(dv);
+  if (!RedSeaClusterRange(dv,start,blocks) &&
+      !(frame.execute && start==uint64_t(dv.data_area) && blocks==1 &&
+        RedSeaFormatting(dv,state))) return INVALID_CLUS;
   // A direct RAM edit can bypass invalidation. Only the run marked by
   // a failed allocation is still available in spite of its set bits.
   CRedSeaBitmap map;
   const auto stop=RedSeaRunEnd(dv,map,start,start+blocks,false);
-  auto *state=DrvFATState(dv);
   if (stop!=start+blocks && (stop!=start || !state || state->retry_first!=start ||
       (state->retry_end<start+blocks &&
        RedSeaRunEnd(dv,map,state->retry_end,start+blocks,false)!=start+blocks))) {
@@ -898,17 +918,22 @@ uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first,CExeFrame frame)
     CDiskLock lock(dv);
     CRedSeaDirEntry root;
     const auto *state=DrvFATState(dv);
-    if (cnt>dv.size || !RedSeaCleanBitmap(dv) || !RedSeaNativeWriteReady(dv) ||
-        (!(state && state->moving_root) &&
-         !RedSeaAllocatedDir(dv,{uint64_t(dv.root_clus),0},root)))
-      return 0x767244;
+    if (cnt>dv.size || !RedSeaCleanBitmap(dv)) return 0x767244;
+    if (!frame.execute || !RedSeaFormatting(dv,state)) {
+      if (!RedSeaNativeWriteReady(dv)) return 0x767244;
+      if ((!state || !state->moving_root) &&
+          !RedSeaAllocatedDir(dv,{uint64_t(dv.root_clus),0},root))
+        return 0x767244;
+    }
     if (!frame.execute)
       first=RedSeaAllocRun(dv,cnt,0);
   }
   // The guest owns the drive through CDrvInit::Update. Restore its
   // interrupt flags before any HolyC call can throw.
-  if (frame.execute)
+  if (frame.execute) {
+    if (!dv.next_free) frame.Invoke(&dv,RedSeaFreeLstBuildHC);
     first=RedSeaAllocRun(dv,cnt,0,frame);
+  }
   return first==int64_t(INVALID_CLUS) ? 0x767244 : 0;
 }
 
@@ -1167,7 +1192,7 @@ static bool RedSeaDirExtentSafe(const CDrv &dv, const CRedSeaLevel *dirs,
   return true;
 }
 
-extern "C" void StrNewHC(),StrLastRemHC(),ClusAllocHC(),CAllocHC();
+extern "C" void StrNewHC(),StrLastRemHC();
 extern "C" void Name2DirClusHC(),RedSeaDirNewHC();
 
 // FileSysRedSea.HC frees the old run before choosing its replacement.

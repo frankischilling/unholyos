@@ -1818,7 +1818,10 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
 static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive,std::string_view mode)
 {
   test.vm.ResetDeadline(90s);
-  test.cmd("WinMax;AutoComplete(0);");
+  // The old prompt can still be visible while WinMax redraws. Wait for
+  // output from this command before typing the first editor link.
+  test.cmd(R"(WinMax;AutoComplete(0);Refresh(2,TRUE);"Links ready %d\n",6*7;)");
+  test.wait_text("Links ready 42");
   if (mode=="--doldoc-guides" || mode=="--doldoc-guides-hd") {
     VerifyUnholyHelp(test,hard_drive);
     return;

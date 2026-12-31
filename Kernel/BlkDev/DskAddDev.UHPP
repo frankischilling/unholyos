@@ -7,7 +7,7 @@ struct CFATCacheState
   uint8_t copy;
   bool fis_stale;
   bool alloc_failed;
-  bool moving_root;
+  bool moving_root,formatting;
   // RedSea marks the bitmap before removing the extent from next_free.
   uint64_t retry_first,retry_end;
 };

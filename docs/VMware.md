@@ -197,6 +197,29 @@ module definition fails the comparison.
 lookups in QEMU. The paired Workstation run exercises the editor on
 both guests.
 
+### Check RAM disks across a reboot
+
+Use a new directory for each pair. This command boots private DVD copies,
+waits for each guest to reboot itself and checks its serial log.
+
+```sh
+make -j4 run-vmware-ram VMWARE_DIR=VMs/ram VMWARE_CPUS=1 VMWARE_MEMORY=1024 TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+The test replaces `Once.HC.Z` in each copy with a script that runs after
+the home directory loads. It aligns a buffer inside an Adam allocation,
+then mounts two RedSea volumes in turn as drive A. The first starts at
+sector zero. The second skips eight sectors. Each volume gets a nine-byte
+file called `Warm.DD`. The script detaches each drive before using its
+letter again, leaving the backing memory allocated until `Reboot`.
+
+The first serial record must start with `RAM reboot 0` and the next with
+`RAM reboot 3`. The two bits mean that both boot signatures were present
+before the second mount. Each guest must report the same address and
+volume IDs on both boots and read the original files. Addresses and IDs
+can differ between guests. This tests a warm restart with memory reuse.
+A cold power cycle can erase the disks.
+
 ### Check the first X-Caliber tip and supplemental drafts
 
 Use a new directory for each pair. Run the first command and start

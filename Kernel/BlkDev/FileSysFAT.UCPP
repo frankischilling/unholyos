@@ -148,7 +148,7 @@ bool FAT32Fmt(CDrv &dv,bool quick)
       dv.drv_offset<0 || dv.size<=0 || uint64_t(dv.size)>UINT32_MAX)
     return false;
   // Fmt selects RedSea off ATA. A direct FAT32Fmt call also works on
-  // a RAM drive or a writable image. DrvFmtLock holds the drive.
+  // a RAM drive or a writable image. FAT32FmtLock holds the drive.
   const bool ata=dv.bd->type==BDT_ATA;
   uint64_t partition_size=dv.size;
   if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv) ||
@@ -209,7 +209,7 @@ bool FAT32Fmt(CDrv &dv,bool quick)
 
 extern "C" void FAT32FmtCpp(uint8_t drv_let,uint8_t quick)
 {
-  auto *dv=DrvFmtLock(drv_let,FSt_FAT32,quick);
+  auto *dv=FAT32FmtLock(drv_let,quick);
   const bool okay=FAT32Fmt(*dv,quick);
   DrvUnlockCpp(dv,false);
   if (!okay) RaiseHolyC(0x767244); // Drv
