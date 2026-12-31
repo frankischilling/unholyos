@@ -358,8 +358,7 @@ void IsEditableTextHC(), DocEntryNewBaseHC(), DocEntryNewTagHC(), DocEntrySizeHC
 void DocRemSoftNewLinesHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
-void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
-void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC();
+void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC();
 void SysMacroStripKeyHC(), Cmd2MTHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
     PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
@@ -377,10 +376,9 @@ void XTalkWaitHC(), InStrHC(), InFileHC(), InHC(), XTalkStrHC(), XTalkStrWaitHC(
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
 void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
-void DocInitHC(), DocPutSHC(), KDDocPutKeyHC(), KDDocPutSHC();
-void EdCharDelHC(), ChkDollarBufSizeHC(), EdCharInsHC(), EdLineDelHC();
+void DocPutSHC(), KDDocPutSHC();
 void DocCharDistHC(), DocDelToNumHC(), DocDelToEntryHC(), DocBorderLstDrawHC();
-void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocPutKeyHC();
+void DocPutHC(), DocDisplayHC(), DocBorderHC();
 void DocLockHC(), DocUnlockHC(), DocBottomHC(), DocClearHC(), NowHC();
 void DocCursorHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();

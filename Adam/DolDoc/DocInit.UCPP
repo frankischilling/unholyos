@@ -34,15 +34,10 @@ extern "C" const CDefineListInit doc_define_lists[]{
 };
 static_assert(sizeof(doc_define_lists)==3*sizeof(CDefineListInit));
 
-extern "C" void DocInitHC(),HashTableNewHC(),HashDefineLstAddHC();
+extern "C" void HashTableNewHC(),HashDefineLstAddHC();
+extern "C" void CmpCtrlNewHC(),CmpCtrlDelHC(),LexHC(),PrsDocFlagsHC();
 
-bool DocInit()
-{
-  uint64_t ready;
-  return CallHolyC0Checked(reinterpret_cast<const uint8_t *>(DocInitHC),&ready) && ready;
-}
-
-extern "C" bool DocInitTables(CExeFrame frame)
+extern "C" bool DocInit(CExeFrame frame)
 {
   auto *hash=reinterpret_cast<CHashTable *>(frame.Invoke(
       reinterpret_cast<void *>(512),HashTableNewHC,0));
@@ -58,10 +53,10 @@ extern "C" bool DocInitTables(CExeFrame frame)
   }
   MemSet(doldoc.dft_de_flags,0,sizeof(doldoc.dft_de_flags));
   MemSet(doldoc.dft_type_flags,0,sizeof(doldoc.dft_type_flags));
-  auto *cc=reinterpret_cast<CCmpCtrl *>(frame.Invoke(doc_defaults,
-      reinterpret_cast<void (*)()>(doc_imports.CmpCtrlNew),CCF_DONT_FREE_BUF,0));
+  auto *cc=reinterpret_cast<CCmpCtrl *>(frame.Invoke(doc_defaults,CmpCtrlNewHC,
+                                                     CCF_DONT_FREE_BUF,0));
   cc->htc.hash_table_lst=nullptr;
-  auto lex=[&] { frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.Lex)); };
+  auto lex=[&] { frame.Invoke(cc,LexHC); };
   lex();
   while (cc->token==TK_IDENT) {
     auto *cmd=reinterpret_cast<CHashGeneric *>(HashFind(cc->cur_str,hash,DHT_DOC_CMD));
@@ -69,14 +64,14 @@ extern "C" bool DocInitTables(CExeFrame frame)
       break;
     auto i=cmd->user_data0;
     lex();
-    frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.PrsDocFlags),
+    frame.Invoke(cc,PrsDocFlagsHC,
                  reinterpret_cast<uintptr_t>(&doldoc.dft_de_flags[i]),
                  reinterpret_cast<uintptr_t>(&doldoc.dft_type_flags[i]));
     if (cc->token==';')
       lex();
   }
   bool complete=cc->token==TK_EOF;
-  frame.Invoke(cc,reinterpret_cast<void (*)()>(doc_imports.CmpCtrlDel));
+  frame.Invoke(cc,CmpCtrlDelHC);
   if (!complete) {
     doldoc.hash=nullptr;
     DocHashDel(hash);

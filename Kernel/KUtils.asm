@@ -25,7 +25,6 @@ GLOBAL DocMaxHC
 GLOBAL DocEdHC,ViewHC,HomeSetHC,ToUpperHC
 GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC
 GLOBAL DocCenterHC,DocCollapseHC
-GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
 EXTERN SYS_HASH_FIND,SYS_HASH_FIND1,_HASH_REM_DEL
 GLOBAL HashValHC,HashDelHC,HashTableDelHC,HashSrcFileSetHC,SysSymImportsResolveHC
@@ -115,7 +114,7 @@ GLOBAL StrPrintJoinHC:function (StrPrintJoinHC.end-StrPrintJoinHC)
 GLOBAL StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
-GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
+GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC
 GLOBAL SysMacroStripKeyHC,Cmd2MTHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
 GLOBAL PopUpMacroMenuHC,MacroTaskHC,EdMacroUtilHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
@@ -126,7 +125,7 @@ GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
 GLOBAL AOnceFlushHC,OnceFlushHC,AOnceHC,OnceHC,AOnceDrvHC,OnceDrvHC,OnceExeHC
 GLOBAL OnceExeTryHC
-GLOBAL DocPrintHC,DocBinsValidateHC,DocPutKeyHC
+GLOBAL DocPrintHC,DocBinsValidateHC
 GLOBAL DocDisplayHC,DocBorderHC
 GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
 GLOBAL CtrlFindUniqueHC
@@ -167,7 +166,7 @@ GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL RebootHC
 GLOBAL CtrlAltWHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
-GLOBAL KDDocPutKeyHC,DocPutSHC,KDDocPutSHC,DocPutSBoundedHC
+GLOBAL DocPutSHC,KDDocPutSHC,DocPutSBoundedHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
@@ -198,7 +197,7 @@ EXTERN RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN CtrlAltWCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
-EXTERN KDDocPutKeyCpp,DocPutSCpp,KDDocPutSCpp,DocPutSBoundedCpp
+EXTERN DocPutSCpp,KDDocPutSCpp,DocPutSBoundedCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawGrabMsCpp
@@ -306,7 +305,6 @@ EXTERN DocMaxCpp
 EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocCenterCpp,DocCollapseCpp
-EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp
 EXTERN GetI64GuestCpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN FmtCpp
@@ -330,7 +328,7 @@ EXTERN _MALLOC,_FREE
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
-EXTERN ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineUpCpp,EdLineDownCpp
+EXTERN ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp
 EXTERN SysMacroStripKeyCpp,Cmd2MTCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
 EXTERN PopUpMacroMenuCpp,MacroTaskCpp,EdMacroUtilCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
@@ -340,7 +338,7 @@ EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
 EXTERN OnceExeTryCpp
-EXTERN DocPrint,DocBinsValidateGuestCpp,DocPutKey
+EXTERN DocPrint,DocBinsValidateGuestCpp
 EXTERN DocDisplayCpp,DocBorderCpp
 EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 EXTERN CtrlFindUniqueCpp
@@ -475,7 +473,6 @@ SECTION .text
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1
 HOLYC_CPP CtrlAltSHC,CtrlAltSCpp,1
-HOLYC_COMMAND KDDocPutKeyHC,KDDocPutKeyCpp,2,1
 HOLYC_COMMAND KDDocPutSHC,KDDocPutSCpp,1,1,HC_CALL_PRINT
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
 
@@ -855,9 +852,6 @@ HOLYC_COMMAND EdHC,EdGuestCpp,2,1
 HOLYC_CPP PopUpEdHC,PopUpEdCpp,3
 HOLYC_CPP EdLeftClickLinkHC,EdLeftClickLinkCpp,2
 HOLYC_CPP DocEntryLinkHC,DocEntryLinkCpp,2
-HOLYC_CPP EdCurU8HC,EdCurU8Cpp,1
-HOLYC_CPP EdCursorLeftHC,EdCursorLeftCpp,2
-HOLYC_CPP EdCursorRightHC,EdCursorRightCpp,2
 HOLYC_CPP ViewHC,ViewCpp,0
 HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
@@ -1267,7 +1261,6 @@ HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
 HOLYC_CPP DocDelToNumHC,DocDelToNum,2
 HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
 HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
-HOLYC_COMMAND DocPutKeyHC,DocPutKey,3,0,HC_CALL_USER
 HOLYC_CPP DocTermNewHC,DocTermNewCpp,0
 HOLYC_COMMAND DocGetKeyHC,DocGetKeyGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DocScanLineHC,DocScanLineGuestCpp,4,0,HC_CALL_USER
@@ -1298,8 +1291,6 @@ HOLYC_CPP ClipDelHC,ClipDelCpp,0
 HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
 HOLYC_CPP ClipCutHC,ClipCutCpp,1
 HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
-HOLYC_CPP EdLineUpHC,EdLineUpCpp,2
-HOLYC_CPP EdLineDownHC,EdLineDownCpp,2
 HOLYC_CPP SysMacroStripKeyHC,SysMacroStripKeyCpp,3
 HOLYC_CPP Cmd2MTHC,Cmd2MTCpp,1
 HOLYC_CPP SysMacro2StrHC,SysMacro2StrCpp,1

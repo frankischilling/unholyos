@@ -27,12 +27,9 @@ bool DocImportsBind(CHashTable *table)
   constexpr const char *names[]{
       "DocUnlock","DocBottom","DocGetStr2","DocEntryRun",
       "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPathsChecked",
-      "__unholyos_sysv.DocLinkSymbol","DocHelpIdx",
-      "Lex","PrsDocFlags","DocPrintPartial",
-      "MountFile","DocGoToLine","DocFind","DocAnchorFind","EdFindNext",
-      "EdFindPaired","EdFindReplace","EdGoToLine",
-      "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord",
-      "CmpCtrlNew","CmpCtrlDel","ClassMemberLstDel",
+      "__unholyos_sysv.DocLinkSymbol","DocHelpIdx","DocPrintPartial","MountFile",
+      "DocGoToLine","DocFind","DocAnchorFind","DocInit","KDDocPutKey",
+      "__unholyos_sysv.DocPutKeyCpp","ClassMemberLstDel",
       "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry","DocDump"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
@@ -45,17 +42,16 @@ bool DocImportsBind(CHashTable *table)
                reinterpret_cast<decltype(doc_imports.DocPrintPartialData)>(entries[4]),
                reinterpret_cast<decltype(doc_imports.DocLinkPaths)>(entries[5]),
                reinterpret_cast<decltype(doc_imports.DocLinkSymbol)>(entries[6]),
-               entries[7],entries[8],entries[9],entries[10],
-               entries[11],entries[12],entries[13],entries[14],entries[15],
-               entries[16],entries[17],entries[18],
-               entries[19],entries[20],entries[21],entries[22],entries[23],
-               entries[24],entries[25],entries[26],
-               reinterpret_cast<decltype(doc_imports.DocEntryDel)>(entries[27]),
-               reinterpret_cast<decltype(doc_imports.DocEntryCopy)>(entries[28]),
-               reinterpret_cast<decltype(doc_imports.DocUndoDel)>(entries[29]),
-               reinterpret_cast<decltype(doc_imports.DocBinDel)>(entries[30]),
-               reinterpret_cast<decltype(doc_imports.DocRecalc)>(entries[31]),
-               reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[32]),
-               reinterpret_cast<decltype(doc_imports.DocDump)>(entries[33])};
+               entries[7],entries[8],entries[9],entries[10],entries[11],
+               entries[12],entries[13],entries[14],
+               reinterpret_cast<decltype(doc_imports.DocPutKey)>(entries[15]),
+               entries[16],
+               reinterpret_cast<decltype(doc_imports.DocEntryDel)>(entries[17]),
+               reinterpret_cast<decltype(doc_imports.DocEntryCopy)>(entries[18]),
+               reinterpret_cast<decltype(doc_imports.DocUndoDel)>(entries[19]),
+               reinterpret_cast<decltype(doc_imports.DocBinDel)>(entries[20]),
+               reinterpret_cast<decltype(doc_imports.DocRecalc)>(entries[21]),
+               reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[22]),
+               reinterpret_cast<decltype(doc_imports.DocDump)>(entries[23])};
   return true;
 }

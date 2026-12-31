@@ -445,12 +445,15 @@ Adam shares the two linked images. `StartOS.UCPP` calls `MakeAdam` in
 `StartOS.HC` through the guest compiler. `make test-original-startup`
 exercises the original include sequence.
 
-`MakeDoc` calls `DocImportsBind` before `DocInit`. The kernel gets
-`DocGoToLine`, `DocFind`, `DocAnchorFind`, `EdFindNext`, `EdFindPaired`,
-`EdFindReplace` and `EdGoToLine` from the compiler's HolyC exports.
-The keyboard, link and Bible commands use these entries. The search
-code and the other five functions in `Adam/DolDoc/DocFind.HC` share
-the same module.
+`MakeDoc` calls `DocImportsBind` before `DocInit`. It checks all 24
+addresses before publishing the table. The kernel calls the module's
+`DocInit` to load the three definition lists and initialize the editor.
+It registers `KDDocPutKey` after the clipboard is ready. AutoComplete
+uses the native bridge to enter the same `DocPutKey` frame.
+
+The kernel still imports `DocGoToLine`, `DocFind` and `DocAnchorFind`.
+The keyboard handler calls `EdFindNext`, `EdFindPaired`, `EdFindReplace`,
+`EdGoToLine` and the God commands within `Compiler.BIN`.
 
 At the compiler-separation revision
 `2e9052c46dcd99dc2fe4c45527882dc3a631db74` (PR #81), both production

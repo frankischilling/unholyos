@@ -1,11 +1,14 @@
 #include "DocPutKey.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
-#include "../../Kernel/KExts.UHPP"
 #include "../God/GodExt.UHPP"
 
-extern "C" void DocPutKeyHC(),EdCharInsHC();
+extern "C" void DocPutKeyHC(),EdCharInsHC(),EdCharDelHC(),EdLineDelHC();
+extern "C" void EdCursorLeftHC(),EdCursorRightHC(),EdLineUpHC(),EdLineDownHC();
+extern "C" void DocCaptureUndoHC(),DocUndoRestoreHC();
+extern "C" void GodBiblePassageHC(),GodBitsInsHC(),GodDoodleHC(),GodSongHC(),GodWordHC();
+extern "C" void EdFindNextHC(),EdFindPairedHC(),EdFindReplaceHC(),EdGoToLineHC();
 
-extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
+extern "C" void DocPrintHC(),DocPrintPartialHC();
 
 static int64_t EdPageRow(const CDoc &doc)
 {
@@ -18,7 +21,7 @@ static int64_t EdPageRow(const CDoc &doc)
   return entry->y;
 }
 
-static void EdPage(CDoc &doc,int64_t sc,bool down)
+static void EdPage(CDoc &doc,int64_t sc,bool down,CExeFrame frame)
 {
   if (!doc.win_task)
     return;
@@ -31,15 +34,15 @@ static void EdPage(CDoc &doc,int64_t sc,bool down)
     auto *entry=doc.cur_entry;
     const auto col=doc.cur_col;
     if (down)
-      EdLineDown(doc,sc);
+      frame.Invoke(&doc,EdLineDownHC,sc);
     else
-      EdLineUp(doc,sc);
+      frame.Invoke(&doc,EdLineUpHC,sc);
     if (entry==doc.cur_entry && (entry->Type()!=DOCT_HEX_ED || col==doc.cur_col))
       break;
   }
 }
 
-static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
+static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc,CExeFrame frame)
 {
   const bool shift=sc&SCF_SHIFT;
   constexpr auto script_modes=DOCF_SUPERSCRIPT_MODE|DOCF_SUBSCRIPT_MODE;
@@ -78,7 +81,7 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
   default:
     return false;
   }
-  DocPutS(doc,command,StrLen(command));
+  frame.Invoke(&doc,DocPrintHC,command,0);
   if (ch==CH_CTRLP)
     doc.flags=(doc.flags&~script_modes)|script;
   return true;
@@ -93,9 +96,8 @@ extern "C" void DocPutKey(CDoc *doc,int64_t ch,int64_t sc,CExeFrame frame)
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
   if (doc->user_put_key) {
-    const auto handled=frame.execute ?
-        frame.Invoke(doc,reinterpret_cast<void (*)()>(doc->user_put_key),doc->user_put_data,ch,sc) :
-        CallHolyC4(doc->user_put_key,uintptr_t(doc),uintptr_t(doc->user_put_data),ch,sc);
+    const auto handled=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc->user_put_key),
+                                    doc->user_put_data,ch,sc);
     if (handled)
       return;
   }
@@ -109,7 +111,7 @@ extern "C" void DocPutKey(CDoc *doc,int64_t ch,int64_t sc,CExeFrame frame)
     CDocLock lock(*doc);
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
-    DocCaptureUndo(*doc);
+    frame.Invoke(doc,DocCaptureUndoHC,false);
     DocKeyDispatch(doc,ch,sc,error,frame);
   }
   if (error)
@@ -120,24 +122,18 @@ extern "C" void DocPutKey(CDoc *doc,int64_t ch,int64_t sc,CExeFrame frame)
 
 extern "C" void DocPutKeyCpp(CDoc *doc,int64_t ch,int64_t sc)
 {
-  DocPutKey(doc,ch,sc,{});
+  CallHolyC3(uintptr_t(DocPutKeyHC),uintptr_t(doc),ch,sc);
 }
 
 static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeFrame frame)
 {
   const auto insert=[&] {
-    if (frame.execute)
-      frame.Invoke(reinterpret_cast<const void *>(ch),EdCharInsHC,sc,doc);
-    else
-      EdCharIns(ch,sc,*doc);
+    frame.Invoke(reinterpret_cast<const void *>(ch),EdCharInsHC,sc,doc);
   };
-  const auto invoke=[&](uintptr_t entry,uintptr_t arg) {
-    if (frame.execute)
-      frame.Invoke(reinterpret_cast<const void *>(arg),reinterpret_cast<void (*)()>(entry));
-    else
-      CallHolyC1(entry,arg);
+  const auto invoke=[&](void (*entry)(),uintptr_t arg) {
+    frame.Invoke(reinterpret_cast<const void *>(arg),entry);
   };
-  const auto search=[&](uintptr_t entry) { invoke(entry,uintptr_t(doc)); };
+  const auto search=[&](void (*entry)()) { invoke(entry,uintptr_t(doc)); };
   if (sc&SCF_KEY_DESC) {
     DocKeyCommandCpp(ch,sc,doc->flags);
     return;
@@ -155,11 +151,11 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     return;
   }
   if (CH_CTRLI <= ch && ch <= CH_CTRLZ && !(sc & SCF_ALT) &&
-      DocFormatKey(*doc, ch, sc))
+      DocFormatKey(*doc,ch,sc,frame))
     return;
   if (sc & SCF_ALT) {
     if (ch == CH_BACKSPACE && !(sc & (SCF_CTRL | SCF_SHIFT)))
-      DocUndoRestore(*doc);
+      frame.Invoke(doc,DocUndoRestoreHC);
     return;
   }
   const bool ctrl = sc & SCF_CTRL, shift = sc & SCF_SHIFT;
@@ -212,8 +208,8 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     auto *name = DocPickNameCpp(sc & SCF_SHIFT);
     DocLock(*doc);
     if (name) {
-      DocPrintPartialData(*doc, name);
-      Free(name);
+      frame.Invoke(doc,DocPrintPartialHC,"%s",1,name);
+      DocEntryFree(name,frame);
     }
     return;
   }
@@ -224,7 +220,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
       return;
     if (link) {
       name=DocLinkFileChecked(link,nullptr,error);
-      Free(link);
+      DocEntryFree(link,frame);
       // DocPutKey.HC raises a link error before reaching DocUnlock.
       if (error)
         RaiseHolyC(error);
@@ -236,10 +232,10 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     }
     if (auto *run=DirFileChecked(name,"Run","HC.Z",error)) {
       if (FileFindCpp(run, nullptr, 0)) {
-        Free(name);
+        DocEntryFree(name,frame);
         name = run;
       } else {
-        Free(run);
+        DocEntryFree(run,frame);
       }
     }
     if (name && !error) {
@@ -248,7 +244,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
       else
         PopUpFileCpp(name, true, nullptr, nullptr);
     }
-    Free(name);
+    DocEntryFree(name,frame);
     if (error)
       RaiseHolyC(error);
     return;
@@ -256,35 +252,29 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   if (!ch && key == SC_F6 && !ctrl) {
     if (sc & SCF_SHIFT) {
       DocUnlock(*doc);
-      invoke(doc_imports.GodDoodle,0);
+      invoke(GodDoodleHC,0);
       DocLock(*doc);
-    } else if (frame.execute)
-      frame.Invoke0(reinterpret_cast<void (*)()>(doc_imports.GodSong));
-    else
-      CallHolyC0(reinterpret_cast<const uint8_t *>(doc_imports.GodSong));
+    } else
+      frame.Invoke0(GodSongHC);
     return;
   }
   if (!ch && key == SC_F7 && !ctrl) {
     FifoFlush(*god.fifo);
     auto bits=KbdMsEvtTimeCpp()>>GOD_BAD_BITS;
-    if (frame.execute)
-      frame.Invoke(reinterpret_cast<const void *>(GOD_GOOD_BITS),
-                   reinterpret_cast<void (*)()>(doc_imports.GodBitsIns),bits);
-    else
-      CallHolyC2(doc_imports.GodBitsIns,GOD_GOOD_BITS,bits);
+    frame.Invoke(reinterpret_cast<const void *>(GOD_GOOD_BITS),GodBitsInsHC,bits);
     if (sc&SCF_SHIFT)
-      invoke(doc_imports.GodBiblePassage,20);
+      invoke(GodBiblePassageHC,20);
     else
-      invoke(doc_imports.GodWord,17);
+      invoke(GodWordHC,17);
     return;
   }
   if (!shift) {
     if (ch == CH_CTRLF) {
-      search(doc_imports.EdFindReplace);
+      search(EdFindReplaceHC);
       return;
     }
     if (ch == CH_CTRLG) {
-      search(doc_imports.EdGoToLine);
+      search(EdGoToLineHC);
       return;
     }
     if (ch == CH_CTRLR && !(doc->flags & (DOCF_FORM | DOCG_PLAIN))) {
@@ -313,13 +303,13 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     return;
   }
   if (!ch && key == SC_DELETE && !ctrl && !shift) {
-    EdCharDel(*doc);
+    frame.Invoke(doc,EdCharDelHC);
     return;
   }
   if (ch==CH_BACKSPACE) {
     if (shift)
       return;
-    DocCaptureUndo(*doc);
+    frame.Invoke(doc,DocCaptureUndoHC,false);
     auto *entry=doc->cur_entry;
     if (doc->cur_col<=int64_t(entry->min_col)) {
       entry=entry->last;
@@ -334,7 +324,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
       doc->cur_col=entry->max_col-(entry->max_col>entry->min_col);
     } else
       doc->cur_col--;
-    EdCharDel(*doc);
+    frame.Invoke(doc,EdCharDelHC);
     return;
   }
   if (!shift && ch == CH_CTRLA) {
@@ -346,7 +336,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
         doc->filename.dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error,&caller);
         if (bad_drive && !error)
           error=0x767244; // Drv
-        Free(name);
+        DocEntryFree(name,frame);
       }
     }
     return;
@@ -391,22 +381,19 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     return;
   }
   if (!shift && ch == CH_CTRLY) {
-    EdLineDel(*doc);
+    frame.Invoke(doc,EdLineDelHC);
     return;
   }
   if (!ch && key == SC_F3 && !ctrl) {
     doc->find_replace->scan_fwd = !shift;
-    search(doc_imports.EdFindNext);
+    search(EdFindNextHC);
     return;
   }
   if (ctrl && (ch == '[' || ch == ']')) {
     const bool fwd = ch == ']';
     const uint8_t open = shift ? '{' : '[', close = shift ? '}' : ']';
     const uint8_t plus=fwd?open:close,minus=fwd?close:open;
-    if (frame.execute)
-      frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.EdFindPaired),plus,minus,fwd,false);
-    else
-      CallHolyC5(doc_imports.EdFindPaired,uintptr_t(doc),plus,minus,fwd,false);
+    frame.Invoke(doc,EdFindPairedHC,plus,minus,fwd,false);
     return;
   }
   if ((doc->flags & DOCF_FORM) &&
@@ -416,11 +403,11 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     return;
   if (!ch) {
     switch (key) {
-    case SC_CURSOR_LEFT:  EdCursorLeft(*doc, sc); break;
-    case SC_CURSOR_RIGHT: EdCursorRight(*doc, sc); break;
+    case SC_CURSOR_LEFT:  frame.Invoke(doc,EdCursorLeftHC,sc); break;
+    case SC_CURSOR_RIGHT: frame.Invoke(doc,EdCursorRightHC,sc); break;
     case SC_CURSOR_DOWN:
       if (!ctrl) {
-        EdLineDown(*doc,sc);
+        frame.Invoke(doc,EdLineDownHC,sc);
         break;
       }
       [[fallthrough]];
@@ -438,7 +425,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
       break;
     case SC_CURSOR_UP:
       if (!ctrl) {
-        EdLineUp(*doc,sc);
+        frame.Invoke(doc,EdLineUpHC,sc);
         break;
       }
       [[fallthrough]];
@@ -457,7 +444,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     case SC_PAGE_DOWN:
     case SC_PAGE_UP:
       if (!ctrl)
-        EdPage(*doc,sc,key==SC_PAGE_DOWN);
+        EdPage(*doc,sc,key==SC_PAGE_DOWN,frame);
       break;
     case SC_INS:
       if (!ctrl && !shift)

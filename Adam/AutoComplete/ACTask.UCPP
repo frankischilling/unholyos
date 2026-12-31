@@ -1,4 +1,5 @@
 #include "../DolDoc/DolDoc.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../Training.UHPP"
 #include "AutoComplete.UHPP"
 #include "../Gr/GrGlbls.UHPP"
@@ -271,7 +272,7 @@ extern "C" void ACTaskCpp(int64_t)
     if (auto *doc = DocPut()) {
       CDocLock lock(*doc);
       if (doc->cur_entry->de_flags & DOCEF_LINK) {
-        DocPutKeyCpp(doc, ' ', 0);
+        doc_imports.DocPutKey(doc,' ',0);
         doc->cur_entry = &doc->head;
       }
     }

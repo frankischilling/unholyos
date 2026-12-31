@@ -4976,8 +4976,9 @@ the normal and exception paths.
 
 `Adam/DolDoc/MakeDoc.HC` loads the editor after the kernel. The native
 build puts layout, highlighting and entry actions in `Compiler.BIN`
-alongside the hex editor. This leaves space below the relocated DVD
-loader. The kernel calls the module through `KExts.asm`. Direct HolyC
+alongside the hex editor, keyboard commands and `DocInit`. This leaves
+space below the relocated DVD loader. The kernel calls the module
+through `KExts.asm`. Direct HolyC
 calls and native callers enter the same `DocRecalc` and `DocEntryRun`
 frames. `DocRecalcLib.UCPP` supplies `DocBottom` and the hold-aware
 `DocClear` pass.
@@ -7501,11 +7502,17 @@ payload zeroed.
 `Compiler/RuntimeDocEdit.inc` declares the HolyC interfaces for editing,
 terminal input and tree operations. `EdCharIns(ch,sc,doc)`, `EdCharDel(doc)`,
 `ChkDollarBufSize(doc)` and `EdLineDel(doc)` use the stack adapters in
-`Adam/DolDoc/DocChar.asm`. The two character operations acquire the document
-lock when called directly and leave a caller's lock intact. Line deletion
-keeps entries marked `DOCEF_FILTER_SKIP`. The native allocation helpers
-report failure to their C++ callers. HolyC sees the original `U0` results
-for `ChkDollarBufSize` and `DocInit`.
+`Adam/DolDoc/DocChar.asm`. The cursor and line adapters live in the
+same file. `Adam/DolDoc/DocPutKey.asm` supplies the two keyboard entries.
+`DocPutKey` calls `DocCaptureUndo` before dispatch and again on ordinary
+Backspace. Alt+Backspace calls `DocUndoRestore`. The two character
+operations acquire the document lock when called directly and leave a
+caller's lock intact. Line deletion keeps entries marked `DOCEF_FILTER_SKIP`.
+The first dollar opens a command. At two bytes short of capacity,
+`ChkDollarBufSize` doubles the recorded size before allocation. Both
+heap callbacks see the old buffer. The pointer changes after `Free`.
+HolyC sees the original `U0` results for
+`ChkDollarBufSize` and `DocInit`.
 
 `MN:EdCharIns` opens Terry A. Davis's declaration in `DocChar.HC`.
 `FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(` opens the implementation
@@ -8519,10 +8526,10 @@ Adam's heap before the user terminal starts. The compiler module registers
 the record and the shared `god` global for HolyC.
 
 In `Adam/MakeAdam.HC`, `GodExt.HC` precedes DolDoc and `God/MakeGod.HC`
-follows AutoComplete. The kernel keeps the FIFOs and the five externs
-that DolDoc needs for F6 and F7. `DocImportsBind` resolves those calls to
-the HolyC entries in `Adam/God/MakeGod.asm`. The four implementations
-load with `Compiler.BIN`, outside the low memory reserved for boot.
+follows AutoComplete. The kernel keeps the FIFOs.
+The F6 and F7 handlers in `DocPutKey.UCPP` call the HolyC entries in
+`Adam/God/MakeGod.asm` directly. Both load with `Compiler.BIN`, outside
+the low memory reserved for boot.
 `MakeGod.UCPP` registers the book lists and Ctrl-Alt-B, loads the
 vocabulary and installs the rhythm list in that order.
 
@@ -13261,7 +13268,7 @@ exception on. The caller can still see the action's directory and lock.
 and a link callback that throws.
 
 The formatting shortcuts in `Adam/DolDoc/DocPutKey.HC` go through
-`DocPutKey.UCPP` and the existing DolDoc parser. Ctrl+I inserts
+`DocPutKey.UCPP`, `DocPrint` and `DocPutS`. Ctrl+I inserts
 indentation, while the Tab scan code keeps its own behavior. Ctrl+K,
 Ctrl+U, Ctrl+W, and Ctrl+Z insert blink, underline, word-wrap, and
 invert commands. Ctrl+P uses the original superscript and subscript

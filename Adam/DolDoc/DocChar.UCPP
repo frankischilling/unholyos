@@ -343,7 +343,10 @@ extern "C" void EdLineDownCpp(CDoc *doc, int64_t sc)
     EdLineDown(*doc, sc);
 }
 
-extern "C" void EdCharDel(CDoc &doc)
+extern "C" void DocEntryDelHC(),DocRemSoftNewLinesHC(),DocEntryRunHC(),DocInsEntryHC();
+extern "C" void ChkDollarBufSizeHC();
+
+extern "C" void EdCharDel(CDoc &doc,CExeFrame frame)
 {
   CDocLock lock(doc);
   auto *entry=doc.cur_entry;
@@ -366,25 +369,26 @@ extern "C" void EdCharDel(CDoc &doc)
     doc.cur_entry=entry->next;
     doc.cur_col=doc.cur_entry->min_col;
     if (!(entry->de_flags&DOCEF_FILTER_SKIP))
-      DocEntryDel(doc,*entry);
+      frame.Invoke(&doc,DocEntryDelHC,entry);
   }
-  DocRemSoftNewLines(doc,doc.cur_entry);
+  frame.Invoke(&doc,DocRemSoftNewLinesHC,doc.cur_entry);
 }
 
-extern "C" bool ChkDollarBufSize(CDoc &doc)
+extern "C" bool ChkDollarBufSize(CDoc &doc,CExeFrame frame)
 {
   if (doc.dollar_buf_ptr < doc.dollar_buf_size - 2)
     return true;
   if (doc.dollar_buf_size > INT32_MAX / 2)
     return false;
-  auto *buf = reinterpret_cast<char *>(
-      MAlloc(doc.dollar_buf_size * 2, MemTaskHeap(doc.mem_task)));
-  if (!buf)
+  doc.dollar_buf_size*=2;
+  auto *buf=reinterpret_cast<char *>(DocEntryAlloc(doc,doc.dollar_buf_size,frame));
+  if (!buf) {
+    doc.dollar_buf_size/=2;
     return false;
-  MemCpy(buf, doc.dollar_buf, doc.dollar_buf_ptr);
-  Free(doc.dollar_buf);
-  doc.dollar_buf = buf;
-  doc.dollar_buf_size *= 2;
+  }
+  MemCpy(buf,doc.dollar_buf,doc.dollar_buf_ptr);
+  DocEntryFree(doc.dollar_buf,frame);
+  doc.dollar_buf=buf;
   return true;
 }
 
@@ -437,19 +441,12 @@ static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch,CExeFrame frame)
       return;
     }
     const auto len=new_capacity-base.min_col-2;
-    // Native callers can return on allocation failure. The HolyC entry
-    // throws and leaves the new tag installed before growing the data.
-    auto *data=frame.execute?nullptr:DocEntryAlloc(doc,len+2,frame);
-    if (!frame.execute && !data) {
-      Free(tag);
-      return;
-    }
     MemCpy(tag,base.tag,max+1);
     DocEntryFree(base.tag,frame);
     base.tag=tag;
     entry.len=len;
     DocEntryFree(entry.data,frame);
-    entry.data=frame.execute?DocEntryAlloc(doc,len+2,frame):data;
+    entry.data=DocEntryAlloc(doc,len+2,frame);
     capacity=new_capacity;
   }
   if (max+1>=capacity)
@@ -513,9 +510,9 @@ static void EdTextIns(CDoc &doc,int64_t ch,CExeFrame frame)
   }
 }
 
-static void EdCharInsDone(CDoc &doc)
+static void EdCharInsDone(CDoc &doc,CExeFrame frame)
 {
-  DocRemSoftNewLines(doc,doc.cur_entry);
+  frame.Invoke(&doc,DocRemSoftNewLinesHC,doc.cur_entry);
   auto *entry=doc.cur_entry;
   if ((entry->de_flags&DOCEF_UPDATE_DATA) &&
       (entry->Type()==DOCT_DATA || entry->Type()==DOCT_CHECK_BOX))
@@ -527,34 +524,35 @@ extern "C" void DocPrintHC();
 extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame)
 {
   CDocLock lock(doc);
-  const bool in_dollar=doc.flags&DOCF_IN_DOLLAR;
-  if (in_dollar || (ch=='$' && !(doc.flags&DOCG_PLAIN))) {
-    if (!in_dollar)
-      doc.dollar_buf_ptr=0;
+  if (doc.flags&DOCF_IN_DOLLAR) {
     if (uint64_t(ch)<sizeof(char_bmp_printable)*8 &&
-        (char_bmp_printable[ch/32] & (1U << (ch%32))) &&
-        ChkDollarBufSize(doc)) {
-      doc.flags|=DOCF_IN_DOLLAR;
+        (char_bmp_printable[ch/32] & (1U<<(ch%32))) &&
+        frame.Invoke(&doc,ChkDollarBufSizeHC)) {
       doc.dollar_buf[doc.dollar_buf_ptr++]=ch;
-      if (ch=='$' && in_dollar) {
-        doc.flags&=~DOCF_IN_DOLLAR;
+      if (ch=='$') {
         if (doc.dollar_buf_ptr==2) {
+          doc.flags&=~DOCF_IN_DOLLAR;
           doc.dollar_buf_ptr=0;
           goto ic_cont;
         }
         doc.dollar_buf[doc.dollar_buf_ptr]=0;
-        if (frame.execute)
-          frame.Invoke(&doc,DocPrintHC,"%s",1,doc.dollar_buf);
-        else
-          DocPutS(doc,doc.dollar_buf,doc.dollar_buf_ptr);
+        doc.flags&=~DOCF_IN_DOLLAR;
+        frame.Invoke(&doc,DocPrintHC,"%s",1,doc.dollar_buf);
         doc.dollar_buf_ptr=0;
       }
     }
-    EdCharInsDone(doc);
+    EdCharInsDone(doc,frame);
+    return;
+  }
+  if (ch=='$' && !(doc.flags&DOCG_PLAIN)) {
+    doc.flags|=DOCF_IN_DOLLAR;
+    doc.dollar_buf_ptr=0;
+    doc.dollar_buf[doc.dollar_buf_ptr++]=ch;
+    EdCharInsDone(doc,frame);
     return;
   }
   if (ch=='\r') {
-    EdCharInsDone(doc);
+    EdCharInsDone(doc,frame);
     return;
   }
 ic_cont:
@@ -566,7 +564,7 @@ ic_cont:
   if ((ch==' ' || ch=='\n') && !(sc&(SCF_CTRL|SCF_SHIFT)) &&
       entry!=&doc.head && (entry->de_flags&actions)) {
     doc.cmd_U8=ch;
-    DocEntryRunCpp(&doc,entry,false,nullptr);
+    frame.Invoke(&doc,DocEntryRunHC,entry,false,nullptr);
     DocLock(doc);
   } else if (entry->Type()==DOCT_HEX_ED) {
     EdHexInsCpp(&doc,ch);
@@ -589,18 +587,18 @@ ic_cont:
         type=(sc&(SCF_CTRL|SCF_SHIFT))==SCF_CTRL
             ? DOCT_PAGE_BREAK : DOCT_NEW_LINE;
       const auto attr=type|(doc.settings_head.dft_text_attr<<8);
-      auto *inserted=frame.execute?reinterpret_cast<CDocEntryBase *>(
-          frame.Invoke(&doc,DocEntryNewBaseHC,attr,0,0,0,0)):DocEntryNewBase(doc,attr);
-      if (inserted && !DocInsEntry(doc,*inserted))
-        DocEntryFree(inserted,frame);
+      auto *inserted=reinterpret_cast<CDocEntryBase *>(
+          frame.Invoke(&doc,DocEntryNewBaseHC,attr,0,0,0,0));
+      if (inserted)
+        frame.Invoke(&doc,DocInsEntryHC,inserted);
     }
   } else if (uint64_t(ch)<sizeof(char_bmp_displayable)*8 &&
              (char_bmp_displayable[ch/32]&(1U<<(ch%32))))
     EdTextIns(doc,ch,frame);
-  EdCharInsDone(doc);
+  EdCharInsDone(doc,frame);
 }
 
-extern "C" void EdLineDel(CDoc &doc)
+extern "C" void EdLineDel(CDoc &doc,CExeFrame frame)
 {
   auto *entry=doc.cur_entry;
   auto *head=&doc.head;
@@ -613,7 +611,7 @@ extern "C" void EdLineDel(CDoc &doc)
   while (entry!=head && entry->y==y) {
     auto *last=entry->last;
     if (!(entry->de_flags&DOCEF_FILTER_SKIP))
-      DocEntryDel(doc,*entry);
+      frame.Invoke(&doc,DocEntryDelHC,entry);
     entry=last;
   }
 }

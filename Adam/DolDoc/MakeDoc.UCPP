@@ -1,7 +1,7 @@
 #include "DolDoc.UHPP"
 #include "../../Kernel/KExts.UHPP"
 
-extern "C" void KDDocPutKeyHC(), KDDocPutSHC();
+extern "C" void KDDocPutSHC();
 extern "C" void DocPutHC(),DocWriteHC();
 extern "C" {
 CDolDocGlbls doldoc;
@@ -27,9 +27,12 @@ const CDocExport doc_exports[]{
 
 bool MakeDoc()
 {
-  if (!DocImportsBind(CurrentTask()->hash_table) || !DocInit() || !ClipBoardInit() ||
-      !KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDDocPutKeyHC),
-                    reinterpret_cast<uintptr_t>(KDDocPutSHC), 0x80000000, true))
+  uint64_t ready;
+  if (!DocImportsBind(CurrentTask()->hash_table) ||
+      !CallHolyC0Checked(reinterpret_cast<const uint8_t *>(doc_imports.DocInit),&ready) || !ready ||
+      !ClipBoardInit() ||
+      !KeyDevAddCpp(doc_imports.KDDocPutKey,reinterpret_cast<uintptr_t>(KDDocPutSHC),
+                    0x80000000,true))
     return false;
   fp_getstr2 = doc_imports.DocGetStr2;
   fp_doc_put = reinterpret_cast<uintptr_t>(DocPutHC);

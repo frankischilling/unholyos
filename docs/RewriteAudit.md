@@ -236,7 +236,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocNew.HC` | [DocNew.UCPP](../Adam/DolDoc/DocNew.UCPP), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
 | `DocPlain.HC` | [DocPlain.UCPP](../Adam/DolDoc/DocPlain.UCPP), [DocPlain.asm](../Adam/DolDoc/DocPlain.asm), [DocPlainFlags.UCPP](../Adam/DolDoc/DocPlainFlags.UCPP), [DocPlainFlags.asm](../Adam/DolDoc/DocPlainFlags.asm) |
 | `DocPopUp.HC` | [DocPopUp.UCPP](../Adam/DolDoc/DocPopUp.UCPP), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm), [DocPopUpGet.UCPP](../Adam/DolDoc/DocPopUpGet.UCPP), [DocPopUpGet.asm](../Adam/DolDoc/DocPopUpGet.asm) |
-| `DocPutKey.HC` | [DocPutKey.UCPP](../Adam/DolDoc/DocPutKey.UCPP), [DocPutKey.UHPP](../Adam/DolDoc/DocPutKey.UHPP) |
+| `DocPutKey.HC` | [DocPutKey.UCPP](../Adam/DolDoc/DocPutKey.UCPP), [DocPutKey.UHPP](../Adam/DolDoc/DocPutKey.UHPP), [DocPutKey.asm](../Adam/DolDoc/DocPutKey.asm) |
 | `DocPutS.HC` | [DocPutS.UCPP](../Adam/DolDoc/DocPutS.UCPP), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
 | `DocRecalc.HC` | [DocRecalc.UCPP](../Adam/DolDoc/DocRecalc.UCPP), [DocRecalc.asm](../Adam/DolDoc/DocRecalc.asm) |
 | `DocRecalcLib.HC` | [DocRecalcLib.UCPP](../Adam/DolDoc/DocRecalcLib.UCPP), [DocRecalcLib.asm](../Adam/DolDoc/DocRecalcLib.asm) |
@@ -1199,9 +1199,13 @@ after each failed reload and restores the original dictionary.
   ending in a newline.
   Native source suffixes go through `DocSourceMode` before the
   original HolyC mask in `Adam/DolDoc/DocRecalc.HC`.
+  The final byte checks the caller chain through Delete, Ctrl+Y,
+  timed undo capture, Alt+Backspace and Ctrl+P. The probe also grows
+  a dollar command twice. It checks the buffer address, cursor and
+  capacity from inside the allocation and free callbacks.
   Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
   The expected results are `Assembler frames 7FFFFFFF DONE` and
-  `Doc output frames 7FFFFFFFFFFFFFFF DONE`.
+  `Doc output frames 7FFFFFFFFFFFFFFF FF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

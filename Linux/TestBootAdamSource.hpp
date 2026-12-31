@@ -1249,12 +1249,13 @@ private:
                         name=="ST_SPRITE_BITMAP_MENU" || name=="ST_SPRITE_ED_MENU";
       const bool god=name=="ST_RHYTHM_COMPLEXITY" || name=="ST_BIBLE_BOOKS" ||
                      name=="ST_BIBLE_BOOK_LINES";
-      const auto &payload=sprite || god ? compiler_payload : kernel_payload;
+      const bool doc=std::any_of(std::begin(adam_defines),std::end(adam_defines),
+                                 [&](const auto &item) { return item.name==name; });
+      const auto &payload=sprite || god || doc ? compiler_payload : kernel_payload;
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
                 link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
-      const bool list_call=sprite || name.starts_with("ST_BIBLE_") ||
-                           name=="ST_DOC_CMDS" || name=="ST_DOC_FLAGS" || name=="ST_LINK_TYPES";
+      const bool list_call=sprite || doc || name.starts_with("ST_BIBLE_");
       const auto loader=list_call ? define_list : define_loader;
       const auto pc=DefineListCaller(vm,link,payload.first,payload.second,loader);
       if (sprite)
@@ -1264,7 +1265,7 @@ private:
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
-      if (sprite || god)
+      if (sprite || god || doc)
         Check(Contains(payload,literal,list->data.size()),
               ("Literal outside Compiler.BIN for "+name).c_str());
       if (name=="ST_RAINBOW_10") {
@@ -1274,11 +1275,8 @@ private:
       Check(GuestBytesEqual(vm, def[8], list->data) &&
                 GuestBytesEqual(vm, literal, list->data),
             "Adam startup list bytes differ");
-      if (std::any_of(std::begin(adam_defines),std::end(adam_defines),
-                      [&](const auto &item) { return item.name==name; })) {
-        Check(Contains(kernel_payload,literal,list->data.size()),"DolDoc literal outside the kernel");
+      if (doc)
         doldoc_used+=used[1]-before;
-      }
       for (size_t i = 0, offset = 0; i < list->count; ++i) {
         Check(Read<1>(def[9] + i * sizeof(uint64_t))[0] == literal + offset,
               "Adam startup list offset differs");
