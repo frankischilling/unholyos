@@ -4157,6 +4157,14 @@ to stop inside it. It runs `Dr` and `Uf` in the debugger and uses
 `G2` to resume. The Ctrl+Alt+D probe calls the original IRQ handler
 when the interrupted instruction is in DbgDemo. Pressing the key
 during idle time can send the reference debugger into the Window Manager.
+
+In GCC run 52917207160, the terminal still saw a held modifier before
+a command. The UnholyOS test now sends each debugger shortcut's three
+presses and three releases in one QMP request. Before typing again it
+checks that all six scan codes reached the keyboard FIFO, the handler
+drained it and Shift, Ctrl and Alt are clear. The reference test keeps
+the timed key presses.
+
 The test also starts a worker to complete a simulated mouse installation
 attempt and checks that the debugger yields to it, enters the prompt in
 single-user mode, and displays the original fault message.

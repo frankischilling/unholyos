@@ -151,6 +151,30 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   if (demo) {
     vm.ResetDeadline(120s);
     const std::string path=reference ? "T:/Demo/DbgDemo.HC.Z" : "T:/Demo/DbgDemo.HC";
+    // A debugger transition can occur between a press and HMP's timed release.
+    // Queue all six scan codes together and wait for KbdHndlr to consume them.
+    const auto chord=[&](const char *letter) {
+      if (reference) {
+        key(std::string("ctrl-alt-")+letter);
+        return;
+      }
+      const auto kbd=ReadBootExport(vm,"kbd");
+      const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
+      Check(fifo,"DbgDemo has no keyboard FIFO");
+      const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
+      KeyboardEvents(vm,KeyboardEvent("ctrl",true)+","+KeyboardEvent("alt",true)+","+
+                        KeyboardEvent(letter,true)+","+KeyboardEvent(letter,false)+","+
+                        KeyboardEvent("alt",false)+","+KeyboardEvent("ctrl",false));
+      const auto until=Clock::now()+1600ms;
+      do {
+        const auto [in,out]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,in_ptr));
+        if (((in-initial)&mask)>=6 && in==out &&
+            !(ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS))
+          return;
+        std::this_thread::sleep_for(5ms);
+      } while (Clock::now()<until);
+      throw std::runtime_error(std::string("DbgDemo did not process Ctrl-Alt-")+letter+" release");
+    };
     const auto start_loop=[&](const char *label,const std::string &run) {
       cmd(std::string("DocClear(,1);\"")+label+"\\n\";"+run);
       wait([&](const Cells &cells) {
@@ -161,7 +185,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
       },"DbgDemo did not reach the new run's print loop");
     };
     start_loop("Dbg break run","ExeFile(\""+path+"\");");
-    key("ctrl-alt-c");
+    chord("c");
     cmd(R"("Dbg break %d\n",6*7;)");
     wait_text("Dbg break 42");
 
@@ -171,7 +195,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     start_loop("Dbg interrupt run","DbgDemo;");
     // Outside the loop the original IRQ callback can break into the window manager.
     for (unsigned attempt=0;attempt<10 && !ReadPhysical<1>(vm,code[2])[0];attempt++)
-      key("ctrl-alt-d");
+      chord("d");
     Check(ReadPhysical<1>(vm,code[2])[0]==1,"The keyboard IRQ did not set a DbgDemo breakpoint");
     wait_raw("Fault:0x03",3);
     const auto rip=ReadPhysical<1>(vm,saved[1])[0];
@@ -186,7 +210,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     wait([&](const Cells &) {
       return ReadPhysical<1>(vm,code[1])[0]==raw_flags;
     },"DbgDemo remained in the debugger");
-    key("ctrl-alt-c");
+    chord("c");
     cmd(R"("Dbg returned %d\n",6*7;)");
     wait_text("Dbg returned 42");
     cmd("keydev.fp_ctrl_alt_cbs[3]=dbg_key;");

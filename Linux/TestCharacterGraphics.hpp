@@ -569,6 +569,8 @@ static void AppendTerminalKey(std::string &events,std::string_view key)
     event("shift",false);
 }
 
+constexpr uint64_t KEYBOARD_MODIFIERS=(1U<<9)|(1U<<10)|(1U<<11);
+
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
 {
   // IRQKbd puts every make and break code in fifo2. Each QMP request
@@ -577,9 +579,8 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
   if (batch) {
     // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
     // Wait for KbdBuildSC to process the break code before sending text.
-    constexpr uint64_t modifiers=(1U<<9)|(1U<<10)|(1U<<11);
     const auto until=Clock::now()+1600ms;
-    while (ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&modifiers) {
+    while (ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS) {
       Check(Clock::now()<until,"Keyboard modifier stayed down before command");
       std::this_thread::sleep_for(5ms);
     }
