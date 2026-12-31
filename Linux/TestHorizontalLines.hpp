@@ -3,8 +3,7 @@
 static void VerifyThinPlotBench(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);",false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true,true,true);
   test.upload(fs::absolute("Linux/Fixtures/ThinPlotBench.HC"),true,true,true);
   const auto fields=test.addresses("TPRESULT ",{24,120,40},2000);
@@ -46,8 +45,7 @@ static void VerifyThinPlotBench(CCharacterGraphicsTest &test)
 static void VerifyThinLine3Bench(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);",false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/KernelImageEntry.HC"),true,true,true);
   test.upload(fs::absolute("Linux/Fixtures/ThinLine3Bench.HC"),true,true,true);
   const auto fields=test.addresses("TL3RESULT ",{24,72,40},2000);
@@ -84,8 +82,7 @@ static void VerifyThinLine3Bench(CCharacterGraphicsTest &test)
 static void VerifyCoveredSpanBench(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);",false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/CoveredSpanBench.HC"),true,true,true);
   const auto fields=test.addresses("CSPRESULT ",{24,120,32},2000);
   const auto dc=ReadPhysical<3>(test.vm,fields[0]);

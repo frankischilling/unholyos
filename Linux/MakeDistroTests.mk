@@ -500,9 +500,11 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 $(PREDATOR_PREY_TESTS) $(POLE_ZEROS_TESTS) \
                 test-doc-clipboard test-stock-once test-tour-basics test-tour-links \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
-                test-doc-widget-content test-doc-widget-controls
+                test-doc-widget-content test-doc-widget-controls test-native-kernel-image
 ifeq ($(CI_SHARD),1)
-$(CI_KVM_TESTS): private export FRAME_ACCEL ?= kvm:tcg
+# The native image target delegates these boots to its prerequisites.
+$(CI_KVM_TESTS) test-native-kernel-pack test-packed-kernel-accounts \
+  test-packed-kernel-config test-packed-debug: private export FRAME_ACCEL ?= kvm:tcg
 endif
 
 DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup $(DOLDOC_HD_TESTS)

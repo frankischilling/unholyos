@@ -217,9 +217,10 @@ controller, the kernel cannot mount the DVD. Select Clang with
 
 The GCC and Clang workflows each start 20 shards in parallel. Each shard
 asks `TestPlan --inputs` for the build prerequisites of its first eight
-tests. Make prepares these files together so the next long test can
-start as soon as one of the four slots opens. In runs 52836475276 and
-52836475230, the partition installer and FAT32 tests finished last on
+tests. One Make invocation queues those files and all the tests. A test
+can start as soon as its prerequisites are ready and a slot opens,
+even if Make is still building another test's inputs. In runs 52836475276
+and 52836475230, the partition installer and FAT32 tests finished last on
 their runners. The storage target now lists the FAT32 reader as a direct
 input and runs its checks before starting the guests. On a cache miss,
 APT downloads the packages missing from the runner image. Each job
@@ -312,16 +313,18 @@ original duration estimates. This keeps the first two large multicore
 guests from sharing a runner when another has about the same workload.
 In runs 52772362486 and 52774281630, PredatorPrey and the multicore OS
 suite started together. The partition test reached the editor menu
-but missed the 30-second kernel deadline. With the same 500 targets,
-the planner puts the 15 four-CPU tests on separate runners. Estimated
-work totals 480 to 485 seconds per shard across the four Make slots.
+but missed the 30-second kernel deadline. The two RAM boot targets and
+the packed kernel drive check also boot four CPUs. With 500 targets and
+565 TestBoot commands, the planner places the 18 multicore targets on
+separate runners. Estimated work totals 445 to 450 seconds per shard
+across the four Make slots.
 
 The first December 30 estimates came from 14 GCC and Clang runs.
 They covered the PRs for #1568 through #1572 and the main builds of #1569
 and #1570. Each run had 500 targets and 565 TestBoot commands. We
 rounded the median for each test to five seconds and changed estimates
-that moved by at least 20 seconds. The installer and the packed kernel
-each keep 190 seconds because their child boots overlap.
+that moved by at least 20 seconds. The first estimates allowed 190 seconds
+each for the installer and the packed kernel.
 
 After the editor input changes in #1580, six runs of #1580 and #1582
 showed a drop of at least 20 seconds in seven DolDoc medians. The planner
@@ -362,7 +365,19 @@ The database, mount and storage weights use local runs with batched
 keyboard input. The cold database test still boots twice and compares
 both saved records with their expected contents.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 37 targets.
+The installer took 88 and 113 seconds in runs 52862782996 and 52862782982.
+The planner allows 120 seconds for it and 75 for the two dictionary
+write failures. The latter tests trace every data sector and check
+both FAT copies after a permanent failure.
+
+The terminal driver sends up to eight scan codes together and checks
+the guest's keyboard FIFO before sending more. It keeps Shift and its
+release together. Held keys, editing and reference DVD input keep their
+own timing. The Lines and Exceptions checks wait for the full result
+line, including its CR and LF. In Clang run 52863802270 the reader
+had the last digit before the line ending arrived.
+
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 38 targets.
 `TestPlan` assigns one to each runner before placing a second.
 Its `--kvm` option tells the workflow when to allow access to
 `/dev/kvm`. The list includes the DolDoc links, fixed-point lecture,
@@ -370,6 +385,13 @@ three startup memory sizes, tour macros, source maps and two OS suite
 tests. It also includes processor services, function records, Progress,
 the supplemental runtime and the one- and four-CPU runs of PredatorPrey
 and PoleZeros.
+
+The native kernel image test requests acceleration when it packs and
+boots the DVD, checks account and configuration settings and opens
+the embedded debugger. Its RAM drive and memory size checks keep their
+usual settings. On one host with the GCC build, `--native-kernel-pack`
+took 57.1 seconds under TCG and 29.4 under KVM. The planner allows
+145 seconds for the target, including the subsequent boots.
 
 Nine desktop targets use the same accelerator selection. The clipboard
 test boots twice, for the editor and the original `Rev.HC`. The Once

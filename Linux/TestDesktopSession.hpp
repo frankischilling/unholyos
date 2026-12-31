@@ -838,15 +838,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       cmd(R"("GM %X\n",ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);)");
       wait_number("GM", 1200);
     }
-    // Both DirMk calls print while the next command is being queued.
-    // Finish the second one before sending the shifted keys in the path.
-    const bool quick = quick_commands;
-    quick_commands = false;
+    // Let both directory names reach the screen before changing directories.
     enter_setup(R"(DirMk("Adam");DirMk("Adam/AutoComplete");)");
     wait_text("Make Directory:Adam/AutoComplete");
     enter_setup(R"(Cd("Adam/AutoComplete");)");
     wait_text("A:/Adam/AutoComplete>");
-    quick_commands = quick;
     cmd("I64 gn;U8 *gp;");
     cmd(R"(gp=FileRead("C:/DICTIONARY.DD",&gn);"GR %X\n",gn;)");
     wait_number("GR", 6000);
@@ -918,7 +914,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     constexpr char desc[] = "Uncompressing Dictionary";
     bool named = false, rendered = false;
     uint64_t written = 0, observed_max = 0;
-    type(R"(ACInit;"DIC ready %X\n",acd.num_words;)");
+    constexpr auto start=R"(ACInit;"DIC ready %X\n",acd.num_words;)";
+    if (reference) type(start); else type_command(start);
     vm.Hmp("sendkey ret 35");
     const std::regex ready_count(R"((^|\n) {0,4}DIC ready [0-9a-fA-F]+\b)");
     const auto ready = wait(

@@ -3,8 +3,7 @@
 static void VerifyBMPCodecs(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);", false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   if (test.reference) {
     const char *source = std::getenv("UNHOLYOS_TEMPLEOS_SOURCE");
     Check(source, "Set UNHOLYOS_TEMPLEOS_SOURCE to the pinned checkout");

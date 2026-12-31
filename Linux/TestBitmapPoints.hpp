@@ -3,8 +3,7 @@
 static void VerifyBitmapPoints(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
-  test.type("WinMax;AutoComplete(0);", false);
-  test.key("ret");
+  test.prepare_graphics_upload();
   test.upload(fs::absolute("Linux/Fixtures/BitmapPointsProbe.HC"), true, true,
               true);
   const auto fields = test.addresses("BPRESULT ", {32, 160, 136}, 2000);
