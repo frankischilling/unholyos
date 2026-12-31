@@ -228,7 +228,7 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.wait_text("U0 DocUndoDel(CDoc *,CDocUndo *u)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocNew.asm,DocUndoDelHC:2");)");
-  test.wait_text("DocUndoDelHC:");
+  test.wait_text("HOLYC_COMMAND DocUndoDelHC,DocUndoDelCpp,2");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:DocEntryNewBase");)");
   test.wait_text("CDocEntry *DocEntryNewBase(CDoc *doc");
@@ -1076,7 +1076,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:DocLineReadHC","Adam/DolDoc/DocFile.asm");
   verify_source("MN:DocLineWriteHC","Adam/DolDoc/DocFile.asm");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFile.asm,DocInsDocHC:2");)");
-  test.wait_text("HOLYC_CPP DocInsDocHC,DocInsDocCpp,2");
+  test.wait_text("HOLYC_COMMAND DocInsDocHC,DocInsDocFrameCpp,2");
   test.key("shift-esc");
   verify_source("MN:EdLinkCvt","Adam/DolDoc/DocLink.HC.Z");
   for (const char *name:{"HelpIndexCnt","HelpIndexStr","HelpComment","Who","HDR_NUM","HashDepthRep"})

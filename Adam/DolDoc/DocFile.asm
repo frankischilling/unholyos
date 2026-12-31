@@ -8,17 +8,18 @@ GLOBAL DocReadHC,DocReadHomeHC,DocTypeHC,TypeHC
 GLOBAL DocInsDocHC
 EXTERN DocLoadGuestCpp,DocLoadReadCpp,DocSaveCpp,DocWriteGuestCpp
 EXTERN DocReadFrameCpp,DocReadHomeCpp,DocTypeCpp,TypeCpp
-EXTERN DocInsDocCpp
+EXTERN DocInsDocFrameCpp
 
 HC_KERNEL_FRAMES EXTERN
-HOLYC_COMMAND DocLoadHC,DocLoadGuestCpp,3
-HOLYC_COMMAND DocLoadReadHC,DocLoadReadCpp,4,0,0,DocLoadHC
+; Direct heap calls in DocLoad and DocRead can run a user hook.
+HOLYC_COMMAND DocLoadHC,DocLoadGuestCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND DocLoadReadHC,DocLoadReadCpp,4,0,HC_CALL_USER,DocLoadHC
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
 HOLYC_COMMAND DocWriteHC,DocWriteGuestCpp,2
-HOLYC_COMMAND DocReadHC,DocReadFrameCpp,2
+HOLYC_COMMAND DocReadHC,DocReadFrameCpp,2,0,HC_CALL_USER
 ; Home overlays read the DVD source and retain a different save path.
-HOLYC_COMMAND DocReadHomeHC,DocReadHomeCpp,3,0,0,DocReadHC
-HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
+HOLYC_COMMAND DocReadHomeHC,DocReadHomeCpp,3,0,HC_CALL_USER,DocReadHC
+HOLYC_COMMAND DocInsDocHC,DocInsDocFrameCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocTypeHC,DocTypeCpp,3
 HOLYC_COMMAND TypeHC,TypeCpp,2
 %undef HC_SHARED_RETURNS

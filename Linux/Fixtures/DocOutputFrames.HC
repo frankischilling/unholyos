@@ -212,14 +212,36 @@ CDoc *DohDataDoc()
 // Terry A. Davis's Adam/DolDoc/DocPutS.HC.
 // Observe the guest's allocations and releases on the caller's stack.
 CTask *doh_task;
-CTask *doh_owner[32];
-I64 doh_n,doh_req[32],doh_pc[32][8];
-U8 *doh_p[32];
+CTask *doh_owner[384];
+I64 doh_n,doh_req[384],doh_pc[384][8];
+U8 *doh_p[384];
+
+// Heap hooks run before MAlloc returns to the caller.
+CDoc *doh_life;
+I64 doh_seen,doh_pos;
+U0 DohState(I64 j)
+{
+  CDoc *d=doh_p[0];
+  CDocEntry *e;
+  if (j==1 && doh_req[0]==sizeof(CDoc) && !StrCmp(d->filename.name,"B:/Example.DD"))
+    doh_seen|=1;
+  if (j==2 && d->find_replace==doh_p[1] && d->find_replace->scan_fwd &&
+      d->find_replace->match_case && d->find_replace->pmt && d->dollar_buf_size==84)
+    doh_seen|=2;
+  if (j==16 || j==17) {
+    e=doh_p[6];
+    if (j==16 && e->bin_data==doh_p[14] && e->bin_num==1 &&
+        e->bin_data->num==1 && doh_life->cur_bin_num==2)
+      doh_seen|=4;
+    if (j==17 && doh_life->bin_head.next==doh_p[14] && e->bin_data->tag==doh_p[16])
+      doh_seen|=8;
+  }
+}
 
 U0 DohAlloc(U8 *p)
 {
   I64 i,j,*bp=GetRBP;
-  if (Fs==doh_task && doh_n<32) {
+  if (Fs==doh_task && doh_n<384) {
     j=doh_n++;
     doh_p[j]=p;
     bp=*bp;
@@ -230,6 +252,7 @@ U0 DohAlloc(U8 *p)
       doh_req[j]=0;
       doh_owner[j]=NULL;
     }
+    if (doh_life) DohState(j);
     for (i=0;i<8;i++) doh_pc[j][i]=Caller(i);
   }
 }
@@ -237,7 +260,7 @@ U0 DohAlloc(U8 *p)
 U0 DohFree(U8 *p)
 {
   I64 i,j;
-  if (Fs==doh_task && doh_n<32) {
+  if (Fs==doh_task && doh_n<384) {
     j=doh_n++;
     doh_p[j]=p;
     doh_req[j]=-1;
@@ -468,4 +491,241 @@ U0 DohTags()
   DocDel(doc);
 }
 DohTags;
+
+// Match the caller chain of each allocation or release.
+U8 *doh_caller;
+Bool DohPath(U8 *path,...)
+{
+  I64 i,j,k,n;
+  U8 *p,*name;
+  for (i=0;i<argc;i++) {
+    j=doh_pos++;
+    if (j>=doh_n || doh_req[j]!=argv[i]) return FALSE;
+    if (argv[i]<0) {
+      if (!DohSite(j,1,"Free")) return FALSE;
+    } else if (!DohSite(j,1,"MAlloc")) return FALSE;
+    k=2;
+    p=path;
+    while (*p) {
+      if (k>=7) return FALSE;
+      name=DohName(j,k++);
+      n=StrLen(name);
+      if (!n || StrNCmp(name,p,n)) return FALSE;
+      p+=n;
+      if (*p && *p++!=' ') return FALSE;
+    }
+    if (!DohSite(j,k,doh_caller)) return FALSE;
+  }
+  return TRUE;
+}
+
+U0 DohLife()
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp;
+  I64 tag=0,st,marks[7],bits=0;
+  CDoc *doc=DocNew,*src=DocNew,*tmp;
+  CDocEntry *e=CAlloc(sizeof(CDocEntry)),*c,*p;
+  CDocBin *b=CAlloc(sizeof(CDocBin));
+  CDocUndo *u=CAlloc(sizeof(CDocUndo));
+  QueInit(e);
+  e->type=DOCT_TEXT;
+  e->de_flags=DOCEG_HAS_ALLOC|DOCEF_HAS_BIN;
+  e->tag=StrNew("Attachment");
+  e->aux_str=StrNew("aux");
+  e->define_str=StrNew("definition");
+  e->html_link=StrNew("HTML");
+  e->left_macro=StrNew("left hand command");
+  e->right_macro=StrNew("right hand command");
+  e->bin_ptr_link=StrNew("old file");
+  e->data=StrNew("private field");
+  e->bin_data=b;
+  e->bin_num=b->num=42;
+  b->data=StrNew("payload");
+  b->size=8;
+  b->use_cnt=1;
+  b->tag=StrNew("original");
+  QueIns(b,&src->bin_head);
+  u->body=StrNew("undo");
+  u->size=5;
+  doc->flags|=DOCF_NO_CURSOR;
+  DocPrint(doc,"abcd");
+  p=doc->head.next;
+  doc->cur_entry=p;
+  doc->cur_col=2;
+  DocPrint(src,"XY");
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    doh_n=0;
+    doh_task=Fs;
+    doh_life=doc;
+    doh_seen=0;
+    sp=GetRSP;
+    try {
+      ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+      ext[EXT_HEAPLOG_FREE]=&DohFree;
+      LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+      tmp=DocNew("B:/Example.DD");
+      marks[0]=doh_n;
+      if (tmp->mem_task==Fs && tmp->doc_signature==DOC_SIGNATURE_VAL &&
+          !StrCmp(tmp->filename.name,"B:/Example.DD")) bits|=1;
+      DocDel(tmp);
+      marks[1]=doh_n;
+      c=DocEntryCopy(doc,e);
+      marks[2]=doh_n;
+      if (c!=e && c->next==c && c->last==c && c->bin_num==1 &&
+          c->bin_data!=b && c->bin_data->num==1 && c->bin_data->use_cnt==1 &&
+          c->bin_data->data!=b->data && !StrCmp(c->bin_data->data,"payload") &&
+          c->bin_data->tag!=c->tag && !StrCmp(c->bin_data->tag,"Attachment") &&
+          c->data!=e->data && !StrCmp(c->data,e->data)) bits|=2;
+      DocEntryDel(doc,c);
+      marks[3]=doh_n;
+      if (doc->cur_bin_num==2 && doc->bin_head.next==&doc->bin_head) bits|=4;
+      DocInsDoc(doc,src);
+      marks[4]=doh_n;
+      if (doc->head.next==p && doc->head.last==p &&
+          !StrCmp(p->tag,"abXYcd") && p->max_col==6) bits|=8;
+      QueIns(u,&doc->undo_head);
+      DocRst(doc,TRUE);
+      marks[5]=doh_n;
+      if (doc->cur_entry==doc && doc->cur_col==0 && doc->undo_head.next==&doc->undo_head &&
+          doc->cur_bin_num==1) bits|=16;
+      DocDel(doc);
+      marks[6]=doh_n;
+      LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    } catch {
+      LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+      tag=Fs->except_ch;
+      Fs->catch_except=TRUE;
+    }
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+    st=GetRSP;
+    doh_life=NULL;
+    doh_task=NULL;
+    if (st==sp && !tag && doh_n==68) {
+      dof_bits|=bits<<35;
+      if (doh_seen==15) Bts(&dof_bits,40);
+      doh_caller="DohLife";
+      doh_pos=0;
+      if (DohPath("CAlloc DocNew",sizeof(CDoc),sizeof(CEdFindText)) &&
+          DohPath("DocNew",84) && doh_pos==marks[0] &&
+          DohPath("DocDel",-1,-1,-1) && doh_pos==marks[1] &&
+          doh_p[0]==doh_p[5] && doh_p[1]==doh_p[3] && doh_p[2]==doh_p[4])
+        Bts(&dof_bits,41);
+      if (DohPath("MAllocIdent DocEntryCopy",sizeof(CDocEntry),16,8,16,8,24,24,16,
+                  sizeof(CDocBin),8) && DohPath("StrNew DocEntryCopy",11) &&
+          DohPath("MAllocIdent DocEntryCopy",16) && doh_pos==marks[2])
+        Bts(&dof_bits,42);
+      if (DohPath("DocEntryDel",-1,-1,-1,-1,-1,-1,-1) &&
+          DohPath("DocBinDel DocEntryDel",-1,-1,-1) &&
+          DohPath("DocEntryDel",-1,-1) && doh_pos==marks[3] &&
+          doh_p[14]==doh_p[27] && doh_p[15]==doh_p[26] && doh_p[16]==doh_p[25] &&
+          doh_p[17]==doh_p[28] && doh_p[6]==doh_p[29])
+        Bts(&dof_bits,43);
+      if (DohPath("CAlloc DocEntryNewBase DocEntryNewTag DocInsDoc",sizeof(CDocEntryBase)) &&
+          DohPath("DocEntryNewTag DocInsDoc",3) &&
+          DohPath("MAllocIdent DocEntryCopy DocInsDoc",sizeof(CDocEntryBase),8) &&
+          DohPath("FilesFindMatch DocRecalc DocInsDoc",25,25,11,11,-1,-1,-1,-1) &&
+          DohPath("DocWordWrapDel DocRecalc DocInsDoc",5,-1) &&
+          DohPath("DocEntryDel DocWordWrapDel DocRecalc DocInsDoc",-1,-1) &&
+          DohPath("DocWordWrapDel DocRecalc DocInsDoc",7,-1) &&
+          DohPath("DocEntryDel DocWordWrapDel DocRecalc DocInsDoc",-1,-1) &&
+          DohPath("DocRecalc DocInsDoc",-1,-1) && doh_pos==marks[4])
+        Bts(&dof_bits,44);
+      if (DohPath("DocEntryDel DocRst",-1,-1) && DohPath("DocUndoDel DocRst",-1,-1) &&
+          DohPath("FilesFindMatch DocRecalc DocTop DocRst",25,25,11,11,-1,-1,-1,-1) &&
+          DohPath("DocRecalc DocTop DocRst",-1) && doh_pos==marks[5] &&
+          DohPath("DocDel",-1,-1,-1) && doh_pos==marks[6] && doh_pos==doh_n)
+        Bts(&dof_bits,45);
+    }
+  }
+  DocEntryDel(src,e);
+  DocDel(src);
+}
+DohLife;
+
+// The second bin has no owner. DocLoad copies it and DocBinsValidate
+// drops it after assigning a new number and tag to the live sprite.
+U0 DohRead()
+{
+  CDoc *doc=NULL;
+  CDocBin *live;
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp;
+  I64 j,finish=0,tag=0;
+  CDocBin b;
+  I64 hdr=offset(CDocBin.end)-offset(CDocBin.start),n;
+  U8 raw[128],*file="B:/BinTrace.DD";
+  MemSet(raw,0,sizeof(raw));
+  MemSet(&b,0,sizeof(b));
+  StrCpy(raw,"$$SP,\"Source\",BI=27$$");
+  n=StrLen(raw)+1;
+  b.num=27;
+  b.size=1;
+  MemCpy(raw+n,&b.start,hdr);
+  n+=hdr;
+  raw[n++]=SPT_END;
+  b.num=29;
+  b.size=4;
+  MemCpy(raw+n,&b.start,hdr);
+  n+=hdr+4;
+  if (Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0) ||
+      FileFind(file) || !FileWrite(file,raw,n)) return;
+  doh_n=0;
+  doh_task=Fs;
+  sp=GetRSP;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&DohAlloc;
+    ext[EXT_HEAPLOG_FREE]=&DohFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    doc=DocRead(file);
+    finish=doh_n;
+    live=doc->bin_head.next;
+    if (live!=&doc->bin_head && live==doc->bin_head.last &&
+        live->use_cnt==1 && live->num==1 && doc->cur_bin_num==2 &&
+        live->size==1 && *live->data==SPT_END && !StrCmp(live->tag,"Source"))
+      Bts(&dof_bits,46);
+    DocDel(doc);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    tag=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  doh_task=NULL;
+  Del(file,,,FALSE);
+  if (sp!=GetRSP || tag || finish<14 || doh_n>=384) return;
+  doh_caller="DohRead";
+  doh_pos=0;
+  if (DohPath("CAlloc DocNew DocRead",sizeof(CDoc),sizeof(CEdFindText)) &&
+      DohPath("DocNew DocRead",84) &&
+      DohPath("StrNew MStrUtil FileNameAbs DocRead",StrLen(file)+1) &&
+      doh_owner[0]==Fs && doh_owner[1]==Fs && doh_owner[2]==Fs)
+    Bts(&dof_bits,47);
+  for (j=4;j+9<=finish;j++)
+    if (doh_req[j]==sizeof(CDocBin) && DohSite(j,3,"DocLoad")) {
+      doh_pos=j;
+      if (DohPath("CAlloc DocLoad DocRead",sizeof(CDocBin)) &&
+          DohPath("DocLoad DocRead",1) &&
+          DohPath("CAlloc DocLoad DocRead",sizeof(CDocBin)) &&
+          DohPath("DocLoad DocRead",4) &&
+          DohPath("DocBinsValidate DocLoad DocRead",-1,-1) &&
+          DohPath("StrNew DocBinsValidate DocLoad DocRead",7) &&
+          DohPath("DocBinsValidate DocLoad DocRead",-1,-1) &&
+          doh_p[j+2]==doh_p[j+8] && doh_p[j+3]==doh_p[j+7] &&
+          !doh_p[j+4] && !doh_p[j+5])
+        Bts(&dof_bits,48);
+      if (DohPath("FilesFindMatch DocRecalc DocTop DocLoad DocRead",25,25,
+                  StrLen(file)+1,StrLen(file)+1,-1,-1,-1,-1))
+        Bts(&dof_bits,49);
+      break;
+    }
+  doh_pos=finish-2;
+  if (DohPath("DocRead",-1,-1) && DohPath("DocEntryDel DocRst DocDel",-1) &&
+      DohPath("DocBinDel DocEntryDel DocRst DocDel",-1,-1,-1) &&
+      DohPath("DocEntryDel DocRst DocDel",-1) &&
+      DohPath("DocDel",-1,-1,-1) && doh_pos==doh_n)
+    Bts(&dof_bits,50);
+}
+DohRead;
 "Doc output frames %X DONE\n",dof_bits;

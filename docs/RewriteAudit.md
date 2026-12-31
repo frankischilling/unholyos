@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the December 31 DVD builds, both compilers produced 3,622
+source lines. In the December 31 DVD builds, both compilers produced 3,629
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 459 names that open
@@ -398,8 +398,11 @@ exception before `FileFind` tries another spelling or clears the result.
 
 `DocLoad` calls `DocTop` under the existing document lock, as in
 `Adam/DolDoc/DocFile.HC`. Forms skip to the first control before the
-layout pass restores any saved cursor. `DocRead` raises path and archive
-errors for HolyC callers after releasing the temporary document.
+layout pass restores any saved cursor. If `FileNameAbs` throws in
+`DocRead`, the HolyC caller catches the error with the document, search
+state and dollar buffer still on the task heap. Both guests did this
+for `Q:/Missing.DD` on a machine without drive Q. The checked C++
+reader releases the temporary document before it returns an error.
 `MN:DocRead` opens the shared body. The native and guest adapters have
 separate links. In `Adam/Opt/Utils/LinkChk.HC`, `progress2_max` changes
 before flag scanning and drive selection, even if either call throws.
@@ -1180,11 +1183,18 @@ after each failed reload and restores the original dictionary.
   Ten more calls cover an empty entry, a null tag callback and an
   undefined name. The callback case uses `StrNew`. A missing definition
   gets a one-byte buffer from `CAlloc`.
+  A 68-call trace follows the document and its entries from `DocNew`
+  through a text split, attachment copies, undo cleanup and `DocDel`.
+  The hook checks the current entry and attachment numbers at allocation
+  time. A separate `DocRead` case checks 31 calls. It loads a sprite and
+  an unused attachment, verifies the tag on the sprite and follows the
+  unused buffer back to `DocBinsValidate` in `Adam/DolDoc/DocBin.HC`.
+  It also checks the path to `DocTop` and the last ten releases.
   Native source suffixes go through `DocSourceMode` before the
   original HolyC mask in `Adam/DolDoc/DocRecalc.HC`.
   Run `make test-doc-tree` or `make run-vmware-doc` for both probes.
   The expected results are `Assembler frames 7FFFFFFF DONE` and
-  `Doc output frames 7FFFFFFFF DONE`.
+  `Doc output frames 7FFFFFFFFFFFF DONE`.
 - [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) reads the
   stack from both key device callbacks and from a document's output
   hooks. It checks packed characters, the key description handler,

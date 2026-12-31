@@ -1,4 +1,5 @@
 #include "DocRecalcLib.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../Gr/GrExt.UHPP"
 #include <bit>
 
@@ -82,22 +83,29 @@ static CDoc *DocRecalcTarget(CDoc *doc)
   return doc && doc->doc_signature==DOC_SIGNATURE_VAL ? doc : nullptr;
 }
 
-// DocLoad already owns the document lock.
-void DocTop(CDoc &doc)
+static void DocTop(CDoc &doc,CExeFrame frame)
 {
   doc.cur_entry=doc.head.next;
   doc.cur_col=doc.cur_entry->min_col;
   doc.x=doc.y=doc.line_start_col=doc.top_line_num=0;
   DocFormFwd(doc);
-  DocRecalc(doc);
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(&doc,doc_imports.DocRecalc,RECALCt_NORMAL);
+  else
+    DocRecalc(doc);
 }
 
-extern "C" void DocTopCpp(CDoc *doc)
+void DocTop(CDoc &doc)
+{
+  DocTop(doc,{});
+}
+
+extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame)
 {
   if (!(doc=DocRecalcTarget(doc)))
     return;
   CDocLock lock(*doc);
-  DocTop(*doc);
+  DocTop(*doc,frame);
 }
 
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags)

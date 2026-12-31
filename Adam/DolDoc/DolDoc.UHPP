@@ -129,6 +129,7 @@ void EdOverStrikeCBHC(),EdAutoSaveCBHC(),EdFilterCBHC();
 void EdDollarCBHC(),EdMoreCBHC(),EdDollarTypeCBHC();
 }
 extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
+extern "C" void DocUndoDelCpp(CDoc *doc,CDocUndo *undo,CExeFrame frame);
 void DocUndoDel(CDocUndo *undo);
 void DocUndoCntSet(CDoc &doc);
 bool DocCaptureUndo(CDoc &doc,bool force=false,CExeFrame frame={});
@@ -196,7 +197,9 @@ inline CDocEntryBase *DocEntryTagCall(CDoc &doc,const CDocEntryBase &entry,
 }
 
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
-extern "C" void DocEntryDelCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame);
+extern "C" CDocEntryBase *DocEntryCopyCpp(CDoc &doc,const CDocEntryBase &entry,CExeFrame frame);
+extern "C" bool DocInsEntryCpp(CDoc &doc,CDocEntryBase &entry,CExeFrame frame);
+extern "C" void DocEntryDelCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);
 void DocEntryError(CDocEntry &entry);
 
@@ -274,7 +277,7 @@ extern "C" bool ChkDollarBufSize(CDoc &doc);
 extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame={});
 extern "C" void EdLineDel(CDoc &doc);
 void DocTop(CDoc &doc);
-extern "C" void DocTopCpp(CDoc *doc);
+extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame={});
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
@@ -380,8 +383,8 @@ CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
 CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag);
 extern "C" int64_t DocBinPtrRstCpp(CDoc *doc,CDocEntry *doc_e);
 void DocBinsValidate(CDoc &doc);
-extern "C" void DocBinDel(CDoc *doc, CDocBin *bin);
-void DocBinFree(CDocBin &bin);
+extern "C" void DocBinDel(CDoc *doc,CDocBin *bin,CExeFrame frame={});
+void DocBinFree(CDocBin &bin,CExeFrame frame={},bool free_tag=true);
 extern "C" CDocBin *DocBinFindNum(CDoc &doc,int64_t num);
 extern "C" CDocBin *DocBinFindTag(CDoc &doc,const char *tag);
 

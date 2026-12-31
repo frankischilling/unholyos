@@ -32,7 +32,8 @@ bool DocImportsBind(CHashTable *table)
       "MountFile","DocGoToLine","DocFind","DocAnchorFind","EdFindNext",
       "EdFindPaired","EdFindReplace","EdGoToLine",
       "GodBiblePassage","GodBitsIns","GodDoodle","GodSong","GodWord",
-      "CmpCtrlNew","CmpCtrlDel","ClassMemberLstDel"};
+      "CmpCtrlNew","CmpCtrlDel","ClassMemberLstDel",
+      "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -48,6 +49,12 @@ bool DocImportsBind(CHashTable *table)
                entries[11],entries[12],entries[13],entries[14],entries[15],
                entries[16],entries[17],entries[18],
                entries[19],entries[20],entries[21],entries[22],entries[23],
-               entries[24],entries[25],entries[26]};
+               entries[24],entries[25],entries[26],
+               reinterpret_cast<decltype(doc_imports.DocEntryDel)>(entries[27]),
+               reinterpret_cast<decltype(doc_imports.DocEntryCopy)>(entries[28]),
+               reinterpret_cast<decltype(doc_imports.DocUndoDel)>(entries[29]),
+               reinterpret_cast<decltype(doc_imports.DocBinDel)>(entries[30]),
+               reinterpret_cast<decltype(doc_imports.DocRecalc)>(entries[31]),
+               reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[32])};
   return true;
 }

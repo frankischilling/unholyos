@@ -28,7 +28,7 @@ compiler module, leaving room below the relocated DVD loader. The compiler keeps
 native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
-DolDoc routines. `DocNew.UCPP::DocInsEntry` holds the document lock,
+DolDoc routines. `DocNew.UCPP::DocInsEntryCpp` holds the document lock,
 removes soft line breaks up to the next hard break, and advances the
 cursor when its soft break is removed. Inserting before the document
 sentinel skips the empty scan. The compiler reuses the typed functions
@@ -5169,9 +5169,13 @@ after showing each terminal.
 and `Type`. It reads through the task's file path and inserts copies
 of the parsed entries at the cursor. `DocNew.UCPP` duplicates the
 entry-owned strings and attachments, including each attachment's use
-count. The native implementation stages the copies so it can release
-them if allocation fails. It then splices the list into the destination
-before the cursor. At the minimum column the text stays intact. A split
+count. As in `Adam/DolDoc/DocFile.HC`, a HolyC call to `DocInsDoc`
+removes soft breaks and splits the destination before it calls
+`DocEntryCopy`. Each new entry is in the list by the time the next
+copy starts. Native calls stage the entries so a failed allocation
+can release them. Inserting a document into itself also takes a copy
+before it changes the source list.
+At the minimum column the text stays intact. A split
 within the text moves the cursor to the suffix. At the end of the text
 the cursor advances to the next entry and keeps its column.
 In raw mode `DocPutS.UCPP` scans

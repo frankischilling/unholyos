@@ -121,6 +121,8 @@ struct CDocImports
   // GodExt.HC declares these calls before DolDoc loads.
   uintptr_t GodBiblePassage,GodBitsIns,GodDoodle,GodSong,GodWord;
   uintptr_t CmpCtrlNew,CmpCtrlDel,ClassMemberLstDel;
+  void (*DocEntryDel)(),(*DocEntryCopy)(),(*DocUndoDel)(),(*DocBinDel)();
+  void (*DocRecalc)(),(*DocInsEntry)();
 };
 
 extern CDocImports doc_imports;
