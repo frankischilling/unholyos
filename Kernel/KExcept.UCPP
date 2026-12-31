@@ -2,6 +2,11 @@
 
 extern "C" void TestExcept(const CExcept *entry);
 extern "C" void ThrowFree(const uintptr_t *rbp,CExcept *entry);
+extern "C" void AdamLogHC(),PrintHC(),MsgHC(),TaskRstAwaitingMsgHC();
+extern "C" void DrvsReleaseHC(),BlkDevsReleaseHC(),FlushMsgsHC(),ThrowHC();
+extern "C" void RawHC(),PutExceptHC(),PanicHC();
+extern "C" uint64_t ThrowExecute(const void *,const uintptr_t *,void (*)(),size_t,
+                                  const uint64_t *) asm("ThrowHC.execute");
 extern "C" [[noreturn]] void SysHlt();
 extern "C" void FileCleanupAccepted() asm("FileCleanup.accepted");
 
@@ -56,6 +61,15 @@ static void ReportException(const CTask &task)
   SerialPutS("\r\n");
 }
 
+extern "C" void PutExceptGuest(uint8_t catch_it,CExeFrame frame)
+{
+  auto &task=*CurrentTask();
+  frame.Invoke("Except:%c:",PrintHC,1,task.except_ch);
+  auto **p=task.except_callers;
+  frame.Invoke("%P:%P:%P:%P:%P:%P\n",PrintHC,8,p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]);
+  task.catch_except=catch_it;
+}
+
 extern "C" void PutExceptCpp(uint8_t catch_it)
 {
   auto &task = *CurrentTask();
@@ -91,10 +105,18 @@ static void DispatchException(const uintptr_t *frame=nullptr)
     SerialPutS("Unhandled Exception\r\n");
     SysHlt();
   }
-  const bool raw = RawCpp(true);
-  PutExceptCpp(false);
-  PanicCpp("Unhandled Exception", 0, true);
-  RawCpp(raw);
+  if (frame) {
+    const CExeFrame call{frame,ThrowExecute};
+    auto raw=call.Invoke(reinterpret_cast<void *>(1),RawHC);
+    call.Invoke(nullptr,PutExceptHC);
+    call.Invoke("Unhandled Exception",PanicHC,0,1);
+    call.Invoke(reinterpret_cast<void *>(raw),RawHC);
+  } else {
+    const bool raw=RawCpp(true);
+    PutExceptCpp(false);
+    PanicCpp("Unhandled Exception",0,true);
+    RawCpp(raw);
+  }
 }
 
 [[noreturn]] void RethrowHolyC()
@@ -119,12 +141,17 @@ static void PrepareException(int64_t tag, uint8_t no_log,
     if (native && tag==0x6D654D74754F) // 'OutMem'
       return;
     if (SYS_RUN_LEVEL&RLF_COMPILER) {
-      uint64_t args[1+TASK_EXCEPT_CALLERS];
-      args[0]=tag;
-      for (size_t i=0;i<TASK_EXCEPT_CALLERS;i++)
-        args[i+1]=reinterpret_cast<uintptr_t>(task.except_callers[i]);
       // The reference passes all eight callers but prints only six.
-      AdamLogCpp("Except:%c:%p:%p:%p:%p:%p:%p\n",1+TASK_EXCEPT_CALLERS,args);
+      constexpr auto *fmt="Except:%c:%p:%p:%p:%p:%p:%p\n";
+      uint64_t args[2+TASK_EXCEPT_CALLERS];
+      args[0]=1+TASK_EXCEPT_CALLERS;
+      args[1]=tag;
+      for (size_t i=0;i<TASK_EXCEPT_CALLERS;i++)
+        args[i+2]=reinterpret_cast<uintptr_t>(task.except_callers[i]);
+      if (native)
+        AdamLogCpp(fmt,args[0],args+1);
+      else
+        ThrowExecute(fmt,frame,AdamLogHC,2+TASK_EXCEPT_CALLERS,args);
     }
   }
 }
@@ -140,6 +167,21 @@ extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
 {
   PrepareException(tag, no_log, frame, true);
   RethrowHolyC();
+}
+
+extern "C" void BreakGuest(CExeFrame frame)
+{
+  auto *task=CurrentTask();
+  if (task->task_flags&TASKF_BREAK_TO_SHIFT_ESC)
+    frame.Invoke(reinterpret_cast<void *>(MSG_KEY_DOWN),MsgHC,CH_SHIFT_ESC,0x20100000201,0);
+  else {
+    task->wake_jiffy=0;
+    frame.Invoke(nullptr,TaskRstAwaitingMsgHC);
+    frame.Invoke0(DrvsReleaseHC);
+    frame.Invoke0(BlkDevsReleaseHC);
+    frame.Invoke(nullptr,FlushMsgsHC);
+    frame.Invoke(reinterpret_cast<void *>(0x6B61657242),ThrowHC,0); // 'Break'
+  }
 }
 
 extern "C" void BreakCpp()
@@ -164,16 +206,27 @@ extern "C" bool BreakLockCpp(CTask *task)
   return !LBts(&task->task_flags,TASKf_BREAK_LOCKED);
 }
 
-extern "C" bool BreakUnlockCpp(CTask *task)
+static bool BreakUnlock(CTask *task,CExeFrame frame)
 {
   if (!task)
     task=CurrentTask();
   const bool res=LBtr(&task->task_flags,TASKf_BREAK_LOCKED);
   if (LBtr(&task->task_flags,TASKf_PENDING_BREAK)) {
-    if (task==CurrentTask())
-      BreakCpp();
-    else
+    if (task==CurrentTask()) {
+      if (frame.execute) frame.Invoke0(BreakHC);
+      else BreakCpp();
+    } else
       task->rip=reinterpret_cast<uintptr_t>(BreakHC);
   }
   return res;
+}
+
+extern "C" bool BreakUnlockCpp(CTask *task)
+{
+  return BreakUnlock(task,{});
+}
+
+extern "C" bool BreakUnlockGuest(CTask *task,CExeFrame frame)
+{
+  return BreakUnlock(task,frame);
 }

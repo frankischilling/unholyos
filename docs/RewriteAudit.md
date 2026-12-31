@@ -797,9 +797,13 @@ Linux/make_tosz
   and opening it again with `w+` on each file system.
   `CopySingleZ` in `Kernel/BlkDev/DskCopy.HC` propagates the `Compress`
   exception from `FileRead`. When a protected write in `DskFile.HC`
-  throws, the task stays in the destination directory. The translation
-  still releases its temporary allocations. [FileErrorStateProbe.HC](../Linux/Fixtures/FileErrorStateProbe.HC)
+  throws, the task stays in the destination directory.
+  [FileErrorStateProbe.HC](../Linux/Fixtures/FileErrorStateProbe.HC)
   checks both paths on a disposable RedSea volume.
+  [CopyFailureProbe.HC](../Linux/Fixtures/CopyFailureProbe.HC) checks
+  the storage the task retains after each throw. Removing the directory
+  during the copy leaves 67,520 bytes. A protected compressed write
+  leaves 728 bytes. Both figures match the pinned DVD.
   [CopyCalls.HC](../Linux/Fixtures/CopyCalls.HC) compares eight protected
   writes per filesystem. It checks the frames from `BlkWrite` through
   the copy commands in `Adam/ABlkDev/ADskA.HC`. In three more cases it

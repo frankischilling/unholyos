@@ -265,7 +265,7 @@ EXTERN DrvUnlockCpp
 EXTERN DrvsReleaseNext
 EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
-EXTERN BlkDevInitGuestCpp,RaiseHolyC
+EXTERN BlkDevInitGuestCpp,ThrowHC
 EXTERN BlkDevsReleaseNext
 EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
@@ -757,8 +757,9 @@ HOLYC_CPP RCacheHC,RCacheCpp,4
 	JE	HC_RETURN_2
 %endmacro
 DRV_LOOKUP DrvChkHC,DrvChkCpp
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
 HOLYC_COMMAND DrvDelHC,DrvDelGuestCpp,1
@@ -769,12 +770,15 @@ DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
 	PUSH	BYTE 1
 	PUSH	QWORD [RBP+16]
 	CALL	Let2BlkDevHC
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 DRV_LOOKUP BlkDevChkHC,BlkDevChkCpp
-	MOV	RDI,'BlkDev'
-	CALL	RaiseHolyC
+	MOV	RAX,'BlkDev'
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	ThrowHC
 	UD2
 DRV_LOOKUP Let2BlkDevHC,Let2BlkDevCpp
 	PUSH	BYTE 1
@@ -806,8 +810,9 @@ HOLYC_COMMAND DirEntryDelHC,DirEntryDelCpp,1,0,HC_CALL_USER
 	CMP	EAX,1
 	JBE	%%native
 	HC_FRAME_SETUP 2
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 %%drive:
 	HC_FRAME_SETUP 2
@@ -1023,8 +1028,10 @@ BlkDevNextFreeSlotHC:
 	CALL	BlkDevNextFreeSlotCpp
 	TEST	RAX,RAX
 	JNZ	HC_RETURN_2
-	MOV	RDI,'BlkDev'
-	CALL	RaiseHolyC
+	MOV	RAX,'BlkDev'
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	ThrowHC
 	UD2
 HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
 Let2DrvHC:
@@ -1041,8 +1048,9 @@ Let2DrvHC:
 	CALL	DrvChkHC
 	JMP	HC_RETURN_2
 .invalid:
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 .null:
 	XOR	EAX,EAX
@@ -1095,8 +1103,9 @@ GLOBAL %1 %+ .execute
 	CALL	DrvChkHC
 	MOV	EAX,'Drv'
 %%raise:
-	MOV	RDI,RAX
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	ThrowHC
 	UD2
 ; The public transfer's handler covers nested image I/O too.
 ; FBlkRead and FBlkWrite take the mapped block number in R13.

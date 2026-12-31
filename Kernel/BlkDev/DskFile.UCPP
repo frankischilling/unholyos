@@ -13,37 +13,6 @@ extern "C" void RedSeaFileFindHC(),FAT32FileFindHC();
 extern "C" void RedSeaFileReadHC(),FAT32FileReadHC(),ISO1FileReadHC();
 extern "C" void CompressBufHC();
 
-struct CFileIO
-{
-  CExeFrame frame;
-  char *path=nullptr,*alt=nullptr;
-  CDirContext *dirc=nullptr;
-  void *temp=nullptr;
-
-  CDirContext *Directory(const char *name,bool create)
-  {
-    dirc=reinterpret_cast<CDirContext *>(frame.Invoke(name,DirContextNewHC,0,create,0));
-    return dirc;
-  }
-
-  void Restore(void *data=nullptr)
-  {
-    temp=data;
-    frame.Invoke(dirc,DirContextDelHC,true);
-    temp=nullptr;
-    dirc=nullptr;
-  }
-};
-
-static void FileRelease(void *owner)
-{
-  auto &call=*static_cast<CFileIO *>(owner);
-  DirContextDelChecked(call.dirc,false);
-  Free(call.temp);
-  Free(call.alt);
-  Free(call.path);
-}
-
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags)
 {
@@ -406,7 +375,7 @@ extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &exp
 }
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
-                           CHeapCtrl *hc,bool *bad_archive=nullptr,CFileIO *call=nullptr)
+                           CHeapCtrl *hc,bool *bad_archive=nullptr,const CExeFrame *call=nullptr)
 {
   if (!(attr & RS_ATTR_COMPRESSED))
     return data;
@@ -420,10 +389,8 @@ static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
     // An invalid type or expansion limit throws before ExpandBuf reads
     // the payload. Never let a valid header extend past the file.
     if (call && (*bad_archive || arc.compressed_size<=size)) {
-      call->temp=data;
-      auto *res=reinterpret_cast<uint8_t *>(call->frame.Invoke(data,ExpandBufHC,0));
-      call->temp=nullptr;
-      call->frame.Invoke(data,_FREE);
+      auto *res=reinterpret_cast<uint8_t *>(call->Invoke(data,ExpandBufHC,0));
+      call->Invoke(data,_FREE);
       size=res?arc.expanded_size:0;
       return res;
     }
@@ -584,7 +551,7 @@ static uint8_t *FileReadBoot(const char *filename,const char *path,
 
 static uint8_t *FileReadDisk(const char *filename,const char *path,
                               const char *alt,size_t &size,uint64_t &attr,
-                              uint64_t &error,const CDiagnosticCaller *caller,CFileIO *call)
+                              uint64_t &error,const CDiagnosticCaller *caller,const CExeFrame *call)
 {
   auto &task=*CurrentTask();
   const char *names[]={path,alt};
@@ -594,8 +561,9 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
     for (auto *name:names) {
       if (!name) continue;
       bool bad_drive=false;
-      auto *dirc=call ? call->Directory(name,false) :
-                       DirContextNewChecked(name,false,false,false,&bad_drive,&error,caller);
+      auto *dirc=call ?
+          reinterpret_cast<CDirContext *>(call->Invoke(name,DirContextNewHC,0,0,0)) :
+          DirContextNewChecked(name,false,false,false,&bad_drive,&error,caller);
       if (bad_drive) error=0x767244; // Drv
       if (error) return nullptr;
       if (!dirc) continue;
@@ -604,7 +572,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
       bool found=false;
       do {
         if (parents && (!task.cur_dir || !*task.cur_dir || !task.cur_dir[1] ||
-                        !(call ? call->frame.Invoke("..",CdHC,0) :
+                        !(call ? call->Invoke("..",CdHC,0) :
                           CdChecked("..",false,&bad_drive,&error))))
           break;
         if (call) {
@@ -612,10 +580,10 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
                     dv->fs_type==FSt_FAT32?FAT32FileReadHC:
                     dv->fs_type==FSt_ISO9660?ISO1FileReadHC:nullptr;
           if (read)
-            data=reinterpret_cast<uint8_t *>(call->frame.Invoke(
+            data=reinterpret_cast<uint8_t *>(call->Invoke(
                 dv,read,task.cur_dir,dirc->mask,&size,&attr));
           else
-            call->frame.Invoke("File System Not Supported\n",PrintErrHC,0);
+            call->Invoke("File System Not Supported\n",PrintErrHC,0);
           found=data!=nullptr;
           continue;
         }
@@ -633,7 +601,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
         DrvUnlockCpp(dv,false);
       } while (parents && !found);
       if (call) {
-        call->Restore(data);
+        call->Invoke(dirc,DirContextDelHC,true);
         CacheDiskRead(name,data,size,attr);
       } else
         DirContextDelChecked(dirc,true,caller);
@@ -641,7 +609,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
       // A malformed chain must not fall through to an alias or parent.
       if (found || error) return data;
     }
-  if (call) call->frame.Invoke("File not found: \"%s\".\n",PrintErrHC,1,filename);
+  if (call) call->Invoke("File not found: \"%s\".\n",PrintErrHC,1,filename);
   else FileReadError(filename,caller);
   return nullptr;
 }
@@ -649,21 +617,19 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
                           uint64_t *out_attr,bool *bad_archive,uint64_t *error,
                           const CDiagnosticCaller *caller,bool stored=false,
-                          bool guest=false,CFileIO *call=nullptr)
+                          bool guest=false,const CExeFrame *call=nullptr)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
   uint64_t path_error=0;
-  auto *path=call?reinterpret_cast<char *>(call->frame.Invoke(filename,FileNameAbsHC,0)):
+  auto *path=call?reinterpret_cast<char *>(call->Invoke(filename,FileNameAbsHC,0)):
                   FileNameAbsChecked(filename,task,0,path_error);
   if (path_error && error) {
     *error=path_error;
     return nullptr;
   }
-  if (call) call->path=path;
-  auto *alt=!path?nullptr:call?reinterpret_cast<char *>(call->frame.Invoke(path,ToggleZorNotZHC)):
+  auto *alt=!path?nullptr:call?reinterpret_cast<char *>(call->Invoke(path,ToggleZorNotZHC)):
                                ToggleZorNotZ(path,hc);
-  if (call) call->alt=alt;
   uint8_t *data = nullptr;
   size_t size = 0;
   uint64_t attr = 0;
@@ -681,10 +647,8 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     if (out_size) *out_size=size;
   }
   if (call) {
-    call->path=nullptr;
-    call->frame.Invoke(path,_FREE);
-    call->alt=nullptr;
-    call->frame.Invoke(alt,_FREE);
+    call->Invoke(path,_FREE);
+    call->Invoke(alt,_FREE);
   } else {
     Free(path);
     Free(alt);
@@ -743,19 +707,16 @@ extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
   auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   uint64_t error=0;
   bool bad_archive=false;
-  CFileIO read{frame};
-  auto run=[&]() {
-    return uintptr_t(FileRead2(filename,out_size,out_attr,&bad_archive,&error,&caller,
-                               false,true,frame.execute?&read:nullptr));
-  };
-  auto data=frame.execute?FileCleanupCall(&read,FileRelease,run):run();
+  // DskFile.HC frees both names after the read. A throw skips that tail.
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,&caller,
+                       false,true,frame.execute?&frame:nullptr);
   if (bad_archive) error=0x73736572706D6F43; // Compress
   if (error) {
     if (frame.execute)
       frame.Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
     RaiseHolyC(error);
   }
-  return reinterpret_cast<uint8_t *>(data);
+  return data;
 }
 
 static void FileWriteCache(const char *name,const uint8_t *data,size_t size,
@@ -865,35 +826,30 @@ extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
 extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,
                                       uint64_t count,uint64_t date,uint64_t attr,CExeFrame frame)
 {
-  CFileIO write{frame};
-  return FileCleanupCall(&write,FileRelease,[&]() {
-    uint64_t c=0;
-    write.path=reinterpret_cast<char *>(frame.Invoke(filename,FileNameAbsHC,0));
-    if (auto *dirc=write.Directory(filename,true)) {
-      attr=frame.Invoke(dirc->mask,FileAttrHC,attr);
-      CArcCompress *arc=nullptr;
-      if (attr&RS_ATTR_COMPRESSED) {
-        arc=reinterpret_cast<CArcCompress *>(frame.Invoke(data,CompressBufHC,count,0));
-        write.temp=arc;
-        data=reinterpret_cast<const uint8_t *>(arc);
-        count=arc->compressed_size;
-      }
-      if (!date) date=Now();
-      auto *dv=dirc->dv;
-      auto put=dv->fs_type==FSt_REDSEA?RedSeaFileWriteHC:
-               dv->fs_type==FSt_FAT32?FAT32FileWriteHC:nullptr;
-      if (put)
-        c=frame.Invoke(dv,put,CurrentTask()->cur_dir,dirc->mask,data,count,date,attr);
-      else
-        frame.Invoke("File System Not Supported\n",PrintErrHC,0);
-      // DskFile.HC updates a resident entry after any normal return,
-      // including a rejected leaf. A throw skips the cache update.
-      FileWriteCache(write.path,data,int64_t(count)<0?0:count,attr);
-      write.temp=nullptr;
-      frame.Invoke(arc,_FREE);
-      write.Restore();
+  uint64_t c=0;
+  auto *path=reinterpret_cast<char *>(frame.Invoke(filename,FileNameAbsHC,0));
+  if (auto *dirc=reinterpret_cast<CDirContext *>(frame.Invoke(filename,DirContextNewHC,0,1,0))) {
+    attr=frame.Invoke(dirc->mask,FileAttrHC,attr);
+    CArcCompress *arc=nullptr;
+    if (attr&RS_ATTR_COMPRESSED) {
+      arc=reinterpret_cast<CArcCompress *>(frame.Invoke(data,CompressBufHC,count,0));
+      data=reinterpret_cast<const uint8_t *>(arc);
+      count=arc->compressed_size;
     }
-    frame.Invoke(write.path,_FREE);
-    return c;
-  });
+    if (!date) date=Now();
+    auto *dv=dirc->dv;
+    auto put=dv->fs_type==FSt_REDSEA?RedSeaFileWriteHC:
+             dv->fs_type==FSt_FAT32?FAT32FileWriteHC:nullptr;
+    if (put)
+      c=frame.Invoke(dv,put,CurrentTask()->cur_dir,dirc->mask,data,count,date,attr);
+    else
+      frame.Invoke("File System Not Supported\n",PrintErrHC,0);
+    // DskFile.HC updates a resident entry after any normal return,
+    // including a rejected leaf. A throw skips the cache update.
+    FileWriteCache(path,data,int64_t(count)<0?0:count,attr);
+    frame.Invoke(arc,_FREE);
+    frame.Invoke(dirc,DirContextDelHC,true);
+  }
+  frame.Invoke(path,_FREE);
+  return c;
 }

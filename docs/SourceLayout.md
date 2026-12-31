@@ -6694,10 +6694,10 @@ It reads the source before opening the destination, including when both
 names refer to the same file. `CopySingle` rejects that case first.
 
 The raw copy calls `FSize` on the input and closes the output first.
-On an exception, `FileCleanup` releases the remaining private handles
-and buffer. The whole-file copy frees its decoded source on a write
-exception. `Copy` and `CopyTree` release their directory records.
-A caller that supplied its own handle can retry `FClose`.
+A throw skips the remaining calls to `FClose` and `Free`, just as in
+`DskCopy.HC`. The task keeps the open handles and copy buffer. A failed
+`CopySingleZ` write leaves its decoded source in the task heap. The
+caller can retry `FClose` on a handle it supplied itself.
 
 On a protected destination, `DskCopy.HC::CopySingle` tries to open the
 output before it prints the copy message. Replacing an existing file
@@ -9027,21 +9027,21 @@ bypass the resident lock.
 filesystem. It checks the exception, directory, lock owners and saved
 return addresses against the live stack. `CopySingle` calls the stream
 entries for matching attributes. A change in compression or contiguity
-goes through `CopySingleZ`, `FileRead` and `FileWrite`. The C++ cleanup
-handler frees the private buffer and handles without accepting the
-exception. A caller that opened its own file keeps the handle when
-`FClose` throws.
+goes through `CopySingleZ`, `FileRead` and `FileWrite`. A throw in `Kernel/BlkDev/DskFile.HC` can
+skip the final frees. [DrivePathExceptionProbe.HC](../Linux/Fixtures/DrivePathExceptionProbe.HC)
+checks the heap change on nine invalid paths. Reading `?:/Missing`
+leaves 168 bytes in the task heap. Writing it leaves 136.
 
 The private cleanup record in `DskCFile.asm::FileCleanup` lives on the
 native stack. It joins the task's exception queue while the owner is live.
 `KExcept.UCPP::SysUntryCpp` unlinks it without sending a stack address to
 `Free`. Only the original try blocks allocate exception records on the
 guest heap. [CopyFailureProbe.HC](../Linux/Fixtures/CopyFailureProbe.HC)
-removes a destination directory during a copy and write-protects a
-compressed destination. On the reference DVD the task retains heap
-storage after each failure (`16F`). UnholyOS releases the private
-storage (`1FF`). The exceptions, working directory, lock owners and
-subsequent copy agree.
+removes the destination directory while copying an empty file and
+write-protects a compressed destination. The probe measures 67,520
+bytes left in the task heap in the first case and 728 in the second
+on both systems. It also checks the exception, working directory, lock
+owners and a subsequent copy. Both guests report `1FF`.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
@@ -12332,7 +12332,7 @@ the string stays allocated as in the original. The internal C++ sender
 can report failure and reclaims the string in that case.
 
 [JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
-stack balance and release order in 44 cases. It uses a private
+stack balance and release order in 52 cases. It uses a private
 queue and reclaims the text after checking the rejected calls. When
 `JobQueDel` removes two jobs, the heap logger sees `Free` twice per
 job through `JobDel`, including the call with a null string. Another
@@ -12343,7 +12343,12 @@ Eleven message cases check 32 releases, keyboard description filtering,
 parent lookup, zero-valued modifiers and empty output slots.
 Eight dispatch cases call and throw through both the handler and the
 message loop. Five more check the releases in `JobResScan`, `JobResGet`
-and `JobRunOne` with `JOBf_FREE_ON_COMPLETE`.
+and `JobRunOne` with `JOBf_FREE_ON_COMPLETE`. Eight cases cover the
+job and format buffers in `Adam`, `AdamLog` and `AdamErr`, ordinary and
+quiet throws, direct and pending breaks, and `PutExcept`. Four more
+trace the first format buffer on errors in `DirNameAbs`, `StrScan`,
+`Define` and `StrPrint`. On the startup DVD Adam runs the job queue
+while a child makes these calls.
 Run `make test-task-output test-task-wait` or compare both
 DVDs with `make run-vmware-doc`.
 
@@ -14936,6 +14941,11 @@ the caller requests `no_log`. Adam can write to its own console while
 running `StartOS.HC`. A child that calls Adam needs it to process the
 job. The native kernel keeps a serial trace of all eight saved callers.
 The guest log prints the first six, as in the original format string.
+A HolyC drive or block error enters `throw` from its own check. The heap
+logger can follow `AdamLog` through `StrPrintJoin`, `StrPrintFunSeg` and
+`MStrPrint`. When `BreakUnlock` delivers a break in the current task, the
+caller list starts with `Break` and `BreakUnlock`. `PutExcept` prints the
+tag and caller links in two calls to `Print` before setting `catch_except`.
 
 The original startup images use the same kernel as the standard images.
 Their `StartOS.HC` includes
@@ -15061,7 +15071,10 @@ leave Adam waiting for a child that needs it to print the error.
 
 `Kernel/KExcept.HC::throw` supplies eight callers to a format string
 with six `%p` fields. `PrepareException` uses that format before the
-catch runs. The separate serial trace retains all eight addresses.
+catch runs. A missing format argument calls `throw` from the guest's
+`StrPrintJoin` or `StrScan` frame. On a failed lookup, `UndefinedDefine`
+calls `Print` before throwing `UndefDef` as in `Kernel/KDefine.HC`.
+The separate serial trace retains all eight addresses.
 Native frames can name C++ or assembly adapters where the HolyC image
 would name a compiled function. `no_log` skips both traces.
 

@@ -1,5 +1,7 @@
 #pragma once
 
+constexpr std::string_view job_frame_exceptions[]{
+    "LogTry","Break","Break","StrPrint","Scan","UndefDef","StrPrint"};
 constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
 constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler","UndefExt","UndefExt"};
 constexpr std::string_view point_exceptions[]{
@@ -32,7 +34,7 @@ constexpr CTextProbe task_output_probes[]{
     {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
      "Input jobs 3F DONE\n",{},true},
     {"job-frames","/JobFrames.HC","","Job frames ","DONE",
-     "Job frames FFFFFFFFFFF DONE\n",{},true},
+     "Job frames FFFFFFFFFFFFFF DONE\n",job_frame_exceptions,true},
     {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
      "Job heap 7FFF DONE\n",job_heap_exceptions,true},
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",

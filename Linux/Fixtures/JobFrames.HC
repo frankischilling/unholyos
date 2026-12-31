@@ -2,13 +2,13 @@
 // public command, before the job arrives on its servant's queue.
 CTask *jt_task;
 Bool jt_first_three;
-I64 jt_count,jt_action[16],jt_pc[16][10];
-U8 *jt_p[16];
+I64 jt_count,jt_action[40],jt_pc[40][10];
+U8 *jt_p[40];
 
 U0 JtSave(U8 *p,I64 action)
 {
   I64 i,j;
-  if (Fs==jt_task && jt_count<16) {
+  if (Fs==jt_task && jt_count<40) {
     // Ignore the temporary parser objects after the three outer buffers.
     if (jt_first_three && jt_count>=3 &&
         (action || p!=jt_p[0] && p!=jt_p[1] && p!=jt_p[2])) return;
@@ -547,8 +547,130 @@ Bool JtResult(I64 mode)
          JtEntry(i,path,"JtResult") && JtEntry(i+1,path,"JtResult");
 }
 
+Bool JtLog(I64 mode)
+{
+  U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE];
+  U8 *name="",prefix[128];
+  I64 sp=GetRSP,tag=0,res=0,i,j;
+  if (Fs==adam_task || Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) return FALSE;
+  if (mode==5 || mode==6) FlushMsgs;
+  jt_first_three=FALSE;
+  jt_task=Fs;
+  jt_count=0;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&JtAlloc;
+    ext[EXT_HEAPLOG_FREE]=&JtFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    switch (mode) {
+      case 0: res=Adam("%d;",42); break;
+      case 1: AdamLog("Log%d",42); break;
+      case 2: AdamErr("Err%d",42); break;
+      case 3: throw('LogTry'); break;
+      case 4: throw('Quiet',TRUE); break;
+      case 5: Break; break;
+      case 6:
+        BreakLock;
+        LBts(&Fs->task_flags,TASKf_PENDING_BREAK);
+        BreakUnlock;
+        break;
+      case 7: throw('Report',TRUE); break;
+      case 8: Free(DirNameAbs("Q:/X%u")); break;
+      case 9: StrScan("43","%d"); break;
+      case 10: Define("JtUndefined"); break;
+      case 11: StrPrint(prefix,"%*d"); break;
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    tag=Fs->except_ch;
+    if (mode==7) PutExcept;
+  }
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=m;
+  ext[EXT_HEAPLOG_FREE]=f;
+  jt_task=NULL;
+  if (GetRSP!=sp || !jt_count) return FALSE;
+  if (mode==8)
+    return tag=='StrPrint' &&
+        JtEntry(9,"StrPrintJoin AdamLog throw StrPrintJoin CatPrint DirNameAbs","JtLog");
+  if (mode==9)
+    return tag=='Scan' && JtEntry(0,"StrScan","JtLog") &&
+        JtEntry(1,"StrPrintJoin AdamLog throw StrScan","JtLog");
+  if (mode==10)
+    return tag=='UndefDef' && JtEntry(0,"StrPrintJoin Print UndefinedDefine Define","JtLog");
+  if (mode==11)
+    return tag=='StrPrint' &&
+        JtEntry(0,"StrPrintJoin AdamLog throw StrPrintJoin StrPrint","JtLog");
+  if (mode==7)
+    return tag=='Report' && JtEntry(0,"StrPrintJoin Print PutExcept","JtLog");
+  if (!JtEntry(jt_count-1,"SysUntry","JtLog")) return FALSE;
+  if (mode==5 || mode==6) {
+    if (tag!='Break' || jt_count<9 || jt_count>33) return FALSE;
+    if (mode==5)
+      return JtEntry(0,"StrPrintJoin AdamLog throw Break","JtLog") &&
+             JtEntry(jt_count-2,"AdamLog throw Break","JtLog");
+    return JtEntry(0,"StrPrintJoin AdamLog throw Break BreakUnlock","JtLog") &&
+           JtEntry(jt_count-2,"AdamLog throw Break BreakUnlock","JtLog");
+  }
+  if (mode==4) return tag=='Quiet' && jt_count==1;
+  if (mode<3 && tag || mode==3 && tag!='LogTry') return FALSE;
+
+  // The job owns the second and third allocations in Adam. JobDel
+  // releases the copied text first. Adam still owns its format buffer.
+  switch (mode) {
+    case 0:
+      if (res!=42 || jt_count!=7) return FALSE;
+      j=0;
+      break;
+    case 1:
+      if (jt_count!=9 || !JtEntry(0,"StrPrintJoin AdamLog","JtLog") ||
+          !JtEntry(7,"AdamLog","JtLog") || jt_p[7]!=jt_p[0]) return FALSE;
+      j=1; name=" AdamLog";
+      break;
+    case 2:
+      if (jt_count!=13 || !JtEntry(0,"StrPrintJoin AdamErr","JtLog") ||
+          !JtEntry(1,"StrPrintJoin MStrPrint AdamErr","JtLog") ||
+          !JtEntry(2,"StrNew MStrPrint AdamErr","JtLog") ||
+          !JtEntry(3,"MStrPrint AdamErr","JtLog") || jt_p[3]!=jt_p[1] ||
+          !JtEntry(10,"AdamErr","JtLog") || jt_p[10]!=jt_p[2] ||
+          !JtEntry(11,"AdamErr","JtLog") || jt_p[11]!=jt_p[0]) return FALSE;
+      j=4; name=" AdamErr";
+      break;
+    case 3:
+      if (jt_count<9 || !JtEntry(0,"StrPrintJoin AdamLog throw","JtLog") ||
+          !JtEntry(jt_count-2,"AdamLog throw","JtLog") ||
+          jt_p[jt_count-2]!=jt_p[0]) return FALSE;
+      j=jt_count-8;
+      if (j<1 || j>25 || (j-1)%4) return FALSE;
+      for (i=1;i<j;i+=4)
+        if (!JtEntry(i,"StrPrintJoin MStrPrint StrPrintFunSeg StrPrintJoin AdamLog throw","JtLog") ||
+            !JtEntry(i+1,"StrNew MStrPrint StrPrintFunSeg StrPrintJoin AdamLog throw","JtLog") ||
+            jt_p[i+2]!=jt_p[i] || jt_p[i+3]!=jt_p[i+1]) return FALSE;
+      name=" AdamLog throw";
+      break;
+  }
+  StrPrint(prefix,"StrPrintJoin Adam%s",name);
+  if (!JtEntry(j,prefix,"JtLog")) return FALSE;
+  StrPrint(prefix,"CAlloc ACAlloc TaskExe Adam%s",name);
+  if (!JtEntry(j+1,prefix,"JtLog")) return FALSE;
+  StrPrint(prefix,"StrNew AStrNew TaskExe Adam%s",name);
+  if (!JtEntry(j+2,prefix,"JtLog")) return FALSE;
+  StrPrint(prefix,"JobDel JobResScan Adam%s",name);
+  if (!JtEntry(j+3,prefix,"JtLog") || !JtEntry(j+4,prefix,"JtLog")) return FALSE;
+  StrPrint(prefix,"Adam%s",name);
+  return JtEntry(j+5,prefix,"JtLog") && jt_p[j]==jt_p[j+5] &&
+         jt_p[j+1]==jt_p[j+4] && jt_p[j+2]==jt_p[j+3];
+}
+
+U0 JtLogCases(I64 *bits)
+{
+  I64 i;
+  for (i=0;i<12;i++)
+    if (JtLog(i)) *bits|=1<<(i+44);
+}
+
 U0 JobFrames()
 {
+  CTask *worker;
   I64 i,bits=0;
   for (i=0;i<19;i++)
     if (JtOne(i)) bits|=1<<i;
@@ -559,6 +681,18 @@ U0 JobFrames()
     if (JtDispatch(i)) bits|=1<<(i+31);
   for (i=0;i<5;i++)
     if (JtResult(i)) bits|=1<<(i+39);
+  // The paired startup DVD runs in Adam. Let a child submit the jobs
+  // while Adam services its queue as it would at the command prompt.
+  if (Fs==adam_task) {
+    worker=Spawn(&JtLogCases,&bits,"Job log",-1,Fs);
+    while (TaskValidate(worker)) {
+      LBts(&Fs->task_flags,TASKf_IDLE);
+      Yield;
+      LBtr(&Fs->task_flags,TASKf_IDLE);
+      JobsHndlr(GetRFlags);
+    }
+  } else
+    JtLogCases(&bits);
   "Job frames %X DONE\n",bits;
 }
 

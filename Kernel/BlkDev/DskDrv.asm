@@ -10,7 +10,7 @@ EXTERN DskCacheInvalidateGuestCpp,DskChgGuestCpp,DrvGuestCpp
 EXTERN DrvModelNumGuestCpp,DrvSerialNumGuestCpp,DrvRepGuestCpp
 GLOBAL DrvFATBlkAllocHC,DrvFATBlkCleanHC,DrvFATBlkSetHC
 EXTERN DrvFATBlkAllocCpp,DrvFATBlkCleanCpp,DrvFATBlkSetCpp
-EXTERN BlkWriteHC,RaiseHolyC,SysTryHC,SysUntryHC
+EXTERN BlkWriteHC,ThrowHC,SysTryHC,SysUntryHC
 
 SECTION .text
 BITS 64
@@ -41,8 +41,9 @@ DrvMakeFreeSlotHC:
 	CALL	DrvMakeFreeSlotCpp
 	TEST	RAX,RAX
 	JNZ	HC_RETURN_1
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 
 DrvNextFreeLetHC:
@@ -51,8 +52,9 @@ DrvNextFreeLetHC:
 	CALL	DrvNextFreeLetCpp
 	TEST	RAX,RAX
 	JNZ	HC_RETURN_1
-	MOV	EDI,'Drv'
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	DWORD 'Drv'
+	CALL	ThrowHC
 	UD2
 
 ; A drive error raised here belongs to the caller in DskDrv.HC.
@@ -60,8 +62,9 @@ DrvNextFreeLetHC:
 %macro FAT_RESULT 1
 	TEST	RAX,RAX
 	JZ	HC_RETURN_%1
-	MOV	RDI,RAX
-	CALL	RaiseHolyC
+	PUSH	BYTE 0
+	PUSH	RAX
+	CALL	ThrowHC
 	UD2
 %endmacro
 
