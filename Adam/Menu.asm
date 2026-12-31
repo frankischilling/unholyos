@@ -7,11 +7,8 @@ EXTERN MenuTask,MenuNewSubCpp,MenuDelSub,MenuEntryWidth,DrawMenu
 SECTION .text
 BITS 64
 HOLYC_CPP MenuTaskHC,MenuTask,0
-HOLYC_COMMAND MenuNewSubHC,MenuNewSubCpp,2
-GLOBAL MenuFileBodyHC
-EXTERN MenuFileBodyCpp
-HOLYC_CPP MenuFileBodyHC,MenuFileBodyCpp,4
-HOLYC_CPP MenuDelSubHC,MenuDelSub,1
+HOLYC_COMMAND MenuNewSubHC,MenuNewSubCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND MenuDelSubHC,MenuDelSub,1,0,HC_CALL_USER
 HOLYC_CPP MenuEntryWidthHC,MenuEntryWidth,1
 HOLYC_CPP DrawMenuHC,DrawMenu,1
 

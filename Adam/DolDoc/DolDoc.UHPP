@@ -121,10 +121,11 @@ CDoc *DocPut();
 extern "C" CDoc *DocPutCpp(CTask *task);
 extern "C" CDoc *DocDisplayCpp(CTask *task);
 extern "C" CDoc *DocBorderCpp(CTask *task);
-extern "C" CDoc *DocBorderNewCpp(CDoc *pdoc);
+extern "C" CDoc *DocBorderNewCpp(CDoc *pdoc,CExeFrame frame);
 extern "C" void DocTermNewCpp();
-void DocBorderTitle(CDoc &doc,CTask &task,int64_t scroll_len,bool hold);
-void DocBorderStatus(CDoc &border,CDoc &doc,void (*callback)(),const char *tag);
+void DocBorderTitle(CDoc &doc,CTask &task,CDocEntryBase *base,CExeFrame frame={});
+void DocBorderStatus(CDoc &border,CDoc &doc,void (*callback)(),const char *tag,
+                     CExeFrame frame={});
 extern "C" {
 void EdOverStrikeCBHC(),EdAutoSaveCBHC(),EdFilterCBHC();
 void EdDollarCBHC(),EdMoreCBHC(),EdDollarTypeCBHC();

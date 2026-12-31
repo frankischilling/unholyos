@@ -206,7 +206,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "ExeFile",
                                                    "LexExceptReport"};
 constexpr std::string_view compiler_ctrl_names[]{
-    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseRbp"};
+    "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseSrc"};
 constexpr std::string_view compiler_public_names[]{
     "KeyMapKeyMStrPrint", "KeyMapKeyPrint", "KeyMapCtrlAltFamily",
     "KMComparePrepare", "KMCompare", "KeyMapFamily2", "KeyMapFamily", "KeyMap",
@@ -593,9 +593,9 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
     image[4] ^= 1;
   } else if (phase==CBootPhase::CompilerOldMenu || phase==CBootPhase::CompilerOldDocument) {
     const bool menu=phase==CBootPhase::CompilerOldMenu;
-    const std::string_view current=menu ? "__unholyos_sysv.MenuParseRbp"
+    const std::string_view current=menu ? "__unholyos_sysv.MenuParseSrc"
                                         : "__unholyos_sysv.PrsDollarCmdResult";
-    const std::string_view prior=menu ? "__unholyos_sysv.MenuParseCtx"
+    const std::string_view prior=menu ? "__unholyos_sysv.MenuParseRbp"
                                       : "__unholyos_sysv.PrsDollarCmdFramed";
     Check(current.size()==prior.size(),"Changing the parser export would move patch records");
     for (const auto &record:CompilerRecords(image))
@@ -797,7 +797,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FilesFind", "DirTreeDel", "DocTop", "DocCenter", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocEntryNewBase", "DocEntryNewTag", "DocDel", "Print",
       "User", "WinToTop", "ScanCode2KeyName", "SrcEdLink", "QSortI64", "QSort",
-      "PostMsg", "Sleep", "DocNew", "DocInsDoc", "DocMax",
+      "PostMsg", "Sleep", "DocNew", "DocLoad", "DocInsDoc", "DocMax",
       "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "CopySingle",
       "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "DirContextNew", "DirContextDel",

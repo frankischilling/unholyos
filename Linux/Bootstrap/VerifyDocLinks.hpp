@@ -1133,7 +1133,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "JobResScan\tKernel/Job.UCPP",
                            "JobsHndlr\tKernel/Job.UCPP",
                            "HashEntrySize\tCompiler/CHashSize.UCPP",
-                           "LexDocRead\tCompiler/Lex.asm",
+                           "LexDocRead\tCompiler/Lex.UCPP",
                            "LexSkipBuffered\tCompiler/Lex.UCPP",
                            "MenuNew\tAdam/Menu.UCPP",
                            "MenuNewCpp\tAdam/Menu.UCPP",

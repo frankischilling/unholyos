@@ -151,7 +151,7 @@ GLOBAL DocBottomHC,DocClearHC,NowHC
 GLOBAL DocCursorHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
-GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
+GLOBAL DocGetKeyHC,DocScanLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
 GLOBAL RawPutCharHC,VGAFlushHC,PutFileLinkHC
@@ -365,7 +365,7 @@ EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN NowDateTimeStructCpp,Bcd2BinCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
-EXTERN DocTermNewCpp,DocGetKeyGuestCpp,DocScanLineGuestCpp
+EXTERN DocGetKeyGuestCpp,DocScanLineGuestCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawPutChar,VGAFlush,PutFileLinkGuestCpp
@@ -1240,13 +1240,13 @@ HOLYC_CPP DrawViewAnglesCtrlHC,DrawViewAnglesCtrlCpp,2
 HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
 HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4
 HOLYC_CPP MenuSubEntryFindHC,MenuSubEntryFindCpp,2
-HOLYC_CPP MenuEntryFindHC,MenuEntryFindCpp,2
-HOLYC_COMMAND MenuNewHC,MenuNewCpp,3
-HOLYC_COMMAND MenuFileHC,MenuFileCpp,3
-HOLYC_CPP MenuDelHC,MenuDelCpp,1
+HOLYC_COMMAND MenuEntryFindHC,MenuEntryFindCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND MenuNewHC,MenuNewCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND MenuFileHC,MenuFileCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND MenuDelHC,MenuDelCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND MenuPushHC,MenuPushCpp,1
 HOLYC_COMMAND MenuFilePushHC,MenuFilePushCpp,1
-HOLYC_CPP MenuPopHC,MenuPopCpp,0
+HOLYC_COMMAND MenuPopHC,MenuPopCpp,0,0,HC_CALL_USER
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0
 HOLYC_CPP TextCharHC,TextCharCpp,5
 HOLYC_CPP TextLenStrHC,TextLenStrCpp,6
@@ -1270,7 +1270,6 @@ HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
 HOLYC_CPP DocDelToNumHC,DocDelToNum,2
 HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
 HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
-HOLYC_CPP DocTermNewHC,DocTermNewCpp,0
 HOLYC_COMMAND DocGetKeyHC,DocGetKeyGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DocScanLineHC,DocScanLineGuestCpp,4,0,HC_CALL_USER
 HOLYC_COMMAND GetI64HC,GetI64GuestCpp,4,0,HC_CALL_PRINT_HEAP

@@ -914,13 +914,13 @@ struct CCharacterGraphicsTest
     wait_text(marker+"T",400);
   }
 
-  void prompt_command(const std::string &line,bool wait_return=false)
+  void prompt_command(const std::string &line,bool wait_return=false,size_t column=1)
   {
     // A busy VM can miss a key. Only correct an unsubmitted command.
     auto input=[&](const Cells &cells) {
       auto screen=visible(cells);
       auto pos=screen.rfind(prompt);
-      if (pos==std::string::npos || pos%81!=1)
+      if (pos==std::string::npos || pos%81!=column)
         return std::string("\n");
       pos+=prompt.size();
       auto text=screen.substr(pos,screen.find('\n',pos)-pos);

@@ -162,7 +162,14 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   enter_setup("WinHorz(3,76);WinVert(4,38);");
   enter_setup(R"("TFM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("TFM ", {16, 1, 1});
-  enter_setup("DocClear(,1);");
+  // Wait for the prompt in the resized window before typing over it.
+  auto clear_terminal=[&] {
+    if (reference)
+      enter_setup("DocClear(,1);");
+    else
+      prompt_command("DocClear(,1);",true,3);
+  };
+  clear_terminal();
   enter_setup(R"(PutFileLink("MenuProbe","::/Doc/Start.DD");"\n";)");
   constexpr std::string_view labels[]{
       "JIT=*.HC*;*.HH*", "GR =*.GR*",
@@ -216,7 +223,7 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   setup_ram_disk("td", 'B', 4095);
   enter_setup(R"(FileWrite("B:/FILE0.TXT","menu bytes",10);)");
   auto file_link = [&](std::string_view path) {
-    enter_setup("DocClear(,1);");
+    clear_terminal();
     enter_setup("PutFileLink(\"ScratchLink\",\"" + std::string(path) +
                 "\");\"\\n\";");
     return open("ScratchLink");

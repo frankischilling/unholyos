@@ -165,16 +165,25 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     d = reinterpret_cast<int64_t>(str);
   }
   uint64_t args[]{uint64_t(d), reinterpret_cast<uintptr_t>(entry.my_fmt_data)};
-  char buf[STR_LEN];
-  auto *text = StrPrintBuf(buf,sizeof(buf),entry.aux_str,2,args);
-  if (!text)
-    return;
-  auto *heap=MemTaskHeap(doc.mem_task);
-  auto *data=entry.data;
-  auto field_len=int64_t(entry.len);
-  const auto len=StrLen(text);
   const bool term=base.de_flags&DOCEF_HAS_TERMINATOR;
   const bool remalloc=base.de_flags&DOCEF_REMALLOC_DATA;
+  const auto tag_size=base.tag?MSize(base.tag):0;
+  auto field_len=int64_t(entry.len);
+  // DocForm.HC formats fixed fields in their tags. Reserve the optional
+  // underscore and keep a separate buffer if the input aliases the tag.
+  auto aliases=[&](uintptr_t p){return p-uintptr_t(base.tag)<tag_size;};
+  const bool direct=!remalloc && tag_size>term && field_len>=0 &&
+      size_t(field_len)+base.min_col+2<=tag_size &&
+      !aliases(d) && !aliases(uintptr_t(entry.aux_str)) &&
+      !aliases(uintptr_t(entry.my_fmt_data));
+  char buf[STR_LEN];
+  auto *text=StrPrintBuf(direct?base.tag:buf,direct?tag_size-term:sizeof(buf),
+                         entry.aux_str,2,args);
+  if (!text)
+    return;
+  const auto len=StrLen(text);
+  auto *heap=MemTaskHeap(doc.mem_task);
+  auto *data=entry.data;
   if (remalloc && !data) {
     data=CAlloc(2,heap);
     if (!data) {
@@ -190,7 +199,7 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     capacity=len+8;
   else if (!remalloc && field_len>=0 && size_t(field_len)+base.min_col+2>capacity)
     capacity=size_t(field_len)+base.min_col+2;
-  if (grow || !base.tag || MSize(base.tag)<capacity) {
+  if (text!=base.tag && (grow || tag_size<capacity)) {
     auto *tag=reinterpret_cast<char *>(MAlloc(capacity,heap));
     if (!tag) {
       if (data!=entry.data)
@@ -206,9 +215,11 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
   }
   entry.data=data;
   entry.len=field_len;
-  MemCpy(base.tag,text,len+1);
-  if (text!=buf)
-    Free(text);
+  if (text!=base.tag) {
+    MemCpy(base.tag,text,len+1);
+    if (text!=buf)
+      Free(text);
+  }
   if (term) {
     base.tag[len]='_';
     base.tag[len+1]=0;

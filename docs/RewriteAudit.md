@@ -253,6 +253,12 @@ visibility, and compares the click handlers installed by `DocNew` and
 `DocTermNew` with their HolyC addresses. The editor opens the installed
 files under `::/Adam/DolDoc`. The original archive links remain available.
 
+[DocTermFrames.HC](../Linux/Fixtures/DocTermFrames.HC) checks both border
+layouts with a full task title, empty and nested menus, and a path lookup.
+It splits a number, a string and a line comment across two inputs. The
+case for a closing brace checks the lookahead that pops the include.
+Each check compares the saved callers, the result and the stack pointer.
+
 The boot test checks the 28 functions in `DocNew.HC` and `DocFile.HC`
 and checks that all 1,566 named definitions in `KernelA.HH` appear in
 the startup dictionary. It checks the replacement text, source line and
@@ -471,6 +477,7 @@ source line counting. [Doc/ChgLog.DD](../Doc/ChgLog.DD) directs a historical
 link to the archived 5.02 source. [PersonalMenu.DD](../PersonalMenu.DD)
 opens the UnholyOS menu. Terry A. Davis's
 [Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
+The DVD stores it as `Doc/EdPullDown.DD.Z`.
 The distribution includes the restored documents.
 `Adam/DolDoc/MakeDocHelp.UCPP`, `Adam/Ctrls/MakeCtrls.UCPP`, and
 `Adam/God/MakeGod.UCPP` register the original DolDoc, Ctrls and God documents

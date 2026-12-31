@@ -1142,10 +1142,8 @@ static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type,const CStmtCaller 
   auto *code=caller.Parse(cc,LexExpression2BinHC,LexExpression2BinLinked,type);
   if (!code)
     return 0;
-  // An expression can throw into its document or menu. Keep its private
-  // cleanup on the stack so a successful Call has only the source's Free.
-  const auto value=FileCleanupCall(code,[](void *p) { Free(p); },
-                                  [&]() { return caller.Run(code); });
+  // PrsExp.HC reaches Free only when Call returns.
+  const auto value=caller.Run(code);
   CCmpHeap(&caller.frame).Release(code);
   return value;
 }

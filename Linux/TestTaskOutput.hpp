@@ -66,7 +66,7 @@ constexpr CTextProbe task_wait_probes[]{
     {"zero-tag","/ZeroTagProbe.HC","","Zero tag ","DONE",
      "Zero tag 1FFF DONE\n",{},true},
     {"lex-throw","/LexThrowProbe.HC","","Lex throw ","DONE",
-     "Lex throw 1FFF DONE\n",{},true},
+     "Lex throw 1FFF 7 DONE\n",{},true},
     {"popup-scan","/PopupScanProbe.HC","","Popup scan ","DONE",
      "Popup scan 1FF DONE\n",{},true},
     {"job-outcome","/JobOutcomeProbe.HC","","Job outcome ","DONE",

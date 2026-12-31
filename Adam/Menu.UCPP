@@ -40,59 +40,44 @@ extern "C" CMenuEntry *MenuSubEntryFindCpp(CMenuEntry *haystack_first,
   return nullptr;
 }
 
-extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *haystack_menu,
-                                        const char *needle_full_name)
+extern "C" void StrFirstRemHC(),MenuSubEntryFindHC();
+
+extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *menu,const char *name,CExeFrame frame)
 {
-  if (!haystack_menu || !needle_full_name)
+  if (!menu || !name)
     return nullptr;
-  // The reference uses the menu header as the root of the entry tree.
-  auto *entry = reinterpret_cast<CMenuEntry *>(haystack_menu);
-  auto *path = needle_full_name;
-  auto *sub = haystack_menu->sub;
-  while (*path) {
-    char name[sizeof(CMenuEntry::name)];
-    size_t length = 0;
-    while (path[length] && path[length] != '/')
-      length++;
-    if (length >= sizeof(name))
-      return nullptr;
-    MemCpy(name, path, length);
-    name[length] = 0;
-    entry = MenuSubEntryFindCpp(sub, name);
-    if (!entry)
-      return nullptr;
-    sub = entry->sub;
-    path += length;
-    if (*path)
-      path++;
+  auto *path=reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+  auto *part=reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+  // Menu.HC uses the common sub offset to start at the menu header.
+  static_assert(offsetof(CMenu,sub)==offsetof(CMenuEntry,sub));
+  auto *entry=reinterpret_cast<CMenuEntry *>(menu);
+  auto *sub=menu->sub;
+  while (*path && entry) {
+    frame.Invoke(path,StrFirstRemHC,"/",part);
+    entry=reinterpret_cast<CMenuEntry *>(frame.Invoke(sub,MenuSubEntryFindHC,part));
+    if (entry)
+      sub=entry->sub;
   }
+  frame.Invoke(path,_FREE);
+  frame.Invoke(part,_FREE);
   return entry;
 }
 
-extern "C" void MenuDelCpp(CMenu *m);
+extern "C" void MenuDelCpp(CMenu *m,CExeFrame frame={});
+extern "C" void MenuDelSub(CMenuEntry *entry,CExeFrame frame={});
+extern "C" void MenuDelSubHC(),MenuDelHC(),MStrPrintHC();
 
 extern "C" void MenuNewHC(),MenuNewSubHC(),MenuFileHC();
 
 static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,
                       const CStmtCaller &caller,bool *caught=nullptr)
 {
-  bool threw=false;
-  auto *fs=CurrentTask();
-  if (!task)
-    task=fs;
-  auto *cc=CmpCtrlNew(st,CCF_DONT_FREE_BUF);
-  if (!cc)
-    return nullptr;
-  auto *m=reinterpret_cast<CMenu *>(CAlloc(sizeof(CMenu),task->data_heap));
-  if (m) {
-    m->task=task;
-    m->flags=flags;
-    m->attr=BLUE<<4 | YELLOW;
-    // Menu.HC leaves Fs->last_cc pointing at the caller during evaluation.
-    threw=!MenuParseCpp(*cc,task,&m->sub,{caller,MenuNewSubHC,false});
-  }
-  CmpCtrlDelCpp(cc);
-  if (threw) {
+  CMenuSource source{st,flags};
+  // Menu.HC leaves Fs->last_cc pointing at the caller during evaluation.
+  const bool ok=MenuParseCpp(nullptr,task?task:CurrentTask(),nullptr,
+                             {caller,MenuNewSubHC,&source});
+  auto *m=source.menu;
+  if (!ok) {
     MenuDelCpp(m);
     if (!caught)
       RethrowHolyC();
@@ -102,13 +87,11 @@ static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,
   return m;
 }
 
-extern "C" void MenuDelSub(CMenuEntry *entry);
-
 extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task,CExeFrame frame)
 {
   CMenuEntry *entry=nullptr;
   const CStmtCaller caller{__builtin_frame_address(0),frame};
-  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,{caller,MenuNewSubHC,true}))
+  if (MenuParseCpp(cc,task?task:CurrentTask(),&entry,{caller,MenuNewSubHC,nullptr}))
     return entry;
   MenuDelSub(entry);
   RethrowHolyC();
@@ -119,48 +102,46 @@ extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task,CExeFrame 
   return MenuNew(st,flags,task,{__builtin_frame_address(0),frame});
 }
 
-extern "C" void MenuFileBodyHC();
-extern "C" uint64_t MenuFileBodyCpp(const CExeFrame &frame,const char *st,int64_t flags,CTask *task)
-{
-  return frame.Invoke(st,MenuNewHC,flags,task);
-}
-
 extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task,CExeFrame frame)
 {
-  uint64_t arg=reinterpret_cast<uintptr_t>(filename);
+  if (frame.execute) {
+    auto *st=reinterpret_cast<char *>(frame.Invoke("#include \"%s\"",MStrPrintHC,1,filename));
+    auto *m=reinterpret_cast<CMenu *>(frame.Invoke(st,MenuNewHC,flags,task));
+    frame.Invoke(st,_FREE);
+    return m;
+  }
+  const uint64_t arg=reinterpret_cast<uintptr_t>(filename);
   auto *st=MStrPrintCpp("#include \"%s\"",1,&arg);
   if (!st)
     return nullptr;
   bool threw=false;
-  CMenu *m;
-  if (frame.execute) {
-    uint64_t result=0;
-    threw=!CallHolyC4Checked(uintptr_t(MenuFileBodyHC),uintptr_t(&frame),uintptr_t(st),
-                             flags,uintptr_t(task),&result);
-    m=reinterpret_cast<CMenu *>(result);
-  } else {
-    const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
-    m=MenuNew(st,flags,task,{MenuNewHC,&caller},&threw);
-  }
+  const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
+  auto *m=MenuNew(st,flags,task,{MenuNewHC,&caller},&threw);
   Free(st);
   if (threw)
     RethrowHolyC();
   return m;
 }
 
-extern "C" void MenuDelSub(CMenuEntry *entry)
+extern "C" void MenuDelSub(CMenuEntry *entry,CExeFrame frame)
 {
   if (!entry)
     return;
   for (auto *sub = entry->sub; sub;) {
     auto *next = sub->next;
-    MenuDelSub(sub);
+    if (frame.execute)
+      frame.Invoke(sub,MenuDelSubHC);
+    else
+      MenuDelSub(sub);
     sub = next;
   }
-  Free(entry);
+  if (frame.execute)
+    frame.Invoke(entry,_FREE);
+  else
+    Free(entry);
 }
 
-extern "C" void MenuDelCpp(CMenu *m)
+extern "C" void MenuDelCpp(CMenu *m,CExeFrame frame)
 {
   if (!m)
     return;
@@ -175,10 +156,16 @@ extern "C" void MenuDelCpp(CMenu *m)
   }
   for (auto *entry = m->sub; entry;) {
     auto *next = entry->next;
-    MenuDelSub(entry);
+    if (frame.execute)
+      frame.Invoke(entry,MenuDelSubHC);
+    else
+      MenuDelSub(entry);
     entry = next;
   }
-  Free(m);
+  if (frame.execute)
+    frame.Invoke(m,_FREE);
+  else
+    Free(m);
 }
 
 extern "C" int64_t MenuEntryWidth(const CMenuEntry *entry)
@@ -239,13 +226,13 @@ extern "C" CMenu *MenuFilePushCpp(const char *filename,CExeFrame frame)
   return m;
 }
 
-extern "C" void MenuPopCpp()
+extern "C" void MenuPopCpp(CExeFrame frame)
 {
   auto *task = CurrentTask();
   auto *m = task->cur_menu;
   if (m) {
     task->cur_menu = m->next;
-    MenuDelCpp(m);
+    frame.Invoke(m,MenuDelHC);
   }
 }
 

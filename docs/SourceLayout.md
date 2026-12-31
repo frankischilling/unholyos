@@ -3922,11 +3922,13 @@ original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
 The editor uses a 16-column title and the original line and column fields.
 `DocTermNew` calls `MenuFile` for each terminal, as in
-`Adam/DolDoc/DocTerm.HC`. The distribution includes Terry A. Davis's
-unchanged `Doc/EdPullDown.DD`. Each terminal reads the current file on
-the boot volume and owns its checked states and shortcuts. Minimal test
-images can omit the file, so the rewrite checks for it before parsing.
-The focused editor
+`Adam/DolDoc/DocTerm.HC`. The distribution stores Terry A. Davis's
+unchanged `Doc/EdPullDown.DD` as `Doc/EdPullDown.DD.Z`. Each terminal
+reads the current file on the boot volume and owns its checked states and
+shortcuts. Early startup checks both spellings because minimal test images
+can omit the file. The HolyC entry calls `MenuFile` unconditionally.
+`DocBorderNew` prints each control separately and binds the title to
+`Fs->task_title` before formatting the address. The focused editor
 supplies the File, Edit, Insert, Program, View and Help pull-downs at the
 screen's top edge and through the GUI key.
 `DocEd` lets `Refresh(2, TRUE)` request full refreshes for entry into the
@@ -4382,22 +4384,30 @@ The kernel owns the menu records. `CMenu` and
 points to the top of the menu stack. A throw while evaluating a menu
 argument keeps its original tag, including zero. The private compiler
 entry `MenuParseCpp` takes the compiler control, target task, first entry
-slot and a reference to `CMenuParse`. That record carries the caller, the
-`MenuNewSub` entry address and the single-entry flag. Each menu level
-calls `MenuNewSub(cc,task)` on the HolyC stack. An expression can walk
-back through the parent entries to `MenuNew`, `MenuFile` and either push
-routine. The kernel binds `__unholyos_sysv.MenuParseRbp` at offset 264.
-The return value reports success.
-`Adam/MenuParse.asm` places the four arguments on the HolyC side of
-the exception handler for each parse. On failure, the compiler unwinds
-unfinished stream and code queues. The kernel frees the partial menu
-and propagates the original exception from `Fs->except_ch`.
+slot and a reference to `CMenuParse`. The record holds the caller, the
+`MenuNewSub` address and a pointer to `CMenuSource`. A null pointer asks
+for a single entry. For a whole list, `CmpCtrlNew` and the first `Lex`
+run before `MenuNew` allocates the menu. Each level calls `MenuNewSub`
+on the HolyC stack. An expression can walk back through the parent
+entries to `MenuNew`, `MenuFile` and either push routine. The kernel
+binds `__unholyos_sysv.MenuParseSrc` at offset 264.
+
+`MenuEntryFind` takes two copies of the path and calls `StrFirstRem`
+and `MenuSubEntryFind` for each component, as in `Adam/Menu.HC`. An empty
+path returns the menu header. `MenuPop` restores the previous menu before
+`MenuDel` frees the entries.
+
+A HolyC call propagates an exception directly to the caller. As in
+`Adam/Menu.HC`, a failed parse can leave a partial menu and compiler
+allocations on the task heap. The native startup path uses
+`Adam/MenuParse.asm` to catch the exception, unwind the stream and code
+queues, free the partial menu and rethrow the original tag.
 `ZeroTagProbe.HC` checks `MenuNew` and `MenuNewSub` and then parses a
 valid command. Menu syntax errors throw the `Compiler` exception.
 `LexExceptReport` follows the source-position report
 in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` even during boot. The linked
-`LexExcept` path records the location before `MenuNew` frees the lexer context.
+`LexExcept` path records the location before startup releases the lexer context.
 If loading Adam fails, the debugger keeps this one link. The rollback
 report excludes its allocation from the private source table totals.
 The malformed `TaskRep.HC` test checks the retained filename and line as
@@ -7383,8 +7393,8 @@ Checkbox, list and tree labels pass through `MStrPrint` when they
 need a prefix. `StrNew` copies the result to the document heap.
 The native parser initializes the first byte of a new data tag so
 a scan before the first edit sees an empty string. A thrown expression
-releases its code and produces an error entry. The native cleanup
-record lives on the stack and leaves the heap log unchanged on success.
+produces an error entry. The evaluator skips the `Free` after `Call`,
+just as it does for an expression in a menu.
 
 For a final integer token, `Compiler/PrsExp.HC` emits `IC_IMM_I64`
 with the bits in `cc->cur_i64`, then calls `Lex`. When that token has a
@@ -7590,7 +7600,10 @@ growth rules in `Adam/DolDoc/DocForm.HC`. A new dynamic data buffer sets the
 field length to `MSize(data)-2`. When the formatted text reaches the
 available width, the tag allocates the text length plus eight bytes and
 sets the field length from the new allocation. The C++ path publishes
-the new data and tag after their allocations succeed.
+the new data and tag after their allocations succeed. A fixed field with
+enough space formats directly into its tag and reserves room for the
+optional underscore. It uses a separate buffer when the format or its
+arguments point inside the tag.
 
 Form navigation uses the shared `DocPutKey` paths from
 `Adam/DolDoc/DocPutKey.HC`. Home, End, and the paging keys use the same
@@ -10018,7 +10031,10 @@ generated code directly. As in `Compiler/PrsExp.HC`, a throw skips the
 following `Free` and reaches the caller's handler with its original
 frame and caller addresses. `Linux/Fixtures/LexThrowProbe.HC` compares
 `except_rbp` and `except_callers[0]` in two successive handlers for
-each evaluator, then evaluates another expression.
+each evaluator. The probe identifies the allocation containing the
+return address of its throwing function and checks that the evaluator
+left it allocated. The probe then frees it and evaluates another
+expression.
 
 `PrsClass` and `PrsFunJoin` in `Compiler/PrsStmt.UCPP` use the linked
 declaration routines from `Compiler/PrsVar.HC`. For fixed byte arrays
@@ -11477,10 +11493,11 @@ in the original. `Compiler/CInit.UCPP` exports the 185 records of
 When `Compiler/Lex.HC::LexAttachDoc` finds no source entry, the frame
 uses a one-byte allocation. Its buffer, line start and read cursor point
 to the same zero byte. `LexFilePop` frees that buffer unless the caller
-retains the root input with `CCF_DONT_FREE_BUF`. The document stays with
-the caller. A nested include has no outside owner, so `LexIncludeFile`
-releases the empty document after attaching its buffer. The editor and
-indentation code also release their private empty buffers.
+retains the root input with `CCF_DONT_FREE_BUF`. The empty frame does
+not set `LFSF_DOC`, so popping it leaves the document alone. In a HolyC
+`#include` with no source entries, that document can stay on the task
+heap until task exit. The native loader releases an empty document it
+owns. The editor and indentation code release their private empty buffers.
 
 `LexGetChar` skips unquoted anchors without moving the text cursor to
 `lex_zeros`. At the end of the document, `cur_entry` identifies the last
@@ -13762,8 +13779,8 @@ definitions have equal priority. When the corresponding C++ file has no
 definition, a unique exported label in the matching `.asm` file supplies
 the target. This covers assembly routines such as `BIOSTotalMem` and
 data such as `CMP_TEMPLATES`. The index also checks the `HC` suffix on
-exported labels. For example, `LexDocRead` opens `LexDocReadHC` in
-`Compiler/Lex.asm`.
+exported labels. `LexDocRead` opens the body in `Compiler/Lex.UCPP`,
+while `LexDocReadHC` opens the adapter in `Compiler/Lex.asm`.
 
 Some C++ helpers return failure where the HolyC entry raises an exception.
 For example, `Kernel/KUtils.asm` calls `FBlkReadGuestCpp` from `FBlkReadHC`.
@@ -14683,7 +14700,11 @@ The `LexGetChar` entry and the token loop use `LexNextChar`.
 It consumes saved lookahead first, then returns buffered bytes 32
 through 255 directly when echo is off. `LexGetCharSlow` handles the
 cursor, shifted spaces, line counts and transitions between inputs.
-Both paths update `last_U16`.
+Both paths update `last_U16`. For prompts, echo and heap tracing,
+the token loop calls `LexGetChar` on the guest stack at a buffer boundary.
+This includes the lookahead at the end of a token and calls from
+`LexInStr` and `LexSkipEol`. A file ending in a closing brace can
+therefore reach `LexFilePop` before `Lex` returns that brace.
 
 `LexDigits` in [Lex.UCPP](../Compiler/Lex.UCPP) consumes buffered
 digits up to the first control byte or delimiter. Decimal and hex
@@ -15251,9 +15272,9 @@ and a call to a declared function with no definition.
 The HolyC adapters for `PrintErr` and `PrintWarn` pass their own frames
 to the formatter. Depths 0 through 3 there correspond to `Caller(1)`
 through `Caller(4)` in Terry A. Davis's `Kernel/StrPrint.HC`. When
-`LexAttachDoc` opens a file, the adapters in `Compiler/Lex.asm` keep
-`LexDocRead` and `FileRead` on the stack. A missing file then identifies
-all three functions and the caller of `LexAttachDoc`.
+`LexAttachDoc` opens a file, it calls `LexDocRead` on the guest stack.
+`DocNew`, `FileRead` and `DocLoad` see that caller. A missing file
+identifies `FileRead`, `LexDocRead`, `LexAttachDoc` and its caller.
 
 `FileReadAtCpp` passes the translated callers to the reader. On error
 `CDiagnosticCaller::Frames` supplies the missing entries and continues
