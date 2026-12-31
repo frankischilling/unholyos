@@ -91,7 +91,7 @@ static unsigned Weight(std::string_view target)
       {"test-boot-database-persistent", 35},
       {"test-boot-graphics", 30},
       {"test-boot-music", 65},
-      {"test-boot-ram-dvd", 30},
+      {"test-boot-ram-dvd", 20},
       {"test-boot-ram-hd", 30},
       {"test-boot-sources-null", 20},
       {"test-boot-sources-rom-no", 10},
@@ -99,7 +99,7 @@ static unsigned Weight(std::string_view target)
       {"test-boot-startup-3072", 30},
       {"test-boot-startup-4608", 30},
       {"test-boot-startup-512", 85},
-      {"test-boot-storage", 65},
+      {"test-boot-storage", 45},
       {"test-boot-tools", 15},
       {"test-bounce", 15},
       {"test-branch-layout", 5},
@@ -108,7 +108,7 @@ static unsigned Weight(std::string_view target)
       {"test-carry-demo", 10},
       {"test-cartesian", 20},
       {"test-castle-frankenstein", 15},
-      {"test-cells-native", 20},
+      {"test-cells-native", 10},
       {"test-char-animation", 10},
       {"test-circle-trace", 25},
       {"test-class-records", 5},
@@ -118,7 +118,8 @@ static unsigned Weight(std::string_view target)
       {"test-comm", 20},
       {"test-compiler-defines", 5},
       {"test-compiler-diagnostic", 25},
-      {"test-compiler-failures-adam", 70},
+      {"test-compiler-failures-adam-core", 40},
+      {"test-compiler-failures-adam-graphics", 45},
       {"test-compiler-failures-desktop", 40},
       {"test-compiler-failures-module", 15},
       {"test-compiler-failures-opcodes", 5},
@@ -204,7 +205,7 @@ static unsigned Weight(std::string_view target)
       {"test-dvd-installer-source", 10},
       {"test-dvd-loader-boundary", 5},
       {"test-dvd-supplementary", 20},
-      {"test-dvd-volume-descriptor", 20},
+      {"test-dvd-volume-descriptor", 10},
       {"test-efi-memory", 5},
       {"test-efi-screen", 5},
       {"test-elephant-walk", 15},
@@ -225,7 +226,7 @@ static unsigned Weight(std::string_view target)
       {"test-fixed-array-init", 10},
       {"test-fixed-point-lecture", 20},
       {"test-flap-bat", 20},
-      {"test-float-branches", 10},
+      {"test-float-branches", 20},
       {"test-float-equality", 15},
       {"test-flood-spans", 20},
       {"test-flood-spans-4", 15},
@@ -270,7 +271,7 @@ static unsigned Weight(std::string_view target)
       {"test-keep-away", 15},
       {"test-kernel-c", 5},
       {"test-kernel-cfg", 5},
-      {"test-kernel-cfg-explicit-ide", 35},
+      {"test-kernel-cfg-explicit-ide", 20},
       {"test-kernel-cfg-ide", 25},
       {"test-kernel-mp", 30},
       {"test-key-map", 5},
@@ -303,8 +304,8 @@ static unsigned Weight(std::string_view target)
       {"test-mesh-native", 10},
       {"test-mini-compiler", 10},
       {"test-mixed-chain", 5},
-      {"test-mount-partition", 10},
-      {"test-mount-whole", 15},
+      {"test-mount-partition", 20},
+      {"test-mount-whole", 25},
       {"test-mouse-demo", 10},
       {"test-mouse-grid", 20},
       {"test-mouse-state", 20},
@@ -362,7 +363,7 @@ static unsigned Weight(std::string_view target)
       {"test-raw-graphics-demos", 25},
       {"test-raw-reports", 5},
       {"test-raw-vga", 10},
-      {"test-reboot", 50},
+      {"test-reboot", 65},
       {"test-redsea-format", 10},
       {"test-register-allocation", 15},
       {"test-register-arithmetic", 20},
@@ -374,7 +375,7 @@ static unsigned Weight(std::string_view target)
       {"test-screen-overlay", 20},
       {"test-screencast-video", 10},
       {"test-scroll-bars", 15},
-      {"test-search-demos", 15},
+      {"test-search-demos", 25},
       {"test-shadow-demo", 10},
       {"test-shape-native", 10},
       {"test-size-offset", 10},
@@ -446,7 +447,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-hymn-interpolation", 15},
       {"test-supplemental-hymns", 15},
       {"test-supplemental-hymns-hd", 25},
-      {"test-supplemental-install", 45},
+      {"test-supplemental-install", 70},
       {"test-supplemental-key-help", 10},
       {"test-supplemental-media", 20},
       {"test-supplemental-memory", 10},
@@ -651,16 +652,20 @@ int main(int argc,char **argv) try
   };
   std::vector<Shard> shards(shard_count);
   for (const auto &target:tests) {
-    // The installer copies two partitions while the other guests boot.
-    // Give it and the four-CPU targets separate runners where possible.
-    const bool heavy=FourCPUs(target) || target=="test-native-install-wizard";
+    // Spread the measured time for four-CPU guests, installs and repeated DVD boots.
+    const bool heavy=FourCPUs(target) || target=="test-native-install-wizard" ||
+                     target=="test-supplemental-install" ||
+                     target=="test-partition-boot-install" ||
+                     target=="test-master-boot-install" ||
+                     target.starts_with("test-compiler-failures-adam-");
     // Prefer the runner with fewer accelerated targets.
     const bool accelerated=kvm.contains(target);
     auto &shard=*std::ranges::min_element(shards,{},[=](const Shard &s) {
       return std::tuple{heavy?s.heavy:0U,accelerated?s.accelerated:0U,s.seconds};
     });
     shard.accelerated+=accelerated;
-    shard.heavy+=heavy;
+    if (heavy)
+      shard.heavy+=Weight(target);
     if (!shard.targets.empty())
       shard.targets+=' ';
     shard.targets+=target;

@@ -52,8 +52,19 @@ build/Linux/TestBoot --ostest-run qemu-system-x86_64 build/unholyos.iso build/os
 
 `make test-ostest-prefix` runs the native prefix check directly.
 The DVD execution modes redirect the guest home directory and a copy of the
-registry to the scratch RAM disk before running the original suite. The
-prefix check observes live game draw callbacks and the suite's progress
+registry to the scratch RAM disk before running the original suite.
+The prefix and full runs set the wheel to 25 and wait for two refreshes
+before starting. `Demo/Games/BattleLines.HC` sets the same value in `Init`.
+
+On both VMware guests, a change in wheel position could reach
+`WheelChangeWinScroll` after `SettingsPop` restored the terminal controls.
+The next screen refresh applied `WSSf_SET_TO_POS` in `DocRecalc`. With
+the `B:/>` prompt, delaying the second key of `Exit;` across that refresh
+left the E at the prompt and appended the other characters to the
+previous timing line. Setting the initial wheel position in the driver
+keeps the original suite, window manager and command input intact.
+
+The prefix check observes live game draw callbacks and the suite's progress
 through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS),
 ZoneOut, Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat,
 Titanium and ToTheFront, stopping when the original suite reaches Psalmody.

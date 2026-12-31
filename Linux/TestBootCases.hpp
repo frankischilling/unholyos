@@ -1294,41 +1294,44 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"unknown-document-import", "module", CBootPhase::CompilerUnknownDocImport},
       {"missing-opcodes", "opcodes", CBootPhase::OpcodeUnavailable},
       {"malformed-opcodes", "opcodes", CBootPhase::OpcodeInvalid},
-      {"missing-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
-      {"malformed-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
-      {"wrong-tip-arguments", "adam", CBootPhase::AdamSourceFailed, "Training.HC"},
-      {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
-      {"missing-graphics-label", "adam", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
-      {"failed-sprite-lists", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitA.HC"},
-      {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
-      {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
-      {"fixed-argument-print", "adam", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
-      {"malformed-graphics-primitives", "adam", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
-      {"malformed-sprite-records", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
-      {"malformed-sprite-plot", "adam", CBootPhase::AdamSourceFailed, "Gr/GrSpritePlot.HC"},
-      {"malformed-sprite-mesh", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteMesh.HC"},
-      {"malformed-sprite-bitmap", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteBitMap.HC"},
-      {"malformed-sprite-code", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteCode.HC"},
-      {"malformed-sprite-sidebar", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteSideBar.HC"},
-      {"malformed-sprite-edit", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteEd.HC"},
-      {"malformed-sprite-main", "adam", CBootPhase::AdamSourceFailed, "Gr/SpriteMain.HC"},
-      {"malformed-doc-graphics", "adam", CBootPhase::AdamSourceFailed, "DolDoc/DocGr.HC"},
+      {"missing-adam-source", "adam-core", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"malformed-adam-source", "adam-core", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
+      {"wrong-tip-arguments", "adam-core", CBootPhase::AdamSourceFailed, "Training.HC"},
+      {"invalid-ode-factor", "adam-core", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
+      {"missing-graphics-label", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
+      {"failed-sprite-lists", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrInitA.HC"},
+      {"failed-graphics-init", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
+      {"malformed-graphics-math", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"fixed-argument-print", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
+      {"malformed-graphics-primitives", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
+      {"malformed-sprite-records", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
+      {"malformed-sprite-plot", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrSpritePlot.HC"},
+      {"malformed-sprite-mesh", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteMesh.HC"},
+      {"malformed-sprite-bitmap", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteBitMap.HC"},
+      {"malformed-sprite-code", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteCode.HC"},
+      {"malformed-sprite-sidebar", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteSideBar.HC"},
+      {"malformed-sprite-edit", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteEd.HC"},
+      {"malformed-sprite-main", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteMain.HC"},
+      {"malformed-doc-graphics", "adam-graphics", CBootPhase::AdamSourceFailed, "DolDoc/DocGr.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
-  Check(group.empty() || std::ranges::any_of(cases, [&](const CCase &test) {
-    return test.group == group;
-  }), "Unknown compiler failure test group");
+  // The original adam command still runs both groups on a single DVD.
+  auto selected=[&](const CCase &test) {
+    return group.empty() || test.group==group ||
+           (group=="adam" && test.group.starts_with("adam-"));
+  };
+  Check(std::ranges::any_of(cases,selected),"Unknown compiler failure test group");
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
   Check(mkdtemp(path), "Cannot create compiler failure-test directory");
   const fs::path dir = path;
   try {
     CCompilerFailureDVD dvd(dir, original);
-    if (group.empty() || group == "adam") {
+    if (group.empty() || group=="adam" || group=="adam-core") {
       TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
       TestEditedAdamSources(qemu,dir,original,media.root,adam_dir,dvd);
       TestEditedLine(qemu,dir,original,adam_dir,dvd);
     }
     for (const auto &test : cases) {
-      if (!group.empty() && test.group != group)
+      if (!selected(test))
         continue;
       auto image = original;
       if (test.phase==CBootPhase::Desktop) {
