@@ -27,17 +27,26 @@ static void VerifyFontEditor(CCharacterGraphicsTest &test)
   const auto x=left+18*8+4,y=top+4*8+4;
   Check(x<640 && y<480,"FontEd enlarged glyph is outside VGA");
   test.key("a");
+  // Glyph zero and 'a' both start with a blank pixel. Wait for DrawIt to
+  // highlight the intended cell in either half of the blink cycle.
+  const auto selected=(top/8+2+'a'/16)*80+left/8+'a'%16;
+  test.wait([&](const auto &cells) {
+    if (selected>=cells.size()) return false;
+    const auto ch=cells[selected]&0xFFFF;
+    return ch==('a'|(YELLOW<<8)|(BLUE<<12)) || ch==('a'|(BLUE<<8)|(YELLOW<<12));
+  },"FontEd did not select 'a'");
 
   const auto check_pixel=[&](const char *name,uint64_t bits,unsigned color) {
     const auto start=ReadPhysical<1>(vm,updates)[0];
     const auto offset=(y*640+x)*3;
     const auto &rgb=vga_colors[color];
+    const auto error=std::string(name)+" did not show the expected glyph and enlarged pixel";
     test.wait([&](const auto &) {
       if (ReadPhysical<1>(vm,updates)[0]==start || ReadPhysical<1>(vm,glyph)[0]!=bits)
         return false;
       const auto screen=CaptureDemoVGA(test,name);
       return std::equal(rgb.begin(),rgb.end(),screen.begin()+offset);
-    },"FontEd glyph or enlarged pixel did not change to the expected value",60);
+    },error.c_str(),60);
   };
   check_pixel("font-before",original,BLUE);
   test.click_pixel(x,y,mouse);

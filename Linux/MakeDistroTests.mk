@@ -503,7 +503,11 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-zero-width test-size-offset test-computed-scalar-deref test-unary-types \
                  test-fixed-array-init test-asm-directives test-asm-calls test-asm-context \
                  test-stream-context test-launch-path test-prompt-path test-color-conversions \
-                 test-doc-print test-doc-to-txt
+                 test-doc-print test-doc-to-txt \
+                 test-doc-tree test-doc-find test-doc-graphics test-terminal-file-menu \
+                 test-doc-undo test-asm-float test-asm-grammar test-rip-address test-uasm-jit \
+                 test-uasm-funrep test-format-missing-args test-compiler-parser-warning \
+                 test-extern-import-option test-aot-data-heap test-menu-diagnostic
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
@@ -515,7 +519,15 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
                 test-supplemental-memory test-storage-iso test-boot-database test-tour-search \
-                test-tour-debugging test-task-report test-statement-diagnostics $(CI_TEXT_TESTS)
+                test-tour-debugging test-task-report test-statement-diagnostics $(CI_TEXT_TESTS) \
+                test-ostest-multicore test-memory-report test-sup1-after-egypt test-search-demos \
+                test-infile-demos test-rotate-tank test-doc-list test-assignment-address \
+                test-compiler-headers test-register-arithmetic test-array-cast \
+                test-compiler-diagnostic test-compiler-warning test-top-statements \
+                test-mixed-chain test-aot-asm-import-expr test-aot-asm-label-distances \
+                test-aot-import-calls test-aot-import-data test-aot-import-power \
+                test-aot-module-order test-aot-typed-asm-import test-asm-label-chains \
+                test-asm-label-layout test-asm-label-products test-asm-label-sums
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
 $(CI_KVM_TESTS) test-native-kernel-pack test-packed-kernel-accounts \

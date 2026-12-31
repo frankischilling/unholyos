@@ -208,8 +208,7 @@ inline void CCharacterGraphicsTest::RunFindWizard()
   cmd(R"(StrCpy(fw->find_text,"WinCursorPosSet");0;)");
   cmd("fw->match_case=TRUE;fw->whole_labels=TRUE;0;");
   key("ctrl-shift-f");
-  wait_text("FILE MASK");
-  wait_text("WinCursorPosSet");
+  wait_text_pair("FILE MASK","FIND        :WinCursorPosSet");
   snapshot("file-search-wizard");
   key("shift-esc");
   wait([&](const Cells &cells) {
@@ -218,8 +217,9 @@ inline void CCharacterGraphicsTest::RunFindWizard()
            screen.find("Pick directory and press")==std::string::npos;
   },"Cancelling the file search left a dialog open");
 
-  cmd("FindWiz;0;");
-  wait_text("FILE MASK");
+  enter_setup("FindWiz;0;");
+  wait_text_pair("FILE MASK","FIND        :WinCursorPosSet");
+  snapshot("file-search-settings");
   key("esc");
   wait([&](const Cells &cells) {
     const auto screen=visible(cells);
