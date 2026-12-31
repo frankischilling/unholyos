@@ -500,7 +500,8 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 $(PREDATOR_PREY_TESTS) $(POLE_ZEROS_TESTS) \
                 test-doc-clipboard test-stock-once test-tour-basics test-tour-links \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
-                test-doc-widget-content test-doc-widget-controls test-native-kernel-image
+                test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
+                test-supplemental-memory
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
 $(CI_KVM_TESTS) test-native-kernel-pack test-packed-kernel-accounts \

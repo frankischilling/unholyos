@@ -74,8 +74,11 @@ static void VerifySpriteGame(CCharacterGraphicsTest &test,std::string_view mode)
         test.enter_setup("DCDepthBufAlloc(ewdc);");
       test.enter_setup(pose==0 ? "Sprite3ZB(ewdc,320,240,0,ewbin->data,0.0);" :
                                 "Sprite3ZB(ewdc,320,240,0,ewbin->data,0.125);");
-      test.cmd(R"("ELEPHANT %X %X %X\n",ewdc->body,ewbin->data,&ewbin->size;)");
-      const auto data=test.addresses("ELEPHANT ",{640*480,1,8});
+      // Each pose draws into the same bitmap. Wait for the current draw
+      // to return before reading it, even if the prior result is visible.
+      const auto mark="ELEPHANT"+std::to_string(pose)+" ";
+      test.cmd("\""+mark+R"(%X %X %X\n",ewdc->body,ewbin->data,&ewbin->size;)");
+      const auto data=test.addresses(mark,{640*480,1,8});
       const auto image=CaptureCompilerMemory(test.vm,
           test.dir/("elephant-pose-"+std::to_string(pose)+".bin"),data[0],640*480);
       uint64_t hash=14695981039346656037ULL;

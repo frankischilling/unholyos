@@ -58,6 +58,7 @@ jobs:
             ccache-v3-${{ runner.arch }}-${{ inputs.compiler }}-
             ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-
       - name: Run assigned tests
+        id: suite
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache
           SHARD: ${{ matrix.shard }}
@@ -71,6 +72,10 @@ jobs:
           "${build[@]}" -qp test > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
+          # The packed kernel checks build the shared DVD tools as well.
+          if [[ " $targets " == *" test-native-kernel-image "* ]]; then
+            echo "save-compiler-cache=true" >> "$GITHUB_OUTPUT"
+          fi
           read -ra tests <<< "$targets"
           accelerated=$(build/Linux/TestPlan --kvm "${tests[@]}" < "$RUNNER_TEMP/make-db")
           if [[ -n "$accelerated" && -c /dev/kvm ]]; then
@@ -90,7 +95,7 @@ jobs:
       # discard old objects before every shard downloads the next archive.
       - name: Trim compiler cache
         id: trim-cache
-        if: success() && github.event_name == 'push' && matrix.shard == 2 && steps.compiler-cache.outputs.cache-hit != 'true'
+        if: success() && github.event_name == 'push' && steps.suite.outputs.save-compiler-cache == 'true' && steps.compiler-cache.outputs.cache-hit != 'true'
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache
           CCACHE_MAXSIZE: 64M
