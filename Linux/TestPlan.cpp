@@ -14,11 +14,14 @@ static constexpr unsigned default_seconds=20;
 
 static bool FourCPUs(std::string_view target)
 {
+  // Some recipes boot one CPU, then four. CPURep already runs alone.
   return target.ends_with("-4") || target=="test-mp-radix" ||
          target=="test-multicore-load" || target=="test-ostest-multicore" ||
          target=="test-ostest-disk" || target=="test-disk-cache-smp" ||
          target=="test-kernel-mp" || target=="test-reboot" || target=="test-task-wait" ||
          target=="test-boot-ram-dvd" || target=="test-boot-ram-hd" ||
+         target=="test-transform-demo" || target=="test-task-report" ||
+         target=="test-heap-log-native" || target=="test-memory-report" ||
          target=="test-native-kernel-image";
 }
 
@@ -89,14 +92,14 @@ static unsigned Weight(std::string_view target)
       {"test-boot-graphics", 30},
       {"test-boot-music", 65},
       {"test-boot-ram-dvd", 30},
-      {"test-boot-ram-hd", 50},
+      {"test-boot-ram-hd", 30},
       {"test-boot-sources-null", 20},
       {"test-boot-sources-rom-no", 10},
       {"test-boot-sources-rom-yes", 10},
       {"test-boot-startup-3072", 30},
       {"test-boot-startup-4608", 30},
       {"test-boot-startup-512", 85},
-      {"test-boot-storage", 45},
+      {"test-boot-storage", 65},
       {"test-boot-tools", 15},
       {"test-bounce", 15},
       {"test-branch-layout", 5},
@@ -159,7 +162,7 @@ static unsigned Weight(std::string_view target)
       {"test-doc-border-labels", 15},
       {"test-doc-border-title", 15},
       {"test-doc-callbacks", 50},
-      {"test-doc-clipboard", 45},
+      {"test-doc-clipboard", 30},
       {"test-doc-display", 15},
       {"test-doc-find", 50},
       {"test-doc-graphics", 45},
@@ -313,8 +316,8 @@ static unsigned Weight(std::string_view target)
       {"test-multiproc-2", 10},
       {"test-multiproc-4", 25},
       {"test-native-imports", 5},
-      {"test-native-install-wizard", 170},
-      {"test-native-kernel-image", 145},
+      {"test-native-install-wizard", 120},
+      {"test-native-kernel-image", 110},
       {"test-native-link", 10},
       {"test-native-raw-compiler", 20},
       {"test-native-source-map", 15},
@@ -359,7 +362,7 @@ static unsigned Weight(std::string_view target)
       {"test-raw-graphics-demos", 25},
       {"test-raw-reports", 5},
       {"test-raw-vga", 10},
-      {"test-reboot", 75},
+      {"test-reboot", 50},
       {"test-redsea-format", 10},
       {"test-register-allocation", 15},
       {"test-register-arithmetic", 20},
@@ -407,7 +410,7 @@ static unsigned Weight(std::string_view target)
       {"test-staff-mode", 20},
       {"test-startos-exceptions", 15},
       {"test-startup-exec", 5},
-      {"test-statement-diagnostics", 45},
+      {"test-statement-diagnostics", 30},
       {"test-static-initializers", 30},
       {"test-stock-once", 50},
       {"test-storage-files", 5},
@@ -462,7 +465,7 @@ static unsigned Weight(std::string_view target)
       {"test-task-cleanup-1", 20},
       {"test-task-cleanup-2", 15},
       {"test-task-output", 15},
-      {"test-task-report", 30},
+      {"test-task-report", 25},
       {"test-task-shortcuts", 15},
       {"test-task-wait", 10},
       {"test-terminal-file-menu", 45},
@@ -477,13 +480,13 @@ static unsigned Weight(std::string_view target)
       {"test-top-statements", 15},
       {"test-tosz", 5},
       {"test-tour-basics", 5},
-      {"test-tour-debugging", 25},
+      {"test-tour-debugging", 15},
       {"test-tour-filter", 15},
       {"test-tour-links", 20},
       {"test-tour-macros", 35},
       {"test-tour-masks", 15},
       {"test-tour-programs", 25},
-      {"test-tour-search", 45},
+      {"test-tour-search", 25},
       {"test-tour-source", 25},
       {"test-tour-suite", 15},
       {"test-tour-type", 15},
@@ -630,7 +633,9 @@ int main(int argc,char **argv) try
   // Start the longest software fallbacks early. Use measured times
   // when assigning the rest of each runner's work.
   const auto priority=[](const std::string &target) {
+    if (target=="test-native-install-wizard") return 170U;
     if (target=="test-fixed-point-lecture") return 150U;
+    if (target=="test-tour-search") return 75U;
     if (target=="test-processor-services" || target=="test-predator-prey-4")
       return 90U;
     return Weight(target);
@@ -649,7 +654,7 @@ int main(int argc,char **argv) try
     // The installer copies two partitions while the other guests boot.
     // Give it and the four-CPU targets separate runners where possible.
     const bool heavy=FourCPUs(target) || target=="test-native-install-wizard";
-    // Spread accelerated boots across runners before pairing them.
+    // Prefer the runner with fewer accelerated targets.
     const bool accelerated=kvm.contains(target);
     auto &shard=*std::ranges::min_element(shards,{},[=](const Shard &s) {
       return std::tuple{heavy?s.heavy:0U,accelerated?s.accelerated:0U,s.seconds};
