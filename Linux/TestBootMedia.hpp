@@ -208,6 +208,9 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseRbp"};
 constexpr std::string_view compiler_public_names[]{
+    "KeyMapKeyMStrPrint", "KeyMapKeyPrint", "KeyMapCtrlAltFamily",
+    "KMComparePrepare", "KMCompare", "KeyMapFamily2", "KeyMapFamily", "KeyMap",
+    "TipOfDay", "SettingsPush", "SettingsPop2", "SettingsPop",
     "PCILookUpSingle", "PCILookUpDevs", "PCIRep",
     "MemBIOSRep", "MemPageRep", "SinPhaseCont",
     "SndWaveCtrlNew", "SndWaveCtrlDel", "SndWaveAddBuf",
@@ -789,7 +792,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MStrPrint", "PutFileLink", "StrNew", "StrLastRem",
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocPutKey", "DocEntryNewTag", "DocDel", "Print",
-      "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
+      "User", "WinToTop", "ScanCode2KeyName", "SrcEdLink", "QSortI64",
+      "PostMsg", "Sleep", "DocNew", "DocInsDoc", "DocMax",
+      "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Load", "CopySingle",
       "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "DirContextNew", "DirContextDel",
       "DirNew", "LinkedLstCnt", "Now", "ScanFlags", "StrFirstRem", "StrPrintFlags", "throw",
@@ -897,7 +902,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp",
       "DocReadCpp", "DocReadAtCpp", "DocWriteChecked",
-      "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
+      "StrCpyCpp"};
+  constexpr std::string_view training_imports[]{
+      "Char2ScanCodeCpp", "ScanCode2CharCpp", "RandU16Cpp",
+      "CdGuestCpp", "GrPaletteSetCpp", "DirCurChecked"};
   constexpr std::string_view win_registry_imports[]{"tSCpp", "RegWriteCpp"};
   constexpr std::string_view float_imports[]{
       "F64FromI64", "F64MulBits", "F64DivBits", "F64AddBits", "F64SubBits",
@@ -929,7 +937,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_imports) + std::size(doc_conversion_imports) +
-            std::size(file_and_capture_imports) +
+            std::size(file_and_capture_imports) + std::size(training_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
             std::ranges::all_of(utility_imports, [&](auto name) {
@@ -953,7 +961,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             }) &&
             !import_names.contains("__unholyos_sysv.BibleLine2VerseCpp") &&
             import_names.contains("char_bmp_word") && import_names.contains("rev_bits_table") &&
-            data_imports == 62 + std::size(device_data) &&
+            data_imports == 64 + std::size(device_data) &&
+            import_names.contains("ac") && import_names.contains("keydev") &&
             !import_names.contains("blkdev_text_attr") &&
             !import_names.contains("drv_text_attr") &&
             std::ranges::all_of(device_data,[&](auto name) {
@@ -981,6 +990,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(file_and_capture_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            std::ranges::all_of(training_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(doc_conversion_imports, [&](auto name) {

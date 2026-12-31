@@ -1821,6 +1821,15 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"MsHardPktRead","MsHardRst","KbdMsRst"})
     adapter_source(name,"Kernel/SerialDev/Mouse",true);
   adapter_source("MsHardGetType","Kernel/SerialDev/Mouse");
+  for (const std::string name:{"Char2KeyName","ScanCode2KeyName"}) {
+    check(destination(name),name+"GuestCpp(");
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
+  }
+  for (const std::string name:{"KeyMapKeyMStrPrint","KeyMapKeyPrint","KeyMapCtrlAltFamily",
+                              "KeyMapFamily2","KeyMapFamily"}) {
+    check(destination(name+"Cpp"),name+"(");
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+",");
+  }
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");

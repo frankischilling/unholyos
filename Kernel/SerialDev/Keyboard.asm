@@ -7,7 +7,7 @@ GLOBAL KbdCmdFlushHC,KbdBuildSCHC,KbdPktReadHC,KbdHndlrHC
 GLOBAL KbdCmdSendHC,KbdCmdReadHC,KbdLEDsSetHC,KbdMsCmdAckHC
 EXTERN KbdCmdSendCpp,KbdCmdReadCpp,KbdLEDsSetCpp,KbdMsCmdAckCpp
 EXTERN KbdCmdFlush,KbdBuildSCCpp,KbdPktRead,KbdHndlrCpp
-EXTERN KbdTypeMaticCpp,Char2ScanCodeCpp,ScanCode2CharCpp,Char2KeyNameCpp,ScanCode2KeyNameCpp
+EXTERN KbdTypeMaticCpp,Char2ScanCodeCpp,ScanCode2CharCpp,Char2KeyNameGuestCpp,ScanCode2KeyNameGuestCpp
 EXTERN KbdInitCpp,KbdMsgsQue,KbdMsEvtTimeCpp
 
 SECTION .data
@@ -42,8 +42,8 @@ HOLYC_PRINT KbdMsCmdAckHC,KbdMsCmdAckCpp,0
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
-HOLYC_CPP Char2KeyNameHC,Char2KeyNameCpp,2
-HOLYC_CPP ScanCode2KeyNameHC,ScanCode2KeyNameCpp,1
+HOLYC_COMMAND Char2KeyNameHC,Char2KeyNameGuestCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND ScanCode2KeyNameHC,ScanCode2KeyNameGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP KbdBuildSCHC,KbdBuildSCCpp,4
 HOLYC_CPP KbdPktReadHC,KbdPktRead,0
 HOLYC_CPP KbdInitHC,KbdInitCpp,0

@@ -201,7 +201,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TSSAlloc FocusExit AdamOrder TaskTypes DocExecContext
 VMWARE_DOC_PROBES += CommandFrames StreamCallers InitCallers EmbeddedCallers AsmFrames AsmRelocations
-VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
+VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocActions DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageErrors ImageTransferTime DiskLockTime

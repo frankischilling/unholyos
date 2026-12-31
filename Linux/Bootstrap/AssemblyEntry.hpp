@@ -64,7 +64,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
           return {name,global,{},false,callee};
         if (((token=="BLK_TRANSFER" || adapter) && suffix=="GuestCpp") ||
             (token=="DRV_LOOKUP" && suffix=="Cpp") ||
-            (adapter && suffix=="AdapterCpp") || (token=="HOLYC_CPP" && suffix.empty()) ||
+            (adapter && suffix=="AdapterCpp") || (adapter && suffix.empty()) ||
             (token=="HEAP_ALLOC_HOLYC" &&
              (suffix=="Cpp" || suffix=="OrThrowCpp" ||
               suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")))

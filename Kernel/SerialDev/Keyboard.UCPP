@@ -275,7 +275,16 @@ uint8_t num_lock_map[0x100]{
 };
 }
 
-extern "C" char *Char2KeyNameCpp(int64_t ch, uint8_t include_ctrl)
+extern "C" void StrNewHC(),Char2KeyNameHC(),_FREE();
+
+static char *KeyNameCopy(const char *name,CExeFrame frame)
+{
+  if (frame.execute)
+    return reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+  return StrNew(name,CurrentTask()->data_heap);
+}
+
+extern "C" char *Char2KeyNameGuestCpp(int64_t ch,uint8_t include_ctrl,CExeFrame frame)
 {
   char buf[16]{};
   const char *name = buf;
@@ -301,10 +310,15 @@ extern "C" char *Char2KeyNameCpp(int64_t ch, uint8_t include_ctrl)
              (char_bmp_printable[ch / 32] & (1U << (ch % 32)))) {
     buf[0] = ch;
   }
-  return StrNew(name, CurrentTask()->data_heap);
+  return KeyNameCopy(name,frame);
 }
 
-extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
+extern "C" char *Char2KeyNameCpp(int64_t ch,uint8_t include_ctrl)
+{
+  return Char2KeyNameGuestCpp(ch,include_ctrl,{});
+}
+
+extern "C" char *ScanCode2KeyNameGuestCpp(int64_t sc,CExeFrame frame)
 {
   char buf[STR_LEN];
   *buf=0;
@@ -319,9 +333,13 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
     append("      ");
 
   if (auto ch = ScanCode2CharCpp(sc & 255)) {
-    auto *st = Char2KeyNameCpp(ch, false);
+    auto *st=frame.execute?reinterpret_cast<char *>(frame.Invoke(
+        reinterpret_cast<void *>(uintptr_t(ch)),Char2KeyNameHC,false)):Char2KeyNameCpp(ch,false);
     append(st);
-    Free(st);
+    if (frame.execute)
+      frame.Invoke(st,_FREE);
+    else
+      Free(st);
   } else {
     // Keep the switch labels together and index their strings by scan code.
     static constexpr auto keys=[] {
@@ -370,7 +388,12 @@ extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
     if (auto at=keys.offset[uint8_t(sc)])
       append(keys.names+at);
   }
-  return StrNew(buf, CurrentTask()->data_heap);
+  return KeyNameCopy(buf,frame);
+}
+
+extern "C" char *ScanCode2KeyNameCpp(int64_t sc)
+{
+  return ScanCode2KeyNameGuestCpp(sc,{});
 }
 
 static bool KbdCtrlAltDown(uint64_t sc)

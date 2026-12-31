@@ -118,10 +118,11 @@ struct CAssemblyLinks
     RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==193+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==195+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("KExePrintHC") && sites.contains("CompilerImport") &&
                          sites.contains("KCopyHC") && sites.contains("KMoveHC") &&
                          sites.contains("KScrnCastCDateDelta") && sites.contains("ScrnCastCDateDelta") &&
+                         sites.contains("KKeyMapCtrlAltFamilyHC") && sites.contains("KKeyMapFamilyHC") &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
@@ -150,6 +151,13 @@ struct CAssemblyLinks
     check(destination("KMoveHC"),"COMPILER_IMPORT KMoveHC,288");
     check(destination("KScrnCastCDateDelta"),"COMPILER_IMPORT KScrnCastCDateDelta,296");
     check(destination("ScrnCastCDateDelta"),"ScrnCastCDateDelta:");
+    check(destination("KKeyMapCtrlAltFamilyHC"),"COMPILER_IMPORT KKeyMapCtrlAltFamilyHC,304");
+    check(destination("KKeyMapFamilyHC"),"COMPILER_IMPORT KKeyMapFamilyHC,312");
+    for (const std::string name:{"KeyMapKeyMStrPrint","KeyMapKeyPrint","KeyMapCtrlAltFamily",
+                                 "KeyMapFamily2","KeyMapFamily","KeyMap","TipOfDay","SettingsPush",
+                                 "SettingsPop","SPutChar","OutStr","MPrintQ","MPrintq",
+                                 "Char2KeyName","ScanCode2KeyName"})
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

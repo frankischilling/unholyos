@@ -1,20 +1,28 @@
 #include "DolDoc/DolDoc.UHPP"
 
-extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags)
+extern "C" void DirCurHC(),CdHC(),SettingsPop2HC();
+
+extern "C" CTaskSettings *SettingsPush(CTask *task,int64_t flags,CExeFrame frame)
 {
   if (!task)
     task = CurrentTask();
   if (!TaskValidateCpp(task))
     return nullptr;
-  auto *tmpse =
-      reinterpret_cast<CTaskSettings *>(CAllocCpp(sizeof(CTaskSettings), task));
-  if (!tmpse)
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
-  uint64_t error;
-  tmpse->cur_dir=DirCurChecked(task,task,&error);
-  if (error) {
-    Free(tmpse);
-    RaiseHolyC(error);
+  CTaskSettings *tmpse;
+  if (frame.execute) {
+    tmpse=reinterpret_cast<CTaskSettings *>(frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CTaskSettings)),CAllocHC,task));
+    tmpse->cur_dir=reinterpret_cast<char *>(frame.Invoke(task,DirCurHC,task));
+  } else {
+    tmpse=reinterpret_cast<CTaskSettings *>(CAllocCpp(sizeof(CTaskSettings),task));
+    if (!tmpse)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    uint64_t error;
+    tmpse->cur_dir=DirCurChecked(task,task,&error);
+    if (error) {
+      Free(tmpse);
+      RaiseHolyC(error);
+    }
   }
   tmpse->draw_it = task->draw_it;
   GrPaletteGetCpp(tmpse->palette);
@@ -62,17 +70,23 @@ extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags)
   return tmpse;
 }
 
+extern "C" CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags)
+{
+  return SettingsPush(task,flags,{});
+}
+
 extern "C" void SettingsPop2(CTask *task, const CTaskSettings *tmpse)
 {
   if (auto *doc = DocPutCpp(task)) {
-    constexpr auto mask =
-        DOCF_HIDE_CURSOR | DOCF_DONT_HIGHLIGHT_CURSOR | DOCF_NO_SCROLL_BARS;
-    const uint64_t flags =
-        (!tmpse->hide_cursor ? DOCF_HIDE_CURSOR : 0) |
-        (!tmpse->highlight_cursor ? DOCF_DONT_HIGHLIGHT_CURSOR : 0) |
-        (!tmpse->scroll ? DOCF_NO_SCROLL_BARS : 0);
-    __atomic_fetch_and(&doc->flags, ~mask, __ATOMIC_RELAXED);
-    __atomic_fetch_or(&doc->flags, flags, __ATOMIC_RELAXED);
+    auto restore=[&](uint64_t mask,bool show) {
+      if (show)
+        __atomic_fetch_and(&doc->flags,~mask,__ATOMIC_RELAXED);
+      else
+        __atomic_fetch_or(&doc->flags,mask,__ATOMIC_RELAXED);
+    };
+    restore(DOCF_HIDE_CURSOR,tmpse->hide_cursor);
+    restore(DOCF_DONT_HIGHLIGHT_CURSOR,tmpse->highlight_cursor);
+    restore(DOCF_NO_SCROLL_BARS,tmpse->scroll);
   }
 
   WinBorderCpp(tmpse->border, task);
@@ -93,7 +107,7 @@ extern "C" void SettingsPop2(CTask *task, const CTaskSettings *tmpse)
   SndCpp(0);
 }
 
-extern "C" void SettingsPop(CTask *task,int64_t flags,uint64_t old_full_refresh)
+extern "C" void SettingsPop(CTask *task,int64_t flags,CExeFrame frame,uint64_t old_full_refresh)
 {
   if (!task)
     task = CurrentTask();
@@ -101,8 +115,13 @@ extern "C" void SettingsPop(CTask *task,int64_t flags,uint64_t old_full_refresh)
     return;
   if (auto *tmpse = task->next_settings) {
     task->next_settings = tmpse->next;
-    CdGuestCpp(tmpse->cur_dir,false);
-    Free(tmpse->cur_dir);
+    if (frame.execute) {
+      frame.Invoke(tmpse->cur_dir,CdHC,false);
+      frame.Invoke(tmpse->cur_dir,_FREE);
+    } else {
+      CdGuestCpp(tmpse->cur_dir,false);
+      Free(tmpse->cur_dir);
+    }
     task->draw_it = tmpse->draw_it;
     task->task_end_cb = tmpse->task_end_cb;
 
@@ -118,15 +137,23 @@ extern "C" void SettingsPop(CTask *task,int64_t flags,uint64_t old_full_refresh)
         SuspendCpp(task->song_task, false);
     }
 
-    SettingsPop2(task, tmpse);
+    auto restore=[&] {
+      if (frame.execute)
+        frame.Invoke(task,SettingsPop2HC,tmpse);
+      else
+        SettingsPop2(task,tmpse);
+    };
+    restore();
     RefreshCpp(1,true,old_full_refresh);
-    SettingsPop2(task, tmpse);
-
-    Free(tmpse);
+    restore();
+    if (frame.execute)
+      frame.Invoke(tmpse,_FREE);
+    else
+      Free(tmpse);
   }
 }
 
 extern "C" void SettingsPopCpp(CTask *task,int64_t flags)
 {
-  SettingsPop(task,flags,0);
+  SettingsPop(task,flags,{},0);
 }

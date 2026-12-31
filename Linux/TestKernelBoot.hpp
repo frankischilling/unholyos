@@ -500,7 +500,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
             "A compiler control reverse import points outside its loaded module");
     }
     constexpr const char *commands[]{
-        "ExePrint","Copy","Move","__unholyos_sysv.ScrnCastCDateDelta"};
+        "ExePrint","Copy","Move","__unholyos_sysv.ScrnCastCDateDelta",
+        "KeyMapCtrlAltFamily","KeyMapFamily"};
     static_assert(offsetof(CCompilerImports,ExePrint)+sizeof(commands)==sizeof(CCompilerImports));
     const auto entries=ReadPhysical<std::size(commands)>(vm,bindings+offsetof(CCompilerImports,ExePrint));
     for (size_t i=0;i<std::size(commands);i++) {

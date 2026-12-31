@@ -44,7 +44,7 @@ Bool NativeLinkPair(U8 *name,U8 *base)
 
 Bool NativeTrainingBytes(U8 *pc,I64 size,U8 *name)
 {
-  U8 *link,*sig=MStrPrint("HOLYC_CPP %sHC,",name);
+  U8 *link,*sig=MStrPrint("HOLYC_COMMAND %sHC,",name);
   I64 i;
   Bool ok=TRUE;
   for (i=0;i<size;i++) {
@@ -58,23 +58,15 @@ Bool NativeTrainingBytes(U8 *pc,I64 size,U8 *name)
 
 // Adam compiled this function before binding it to Training.asm.
 // Check both bodies even when DolDocOverview's address moves elsewhere.
-Bool NativeTrainingRow(U8 *name,U8 *shared=NULL)
+Bool NativeTrainingRow(U8 *name,I64 size)
 {
   CHashFun *f=HashFind(name,Fs->hash_table,HTT_FUN);
-  U8 *pc,*link,*sig,*src,*old,*jump;
-  I64 size=15;
+  U8 *pc,*link,*sig,*src,*old;
   Bool ok;
   if (!f || !f->dbg_info) return FALSE;
   pc=f->exe_addr;
   old=f->dbg_info->body[0];
-  if (!old || old==pc || *pc!=0xE8 || pc[5]!=0xE8) return FALSE;
-  jump=pc+10;
-  if (shared) {
-    if (*jump!=0xEB || jump[1]<128) return FALSE;
-    size=12;
-    jump=pc+size+jump[1]-256;
-  }
-  if (*jump!=0xE9) return FALSE;
+  if (!old || old==pc || *pc!=0x55 || pc[size-1]!=0xC3) return FALSE;
   sig=MStrPrint("%s(",name);
   link=MStrPrint("MN:%s",name);
   ok=NativeLinkRow(link,":/Adam/Training.HC",sig);
@@ -86,7 +78,6 @@ Bool NativeTrainingRow(U8 *name,U8 *shared=NULL)
   if (!src || !StrMatch(":/Adam/Training.HC",src)) ok=FALSE;
   Free(src);Free(sig);
   if (!NativeTrainingBytes(pc+1,size-1,name)) ok=FALSE;
-  if (shared && !NativeTrainingBytes(jump,5,shared)) ok=FALSE;
   return ok;
 }
 
@@ -161,6 +152,9 @@ Bool NativeAssemblyRows()
   return idle && NativeCodeRow(idle->val,-1,0xF4,":/Kernel/Sched.asm","HLT") &&
     NativeCodeRow(&BlkWrite,-1,0xC3,utils,"BLK_TRANSFER BlkReadHC,") &&
     NativeCodeRow(&BlkWriteZero,-1,0xC3,utils,"BLK_TRANSFER BlkWriteHC,") &&
+    NativeCodeRow(&StrPrint,-36,0xE8,utils,"HC_INVOKE_USER") &&
+    NativeCodeRow(&StrPrint,-31,0xFF,utils,"RDX") &&
+    NativeCodeRow(&StrPrint,-29,0xE9,utils,"HC_INVOKE_LEAVE") &&
     NativeCodeRow(&StrPrint,-24,0x55,utils,"PUSH") &&
     NativeCodeRow(&StrPrint,-1,0xC3,utils,"RET") &&
     NativeCodeRow(&LexExcept,41,0x55,ex,"PUSH") &&
@@ -365,9 +359,10 @@ U0 DocNativeLinks()
   if (NativeKernelRows("RedSeaValidate","BlkDev/FileSysRedSea",TRUE,TRUE)==15) bits|=128;
   "Kernel label rows %X DONE\n",bits;
   bits=0;
-  if (NativeTrainingRow("KeyMapFamily","KeyMapKeyMStrPrint")) bits|=1;
-  if (NativeTrainingRow("KeyMap")) bits|=2;
-  if (NativeTrainingRow("TipOfDay","KeyMap")) bits|=4;
+  // Include each adapter's callback into the caller's HolyC frame.
+  if (NativeTrainingRow("KeyMapFamily",142)) bits|=1;
+  if (NativeTrainingRow("KeyMap",130)) bits|=2;
+  if (NativeTrainingRow("TipOfDay",130)) bits|=4;
   "Training rows %X DONE\n",bits;
   bits=0;
   if (NativeAdamRow("GodInit","HolySpirit",TRUE)) bits|=1;

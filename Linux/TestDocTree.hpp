@@ -38,6 +38,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Sprite writer 1FF DONE\n",{},true},
     {"key-output-frames","/KeyOutputFrames.HC","","Key device frames "," DONE",
      "Key device frames FFFFFFFFFFF DONE\n",{},true},
+    {"training-frames","/TrainingFrames.HC","","Training frames "," DONE",
+     "Training frames 7F 0 DONE\n",{},true},
     {"prompt-input","/PromptInput.HC","","Prompt input "," DONE",
      "Prompt input 3FFF FF 7F DONE\n",{},true},
     {"define-links","/DefineLinks.HC","","Define links "," DONE",

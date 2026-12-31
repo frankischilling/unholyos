@@ -34,6 +34,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocOutputFrames.HC");
   start+="\n"+Source("SpriteWriteFrames.HC");
   start+="\n"+Source("KeyOutputFrames.HC");
+  start+="\n"+Source("TrainingFrames.HC");
   start+="\n"+Source("PromptInput.HC");
   start+="\n"+Source("DefineLinks.HC");
   start+="\n"+Source("HashFrames.HC");
@@ -447,7 +448,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Relocation callers ","3FF 1FF DONE"},
       {"Doc output frames ","7FFFFFFFF DONE"},
       {"Sprite writer ","1FF DONE"},
-      {"Key device frames ","FFFFFFFFFFF DONE"},
+      {"Key device frames ","FFFFFFFFFFF DONE"},{"Training frames ","7F 0 DONE"},
       {"Prompt input ","3FFF FF 7F DONE"},
       {"Define links ","2FF 0 3F DONE"},
       {"Hash frames ","1FFF DONE"},

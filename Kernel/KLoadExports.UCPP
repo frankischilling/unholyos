@@ -65,8 +65,6 @@ COdeF64 *D3AddEquCpp(COdeF64 *sum, const COdeF64 *d);
 COdeF64 *D3SubEquCpp(COdeF64 *diff, const COdeF64 *d);
 COdeF64 *D3MulEquCpp(COdeF64 *prod, COdeF64 s);
 COdeF64 *D3DivEquCpp(COdeF64 *quot, COdeF64 s);
-CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
-void SettingsPopCpp(CTask *task,int64_t flags);
 char *SpriteElem2SummaryCpp(const CSprite *elem);
 int64_t Mat4x4NormSqr65536Cpp(const int64_t *r);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
@@ -359,9 +357,6 @@ void DocNewHC(), DocRstHC(), DocDelHC(), DocLoadHC(), DocSizeHC(), DocSaveHC();
 void IsEditableTextHC(), DocEntryNewBaseHC(), DocEntryNewTagHC(), DocEntrySizeHC();
 void DocRemSoftNewLinesHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
-void KeyMapKeyMStrPrintHC(),KeyMapKeyPrintHC(),KeyMapCtrlAltFamilyHC();
-void KMComparePrepareHC(),KMCompareHC(),KeyMapFamily2HC(),KeyMapFamilyHC();
-void KeyMapHC(),TipOfDayHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC(), EdLineUpHC(), EdLineDownHC();
 void EdCurU8HC(), EdCursorLeftHC(), EdCursorRightHC();
@@ -425,7 +420,7 @@ void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
 void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFileEdHC(),
      PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(), PopUpFileHC(),
      PopUpRunFileHC(), EdLinkCvtHC(), DocCenterHC(), DocCollapseHC();
-void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
+void WinBorderHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();

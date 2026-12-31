@@ -320,9 +320,9 @@ Those responsibilities stay in their reference subsystems. The native
 the reference uses `Call(machine_code)` at that point.
 
 `Kernel/KExts.UHPP`, `KExts.UCPP`, and `KExts.asm` implement the native
-calls from the kernel image into the compiler module. The 38 fields in
-`CCompilerImports` hold 37 function pointers and the address of `cmp`.
-Assertions check the 304-byte size and every slot offset. Each assembly
+calls from the kernel image into the compiler module. The 40 fields in
+`CCompilerImports` hold 39 function pointers and the address of `cmp`.
+Assertions check the 320-byte size and every slot offset. Each assembly
 entry checks the published table and its target using `R11`, then tail-jumps without
 changing arguments or the stack. An unavailable entry raises the
 existing `UndefExt` exception. This is a C++ adaptation of the compiler
@@ -338,8 +338,10 @@ integer result. Binding the private names to `ExePutSCpp` or
 `ExeFileCpp` would cross incompatible return conventions.
 
 `LoadCompilerImports` in `Kernel/KLoad.UCPP` inspects the loaded
-module's own records once for all 38 targets and the initialization
-status. It matches the public names `ExePrint`, `Copy` and `Move` directly.
+module's own records once for all 40 targets and the initialization
+status. It matches the HolyC names `ExePrint`, `Copy`, `Move`,
+`KeyMapCtrlAltFamily` and `KeyMapFamily` directly. AutoComplete passes
+the focus task and modifier flags through these last two adapters.
 The C++ entries, including `ScrnCastCDateDelta`, use the
 `__unholyos_sysv.` prefix. Each target must be a unique relative export
 inside the module's payload. The binder checks the size and alignment
