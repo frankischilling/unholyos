@@ -492,6 +492,19 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 test: $(PREDATOR_PREY_TESTS)
 
 DOLDOC_HD_TESTS := test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
+CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
+                 test-internal-types test-class-records test-bit-field test-frame-ptr \
+                 test-address-fold test-register-allocation test-backend test-uasm-aot \
+                 test-adam-math test-adam-mem test-hash-lookup test-strings \
+                 test-doc-callbacks test-storage-io test-file-bmp test-file-backed-redsea \
+                 test-adam-task test-kernel-c test-compiler-init test-function-records-layout \
+                 test-compiler-trace test-compiler-pass-trace test-source-directives \
+                 test-lex-expression test-lex-literal test-lex-save-points test-optimizer \
+                 test-zero-width test-size-offset test-computed-scalar-deref test-unary-types \
+                 test-fixed-array-init test-asm-directives test-asm-calls test-asm-context \
+                 test-stream-context test-launch-path test-prompt-path test-color-conversions \
+                 test-doc-print test-doc-to-txt
+
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-fixed-point-lecture test-ostest-apps test-tour-macros \
@@ -502,11 +515,12 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
                 test-supplemental-memory test-storage-iso test-boot-database test-tour-search \
-                test-tour-debugging test-task-report test-statement-diagnostics
+                test-tour-debugging test-task-report test-statement-diagnostics $(CI_TEXT_TESTS)
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
 $(CI_KVM_TESTS) test-native-kernel-pack test-packed-kernel-accounts \
   test-packed-kernel-config test-packed-debug: private export FRAME_ACCEL ?= kvm:tcg
+$(CI_TEXT_TESTS): private export TEXT_PROBE_ACCEL = $(FRAME_ACCEL)
 endif
 
 DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup $(DOLDOC_HD_TESTS)

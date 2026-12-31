@@ -30,7 +30,7 @@ static unsigned Weight(std::string_view target)
   // Round hosted medians to five seconds. Boot.md records the runs and
   // explains the extra time allowed for software emulation.
   // Count every boot in the recipe and estimate host-only work locally.
-  // Bling and CPURep run alone, so charge them for all four Make slots.
+  // Bling and CPURep run alone, so charge them for all six Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-ac-callbacks", 10},
       {"test-account-home", 5},
@@ -69,7 +69,7 @@ static unsigned Weight(std::string_view target)
       {"test-ata-whole-device", 5},
       {"test-atapi-retry-read", 10},
       {"test-autocomplete-reset", 10},
-      {"test-backend", 25},
+      {"test-backend", 15},
       {"test-big-guns", 15},
       {"test-bit-field", 5},
       {"test-bitmap-editor", 15},
@@ -77,8 +77,8 @@ static unsigned Weight(std::string_view target)
       {"test-bitmap-points", 20},
       {"test-bitmap-transform", 20},
       {"test-black-diamond", 10},
-      {"test-bling", 45},
-      {"test-bling-include", 45},
+      {"test-bling", 65},
+      {"test-bling-include", 65},
       {"test-bmp-codecs", 10},
       {"test-boot-case-3072", 15},
       {"test-boot-case-4608", 10},
@@ -121,7 +121,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-failures-adam-core", 40},
       {"test-compiler-failures-adam-graphics", 45},
       {"test-compiler-failures-desktop", 40},
-      {"test-compiler-failures-module", 15},
+      {"test-compiler-failures-module", 25},
       {"test-compiler-failures-opcodes", 5},
       {"test-compiler-headers", 20},
       {"test-compiler-init", 10},
@@ -132,7 +132,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-warning", 20},
       {"test-computed-scalar-deref", 5},
       {"test-core-language-demos", 25},
-      {"test-cpu-rep", 40},
+      {"test-cpu-rep", 60},
       {"test-curve-native", 15},
       {"test-dc-callback-identity", 10},
       {"test-dc-native", 20},
@@ -162,7 +162,7 @@ static unsigned Weight(std::string_view target)
       {"test-doc-bin-commands", 10},
       {"test-doc-border-labels", 15},
       {"test-doc-border-title", 15},
-      {"test-doc-callbacks", 50},
+      {"test-doc-callbacks", 35},
       {"test-doc-clipboard", 30},
       {"test-doc-display", 15},
       {"test-doc-find", 50},
@@ -415,7 +415,7 @@ static unsigned Weight(std::string_view target)
       {"test-static-initializers", 30},
       {"test-stock-once", 50},
       {"test-storage-files", 5},
-      {"test-storage-io", 20},
+      {"test-storage-io", 10},
       {"test-storage-iso", 20},
       {"test-storage-lifecycle", 5},
       {"test-stream-context", 10},

@@ -5,7 +5,7 @@ static const char *TextProbeAccel(std::string_view mode)
   if (mode=="--processor-services" || mode=="--function-records" ||
       mode=="--storage-iso" || mode=="--source-map" || mode=="--progress" || mode=="--database")
     return std::getenv("FRAME_ACCEL");
-  return nullptr;
+  return mode.ends_with("-reference") ? nullptr : std::getenv("TEXT_PROBE_ACCEL");
 }
 
 static CMonitorCPU TextProbeCPU(std::string_view mode)
@@ -120,11 +120,18 @@ static int TestTextProgram(int argc, char **argv, bool reference,
       for (const auto &probe:probes)
         VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                               probe.source+1);
-    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
+    const auto *accel=reference ? nullptr : TextProbeAccel(argv[1]);
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,
                 reference,false,{},cpus);
-    vm.Connect();
+    vm.Connect(accel);
+    std::string boot;
+    if (!reference) {
+      // A single requested result can share a DVD with many startup probes.
+      vm.ResetDeadline(60s);
+      boot=vm.WaitSerial(dir/"serial.log",BOOT_MARKER,0,30s,{},true);
+    }
     DriveCharacterGraphics(
-        vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference, false,
+        vm, dir, boot, reference, false,
         false, false, false, false, false, false, false, probes, sources);
     vm.Quit();
     if (argc == 4)
