@@ -350,10 +350,9 @@ extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,
   MemberAddLinked(cc,member,owner,mode,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" CMemberLst *MemberLstNewCpp(int64_t reg)
+extern "C" CMemberLst *MemberLstNewCpp(int64_t reg,CExeFrame frame)
 {
-  auto *member=reinterpret_cast<CMemberLst *>(
-      CAlloc(sizeof(CMemberLst),CurrentTask()->data_heap));
+  auto *member=CCmpHeap(&frame).Zero<CMemberLst>();
   if (member)
     member->reg=reg;
   return member;

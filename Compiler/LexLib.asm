@@ -28,7 +28,7 @@ HOLYC_CPP MemberMetaFindHC,MemberMetaFindCpp,2
 HOLYC_CPP MemberFindHC,MemberFindCpp,2
 HOLYC_CPP MemberClassBaseFindHC,MemberClassBaseFindCpp,2
 HOLYC_CPP MemberAddHC,MemberAddCpp,4
-HOLYC_CPP MemberLstNewHC,MemberLstNewCpp,1
+HOLYC_COMMAND MemberLstNewHC,MemberLstNewCpp,1,0,HC_CALL_USER
 HOLYC_CPP MemberLstCmpHC,MemberLstCmpCpp,3
 HOLYC_COMMAND MemberLstDelHC,MemberLstDelGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND ClassMemberLstDelHC,ClassMemberLstDelCpp,1,0,HC_CALL_USER

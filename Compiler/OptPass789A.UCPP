@@ -1,6 +1,8 @@
 #include "CompilerB.UHPP"
 
 // Late passes over Terry A. Davis's linked Compiler/OptPass789A.HC records.
+extern "C" void ICLeaHC(),ICSwitchHC();
+
 static void OptAbs(const CCmpHeap &heap,CAOTCtrl &aotc,int64_t rip,uint8_t type=AAT_ADD_U64)
 {
   auto *a=static_cast<CAOTAbsAddrABI *>(PrsMemory(heap.Zero<CAOTAbsAddrABI>()));
@@ -207,7 +209,11 @@ static OptCopy OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t
     case IC_STR_CONST:
     case IC_GET_LABEL:
       n=reinterpret_cast<uintptr_t>(lb->addr)+(aot?cc.aotc->rip:base);
-      ICLeaCpp(i,ICTypeBits(i.res.type),i.res.reg,i.res.disp,MDF_RIP_DISP32+RT_PTR,0,n,cc,buf,rip2);
+      if (heap.frame)
+        heap.frame->Invoke(&i,ICLeaHC,ICTypeBits(i.res.type),i.res.reg,i.res.disp,
+                           MDF_RIP_DISP32+RT_PTR,0,n,&cc,buf,rip2);
+      else
+        ICLeaCpp(i,ICTypeBits(i.res.type),i.res.reg,i.res.disp,MDF_RIP_DISP32+RT_PTR,0,n,cc,buf,rip2);
       break;
     case IC_ASM: {
       auto *a=reinterpret_cast<CAOTABI *>(i.ic_data);
@@ -433,7 +439,11 @@ static OptCopy OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,u
         ICFPreIncDecCpp(cc,i,CMP_TEMPLATE_DEC,rip2);
       break;
     case IC_LEA:
-      ICLeaCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,cc,buf,rip2);
+      if (heap.frame)
+        heap.frame->Invoke(&i,ICLeaHC,ICTypeBits(res.type),res.reg,res.disp,
+                           ICTypeBits(a.type),a.reg,a.disp,&cc,buf,rip2);
+      else
+        ICLeaCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,cc,buf,rip2);
       break;
     case IC_POWER:
       ICFPowCpp(cc,i,buf,rip2);
@@ -803,7 +813,10 @@ static OptCopy OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,u
     case IC_OUT_U8:  OptPort(i,rip2,true,1); break;
     case IC_NOBOUND_SWITCH:
     case IC_SWITCH:
-      ICSwitchCpp(i,rip,i.base.ic_code==IC_NOBOUND_SWITCH,cc,base,rip2);
+      if (heap.frame)
+        heap.frame->Invoke(&i,ICSwitchHC,rip,i.base.ic_code==IC_NOBOUND_SWITCH,&cc,base,rip2);
+      else
+        ICSwitchCpp(i,rip,i.base.ic_code==IC_NOBOUND_SWITCH,cc,base,rip2);
       break;
     case IC_CALL_START:
     case IC_PUSH_REGS:

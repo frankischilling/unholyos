@@ -214,12 +214,6 @@ static CCodeMisc *COCMiscInit(CCmpCtrl &cc,int64_t type,CCodeMisc *cm)
   return cm;
 }
 
-CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size)
-{
-  return COCMiscInit(cc,type,static_cast<CCodeMisc *>(
-      PrsAlloc(CAlloc(size,CurrentTask()->data_heap))));
-}
-
 extern "C" CCodeMisc *COCMiscNewGuestCpp(CCmpCtrl &cc,int64_t type,CExeFrame frame)
 {
   return COCMiscInit(cc,type,static_cast<CCodeMisc *>(
@@ -228,7 +222,7 @@ extern "C" CCodeMisc *COCMiscNewGuestCpp(CCmpCtrl &cc,int64_t type,CExeFrame fra
 
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type)
 {
-  return COCMiscAlloc(cc,type,sizeof(CCodeMisc));
+  return COCMiscNewGuestCpp(cc,type,{});
 }
 
 extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name)

@@ -44,14 +44,19 @@ static void OptAssignRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t c
   }
 }
 
+extern "C" void OptMVCompareHC();
+
 static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t count,
-                            uint32_t used,const CCmpCaller &caller)
+                            uint32_t used,const CCmpCaller &caller,const CCmpHeap &heap)
 {
   auto &fun=*cc.htc.fun;
   fun.used_reg_mask=(fun.used_reg_mask&~OPT_LOCAL_REGS)|used;
   if ((cc.opts&(1LL<<OPTf_NO_REG_VAR)) || (cc.flags&CCF_NO_REG_OPT))
     return;
-  QSortNative(mv,count,sizeof(*mv),OptMVCompare);
+  if (heap.frame)
+    heap.frame->Invoke(mv,QSortHC,count,sizeof(*mv),OptMVCompareHC);
+  else
+    QSortNative(mv,count,sizeof(*mv),OptMVCompare);
   while (count && !mv[count-1].score)
     --count;
   int64_t j=0;
@@ -444,7 +449,7 @@ missing:
     }
   }
   if (cc.htc.fun) {
-    OptAllocateRegs(cc,regs,frame.mv,frame.count,used,caller);
+    OptAllocateRegs(cc,regs,frame.mv,frame.count,used,caller,heap);
     heap.Release(frame.mv);
   }
   OptStackCheck(cc,caller);

@@ -24,6 +24,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Cmp heap frames 1FF 1FF DONE\n",compiler_exception,true},
     {"fix-heap-frames","/FixHeapFrames.HC","","Fix heap frames "," DONE",
      "Fix heap frames 7F DONE\n",{},true},
+    {"stmt-heap-frames","/StmtHeapFrames.HC","","Statement heap frames "," DONE",
+     "Statement heap frames FF DONE\n",{},true},
     {"stream-callers","/StreamCallers.HC","","Stream callers "," DONE",
      "Stream callers 7FFFFF DONE\n",{},true},
     {"init-callers","/InitCallers.HC","","Initializer callers "," DONE",

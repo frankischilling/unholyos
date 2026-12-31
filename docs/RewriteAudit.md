@@ -1295,6 +1295,11 @@ after each failed reload and restores the original dictionary.
   two run under `SEMA_FIX`. The test checks the file link on each heap
   and restores the previous link. Both guests returned
   `Fix heap frames 7F DONE` in VMware.
+- [StmtHeapFrames.HC](../Linux/Fixtures/StmtHeapFrames.HC) checks
+  `PrsFor` and `PrsSwitch` in `Compiler/PrsStmt.HC`. Both guests printed
+  `Statement heap frames FF DONE` in VMware. The test follows both code
+  queues for a loop and the individual allocations, jump table and
+  reverse order of frees for a switch.
 - [CmpHeapFrames.HC](../Linux/Fixtures/CmpHeapFrames.HC) checks which
   of the first 12 allocations remain after a failed compile and a
   successful retry. The failure throws `Compiler` directly because

@@ -1,22 +1,23 @@
 BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
+EXTERN _MALLOC,_FREE
 
 GLOBAL PrsClassHC
 EXTERN PrsClassCpp
-HOLYC_COMMAND PrsClassHC,PrsClassCpp,4
+HOLYC_COMMAND PrsClassHC,PrsClassCpp,4,0,HC_CALL_USER
 
 GLOBAL PrsFunJoinHC
 EXTERN PrsFunJoinCpp
-HOLYC_COMMAND PrsFunJoinHC,PrsFunJoinCpp,4
+HOLYC_COMMAND PrsFunJoinHC,PrsFunJoinCpp,4,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PrsFunHC
 EXTERN PrsFunCpp
-HOLYC_COMMAND PrsFunHC,PrsFunCpp,4
+HOLYC_COMMAND PrsFunHC,PrsFunCpp,4,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PrsGlblVarLstHC
 EXTERN PrsGlblVarLstCpp
-HOLYC_COMMAND PrsGlblVarLstHC,PrsGlblVarLstCpp,5
+HOLYC_COMMAND PrsGlblVarLstHC,PrsGlblVarLstCpp,5,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PrsIfHC
 EXTERN PrsIfCpp
@@ -36,7 +37,7 @@ HOLYC_COMMAND PrsForHC,PrsForCpp,2
 
 GLOBAL PrsSwitchHC
 EXTERN PrsSwitchCpp
-HOLYC_COMMAND PrsSwitchHC,PrsSwitchCpp,2
+HOLYC_COMMAND PrsSwitchHC,PrsSwitchCpp,2,0,HC_CALL_USER
 
 GLOBAL PrsNoWarnHC
 EXTERN PrsNoWarnCpp
@@ -44,7 +45,7 @@ HOLYC_COMMAND PrsNoWarnHC,PrsNoWarnCpp,1
 
 GLOBAL PrsStreamBlkHC
 EXTERN PrsStreamBlkCpp
-HOLYC_COMMAND PrsStreamBlkHC,PrsStreamBlkCpp,1
+HOLYC_COMMAND PrsStreamBlkHC,PrsStreamBlkCpp,1,0,HC_CALL_USER
 
 GLOBAL PrsTryBlkHC
 EXTERN PrsTryBlkCpp
@@ -52,6 +53,6 @@ HOLYC_COMMAND PrsTryBlkHC,PrsTryBlkCpp,2
 
 GLOBAL PrsStmtHC
 EXTERN PrsStmtCpp
-HOLYC_COMMAND PrsStmtHC,PrsStmtCpp,4,1
+HOLYC_COMMAND PrsStmtHC,PrsStmtCpp,4,1,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
