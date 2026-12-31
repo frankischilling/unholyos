@@ -516,10 +516,14 @@ The two graphics completion messages took different numbers of polls.
 
 The storage ISO test uses the same accelerator selection. It runs
 `ISOCommands.HC` and `ISOLayout.HC` through all 66 levels of the
-deep directory case. Six local KVM runs with GCC and Clang took
-12.6 to 14.0 seconds. The two TCG runs took 18.1 and 19.0 seconds.
-A concurrent GCC run reached `ISOLayout.HC` but exceeded 30 seconds
-for the pair. Each successful program now renews the 30-second wait,
+deep directory case. Each `DirMk` walks the full path again. The test
+enables the RAM drive's read cache during setup and cleanup and checks
+that the original setting is back before `RedSeaISO` and after `DelTree`.
+On QEMU 8.2.2, `make CI_SHARD=1 FRAME_ACCEL=kvm:tcg test-storage-iso`
+took 2.5 seconds with GCC and 2.9 with Clang, down from 14.1 and 16.2
+on the same machine. The four TCG runs took 20.5 to 21.6 seconds.
+
+Each successful program renews the 30-second wait,
 with a one-minute limit for the full boot. The storage I/O and native
 text program tests use the same rule. A six-job TCG run reached
 `CopyCalls.HC` after 24 successful checks at the old limit. A KVM run
