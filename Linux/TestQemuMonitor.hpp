@@ -1,9 +1,12 @@
 #pragma once
 
+#include "TestQemuStart.hpp"
+
 #include <bit>
 #include <charconv>
 #include <cstdlib>
 #include <cstring>
+#include <tuple>
 #include <unordered_map>
 
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
@@ -91,7 +94,7 @@ public:
   }
 
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
-           const char *machine, const char *memory, bool secondary_slave,
+           const char *requested, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            CMonitorCPU cpu="1", const fs::path &optical_fault={},
@@ -170,19 +173,7 @@ public:
     std::string paste_server = "unix:" + sockets.paste + ",server=on,wait=off";
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
-    int fd[2];
-    // A second guest must not inherit the first guest's QMP connection.
-    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fd) < 0)
-      throw std::runtime_error("Cannot open QEMU monitor socket");
-    pid = fork();
-    if (pid == 0) {
-      close(fd[0]);
-      int err = open(log.c_str(), O_CREAT | O_WRONLY | O_TRUNC, 0600);
-      if (err < 0 || dup2(fd[1], STDIN_FILENO) < 0 ||
-          dup2(fd[1], STDOUT_FILENO) < 0 || dup2(err, STDERR_FILENO) < 0)
-        _exit(126);
-      close(fd[1]);
-      close(err);
+    auto launch=[&](const char *machine) {
       // Keep the guest RTC running through host wall-clock corrections.
       constexpr auto rtc = "clock=rt";
       if (iso.empty() && !disk.empty()) {
@@ -244,14 +235,8 @@ public:
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
              "stdio", no_reboot, static_cast<char *>(nullptr));
       _exit(127);
-    }
-
-    close(fd[1]);
-    if (pid < 0) {
-      close(fd[0]);
-      throw std::runtime_error("Cannot start QEMU");
-    }
-    sock = fd[0];
+    };
+    std::tie(pid,sock)=StartMonitoredQemu(requested,log,launch);
   }
 
   CMonitor(const CMonitor &) = delete;
@@ -271,18 +256,26 @@ public:
     }
   }
 
+  bool KvmEnabled()
+  {
+    const auto reply=Command(R"({"execute":"query-kvm"})");
+    if (reply.find(R"("enabled": true)")!=std::string::npos)
+      return true;
+    Check(reply.find(R"("enabled": false)")!=std::string::npos,
+          "QEMU did not report the active accelerator");
+    return false;
+  }
+
   void Connect(const char *accel=nullptr)
   {
     Check(Receive().find("\"QMP\"") != std::string::npos,
           "Missing QEMU monitor greeting");
     Command(R"({"execute":"qmp_capabilities"})");
     if (!accel) return;
-    const auto reply=Command(R"({"execute":"query-kvm"})");
-    const bool kvm=reply.find(R"("enabled": true)")!=std::string::npos;
+    const bool kvm=KvmEnabled();
     const auto *active=kvm?"kvm":"tcg";
     const std::string_view choice=accel;
-    Check((kvm || reply.find(R"("enabled": false)")!=std::string::npos) &&
-          (choice=="kvm:tcg" || choice==active),
+    Check(choice=="kvm:tcg" || choice==active,
           "QEMU did not confirm the requested frame accelerator");
     std::cout<<"Frame accelerator "<<active<<" confirmed by QEMU\n";
     if (!kvm && choice=="kvm:tcg") {

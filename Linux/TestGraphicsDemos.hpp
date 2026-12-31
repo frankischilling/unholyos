@@ -269,6 +269,10 @@ inline void CCharacterGraphicsTest::RunGames()
       throw std::runtime_error("TicTacToe window manager did not refresh");
     };
     auto move = [&](int x, int y) {
+      if (!reference) {
+        move_pointer(x,y,{mouse,button,button+1},0);
+        return;
+      }
       for (unsigned i = 0; i < 50; i++) {
         auto pos = ReadPhysical<2>(vm, mouse);
         auto dx = x - int64_t(pos[0]), dy = y - int64_t(pos[1]);

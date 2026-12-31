@@ -333,7 +333,7 @@ but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. The transform demo,
 task report, heap log and memory report each boot one CPU and then four.
 
-The 503 targets issue 568 TestBoot commands. The two longest installs
+The 504 targets issue 568 TestBoot commands. The two longest installs
 and the two Adam groups each run apart from the 22 targets that can
 boot four CPUs alongside other guests. CPURep runs its four-CPU worker
 check after the other guests exit. The installer gets the first
@@ -483,19 +483,20 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 142 targets.
-Ten runners get seven accelerated targets each and nine get eight.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 155 targets.
+Sixteen runners get eight accelerated targets each and three get nine.
 The installer keeps its own runner. `TestPlan --kvm` tells the workflow
 when to allow access to `/dev/kvm`. The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
 tour macros, search and debugging, source maps, task reports, statement
-diagnostics and three OS suite tests. It also includes processor services,
+diagnostics and four OS suite tests. It also includes processor services,
 function records, Progress, the database, supplemental runtime and memory,
-and the one- and four-CPU runs of PredatorPrey and PoleZeros. The memory
-check runs all 900,000 allocation and free pairs on either accelerator.
+the supplemental theme, GrModels and the one- and four-CPU runs of
+PredatorPrey and PoleZeros. The memory check runs all 900,000 allocation
+and free pairs on either accelerator.
 
-The two IDE configuration checks, three sprite tests and desktop
-fallbacks can use KVM. So can the Adam source edits and the window
+The two IDE configuration checks, twelve sprite and mouse tests and
+desktop fallbacks can use KVM. So can the Adam source edits and the window
 setup failure. Early compiler failures, q35, secondary-slave and no-HPET
 cases keep their machine settings.
 `AOTBlocksProbe.HC` saves the flags and disables interrupts for its
@@ -503,7 +504,7 @@ single-CPU heap check. It restores the flags before printing the mask.
 This keeps timer interrupts from switching tasks while the listing
 uses Adam's output document.
 
-The 59 targets in `CI_TEXT_TESTS` run 91 TestBoot commands per compiler.
+The 60 targets in `CI_TEXT_TESTS` run 92 TestBoot commands per compiler.
 That list is part of `CI_KVM_TESTS`, so the planner counts their time and
 spreads them across the same runners. The test driver reads
 `TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
@@ -590,9 +591,26 @@ Each boot that requests an accelerator reports the result of
 the rebuilt DVD. In runs 52816349392 and 52816349394, the first QEMU
 used KVM and the second reported permission denied on `/dev/kvm`.
 For accelerated shards the workflow sets `CI_KVM_ACL=1`. The CI
-launcher checks access before each `pc,accel=kvm:tcg` boot and
-requests a per-user ACL for the runner if needed. On fallback the
-driver reports device access and prints the start of QEMU's log.
+launcher checks access before each accelerated boot and requests a
+per-user ACL for the runner if needed. In Clang run 53029346064,
+shard 15 still lost access. The source map check took 110 seconds.
+
+With a KVM device and that setting, a `kvm:tcg` request first tries KVM
+alone. If QEMU closes the monitor before sending any bytes, reports a
+KVM initialization error and exits with status 1, the driver launches
+it once more with the original request. This gives the launcher another
+chance to restore access. If KVM still fails, QEMU can select TCG.
+The driver reports device access and the start of the log on fallback.
+It never retries after the monitor greeting. Explicit requests for
+KVM alone or TCG alone keep their original meaning.
+
+`make test-qemu-start` checks the launch sequence without booting a guest.
+The supplemental theme and GrModels checks use `query-kvm` to select the
+original guest's color, depth and mesh hashes for the active accelerator.
+On QEMU 8.2.2, the 13 graphics and desktop tests added to the KVM list
+ran with four Make jobs in 51 seconds under KVM and 58 under TCG with
+GCC. Clang took 49 and 57 seconds. Each run checked the same 14
+TicTacToe boards.
 
 Both KVM and TCG run the lecture's original billion-iteration integer
 and floating-point loops, check both sums and inspect the subinteger
@@ -2858,6 +2876,9 @@ SHA-256 `b2a63ed99cc4a2dfb886a014f66baf55e4420bb334cadc85de2221679342df2d`.
 The driver uses real mouse movement and button events. It reads the
 compiled board through its guest hash entry, waits for the guest's
 refresh count, and checks that invalid clicks leave the board unchanged.
+On the native guest it waits for the mouse packet timestamp to change
+before sending another relative move. It checks the exact coordinates
+and keeps the same refresh counts for each button press and release.
 It plays a win for each player, checks the resets, sends Ctrl-Alt-C,
 checks the caught exception tag and cleared board, then executes
 another terminal command.
