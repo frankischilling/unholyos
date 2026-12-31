@@ -775,6 +775,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   CheckCompilerTemplates(expected,records);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
+      "HashFind", "In", "InStr", "PopUp",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3",
@@ -888,7 +889,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "RawCpp", "PutCharsCpp", "FlushMsgsCpp", "DocEntryDelCpp",
       "DocUndoRestore", "DocUndoDelCpp", "EdUndoFilter", "DocFormCpp",
       "DocCanLock", "DocDelToEntry", "DocDelToNum", "DocBorderLstDraw", "DocFormBwd",
-      "DocDataList", "DocDataScan", "HashFindPrehashedCpp", "In", "InStrChecked",
+      "DocDataScan", "HashFindPrehashedCpp",
       "MAllocIdentCpp", "MusicSettingsRstCpp", "DCDepthBufAllocCpp", "DCRstCpp",
       "Mat4x4RotXCpp", "Mat4x4RotYCpp", "Mat4x4RotZCpp", "SpriteSize", "SpriteTypeMask",
       "Sprite3", "TextBorderCpp", "TextCharCpp", "TextLenAttrCpp", "TextLenAttrStrCpp",

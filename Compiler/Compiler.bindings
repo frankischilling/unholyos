@@ -1305,11 +1305,8 @@ import native _Z15DocPutPlainTextR4CDocPKcm __unholyos_sysv.DocPutPlainText
 import native _Z18DocLinkFileCheckedPKcP5CTaskRm __unholyos_sysv.DocLinkFileChecked
 import native _Z19DocEntryLinkCheckedP4CDocP13CDocEntryBaseRm __unholyos_sysv.DocEntryLinkChecked
 import native _Z20DirContextNewCheckedPKchhhPbPmPK17CDiagnosticCaller __unholyos_sysv.DirContextNewChecked
-import native _Z11DocDataListRK4CDocRK9CDocEntry __unholyos_sysv.DocDataList
 import native _Z11DocDataScanR4CDocR9CDocEntry __unholyos_sysv.DocDataScan
 import native HashFindPrehashedCpp __unholyos_sysv.HashFindPrehashedCpp
-import native _Z2InPc __unholyos_sysv.In
-import native _Z12InStrCheckedPc __unholyos_sysv.InStrChecked
 import native MAllocIdentCpp __unholyos_sysv.MAllocIdentCpp
 import native MusicSettingsRstCpp __unholyos_sysv.MusicSettingsRstCpp
 import native DCDepthBufAllocCpp __unholyos_sysv.DCDepthBufAllocCpp
@@ -1389,6 +1386,7 @@ import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInse
 import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
 import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines
 import holyc _HASH_ADD_AFTER HashAddAfter
+import holyc _HASH_FIND HashFind
 import native CallHolyC2 __unholyos_sysv.CallHolyC2
 import native CallHolyC3 __unholyos_sysv.CallHolyC3
 import native _YIELD __unholyos_sysv.Yield
@@ -1547,6 +1545,9 @@ import holyc StrFirstRemHC StrFirstRem
 import holyc StrPrintFlagsHC StrPrintFlags
 import holyc ThrowHC throw
 import holyc MsgHC Msg
+import holyc InHC In
+import holyc InStrHC InStr
+import holyc PopUpHC PopUp
 import holyc DskChgHC DskChg
 import holyc DrvNextFreeLetHC DrvNextFreeLet
 import holyc DrvMakeFreeSlotHC DrvMakeFreeSlot

@@ -392,7 +392,14 @@ includes. Other includes use UnholyC++ highlighting.
 The [VMware checks](VMware.md#compare-directory-errors-and-document-macros)
 exercise both file and document errors. In `Adam/DolDoc/DocRun.HC`,
 `DocEntryRun` takes the action indicated by a macro flag even for a null
-field. In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
+field. [DocEntryFrames.HC](../Linux/Fixtures/DocEntryFrames.HC) checks
+the first two allocations for eight left and right macros. The first
+comes from `SysTry`. The second comes from `StrPrintJoin` in `In`
+or `InStr`. In both cases the trace leads to `DocEntryRun`. The probe
+also checks stack balance, ownership of the document, the command
+byte and the action result.
+
+In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
 `Cd` skips the restoration of the silent flag. The caller sees the
 exception before `FileFind` tries another spelling or clears the result.
 
