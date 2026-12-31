@@ -37,9 +37,10 @@ static int TestBootRAM(char **argv,std::string_view mode)
       const auto run=dir/cpus,serial=run/"serial.log";
       fs::create_directories(run);
       const fs::path media=argv[3];
-      CMonitor vm(argv[2],hd?fs::path{}:media,run,"pc","512",false,
+      const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2],hd?fs::path{}:media,run,FrameMachine(accel),"512",false,
                   hd?media:fs::path{},false,reference,false,{},cpus);
-      vm.Connect();
+      vm.Connect(accel);
       if (hd)
         ChooseHDBoot(vm,run);
       std::string boot=reference?"":vm.Boot(serial);

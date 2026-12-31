@@ -125,8 +125,11 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   cmd(R"(DocDel(code_doc);code_doc=DocNew;EdChSC(code_doc);"CT Enter %d\n",1;)");
   wait_text("Press A Key");
   key("ret");
-  // Earlier prompts stay visible behind the key dialog.
-  wait_text("CT Enter 1");
+  // The key dialog can leave earlier prompts visible. Wait until the
+  // terminal takes input again before sending CodeToolsSave.
+  wait([&](const Cells &cells) {
+    return cursor_after_prompt(cells,visible(cells),"CT Enter 1",prompt);
+  },"Code Tools did not return to the prompt after Enter");
   Check(save("CTN","code-enter.HC")=="'\n',0x1C0000001C",
         "EdChSC did not insert the original newline and scan code");
 

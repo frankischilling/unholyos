@@ -508,11 +508,14 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-doc-undo test-asm-float test-asm-grammar test-rip-address test-uasm-jit \
                  test-uasm-funrep test-format-missing-args test-compiler-parser-warning \
                  test-extern-import-option test-aot-data-heap test-menu-diagnostic \
-                 test-demo-tic-tac-toe
+                 test-demo-tic-tac-toe test-reboot test-debugger test-dictionary-generator \
+                 test-doc-macro
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
+                test-boot-ram-dvd test-boot-ram-hd test-home-snippets test-tour-programs \
+                test-supplemental-hymns test-supplemental-hymns-hd test-doldoc-sprite-menu \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
                 test-sprite-code test-sprite-text test-sprite-geometry test-sprite-curves \

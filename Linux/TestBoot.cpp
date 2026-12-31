@@ -282,9 +282,10 @@ int main(int argc, char **argv)
       fs::create_directories(dir);
       std::ofstream resets(dir / "reset-events.jsonl");
       Check(resets.good(), "Cannot open the QEMU reset log");
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                  reference, true, {}, cpus);
-      vm.Connect();
+      const auto *accel=TextProbeAccel(mode);
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,
+                  reference,true,{},cpus);
+      vm.Connect(accel);
       const auto serial = dir / "serial.log";
       size_t offset = 0;
       for (auto action : {CDesktopTest::RebootCall, CDesktopTest::RebootKey,
@@ -995,8 +996,9 @@ int main(int argc, char **argv)
     const auto dir = argc == 6 ? fs::absolute(argv[5]) : fs::path(path);
     try {
       fs::create_directories(dir);
-      CMonitor vm(argv[2], argv[3], dir, "pc", "1536", false, argv[4], false, reference);
-      vm.Connect();
+      const auto *accel=TextProbeAccel(mode);
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"1536",false,argv[4],false,reference);
+      vm.Connect(accel);
       const auto test = mode.starts_with("--dictionary-generator-holyc")
                             ? CDesktopTest::DictionaryGeneratorHolyC
                             : CDesktopTest::DictionaryGenerator;

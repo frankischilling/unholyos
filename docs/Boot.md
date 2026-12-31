@@ -459,6 +459,14 @@ installer keeps its own runner at 20 shards. The planner also keeps
 the previous allowances for the 512 MiB startup, supplemental install,
 dictionary install and four-CPU boot because their times varied widely.
 
+The GCC and Clang PR and merge runs for #1639 through #1641 contributed
+ten measurements per target, starting with the merge of #1639. Each
+run logged 568 TestBoot commands for 486 targets. The planner uses the
+sum of the commands in each recipe and adjusts 28 estimates whose
+rounded medians moved by ten seconds or more. Bling and CPURep still
+reserve all four Make slots while they run. The installer, startup and
+dictionary tests keep their allowances for slower runners.
+
 The graphics driver moves up to 120 pixels per axis between targets.
 It keeps 40-pixel steps during drags and waits for the mouse packet
 timestamp to advance. The sprite editor and DolDoc graphics tests
@@ -483,8 +491,8 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 155 targets.
-Sixteen runners get eight accelerated targets each and three get nine.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 166 targets.
+Five runners get eight accelerated targets each and fourteen get nine.
 The installer keeps its own runner. `TestPlan --kvm` tells the workflow
 when to allow access to `/dev/kvm`. The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -504,7 +512,14 @@ single-CPU heap check. It restores the flags before printing the mask.
 This keeps timer interrupts from switching tasks while the listing
 uses Adam's output document.
 
-The 60 targets in `CI_TEXT_TESTS` run 92 TestBoot commands per compiler.
+The native BootRAM checks use the selected accelerator for both CPU
+counts on DVD and hard disk. The same setting covers Home snippets,
+the program tour, the sprite menu and both supplemental hymn tests.
+The stock BootRAM checks still use the original PC settings.
+
+The 64 targets in `CI_TEXT_TESTS` run 99 TestBoot commands per compiler.
+These include the two reboot checks, the debugger and unhandled
+exception, both dictionary generators and the DolDoc macro test.
 That list is part of `CI_KVM_TESTS`, so the planner counts their time and
 spreads them across the same runners. The test driver reads
 `TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
@@ -529,6 +544,10 @@ Ctrl-Shift-F keyboard events before cancelling the form. It waits for
 the cursor at the Adam prompt before starting FindWiz again. The widget
 tests wait for the release of Ctrl-L and count both events for each
 Down key in the menu. They still check the saved DolDoc bytes.
+
+The disk formatter and dictionary installer keep software emulation.
+In a local Clang trial the FAT32 format reached its 180-second limit
+under KVM. The dictionary retry took 118 seconds under KVM.
 
 The supplemental installer and the floating-point branch tests keep
 software emulation. In two local KVM trials the installer ran out of
