@@ -56,6 +56,63 @@ static void KeyboardKey(CMonitor &vm,const char *name,bool down)
   KeyboardEvents(vm,KeyboardEvent(name,down));
 }
 
+struct CMenuInput
+{
+  CMonitor &vm;
+  uint64_t pos,updates,bitmap;
+
+  void Position(uint64_t x,uint64_t y) const
+  {
+    Wait([&] {
+      return ReadPhysical<2>(vm,pos)==std::array<uint64_t,2>{x,y};
+    },"expected pointer at "+std::to_string(x)+","+std::to_string(y));
+  }
+
+  void HoldLeft(uint64_t button) const
+  {
+    MouseButton(vm,"left",true);
+    Wait([&] { return ReadPhysical<1>(vm,button,'b')[0]; },"missing mouse press");
+    const auto start=ReadPhysical<1>(vm,updates)[0];
+    Wait([&] { return ReadPhysical<1>(vm,updates)[0]-start>=2; },
+         "no refresh while holding the mouse button");
+  }
+
+  void Hold(const char *key,uint8_t scan) const
+  {
+    const auto word=bitmap+scan/32*sizeof(uint32_t);
+    const auto held=[&] {
+      return ReadPhysical<1>(vm,word,'w')[0]&(1U<<(scan%32));
+    };
+    KeyboardKey(vm,key,true);
+    Wait(held,std::string("missing key press for ")+key);
+    // WinKeyNavMenu sleeps while the key is down, then moves on release.
+    const auto start=ReadPhysical<1>(vm,updates)[0];
+    Wait([&] {
+      return held() && ReadPhysical<1>(vm,updates)[0]-start>=2;
+    },std::string("no refresh while holding ")+key);
+  }
+
+  void Arrow(const char *key,uint8_t scan,uint64_t x,uint64_t y) const
+  {
+    Hold(key,scan);
+    KeyboardKey(vm,key,false);
+    Position(x,y);
+  }
+
+private:
+  void Wait(auto ready,const std::string &error) const
+  {
+    for (unsigned i=0;i<120;i++) {
+      if (ready())
+        return;
+      std::this_thread::sleep_for(10ms);
+    }
+    auto xy=ReadPhysical<2>(vm,pos);
+    throw std::runtime_error("PullDownMenu.HC "+error+", pointer at "+
+                             std::to_string(xy[0])+","+std::to_string(xy[1]));
+  }
+};
+
 static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
                           uint64_t task, uint64_t mouse, uint64_t refresh_count)
 {

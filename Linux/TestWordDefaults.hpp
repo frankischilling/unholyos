@@ -24,6 +24,7 @@ static void VerifyWordDefaults(CCharacterGraphicsTest &test)
     },"Missing word default results",800);
     constexpr std::pair<std::string_view,std::string_view> classes[]{
       {"Intrinsic defaults ","Intrinsic defaults 3F DONE"},
+      {"WD computed ","WD computed FF AA 55 DONE"},
       {"WD pointer classes ","WD pointer classes WDRecord WDRecord"},
       {"WD chained classes ","WD chained classes I64i WDRecord"},
       {"WD nested classes ","WD nested classes WDRecord WDRecord"},

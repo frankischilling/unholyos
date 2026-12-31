@@ -1127,21 +1127,25 @@ CRawType PrsStmtResultType(const CIntermediateCode &node)
   return type;
 }
 
-// AOT literal expressions can be evaluated in the compiling task without
-// resolving unfinished module symbols or accessing module storage.
+// PrsExp.HC evaluates defaults while the surrounding module is incomplete.
+// The indexed parser can run arithmetic and intrinsics on literal operands
+// here. A load, store or ordinary call may need an unresolved address.
 static bool AOTLiteralExpression(const CCodeCtrl &coc)
 {
-  if (!coc.has_misc_data)
-    return false;
-  for (uint32_t i=0;i<coc.Count();i++)
-    switch (coc.code[i].code) {
+  for (uint32_t i=0;i<coc.Count();i++) {
+    const auto op=coc.code[i].code;
+    if ((IC_SHL<=op && op<=IC_LESS_EQU) || ICIsLogical(op) ||
+        (IC_ABS_I64<=op && op<=IC_ATAN))
+      continue;
+    switch (op) {
     case IC_IMM_I64: case IC_IMM_F64: case IC_STR_CONST:
-    case IC_ADD: case IC_SUB: case IC_MUL: case IC_ADD_CONST: case IC_SUB_CONST:
-    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64:
+    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL:
+    case IC_COM: case IC_NOT: case IC_UNARY_MINUS: case IC_BSF: case IC_BSR:
       break;
     default:
       return false;
     }
+  }
   return true;
 }
 

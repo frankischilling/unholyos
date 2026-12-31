@@ -552,41 +552,35 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
         return;
       std::this_thread::sleep_for(25ms);
     }
-    throw std::runtime_error("PullDownMenu.HC menu highlight differs");
+    throw std::runtime_error("PullDownMenu.HC menu highlight differs at "+
+                             std::to_string(x)+","+std::to_string(y));
   };
   constexpr std::array<uint8_t, 3> yellow{255, 255, 87};
+  const CMenuInput menu{vm,mouse+offsetof(CMsStateGlbls,pos),refresh_count,
+                        guest_state("kbd",left)+offsetof(CKbdStateGlbls,down_bitmap)};
   wait_menu(38, 3, yellow);
-  MouseButton(vm, "left", true);
-  std::this_thread::sleep_for(125ms);
+  menu.HoldLeft(mouse+offsetof(CMsStateGlbls,lb));
   MouseMove(vm, 176, 36);
   wait_menu(126, 18, yellow);
   MouseButton(vm, "left", false);
   wait_text("Option # 1");
 
-  auto nav_key = [&](const char *name, bool down) {
-    KeyboardKey(vm, name, down);
-    std::this_thread::sleep_for(125ms);
-  };
-  auto navigate = [&](const char *name) {
-    nav_key(name, true);
-    nav_key(name, false);
-  };
-  nav_key("meta_l", true);
-  navigate("right");
-  navigate("right");
-  navigate("down");
-  navigate("down");
-  navigate("down");
+  KeyboardKey(vm,"meta_l",true);
+  menu.Position(0,0);
+  menu.Arrow("right",SC_CURSOR_RIGHT,40,0);
+  menu.Arrow("right",SC_CURSOR_RIGHT,88,0);
+  for (uint64_t y : {8,16,24})
+    menu.Arrow("down",SC_CURSOR_DOWN,88,y);
   wait_menu(126, 26, yellow);
-  nav_key("meta_l", false);
+  KeyboardKey(vm,"meta_l",false);
   wait_text("Option # 2");
 
-  nav_key("meta_l", true);
-  navigate("down");
-  navigate("down");
-  navigate("down");
+  KeyboardKey(vm,"meta_l",true);
+  menu.Position(0,0);
+  for (uint64_t y : {8,16,24})
+    menu.Arrow("down",SC_CURSOR_DOWN,0,y);
   wait_menu(38, 26, yellow);
-  nav_key("meta_l", false);
+  KeyboardKey(vm,"meta_l",false);
   wait_text("Cmd:2 ARG1:1C ARG2:201");
   std::cout
       << "PullDownMenu.HC selected commands by mouse and keyboard and exited\n";

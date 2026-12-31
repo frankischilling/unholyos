@@ -7218,11 +7218,20 @@ class for dereference width. A later addition of a scalar on the right
 can still produce an integer class. String defaults are evaluated and
 copied before the temporary expression code is freed, following
 `PrsVar.HC::PrsVarLst`.
-The AOT evaluator accepts literal-only string address expressions without
-resolving unfinished module symbols. `PrsExp.HC::LexExpression2Bin` also
-accepts string terms, including arguments to JIT compile-time calls.
-Expressions that require executing or relocating unfinished AOT code
-remain pending.
+The public `Cmp` command uses the linked parser for the default argument
+expressions in `Compiler/PrsVar.HC::PrsVarLst`. Like
+`Compiler/PrsExp.HC::LexExpression2Bin`, it evaluates the expression
+before the surrounding module is complete. The indexed parser in
+`PrsExpNative.UCPP` also accepts arithmetic, comparisons, conversions,
+bit scans and math intrinsics on literals. It checks each operand before
+executing the expression. A read or write of an unfinished global or
+a call that needs a module address still fails that check.
+
+`BootAOTConstants` in `Linux/BootProbe.cpp` checks 16 values with the
+indexed parser in AOT mode. Three cases return pointers into literal
+strings. The probe checks their contents and the flag that tells
+`PrsFunArgs` to copy the string. Four expressions involving a module
+variable must fail before execution.
 
 `KernelRecords.UCPP` exposes the compiler's member and class records for HolyC
 reflection, including `Fs->hash_table`, `HashFind`, and `MemberFind`.

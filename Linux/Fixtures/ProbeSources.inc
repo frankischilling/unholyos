@@ -3,6 +3,16 @@ PROBE_SOURCE(directive,"BEFORE LEX_BASE")
 PROBE_SOURCE(text_demo,"#include \"/TextDemo.HC\"\n")
 PROBE_SOURCE(sprite_plot,"#define GR_WIDTH 640\n#define GR_HEIGHT 480\n" "#include \"/SpritePlot.HC\"\n")
 PROBE_SOURCE(bad_expression,"1 + ;")
+PROBE_SOURCE(aot_constants,"AbsI64(-7);\0MaxI64(6,11)+SqrI64(3);\0"
+             "Sqrt(49.0);\0Bsr(256);\0"
+             "\"0123456\"+(14/7);\0\"0123456\"+(1<<2);\0"
+             "\"0123456\"+MaxI64(2,4);\0ToI64(2.9);\0"
+             "Bsf(40);\0AbsI64(-23)%7;\0"
+             "MinI64(-3,9)<0 && ToBool(7);\0ToI64(Sqr(3.5));\0"
+             "ToI64(Cos(0.0));\0ToI64(Abs(-9.75));\0"
+             "(Bsr(256)>>1)^7;\0MaxU64(3,28)&15;\0"
+             "expr_i;\0AbsI64(expr_i);\0"
+             "expr_i++;\0\"0123456\"+expr_i;")
 PROBE_SOURCE(series,"CallPack(2); if (CallSeries(3)==22) call_result=42; " "call_result;")
 PROBE_SOURCE(bad_return,"I64 Invalid(I64 x) { return x + ; }")
 PROBE_SOURCE(bad_parameters,"I64 Invalid(I64 x, y) { return x; }")

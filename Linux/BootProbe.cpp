@@ -507,6 +507,37 @@ struct CBootCompilerHeaps
   bool operator==(const CBootCompilerHeaps &) const=default;
 };
 
+static void BootAOTConstants(CCmpCtrl &cc,CLexFile &file,CHashTable *table)
+{
+  // The last four expressions need a global in the unfinished module.
+  constexpr uint64_t expected[]{7,20,0x401C000000000000,8,2,4,4,2,
+                                3,2,1,12,1,9,3,12};
+  uint64_t mask=0;
+  auto *p=inputs.aot_constants;
+  for (unsigned i=0;p<inputs.aot_constants+sizeof(inputs.aot_constants);
+       i++,p+=StrLen(p)+1) {
+    LexSourceInit(cc,file,p,CCF_AOT_COMPILE,inputs.path_expression_probe,table);
+    Lex(cc);
+    CRawType type;
+    auto *machine=LexExpression2Bin(cc,type);
+    if (i>=sizeof(expected)/sizeof(*expected)) {
+      if (!machine)
+        mask|=1ULL<<i;
+    } else if (machine && cc.token==';') {
+      const auto value=CallHolyC0(machine);
+      const bool string=i>=4 && i<=6;
+      if (bool(cc.flags&CCF_HAS_MISC_DATA)==string &&
+          (string ? value && !StrNCmpCpp(reinterpret_cast<const char *>(value),
+                                         &"0123456"[expected[i]],8)
+                  : value==expected[i]))
+        mask|=1ULL<<i;
+    }
+    Free(machine);
+    LexSourceDel(cc);
+  }
+  BootHexLast("AOT constants ",mask);
+}
+
 static void BootExpressionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
@@ -558,6 +589,7 @@ static void BootExpressionReport(const CDrv &dv)
       ++count;
     }
     LexSourceDel(cc);
+    BootAOTConstants(cc,file,table);
     LexSourceInit(cc, file, inputs.bad_expression, 0, inputs.path_expression_probe, table);
     Lex(cc);
     CRawType type;
