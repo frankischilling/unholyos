@@ -1,7 +1,7 @@
 #include "../KernelB.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-extern "C" void InputFilterTaskCpp()
+extern "C" void InputFilterTaskCpp(CExeFrame frame)
 {
   auto *task = CurrentTask();
   auto old_flags = GetRFlags();
@@ -12,14 +12,16 @@ extern "C" void InputFilterTaskCpp()
                                     __ATOMIC_ACQ_REL)&TASKF_FILTER_INPUT;
   if (old_filter)
     __atomic_fetch_or(&task->task_flags,TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
+  else
+    __atomic_fetch_and(&task->task_flags,~TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
   for (;;) {
     asm volatile("cli" : : : "memory");
     auto *job=JobInput(task,JOBT_TEXT_INPUT,old_flags);
     if (!job)
       break;
     SetRFlags(old_flags);
-    ExePrintText(reinterpret_cast<const char *>(job->aux_str));
-    JobDelCpp(job);
+    frame.Invoke("%s",KExePrintHC,1,job->aux_str);
+    frame.Invoke(job,JobDelHC);
   }
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
   task->last_input_filter_task->next_input_filter_task = task->next_input_filter_task;

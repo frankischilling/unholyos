@@ -15,7 +15,7 @@ struct CDocExport
 };
 extern const CDocExport doc_exports[11];
 
-// Native C++ entries for the compiler imports in Kernel/Kernel.PRJ.
+// Compiler entry points for Kernel/Kernel.PRJ.
 struct CCompilerImports
 {
   decltype(&::AsmHashLoad) AsmHashLoad;
@@ -52,9 +52,10 @@ struct CCompilerImports
   decltype(&::CmpCtrlDelCpp) CmpCtrlDelCpp;
   decltype(&::ExeCmdLineRun) ExeCmdLineRun;
   decltype(&::MenuParseCpp) MenuParseCpp;
+  void (*ExePrint)();
 };
 
-static_assert(sizeof(CCompilerImports) == 272);
+static_assert(sizeof(CCompilerImports) == 280);
 static_assert(offsetof(CCompilerImports, AsmHashLoad) == 0);
 static_assert(offsetof(CCompilerImports, LexStmt2Bin) == 8);
 static_assert(offsetof(CCompilerImports, ExePutS) == 16);
@@ -89,6 +90,7 @@ static_assert(offsetof(CCompilerImports, CmpCtrlNew) == 240);
 static_assert(offsetof(CCompilerImports, CmpCtrlDelCpp) == 248);
 static_assert(offsetof(CCompilerImports, ExeCmdLineRun) == 256);
 static_assert(offsetof(CCompilerImports, MenuParseCpp) == 264);
+static_assert(offsetof(CCompilerImports, ExePrint) == 272);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&

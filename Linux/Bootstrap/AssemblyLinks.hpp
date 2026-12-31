@@ -26,7 +26,7 @@ struct CAssemblyLinks
         "KCfgMain","KCfgState","COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
         "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
         "DocLineReadHC","DocLineWriteHC","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
-        "CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
+        "CompilerImport","CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
         "half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
         "BHD_ERROR","BHD_GET_RIP","BHD_LOADING","BHD_PRINT","BMHD_GET_RIP",
         "BMHD_OLD_CS_RIP","BMHD2_GETCHAR","BMHD2_OLD_CS_RIP","BMHD2_PAGE"};
@@ -118,7 +118,8 @@ struct CAssemblyLinks
     RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==189+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==190+labels.size()+3 && !sites.contains("DocGetExit") &&
+                         sites.contains("KExePrintHC") && sites.contains("CompilerImport") &&
                          sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
                          sites.contains("KCfgStrNew") && sites.contains("BootInsLoad") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
@@ -142,6 +143,7 @@ struct CAssemblyLinks
       RedSeaMedia::Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
       check(target,name+"(");
     }
+    check(destination("KExePrintHC"),"COMPILER_IMPORT KExePrintHC,272");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

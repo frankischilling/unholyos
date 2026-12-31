@@ -136,7 +136,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
       {"PostMsgWait","void PostMsgWaitCpp("},{"Msg","void MsgCpp("},
-      {"In","void In(char *text)"},{"InStr","bool InStrChecked("},
+      {"In","void InGuest("},{"InStr","void InStrGuest("},{"InFile","void InFileGuest("},
       {"XTalk","void XTalkGuest("},{"XTalkWait","void XTalkWaitGuest("},
       {"XTalkStr","void XTalkStrGuest("},{"XTalkStrWait","void XTalkStrWaitGuest("},
       {"Adam","int64_t AdamText("},

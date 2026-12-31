@@ -559,7 +559,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
 #undef COMPILER_BIND
   };
   constexpr size_t count=sizeof(bindings)/sizeof(*bindings);
-  static_assert(count<64 && (count+1)*sizeof(uintptr_t)==sizeof(CCompilerImports));
+  static_assert(count<64 && (count+2)*sizeof(uintptr_t)==sizeof(CCompilerImports));
   CCompilerImports imports{};
   uint64_t found=0;
   for (size_t i=0;i<module.count;i++) {
@@ -587,6 +587,11 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   if (found!=(uint64_t{1}<<count)-1)
     return false;
 
+  // The filter calls the same variadic HolyC entry as InStr.
+  auto print=CompilerExport(module,"ExePrint",1,payload);
+  if (!print)
+    return false;
+  imports.ExePrint=reinterpret_cast<void (*)()>(print);
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);
   if (cmp_addr % alignof(CCmpGlbls))
     return false;

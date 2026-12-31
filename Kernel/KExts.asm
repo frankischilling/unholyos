@@ -2,17 +2,13 @@ BITS 64
 SECTION .text
 EXTERN compiler_imports,RaiseHolyC
 
-; System V imports preserve arguments, including aggregate-return storage.
+; SysV passes the hidden result pointer in RDI. These fixed signatures
+; leave EAX free for the byte offset. The HolyC entry uses stack arguments.
 %macro COMPILER_IMPORT 2
 GLOBAL %1:function (%1.import_end-%1)
 %1:
-		MOV	R11,[REL compiler_imports]
-		TEST	R11,R11
-		JZ	CompilerImportMissing
-		MOV	R11,[R11+%2]
-		TEST	R11,R11
-		JZ	CompilerImportMissing
-		JMP	R11
+		MOV	EAX,%2
+		JMP	CompilerImport
 .import_end:
 %endmacro
 
@@ -49,6 +45,20 @@ COMPILER_IMPORT _Z10CmpCtrlNewPKclPcP10CHashTable,240
 COMPILER_IMPORT CmpCtrlDelCpp,248
 COMPILER_IMPORT ExeCmdLineRun,256
 COMPILER_IMPORT MenuParseCpp,264
+
+; Forward the inline HolyC arguments without adding a caller.
+COMPILER_IMPORT KExePrintHC,272
+
+STATIC CompilerImport:function (CompilerImport.end-CompilerImport)
+CompilerImport:
+		MOV	R11,[REL compiler_imports]
+		TEST	R11,R11
+		JZ	CompilerImportMissing
+		MOV	R11,[R11+RAX]
+		TEST	R11,R11
+		JZ	CompilerImportMissing
+		JMP	R11
+.end:
 
 STATIC CompilerImportMissing:function (CompilerImportMissing.end-CompilerImportMissing)
 CompilerImportMissing:

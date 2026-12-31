@@ -1,6 +1,7 @@
 // Terry A. Davis's Kernel/Job.HC. The heap logger runs inside the
 // public command, before the job arrives on its servant's queue.
 CTask *jt_task;
+Bool jt_first_three;
 I64 jt_count,jt_action[16],jt_pc[16][10];
 U8 *jt_p[16];
 
@@ -8,6 +9,9 @@ U0 JtSave(U8 *p,I64 action)
 {
   I64 i,j;
   if (Fs==jt_task && jt_count<16) {
+    // Ignore the temporary parser objects after the three outer buffers.
+    if (jt_first_three && jt_count>=3 &&
+        (action || p!=jt_p[0] && p!=jt_p[1] && p!=jt_p[2])) return;
     j=jt_count++;
     jt_action[j]=action;
     jt_p[j]=p;
@@ -65,10 +69,56 @@ Bool JtPair(I64 j,U8 *name)
   return JtEntry(j,a) && JtEntry(j+1,b);
 }
 
+Bool JtInput(I64 mode)
+{
+  U8 *entry,*path,a[128];
+  I64 i;
+  if (mode==13)
+    return jt_count==2 && JtEntry(0,"StrPrintJoin InStr") &&
+           JtEntry(1,"InStr") && jt_p[0]==jt_p[1];
+  if (mode==14)
+    return jt_count==4 && JtEntry(0,"ExtDft InFile") &&
+           JtEntry(1,"StrPrintJoin InStr InFile") && JtEntry(2,"InStr InFile") &&
+           JtEntry(3,"InFile") && jt_p[0]==jt_p[3] && jt_p[1]==jt_p[2];
+  if (mode==15)
+    return jt_count==5 && JtEntry(0,"StrPrintJoin In") &&
+           JtEntry(1,"StrNew AStrNew In") && JtEntry(2,"StrPrintJoin InStr In") &&
+           JtEntry(3,"InStr In") && JtEntry(4,"In") &&
+           jt_p[0]==jt_p[4] && jt_p[2]==jt_p[3];
+  if (jt_count!=6) return FALSE;
+  for (i=0;i<3;i++)
+    if (!jt_action[i] || jt_action[5-i] || !jt_p[i] || jt_p[i]!=jt_p[5-i])
+      return FALSE;
+  if (mode==18)
+    return JtEntry(0,"StrPrintJoin InStr") &&
+           JtEntry(1,"StrPrintJoin ExePrint InStr") &&
+           JtEntry(2,"CAlloc CmpCtrlNew ExePutS ExePrint InStr") &&
+           JtEntry(3,"CmpCtrlDel ExePutS ExePrint InStr") &&
+           JtEntry(4,"ExePrint InStr") && JtEntry(5,"InStr");
+  if (mode==16) {
+    entry="ExePrint";
+    path="ExePutS ExePrint";
+  } else {
+    entry="ExePrint2";
+    path="ExePutS2 ExePrint2";
+  }
+  StrPrint(a,"StrPrintJoin %s",entry);
+  if (!JtEntry(0,a) || !JtEntry(5,entry)) return FALSE;
+  StrPrint(a,"CAlloc CmpCtrlNew %s",path);
+  if (!JtEntry(1,a)) return FALSE;
+  StrPrint(a,"CAlloc LexFilePush CmpCtrlNew %s",path);
+  if (!JtEntry(2,a)) return FALSE;
+  StrPrint(a,"LexFilePop CmpCtrlDel %s",path);
+  if (!JtEntry(3,a)) return FALSE;
+  StrPrint(a,"CmpCtrlDel %s",path);
+  return JtEntry(4,a);
+}
+
 Bool JtCheck(I64 mode)
 {
   U8 *name,a[128],b[128];
   I64 j;
+  if (mode>=13) return JtInput(mode);
   if (mode<=1) {
     name="TaskExe";
     if (mode) name="TaskText";
@@ -129,7 +179,7 @@ Bool JtOne(I64 mode)
   CTask *t=CAlloc(sizeof(CTask));
   CJob *job,*other,*head=&t->srv_ctrl.next_waiting;
   U0 (*drop)(CJob *);
-  CTask *last;
+  CTask *last,*popup;
   Bool filter;
   I64 j,sp=GetRSP;
   Bool ok,shared;
@@ -152,6 +202,7 @@ Bool JtOne(I64 mode)
       QueIns(other,job);
     }
   }
+  jt_first_three=mode>=16;
   jt_count=0;
   jt_task=Fs;
   PUSHFD
@@ -181,6 +232,22 @@ Bool JtOne(I64 mode)
         if (!filter) LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
         Fs->last_input_filter_task=last;
         break;
+      case 13: case 14: case 15:
+        // A popup rejects TaskText without creating a keyboard reader.
+        popup=Fs->popup_task;
+        Fs->popup_task=Fs;
+        if (mode==13) InStr("I%d",42);
+        if (mode==14) InFile("IfMissing");
+        if (mode==15) In("I%d",42);
+        Fs->popup_task=popup;
+        break;
+      case 16: ExePrint("%d;",42); break;
+      case 17: ExePrint2("%d;",42); break;
+      case 18:
+        filter=LBts(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+        InStr("%d;",42);
+        if (!filter) LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
+        break;
     }
     LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
     ext[EXT_HEAPLOG_MALLOC]=m;
@@ -199,7 +266,7 @@ Bool JtOne(I64 mode)
     ok=FALSE;
   // The filter normally frees the shared text. A rejected XTalk
   // leaves it allocated as well. Reclaim it after observing the call.
-  if ((mode==5 || mode==6 || mode==9) && JtSite(1,3,"AStrNew")) {
+  if ((mode==5 || mode==6 || mode==9 || mode==15) && JtSite(1,3,"AStrNew")) {
     shared=TRUE;
     for (j=2;j<jt_count;j++)
       if (!jt_action[j] && jt_p[j]==jt_p[1])
@@ -215,11 +282,56 @@ Bool JtOne(I64 mode)
   return ok;
 }
 
+I64 jt_bits,jt_queue[2][4];
+CTask *jt_filter;
+
+U0 JtFilter(I64 n)
+{
+  I64 i;
+  for (i=0;i<4;i++) jt_queue[n][i]=Caller(i+2);
+  if (!n) {
+    jt_filter=Fs;
+    jt_bits=1;
+    throw('IfTest',TRUE);
+  }
+  if (jt_filter==Fs && Bt(&Fs->task_flags,TASKf_INPUT_FILTER_TASK))
+    jt_bits|=2;
+}
+
+Bool JtQueue()
+{
+  I64 i,j,off;
+  CHash *h;
+  CJob *a,*b;
+  U8 *names[4];
+  names[0]="ExeCmdLine";
+  names[1]="ExePutS";
+  names[2]="ExePrint";
+  names[3]="InputFilterTask";
+  jt_bits=0;
+  // Both requests must be on the queue before the filter starts.
+  PUSHFD
+  CLI
+  a=TaskText(Fs,NULL,"JtFilter(0);",0);
+  b=TaskText(Fs,NULL,"JtFilter(1);",0);
+  POPFD
+  while (Fs->next_input_filter_task!=Fs) Yield;
+  if (!a || !b || jt_bits!=3 || Fs->last_input_filter_task!=Fs ||
+      Bt(&Fs->task_flags,TASKf_FILTER_INPUT)) return FALSE;
+  for (j=0;j<2;j++)
+    for (i=0;i<4;i++) {
+      h=FunSegFind(jt_queue[j][i],&off);
+      if (!h || !h->str || off<=0 || StrCmp(h->str,names[i])) return FALSE;
+    }
+  return TRUE;
+}
+
 U0 JobFrames()
 {
   I64 i,bits=0;
-  for (i=0;i<13;i++)
+  for (i=0;i<19;i++)
     if (JtOne(i)) bits|=1<<i;
+  if (JtQueue) bits|=1<<19;
   "Job frames %X DONE\n",bits;
 }
 

@@ -12125,6 +12125,23 @@ runs those commands in a nested compiler context before the calling
 script continues. `InputJobProbe.HC` checks the compiler chain from a
 keyboard device callback, the order of the keys and the filter's exit.
 
+The native links for `In`, `InStr` and `InFile` open their HolyC entry
+bodies in `Kernel/Job.UCPP`. As in `Kernel/Job.HC`, `InFile` keeps the
+name from `ExtDft` until `InStr` returns. Both the filter and a nested
+`InStr` call the public `ExePrint` in the loaded compiler. The compiler
+import table holds that entry alongside its native functions. The
+assembly adapters share the checks for a missing table or entry.
+Their fixed System V signatures leave EAX free for the byte offset.
+The variadic HolyC call passes the format, count and values on the stack.
+
+`Kernel/SerialDev/Message.HC::InputFilterTask` catches a throw from
+one request, deletes the job and continues with the next. The adapter
+in `Kernel/SerialDev/Message.asm` restores the saved stack position
+on that path. `Compiler/CMain.HC::ExePutS` and `ExePutS2` call the
+compiler's public `CmpCtrlNew` and `CmpCtrlDel` entries. On a normal
+return the heap logger sees the lexer file, the control record and
+the formatted text released in that order.
+
 The HolyC entry points for `TaskExe`, `TaskText` and `TaskMsg` follow
 the allocation order in `Kernel/Job.HC`. Failure to allocate the job or
 its source raises `OutMem`. If the source copy fails, the job's 128
@@ -12151,10 +12168,13 @@ the string stays allocated as in the original. The internal C++ sender
 can report failure and reclaims the string in that case.
 
 [JobFrames.HC](../Linux/Fixtures/JobFrames.HC) checks the saved callers,
-stack balance and release order in thirteen cases. It uses a private
-queue and reclaims the text after checking the rejected call. When
+stack balance and release order in twenty cases. It uses a private
+queue and reclaims the text after checking the rejected calls. When
 `JobQueDel` removes two jobs, the heap logger sees `Free` twice per
-job through `JobDel`, including the call with a null string. Run
+job through `JobDel`, including the call with a null string. The final
+case queues two requests for the same filter. The first throws. Both
+must see `ExeCmdLine`, `ExePutS`, `ExePrint` and `InputFilterTask` as
+callers, and the filter must unlink itself after the second job. Run
 `make test-task-output` or compare both DVDs with `make run-vmware-doc`.
 
 The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
