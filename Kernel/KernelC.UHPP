@@ -600,21 +600,14 @@ extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res);
 
 extern "C" CJob *TaskTextCpp(CTask *srv,CTask *master,const char *data,int64_t flags);
 
-// Takes ownership of text.
-void In(char *text);
-extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void InFileCpp(const char *filename);
-bool InStrChecked(char *src);
-// Takes ownership of src.
-void InStr(char *src);
-extern "C" void InStrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void InHC();
+extern "C" void InFileHC();
+extern "C" void InStrHC();
 bool XTalk(CTask *task, const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void XTalkStrHC();
+extern "C" void XTalkStrWaitHC();
 extern "C" void XTalkCpp(CTask *task, const char *fmt, int64_t argc,
                          const uint64_t *argv);
-extern "C" void XTalkStrCpp(CTask *task, const char *fmt, int64_t argc,
-                            const uint64_t *argv);
-extern "C" void XTalkStrWaitCpp(CTask *task, const char *fmt, int64_t argc,
-                                const uint64_t *argv);
 extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
                              const uint64_t *argv);
 

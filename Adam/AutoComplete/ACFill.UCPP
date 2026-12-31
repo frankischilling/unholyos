@@ -2,7 +2,7 @@
 #include "AutoComplete.UHPP"
 #include <bit>
 
-extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void InHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
 static int64_t ACDPrevMarker(const uint8_t *list,int64_t i)
@@ -265,13 +265,13 @@ extern "C" void ACDDefsPutCpp(CDoc *doc,const char *word,int64_t num)
   Free(defs);
 }
 
-extern "C" void ACDFillin(int64_t n)
+extern "C" void ACDFillin(int64_t n,CExeFrame frame)
 {
   if (n < 0 || n >= acd.num_fillins)
     return;
   auto *word = reinterpret_cast<char *>(acd.fillins[n] + 1);
   if (StrLen(word)>size_t(ac.partial_len))
-    InCpp(word+ac.partial_len,0,nullptr);
+    frame.Invoke(word+ac.partial_len,InHC,0);
 }
 
 extern "C" void ACDPopUpDefCpp(const char *word, int64_t num, CTask *parent)
@@ -294,13 +294,13 @@ extern "C" void ACDDef(int64_t n, CTask *parent)
     ACDPopUpDefCpp(reinterpret_cast<char *>(acd.fillins[n]), -1, parent);
 }
 
-extern "C" void ACFillIn(int64_t n)
+extern "C" void ACFillIn(int64_t n,CExeFrame frame)
 {
   if (n <= 0 || n > ac.num_fillins)
     return;
   const auto *word=reinterpret_cast<const CHash *>(ac.fillin_matches[n-1])->str;
   if (StrLen(word)>size_t(ac.partial_len))
-    InCpp(word+ac.partial_len,0,nullptr);
+    frame.Invoke(word+ac.partial_len,InHC,0);
 }
 
 extern "C" void ACMan(int64_t n, CTask *parent)

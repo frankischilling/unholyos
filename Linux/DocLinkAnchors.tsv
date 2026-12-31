@@ -122,7 +122,7 @@ ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
 DBlk	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DBlkCpp(
 DClus	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DClusCpp(
 Dump	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DumpCpp(
-Cmd2MT	Adam/DolDoc/DocMacro.UCPP	static CMacroTmp *Cmd2MT(
+Cmd2MT	Adam/DolDoc/DocMacro.UCPP	extern "C" CMacroTmp *Cmd2MT(
 DocWordWrapDel	Adam/DolDoc/DocRecalc.UCPP	static int64_t DocWordWrapDel(
 DocRecalc	Adam/DolDoc/DocRecalc.UCPP	static bool DocRecalc(CDoc &doc,
 DocCharDist	Adam/DolDoc/DocRecalcLib.UHPP	inline int64_t DocCharDist(

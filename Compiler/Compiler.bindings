@@ -1293,11 +1293,7 @@ import native ClipCopyCpp __unholyos_sysv.ClipCopyCpp
 import native ClipCutCpp __unholyos_sysv.ClipCutCpp
 import native ClipPasteCpp __unholyos_sysv.ClipPasteCpp
 import native DocMenuCpp __unholyos_sysv.DocMenuCpp
-import native EdMacroUtilCpp __unholyos_sysv.EdMacroUtilCpp
-import native PlaySysMacroCpp __unholyos_sysv.PlaySysMacroCpp
 import native PopUpFileCpp __unholyos_sysv.PopUpFileCpp
-import native PostMsgWaitCpp __unholyos_sysv.PostMsgWaitCpp
-import native SysMacroStripKeyCpp __unholyos_sysv.SysMacroStripKeyCpp
 import native _Z10DocFormFwdR4CDocb __unholyos_sysv.DocFormFwd
 import native _Z12DocFormEntryRK13CDocEntryBase __unholyos_sysv.DocFormEntry
 import native _Z14DirFileCheckedPKcS0_S0_Rm __unholyos_sysv.DirFileChecked
@@ -1547,6 +1543,10 @@ import holyc ThrowHC throw
 import holyc MsgHC Msg
 import holyc InHC In
 import holyc InStrHC InStr
+import holyc SysMacroStripKeyHC SysMacroStripKey
+import holyc PlaySysMacroHC PlaySysMacro
+import holyc EdMacroUtilHC EdMacroUtil
+import holyc PostMsgWaitHC PostMsgWait
 import holyc PopUpHC PopUp
 import holyc DskChgHC DskChg
 import holyc DrvNextFreeLetHC DrvNextFreeLet

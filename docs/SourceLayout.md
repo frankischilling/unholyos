@@ -12351,6 +12351,12 @@ runs those commands in a nested compiler context before the calling
 script continues. `InputJobProbe.HC` checks the compiler chain from a
 keyboard device callback, the order of the keys and the filter's exit.
 
+`ACFillIn` and `ACDFillin` pass the suffix through the public `In` entry.
+The input-file command in `TermRightClickLink` calls `InFile` with the
+selected path. The compiler imports the public macro commands for F2
+and Shift-F2. These calls use the HolyC caller's frame even when
+the keystroke originates in native editor code.
+
 The native links for `In`, `InStr` and `InFile` open their HolyC entry
 bodies in `Kernel/Job.UCPP`. As in `Kernel/Job.HC`, `InFile` keeps the
 name from `ExtDft` until `InStr` returns. Both the filter and a nested
@@ -12889,6 +12895,18 @@ The macro menu uses the original `SM_` choices and the expression
 The caller owns the resulting 168-byte `CMacroTmp`. Its buffer starts at
 byte 24. `SysMacro2Str` frees each temporary after copying it, keeping
 the previous character state locally so it never reads a freed node.
+With heap logging enabled the trace goes through `Cmd2MT` and `StrPrint`.
+Otherwise the recorder quotes characters with `MPrintQ` and writes the
+three hexadecimal message arguments with `StrPrintHex`. Both paths
+allocate the same temporary records and the same output buffer.
+
+`PlaySysMacro` sends each repetition through `InStr` for the focused
+caller or `XTalkStrWait` for another task. `EdInsCapturedMacro` sends
+the quoted link through `XTalk`. The recorder releases its queue lock
+before formatting, freeing records or invoking heap callbacks. For
+the shared recording it copies one job at a time under the lock. If
+a callback removes keys or clears the recording, the reader stops
+before following a pointer into the old queue.
 
 The 19 declarations point to the original lines of `DocMacro.HC` under
 `::/Adam/DolDoc`. `captured_macro_name` carries `GVF_ARRAY`.

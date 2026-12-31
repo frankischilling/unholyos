@@ -260,7 +260,6 @@ uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,
 extern "C" void DocUpdateTaskDocs(CTask *task);
 extern char captured_macro_name[STR_LEN];
 extern int64_t sys_macro_repeat_n;
-extern "C" void SysMacroStripKeyCpp(CJob *macro_head, int64_t arg1, int64_t arg2);
 struct CMacroTmp
 {
   CMacroTmp *next,*last;
@@ -271,8 +270,7 @@ struct CMacroTmp
 static_assert(sizeof(CMacroTmp)==168 && offsetof(CMacroTmp,next)==0 &&
               offsetof(CMacroTmp,last)==8 && offsetof(CMacroTmp,type)==16 &&
               offsetof(CMacroTmp,buf)==24);
-extern "C" CMacroTmp *Cmd2MTCpp(const CJob *tmpc);
-extern "C" void PlaySysMacroCpp(uint64_t n);
+extern "C" CMacroTmp *Cmd2MT(const CJob *tmpc,CExeFrame frame);
 extern "C" void EdMacroUtilCpp();
 extern "C" int64_t DocMenuCpp(CDoc *doc,int64_t dof_flags);
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);

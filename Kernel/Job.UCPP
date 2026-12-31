@@ -835,63 +835,6 @@ extern "C" void InGuest(char *buf,CExeFrame frame)
   frame.Invoke(buf,_FREE);
 }
 
-bool InStrChecked(char *src)
-{
-  if (!src)
-    return true;
-  auto *task = CurrentTask();
-  CExeResult result{};
-  if (task->task_flags & TASKF_INPUT_FILTER_TASK)
-    result=ExePrintText(src);
-  else
-    TaskTextCpp(task, nullptr, src, JOBF_HIGHEST_PRIORITY);
-  Free(src);
-  return !ExeRethrow(result);
-}
-
-void InStr(char *src)
-{
-  if (!InStrChecked(src))
-    RethrowHolyC();
-}
-
-extern "C" void InStrCpp(const char *fmt, int64_t argc, const uint64_t *argv)
-{
-  InStr(StrPrintJoin(nullptr, fmt, argc, argv));
-}
-
-extern "C" void InFileCpp(const char *filename)
-{
-  auto *name = ExtDftCpp(filename, "IN.Z");
-  if (!name)
-    return;
-  auto *task = CurrentTask();
-  const uint64_t args[]{Drv2LetCpp(task->cur_dv),
-                        reinterpret_cast<uintptr_t>(task->cur_dir),
-                        reinterpret_cast<uintptr_t>(name)};
-  auto *src = MStrPrintCpp("Cd(\"%C:%s\");;#include \"%s\"", 3, args);
-  InStr(src);
-  Free(name);
-}
-
-void In(char *text)
-{
-  if (!text)
-    return;
-  auto *shared=StrNew(text,adam_task->data_heap);
-  if (!shared)
-    RaiseHolyC(0x6D654D74754FULL);
-  const uint64_t addr=reinterpret_cast<uintptr_t>(shared);
-  const uint64_t args[]{addr,addr};
-  InStrCpp("\"%%s\",%d;Free(%d);",2,args);
-  Free(text);
-}
-
-extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv)
-{
-  In(StrPrintJoin(nullptr, fmt, argc, argv));
-}
-
 extern "C" void XTalkStrGuest(CTask *task,const char *fmt,int64_t argc,
                               const uint64_t *argv,CExeFrame frame)
 {
@@ -905,20 +848,4 @@ extern "C" void XTalkStrWaitGuest(CTask *task,const char *fmt,int64_t argc,
 {
   XTalkStrGuest(task,fmt,argc,argv,frame);
   frame.Invoke(task,TaskWaitHC,false);
-}
-
-extern "C" void XTalkStrCpp(CTask *task, const char *fmt, int64_t argc,
-                            const uint64_t *argv)
-{
-  auto *src = StrPrintJoin(nullptr, fmt, argc, argv);
-  if (src)
-    TaskTextCpp(task, nullptr, src, 0);
-  Free(src);
-}
-
-extern "C" void XTalkStrWaitCpp(CTask *task, const char *fmt, int64_t argc,
-                                const uint64_t *argv)
-{
-  XTalkStrCpp(task, fmt, argc, argv);
-  TaskWaitCpp(task, false);
 }
