@@ -149,12 +149,16 @@ Bool NativeAssemblyRows()
 {
   CHashExport *idle=HashFind("SYS_IDLE_PT",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   U8 *utils=":/Kernel/KUtils.asm",*ex=":/Compiler/CExcept.asm";
-  U8 *print=":/Kernel/StrPrint.asm";
+  U8 *print=":/Kernel/StrPrint.asm",*call=&StrPrint,*invoke;
+  call-=34;
+  if (*call!=0xE8)
+    return FALSE;
+  invoke=call+5+*(call+1)(I32 *);
   return idle && NativeCodeRow(idle->val,-1,0xF4,":/Kernel/Sched.asm","HLT") &&
     NativeCodeRow(&BlkWrite,-1,0xC3,utils,"BLK_TRANSFER BlkReadHC,") &&
     NativeCodeRow(&BlkWriteZero,-1,0xC3,utils,"BLK_TRANSFER BlkWriteHC,") &&
-    NativeCodeRow(&StrPrint,-36,0xE8,print,"HC_INVOKE_USER") &&
-    NativeCodeRow(&StrPrint,-31,0xFF,print,"RDX") &&
+    NativeCodeRow(call,0,0xE8,print,"HC_INVOKE_USER") &&
+    NativeCodeRow(invoke,33,0xFF,":/Kernel/KernelA.inc","RDX") &&
     NativeCodeRow(&StrPrint,-29,0xE9,print,"HC_INVOKE_LEAVE") &&
     NativeCodeRow(&StrPrint,-24,0x55,print,"PUSH") &&
     NativeCodeRow(&StrPrint,-1,0xC3,print,"RET") &&
@@ -165,17 +169,21 @@ Bool NativeAssemblyRows()
     NativeCodeRow(&LexExcept,142,0xC3,ex,"RET");
 }
 
-// Check both returns. The C++ body and the nested HolyC call both
-// return to a five-byte jump in the public adapter.
-Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature)
+// Check the first and last byte of both return jumps. SpawnQue uses
+// a short jump to the return shared with JobQue.
+Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature,Bool short_jmp=FALSE)
 {
-  I64 i;
+  I64 i,last=4;
   U8 *link;
   Bool ok=TRUE;
   pc+=offset;
-  if (*pc!=0xE9)
+  if (short_jmp) {
+    if (*pc!=0xEB)
+      return FALSE;
+    last=1;
+  } else if (*pc!=0xE9)
     return FALSE;
-  for (i=0;i<5;i+=4) {
+  for (i=0;i<=last;i+=last) {
     link=MStrPrint("AD:0x%X",pc+i);
     if (!NativeLinkRow(link,path,signature)) ok=FALSE;
     Free(link);
@@ -339,13 +347,13 @@ U0 DocNativeLinks()
   DocDel(doc);
   if (NativeAddressRow) bits|=256;
   if (NativeTaskReturn(&Spawn,24,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,") &&
-      NativeTaskReturn(&Spawn,36,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
+      NativeTaskReturn(&Spawn,34,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
     bits|=512;
   if (NativeTaskReturn(&SpawnQue,24,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,") &&
-      NativeTaskReturn(&SpawnQue,36,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,"))
+      NativeTaskReturn(&SpawnQue,34,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,",TRUE))
     bits|=1024;
   if (NativeTaskReturn(&JobQue,28,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,") &&
-      NativeTaskReturn(&JobQue,40,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
+      NativeTaskReturn(&JobQue,38,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
     bits|=2048;
   if (NativePartitionLink) bits|=4096;
   if (NativeTextLinks) bits|=8192;

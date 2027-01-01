@@ -4853,7 +4853,7 @@ fixture via `ExePutS` after creating a RAM drive. Both ran under QEMU
 `ScreenCastVideoProbe.HC` supplies two deterministic frames through the
 window manager's final draw hook. It checks that `ScrnCast` records one
 full frame, skips unchanged frames, and saves the changed rectangle. It
-also checks that stopping releases the snapshot and that audio-only
+also checks that stopping clears `scrncast.dc` and that audio-only
 mode writes no video. `GR2MV` combines the frames and removes the input
 files when requested. A larger fixture fills the first movie file with
 26 frames. The next file starts with a reconstructed 640-by-480 frame
@@ -4882,12 +4882,23 @@ bitmap widths. It checks the bounds and pixels for every column as a
 single changed pixel and as one of two changes on opposite rows. It
 also checks that each restored pair has no difference.
 
-The native runs also block the recording path, then repair it and
-check that the first successful write is a full frame. Export to the
-read-only DVD keeps the original GR file by default. A separate check
-passes `+d` with a disposable frame and verifies that the guest deletes
-it even when the final write fails. Both guests use a private
-64 MiB RedSea RAM disk in QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and
+Both guests replace a file at the recording path with a directory.
+They write the full frame there, then the two-by-two change. A failed
+movie export to the read-only DVD leaves both GR files in place. With
+`+d`, the guest deletes the disposable input even when the last write
+fails.
+
+After Adam starts its server, `SCVDenied` makes the RAM disk read-only
+for the first frame and restores writes before changing two pixels.
+The only file saved is a two-by-two rectangle at (41, 31).
+
+[WinCastFrames.HC](../Linux/Fixtures/WinCastFrames.HC) follows the
+capture and sound allocations on both VMware guests. It checks the
+lifetime of the saved bitmap and compares byte ranges in both directions
+across word, block and page boundaries.
+
+The QEMU runs use a private 64 MiB RedSea RAM disk in QEMU 8.2.2
+with `pc`, `qemu64`, 512 MiB, and
 one CPU. The driver saves the movie bytes and zeros the two
 wall-clock timestamps for comparison. The split keyframe has a fixed
 timestamp and is saved unchanged.

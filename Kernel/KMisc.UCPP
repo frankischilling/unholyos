@@ -193,7 +193,10 @@ extern "C" uint64_t Freq2OnaCpp(uint64_t freq)
   return ona < 1 ? 1 : ona > INT8_MAX ? INT8_MAX : ona;
 }
 
-extern "C" void SndCpp(int8_t ona)
+extern "C" void _FREE(),AStrNewHC(),NowHC(),tSHC(),ACAllocHC(),SndHC();
+extern "C" void Ona2FreqHC(),IsDbgModeHC(),SleepHC(),BusyHC();
+
+static void Snd(int8_t ona,CExeFrame frame)
 {
   auto &flags = sys_semas[SEMA_SND].flags;
   if (IsMuteCpp() || (__atomic_fetch_or(&flags, 1, __ATOMIC_ACQUIRE) & 1))
@@ -206,8 +209,9 @@ extern "C" void SndCpp(int8_t ona)
       HDTone(0);
   } else if (ona != scrncast.ona) {
     scrncast.ona = ona;
-    auto period = F64ToI64(
-        F64DivBits(F64FromI64(SYS_TIMER_FREQ), Ona2FreqCpp(ona)), 0x0C00);
+    const auto freq=frame.execute ? frame.Invoke(reinterpret_cast<void *>(int64_t(ona)),Ona2FreqHC)
+                                  : Ona2FreqCpp(ona);
+    auto period=F64ToI64(F64DivBits(F64FromI64(SYS_TIMER_FREQ),freq),0x0C00);
     period = period < 1 ? 1 : period > UINT16_MAX ? UINT16_MAX : period;
     OutU8(0x43, 0xB6);
     OutU8(0x42, period);
@@ -217,62 +221,90 @@ extern "C" void SndCpp(int8_t ona)
       HDTone(period);
   }
 
-  if (!IsDbgModeCpp() && __atomic_load_n(&scrncast.record, __ATOMIC_ACQUIRE)) {
-    auto *snd = reinterpret_cast<CSndData *>(
-        CAlloc(sizeof(CSndData), adam_task->data_heap));
+  const auto debug=frame.execute ? frame.Invoke0(IsDbgModeHC) : IsDbgModeCpp();
+  if (!debug && __atomic_load_n(&scrncast.record,__ATOMIC_ACQUIRE)) {
+    auto *snd=frame.execute ? reinterpret_cast<CSndData *>(
+        frame.Invoke(reinterpret_cast<void *>(sizeof(CSndData)),ACAllocHC)) :
+        reinterpret_cast<CSndData *>(CAlloc(sizeof(CSndData),adam_task->data_heap));
     if (snd) {
       snd->ona = ona;
-      snd->tS = tSCpp();
+      snd->tS=frame.execute ? frame.Invoke0(tSHC) : tSCpp();
       QueIns(*snd, *scrncast.snd_head.last);
     }
   }
   __atomic_fetch_and(&flags, ~uint64_t{1}, __ATOMIC_RELEASE);
 }
 
-extern "C" uint64_t ScrnCastCpp(uint8_t val, uint8_t just_audio,
-                                const char *print_fmt)
+extern "C" void SndGuestCpp(int8_t ona,CExeFrame frame)
+{
+  Snd(ona,frame);
+}
+
+extern "C" void SndCpp(int8_t ona)
+{
+  Snd(ona,{});
+}
+
+extern "C" uint64_t ScrnCastCpp(uint8_t val,uint8_t just_audio,
+                                const char *print_fmt,CExeFrame frame)
 {
   __atomic_store_n(&scrncast.just_audio,just_audio,__ATOMIC_RELAXED);
   // LBtr returns the old low bit. Snd still tests the entire Bool byte.
   const auto old=__atomic_fetch_and(&scrncast.record,0xFE,__ATOMIC_ACQ_REL)&1;
   if (val && !old) {
-    auto *fmt = print_fmt ? StrNew(print_fmt, adam_task->data_heap) : nullptr;
-    Free(scrncast.print_fmt);
-    scrncast.print_fmt = fmt;
-    scrncast.t0_now = Now();
-    scrncast.snd_head.tS = scrncast.t0_tS = tSCpp();
+    frame.Invoke(scrncast.print_fmt,_FREE);
+    scrncast.print_fmt=reinterpret_cast<char *>(frame.Invoke(print_fmt,AStrNewHC));
+    scrncast.t0_now=frame.Invoke0(NowHC);
+    scrncast.snd_head.tS=scrncast.t0_tS=frame.Invoke0(tSHC);
     scrncast.snd_head.ona = scrncast.ona;
     __atomic_fetch_or(&scrncast.record,1,__ATOMIC_RELEASE);
   }
-  SndCpp(0);
+  frame.Invoke(nullptr,SndHC);
   return old;
+}
+
+extern "C" void SndRstGuestCpp(CExeFrame frame)
+{
+  auto &flags = sys_semas[SEMA_SND].flags;
+  if (__atomic_load_n(&flags,__ATOMIC_RELAXED)&1) {
+    auto pause=[&]() {
+      if (frame.execute) frame.Invoke(reinterpret_cast<void *>(1),SleepHC);
+      else SleepCpp(1);
+    };
+    pause();
+    if (__atomic_load_n(&flags,__ATOMIC_RELAXED)&1) {
+      pause();
+      __atomic_fetch_and(&flags,~uint64_t{1},__ATOMIC_RELEASE);
+    }
+  }
+  if (frame.execute) frame.Invoke(nullptr,SndHC);
+  else SndCpp(0);
 }
 
 extern "C" void SndRstCpp()
 {
-  auto &flags = sys_semas[SEMA_SND].flags;
-  if (__atomic_load_n(&flags, __ATOMIC_RELAXED) & 1) {
-    SleepCpp(1);
-    if (__atomic_load_n(&flags, __ATOMIC_RELAXED) & 1) {
-      SleepCpp(1);
-      __atomic_fetch_and(&flags, ~uint64_t{1}, __ATOMIC_RELEASE);
-    }
-  }
-  SndCpp(0);
+  SndRstGuestCpp({});
 }
 
-extern "C" void BeepCpp(int8_t ona, uint8_t busy)
+extern "C" void BeepGuestCpp(int8_t ona,uint8_t busy,CExeFrame frame)
 {
-  SndCpp(ona);
-  if (busy)
-    BusyCpp(500000);
-  else
-    SleepCpp(500);
-  SndCpp(0);
-  if (busy)
-    BusyCpp(200000);
-  else
-    SleepCpp(200);
+  auto tone=[&](int8_t value,int64_t ms) {
+    if (frame.execute) {
+      frame.Invoke(reinterpret_cast<void *>(int64_t(value)),SndHC);
+      frame.Invoke(reinterpret_cast<void *>(busy ? ms*1000 : ms),busy ? BusyHC : SleepHC);
+    } else {
+      SndCpp(value);
+      if (busy) BusyCpp(ms*1000);
+      else SleepCpp(ms);
+    }
+  };
+  tone(ona,500);
+  tone(0,200);
+}
+
+extern "C" void BeepCpp(int8_t ona,uint8_t busy)
+{
+  BeepGuestCpp(ona,busy,{});
 }
 
 [[gnu::noinline]] static uint64_t SemaBitEqu(CSema &sema,uint8_t val)
@@ -287,17 +319,23 @@ extern "C" void BeepCpp(int8_t ona, uint8_t busy)
   return old;
 }
 
-extern "C" uint64_t MuteCpp(uint8_t val)
+extern "C" uint64_t MuteGuestCpp(uint8_t val,CExeFrame frame)
 {
   auto &sema = sys_semas[SEMA_MUTE];
   if (!val)
     return SemaBitEqu(sema,0);
   uint64_t rflags;
   asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-  SndCpp(0);
+  if (frame.execute) frame.Invoke(nullptr,SndHC);
+  else SndCpp(0);
   auto old = SemaBitEqu(sema,1);
   asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
   return old;
+}
+
+extern "C" uint64_t MuteCpp(uint8_t val)
+{
+  return MuteGuestCpp(val,{});
 }
 
 extern "C" uint64_t IsMuteCpp()

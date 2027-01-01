@@ -74,7 +74,6 @@ GLOBAL StrPrintJoinHC.pointer
 GLOBAL StrPrintJoinHC.execute
 .execute:
 	CALL	HC_INVOKE_USER
-	CALL	RDX
 	JMP	HC_INVOKE_LEAVE
 
 ; %S and %Z call the named lookup with StrPrintJoin's HolyC frame.

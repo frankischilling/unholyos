@@ -206,6 +206,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocTermFrames.HC");
   start+="\n"+Source("LinkNameFrames.HC");
   start+="\n"+Source("DocEntryLockProbe.HC");
+  start+="\n"+Source("WinCastFrames.HC");
   start+="\n"+Source("InitPointers.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
@@ -623,6 +624,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Lex heap ","7F 3FF DONE"},{"Terminal frames ","FF FF DONE"},
       {"Link calls ","7FF DONE"},{"Entry locks ","7 DONE"},
+      {"Win capture ","1FFF 1 DONE"},
       {"Init pointers ","F F DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},

@@ -765,8 +765,8 @@ extern "C" uint8_t *IntEntryGet(int64_t irq);
 extern "C" uint8_t *IntEntrySet(int64_t irq, void (*handler)(), int64_t type = 0xE,
                                 int64_t dpl = 0);
 
-extern "C" uint64_t ScrnCastCpp(uint8_t val, uint8_t just_audio,
-                                const char *print_fmt);
+extern "C" uint64_t ScrnCastCpp(uint8_t val,uint8_t just_audio,
+                                const char *print_fmt,CExeFrame frame);
 extern CScrnCastGlbls scrncast;
 
 extern "C" void BeepCpp(int8_t ona, uint8_t busy);

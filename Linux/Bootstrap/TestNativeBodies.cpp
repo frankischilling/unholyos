@@ -333,14 +333,14 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     const uint32_t start=ReadLE(bytes,pos+8,4);
     const uint32_t limit=ReadLE(bytes,pos+classic-4,4);
     Check(start<limit,"Bad public function extent");
-    // KExcept sees the five-byte jump at .return. Each entry has a
-    // twelve-byte .execute entry after that jump for nested HolyC calls.
+    // KExcept sees the five-byte jump at .return. The callback has a
+    // five-byte call, then a near jump or SpawnQue's short jump to it.
     if (link.starts_with("$LK,\"Spawn\","))
-      Check(limit-start==41,"Truncated Spawn adapter");
+      Check(limit-start==39,"Truncated Spawn adapter");
     if (link.starts_with("$LK,\"SpawnQue\","))
-      Check(limit-start==41,"Truncated SpawnQue adapter");
+      Check(limit-start==36,"Truncated SpawnQue adapter");
     if (link.starts_with("$LK,\"JobQue\","))
-      Check(limit-start==45,"Truncated JobQue adapter");
+      Check(limit-start==43,"Truncated JobQue adapter");
     exports.push_back(start);
     // DolDoc attachments can start at any byte. Use aligned storage as
     // MapFileLoad does when it reads each attachment into its own block.
@@ -413,7 +413,7 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     contiguous("ClusBlkRead","ClusBlkWrite");
     // The file writer shares the public catch and execute labels.
     auto [start,end]=public_ranges.at("ClusBlkWrite");
-    Check(end-start==252,"Truncated ClusBlkWrite adapter");
+    Check(end-start==250,"Truncated ClusBlkWrite adapter");
   } else {
     CNativeBodyMatch body{};
     constexpr uintptr_t load=0x23456000;
