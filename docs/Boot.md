@@ -771,8 +771,10 @@ the reference calling convention and return value.
 
 `make test-lattice` boots the distribution DVD and runs the original
 Lattice demo. It compares the preview, drawn trail, mouse placement and
-mouse aiming with stock TempleOS. It samples window-manager updates for
-two seconds with the trail and preview visible.
+mouse aiming with stock TempleOS. Before the demo starts, a callback checks
+the context size, owner, heap, bitmap alias and the five callers between
+the callback and `WinMgrTask`. The test counts window updates for two
+seconds with the trail and preview visible.
 
 ```sh
 build/Linux/TestBoot --lattice-reference qemu-system-x86_64 \
@@ -8083,6 +8085,14 @@ task to check cursor placement with scroll and viewport offsets, lookups
 outside the window or on hidden documents, title and border updates, and
 control drawing and exception propagation. The expected result is
 `Adam windows 1F F F DONE`.
+
+[DrawCtrlFrames.HC](../Linux/Fixtures/DrawCtrlFrames.HC) tests ten paths
+through `DrawCtrls` and `GrUpdateTaskWin`. It checks empty and hidden
+queues, border and interior controls, a missing callback, and exceptions
+in both drawing hooks. The heap log records allocations, frees and caller
+names. The probe checks the window bounds, scroll, update owner and stack,
+then restores the saved state and releases any retained alias. The expected
+result is `Draw controls 7FF DONE`.
 
 `AdamAutoCompleteProbe.HC` calls the four autocomplete actions through the
 Adam declarations. It checks the suffixes sent through the input filter,

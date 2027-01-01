@@ -200,25 +200,25 @@ static void DCValidate(const CDC *dc,CExeFrame frame)
   RaiseHolyC(GRAPHICS_EXCEPTION);
 }
 
-static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page,CExeFrame frame={})
+static CDC *DCAliasNew(CDC *dc,CTask *task,CExeFrame frame={})
 {
   if (!dc)
     dc = gr.dc;
   if (!task)
     task = CurrentTask();
   DCValidate(dc,frame);
-  auto *res=reinterpret_cast<CDC *>(dedicated_page
-      ? MAllocDedicatedPage(sizeof(CDC),task->data_heap) : DCAlloc(sizeof(CDC),task,false,frame));
+  auto *res=reinterpret_cast<CDC *>(DCAlloc(sizeof(CDC),task,false,frame));
   if (!res)
     return nullptr;
-  MemCpy(res,dc,sizeof(CDC));
+  // The new context and its source are distinct complete records.
+  static_assert(sizeof(CDC)%sizeof(uint64_t)==0);
+  auto *dst=res,*src=dc;
+  size_t words=sizeof(CDC)/sizeof(uint64_t);
+  asm volatile("cld; rep movsq" : "+D"(dst),"+S"(src),"+c"(words) : : "cc","memory");
   res->win_task=res->mem_task=task;
   auto *r=reinterpret_cast<int64_t *>(DCAlloc(16*sizeof(int64_t),task,false,frame));
   if (!r) {
-    if (dedicated_page)
-      FreeDedicatedPage(res);
-    else
-      Free(res);
+    Free(res);
     return nullptr;
   }
   res->r=r;
@@ -231,30 +231,20 @@ static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page,CExeFrame frame={
 
 extern "C" CDC *DCAliasGuestCpp(CDC *dc,CTask *task,CExeFrame frame)
 {
-  return DCAliasNew(dc,task,false,frame);
+  return DCAliasNew(dc,task,frame);
 }
 
 CDC *DCAliasForStartup(CDC *dc,CTask *task)
 {
-  return DCAliasNew(dc,task,false);
+  return DCAliasNew(dc,task);
 }
 
 extern "C" CDC *DCAliasCpp(CDC *dc,CTask *task)
 {
-  auto *res=DCAliasNew(dc,task,false);
+  auto *res=DCAliasNew(dc,task);
   if (!res)
     RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
   return res;
-}
-
-CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
-{
-  // A drawing callback can write the context and execute code from this heap.
-  CDC *res=nullptr;
-  if (task->code_heap==task->data_heap)
-    res=DCAliasNew(dc,task,true);
-  dedicated_page=res!=nullptr;
-  return res ? res : DCAliasNew(dc,task,false);
 }
 
 static CDC *DCNew(int64_t width,int64_t height,CTask *task,bool null_bitmap,bool startup,
@@ -312,7 +302,7 @@ CDC *DCNewForStartup(int64_t width,int64_t height)
   return DCNew(width,height,CurrentTask(),false,true);
 }
 
-static void DCDel(CDC *dc,bool dedicated_page,CExeFrame frame)
+static void DCDel(CDC *dc,CExeFrame frame)
 {
   if (!dc) return;
   DCValidate(dc,frame);
@@ -325,25 +315,17 @@ static void DCDel(CDC *dc,bool dedicated_page,CExeFrame frame)
   if (!(dc->flags&DCF_ALIAS))
     release(dc->body);
   release(dc->depth_buf);
-  if (dedicated_page)
-    FreeDedicatedPage(dc);
-  else
-    release(dc);
+  release(dc);
 }
 
 extern "C" void DCDelGuestCpp(CDC *dc,CExeFrame frame)
 {
-  DCDel(dc,false,frame);
-}
-
-void DCDelForDraw(CDC *dc,bool dedicated_page)
-{
-  DCDel(dc,dedicated_page,{});
+  DCDel(dc,frame);
 }
 
 extern "C" void DCDelCpp(CDC *dc)
 {
-  DCDelForDraw(dc,false);
+  DCDel(dc,{});
 }
 
 extern "C" int64_t DCSizeCpp(CDC *dc)

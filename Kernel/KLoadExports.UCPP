@@ -397,7 +397,7 @@ void CtrlFindUniqueHC(),CtrlsUpdateHC(),CtrlInsideRectHC(),CtrlInsideHC();
 void DrawWinScrollHC(),WinDerivedScrollValsUpdateHC(),LeftClickHWinScrollHC();
 void LeftClickVWinScrollHC(),WheelChangeWinScrollHC(),WinScrollsInitHC();
 void DrawViewAnglesCtrlHC(),UpdateDerivedViewAnglesCtrlHC(),LeftClickViewAnglesHC();
-void DrawCtrlsCpp(CTask *task);
+void DrawCtrlsCpp(CTask *task,CExeFrame frame);
 CDoc *WinCursorPosSetCpp(CTask *task,int64_t msx,int64_t msy,bool set_cursor);
 void ACTaskEndCBHC(), ACTaskHC(), ACProgressTaskHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),

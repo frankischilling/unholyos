@@ -1,7 +1,7 @@
 #include "KernelB.UHPP"
 
 extern "C" void TestExcept(const CExcept *entry);
-extern "C" void ThrowFree(const uintptr_t *rbp,CExcept *entry);
+extern "C" void _FREE();
 extern "C" void AdamLogHC(),PrintHC(),MsgHC(),TaskRstAwaitingMsgHC();
 extern "C" void DrvsReleaseHC(),BlkDevsReleaseHC(),FlushMsgsHC(),ThrowHC();
 extern "C" void RawHC(),PutExceptHC(),PanicHC();
@@ -96,7 +96,7 @@ static void DispatchException(const uintptr_t *frame=nullptr)
     auto *entry=SysUntryCpp();
     if (!entry) continue;
     if (frame)
-      ThrowFree(frame,entry);
+      ThrowExecute(entry,frame,_FREE,0,nullptr);
     else
       Free(entry);
   }

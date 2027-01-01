@@ -13,4 +13,3 @@ extern "C" void WinScrollsInitCpp(CTask *task,CExeFrame frame={});
 
 void CtrlsInit();
 extern "C" void CtrlsUpdate(CTask *task,CExeFrame frame={}),CtrlsUpdateHC();
-bool DrawCtrls(CTask *task);

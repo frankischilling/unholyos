@@ -103,7 +103,7 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
 static constexpr size_t MAX_ALLOC_SIZE=
     SIZE_MAX-sizeof(CMemUsed)-sizeof(CMemBlk)-MEM_PAG_SIZE-7;
 
-static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool dedicated_page=false)
+uint8_t *MAlloc(size_t size,CHeapCtrl *hc)
 {
   if (!hc)
     return nullptr;
@@ -118,15 +118,12 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool dedicated_page=false)
   CMemUsed *used;
   {
     CMemLock lock(hc->locked_flags);
-    if (dedicated_page || size >= MEM_HEAP_HASH_SIZE) {
-      const auto pags=dedicated_page ? MEM_PAG_4K_SIZE>>MEM_PAG_BITS : MAllocPages(size);
-      const auto align=dedicated_page ? CMemPagAlign::PageEnd:CMemPagAlign::None;
-      auto *blk=MemPagTaskAlloc(pags,hc,align);
+    if (size >= MEM_HEAP_HASH_SIZE) {
+      auto *blk=MemPagTaskAlloc(MAllocPages(size),hc);
       if (!blk)
         return nullptr;
       used = reinterpret_cast<CMemUsed *>(blk + 1);
-      if (!dedicated_page)
-        size = (uint64_t{blk->pags} << MEM_PAG_BITS) - sizeof(CMemBlk);
+      size = (uint64_t{blk->pags} << MEM_PAG_BITS) - sizeof(CMemBlk);
     } else if (!(used = MAllocSmall(size, hc))) {
       return nullptr;
     }
@@ -143,22 +140,9 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool dedicated_page=false)
   return res;
 }
 
-uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
-{
-  return MAllocSize(size,hc);
-}
-
-// Reserve a full 4 KiB page and report the ordinary small-block size.
-uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc)
-{
-  if (size > MEM_HEAP_HASH_SIZE-sizeof(CMemUsed)-8)
-    return nullptr;
-  return MAllocSize(size,hc,true);
-}
-
 uint8_t *CAlloc(size_t size,CHeapCtrl *hc)
 {
-  auto *ptr=MAllocSize(size,hc);
+  auto *ptr=MAlloc(size,hc);
   if (ptr)
     MemSet(ptr,0,size);
   return ptr;
@@ -275,7 +259,7 @@ bool MAllocCovers(const void *ptr,size_t bytes)
          (task!=adam_task && MAllocCovers(adam_task->data_heap,addr,bytes));
 }
 
-static void FreeSize(void *ptr,bool dedicated_page)
+void Free(void *ptr)
 {
   if (__builtin_expect(HeapLogActive(),false)) {
     auto *used=MemUsed(ptr);
@@ -293,7 +277,7 @@ static void FreeSize(void *ptr,bool dedicated_page)
   CMemLock lock(hc->locked_flags);
   size_t size = used->size;
   hc->used_u8s -= size;
-  if (!dedicated_page && size < MEM_HEAP_HASH_SIZE) {
+  if (size < MEM_HEAP_HASH_SIZE) {
     auto *unused = reinterpret_cast<CMemUnused *>(used);
     auto &slot = hc->heap_hash[size / sizeof(void *)];
     unused->next = slot;
@@ -303,16 +287,6 @@ static void FreeSize(void *ptr,bool dedicated_page)
                                             sizeof(CMemBlk));
     MemPagTaskFree(blk, hc);
   }
-}
-
-void Free(void *ptr)
-{
-  FreeSize(ptr,false);
-}
-
-void FreeDedicatedPage(void *ptr)
-{
-  FreeSize(ptr,true);
 }
 
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task)

@@ -121,7 +121,7 @@ extern "C" uint64_t AutoCompleteCpp(uint8_t val);
 alignas(8) extern CWinMgrGlbls winmgr;
 // Compiler/Lex.HC scales two fractional digits by this Pow10I64(-2) entry.
 constexpr double WIN_HUNDREDTH = 0x1.47ae147ae147cp-7;
-int64_t WinQueueMouseMsgs();
+int64_t WinQueueMouseMsgs(CExeFrame frame={});
 extern "C" uint64_t F64FromI64(int64_t value);
 extern "C" int64_t F64ToI64(uint64_t value, uint16_t rounding);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
@@ -271,7 +271,7 @@ extern "C" void GrInitAbort(uintptr_t palette);
 extern "C" bool GrInitStart(CHashTable *table);
 bool GrSetUpTables();
 void AMouseInit();
-bool GrUpdateScrn();
+void GrUpdateScrn();
 extern "C" void WinZBufUpdateCpp();
 extern "C" CTask *WinRefocusCpp(CTask *task);
 extern "C" int64_t WinToTopCpp(CTask *task, uint8_t update_z_buf);
@@ -434,10 +434,7 @@ private:
   uint64_t &flags, rflags;
 };
 
-constexpr size_t MEM_PAG_4K_SIZE=0x1000;
-enum class CMemPagAlign : uint8_t { None, PageEnd };
-
-CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
+CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc);
 inline size_t MAllocUsedSize(size_t size)
 {
   return (size+sizeof(CMemUsed)+7)&~size_t{7};
@@ -451,9 +448,7 @@ inline size_t MemPagRound(size_t pags,unsigned &index)
   index=64-__builtin_clzll(pags-MEM_EXTRA_HASH2_PAGS);
   return (uint64_t{1}<<index)+MEM_EXTRA_HASH2_PAGS;
 }
-uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
 bool MAllocCovers(const void *ptr,size_t bytes);
-void FreeDedicatedPage(void *ptr);
 inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
 {
   auto *record = reinterpret_cast<CExeCode *>(MAlloc(sizeof(CExeCode), heap));

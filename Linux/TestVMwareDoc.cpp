@@ -174,6 +174,7 @@ Free(vm_adam_line);
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("DCFrames.HC");
+  start+="\n"+Source("DrawCtrlFrames.HC");
   start+="\n"+Source("ScreenFrames.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
@@ -586,7 +587,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"DC frames ","3FF DONE"},{"DC copy frames ","3F DONE"},
-      {"Screen frames ","7F DONE"},
+      {"Draw controls ","7FF DONE"},{"Screen frames ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
       {"Home frames ","33F 3FF DONE"},

@@ -7,14 +7,15 @@ GLOBAL GrUpdateTaskODEsHC,GrUpdateTaskWinHC,GrUpdateTasksHC
 GLOBAL GrFixZoomScaleHC,GrScaleZoomHC,GrZoomInScrnHC
 GLOBAL GrUpdateTextBGHC,GrUpdateTextFGHC,DCBlotColor8HC
 GLOBAL GrUpdateTextModeTextHC,GrUpdateVGAGraphicsHC,GrUpdateScrnHC
+EXTERN SysTryHC,SysUntryHC
 EXTERN GrUpdateTaskODEsCpp,GrUpdateTaskWinCpp,GrUpdateTasksCpp
 EXTERN GrFixZoomScaleCpp,GrScaleZoomCpp,GrZoomInScrnCpp
 EXTERN GrUpdateTextBGCpp,GrUpdateTextFGCpp,DCBlotColor8Cpp
 EXTERN GrUpdateTextModeTextCpp,GrUpdateVGAGraphicsCpp,GrUpdateScrnCpp
 
-HOLYC_CPP GrUpdateTaskODEsHC,GrUpdateTaskODEsCpp,1
-HOLYC_CPP GrUpdateTaskWinHC,GrUpdateTaskWinCpp,1
-HOLYC_CPP GrUpdateTasksHC,GrUpdateTasksCpp,0
+HOLYC_COMMAND GrUpdateTaskODEsHC,GrUpdateTaskODEsCpp,1,0,HC_CALL_USER|HC_CALL_GUARD
+HOLYC_COMMAND GrUpdateTaskWinHC,GrUpdateTaskWinCpp,1,0,HC_CALL_USER|HC_CALL_GUARD
+HOLYC_COMMAND GrUpdateTasksHC,GrUpdateTasksCpp,0,0,HC_CALL_USER|HC_CALL_GUARD
 HOLYC_CPP GrFixZoomScaleHC,GrFixZoomScaleCpp,0
 HOLYC_CPP GrScaleZoomHC,GrScaleZoomCpp,1
 HOLYC_CPP GrZoomInScrnHC,GrZoomInScrnCpp,0
