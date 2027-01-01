@@ -5,6 +5,8 @@
 extern "C" void DocPutKeyHC(),EdCharInsHC(),EdCharDelHC(),EdLineDelHC();
 extern "C" void EdCursorLeftHC(),EdCursorRightHC(),EdLineUpHC(),EdLineDownHC();
 extern "C" void DocCaptureUndoHC(),DocUndoRestoreHC();
+extern "C" void DocEntryLinkHC(),DocLinkFileHC(),DocWriteHC(),StrNewHC(),_FREE();
+extern "C" void DirFileHC(),FileFindHC(),AdamFileHC(),PopUpFileHC();
 extern "C" void GodBiblePassageHC(),GodBitsInsHC(),GodDoodleHC(),GodSongHC(),GodWordHC();
 extern "C" void EdFindNextHC(),EdFindPairedHC(),EdFindReplaceHC(),EdGoToLineHC();
 
@@ -215,38 +217,27 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
   }
   if (!ch && key == SC_F5 && !ctrl) {
     char *name;
-    auto *link=DocEntryLinkChecked(doc,doc->cur_entry,error);
-    if (error)
-      return;
-    if (link) {
-      name=DocLinkFileChecked(link,nullptr,error);
-      DocEntryFree(link,frame);
-      // DocPutKey.HC raises a link error before reaching DocUnlock.
-      if (error)
-        RaiseHolyC(error);
+    if (auto *link=reinterpret_cast<char *>(frame.Invoke(doc,DocEntryLinkHC,doc->cur_entry))) {
+      name=reinterpret_cast<char *>(frame.Invoke(link,DocLinkFileHC,0));
+      frame.Invoke(link,_FREE);
     } else {
-      DocWriteChecked(doc,false,error);
-      if (error)
-        return;
-      name = StrNew(doc->filename.name, CurrentTask()->data_heap);
+      frame.Invoke(doc,DocWriteHC,0);
+      name=reinterpret_cast<char *>(frame.Invoke(doc->filename.name,StrNewHC,0));
     }
-    if (auto *run=DirFileChecked(name,"Run","HC.Z",error)) {
-      if (FileFindCpp(run, nullptr, 0)) {
-        DocEntryFree(name,frame);
-        name = run;
-      } else {
-        DocEntryFree(run,frame);
-      }
+    if (auto *run=reinterpret_cast<char *>(frame.Invoke(name,DirFileHC,"Run","HC.Z"))) {
+      if (frame.Invoke(run,FileFindHC,0,0)) {
+        frame.Invoke(name,_FREE);
+        name=run;
+      } else
+        frame.Invoke(run,_FREE);
     }
-    if (name && !error) {
-      if (sc & SCF_SHIFT)
-        AdamFileCpp(name, true);
+    if (name) {
+      if (sc&SCF_SHIFT)
+        frame.Invoke(name,AdamFileHC,1);
       else
-        PopUpFileCpp(name, true, nullptr, nullptr);
+        frame.Invoke(name,PopUpFileHC,1,0,0);
+      frame.Invoke(name,_FREE);
     }
-    DocEntryFree(name,frame);
-    if (error)
-      RaiseHolyC(error);
     return;
   }
   if (!ch && key == SC_F6 && !ctrl) {

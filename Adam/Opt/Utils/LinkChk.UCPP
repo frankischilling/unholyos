@@ -1,130 +1,78 @@
 #include "MakeUtils.UHPP"
 
-extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo);
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void DocEntryLinkHC(),DocLinkChkHC(),LinkChkFileHC();
+extern "C" void LinkChkDocHC(),LinkChkFileHC(),DocEntryLinkHC(),DocLinkChkHC();
+extern "C" void DocPutHC(),DocLockHC(),DocUnlockHC(),DocReadHC(),DocDelHC(),ScanKeyHC();
+extern "C" void PutFileLinkHC(),PrintHC(),MStrPrintHC(),_FREE(),YieldHC(),DirTreeDelHC();
+constexpr uint64_t FUF_CANCEL=0x10;
 
-constexpr uint64_t FUF_CANCEL = 0x10;
-
-static int64_t LinkChkDoc(CDoc &doc, uint64_t &fuf_flags, bool &okay)
+extern "C" int64_t LinkChkDocCpp(CDoc &doc,uint64_t &fuf_flags,CExeFrame frame)
 {
-  CDocLock lock(doc);
-  auto *task = CurrentTask();
-  int64_t res = 0;
-  for (auto *doc_e = doc.head.next; doc_e != &doc.head; doc_e = doc_e->next) {
-    if (ScanKeyCpp(nullptr, nullptr, false)) {
-      fuf_flags |= FUF_CANCEL;
+  const bool unlock=frame.Invoke(&doc,DocLockHC);
+  auto *task=CurrentTask();
+  int64_t res=0;
+  for (auto *doc_e=doc.head.next;doc_e!=&doc.head;doc_e=doc_e->next) {
+    if (frame.Invoke(nullptr,ScanKeyHC,0,0)) {
+      fuf_flags|=FUF_CANCEL;
       break;
     }
-    uint64_t link=0;
-    if (doc_e->de_flags&DOCEF_LINK) {
-      // Release the document lock before propagating a failed StrNew.
-      okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocEntryLinkHC),
-                             reinterpret_cast<uintptr_t>(&doc),
-                             reinterpret_cast<uintptr_t>(doc_e),&link);
-      if (!okay)
-        break;
-    }
-    if (auto *st=reinterpret_cast<char *>(link)) {
-      auto *old_doc = DocPut();
-      const bool unlock = old_doc && DocLock(*old_doc);
-      auto *old_put_doc = task->put_doc;
-      task->put_doc = &doc;
-      uint64_t found;
-      okay = CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocLinkChkHC),
-                               reinterpret_cast<uintptr_t>(&doc),
-                               reinterpret_cast<uintptr_t>(st), &found);
-      task->put_doc = old_put_doc;
-      if (unlock)
-        DocUnlock(*old_doc);
-      if (okay && !found) {
-        PutFileLinkCpp(doc.filename.name, nullptr, doc_e->y, false);
-        const uint64_t args[]{uint64_t(doc_e->y), reinterpret_cast<uintptr_t>(st)};
-        PrintCpp("$RED$ %04d:%s\n$FG$", 2, args);
+    if (auto *st=reinterpret_cast<char *>(frame.Invoke(&doc,DocEntryLinkHC,doc_e))) {
+      auto *old_doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+      frame.Invoke(old_doc,DocLockHC);
+      task->put_doc=&doc;
+      const bool found=frame.Invoke(&doc,DocLinkChkHC,st);
+      task->put_doc=old_doc;
+      frame.Invoke(old_doc,DocUnlockHC);
+      if (!found) {
+        frame.Invoke(doc.filename.name,PutFileLinkHC,0,doc_e->y,0);
+        frame.Invoke("$RED$ %04d:%s\n$FG$",PrintHC,2,doc_e->y,st);
         res++;
       }
-      Free(st);
-      if (!okay)
-        break;
-    } else if (doc_e->Type() == DOCT_ERROR) {
-      PutFileLinkCpp(doc.filename.name, nullptr, doc_e->y, false);
-      PrintCpp("$RED$ Doc Error\n$FG$", 0, nullptr);
+      frame.Invoke(st,_FREE);
+    } else if (doc_e->Type()==DOCT_ERROR) {
+      frame.Invoke(doc.filename.name,PutFileLinkHC,0,doc_e->y,0);
+      frame.Invoke("$RED$ Doc Error\n$FG$",PrintHC,0);
       res++;
     }
   }
+  if (unlock)
+    frame.Invoke(&doc,DocUnlockHC);
   return res;
 }
 
-static int64_t LinkChkFile(const char *filename,uint64_t &fuf_flags,bool &okay,
-                           CUtilityFile &io)
+extern "C" int64_t LinkChkFileCpp(const char *filename,uint64_t &flags,CExeFrame frame)
 {
-  auto *doc=io.Read(filename,DOCF_NO_CURSOR);
-  const auto res = doc ? LinkChkDoc(*doc, fuf_flags, okay) : 0;
-  DocDelCpp(doc);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,DocReadHC,DOCF_NO_CURSOR));
+  if (!doc)
+    return 0;
+  const int64_t res=frame.Invoke(doc,LinkChkDocHC,&flags);
+  frame.Invoke(doc,DocDelHC);
   return res;
 }
 
-extern "C" int64_t LinkChkDocCpp(CDoc &doc,uint64_t &flags)
+static void LinkChkProgress(const char *fmt,const char *filename,int64_t res,CExeFrame frame)
 {
-  bool okay=true;
-  const auto res=LinkChkDoc(doc,flags,okay);
-  if (!okay)
-    RethrowHolyC();
-  return res;
-}
-
-extern "C" int64_t LinkChkFileCpp(const char *filename,uint64_t &flags)
-{
-  bool okay=true;
-  CUtilityFile io(__builtin_frame_address(0));
-  const auto res=LinkChkFile(filename,flags,okay,io);
-  io.Finish();
-  if (!okay)
-    RethrowHolyC();
-  return res;
-}
-
-static void LinkChkProgress(const char *fmt, const char *filename, int64_t res)
-{
-  const uint64_t args[]{reinterpret_cast<uintptr_t>(filename), uint64_t(res)};
-  if (auto *st = MStrPrintCpp(fmt, 2, args)) {
-    auto &desc = sys_progresses[1].desc;
-    const auto len = StrLen(st);
-    const auto n = len < sizeof(desc) ? len : sizeof(desc) - 1;
-    MemCpy(desc, st, n);
-    desc[n] = 0;
-    Free(st);
+  if (auto *st=reinterpret_cast<char *>(frame.Invoke(fmt,MStrPrintHC,2,filename,res))) {
+    auto &desc=sys_progresses[1].desc;
+    if (StrLen(st)>sizeof(desc)-1)
+      st[sizeof(desc)-1]=0;
+    StrCpyCpp(desc,st);
+    frame.Invoke(st,_FREE);
   }
-  _YIELD();
+  frame.Invoke0(YieldHC);
 }
 
-extern "C" int64_t LinkChkCpp(const char *files_find_mask, const char *fu_flags,CExeFrame frame)
+extern "C" int64_t LinkChkCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  sys_progresses[1].max = 1;
-  auto fuf_flags = FileUtilityFlags("+r+$+f+F+O",fu_flags,frame);
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *tmpde1 = FileUtilityList(frame,files_find_mask,fuf_flags);
-  // The bulk scan restores its caller's output, locks and directory on
-  // failure. A direct DocLinkChk leaves the failing directory selected.
-  auto *saved=DirCurCpp(nullptr,nullptr);
-  CUtilityFile io(caller,LinkChkFileHC);
-  bool okay = true;
-  int64_t res = 0;
-  for (auto *tmpde = tmpde1; tmpde && !(fuf_flags & FUF_CANCEL);
-       tmpde = tmpde->next) {
-    LinkChkProgress("Before %s Broke:%d", tmpde->full_name, res);
-    res+=LinkChkFile(tmpde->full_name,fuf_flags,okay,io);
-    if (!okay || io.error)
-      break;
-    LinkChkProgress("After %s Broke:%d", tmpde->full_name, res);
+  sys_progresses[1].max=1;
+  auto fuf_flags=FileUtilityFlags("+r+$+f+F+O",fu_flags,frame);
+  auto *tmpde1=FileUtilityList(frame,files_find_mask,fuf_flags);
+  int64_t res=0;
+  for (auto *tmpde=tmpde1;tmpde && !(fuf_flags&FUF_CANCEL);tmpde=tmpde->next) {
+    LinkChkProgress("Before %s Broke:%d",tmpde->full_name,res,frame);
+    res+=frame.Invoke(tmpde->full_name,LinkChkFileHC,&fuf_flags);
+    LinkChkProgress("After %s Broke:%d",tmpde->full_name,res,frame);
   }
-  DirTreeDelCpp(tmpde1);
-  sys_progresses[1].max = 0;
-  if (!okay && saved)
-    CdCpp(saved,false);
-  Free(saved);
-  io.Finish();
-  if (!okay)
-    RethrowHolyC();
+  frame.Invoke(tmpde1,DirTreeDelHC);
+  sys_progresses[1].max=0;
   return res;
 }

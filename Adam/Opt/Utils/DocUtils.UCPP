@@ -1,7 +1,10 @@
 #include "MakeUtils.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void CursorRemFileHC(),CollapseFileHC(),DocOptFileHC();
+extern "C" void CursorRemFileHC(),CollapseFileHC();
+extern "C" void DocOptEntryHC(),DocOptDocHC(),DocOptFileHC(),DocOptLstHC();
+extern "C" void DocLinkFileHC(),FileFindHC(),_FREE(),DirEntryDelHC(),PrintHC();
+extern "C" void DocReadHC(),DocWriteHC(),DocDelHC(),DocLockHC(),DocUnlockHC();
+extern "C" void DocRecalcHC(),DocEntryDelHC();
 
 constexpr uint64_t FUF_CANCEL = 1 << 4, FUF_RISKY = 1 << 5;
 
@@ -80,7 +83,7 @@ extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
   io.Finish();
 }
 
-extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags)
+extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags,CExeFrame frame)
 {
   auto &flags = base.de_flags;
   if (!(flags & DOCEF_LINK) || !(flags & (DOCEF_AUX_STR | DOCEF_TAG)))
@@ -92,27 +95,27 @@ extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags)
       base.tag && !StrNCmpCpp(doc_e.aux_str, "FI:", 3) &&
       !StrCmpCpp(reinterpret_cast<const uint8_t *>(doc_e.aux_str + 3),
                  reinterpret_cast<const uint8_t *>(base.tag))) {
-    Free(doc_e.aux_str);
+    frame.Invoke(doc_e.aux_str,_FREE);
     doc_e.aux_str = nullptr;
     flags &= ~DOCEF_AUX_STR;
     res++;
   }
 
   auto *dst = flags & DOCEF_AUX_STR ? doc_e.aux_str : base.tag;
-  if (dst && StrMatchCpp(".Z", dst))
-    if (auto *st = DocLinkFileCpp(dst, nullptr)) {
-      if (FileFindCpp(st, nullptr, 0)) {
-        if (IsDotZCpp(st))
-          st[StrLen(st) - 2] = 0;
-        auto i = StrLen(st);
-        if (auto *st2 = const_cast<char *>(StrMatchCpp(st, dst));
-            st2 && st2[i] == '.' && st2[i + 1] == 'Z') {
-          StrCpyCpp(st2 + i, st2 + i + 2);
-          res++;
-        }
+  if (dst && StrMatchCpp(".Z",dst)) {
+    auto *st=reinterpret_cast<char *>(frame.Invoke(dst,DocLinkFileHC,0));
+    if (frame.Invoke(st,FileFindHC,0,0)) {
+      if (IsDotZCpp(st))
+        st[StrLen(st)-2]=0;
+      auto i=StrLen(st);
+      if (auto *st2=const_cast<char *>(StrMatchCpp(st,dst));
+          st2 && st2[i]=='.' && st2[i+1]=='Z') {
+        StrCpyCpp(st2+i,st2+i+2);
+        res++;
       }
-      Free(st);
     }
+    frame.Invoke(st,_FREE);
+  }
   if (fuf_flags & FUF_RISKY) {
     if ((flags & DOCEF_AUX_STR) && doc_e.aux_str)
       if (auto *st = const_cast<char *>(StrMatchCpp(".Z", doc_e.aux_str))) {
@@ -128,90 +131,69 @@ extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags)
   return res;
 }
 
-extern "C" int64_t DocOptDocCpp(CDoc &doc, uint64_t fuf_flags)
+extern "C" int64_t DocOptDocCpp(CDoc &doc,uint64_t fuf_flags,CExeFrame frame)
 {
-  CDocLock lock(doc);
-  DocRecalc(doc);
+  const bool unlock=frame.Invoke(&doc,DocLockHC);
+  frame.Invoke(&doc,DocRecalcHC,RECALCt_NORMAL);
   CDocEntryBase *doc_e_last = nullptr;
   int64_t res = 0;
   for (auto *doc_e = doc.head.next; doc_e != &doc.head;) {
     auto *doc_e1 = doc_e->next;
-    if ((res += DocOptEntryCpp(&doc,*doc_e,fuf_flags)))
-      res += DocOptEntryCpp(&doc,*doc_e,fuf_flags);
+    if ((res += frame.Invoke(&doc,DocOptEntryHC,doc_e,fuf_flags)))
+      res += frame.Invoke(&doc,DocOptEntryHC,doc_e,fuf_flags);
     const auto type = doc_e->Type();
     if (doc_e_last && (doc_e_last->type & ~0xFF00) == (doc_e->type & ~0xFF00) &&
         doc_e_last->de_flags == doc_e->de_flags && type < 64 &&
         ((doldoc.type_flags_chk_dup[0] >> type) & 1) &&
         reinterpret_cast<CDocEntry *>(doc_e_last)->attr ==
             reinterpret_cast<CDocEntry *>(doc_e)->attr) {
-      DocEntryDel(doc, *doc_e);
+      frame.Invoke(&doc,DocEntryDelHC,doc_e);
       res++;
     } else
       doc_e_last = doc_e;
     doc_e = doc_e1;
   }
-  DocRecalc(doc);
+  frame.Invoke(&doc,DocRecalcHC,RECALCt_NORMAL);
+  if (unlock)
+    frame.Invoke(&doc,DocUnlockHC);
   return res;
 }
 
-static int64_t DocOptFile(const char *filename,uint64_t fuf_flags,CUtilityFile &io)
+extern "C" int64_t DocOptFileCpp(const char *filename,uint64_t fuf_flags,CExeFrame frame)
 {
-  auto *doc=io.Read(filename,0);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,DocReadHC,0));
   if (!doc)
     return 0;
-  const auto res = DocOptDocCpp(*doc, fuf_flags);
+  const int64_t res=frame.Invoke(doc,DocOptDocHC,fuf_flags);
   if (res) {
-    const uint64_t args[]{uint64_t(res),
-                          reinterpret_cast<uintptr_t>(doc->filename.name)};
-    PrintCpp("-%d:%s\n", 2, args);
-    io.Write(doc);
+    frame.Invoke("-%d:%s\n",PrintHC,2,res,doc->filename.name);
+    frame.Invoke(doc,DocWriteHC,0);
   }
-  DocDelCpp(doc);
+  frame.Invoke(doc,DocDelHC);
   return res;
 }
 
-extern "C" int64_t DocOptFileCpp(const char *filename,uint64_t fuf_flags)
+extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde,uint64_t fuf_flags,CExeFrame frame)
 {
-  CUtilityFile io(__builtin_frame_address(0));
-  auto res=DocOptFile(filename,fuf_flags,io);
-  io.Finish();
-  return res;
-}
-
-static int64_t DocOptLst(CDirEntry *tmpde,uint64_t fuf_flags,CUtilityFile &io)
-{
-  int64_t res = 0;
+  int64_t res=0;
   while (tmpde) {
-    auto *tmpde1 = tmpde->next;
-    if (tmpde->attr & RS_ATTR_DIR) {
+    auto *tmpde1=tmpde->next;
+    if (tmpde->attr&RS_ATTR_DIR) {
       if (tmpde->sub) {
-        const uint64_t args[]{reinterpret_cast<uintptr_t>(tmpde->full_name)};
-        PrintCpp("Scanning Directory: %s\n", 1, args);
-        res+=DocOptLst(tmpde->sub,fuf_flags,io);
+        frame.Invoke("Scanning Directory: %s\n",PrintHC,1,tmpde->full_name);
+        res+=frame.Invoke(tmpde->sub,DocOptLstHC,fuf_flags);
       }
     } else
-      res+=DocOptFile(tmpde->full_name,fuf_flags,io);
-    DirEntryDelCpp(tmpde);
-    if (io.error) {
-      DirTreeDelCpp(tmpde1);
-      break;
-    }
-    tmpde = tmpde1;
+      res+=frame.Invoke(tmpde->full_name,DocOptFileHC,fuf_flags);
+    frame.Invoke(tmpde,DirEntryDelHC);
+    tmpde=tmpde1;
   }
   return res;
 }
 
-extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde,uint64_t fuf_flags)
+extern "C" int64_t DocOptCpp(const char *files_find_mask,const char *fu_flags,CExeFrame frame)
 {
-  CUtilityFile io(__builtin_frame_address(0),DocOptFileHC);
-  auto res=DocOptLst(tmpde,fuf_flags,io);
-  io.Finish();
-  return res;
-}
-
-extern "C" int64_t DocOptCpp(const char *files_find_mask, const char *fu_flags,CExeFrame frame)
-{
-  const auto fuf_flags = FileUtilityFlags("+r+$",fu_flags,frame);
-  return DocOptLstCpp(FileUtilityList(frame,files_find_mask,fuf_flags&FUG_FILES_FIND),
-                      fuf_flags & ~FUG_FILES_FIND);
+  const auto fuf_flags=FileUtilityFlags("+r+$",fu_flags,frame);
+  auto *list=FileUtilityList(frame,files_find_mask,fuf_flags&FUG_FILES_FIND);
+  return frame.Invoke(list,DocOptLstHC,fuf_flags&~FUG_FILES_FIND);
 }

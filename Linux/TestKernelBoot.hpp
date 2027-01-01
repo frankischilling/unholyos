@@ -502,7 +502,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     constexpr const char *commands[]{
         "ExePrint","Copy","Move","__unholyos_sysv.ScrnCastCDateDelta",
         "KeyMapCtrlAltFamily","KeyMapFamily",
-        "CmpCtrlNew","CmpCtrlDel","LexAttachDoc","Lex"};
+        "CmpCtrlNew","CmpCtrlDel","LexAttachDoc","Lex","ExeFile"};
     static_assert(offsetof(CCompilerImports,ExePrint)+sizeof(commands)==sizeof(CCompilerImports));
     const auto entries=ReadPhysical<std::size(commands)>(vm,bindings+offsetof(CCompilerImports,ExePrint));
     for (size_t i=0;i<std::size(commands);i++) {

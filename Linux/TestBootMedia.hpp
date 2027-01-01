@@ -819,7 +819,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Drv2Let", "DrvUnlock", "DrvTextAttrGet", "DocCursor", "DCFill", "WinMax",
       "ScanKey", "DocDelToEntry", "DocDelToNum",
       "MPHalt", "RegWrite", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk",
+      "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk", "DocLinkFile", "DirFile",
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
@@ -879,12 +879,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ToUpperCpp", "FilesFindForRepair", "DrvLockOwner",
       "DrvUnlockOwner", "FAT32OrphanChain", "FAT32FreeOrphan",
       "FileWriteChecked", "FileWriteAtCpp", "FilesFindReadDir",
-      "CallHolyC4Checked", "CompressBufCpp", "DirCurGuestCpp", "DirEntryDelCpp",
+      "CallHolyC4Checked", "CompressBufCpp", "DirCurGuestCpp",
       "DirFileGuestCpp", "DocCollapseCpp",
-      "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FileNameAbsChecked",
+      "DocInsDocCpp", "EdCpp", "FileNameAbsChecked",
       "FileNameChkCpp", "FileReadCheckedCpp", "FileReadAtCpp", "FileGuard", "FileCleanup",
       "DskCacheRevision", "FileReadStored", "FileExpandStored",
-      "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",
+      "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp",
       "StrFindCpp", "StrMatchCpp", "CeilU64Cpp",
       "FilesFindMatch", "DocInsDoc",
       "StrPrintFunSeg", "FunSegColumnsCpp"};
@@ -902,9 +902,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Mat4x4RotXCpp", "Mat4x4RotYCpp", "Mat4x4RotZCpp", "SpriteSize", "SpriteTypeMask",
       "Sprite3", "TextBorderCpp", "TextCharCpp", "TextLenAttrCpp", "TextLenAttrStrCpp",
       "TextLenStrCpp", "StrPrintBuf",
-      "AdamFileCpp", "ClipCopyCpp", "ClipCutCpp", "ClipPasteCpp", "DocMenuCpp",
-      "PopUpFileCpp", "DocFormFwd", "DocFormEntry", "DirFileChecked",
-      "DocPutPlainText", "DocLinkFileChecked", "DocEntryLinkChecked", "DirContextNewChecked",
+      "ClipCopyCpp", "ClipCutCpp", "ClipPasteCpp", "DocMenuCpp",
+      "DocFormFwd", "DocFormEntry",
+      "DocPutPlainText", "DirContextNewChecked",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutLine", "CallHolyC2", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_imports[]{
       "RedSeaISODescriptors", "FDel", "RedSeaISO9660Write", "ISO1NameMode", "MountedDrive", "DrvDVDBoot",
@@ -953,6 +953,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             import_names.contains("DocEntryLink") && import_names.contains("DocLinkChk") &&
+            import_names.contains("DocLinkFile") && import_names.contains("DirFile") &&
             import_names.contains("_CALL") && import_names.contains("_MEMCMP") &&
             !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -1158,7 +1159,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocDump",
                                          "__unholyos_sysv.ScrnCastCDateDelta",
                                          "__unholyos_sysv.DocPrintPartialData",
-                                         "__unholyos_sysv.DocLinkPathsChecked",
+                                         "__unholyos_sysv.DocLinkFallback",
                                          "__unholyos_sysv.DocLinkSymbol",
                                          "DocPrintPartial", "DocPrintAtomic",
                                          "DVDImageRead", "DVDImageWriteTask", "DVDImageWrite",

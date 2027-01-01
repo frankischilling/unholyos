@@ -1,7 +1,8 @@
 Bool LinkChkUnwind(CDoc *out,U8 *cwd)
 {
   U8 *src="$$LK,\"throw\",A=\"AD:throw('BadLink')\"$$\n",*after;
-  Bool caught=FALSE,restored;
+  CDoc *failed;
+  Bool caught=FALSE,held=FALSE;
 
   if (!FileWrite("B:/LinkProbe/Sub/Throw.DD",src,StrLen(src)))
     return FALSE;
@@ -11,13 +12,21 @@ Bool LinkChkUnwind(CDoc *out,U8 *cwd)
     caught=Fs->except_ch=='BadLink';
     Fs->catch_except=TRUE;
   }
+  failed=Fs->put_doc;
+  Fs->put_doc=out;
   after=DirCur;
-  restored=!StrCmp(cwd,after) && Fs->put_doc==out && !progress2_max;
+  if (failed && failed!=out) {
+    held=!StrCmp(after,"B:/LinkProbe/Sub") && progress2_max==1 &&
+         out->locked_flags&1 && out->owning_task==Fs &&
+         failed->locked_flags&1 && failed->owning_task==Fs;
+    DocUnlock(failed);
+    DocDel(failed);
+  }
+  progress2_max=0;
+  Cd(cwd);
   Free(after);
-  if (!DocLock(out))
-    return FALSE;
   DocUnlock(out);
-  return caught && restored;
+  return caught && held;
 }
 
 U0 LinkChkProbe()
@@ -70,7 +79,7 @@ U0 LinkChkProbe()
     if (Fs->put_doc==out && progress2_max==0)
       bits|=16;
     // The native boot probe enters in raw mode. Its separate exception
-    // check exercises cleanup around an address link that throws.
+    // check records both locks before cleaning up the failed scan.
     if (old_raw)
       unwind_ok=LinkChkUnwind(out,cwd);
     Fs->put_doc=old;

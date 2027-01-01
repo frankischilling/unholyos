@@ -550,6 +550,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     {"CmpCtrlDel",offsetof(CCompilerImports,CmpCtrlDelHC)},
     {"LexAttachDoc",offsetof(CCompilerImports,LexAttachDocHC)},
     {"Lex",offsetof(CCompilerImports,LexHC)},
+    {"ExeFile",offsetof(CCompilerImports,ExeFileHC)},
     COMPILER_BIND(cmp),
 #undef COMPILER_BIND
     {"__unholyos_compiler.CInitStatus",sizeof(CCompilerImports)}

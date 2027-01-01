@@ -5175,7 +5175,7 @@ In `Adam/DolDoc/DocLink.HC`, `DocFileEd` distinguishes a direct match
 from a file found in a parent directory. In Tour 7, Shift-Esc from
 `Ed("~/HomeWrappers.HC.Z")` returns zero for the inherited copy and one
 for an account copy. The inherited file still opens under the Home name.
-`MakeDocHelp.UCPP::DocLinkPathsModule` returns both paths for this case.
+`MakeDocHelp.UCPP::DocLinkFallbackModule` returns both paths for this case.
 The private `DocFileEdHomeHC` entry receives the Home name in a sixth
 slot. It passes that name and the archived source to `DocReadHomeHC`.
 `DocRead` reads the archived bytes and keeps the Home name for the title
@@ -5201,18 +5201,19 @@ The early loader still takes errors as return values. `FileGuard` frees
 temporary buffers during unwinding without replacing the original throw.
 
 Terry A. Davis's `Adam/DolDoc/DocLink.HC::DocLinkChk` restores the
-directory only on normal return. A failed search leaves the document's
-directory selected. The bulk scan in `Adam/Opt/Utils/LinkChk.UCPP` also
-owns the temporary report. Unlike `LinkChk.HC::LinkChk`, it restores
-the caller's directory, output document, locks and progress on an error.
-`LinkChkProbe.HC` checks that cleanup. `DocFileCalls.HC` checks the
+directory only on normal return. A missing file returns false and the
+caller gets its directory back. An exception while evaluating an address
+link leaves the document's directory selected. `DocFileCalls.HC` checks the
 direct call, damaged archives, missing drives and write failures on
 34 separate RedSea RAM disks. It compares the error, task and drive
 state, saved callers and the frames at `Fs->except_rbp`.
 
-When a link names a file directly under the boot drive's `Home` directory,
-`DocLinkPathsModule` checks the account copy and the installed default at
-the drive root before trying `/Doc/Source`. For an inherited file,
+`EdLinkCvt` calls `FileNameAbs` once for a file link. Its private
+`FileNameAbsLinkHC` adapter reports whether `FileFind` found the file.
+A live symbol can use this result without searching the same drive again.
+When a file directly under the boot drive's `Home` directory is missing,
+`DocLinkFallbackModule` checks the installed default at the drive root
+before trying `/Doc/Source`. For an inherited file,
 `EdLinkCvt("~/PersonalMenu.DD")` keeps the requested name under `Home`.
 `DocLinkFile` searches the parent directory and returns the compressed
 file at the root. This follows `Adam/DolDoc/DocLink.HC` and the lookup
@@ -7150,16 +7151,18 @@ A missing term still produces a page. The flag skips `DocEd` and
 `DocDel`, leaving the page on the calling task's heap. `EDF_WAS_WRITE`
 changes the result to false without skipping the lookup. In raw mode,
 `EdLite` opens the file editor even when `EDF_BAIL` is set.
-The native adapters restore the directory, output document, locks and
-progress bar before propagating an exception from an address link.
+If an address link throws, `LinkChkDoc` leaves both documents locked and
+`Fs->put_doc` points to the document being scanned. The task stays in that
+document's directory and `progress2_max` stays at one. The exception skips
+the releases in `LinkChkFile` and `LinkChk`.
 
 `LinkChkProbe.HC` runs in the storage-services suite. The pinned
 TempleOS image and the GCC and Clang builds returned the same check
 mask and counts under QEMU 8.2.2 with one `qemu64` CPU and 512 MiB of
 RAM. The fixture checks parent-directory and `.Z` lookup, find and line
 links, Bible book names, malformed entries, diagnostics, recursion,
-cancellation and read-only scanning. The native boot run also checks
-state restoration after a HolyC exception. The storage test runs before
+cancellation and read-only scanning. The native boot run records the
+state after a throw and releases the locks itself. The storage test runs before
 `HomeSys.HC`. [LinkUserStart.HC](../Linux/Fixtures/LinkUserStart.HC)
 provides the terminal setup that `Kernel/KTask.HC::UserCmdLine` expects
 when `Who` opens a user task for a help index.
@@ -13912,11 +13915,13 @@ an empty string on the document heap. A link with neither field flag
 returns null. `DocEntryLinkProbe.HC` checks those cases, copy ownership
 and the two `OutMem` paths on an empty block pool.
 
-The F5 handler in `DocPutKey.UCPP` passes an allocation error back to
-the caller that owns the document lock. `Adam/Opt/Utils/LinkChk.UCPP`
-calls the HolyC entry point through `CallHolyC2Checked` so it can release
-the lock before rethrowing. `DocEntryLockProbe.HC` checks both native
-callers and reacquires the document after the exceptions.
+An allocation failure in `DocEntryLink` leaves the caller holding the
+document lock in both `DocPutKey` (F5) and `LinkChkDoc`. The catch in
+`DocEntryLockProbe.HC` checks the owner before the probe unlocks the
+document. `LinkNameFrames.HC` checks the strings, their release order
+and live callers through a nested manual link, `DocOptEntry` and
+`LinkChkDoc`. The fixtures run on the boot image and in the paired
+VMware document test.
 
 The `KW_INCLUDE` branch of `Compiler/Lex.HC::Lex` applies `ExtDft` and
 `FileNameAbs` before attaching a document. At that point in `Lex.UCPP`,

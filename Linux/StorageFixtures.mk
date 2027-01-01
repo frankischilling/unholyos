@@ -7,7 +7,8 @@ STORAGE_TOOL_PROBES := $(addprefix Linux/Fixtures/, \
 	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkUserStart.HC LinkChkProbe.HC \
 	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
 	DocUtilsProbe.HC StrUtilsProbe.HC UtilityFiles.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
-	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC DocEntryLockProbe.HC) $(TREE_ERROR_PROBES)
+	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC DocEntryLockProbe.HC \
+	LinkNameFrames.HC) $(TREE_ERROR_PROBES)
 STORAGE_FILE_PROBES := $(filter-out $(STORAGE_ISO_PROBES),$(STORAGE_TOOL_PROBES))
 STORAGE_IO_PROBES := $(addprefix Linux/Fixtures/, \
 	DirectoryPathErrorProbe.HC DocLoadStateProbe.HC FileErrorStateProbe.HC \

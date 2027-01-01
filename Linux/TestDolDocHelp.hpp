@@ -894,7 +894,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
   verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskA.UCPP");
   verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
-  verify_source("MN:EdLinkCvtChecked","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:DocLinkChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocDefineSource","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:MakeGodHelp","Adam/God/MakeGod.UCPP");
@@ -952,7 +952,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:ATA_LBA48_SECTORS","Kernel/BlkDev/DskATA.UHPP");
   verify_source("MN:AC_STANDBY","Adam/AutoComplete/AutoComplete.UHPP");
   verify_source("MN:GOD_WORD_FILE_MASK","Adam/God/GodExt.UHPP");
-  verify_source("MN:DocLinkPathsModule","Adam/DolDoc/MakeDocHelp.UCPP");
+  verify_source("MN:DocLinkFallbackModule","Adam/DolDoc/MakeDocHelp.UCPP");
   for (const char *name:{"CMemLock","CYieldLock","CDiskLock"})
     verify_source(std::string("MN:")+name,"Kernel/KernelB.UHPP");
   for (const char *name:{"CDocLock","CDocOut"})
@@ -1293,7 +1293,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("int64_t EdLinkCvtCpp(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2");)");
-  test.wait_text("EdLinkCvtHC:");
+  test.wait_text("HOLYC_COMMAND EdLinkCvtHC,EdLinkCvtCpp,");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:RESTORE_RSI_TASK");)");
   test.wait_text("RESTORE_RSI_TASK:");

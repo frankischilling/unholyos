@@ -351,10 +351,12 @@ checks that `DocLinkChk` can validate a Bible link after a directory
 disappears. An invalid drive raises `Drv` instead. Both guests printed
 `Launch path FFFF 7F DONE`.
 
-On the boot DVD, `DocLinkFind` checks the requested spelling and its
-`.Z` alternate before trying the source archive. A miss on an ordinary
-short name can skip a second search in `FileFind`. Masks, invalid names
-and long names still use the general search for diagnostics.
+The guest's `FileNameAbs` checks the requested spelling and its `.Z`
+alternate. A hit also tells the outer `MN:` lookup that the live source
+exists. A miss passes the same absolute name to the search for inherited
+files and archived sources. [LinkNameFrames.HC](../Linux/Fixtures/LinkNameFrames.HC)
+checks the live callers through two levels of `EdLinkCvt`, including the
+return through `DocLinkFile`.
 
 [DocIndexChanges.HC](../Linux/Fixtures/DocIndexChanges.HC) changes a
 symbol's line number without changing the file's cluster, length or
@@ -449,6 +451,10 @@ reader releases the temporary document before it returns an error.
 `MN:DocRead` opens the shared body. The native and guest adapters have
 separate links. In `Adam/Opt/Utils/LinkChk.HC`, `progress2_max` changes
 before flag scanning and drive selection, even if either call throws.
+If an address link throws during the scan, both documents stay locked
+and the task keeps the failing document's output and directory.
+[LinkChkProbe.HC](../Linux/Fixtures/LinkChkProbe.HC) checks those values
+before restoring its test environment.
 
 [UtilityFiles.HC](../Linux/Fixtures/UtilityFiles.HC) calls the original
 utilities from `Adam/Opt/Utils/MakeUtils.HC` on TempleOS and the native
