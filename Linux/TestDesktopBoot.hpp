@@ -2,7 +2,7 @@
 
 #include <sys/stat.h>
 
-// One immutable DVD, one QEMU binary and a fresh directory per CI shard.
+// Read-only DVDs, one QEMU binary and a fresh directory per CI shard.
 // Each test still has its own QEMU process, devices, logs and guest RAM.
 struct CDesktopBoot
 {
@@ -13,7 +13,8 @@ struct CDesktopBoot
                bool debugcon,bool plain_dvd)
   {
     auto root=std::getenv("CI_DESKTOP_DIR");
-    if (!root || !*root || !plain_dvd || media.filename()!="unholyos.iso" ||
+    if (!root || !*root || !plain_dvd ||
+        (media.filename()!="unholyos.iso" && media.filename()!="unholyos-probes.iso") ||
         (machine!="pc" && machine!="pc,accel=tcg"))
       return;
     // Bling skips a frame when the first 20 rows take more than 100 ms.

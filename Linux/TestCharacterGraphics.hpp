@@ -579,8 +579,43 @@ inline uint64_t CMonitor::TerminalKeyboard()
   return terminal_kbd;
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text,unsigned limit)
+// IRQKbd enqueues raw bytes. KbdHndlr removes them as it processes the keys.
+struct CKeyboardBatch
 {
+  CMonitor &vm;
+  uint64_t counter,mask,seen;
+
+  CKeyboardBatch(CMonitor &vm,uint64_t kbd):vm(vm)
+  {
+    const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
+    Check(fifo,"Missing keyboard FIFO");
+    const auto state=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
+    mask=state[0];
+    seen=state[1];
+    counter=fifo+offsetof(CFifoU8,in_ptr);
+  }
+
+  void Send(const std::string &events,unsigned bytes,std::string_view name,bool consume=false)
+  {
+    KeyboardEvents(vm,events);
+    const auto until=Clock::now()+1600ms;
+    for (auto delay=1ms;;delay=std::min(20ms,delay*2)) {
+      const auto [in,out]=ReadPhysical<2>(vm,counter);
+      if (((in-seen)&mask)>=bytes && (!consume || in==out)) {
+        seen=in;
+        return;
+      }
+      if (Clock::now()>=until)
+        throw std::runtime_error("Keyboard stopped while typing "+std::string(name));
+      std::this_thread::sleep_for(delay);
+    }
+  }
+};
+
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
+{
+  // Send at most seven ordinary keys. A shifted key uses four scan codes.
+  constexpr unsigned limit=14;
   const auto kbd=vm.TerminalKeyboard();
   // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
   // Wait for KbdBuildSC to process the break code before sending text.
@@ -589,28 +624,13 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,unsigned limi
     Check(Clock::now()<release,"Keyboard modifier stayed down before command");
     std::this_thread::sleep_for(5ms);
   }
-  const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
-  Check(fifo,"Missing keyboard FIFO");
-  const auto [mask,initial]=ReadPhysical<2>(vm,fifo+offsetof(CFifoU8,mask));
-  const auto counter=fifo+offsetof(CFifoU8,in_ptr);
-  uint64_t seen=initial;
+  CKeyboardBatch keys(vm,kbd);
   unsigned pending=0;
   std::string events;
   auto drain=[&] {
-    KeyboardEvents(vm,events);
+    keys.Send(events,pending,text);
     events.clear();
-    const auto until=Clock::now()+1600ms;
-    for (auto delay=1ms;;delay=std::min(20ms,delay*2)) {
-      const auto next=ReadPhysical<1>(vm,counter)[0];
-      if (((next-seen)&mask)>=pending) {
-        seen=next;
-        pending=0;
-        return;
-      }
-      if (Clock::now()>=until)
-        throw std::runtime_error("Keyboard stopped while typing "+std::string(text));
-      std::this_thread::sleep_for(delay);
-    }
+    pending=0;
   };
   GuestTextKeys(text,[&](std::string_view key) {
     const auto count=key.starts_with("shift-") ? 4U : 2U;
@@ -725,7 +745,7 @@ struct CCharacterGraphicsTest
                               compiler_warning;
   const bool extern_import = desktop == CDesktopTest::ExternImportOption ||
                              desktop == CDesktopTest::ExternImportOptionJIT;
-  unsigned disc_changes=0;
+  unsigned disc_changes=0,diagnostics=0;
   uint64_t pointer_updates=0,last_pointer=0;
 
   bool in_memory(uint64_t addr, uint64_t size) {
@@ -752,7 +772,9 @@ struct CCharacterGraphicsTest
         hold==35ms && interval==65ms) {
       std::string events;
       AppendTerminalKey(events,name);
-      KeyboardEvents(vm,events);
+      // Down and End include the E0 prefix on both press and release.
+      const unsigned bytes=name=="tab" || name=="ret" ? 2 : 4;
+      CKeyboardBatch(vm,vm.TerminalKeyboard()).Send(events,bytes,name,true);
     } else
       TapGuestKey(vm,name,hold,interval);
   }
@@ -773,13 +795,12 @@ struct CCharacterGraphicsTest
     if (reference)
       type(text);
     else
-      TypeTerminalCommand(vm,text,desktop==CDesktopTest::UserTerminal ||
-                          desktop==CDesktopTest::DocGraphics ? 14 : 8);
+      TypeTerminalCommand(vm,text);
   }
 
   void command_enter()
   {
-    if (!reference && text_probes.data()==source_map_probes)
+    if (!reference)
       TerminalEnter(vm);
     else
       key("ret");
@@ -885,7 +906,6 @@ struct CCharacterGraphicsTest
   }
 
   bool verify_editor_input=false;
-  bool compiler_commands=false;
 
   bool quick_setup() const
   {
@@ -901,10 +921,7 @@ struct CCharacterGraphicsTest
     }
     type_command(line);
     wait_text(line);
-    if (quick_setup() || compiler_commands)
-      TerminalEnter(vm);
-    else
-      key("ret");
+    command_enter();
   }
 
   void refresh_disc()
@@ -1396,8 +1413,11 @@ struct CCharacterGraphicsTest
     cmd(std::string("dout=DocSave(") + doc + ",&dsz);");
     if (clear)
       cmd("DocClear(,1);");
-    cmd(std::string("\"") + marker + R"(%X %X %X\n",dout,&dsz,&dout;)");
-    const auto fields = addresses(marker, {1, 8, 8});
+    // The preceding frame can still show the address of an earlier, freed copy.
+    const auto request=std::string(marker)+std::to_string(++diagnostics)+" ";
+    cmd(std::string("\"")+request+R"(%X %X %X\n",dout,&dsz,&dout;)");
+    const auto fields=addresses(request,{1,8,8});
+    Check(ReadPhysical<1>(vm,fields[2])[0]==fields[0],"Diagnostic document changed");
     const auto size = ReadPhysical<1>(vm, fields[1])[0];
     Check(size && in_memory(fields[0], size), "Invalid diagnostic document size");
     const auto output = dir / filename;

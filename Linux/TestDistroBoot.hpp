@@ -1637,9 +1637,6 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    // These compiler checks wait for the command echo before tapping Enter.
-    test.compiler_commands=!reference && (mode.starts_with("--aot-") ||
-                                          mode.starts_with("--asm-label-"));
     if (mode.starts_with("--aot-module-order")) {
       VerifyAOTModuleOrder(test);
       vm.Quit();

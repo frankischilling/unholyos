@@ -6,22 +6,24 @@ static void VerifyRangeDemos(CCharacterGraphicsTest &test,std::string_view cpus)
   const auto cpu_count=std::stoul(std::string(cpus));
   test.vm.ResetDeadline(240s);
   test.cmd("WinMax;AutoComplete(0);");
-  auto run=[&](const std::string &path) {
+  auto run=[&](const std::string &path,const std::string &marker) {
+    // DocClear can still be queued when the host reads the previous frame.
+    const auto done=marker+" 42";
     test.cmd("DocClear(,1);");
     test.cmd("ExeFile(\"::/"+path+(test.reference ? ".Z" : "")+
-             "\");\"Range done %d\\n\",6*7;");
+             "\");\""+marker+" %d\\n\",6*7;");
     const auto cells=test.wait([&](const auto &frame) {
       const auto screen=test.visible(frame);
-      return screen.find("Range done 42")!=screen.npos ||
+      return screen.find(done)!=screen.npos ||
              screen.find("ERROR:")!=screen.npos;
     },"The range demo did not return",6500);
     const auto screen=test.visible(cells);
-    Check(screen.find("ERROR:")==screen.npos && screen.find("Range done 42")!=screen.npos,
+    Check(screen.find("ERROR:")==screen.npos && screen.find(done)!=screen.npos,
           ("The original range demo failed\n"+screen).c_str());
     return screen;
   };
 
-  const auto split=run("Demo/Templates/MultiCore1.HC");
+  const auto split=run("Demo/Templates/MultiCore1.HC","Range done");
   std::ofstream(test.dir/"multicore-template.txt")<<split;
   Check(split.find("Grand total:4950")!=split.npos,
         "MultiCore1 computed the wrong total");
@@ -33,7 +35,7 @@ static void VerifyRangeDemos(CCharacterGraphicsTest &test,std::string_view cpus)
     Check(split.find(record)!=split.npos,"MultiCore1 omitted a core's range or sum");
   }
 
-  const auto pairs=run("Demo/MagicPairs.HC");
+  const auto pairs=run("Demo/MagicPairs.HC","Pairs done");
   std::ofstream(test.dir/"magic-pairs.txt")<<pairs;
   Check(pairs.find("N:1000000 SqrtPrimes:168 CbrtPrimes:25 PowersOfPrimes:404")!=
         pairs.npos,"MagicPairs changed its prime table report");

@@ -469,9 +469,14 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     snapshot("tour-opcodes");
     key("shift-esc");
   } else {
-    wait_text("Type(\"~/PersonalMenu.DD\");");
-    wait_text("Press <ENTER>");
-    key("ret");
+    // TourB.IN starts the directory listing 1.5 seconds after Enter.
+    // Start watching for the menu as soon as we submit the command.
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      return text.find("Type(\"~/PersonalMenu.DD\");")!=text.npos &&
+             text.find("Press <ENTER>")!=text.npos;
+    },"TourB did not prompt for the Type command");
+    command_enter();
     wait([&](const Cells &cells) {
       const auto text=visible(cells);
       auto attr=[&](const char *word) {
