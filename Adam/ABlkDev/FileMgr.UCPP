@@ -43,7 +43,9 @@ extern "C" int64_t SpriteGrPrint(CDC *dc,int64_t x,int64_t y,const char *fmt,
 extern "C" CDoc *WinCursorPosSetCpp(CTask *task, int64_t msx, int64_t msy,
                                    bool set_cursor);
 extern "C" int64_t FMFlushMsgs(CTask *task);
-extern "C" void FMFinalScrnUpdateHC();
+extern "C" void FMFinalScrnUpdateHC(),DVDImageWriteHC(),SilentHC();
+extern "C" void FMCopyHC(),FMRenameHC(),FMMkDirHC(),FMDeleteHC(),FMChgDskHC();
+extern "C" void FMMountISOHC(),FMUnmountHC(),FMMakeISOHC(),FMBurnISOHC(),FMFmtDrvHC();
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                               CTask *task);
 
@@ -376,13 +378,14 @@ static void FMMakeISO(CDirEntry &entry, uint8_t type)
   }
 }
 
-static void FMBurnISO(CDirEntry &entry, uint8_t)
+extern "C" void FMBurnISOCpp(CDoc &doc,CExeFrame frame)
 {
-  FMSilent(true);
-  auto error = DVDImageWrite(FMRootLet(entry), nullptr, MT_DVD);
-  FMSilent(false);
-  if (error)
-    RaiseHolyC(error);
+  if (auto *entry=FMEntry(*doc.cur_entry)) {
+    auto letter=FMRootLet(*entry);
+    frame.Invoke(reinterpret_cast<void *>(1),SilentHC);
+    frame.Invoke(reinterpret_cast<void *>(uintptr_t(letter)),DVDImageWriteHC,0,MT_DVD);
+    frame.Invoke(nullptr,SilentHC);
+  }
 }
 
 static void FMCopy(CDirEntry &entry, uint8_t type)
@@ -476,7 +479,7 @@ extern "C" void FMRightClickCpp()
   }
 }
 
-// HolyC passes the document. The keyboard path already has its selected entry.
+// Resolve the selected entry when the command runs.
 static void FMAction(CDoc &doc,void (*fn)(CDirEntry &,uint8_t))
 {
   if (auto *entry=FMEntry(*doc.cur_entry))
@@ -491,21 +494,19 @@ extern "C" void FMMountISOCpp(CDoc &doc) { FMAction(doc,FMMountISO); }
 extern "C" void FMUnmountCpp(CDoc &doc) { FMAction(doc,FMUnmount); }
 extern "C" void FMFmtDrvCpp(CDoc &doc) { FMAction(doc,FMFmtDrv); }
 extern "C" void FMMakeISOCpp(CDoc &doc) { FMAction(doc,FMMakeISO); }
-extern "C" void FMBurnISOCpp(CDoc &doc) { FMAction(doc,FMBurnISO); }
 extern "C" void FMCopyCpp(CDoc &doc) { FMAction(doc,FMCopy); }
 
-static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
+static bool FMFileAction(CDoc *doc,int64_t ch,CExeFrame frame)
 {
-  using Action = void (*)(CDirEntry &, uint8_t);
+  using Action=void (*)();
   constexpr struct { int64_t ch; Action fn; } actions[]{
-      {CH_CTRLV, FMCopy}, {'r', FMRename}, {'d', FMMkDir}, {CH_CTRLY, FMDelete},
-      {'c', FMChgDsk}, {'i', FMMountISO}, {'u', FMUnmount},
-      {'m', FMMakeISO}, {'B', FMBurnISO}, {'f', FMFmtDrv},
+      {CH_CTRLV, FMCopyHC}, {'r', FMRenameHC}, {'d', FMMkDirHC}, {CH_CTRLY, FMDeleteHC},
+      {'c', FMChgDskHC}, {'i', FMMountISOHC}, {'u', FMUnmountHC},
+      {'m', FMMakeISOHC}, {'B', FMBurnISOHC}, {'f', FMFmtDrvHC},
   };
   for (const auto &action : actions)
     if (action.ch == ch) {
-      if (entry)
-        action.fn(*entry, type);
+      frame.Invoke(doc,action.fn);
       return true;
     }
   return false;
@@ -590,7 +591,7 @@ static bool FMDrop(CDocEntryBase &source, CDocEntryBase &target)
   return true;
 }
 
-extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
+extern "C" char *FileMgrCpp(int64_t mode,CTask *mem_task,CExeFrame frame)
 {
   auto *task = CurrentTask();
   auto *old_put = task->put_doc, *old_display = task->display_doc;
@@ -687,15 +688,14 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
         PutKeyCpp(arg1, arg2);
       } else if (arg1 == '\n') {
         FMRightClickCpp();
-      } else if (FMFileAction(entry, type, arg1)) {
+      } else if (FMFileAction(doc,arg1,frame)) {
         FMRebuildDoc(doc, head, mode);
       } else if (entry && type == DOCT_MENU_VAL && arg1 == ' ') {
         FMEd(entry->full_name, 0);
       } else if (entry && type == DOCT_MENU_VAL && arg1 == CH_SHIFT_SPACE) {
         FMPlain(entry->full_name, 0);
       } else if (uint8_t(arg2) == SC_INS && (arg2 & (SCF_SHIFT | SCF_CTRL)) == SCF_SHIFT) {
-        if (entry)
-          FMCopy(*entry, type);
+        frame.Invoke(doc,FMCopyHC);
         FMRebuildDoc(doc, head, mode);
       } else if (uint8_t(arg2) == SC_F5) {
         if (entry && type == DOCT_MENU_VAL) {

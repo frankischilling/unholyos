@@ -346,9 +346,9 @@ extern "C" void SysTryCpp(CExcept *entry);
 extern "C" CExcept *SysUntryCpp();
 extern "C" void ThrowCpp(int64_t tag, uint8_t no_log, const uintptr_t *frame);
 
-extern "C" uint64_t DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name);
+extern "C" uint64_t DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name,CExeFrame frame);
 extern "C" uint64_t DVDImageWriteCpp(uint8_t dvd_drv_let,const char *in_name,
-                                      int64_t media_type);
+                                      int64_t media_type,CExeFrame frame);
 
 extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt);
 extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk, int64_t cnt);

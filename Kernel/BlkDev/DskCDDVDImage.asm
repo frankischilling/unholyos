@@ -6,33 +6,10 @@ GLOBAL DVDImageReadHC,DVDImageWriteHC,DVDImageWriteTaskHC
 GLOBAL DVDImagePacketTaskHC
 EXTERN DVDImagePacketTaskCpp
 EXTERN DVDImageReadCpp,DVDImageWriteCpp,DVDImageWriteTaskCpp
-EXTERN RaiseHolyC
 
-DVDImageReadHC:
-	HC_FRAME_SETUP 2
-	CALL	DVDImageReadCpp
-	TEST	RAX,RAX
-	JZ	.done
-	MOV	RDI,RAX
-	CALL	RaiseHolyC
-	UD2
-.done:
-	HC_FRAME_LEAVE
-	RET	16
-
-DVDImageWriteHC:
-	HC_FRAME_SETUP 3
-	CALL	DVDImageWriteCpp
-	TEST	RAX,RAX
-	JZ	.done
-	MOV	RDI,RAX
-	CALL	RaiseHolyC
-	UD2
-.done:
-	HC_FRAME_LEAVE
-	RET	24
-
-HOLYC_CPP DVDImageWriteTaskHC,DVDImageWriteTaskCpp,1
+HOLYC_COMMAND DVDImageReadHC,DVDImageReadCpp,2,0,HC_CALL_USER
+HOLYC_COMMAND DVDImageWriteHC,DVDImageWriteCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND DVDImageWriteTaskHC,DVDImageWriteTaskCpp,1,0,HC_CALL_USER
 HOLYC_CPP DVDImagePacketTaskHC,DVDImagePacketTaskCpp,1
 SPRITE_DRAW_IMPORT DVDImageYield,YieldHC,0
 SPRITE_DRAW_IMPORT Let2DrvCpp,Let2DrvHC,2

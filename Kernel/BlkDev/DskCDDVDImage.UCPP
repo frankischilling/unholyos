@@ -2,25 +2,25 @@
 #include "DskCDDVDImage.UHPP"
 
 extern "C" void DVDImagePacketTaskHC();
-extern "C" void DVDImageYield();
+extern "C" void DVDImageYield(),FileAttrHC(),FBlkReadHC(),YieldHC();
 
 namespace {
 
-constexpr uint64_t BLK_DEV_EXCEPTION=0x7665446B6C42, DRV_EXCEPTION=0x767244,
-                   FILE_EXCEPTION=0x656C6946;
+constexpr uint64_t BLK_DEV_EXCEPTION=0x7665446B6C42,FILE_EXCEPTION=0x656C6946;
 
 // The packet writer owns its file and pads the last optical sector.
-struct CDiscPackets:CDualBuf
+struct CDiscPackets
 {
+  CDualBuf &transfer;
   int64_t max_blks=0;
   CFile *file=nullptr;
   bool stop=false,done=false;
   ~CDiscPackets()
   {
     if (file)
-      FCloseCpp(file);
-    Free(buf0);
-    Free(buf1);
+      FCloseOwned(file);
+    Free(transfer.buf0);
+    Free(transfer.buf1);
   }
 };
 
@@ -92,86 +92,74 @@ int64_t DVDImageReadSize(CDrv &dv)
 
 }
 
-extern "C" void FBlkWriteHC();
+extern "C" void Let2DrvHC(),Let2BlkDevHC(),_MALLOC(),CAllocHC(),_FREE(),ThrowHC();
+extern "C" void ExtDftHC(),FileNameAbsHC(),FOpenHC(),FCloseHC(),FBlkWriteHC();
 
-extern "C" uint64_t DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name)
+extern "C" uint64_t DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(dvd_drv_let,false);
-  if (!dv)
-    return DRV_EXCEPTION;
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(
+      reinterpret_cast<void *>(uintptr_t(dvd_drv_let)),Let2DrvHC,1));
   auto *bd=dv->bd;
-  auto *buf=MAlloc(COPY_BUF_BLKS*BLK_SIZE,CurrentTask()->data_heap);
-  if (!buf)
-    return FILE_EXCEPTION;
-  auto *name=ExtDftCpp(out_name?out_name:blkdev.dft_iso_filename,"ISO");
+  auto *buf=reinterpret_cast<uint8_t *>(frame.Invoke(
+      reinterpret_cast<void *>(COPY_BUF_BLKS*BLK_SIZE),_MALLOC,0));
+  auto *name=reinterpret_cast<char *>(frame.Invoke(
+      out_name?out_name:blkdev.dft_iso_filename,ExtDftHC,"ISO"));
   // DskCDDVD.HC opens the output before testing the source device.
-  uint64_t error=0;
-  auto *f=FOpenChecked(name,"w",0,false,error,true);
+  auto *f=reinterpret_cast<CFile *>(frame.Invoke(name,FOpenHC,"w",0));
   constexpr int64_t spc=DVD_BLK_SIZE/BLK_SIZE;
-  int64_t cnt=0,max_blks=0;
-  if (!error) {
-    auto size=bd?DVDImageReadSize(*dv):-1;
-    if (!bd || bd->type!=BDT_ATAPI || bd->blk_size!=DVD_BLK_SIZE ||
-        size<0 || size>int64_t(UINT32_MAX+1ULL)*spc)
-      error=BLK_DEV_EXCEPTION;
-    else if (!f)
-      error=FILE_EXCEPTION;
-    else {
-      cnt=(size+spc-1)/spc*spc;
-      max_blks=bd->max_reads;
-      if (max_blks>COPY_BUF_BLKS)
-        max_blks=COPY_BUF_BLKS;
-      max_blks-=max_blks%spc;
-      if (cnt && (cnt-1>bd->max_blk || max_blks<=0))
-        error=BLK_DEV_EXCEPTION;
-    }
-  }
+  int64_t size=bd?DVDImageReadSize(*dv):-1;
+  if (!bd || bd->type!=BDT_ATAPI || bd->blk_size!=DVD_BLK_SIZE ||
+      size<0 || size>int64_t(UINT32_MAX+1ULL)*spc)
+    return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
+  if (!f)
+    return frame.Invoke(reinterpret_cast<void *>(FILE_EXCEPTION),ThrowHC,0);
+  const auto cnt=(size+spc-1)/spc*spc;
+  int64_t max_blks=bd->max_reads;
+  if (max_blks>COPY_BUF_BLKS)
+    max_blks=COPY_BUF_BLKS;
+  max_blks-=max_blks%spc;
+  if (cnt && (cnt-1>bd->max_blk || max_blks<=0))
+    return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
   // Reserve the RedSea extent on the open handle. A second "w" open
   // would delete the destination and release the drive lock twice.
-  if (!error && cnt && (f->flags&FF_CONTIGUOUS)) {
-    if (!FOpenNew(*f,true,cnt,error) && !error)
-      error=FILE_EXCEPTION;
+  if (cnt && (f->flags&FF_CONTIGUOUS)) {
+    uint64_t error=0;
+    if (!FOpenNew(*f,true,cnt,error))
+      return frame.Invoke(reinterpret_cast<void *>(error?error:FILE_EXCEPTION),ThrowHC,0);
   }
-  if (error && f)
-    f->flags&=~FF_NEEDS_WRITE;
-  for (int64_t blk=0;!error && blk<cnt;) {
+  for (int64_t blk=0;blk<cnt;) {
     int64_t n=cnt-blk;
     if (n>max_blks)
       n=max_blks;
-    uint64_t written=0;
     if (!ATAPIReadBlks2(*bd,buf,blk/spc,n/spc,true))
-      error=BLK_DEV_EXCEPTION;
-    else if (!CallHolyC4Checked(reinterpret_cast<uintptr_t>(FBlkWriteHC),
-                                reinterpret_cast<uintptr_t>(f),
-                                reinterpret_cast<uintptr_t>(buf),blk,n,&written))
-      error=CurrentTask()->except_ch?CurrentTask()->except_ch:FILE_EXCEPTION;
-    else if (!written)
-      error=FILE_EXCEPTION;
+      return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
+    frame.Invoke(f,FBlkWriteHC,buf,blk,n);
     blk+=n;
   }
-  auto status=FCloseOwned(f);
-  Free(buf);
-  Free(name);
-  return error?error:status;
+  frame.Invoke(f,FCloseHC);
+  frame.Invoke(buf,_FREE);
+  frame.Invoke(name,_FREE);
+  return 0;
 }
 
-extern "C" void DVDImageWriteTaskCpp(CDualBuf *d)
+extern "C" void DVDImageWriteTaskCpp(CDualBuf *d,CExeFrame frame)
 {
-  auto *f=FOpenCpp(d->filename,FileAttrCpp(d->filename,0)&RS_ATTR_CONTIGUOUS?"rc":"r",0);
-  if (!f) return;
+  const auto attr=frame.Invoke(d->filename,FileAttrHC,0);
+  auto *f=reinterpret_cast<CFile *>(frame.Invoke(
+      d->filename,FOpenHC,attr&RS_ATTR_CONTIGUOUS?"rc":"r",0));
   DVDImageReadBlocks(*d,[&] {return d->dvd_bd->max_writes;},
-                     [] {DVDImageYield(); return true;},
+                     [&] {frame.Invoke0(YieldHC); return true;},
                      [&](uint8_t *buf,int64_t blk,int64_t n) {
-    // The original task advances even when FBlkRead returns zero.
-    FBlkReadCpp(f,buf,blk,n);
+    // DVDImageWriteTask publishes a slot even when the read returns zero.
+    frame.Invoke(f,FBlkReadHC,buf,blk,n);
     return true;
-  });
-  FCloseCpp(f);
+  },true);
+  frame.Invoke(f,FCloseHC);
 }
 
 extern "C" void DVDImagePacketTaskCpp(CDiscPackets *d)
 {
-  DVDImageReadBlocks(*d,[&] {return d->max_blks;},[&] {
+  DVDImageReadBlocks(d->transfer,[&] {return d->max_blks;},[&] {
     if (d->stop) return false;
     DVDImageYield();
     return !d->stop;
@@ -189,38 +177,16 @@ extern "C" void DVDImagePacketTaskCpp(CDiscPackets *d)
   d->done=true;
 }
 
-uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_type)
+static uint64_t DVDImagePackets(CDualBuf &d,CDrv &dv,int64_t size,int64_t media_type)
 {
-  auto *dv=Let2DrvCpp(dvd_drv_let,false);
-  if (!dv)
-    return DRV_EXCEPTION;
-  auto *name=ExtDftCpp(in_name?in_name:blkdev.dft_iso_filename,"ISO");
-  CDiscPackets d{};
+  CDiscPackets io{d};
+  // The second open uses the transfer mode selected by DVDImageWriteTask.
   uint64_t error=0;
-  d.file=FOpenChecked(name,"r",0,false,error,true);
-  if (d.file && (FileAttrCpp(name,0)&RS_ATTR_CONTIGUOUS) &&
-      !(d.file->flags&FF_CONTIGUOUS)) {
-    FCloseCpp(d.file);
-    d.file=FOpenChecked(name,"rc",0,false,error,true);
-  }
-  Free(name);
-  if (!d.file)
-    return error;
-  auto *bd=dv->bd;
-  if (!bd || bd->type!=BDT_ATAPI)
-    return BLK_DEV_EXCEPTION;
-  d.filename=d.file->de.full_name;
-  d.dvd_bd=bd;
-  auto *source_bd=BlkDevLockTarget(d.file->dv->bd);
-  if (!source_bd)
-    return BLK_DEV_EXCEPTION;
-  if ((source_bd->type==BDT_ATA || source_bd->type==BDT_ATAPI) &&
-      source_bd->base0==bd->base0) {
-    PrintErrCpp("Can't burn CD/DVD on same ATA controller as file.\n\n",0,
-                nullptr,nullptr);
-    return BLK_DEV_EXCEPTION;
-  }
-
+  const char *mode=FileAttrCpp(d.filename,0)&RS_ATTR_CONTIGUOUS?"rc":"r";
+  io.file=FOpenChecked(d.filename,mode,0,false,error,true);
+  if (error || !io.file || io.file->de.size!=size)
+    return error?error:FILE_EXCEPTION;
+  auto *bd=d.dvd_bd;
   CDiscWriteLock lock(*bd);
   if (!lock.target || BlkDevMediaPinned(*bd))
     return BLK_DEV_EXCEPTION;
@@ -229,34 +195,32 @@ uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_typ
   };
   constexpr int64_t spc=DVD_BLK_SIZE/BLK_SIZE;
   // A blank disc may lack a filesystem and a usable READ CAPACITY result.
-  int64_t size=d.file->de.size;
-  d.cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
-  d.max_blks=bd->max_writes<COPY_BUF_BLKS?bd->max_writes:COPY_BUF_BLKS;
-  d.max_blks-=d.max_blks%spc;
-  if (!ATAPIWritableProfile(packet) || d.max_blks<=0 ||
+  io.max_blks=bd->max_writes<COPY_BUF_BLKS?bd->max_writes:COPY_BUF_BLKS;
+  io.max_blks-=io.max_blks%spc;
+  if (!ATAPIWritableProfile(packet) || io.max_blks<=0 ||
       d.cnt<=0 || (d.cnt-1)/spc>UINT32_MAX ||
       (bd->blk_size && bd->blk_size!=DVD_BLK_SIZE) ||
       packet({0x1B00,0,0x0100,0,0,0},nullptr,0,5000)<0)
     return BLK_DEV_EXCEPTION;
-  d.buf0=MAlloc(d.max_blks*BLK_SIZE,CurrentTask()->data_heap);
-  d.buf1=MAlloc(d.max_blks*BLK_SIZE,CurrentTask()->data_heap);
+  d.buf0=MAlloc(io.max_blks*BLK_SIZE,CurrentTask()->data_heap);
+  d.buf1=MAlloc(io.max_blks*BLK_SIZE,CurrentTask()->data_heap);
   if (!d.buf0 || !d.buf1 ||
       !SpawnCpp(reinterpret_cast<uintptr_t>(DVDImagePacketTaskHC),
-                reinterpret_cast<uint8_t *>(&d),"Write CD/DVD",-1,
+                reinterpret_cast<uint8_t *>(&io),"Write CD/DVD",-1,
                 CurrentTask(),0,JOBF_ADD_TO_QUE))
     return FILE_EXCEPTION;
 
   CDiscProgress progress(d.cnt);
   for (int64_t blk=0;blk<d.cnt;) {
-    while (d.in_buf<=d.out_buf && !d.done)
+    while (d.in_buf<=d.out_buf && !io.done)
       DVDImageYield();
     if (d.in_buf<=d.out_buf) {
       error=FILE_EXCEPTION;
       break;
     }
     int64_t n=d.cnt-blk;
-    if (n>d.max_blks)
-      n=d.max_blks;
+    if (n>io.max_blks)
+      n=io.max_blks;
     uint32_t sectors=(n+spc-1)/spc;
     lock.wrote=true;
     bd->flags|=BDF_LAST_WAS_WRITE;
@@ -269,21 +233,60 @@ uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_typ
     blk+=n;
     progress.progress.val=blk;
   }
-  d.stop=true;
-  while (!d.done)
+  io.stop=true;
+  while (!io.done)
     DVDImageYield();
   if (!error) {
     progress.Start(2,"Closing");
     if (!ATAPICloseDisc(packet,media_type,[&] {progress.progress.val++;}))
       error=BLK_DEV_EXCEPTION;
-    else if (dv->size<d.cnt)
-      dv->size=d.cnt;
+    else if (dv.size<d.cnt)
+      dv.size=d.cnt;
   }
   return error;
 }
 
 extern "C" uint64_t DVDImageWriteCpp(uint8_t dvd_drv_let,const char *in_name,
-                                     int64_t media_type)
+                                      int64_t media_type,CExeFrame frame)
 {
-  return DVDImageWrite(dvd_drv_let,in_name,media_type);
+  auto *d=reinterpret_cast<CDualBuf *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CDualBuf)),CAllocHC,0));
+  auto *dv=reinterpret_cast<CDrv *>(frame.Invoke(
+      reinterpret_cast<void *>(uintptr_t(dvd_drv_let)),Let2DrvHC,1));
+  auto *bd=dv->bd;
+  if (!in_name)
+    in_name=blkdev.dft_iso_filename;
+  auto *in_name3=reinterpret_cast<char *>(frame.Invoke(in_name,ExtDftHC,"ISO"));
+  auto *in_name2=reinterpret_cast<char *>(frame.Invoke(in_name3,FileNameAbsHC,0));
+  auto *f=reinterpret_cast<CFile *>(frame.Invoke(in_name2,FOpenHC,"r",0));
+  if (!f) {
+    // The missing-file return in DskCDDVD.HC frees only the descriptor.
+    frame.Invoke(d,_FREE);
+    return 0;
+  }
+  const auto size=FSizeCpp(f);
+  frame.Invoke(f,FCloseHC);
+  if (!bd || bd->type!=BDT_ATAPI)
+    return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
+  auto *bd2=reinterpret_cast<CBlkDev *>(frame.Invoke(
+      reinterpret_cast<void *>(uintptr_t(uint8_t(*in_name2))),Let2BlkDevHC,1));
+  bd2=BlkDevLockTarget(bd2);
+  if (!bd2)
+    return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
+  if ((bd2->type==BDT_ATA || bd2->type==BDT_ATAPI) && bd2->base0==bd->base0) {
+    PrintErrCpp("Can't burn CD/DVD on same ATA controller as file.\n\n",0,
+                nullptr,nullptr);
+    return frame.Invoke(reinterpret_cast<void *>(BLK_DEV_EXCEPTION),ThrowHC,0);
+  }
+
+  d->filename=in_name2;
+  d->dvd_bd=bd;
+  d->cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
+  auto error=DVDImagePackets(*d,*dv,size,media_type);
+  if (error)
+    return frame.Invoke(reinterpret_cast<void *>(error),ThrowHC,0);
+  frame.Invoke(in_name2,_FREE);
+  frame.Invoke(in_name3,_FREE);
+  frame.Invoke(d,_FREE);
+  return 0;
 }

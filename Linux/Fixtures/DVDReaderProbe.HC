@@ -83,7 +83,7 @@ I64 DVDReaderWait()
   MemSet(src+BLK_SIZE,2,BLK_SIZE);
   MemSet(src+2*BLK_SIZE,3,BLK_SIZE);
   if (FileFind(d.filename) || !FileWrite(d.filename,src,sizeof(src))) goto done;
-  task=Spawn(&DVDImageWriteTask,&d,"DVD reader",0,Fs);
+  task=Spawn(&DVDImageWriteTask,&d,"DVD reader",-1,Fs);
   if (task) {
     while (d.in_buf<2 && TaskValidate(task)) Yield;
     Yield;
