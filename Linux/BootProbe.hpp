@@ -28,6 +28,8 @@ void BootLateImportReport(const CDrv &dv, CTask &task);
 void BootHostModuleReport(const CDrv &dv, CTask &task);
 void BootNativeImportReport(const CDrv &dv, CTask &task);
 void BootSoundReport(const CDrv &dvd, CTask &task);
+void BootProbeIndex(const CDrv *dv);
+bool BootProbeExists(const CDrv &dv,const char *path);
 CExeResult BootFileProgramReport(const CDrv &dv, const char *path);
 void BootGuestFileReport(const CDrv &dv, const char *path);
 bool BootCompileModule(const char *source,const char *path);

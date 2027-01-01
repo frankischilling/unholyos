@@ -1615,6 +1615,7 @@ static void TestKernelCfgBoot(const char *qemu,const fs::path &iso,
           "Default cache request did not scale with the available pool");
   }
   require("UnholyOS: text base ");
+  require("UnholyOS: finished /Linux/ProbeProject.HC, checks 0x0000000000000001");
   Check(output.find("Could not start the user task")==std::string::npos,
         "Adam startup failed");
   vm.ResetDeadline(10s);

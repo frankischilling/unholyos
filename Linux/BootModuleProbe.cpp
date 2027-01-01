@@ -17,11 +17,81 @@ void BootProgramFinish(const char *path,uint64_t checks)
   BootHexLast(", checks ",checks);
 }
 
-CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
+// The test DVD carries a common list of optional programs. On a drive
+// with a small cache, probing a missing name can reread the entire root.
+// A set bit only means "try the lookup". The normal path still decides
+// whether the file exists and executes it from the mounted drive.
+static constexpr unsigned probe_bits=10;
+static uint64_t probe_names[(1U<<probe_bits)/64];
+static const CDrv *probe_dvd;
+
+static unsigned BootProbeBit(const char *name)
+{
+  // The common Probe.HC suffix leaves very little variety in the low bits.
+  return (HashStrCpp(name)*0x9E3779B97F4A7C15ULL)>>(64-probe_bits);
+}
+
+void BootProbeIndex(const CDrv *dv)
+{
+  probe_dvd=nullptr;
+  if (!dv || dv->fs_type!=FSt_REDSEA || !dv->bd || dv->bd->type!=BDT_ATAPI ||
+      !(dv->bd->flags&BDF_READ_ONLY) || (dv->bd->flags&BDF_READ_ONLY_OVERRIDE))
+    return;
+  if (dv->root_clus<dv->data_area || dv->root_clus<=0 ||
+      uint64_t(dv->root_clus)>UINT64_MAX/BLK_SIZE-64)
+    return;
+  CDiskLock lock(*const_cast<CDrv *>(dv),CDiskLock::Mode::Ownership);
+  CRedSeaDirEntry entries[BLK_SIZE/sizeof(CRedSeaDirEntry)];
+  const uint64_t root=dv->root_clus;
+  MemSet(probe_names,0,sizeof(probe_names));
+  for (uint64_t block=0,count=1;block<count;block++) {
+    if (!DrvReadBytes(*dv,reinterpret_cast<uint8_t *>(entries),(root+block)*BLK_SIZE,BLK_SIZE))
+      return;
+    if (!block) {
+      const auto bytes=entries[0].size;
+      if (!bytes || bytes%BLK_SIZE || bytes>64*BLK_SIZE ||
+          root+bytes/BLK_SIZE>uint64_t(dv->drv_offset)+dv->size)
+        return;
+      count=bytes/BLK_SIZE;
+      // RedSeaFileFind supplies the first entry's name in memory.
+      entries[0].name[0]='.';
+      entries[0].name[1]=0;
+    }
+    for (const auto &entry:entries) {
+      if (!*entry.name) {
+        probe_dvd=dv;
+        return;
+      }
+      if (entry.name[CDIR_FILENAME_LEN-1])
+        return;
+      const auto bit=BootProbeBit(entry.name);
+      probe_names[bit/64]|=uint64_t(1)<<(bit%64);
+    }
+  }
+  probe_dvd=dv;
+}
+
+static bool BootProbePossible(const CDrv &dv,const char *path)
+{
+  if (&dv!=probe_dvd || *path!='/')
+    return true;
+  for (auto *p=path+1;*p;p++)
+    if (*p=='/')
+      return true;
+  const auto bit=BootProbeBit(path+1);
+  return (probe_names[bit/64]>>(bit%64))&1;
+}
+
+bool BootProbeExists(const CDrv &dv,const char *path)
 {
   CRedSeaDirEntry entry;
   size_t prefix;
-  if (!RedSeaFileLookup(dv,path,false,false,entry,prefix))
+  return BootProbePossible(dv,path) && RedSeaFileLookup(dv,path,false,false,entry,prefix);
+}
+
+CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
+{
+  if (!BootProbeExists(dv,path))
     return {};
   BootProgramStart(path);
   auto run=ExeFile(path);
