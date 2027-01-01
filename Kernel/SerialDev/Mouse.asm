@@ -7,7 +7,7 @@ GLOBAL MsHardSpeedSetHC,MsHardSetPreHC,MsHardSetPostHC,MsHardHndlrHC,MsHardSetHC
 EXTERN GridInitCpp,MsUpdate,MsSetCpp,MsInit
 EXTERN MsHardSpeedSet,MsHardSetPre,MsHardSetPost,MsHardHndlr,MsHardSet
 GLOBAL MsHardDrvrInstallHC,KbdMsHndlrHC,KbdMsInitHC
-EXTERN MsHardDrvrInstall,KbdMsHndlr,KbdMsInitCpp
+EXTERN MsHardDrvrInstall,KbdMsHndlrGuestCpp,KbdMsInitCpp
 
 SECTION .text
 BITS 64
@@ -27,7 +27,7 @@ HOLYC_CPP MsHardSetHC,MsHardSet,5
 HOLYC_CPP KbdMsRstHC,KbdMsRst,0
 ; Mouse.HC accepts a dummy argument for Spawn in KMain.HC.
 HOLYC_CPP MsHardDrvrInstallHC,MsHardDrvrInstall,1,1
-HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
+HOLYC_COMMAND KbdMsHndlrHC,KbdMsHndlrGuestCpp,2,0,HC_CALL_USER
 HOLYC_CPP KbdMsInitHC,KbdMsInitCpp,0
 
 ; Mouse.HC mixes I64 and F64 operands. Follow the x87 stores emitted by

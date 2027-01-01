@@ -108,7 +108,6 @@ inline void NativePreservesR9(CHashFun &fun)
 extern "C" void _RET();
 extern "C" void KbdMsService();
 void KbdInputService(bool dispatch_callbacks);
-void KbdPoll();
 bool KbdMsConfigure(bool auxiliary);
 bool KbdCmdSend(uint16_t port, uint8_t value);
 extern "C" void KbdCmdFlush();
@@ -141,7 +140,7 @@ extern CMsStateGlbls old_ms;
 extern "C" bool KeyDevInit();
 void GrEnd();
 void SetKeyDescription(const char *desc, uintptr_t hndlr = 0);
-void KbdCtrlAltKey(int64_t sc, bool in_irq);
+void KbdCtrlAltKey(int64_t sc,bool in_irq,const CExeFrame *frame=nullptr);
 extern "C" void SysGetStr2HC();
 extern "C" char *SysGetStr2Cpp(int64_t flags);
 extern "C" void JobCtrlInit(CJobCtrl *ctrl);

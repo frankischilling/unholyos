@@ -68,7 +68,7 @@ constexpr CTextProbe adam_startup_probes[]{
     {"menu-draw-calls","/MenuDrawCalls.HC","","Menu draw "," DONE",
      "Menu draw 1FFF DONE\n",{},true},
     {"input-frames","/InputFrames.HC","","Input frames "," DONE",
-     "Input frames 3FF DONE\n",{},true},
+     "Input frames 3FF 3FFF DONE\n",{},true},
     {"screen-frames","/ScreenFrames.HC","","Screen frames "," DONE",
      "Screen frames 7F DONE\n",screen_frame_exceptions,true},
     gr_math_default_probes[0],

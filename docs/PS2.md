@@ -95,6 +95,20 @@ A key can arrive just as the poll masks interrupts. In this case
 mouse packet lost characters during command entry. Explicit polling
 with interrupts masked follows the original read order.
 
+A task callback can inspect its callers with `Caller`. A key from the
+private queue in [InputFrames.HC](../Linux/Fixtures/InputFrames.HC)
+passes through `KbdMsHndlr`, `KbdHndlr` and `KbdBuildSC`. In debugger
+mode [GetKey](../Kernel/SerialDev/Message.UCPP) polls the same handlers
+with interrupts masked. The callback sees the previous `kbd.scan_code`
+and the new `kbd.last_down_scan_code`. If it throws, the assignment to
+`kbd.scan_code` never runs. A key release updates the two bitmaps and
+queues the scan code without calling the Ctrl+Alt handler.
+
+`make test-adam-startup` checks these calls and the window input messages.
+`make run-vmware-doc` expects `Input frames 3FF 3FFF DONE` on both guests.
+The direct `KbdBuildSC` call selects interrupt dispatch with a flag.
+The separate keyboard port checks exercise IRQ1.
+
 A pending interrupt can also arrive after startup has drained the
 controller. The native handlers skip an empty data port to avoid
 queuing a stale key on the fallback console. A status of `0xFF` stops

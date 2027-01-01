@@ -44,10 +44,10 @@ HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
 HOLYC_COMMAND Char2KeyNameHC,Char2KeyNameGuestCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND ScanCode2KeyNameHC,ScanCode2KeyNameGuestCpp,1,0,HC_CALL_USER
-HOLYC_CPP KbdBuildSCHC,KbdBuildSCCpp,4
+HOLYC_COMMAND KbdBuildSCHC,KbdBuildSCCpp,4,0,HC_CALL_USER
 HOLYC_CPP KbdPktReadHC,KbdPktRead,0
 HOLYC_CPP KbdInitHC,KbdInitCpp,0
-HOLYC_CPP KbdHndlrHC,KbdHndlrCpp,0
+HOLYC_COMMAND KbdHndlrHC,KbdHndlrCpp,0,0,HC_CALL_USER
 HOLYC_COMMAND KbdMsgsQueHC,KbdMsgsQueGuestCpp,0,0,HC_CALL_USER
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 
