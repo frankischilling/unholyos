@@ -18,7 +18,7 @@
 #include "TestGuestPrograms.hpp"
 #include "TestGraphicsDemos.hpp"
 
-#include "TestCompilerOutput.hpp"
+#include "TestCompilerChecks.hpp"
 #include "TestATAPartitions.hpp"
 #include "TestRedSeaFormat.hpp"
 #include "TestATAWhole.hpp"
@@ -1658,7 +1658,9 @@ int main(int argc, char **argv)
     else if (storage_lifecycle_probe)
       text_probes = mode.starts_with("--drive-path-exception") ? std::span(&drive_path_exception_probe,1) :
           mode.starts_with("--file-write-path") ? std::span(&file_write_path_probe,1) :
-          mode.starts_with("--whole-file-read") ? std::span(storage_lifecycle_probes+2,1) : mode.starts_with("--whole-file-extent") ? std::span(storage_lifecycle_probes+3,1) : std::span<const CTextProbe>(storage_lifecycle_probes);
+          mode.starts_with("--whole-file-read") ? storage_lifecycle_probes.subspan(2,1) :
+          mode.starts_with("--whole-file-extent") ? storage_lifecycle_probes.subspan(3,1) :
+          storage_lifecycle_probes;
     else if (file_backed_redsea_probe)
       text_probes = file_backed_redsea_probes;
     else if (nested_redsea_probe)

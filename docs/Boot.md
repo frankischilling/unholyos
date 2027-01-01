@@ -222,6 +222,12 @@ controller, the kernel cannot mount the DVD. Select Clang with
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
+To rebuild the boot test driver, run `make build/Linux/TestBoot`.
+Make compiles the expected output in `Linux/TestProbeCatalog.cpp` separately
+from the driver. When adding a probe or a group that the driver calls by
+name, list it in `Linux/TestProbeDefinitions.inc`. Editing the strings in
+an existing group only rebuilds the catalog and relinks the driver.
+
 The GCC and Clang workflows each request 20 parallel jobs. Each shard
 asks `TestPlan --inputs` for the build prerequisites of its first eight
 tests. One Make invocation queues those files and all the tests. A test

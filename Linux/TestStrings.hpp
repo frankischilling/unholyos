@@ -1,15 +1,6 @@
 #pragma once
 
-struct CTextProbe
-{
-  const char *name, *source, *module;
-  std::string_view first, finish, expected;
-  std::span<const std::string_view> exceptions{};
-  bool allow_prefix=false;
-  const char *reference_file=nullptr;
-  bool native_only=false;
-  std::string_view module_expected{};
-};
+#include "TestProbeCatalog.hpp"
 
 constexpr std::string_view str_scan_exceptions[]{
     "Scan", "Scan", "Scan", "Scan", "Scan", "Scan", "UndefDef", "Scan",
