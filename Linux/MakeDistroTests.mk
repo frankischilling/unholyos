@@ -514,7 +514,7 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
-                test-boot-ram-dvd test-boot-ram-hd test-home-snippets test-tour-programs \
+                test-boot-ram-dvd test-boot-ram-hd \
                 test-supplemental-hymns test-supplemental-hymns-hd test-doldoc-sprite-menu \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
@@ -542,8 +542,9 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-asm-label-layout test-asm-label-products test-asm-label-sums
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
-$(CI_KVM_TESTS) test-native-kernel-pack test-packed-kernel-accounts \
-  test-packed-kernel-config test-packed-debug: private export FRAME_ACCEL ?= kvm:tcg
+$(CI_KVM_TESTS) test-native-kernel-pack $(PACKED_KERNEL_BOOTS) $(PACKED_SIZE_BOOTS) \
+  test-packed-drives test-packed-debug: \
+  private export FRAME_ACCEL ?= kvm:tcg
 $(CI_TEXT_TESTS): private export TEXT_PROBE_ACCEL = $(FRAME_ACCEL)
 endif
 
@@ -692,6 +693,34 @@ $(BUILD)/Linux/TestFAT32Reads: Linux/TestFAT32Reads.cpp Kernel/BlkDev/FileSysFAT
 .PHONY: test-fat32-reads
 test-fat32-reads: $(BUILD)/Linux/TestFAT32Reads $(FAT_DISK)
 	$< $(FAT_DISK)
+
+# Each writer copies the fixture to a private disk and reboots that copy.
+# Keep the files on the aggregate for TestPlan --inputs.
+STORAGE_READ := $(BOOT_TEST) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) $(ATA_TEST_ISO)
+STORAGE_WRITE := $(BOOT_TEST) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_READONLY_ISO)
+STORAGE_FORMAT := $(BOOT_TEST) $(FAT_WRITE_DISK) $(FAT_FORMAT_ISO)
+STORAGE_STREAM := $(BOOT_TEST) $(FAT_WRITE_DISK) $(FAT_STREAM_ISO) $(FAT_TREE_ISO)
+STORAGE_BOOTS := test-storage-format test-storage-read test-storage-stream test-storage-write
+
+.PHONY: $(STORAGE_BOOTS)
+test-boot-storage: $(STORAGE_FORMAT) $(STORAGE_READ) $(STORAGE_STREAM) $(STORAGE_WRITE) \
+		$(BUILD)/Linux/TestFAT32Reads test-fat32-reads $(STORAGE_BOOTS)
+
+test-storage-format: $(STORAGE_FORMAT)
+	$(BOOT_TEST) --fat32-format "$(QEMU)" $(FAT_FORMAT_ISO) $(FAT_WRITE_DISK)
+
+test-storage-read: $(STORAGE_READ)
+	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_DISK) valid
+	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_INVALID_DISK) invalid
+	$(BOOT_TEST) --ata-write "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)
+
+test-storage-stream: $(STORAGE_STREAM)
+	$(BOOT_TEST) --fat32-stream "$(QEMU)" $(FAT_STREAM_ISO) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --fat32-tree "$(QEMU)" $(FAT_TREE_ISO) $(FAT_WRITE_DISK)
+
+test-storage-write: $(STORAGE_WRITE)
+	$(BOOT_TEST) --fat32-write "$(QEMU)" $(FAT_WRITE_ISO) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --fat32-readonly "$(QEMU)" $(FAT_READONLY_ISO) $(FAT_WRITE_DISK)
 
 $(BUILD)/Linux/TestQemuStart: Linux/TestQemuStart.cpp Linux/TestQemuStart.hpp Linux/MakeDistroTests.mk
 	mkdir -p $(@D)

@@ -240,7 +240,8 @@ static bool IsNativeBuildMode(int argc,std::string_view mode)
   return (argc==9 && mode=="--startup-exceptions") ||
          (argc==4 && IsPackedKernelMode(mode)) ||
          ((argc==4 || argc==5) && mode=="--native-link") ||
-         (argc==5 && (mode=="--startup-spawn" || mode=="--native-kernel-image" ||
+         (argc==5 && (mode=="--packed-kernel-sizes" || mode=="--startup-spawn" ||
+                      mode=="--native-kernel-image" ||
                       mode=="--native-kernel-pack" || mode=="--native-raw-compiler" ||
                       mode=="--debug-distro" || mode=="--debug-embedded"));
 }

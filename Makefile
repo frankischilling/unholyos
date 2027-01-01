@@ -1955,19 +1955,6 @@ test-compiler-failures: $(COMPILER_FAILURE_TESTS)
 $(COMPILER_FAILURE_TESTS) test-compiler-failures-adam: test-compiler-failures-%: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --compiler-failures "$(QEMU)" $< $(TEST_KERNEL) $*
 
-test-boot-storage: $(BOOT_TEST) $(FAT_TEST_ISO) $(FAT_DISK) $(FAT_INVALID_DISK) \
-	$(ATA_TEST_ISO) $(FAT_WRITE_DISK) $(FAT_WRITE_ISO) $(FAT_READONLY_ISO) $(FAT_STREAM_ISO) $(FAT_TREE_ISO) $(FAT_FORMAT_ISO) \
-	$(BUILD)/Linux/TestFAT32Reads
-	$(BUILD)/Linux/TestFAT32Reads $(FAT_DISK)
-	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_DISK) valid
-	$(BOOT_TEST) --fat32 "$(QEMU)" $(FAT_TEST_ISO) $(FAT_INVALID_DISK) invalid
-	$(BOOT_TEST) --ata-write "$(QEMU)" $(ATA_TEST_ISO) $(FAT_DISK)
-	$(BOOT_TEST) --fat32-write "$(QEMU)" $(FAT_WRITE_ISO) $(FAT_WRITE_DISK)
-	$(BOOT_TEST) --fat32-readonly "$(QEMU)" $(FAT_READONLY_ISO) $(FAT_WRITE_DISK)
-	$(BOOT_TEST) --fat32-format "$(QEMU)" $(FAT_FORMAT_ISO) $(FAT_WRITE_DISK)
-	$(BOOT_TEST) --fat32-stream "$(QEMU)" $(FAT_STREAM_ISO) $(FAT_WRITE_DISK)
-	$(BOOT_TEST) --fat32-tree "$(QEMU)" $(FAT_TREE_ISO) $(FAT_WRITE_DISK)
-
 test-boot-graphics: $(CHARACTER_GRAPHICS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --character-graphics "$(QEMU)" $<
 	$(BOOT_TEST) --rect "$(QEMU)" $<

@@ -127,30 +127,39 @@ static void CheckKernelConfigFile(CMonitor &guest,CCharacterGraphicsTest &term,
         "Mounted TOSCfg.HC differs from the original");
 }
 
-static void TestPackedKernelSizes(const char *qemu,const fs::path &dir)
+static void TestPackedKernelSizes(const char *qemu,const fs::path &dir,
+                                  std::string_view image={})
 {
-  for (const std::string name:{"Distro","Numbers","Mount"}) for (bool large:{false,true}) {
-    auto folder=name;
-    folder[0]+='a'-'A';
-    const auto run=dir/(folder+(large?"-1024":""));
-    fs::create_directories(run);
-    const auto dvd=dir/(name+".ISO.C");
-    CMonitor debug(qemu,dvd,run,"pc",large?"1024":"512",false,{},false,true);
-    debug.Connect();
-    debug.Boot(run/"serial.log");
-    const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
-    const auto patch=ReadBootExport(debug,"SYS_BOOT_PATCH_TABLE_BASE");
-    Check(ReadPhysical<1>(debug,patch,'w')[0]==end+25 &&
-          ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
-          ReadPhysical<1>(debug,end+24,'b')[0]=='!',
-          "Debug payload or relocated BIOS patch table differs");
-    CheckBootSizes(ReadBootExport(debug,"blkdev"),large,[&](uint64_t addr) {
-      return ReadPhysical<1>(debug,addr)[0];
-    },name=="Mount");
-    debug.Quit();
-    std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
-             <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";
+  bool tested=false;
+  for (const std::string name:{"Distro","Numbers","Mount"}) {
+    if (!image.empty() && image!=name)
+      continue;
+    tested=true;
+    for (bool large:{false,true}) {
+      auto folder=name;
+      folder[0]+='a'-'A';
+      const auto run=dir/(folder+(large?"-1024":""));
+      fs::create_directories(run);
+      const auto dvd=dir/(name+".ISO.C");
+      const char *accel=std::getenv("FRAME_ACCEL");
+      CMonitor debug(qemu,dvd,run,FrameMachine(accel),large?"1024":"512",false,{},false,true);
+      debug.Connect(accel);
+      debug.Boot(run/"serial.log");
+      const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
+      const auto patch=ReadBootExport(debug,"SYS_BOOT_PATCH_TABLE_BASE");
+      Check(ReadPhysical<1>(debug,patch,'w')[0]==end+25 &&
+            ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
+            ReadPhysical<1>(debug,end+24,'b')[0]=='!',
+            "Debug payload or relocated BIOS patch table differs");
+      CheckBootSizes(ReadBootExport(debug,"blkdev"),large,[&](uint64_t addr) {
+        return ReadPhysical<1>(debug,addr)[0];
+      },name=="Mount");
+      debug.Quit();
+      std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
+               <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";
+    }
   }
+  Check(tested,"Unknown packed kernel image");
 }
 
 static void TestConfiguredKernel(const char *qemu,const fs::path &dir)
@@ -211,7 +220,7 @@ static int TestNativeKernelImage(int argc,char **argv)
   try {
     if (IsPackedKernelMode(mode)) {
       if (mode=="--packed-kernel-sizes")
-        TestPackedKernelSizes(argv[2],dir);
+        TestPackedKernelSizes(argv[2],dir,argc==5?argv[3]:"");
       else if (mode=="--packed-kernel-config")
         TestConfiguredKernel(argv[2],dir);
       else
