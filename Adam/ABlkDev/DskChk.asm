@@ -25,4 +25,6 @@ HOLYC_CPP RedSeaUnusedDrvSpaceHC,RedSeaUnusedDrvSpaceCpp,1
 HOLYC_CPP FAT32UnusedDrvSpaceHC,FAT32UnusedDrvSpaceCpp,1
 HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1
 
+SPRITE_DRAW_IMPORT ClusNumNextCpp,ClusNumNextHC,3
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

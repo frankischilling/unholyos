@@ -1,5 +1,6 @@
 #include "VMwareProbe.hpp"
 #include "ReferenceStorage.hpp"
+#include "../Kernel/Compress.UHPP"
 #include <charconv>
 #include <chrono>
 #include <thread>
@@ -72,6 +73,7 @@ Free(vm_adam_line);
   start+="\n"+Source("FormatFrames.HC");
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("MountFrames.HC");
+  start+="\n"+Source("HexCallers.HC");
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
   start+="\n"+Source("ImageReadEdges.HC");
@@ -497,7 +499,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Format frames ","7F 7F DONE"},
       {"Image mount errors ","FFFF DONE"},
-      {"Mount frames ","3FFF DONE"},
+      {"Mount frames ","3FFF DONE"},{"Hex callers ","FFFFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
       {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},
       {"Image errors ","7FFFFF FFFF DONE"},{"Image timing ","1 DONE"},
@@ -687,6 +689,22 @@ static CTimings CheckResults(const fs::path &path,bool native)
   return timings;
 }
 
+// Leave room for the optical test image in the stock nine-sector bitmap.
+static std::string PackedStartup()
+{
+  const auto start=Startup();
+  std::string packed(start.size()+ARC_WRITE_OVERHEAD,'\0'),check(start.size(),'\0');
+  CArcEncodeCtrl encode{};
+  CArcDecodeCtrl decode{};
+  auto *dst=reinterpret_cast<uint8_t *>(packed.data());
+  const auto n=ArcCompressBuf(reinterpret_cast<const uint8_t *>(start.data()),start.size(),
+                              dst,packed.size(),encode);
+  Check(n && ArcExpandBuf(dst,n,reinterpret_cast<uint8_t *>(check.data()),check.size(),&decode)
+        && check==start,"StartOS.HC.Z did not round-trip");
+  packed.resize(n);
+  return packed;
+}
+
 int main(int argc,char **argv)
 try {
   const std::string_view mode=argc>=2?argv[1]:"";
@@ -701,12 +719,12 @@ try {
     auto image=FileRead(argv[3]);
     Check(!image.empty(),"Missing optical test image");
     Check(fs::create_directories(dir),"Choose a new VMWARE_DIR for a paired run");
-    PrepareStockDVD(argv[2],dir/"stock.iso",Startup(),image);
+    PrepareStockDVD(argv[2],dir/"stock.iso",PackedStartup(),image,true);
     fs::copy_file(argv[4],dir/"rewrite.iso");
   } else if (mode=="prepare" && argc==5) {
     auto image=FileRead(argv[4]);
     Check(!image.empty(),"Missing optical test image");
-    PrepareStockDVD(argv[2],argv[3],Startup(),image);
+    PrepareStockDVD(argv[2],argv[3],PackedStartup(),image,true);
   } else if (argc==4 && (mode=="compare" || mode=="times")) {
     auto reference=CheckResults(argv[2],false);
     auto native=CheckResults(argv[3],true);

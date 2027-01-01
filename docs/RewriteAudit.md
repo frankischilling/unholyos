@@ -64,7 +64,10 @@ in `Adam/Gr/SpriteMesh.UCPP`.
 
 For each of the 1,843 original bodies, the checker follows the selected
 source link through to the native definition. Both toolchains found
-1,695 C++ definitions and 148 assembly entries. A default argument
+1,693 C++ definitions and 150 assembly entries. The links for `DocD` and
+`DocDm` lead to `Adam/DolDoc/DocPutSExtras.UCPP`. The native `StrPrint`
+entry opens in `Kernel/StrPrint.asm`. These three checks now follow the
+original source paths without a separate lookup rule. A default argument
 with braces cannot turn a declaration into a definition. The assembly
 entry must be a linked label or a macro call that defines that label.
 A reference in a comment or a `GLOBAL` directive fails the check.

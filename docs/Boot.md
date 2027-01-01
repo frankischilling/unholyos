@@ -8129,7 +8129,14 @@ editor opened for `TaskRep`. The expected result is
 `AdamDocHexProbe.HC` checks `DocD` and `DocDm` geometry and text cells, caret
 placement, hex and character edits to the backing buffer, binary-resource
 reference counts, and the output from `DocDump` and `DocPutLine`. The expected
-result is `Adam hex 3F 3 3 DONE`.
+result is `Adam hex 7F 3 3 3 DONE`.
+
+`HexCallers.HC` formats a temporary RAM disk and writes a two-block file.
+The heap hooks record the callers while `DocD`, `DocDm`, `DBlk`, `DClus` and
+`Dump` display the live bytes. The test checks the stack, the document
+calls and the disk operations, then restores the drive and directory.
+Both VMware guests and `test-adam-startup` should print
+`Hex callers FFFFF DONE`.
 
 `AdamEdSpriteProbe.HC` selects Make Sprite and Abort in the resource menu
 through the original `EdSprite` declaration. It checks the complete DolDoc

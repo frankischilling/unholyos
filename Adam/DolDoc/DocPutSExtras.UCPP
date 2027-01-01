@@ -176,3 +176,27 @@ extern "C" void DocDumpGuestCpp(CDoc *doc,int64_t us_delay,CExeFrame frame)
 {
   DocDump(doc,us_delay,frame);
 }
+
+extern "C" void DocPutHC(),DocLockHC(),DocUnlockHC();
+
+static void DocHexPrint(uint8_t *buf,int64_t cnt,const char *fmt,CExeFrame frame)
+{
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+  const bool unlock=frame.Invoke(doc,DocLockHC);
+  auto *doc_e=reinterpret_cast<CDocEntry *>(frame.Invoke(doc,DocPrintHC,fmt,1,cnt));
+  doc_e->data=buf;
+  doc->cur_entry=doc_e->base.next;
+  frame.Invoke(doc,DocRecalcHC,RECALCt_NORMAL);
+  if (unlock)
+    frame.Invoke(doc,DocUnlockHC);
+}
+
+extern "C" void DocDmCpp(uint8_t *buf,int64_t cnt,CExeFrame frame)
+{
+  DocHexPrint(buf,cnt,"$HX-Z,%d,16$",frame);
+}
+
+extern "C" void DocDCpp(uint8_t *buf,int64_t cnt,CExeFrame frame)
+{
+  DocHexPrint(buf,cnt,"$HX,%d,16$",frame);
+}
