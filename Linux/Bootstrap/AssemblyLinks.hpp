@@ -182,13 +182,11 @@ struct CAssemblyLinks
       check(destination(name+"SubHC"),"HOLYC_COMMAND "+name+"SubHC,FilesFindSubCpp,5,0,0,"+name+"HC");
     for (const std::string name:{"DrvNextFreeLet","DrvMakeFreeSlot","BlkDevNextFreeSlot",
                                  "Drv2Let","Let2Let","RedSeaValidate","BlkWriteZero",
-                                 "BlkDevAdd","BlkDevDel","ATAMount","RedSeaISO"}) {
+                                 "BlkDevDel","ATAMount","RedSeaISO"}) {
       check(destination(name+"Cpp"),name+"Cpp(");
       if (name=="RedSeaISO" || name=="RedSeaValidate" || name=="BlkWriteZero" ||
           name=="BlkDevDel" || name=="ATAMount")
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
-      else if (name=="BlkDevAdd")
-        check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,");
       else
         check(destination(name+"HC"),name+"HC:");
     }
@@ -211,7 +209,7 @@ struct CAssemblyLinks
                                  "MStrUtil","ExtChg","ExtDft",
                                  "DirCur","DirFile","DirMk","DirNameAbs","DskCacheInit","FBlkRead",
                                  "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
-                                 "FileWrite","FileFind","FilesFind","IsDir"}) {
+                                 "FileWrite","FileFind","FilesFind","IsDir","BlkDevAdd"}) {
       const auto callee=name+(name=="FilesFind"?"AdapterCpp":"GuestCpp");
       const auto guest=destination(callee),native=destination(name+"Cpp");
       RedSeaMedia::Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);

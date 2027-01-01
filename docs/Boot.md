@@ -7148,7 +7148,8 @@ serial logs. `FileBackedRedSeaNativeProbe.HC` adds eleven checks for
 native lifetime and cache safeguards.
 
 ```text
-Image mount errors FFF DONE
+Image mount errors FFFF DONE
+Mount frames 3FFF DONE
 File backed RedSea native 7FF
 ```
 

@@ -776,9 +776,9 @@ Linux/make_tosz
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.
   The [image tests](../Linux/Fixtures/ImageMountErrors.HC) cover short
-  files, a partial final sector, both mount diagnostics and reuse of a
-  cached boot sector after a rejected mount. The VMware comparison
-  checks each caller name in both messages.
+  files, a partial final sector and reuse of block 88 after a rejected
+  mount or an unmount. They also check a mount with caching disabled.
+  The VMware comparison checks each caller name in both diagnostics.
   [FileReadCallers.HC](../Linux/Fixtures/FileReadCallers.HC) checks
   missing files in the compiler, DolDoc and graphics routines, including
   the `OutMem` exception when `DC2Sprite` receives a null context.
@@ -870,9 +870,10 @@ Linux/make_tosz
   [ImageErrors.HC](../Linux/Fixtures/ImageErrors.HC) checks nested
   read and write failures, including the HolyC callers saved by
   `Clus2Blk`, `BlkRead` and `BlkWrite` throws.
-  [MountFrames.HC](../Linux/Fixtures/MountFrames.HC) checks the callers
-  of the pathname allocations and the order of frees in `Unmount`.
-  The internal image open still uses a native stream owned by Adam.
+  [MountFrames.HC](../Linux/Fixtures/MountFrames.HC) follows the HolyC
+  calls from `MountFile` through `FileFind`, `FOpen`, RedSea setup and
+  cache invalidation. It checks seven frees in `Unmount`. Adam owns the
+  mounted stream so another task can keep reading it after the opener exits.
   Persistent hardware errors, media changes with open streams and concurrent
   operations across CPUs need further comparison. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and

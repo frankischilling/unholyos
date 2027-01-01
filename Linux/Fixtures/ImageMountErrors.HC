@@ -39,6 +39,7 @@ U0 ImageMountErrors()
   Bool temporary=!blkdev.cache_base;
   U8 *saved=DirCur,*data=CAlloc(129*BLK_SIZE),*ram=CAlloc(2048*BLK_SIZE);
   U8 *blank=CAlloc(128*BLK_SIZE);
+  CRedSeaBoot *sector=blank;
   fmt=&FAT32Fmt;
   invalidate=&DskCacheInvalidate2;
   init_cache=&DskCacheInit;
@@ -82,7 +83,32 @@ U0 ImageMountErrors()
         image->file_dsk->max_blk==128 && image->file_dsk->de.size==bytes)
       bits|=32;
     if (BlkRead(dv,data,127,1) && *data==0x5A) bits|=64;
+    // A successful mount clears the cache. Unmount leaves later reads
+    // in it. A different image on M uses that sector during RedSeaInit.
+    if (BlkRead(dv,blank,88,1) && sector->sects==40) bits|=4096;
     Unmount('M');
+    cached=(*find)(slot,88);
+    boot->sects=4;
+    if (cached && FileWrite("A:/Small.ISO.C",data,92*BLK_SIZE) &&
+        MountFile("A:/Small")=='M') {
+      dv=Let2Drv('M');
+      if (dv->size==40 && dv->bd->max_blk==91 && !(*find)(slot,88)) bits|=8192;
+      if (BlkRead(dv,blank,88,1) && sector->sects==4) bits|=16384;
+      Unmount('M');
+
+      // Reading without BDF_READ_CACHE skips both lookup and invalidation.
+      cached=(*find)(slot,88);
+      image=BlkDevNextFreeSlot('M',BDT_ISO_FILE_READ);
+      image->flags&=~BDF_READ_CACHE;
+      image->file_dsk_name=AStrNew("A:/Tail.ISO.C");
+      image->drv_offset=88;
+      if (BlkDevAdd(image,,TRUE,TRUE)) {
+        dv=Let2Drv('M');
+        if (dv->size==40 && cached && (*find)(slot,88)==cached &&
+            BlkRead(dv,blank,88,1) && sector->sects==40) bits|=32768;
+        Unmount('M');
+      }
+    }
   }
   (*invalidate)(slot);
   if (temporary) (*init_cache)(0);

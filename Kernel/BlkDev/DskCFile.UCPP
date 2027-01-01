@@ -4,7 +4,7 @@ extern "C" void FOpenHC(),FCloseHC(),DirContextNewHC(),FileFindHC(),DelHC(),DirN
 extern "C" void BlkReadHC(),BlkWriteHC(),Clus2BlkHC(),ClusNumNextHC(),ClusAllocHC();
 extern "C" void ClusBlkReadHC(),ClusBlkWriteHC(),ClusWriteHC(),FSetClusHC();
 extern "C" void ThrowHC(),Let2DrvHC();
-extern "C" void FileNameAbsHC(),CAllocHC(),_FREE(),DirContextDelHC();
+extern "C" void FileNameAbsHC(),CAllocHC(),_FREE(),DirContextDelHC(),FileFindImageHC();
 
 extern "C" int64_t FSizeCpp(CFile *f)
 {
@@ -295,21 +295,39 @@ static bool FImageValidate(CFile &f)
        FAT32StreamEnsure(f,uint64_t(f.max_blk)+1,false));
 }
 
+// A guest FileFind can yield. Check the live extent again after taking
+// the backing lock, before exposing the file as a block device.
+static bool FImageEntry(const char *absolute,CDrv &backing,CRedSeaDirEntry &de,
+                        bool &not_contiguous)
+{
+  size_t prefix;
+  not_contiguous=false;
+  if (!FsFileLookup(backing,absolute+2,false,false,de,prefix) ||
+      de.size>INT64_MAX || de.clus>INT64_MAX)
+    return false;
+  const auto attr=FileAttrCpp(de.name,de.attr);
+  not_contiguous=backing.fs_type==FSt_FAT32 && !(attr&RS_ATTR_CONTIGUOUS);
+  return !not_contiguous && !(attr&RS_ATTR_COMPRESSED);
+}
+
+bool FImageReadReady(CFile &f,CDrv &backing,bool &not_contiguous)
+{
+  CRedSeaDirEntry de;
+  return f.dv==&backing && f.flags==FF_CONTIGUOUS && f.de.full_name &&
+         backing.spc>0 && backing.spc<=128 && f.clus_buf &&
+         MSize(f.clus_buf)>=size_t(backing.spc)*BLK_SIZE &&
+         FImageEntry(f.de.full_name,backing,de,not_contiguous) &&
+         uint64_t(f.de.size)==de.size && uint64_t(f.de.clus)==de.clus &&
+         (de.size<BLK_SIZE || FImageValidate(f));
+}
+
 CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous)
 {
   not_contiguous=false;
   auto *f=FImageNew(absolute,backing);
   if (!f) return nullptr;
   CRedSeaDirEntry de;
-  size_t prefix;
-  if (!FsFileLookup(*backing,absolute+2,false,false,de,prefix) ||
-      de.size>INT64_MAX || de.clus>INT64_MAX) {
-    FDel(f);
-    return nullptr;
-  }
-  const auto attr=FileAttrCpp(de.name,de.attr);
-  not_contiguous=backing->fs_type==FSt_FAT32 && !(attr&RS_ATTR_CONTIGUOUS);
-  if (not_contiguous || (attr&RS_ATTR_COMPRESSED)) {
+  if (!FImageEntry(absolute,*backing,de,not_contiguous)) {
     FDel(f);
     return nullptr;
   }
@@ -523,6 +541,7 @@ struct CFileCall
   char *name=nullptr;
   CDirContext *dirc=nullptr;
   uint64_t error=0;
+  CTask *mem_task=nullptr;
 };
 
 static void FRelease(void *context)
@@ -627,7 +646,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   auto alloc=[&](size_t size) {
     if (call)
       return reinterpret_cast<uint8_t *>(call->frame.Invoke(
-          reinterpret_cast<void *>(size),CAllocHC,0));
+          reinterpret_cast<void *>(size),CAllocHC,call->mem_task));
     return CAlloc(size,task.data_heap);
   };
   auto *f=reinterpret_cast<CFile *>(alloc(sizeof(CFile)));
@@ -669,7 +688,8 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   const bool write=FFlag(flags,'w'),update=write && FFlag(flags,'+');
   const CDiagnosticCaller find{FileFindHC,&caller};
   const bool found=(!write || update) && (call ?
-      call->frame.Invoke(full_name,FileFindHC,&f->de,FUF_JUST_FILES) :
+      call->frame.Invoke(full_name,call->mem_task?FileFindImageHC:FileFindHC,
+                         &f->de,FUF_JUST_FILES) :
       FileFindChecked(full_name,&f->de,FUF_JUST_FILES,error,&find));
   if (error) {
     Free(full_name);
@@ -764,13 +784,15 @@ extern "C" CFile *FOpenCpp(const char *filename,const char *flags,int64_t cnt)
   return FOpen(filename,flags,cnt,false);
 }
 
-extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t cnt,CExeFrame frame)
+static CFile *FOpenGuest(const char *filename,const char *flags,int64_t cnt,CExeFrame frame,
+                         CDiagnosticCaller caller,CTask *mem_task)
 {
   struct COpen : CFileCall
   {
     const char *filename,*flags;
     int64_t cnt;
-  } call{{frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0))},filename,flags,cnt};
+  } call{{frame,caller},filename,flags,cnt};
+  call.mem_task=mem_task;
   const auto result=FileCleanup(static_cast<CFileCall *>(&call),FRelease,&call,[](void *p) {
     auto &c=*static_cast<COpen *>(p);
     return uintptr_t(FOpen2(c.filename,c.flags,c.cnt,false,c.error,true,c.caller,&c));
@@ -778,6 +800,18 @@ extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t c
   if (call.error)
     frame.Invoke(reinterpret_cast<void *>(call.error),ThrowHC,0);
   return reinterpret_cast<CFile *>(result);
+}
+
+extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t cnt,CExeFrame frame)
+{
+  return FOpenGuest(filename,flags,cnt,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),
+                    nullptr);
+}
+
+extern "C" CFile *FOpenImageCpp(const char *filename,const char *flags,int64_t cnt,CExeFrame frame)
+{
+  return FOpenGuest(filename,flags,cnt,frame,CDiagnosticCaller::Adapter(__builtin_frame_address(0)),
+                    adam_task);
 }
 
 static int64_t FClusBlocks(const CFile *f, int64_t index)

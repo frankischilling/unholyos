@@ -457,16 +457,24 @@ static int64_t BlkDevAddATAPI(CBlkDev *bd,uint8_t letter,bool make_free)
   return 1;
 }
 
-static bool BlkDevImageSlot(const CBlkDev *bd)
+static bool BlkDevImageSlot(const CBlkDev *bd,const CImageRead *read=nullptr)
 {
-  return BlkDevSlot(blkdev,bd) && bd->bd_signature!=BD_SIGNATURE_VAL &&
-         !bd->file_dsk && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE);
+  if (!BlkDevSlot(blkdev,bd) || bd->file_dsk)
+    return false;
+  if (read)
+    return read->slot==bd && bd->bd_signature==BD_SIGNATURE_VAL &&
+           (bd->flags&BDF_INIT_IN_PROGRESS) && bd->type==BDT_ISO_FILE_READ &&
+           bd->file_dsk_name==read->device.file_dsk_name &&
+           bd->drv_offset==read->device.drv_offset &&
+           bd->first_drv_let==read->device.first_drv_let;
+  return bd->bd_signature!=BD_SIGNATURE_VAL &&
+         (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE);
 }
 
 int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *caller,
-                       const char *boot_path)
+                       const char *boot_path,CImageRead *read)
 {
-  if (!BlkDevImageSlot(bd)) return 0;
+  if (!BlkDevImageSlot(bd,read)) return 0;
   bool write=bd->type==BDT_ISO_FILE_WRITE;
   char first=write?'Q':'M',last=write?'S':'P';
   auto start=BlkDevFirstLet(*bd);
@@ -493,10 +501,11 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
   default_name[0]=blkdev.boot_drv_let;
   default_name[6]=requested_letter;
   // Mount2 already called FileNameAbs. Adam has no current drive yet.
-  auto *resolved=boot_path?nullptr:
+  auto *opened=read?read->device.file_dsk:nullptr;
+  auto *resolved=boot_path || opened?nullptr:
       FileNameAbs(requested_name?reinterpret_cast<const char *>(requested_name):default_name,
                   *CurrentTask());
-  const char *absolute=boot_path?boot_path:resolved;
+  const char *absolute=opened?opened->de.full_name:boot_path?boot_path:resolved;
   if (!absolute) return 0;
   auto *backing=absolute[0] && absolute[1]==':' && absolute[2]=='/'
                 ? MountedDrive(absolute[0]) : nullptr;
@@ -511,7 +520,7 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
     // The staged device forwards its lock to this same backing device.
     CDiskLock backing_lock(*backing);
     CMemLock mount(mount_flags);
-    if (BlkDevImageSlot(bd) && bd->file_dsk_name==requested_name &&
+    if (BlkDevImageSlot(bd,read) && bd->file_dsk_name==requested_name &&
         bd->first_drv_let==requested_letter && bd->drv_offset==requested_offset &&
         bd->max_blk==requested_max && bd->init_root_dir_blks==requested_root &&
         bd->type==requested_type &&
@@ -543,9 +552,20 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
           (source_bd->type!=BDT_ATAPI || BlkDevMediaPin(*source_bd))) {
         auto &target=blkdev.drvs[letter-'A'];
         CImageMountUndo undo;
-        auto *name=StrNew(absolute,adam_task->data_heap);
-        auto *f=name?(write?FOpenImageWrite(absolute,backing,requested_max+1,undo):
-                            FOpenImageRead(absolute,backing,not_contiguous)):nullptr;
+        auto *supplied=reinterpret_cast<char *>(requested_name);
+        const bool reuse=opened && MHeapCtrlCpp(supplied)==adam_task->data_heap &&
+                         !StrCmpCpp(requested_name,reinterpret_cast<const uint8_t *>(absolute));
+        auto *name=reuse?supplied:StrNew(absolute,adam_task->data_heap);
+        CFile *f=nullptr;
+        if (name) {
+          if (opened) {
+            if (FImageReadReady(*opened,*backing,not_contiguous))
+              f=opened;
+          } else if (write)
+            f=FOpenImageWrite(absolute,backing,requested_max+1,undo);
+          else
+            f=FOpenImageRead(absolute,backing,not_contiguous);
+        }
         if (f && name) {
           CBlkDev device{};
           MemCpy(&device,bd,sizeof(device));
@@ -558,7 +578,8 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
           device.max_blk=f->de.size/int64_t(BLK_SIZE)-1;
           device.file_dsk=f;
           device.file_dsk_name=reinterpret_cast<uint8_t *>(name);
-          CDrv drive{};
+          CDrv temporary{};
+          auto &drive=read?read->drive:temporary;
           drive.bd=&device;
           drive.drv_offset=device.drv_offset;
           drive.size=device.max_blk+1-drive.drv_offset;
@@ -574,47 +595,67 @@ int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *calle
           } else
             BlkDevLockFwdingSetCpp(&device);
           auto *cache_slot=device.flags&BDF_READ_CACHE?&target:nullptr;
-          if (truncated || (BlkDevImageChain(device,write) &&
-              (write?RedSeaFormatRAM(drive,root_blocks,cache_slot):
-                     RedSeaInit(drive,&not_redsea,cache_slot)) &&
-              DrvFATCacheInit(drive,cache_slot) && (!write || RedSeaISO9660Write(drive)))) {
+          const bool opening=read && !truncated;
+          bool ready=truncated || BlkDevImageChain(device,write);
+          if (ready && !read && !truncated) {
+            ready=write?RedSeaFormatRAM(drive,root_blocks,cache_slot):
+                        RedSeaInit(drive,&not_redsea,cache_slot);
+            ready=ready && DrvFATCacheInit(drive,cache_slot) &&
+                  (!write || RedSeaISO9660Write(drive));
+          }
+          if (ready) {
             CMemLock lock(disk_lock_flags);
             if (DrvDeleteReady(&target)) {
-              DrvDelete(target,!truncated && (write || cache_slot));
-              if (blkdev.let_to_drv[letter-'A']!=&target &&
-                  adam_task && adam_task->hash_table)
-                ResidentDriveClear(letter);
-              blkdev.let_to_drv[letter-'A']=&target;
+              DrvDelete(target,!read && (write || cache_slot));
+              auto &mapping=blkdev.let_to_drv[letter-'A'];
+              if (opening) {
+                // The slot is the cache key. Keep the public letter hidden
+                // until RedSeaInit and DskCacheInvalidate have both returned.
+                read->target=&target;
+                read->alias=mapping;
+                read->table->opening[letter-'M']=CurrentTask();
+                device.flags|=BDF_INIT_IN_PROGRESS;
+                drive.fs_type=FSt_REDSEA;
+                mapping=nullptr;
+              } else {
+                if (mapping!=&target && adam_task && adam_task->hash_table)
+                  ResidentDriveClear(letter);
+                mapping=&target;
+              }
               auto *old_name=bd->file_dsk_name;
               MemCpy(bd,&device,sizeof(device));
               drive.dv_signature=DRV_SIGNATURE_VAL;
               drive.bd=bd;
               MemCpy(&target,&drive,sizeof(drive));
-              // BlkDevAdd consumes the supplied heap-owned name on success.
-              Free(old_name);
+              if (read) {
+                if (truncated) read->slot=nullptr;
+                read->device.file_dsk_name=bd->file_dsk_name;
+              }
+              if (!reuse) Free(old_name);
               short_image=truncated;
               res=1;
             }
           }
           if (!res) {
             if (write && cache_slot) DskCacheInvalidate2Cpp(cache_slot);
-            DrvFATCacheDrop(drive);
+            if (read) drive.bd=&read->device;
+            else DrvFATCacheDrop(drive);
           }
         }
         if (!res) {
           if (write && f && !FDiscardImageWrite(f,undo))
             undo.rollback_failed=true;
-          Free(name);
-          FCloseImage(f);
+          if (!reuse) Free(name);
+          if (!opened) FCloseImage(f);
           if (source_bd->type==BDT_ATAPI)
             BlkDevMediaUnpin(*source_bd);
         }
         rollback_failed=undo.rollback_failed;
-        Free(undo.data);
+        if (undo.data) Free(undo.data);
       }
     }
   }
-  Free(resolved);
+  if (resolved) Free(resolved);
   if (short_image) RaiseHolyC(0x767244); // Drv
   if (caller && (not_contiguous || not_redsea))
     BlkDevImageError(!not_contiguous,*caller);
@@ -725,6 +766,79 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd,int64_t prt_num,uint8_t whole_drv,
   if (res<0)
     RaiseHolyC(0x767244); // Drv, after releasing the mount lock
   return res;
+}
+
+extern "C" void BlkDevInitReadHC(),BlkDevDelReadHC();
+
+static bool BlkDevReadFinish(CImageRead &read,bool ready)
+{
+  CMemLock mount(mount_flags);
+  CMemLock lock(disk_lock_flags);
+  auto *bd=read.slot;
+  if (!read.target) {
+    if (BlkDevImageSlot(bd,&read)) MemSet(bd,0,sizeof(*bd));
+    read.slot=nullptr;
+    return false;
+  }
+  read.slot=nullptr;
+  auto *dv=read.target;
+  const auto letter=read.drive.drv_let;
+  const bool current=read.table==BlkDevTableState(blkdev);
+  auto &mapping=current?blkdev.let_to_drv[letter-'A']:read.alias;
+  read.table->opening[letter-'M']=nullptr;
+  if (ready && current && !mapping && dv->bd==bd && dv->drv_let==letter) {
+    if (read.alias!=dv && adam_task && adam_task->hash_table)
+      ResidentDriveClear(letter);
+    bd->flags&=~BDF_INIT_IN_PROGRESS;
+    mapping=dv;
+    return true;
+  }
+  if (!mapping) mapping=read.alias;
+  auto *source=bd->file_dsk->dv->bd;
+  if (source->type==BDT_ATAPI) BlkDevMediaUnpin(*source);
+  DrvDelete(*dv,false,&read.drive);
+  read.drive.bd=&read.device;
+  MemSet(bd,0,sizeof(*bd));
+  return false;
+}
+
+extern "C" int64_t BlkDevAddGuestCpp(CBlkDev *bd,int64_t prt_num,uint8_t whole_drv,
+                                     uint8_t make_free,CExeFrame frame)
+{
+  if (!BlkDevImageSlot(bd) || bd->type!=BDT_ISO_FILE_READ)
+    return BlkDevAddCpp(bd,prt_num,whole_drv,make_free);
+  CImageRead read{};
+  {
+    CMemLock mount(mount_flags);
+    if (!BlkDevImageSlot(bd) || bd->type!=BDT_ISO_FILE_READ)
+      return 0;
+    read.table=BlkDevTableState(blkdev);
+    if (!read.table) return 0;
+    bd->bd_signature=BD_SIGNATURE_VAL;
+    bd->flags|=BDF_INIT_IN_PROGRESS;
+    read.slot=bd;
+    read.make_free=make_free;
+    MemCpy(&read.device,bd,sizeof(*bd));
+    read.drive.bd=&read.device;
+    read.drive.drv_let=bd->first_drv_let;
+    read.drive.drv_offset=bd->drv_offset;
+    read.drive.fs_type=FSt_REDSEA;
+  }
+  auto res=FileCleanupCall(&read,[](void *p) {
+    auto &r=*static_cast<CImageRead *>(p);
+    // A truncated image stays installed for the caller catching 'Drv'.
+    if (!r.slot) return;
+    BlkDevReadFinish(r,false);
+    DrvFATCacheDrop(r.drive);
+    FCloseImage(r.device.file_dsk);
+    Free(r.device.file_dsk_name);
+    Free(r.device.dev_id_record);
+  },[&]() {
+    return frame.Invoke(&read,BlkDevInitReadHC);
+  });
+  if (BlkDevReadFinish(read,res)) return 1;
+  frame.Invoke(&read,BlkDevDelReadHC);
+  return 0;
 }
 
 extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)

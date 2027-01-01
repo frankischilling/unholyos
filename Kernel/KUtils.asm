@@ -64,7 +64,9 @@ GLOBAL DrvUnlockHC
 GLOBAL DrvsReleaseHC
 GLOBAL BlkDevLockHC
 GLOBAL BlkDevUnlockHC
-GLOBAL BlkDevInitHC
+GLOBAL BlkDevInitHC,BlkDevInitReadHC,BlkDevDelReadHC,FOpenImageHC
+GLOBAL FileFindImageHC,MStrPrintImageHC
+EXTERN FileFindImageCpp,adam_task
 GLOBAL BlkDevsReleaseHC
 GLOBAL DskCacheInitHC
 GLOBAL DskCacheHashHC
@@ -264,7 +266,7 @@ EXTERN DrvUnlockCpp
 EXTERN DrvsReleaseNext
 EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
-EXTERN BlkDevInitGuestCpp,ThrowHC
+EXTERN BlkDevInitGuestCpp,BlkDevInitReadCpp,BlkDevDelReadCpp,FOpenImageCpp,ThrowHC
 EXTERN BlkDevsReleaseNext
 EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
@@ -305,7 +307,7 @@ EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocCenterCpp,DocCollapseCpp
 EXTERN GetI64GuestCpp,GetF64Cpp,GetDateCpp
-EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
+EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddGuestCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
@@ -733,7 +735,9 @@ DISK_RELEASE DrvsReleaseHC,DrvsReleaseNext,DrvUnlockHC
 HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1,0,{DISK_LOCK_CHECK BD,LOCK}
 HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2,0,{DISK_LOCK_CHECK BD,UNLOCK}
 
-HOLYC_COMMAND BlkDevInitHC,BlkDevInitGuestCpp,1,0,HC_CALL_PRINT
+HOLYC_COMMAND BlkDevInitHC,BlkDevInitGuestCpp,1,0,HC_CALL_DISK
+; BlkDevAdd passes a private drive until the backing file is ready.
+HOLYC_COMMAND BlkDevInitReadHC,BlkDevInitReadCpp,1,0,HC_CALL_DISK,BlkDevInitHC
 DISK_RELEASE BlkDevsReleaseHC,BlkDevsReleaseNext,BlkDevUnlockHC
 HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
@@ -764,8 +768,9 @@ HOLYC_CPP DrvEnableHC,DrvEnableCpp,2
 HOLYC_COMMAND DrvDelHC,DrvDelCpp,1,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DrvBlkDevDelHC,DrvBlkDevDelCpp,1
 ; BlkDevDel has already detached the drives while it held the table locks.
-HOLYC_COMMAND DrvBlkDevDelDetachedHC,DrvBlkDevDelDetachedCpp,1
+HOLYC_COMMAND DrvBlkDevDelDetachedHC,DrvBlkDevDelDetachedCpp,2,0,0,DrvBlkDevDelHC
 HOLYC_COMMAND BlkDevDelHC,BlkDevDelCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND BlkDevDelReadHC,BlkDevDelReadCpp,1,0,HC_CALL_PRINT_HEAP,BlkDevDelHC
 HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
 DRV_LOOKUP DrvIsWritableHC,DrvIsWritableCpp
 	PUSH	BYTE 1
@@ -795,6 +800,7 @@ HOLYC_COMMAND DirHC,DirGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND PutDirLinkHC,PutDirLinkGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND FilesFindHC,FilesFindAdapterCpp,2
 HOLYC_COMMAND FileFindHC,FileFindGuestCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND FileFindImageHC,FileFindImageCpp,3,0,HC_CALL_PRINT_HEAP,FileFindHC
 HOLYC_COMMAND FilesFindMatchHC,FilesFindMatchCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DirEntryDelHC,DirEntryDelCpp,1,0,HC_CALL_USER
 ; RedSea stores sector numbers directly. Keep the DrvChk and Clus2Blk
@@ -864,6 +870,8 @@ HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_COMMAND FOpenHC,FOpenGuestCpp,3,0,HC_CALL_USER
+; The image stream has to stay on Adam's heap after the caller exits.
+HOLYC_COMMAND FOpenImageHC,FOpenImageCpp,3,0,HC_CALL_USER,FOpenHC
 HOLYC_COMMAND FCloseHC,FCloseGuestCpp,1,0,HC_CALL_USER
 
 ; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
@@ -1034,7 +1042,7 @@ BlkDevNextFreeSlotHC:
 	PUSH	RAX
 	CALL	ThrowHC
 	UD2
-HOLYC_CPP BlkDevAddHC,BlkDevAddCpp,4
+HOLYC_COMMAND BlkDevAddHC,BlkDevAddGuestCpp,4,0,HC_CALL_PRINT_HEAP
 Let2DrvHC:
 	HC_FRAME_SETUP 2
 	CALL	Let2DrvLookupCpp
@@ -1217,6 +1225,7 @@ GLOBAL StrPrintJoinHC.definition
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT MStrPrintHC,StrNewHC,1,HC_JOIN
+HOLYC_PRINT MStrPrintImageHC,StrNewHC,1,HC_JOIN
 HOLYC_PRINT PrintHC,PutSHC,1,HC_JOIN
 HOLYC_PRINT PrintErrHC,PrintErrBuf,1,HC_JOIN,HC_CALL_PRINT_HEAP
 HOLYC_PRINT PrintWarnHC,PrintWarnBuf,1,HC_JOIN,HC_CALL_PRINT_HEAP

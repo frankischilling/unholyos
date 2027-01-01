@@ -140,11 +140,7 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
         }
         break;
     }
-    if (!_doc && type==BDT_ISO_FILE_READ)
-      frame.Invoke(doc,DocPrintHC,"I64 mount_cnt=BlkDevAdd(bd,%d,%d,%d);\n"
-                   "if (!mount_cnt) BlkDevDel(bd);\nmount_cnt;\n",3,prt_num,whole_drv,make_free);
-    else
-      frame.Invoke(doc,DocPrintHC,"BlkDevAdd(bd,%d,%d,%d);\n",3,prt_num,whole_drv,make_free);
+    frame.Invoke(doc,DocPrintHC,"BlkDevAdd(bd,%d,%d,%d);\n",3,prt_num,whole_drv,make_free);
     if (_doc)
       cnt++;
     else {
@@ -190,18 +186,8 @@ extern "C" uint64_t MountFileCpp(const char *filename,CExeFrame frame)
   auto *bd=reinterpret_cast<CBlkDev *>(
       frame.Invoke(reinterpret_cast<void *>(dv->drv_let),BlkDevNextFreeSlotHC,BDT_ISO_FILE_READ));
   bd->drv_offset=ISO_DRV_OFFSET;
-  auto *name=reinterpret_cast<uint8_t *>(frame.Invoke(filename3,AStrNewHC));
-  bd->file_dsk_name=name;
+  bd->file_dsk_name=reinterpret_cast<uint8_t *>(frame.Invoke(filename3,AStrNewHC));
   const auto cnt=frame.Invoke(bd,BlkDevAddHC,INT64_MIN,true,true);
-  if (!cnt) {
-    // BlkDevAddImage leaves the unpublished slot with the caller on failure.
-    {
-      CMemLock mount(mount_flags);
-      if (bd->bd_signature!=BD_SIGNATURE_VAL && bd->file_dsk_name==name)
-        MemSet(bd,0,sizeof(*bd));
-    }
-    frame.Invoke(name,_FREE);
-  }
   frame.Invoke(filename3,_FREE);
   frame.Invoke(filename2,_FREE);
   return cnt?dv->drv_let:0;

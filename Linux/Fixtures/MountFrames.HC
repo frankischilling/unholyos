@@ -23,6 +23,12 @@ Bool MfSite(I64 j,I64 i,U8 *name)
   return h && h->str && off>0 && ChkPtr(h->str) && !StrCmp(h->str,name);
 }
 
+Bool MfInitSite(I64 j,I64 i)
+{
+  return MfSite(j,i,"BlkDevInit") && MfSite(j,i+1,"BlkDevAdd") &&
+         (i==4 || MfSite(j,i+2,"MountFile"));
+}
+
 U0 MfTask(I64 expected)
 {
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],let=0;
@@ -97,6 +103,26 @@ I64 MountFrames()
         mf_bits|=32;
         break;
       }
+    }
+    for (i=1;i<j-2;i++) {
+      if (MfSite(i,1,"CAlloc")) {
+        if (MfSite(i,2,"DirContextNew") && MfSite(i,3,"FileFind") &&
+            MfInitSite(i,4)) mf_bits|=128;
+        if (mf_addr[i]==mf_free[4] && MfSite(i,2,"FOpen") &&
+            MfInitSite(i,3)) mf_bits|=256;
+      }
+      if (mf_addr[i]==mf_free[3] && MfSite(i,1,"StrNew") &&
+          MfSite(i,2,"MStrPrint") && MfSite(i,3,"FileFind") &&
+          MfSite(i,4,"FOpen") && MfSite(i,5,"BlkDevInit")) mf_bits|=512;
+      if (MfSite(i,1,"SysTry")) {
+        if (MfSite(i,2,"BlkRead") && MfSite(i,3,"RedSeaValidate") &&
+            MfInitSite(i,4)) mf_bits|=1024;
+        if (MfSite(i,2,"RedSeaInit") && MfInitSite(i,3)) mf_bits|=2048;
+        if (MfSite(i,2,"DskCacheInvalidate") && MfInitSite(i,3)) mf_bits|=4096;
+      }
+      if (mf_addr[i]==mf_free[0] && MfSite(i,1,"AMAlloc") &&
+          MfSite(i,2,"DrvFATBlkAlloc") && MfSite(i,3,"RedSeaInit") &&
+          MfInitSite(i,4)) mf_bits|=8192;
     }
     if (mf_n==j+7) {
       for (i=0;i<7;i++) {

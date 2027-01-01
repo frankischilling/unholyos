@@ -347,6 +347,51 @@ extern "C" void AMAllocHC(),AStrNewHC(),RedSeaValidateHC(),RedSeaInitHC(),RedSea
 extern "C" void DskCacheInvalidateHC(),Let2DrvHC(),FileFindHC(),FOpenHC(),PrintErrHC();
 extern "C" void CallExtStr2(const uintptr_t *rbp,const char *name,const void *arg1,uint64_t arg2);
 
+extern "C" void FOpenImageHC();
+
+static bool BlkDevInitFile(CBlkDev &bd,CExeFrame frame,bool mounted)
+{
+  CDirEntry de;
+  if (!frame.Invoke(bd.file_dsk_name,FileFindHC,&de,FUF_JUST_FILES))
+    return false;
+  // DskBlkDev.HC leaves the first directory entry's name on the caller's
+  // heap. FOpen looks up its own name and holds it until FClose.
+  bd.max_blk=de.size/int64_t(BLK_SIZE)-1;
+  FileGuardCall(frame,&frame,[](void *p) {
+    auto *task=CurrentTask();
+    if (task->except_ch==0x656C6946) // File
+      static_cast<CExeFrame *>(p)->Invoke(
+          "Not Contiguous.  Move file to filename.ISO.C.\n",PrintErrHC,0);
+    task->catch_except=true;
+  },[&]() {
+    bd.file_dsk=reinterpret_cast<CFile *>(
+        frame.Invoke(bd.file_dsk_name,mounted?FOpenImageHC:FOpenHC,"rc",bd.max_blk+1));
+    return 0;
+  });
+  return bd.file_dsk!=nullptr;
+}
+
+extern "C" uint64_t BlkDevInitReadCpp(CImageRead *read,CExeFrame frame)
+{
+  auto &bd=read->device;
+  if (!BlkDevInitFile(bd,frame,true))
+    return false;
+  if (!BlkDevAddImage(read->slot,read->make_free,nullptr,nullptr,read))
+    return false;
+  auto &dv=*read->target;
+  auto *letter=reinterpret_cast<void *>(uintptr_t(dv.drv_let));
+  const bool cached=(dv.bd->flags&BDF_READ_CACHE) && DskCacheHasBlock(&dv,dv.drv_offset);
+  if (!frame.Invoke(letter,RedSeaValidateHC)) {
+    frame.Invoke("Not RedSea\n",PrintErrHC,0);
+    return false;
+  }
+  frame.Invoke(&dv,RedSeaInitHC);
+  if (!RedSeaImageReady(dv,cached)) return false;
+  if (dv.bd->flags&BDF_READ_CACHE)
+    frame.Invoke(&dv,DskCacheInvalidateHC);
+  return true;
+}
+
 // BlkDevAdd sets lock_fwding after initialization. A caller can also
 // map a drive without putting either record in the global tables.
 static bool BlkDevInitPrivate(CBlkDev &bd,CDrv &dv,CExeFrame frame)
@@ -373,34 +418,17 @@ static bool BlkDevInitPrivate(CBlkDev &bd,CDrv &dv,CExeFrame frame)
         frame.Invoke(letter,RedSeaFmtHC,true);
       res=true;
       break;
-    case BDT_ISO_FILE_READ: {
-      CDirEntry de;
-      if (frame.Invoke(bd.file_dsk_name,FileFindHC,&de,FUF_JUST_FILES)) {
-        bd.max_blk=de.size/BLK_SIZE-1;
-        Free(de.full_name);
-        FileGuardCall(&frame,[](void *p) {
-          auto *task=CurrentTask();
-          if (task->except_ch==0x656C6946) // File
-            static_cast<CExeFrame *>(p)->Invoke(
-                "Not Contiguous.  Move file to filename.ISO.C.\n",PrintErrHC,0);
-          task->catch_except=true;
-        },[&]() {
-          bd.file_dsk=reinterpret_cast<CFile *>(
-              frame.Invoke(bd.file_dsk_name,FOpenHC,"rc",bd.max_blk+1));
-          return 0;
-        });
-        if (bd.file_dsk) {
-          dv.fs_type=FSt_REDSEA;
-          dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
-          if (frame.Invoke(letter,RedSeaValidateHC)) {
-            frame.Invoke(&dv,RedSeaInitHC);
-            res=true;
-          } else
-            frame.Invoke("Not RedSea\n",PrintErrHC,0);
-        }
+    case BDT_ISO_FILE_READ:
+      if (BlkDevInitFile(bd,frame,false)) {
+        dv.fs_type=FSt_REDSEA;
+        dv.size=uint64_t(bd.max_blk)+1-bd.drv_offset;
+        if (frame.Invoke(letter,RedSeaValidateHC)) {
+          frame.Invoke(&dv,RedSeaInitHC);
+          res=true;
+        } else
+          frame.Invoke("Not RedSea\n",PrintErrHC,0);
       }
       break;
-    }
     case BDT_ISO_FILE_WRITE:
       if (!bd.file_dsk_name) {
         char buf[]="A:/DrvQ.ISO.C";
@@ -579,6 +607,20 @@ void BlkDevDelete(CBlkDev &bd)
 
 extern "C" void DrvBlkDevDelHC(),DrvBlkDevDelDetachedHC(),FCloseHC(),_FREE();
 
+static void BlkDevDelFiles(CBlkDev *bd,CExeFrame frame)
+{
+  frame.Invoke(bd->file_dsk,FCloseHC);
+  frame.Invoke(bd->file_dsk_name,_FREE);
+  frame.Invoke(bd->dev_id_record,_FREE);
+  MemSet(bd,0,sizeof(CBlkDev));
+}
+
+extern "C" void BlkDevDelReadCpp(CImageRead *read,CExeFrame frame)
+{
+  frame.Invoke(&read->drive,DrvBlkDevDelDetachedHC,1);
+  BlkDevDelFiles(&read->device,frame);
+}
+
 extern "C" void BlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
 {
   CBlkDev detached;
@@ -603,14 +645,11 @@ extern "C" void BlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
     detached.lock_fwding=nullptr;
     for (size_t i=0;i<list.count;i++)
       list.drvs[i].bd=&detached;
-    frame.Invoke(&list,DrvBlkDevDelDetachedHC);
+    frame.Invoke(list.drvs,DrvBlkDevDelDetachedHC,list.count);
     bd=&detached;
   } else
     frame.Invoke(bd,DrvBlkDevDelHC);
-  frame.Invoke(bd->file_dsk,FCloseHC);
-  frame.Invoke(bd->file_dsk_name,_FREE);
-  frame.Invoke(bd->dev_id_record,_FREE);
-  MemSet(bd,0,sizeof(CBlkDev));
+  BlkDevDelFiles(bd,frame);
 }
 
 extern "C" CBlkDev *BlkDevNextFreeSlotCpp(uint8_t first_drv_let,int64_t type)
