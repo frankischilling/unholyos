@@ -57,10 +57,21 @@ PUT_STR:
 	RET
 
 StrCpyCpp:
-		PUSH	RSI
-		PUSH	RDI
-		CALL	_STRCPY
-		RET
+; SysV supplies both pointers in volatile registers. Keep _STRCPY's
+; forward order and null handling without building a HolyC stack frame.
+	TEST	RDI,RDI
+	JZ	.done
+	TEST	RSI,RSI
+	JZ	.empty
+	SUB	RDI,RSI
+.copy:	MOVZX	EAX,BYTE [RSI]
+	MOV	[RSI+RDI],AL
+	INC	RSI
+	TEST	AL,AL
+	JNZ	.copy
+	RET
+.empty:	MOV	BYTE [RDI],0
+.done:	RET
 
 StrCmpCpp:
 		PUSH	RSI

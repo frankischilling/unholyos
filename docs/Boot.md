@@ -5114,7 +5114,7 @@ in the extended date scanner fixture.
 
 | Fixture | Compared output | Covered behavior |
 | --- | --- | --- |
-| `StrScanProbe.HC` | 14 lines; `StrScan probe 7FFF` | Integer, float, date, string, character, list, and define conversions; fixed and runtime widths; precision quirks; pointer advancement; narrow stores; 16 caught errors; indirect variadic calls |
+| `StrScanProbe.HC` | 14 lines, `StrScan probe 3FFFF` | Integer, float, date, string, character, list and define conversions, widths, precision, null and unaligned string destinations, overlapping buffers, narrow stores, 16 caught errors and indirect calls |
 | `DocScanProbe.HC` | 1 line; `DocScan probe 3FFF` | Adjacent-byte preservation, list and define fields, floating fields, string pointers, reallocation and `MSize`, terminator restoration, exception propagation, and lists and checkboxes with null tags |
 | `StringUtilitiesProbe.HC` | 5 lines; `String utilities 7FFF` | All 2,048 flag combinations on two `StrUtil` inputs and one `MStrUtil` input; 400 space/tab cases; 40 growing tab expansions; 120 indentation cases; marker removal, null and high-byte markers, overlapping buffers, label boundaries, indirect calls, and heap accounting |
 | `FloatScanProbe.HC` | 44 data lines and `FS DONE` | Binary64 results and end-pointer offsets for whitespace, signs, decimal fractions, infinity lookahead, signed zero, overflowing integers and exponents, and x87 rounding |
@@ -6892,15 +6892,16 @@ order, yielding the same result lines:
 
 ```text
 Drive services 7FF
-Path names 1FFF
+Path names 7FFF
 Directory services FFF
 ```
 
-The 36 checks cover drive letter aliases, type and signature validation,
+The 38 checks cover drive letter aliases, type and signature validation,
 remapping, drive selection, writable checks, default arguments, color
 tables, model/serial extraction, record layouts, extensions, filename
-validation, relative and absolute paths, compressed suffixes, cluster
-and parent lookup, recursive sorting and flattening, and tree ownership.
+validation, overlapping name buffers, relative and absolute paths,
+compressed suffixes, cluster and parent lookup, recursive sorting and
+flattening, and tree ownership.
 The ATAPI record is absent in both guests. The separate native FAT32
 read probe checks actual ATA identity retention and reports `1FFF`.
 The reference uses the original system-export addresses through typed
@@ -7192,7 +7193,10 @@ directory after each exception, and the silent flag left set by `IsDir`
 and `DirFile`. `DirCur` falls back to the calling task's drive when the
 supplied task has no drive, as `Drv2Let` does in the reference.
 GCC 13.3.0, Clang 20.1.2 and stock TempleOS on QEMU 8.2.2 report
-`Drive path exceptions 3FFF`. Both native builds also check all ten
+`Drive path exceptions 3FFF`. The probe adds the live
+`offset(CMemUsed.start)` for each allocation left behind by the throw.
+This checks the same payloads with 16-byte and 48-byte headers.
+Both native builds also check all ten
 `Drv` diagnostics. The stock case can run on its own:
 
 ```sh

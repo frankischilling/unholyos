@@ -142,6 +142,18 @@ U0 PathNamesProbe()
     res|=2048;
   if (PathClusterProbe())
     res|=4096;
+  StrCpy(a,"ab.CDEFGH");
+  if (FileExtRem(a,a)==a && !StrCmp(a,"CD") && a[3]=='F' && !a[6])
+    res|=8192;
+  MemSet(a,'x',sizeof(a));
+  MemSet(b,0xA5,sizeof(b));
+  a[CDIR_FILENAME_LEN-1]=0;
+  if ((*copy_name)(b,a) && !StrCmp(a,b) && b[CDIR_FILENAME_LEN]==0xA5 &&
+      !(*copy_name)(b,b)) {
+    for (i=0;i<CDIR_FILENAME_LEN && !b[i];i++);
+    if (i==CDIR_FILENAME_LEN && b[i]==0xA5)
+      res|=16384;
+  }
   "Path names %X\n",res;
 }
 

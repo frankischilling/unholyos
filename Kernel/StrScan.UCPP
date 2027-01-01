@@ -314,7 +314,7 @@ extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
             goto fail;
           pptr = reinterpret_cast<char **>(argv[cur_arg++]);
           __builtin_memcpy(&ptr,pptr,sizeof(ptr));
-          MemCpy(ptr, buf, StrLen(buf) + 1);
+          StrCpyCpp(ptr,buf);
           break;
         case 'c':
           if (cur_arg >= argc)

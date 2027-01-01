@@ -210,7 +210,7 @@ constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
     {"path-names", "/PathNamesProbe.HC", "", "Path names ",
-     "Path names ", "Path names 1FFF\n", {}, true},
+     "Path names ", "Path names 7FFF\n", {}, true},
     {"directory-services", "/DirectoryServicesProbe.HC", "", "Directory services ",
      "Directory services ", "Directory services FFF\n", {}, true},
     {"directory-listing", "/DirectoryListing.HC", "", "Directory listing ", "DONE",

@@ -144,6 +144,25 @@ U0 StrScanProbe()
   "scan indirect %d\n",n;
   if (n==100)
     res|=16384;
+  out=NULL;
+  StrCpy(text,"ignore:27");
+  ptr=StrScan(text,"%s:%d",&out,&a);
+  if (!out && a==27 && ptr==text+9)
+    res|=32768;
+  MemSet(guard,0xA5,sizeof(guard));
+  out=dest;
+  MemCpy(guard+1,&out,sizeof(out));
+  StrCpy(text,"one:two");
+  out=dest+8;
+  ptr=StrScan(text,"%s:%s",guard+1,&out);
+  if (ptr==text+7 && !StrCmp(dest,"one") && !StrCmp(dest+8,"two") &&
+      guard[0]==0xA5 && guard[9]==0xA5)
+    res|=65536;
+  StrCpy(text,"abc123");
+  out=text+1;
+  ptr=StrScan(text,"%3s%3d",&out,&a);
+  if (!StrCmp(text,"aabc") && a==0 && ptr==text+6)
+    res|=131072;
   "StrScan probe %X\n",res;
 }
 

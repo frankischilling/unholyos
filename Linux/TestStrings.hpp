@@ -36,7 +36,7 @@ inline constexpr std::string_view str_scan_output =
     "ERROR: Undefined Define: 'ST_SCAN_PROBE_MISSING'.\n"
     "scan errors FFFF\n"
     "scan indirect 100\n"
-    "StrScan probe 7FFF\n";
+    "StrScan probe 3FFFF\n";
 
 inline constexpr std::string_view string_utilities_output =
     "SU trans 2E9A23E338C6D125 99E18322ABC1A045 A9D54056C2DF1575 "
