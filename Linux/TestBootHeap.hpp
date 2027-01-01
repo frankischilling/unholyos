@@ -5,9 +5,12 @@
 #include <bit>
 #include <map>
 
-constexpr uint64_t late_used = 0x2828, fault_used = 0x7E8;
+// The bit tables and extensions are small. Two larger allocations use whole pages.
+constexpr uint64_t late_used = 2*(256+sizeof(CMemUsed)) +
+    EXT_EXTS_NUM*sizeof(void *)+sizeof(CMemUsed) + (10+9)*512-2*sizeof(CMemBlk);
+constexpr uint64_t fault_used = 0x7E8;
 constexpr uint64_t drive_pages = 7 + 9, drive_alloced = drive_pages * 512;
-constexpr uint64_t drive_used = drive_alloced - 2 * 24 + 40 + 40 + 32;
+constexpr uint64_t drive_used = drive_alloced - 2*sizeof(CMemBlk) + 24+24+16 + 3*sizeof(CMemUsed);
 
 struct CDefineList
 {
@@ -161,24 +164,27 @@ template <size_t Count>
 constexpr std::array<uint64_t, 3>
 DefineListTotals(const CDefineList (&lists)[Count])
 {
+  constexpr size_t header=sizeof(CMemUsed);
   std::array<uint64_t, 3> totals{};
   for (const auto &list : lists) {
     totals[0] += list.count;
     totals[1] += list.data.size();
-    totals[2] += 104 + ((list.name.size() + 24) & ~size_t{7}) + 32 +
-                 ((list.data.size() + 23) & ~size_t{7}) + 16 + list.count * 8;
+    // One definition, its name, source link, text and string index.
+    totals[2] += 5*header+sizeof(CHashDefineStr)+16+list.count*8 +
+                 ((list.name.size()+8)&~size_t{7})+((list.data.size()+7)&~size_t{7});
   }
   return totals;
 }
 
+constexpr size_t list_overhead=5*(sizeof(CMemUsed)-16);
 static_assert(std::size(system_defines) == 10 &&
               DefineListTotals(system_defines) ==
-                  std::array<uint64_t, 3>{170, 980, 4376});
+                  std::array<uint64_t, 3>{170, 980, 4376+std::size(system_defines)*list_overhead});
 static_assert(DefineListTotals(compiler_defines) ==
-              std::array<uint64_t, 3>{207, 946, 5472});
+              std::array<uint64_t, 3>{207, 946, 5472+std::size(compiler_defines)*list_overhead});
 static_assert(std::size(adam_defines) == 3 &&
               DefineListTotals(adam_defines) ==
-                  std::array<uint64_t, 3>{121, 365, 1952});
+                  std::array<uint64_t, 3>{121, 365, 1952+std::size(adam_defines)*list_overhead});
 
 static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
                             std::string_view expected)
@@ -277,8 +283,8 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
     auto buckets = ReadPhysical<64>(vm, table_body + i * 8);
     for (size_t j = 0; j < buckets.size(); j++) {
       for (uint64_t addr = buckets[j]; addr;) {
-        Check(addr >= 16 && seen_entries.insert(addr).second, "Bad boot hash chain");
-        auto entry = ReadPhysical<11>(vm, addr - 16);
+        Check(addr >= sizeof(CMemUsed) && seen_entries.insert(addr).second, "Bad boot hash chain");
+        auto entry = ReadAllocation<9>(vm,addr);
         auto type = static_cast<uint32_t>(entry[4]);
         if (desktop && !BootRecord(vm,symbols,type,entry[3])) {
           addr=entry[2];
@@ -289,19 +295,19 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         bool imported=type==2 || type==0;
         Check((module || define || imported || type == 0x08000001) &&
                   entry[0] == owner &&
-                  entry[1] == (module     ? 64u
-                               : define   ? 104u
+                  entry[1] == (module     ? BootAllocationSize(48)
+                               : define   ? BootAllocationSize(88)
                                : imported ? BootAllocationSize(sizeof(CHashImport))
-                                          : 88u) &&
-                  entry[3] >= 16,
+                                          : BootAllocationSize(72)) &&
+                  entry[3] >= sizeof(CMemUsed),
               "Invalid boot symbol allocation");
-        auto name = ReadPhysical<2>(vm, entry[3] - 16);
-        Check(name[0] == owner && name[1] >= 24 && name[1] <= 80 &&
+        auto name = ReadAllocation(vm,entry[3]);
+        Check(name[0] == owner && name[1]>=sizeof(CMemUsed)+8 && name[1]<=sizeof(CMemUsed)+64 &&
                   !(name[1] & 7),
               "Invalid boot symbol name allocation");
         std::string str;
         bool ended = false;
-        for (uint64_t k = 0; k < name[1] - 16 && !ended; k += 8) {
+        for (uint64_t k = 0; k < name[1]-sizeof(CMemUsed) && !ended; k += 8) {
           uint64_t bytes = ReadPhysical<1>(vm, entry[3] + k)[0];
           for (unsigned b = 0; b < 8; b++, bytes >>= 8) {
             if (!(bytes & 255)) {
@@ -312,7 +318,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           }
         }
         Check(ended && !str.empty() &&
-                  ((str.size() + 24) & ~size_t{7}) == name[1],
+                  BootAllocationSize(str.size()+1) == name[1],
               "Invalid boot symbol name");
         uint64_t hash = 0;
         for (unsigned char ch : str)
@@ -343,16 +349,16 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           auto def = ReadPhysical<11>(vm, addr);
           const uint64_t entries = expected.count,
                          data_size = expected.data.size();
-          Check(def[10] == entries && def[3] >= 16 && def[8] >= 16 &&
-                    def[9] >= 16,
+          Check(def[10] == entries && def[3] >= sizeof(CMemUsed) && def[8] >= sizeof(CMemUsed) &&
+                    def[9] >= sizeof(CMemUsed),
                 "Invalid boot definition");
-          const auto link = ReadPhysical<2>(vm, def[3] - 16);
-          const auto data = ReadPhysical<2>(vm, def[8] - 16);
-          const auto index = ReadPhysical<2>(vm, def[9] - 16);
-          Check(link == std::array<uint64_t, 2>{owner, 32} &&
+          const auto link = ReadAllocation(vm,def[3]);
+          const auto data = ReadAllocation(vm,def[8]);
+          const auto index = ReadAllocation(vm,def[9]);
+          Check(link == std::array<uint64_t, 2>{owner,BootAllocationSize(16)} &&
                     data == std::array<uint64_t, 2>{owner,
-                                                    (data_size + 23) & ~7ULL} &&
-                    index == std::array<uint64_t, 2>{owner, 16 + entries * 8},
+                                                    BootAllocationSize(data_size)} &&
+                    index == std::array<uint64_t, 2>{owner, sizeof(CMemUsed) + entries * 8},
                 "Invalid boot definition allocation");
           Check(!def[4] && !def[5] && !def[6] && !def[7] &&
                     GuestBytesEqual(vm, def[8], expected.data),
@@ -510,8 +516,24 @@ static CTestHeap VerifyHeap(CMonitor &vm, uint64_t heap, uint64_t pool,
   constexpr uint64_t page = 512;
   const uint64_t head = heap + 0x30;
   Check(hc[0] == pool && hc[1] == 0x56536348 && !hc[2] && hc[5] == task &&
-            hc[4] <= hc[3] && hc[10] == heap + 0x48 && hc[11] == hc[10],
+            hc[4] <= hc[3],
         "Invalid task heap controller");
+  const auto sentinel=heap+offsetof(CHeapCtrl,next_um)-MEM_USED_NEXT;
+#ifdef UNHOLYOS_HEAP_DEBUG
+  uint64_t live=0,last=sentinel;
+  for (uint64_t addr=hc[10]; addr!=sentinel;) {
+    Check(addr && !(addr&7) && live<hc[4],"Invalid live allocation address");
+    const auto header=ReadPhysical<6>(vm,addr);
+    Check(header[0]==heap && header[4]==last && header[5]>=sizeof(CMemUsed) &&
+          !(header[5]&7) && header[5]<=hc[4]-live,"Invalid live allocation header");
+    live+=header[5];
+    last=addr;
+    addr=header[3];
+  }
+  Check(last==hc[11] && live==hc[4],"Invalid live allocation total or tail");
+#else
+  Check(hc[10]==sentinel && hc[11]==sentinel,"Unexpected live allocation links");
+#endif
   CTestHeap result{{}, hc[3], hc[4]};
   uint64_t prev = head, bytes = 0;
   bool mergeable = !hc[8], malloc_free = !hc[9];
@@ -526,7 +548,7 @@ static CTestHeap VerifyHeap(CMonitor &vm, uint64_t heap, uint64_t pool,
     result.ranges.emplace_back(addr, addr + size);
     bytes += size;
     mergeable |= addr == hc[8];
-    malloc_free |= hc[9] >= addr + 24 && hc[9] <= addr + size - 16 && !(hc[9] & 7);
+    malloc_free |= hc[9] >= addr + 24 && hc[9] <= addr + size - sizeof(CMemUnused) && !(hc[9] & 7);
     prev = addr;
     addr = block[0];
   }
@@ -591,14 +613,14 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
   Check(manager_heap && manager_heap != owner, "Missing window manager heap");
   const auto contexts = ReadPhysical<8>(vm, graphics);
   auto z_buf = ReadPhysical<1>(vm, graphics + 72)[0];
-  Check(z_buf >= 16 && ReadPhysical<2>(vm, z_buf - 16) ==
+  Check(z_buf >= sizeof(CMemUsed) && ReadAllocation(vm,z_buf) ==
                            std::array<uint64_t, 2>{owner, 19 * 512 - 24},
         "Invalid startup window depth allocation");
   Check(ReadPhysical<1>(vm, graphics + 10480)[0] == 1,
         "Invalid initial graphics zoom");
   constexpr uint64_t flags[] = {0, 0x24000, 0x4000, 0x4000, 0, 0x4000};
   auto bitmap = ReadPhysical<1>(vm, graphics + 88)[0];
-  Check(bitmap >= 16 && ReadPhysical<2>(vm, bitmap - 16) ==
+  Check(bitmap >= sizeof(CMemUsed) && ReadAllocation(vm,bitmap) ==
                             std::array<uint64_t, 2>{owner, 17 * 512 - 24},
         "Invalid startup window coverage allocation");
   const std::array<uint64_t, 4> depth{
@@ -649,10 +671,10 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
         "Invalid glyph mask or color table");
   auto text_base = ReadPhysical<1>(vm, graphics + 64)[0];
   auto vga_text_cache = ReadPhysical<1>(vm, graphics + 104)[0];
-  Check(text_base >= 16 && vga_text_cache >= 16 &&
-            ReadPhysical<2>(vm, text_base - 16) ==
+  Check(text_base >= sizeof(CMemUsed) && vga_text_cache >= sizeof(CMemUsed) &&
+            ReadAllocation(vm,text_base) ==
                 std::array<uint64_t, 2>{owner, 38 * 512 - 24} &&
-            ReadPhysical<2>(vm, vga_text_cache - 16) ==
+            ReadAllocation(vm,vga_text_cache) ==
                 std::array<uint64_t, 2>{owner, 19 * 512 - 24},
         "Invalid graphics text layer");
   used += (38 + 19) * 512 - 48;
@@ -667,7 +689,7 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
   }
   for (size_t i = 0; i < std::size(flags); ++i) {
     uint64_t dc = contexts[i + 2];
-    Check(dc >= 16 && std::count(contexts.begin(), contexts.end(), dc) == 1,
+    Check(dc >= sizeof(CMemUsed) && std::count(contexts.begin(), contexts.end(), dc) == 1,
           "Missing or duplicate graphics device context");
     Check(ReadPhysical<4>(vm, dc) ==
               std::array<uint64_t, 4>{0, 0, (640ULL << 32) | 640,
@@ -675,12 +697,12 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
           "Invalid graphics device context geometry");
     auto matrix = ReadPhysical<1>(vm, dc + 200)[0];
     auto body = ReadPhysical<1>(vm, dc + 384)[0];
-    Check(matrix >= 16 && body >= 16, "Missing graphics buffer");
-    auto context_alloc = ReadPhysical<2>(vm, dc - 16);
-    auto matrix_alloc = ReadPhysical<2>(vm, matrix - 16);
-    auto body_alloc = ReadPhysical<2>(vm, body - 16);
-    Check(context_alloc == std::array<uint64_t, 2>{owner, 424} &&
-              matrix_alloc == std::array<uint64_t, 2>{owner, 144} &&
+    Check(matrix >= sizeof(CMemUsed) && body >= sizeof(CMemUsed), "Missing graphics buffer");
+    auto context_alloc = ReadAllocation(vm,dc);
+    auto matrix_alloc = ReadAllocation(vm,matrix);
+    auto body_alloc = ReadAllocation(vm,body);
+    Check(context_alloc == std::array<uint64_t, 2>{owner,BootAllocationSize(408)} &&
+              matrix_alloc == std::array<uint64_t, 2>{owner,BootAllocationSize(128)} &&
               body_alloc == std::array<uint64_t, 2>{owner, 1026 * 512 - 24},
           "Invalid graphics device context allocations");
     auto first = ReadPhysical<1>(vm, body)[0];
@@ -722,21 +744,21 @@ static uint64_t VerifyDiskCache(CMonitor &vm, uint64_t disk, uint64_t owner,
   BlockRanges allocations;
   for (size_t i = 0; i < sizes.size(); ++i) {
     const uint64_t ptr = cache[i], size = sizes[i];
-    Check(ptr >= 16 && !(ptr & 7) &&
+    Check(ptr >= sizeof(CMemUsed) && !(ptr & 7) &&
               std::any_of(ranges.begin(), ranges.end(), [&](const auto &range) {
-                return ptr - 16 >= range.first && ptr - 16 <= range.second &&
-                       size <= range.second - (ptr - 16);
+                return ptr - sizeof(CMemUsed) >= range.first && ptr - sizeof(CMemUsed) <= range.second &&
+                       size <= range.second - (ptr - sizeof(CMemUsed));
               }) &&
-              ReadPhysical<2>(vm, ptr - 16) ==
+              ReadAllocation(vm,ptr) ==
                   std::array<uint64_t, 2>{owner, size},
           "Invalid boot disk cache allocation or owner");
-    allocations.emplace_back(ptr - 16, ptr - 16 + size);
+    allocations.emplace_back(ptr - sizeof(CMemUsed), ptr - sizeof(CMemUsed) + size);
   }
   std::sort(allocations.begin(), allocations.end());
   Check(allocations[0].second <= allocations[1].first &&
             allocations[1].second <= allocations[2].first,
         "Overlapping boot disk cache allocations");
-  const uint64_t count = (sizes[0] - 16) / cache_record;
+  const uint64_t count = (sizes[0] - sizeof(CMemUsed)) / cache_record;
   Check(count && cache[3] == count * block_size,
         "Invalid boot disk cache capacity");
   auto valid_entry = [&](uint64_t ptr) {
@@ -763,12 +785,12 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
   const auto boot_drive = ReadPhysical<1>(vm, 0x100368)[0];
   auto allocation = [&](uint64_t ptr, uint64_t bytes) {
     const auto size = BootAllocationSize(bytes);
-    Check(ptr >= 16 && !(ptr & 7) &&
+    Check(ptr >= sizeof(CMemUsed) && !(ptr & 7) &&
               std::any_of(ranges.begin(), ranges.end(), [&](const auto &range) {
-                return ptr - 16 >= range.first && ptr - 16 <= range.second &&
-                       size <= range.second - (ptr - 16);
+                return ptr - sizeof(CMemUsed) >= range.first && ptr - sizeof(CMemUsed) <= range.second &&
+                       size <= range.second - (ptr - sizeof(CMemUsed));
               }) &&
-              ReadPhysical<2>(vm, ptr - 16) ==
+              ReadAllocation(vm,ptr) ==
                   std::array<uint64_t, 2>{owner, size},
           "Invalid boot drive or FAT sector cache allocation");
     return size;
@@ -794,7 +816,7 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
                               ? 0x40000
                               : 2048 + (0x40000 - 2048) * pool_bytes / 0x80000000;
       const auto bytes = allocation(ram, blocks * sector_size);
-      Check(drv[2] == 88 && drv[2] + drv[3] == (bytes - 16) / sector_size &&
+      Check(drv[2] == 88 && drv[2] + drv[3] == (bytes - sizeof(CMemUsed)) / sector_size &&
                 drv[8] == drv[9] + 1 && drv[9] == drv[2] + CeilDiv(drv[3], 4096),
             "Invalid boot RAM drive size or RedSea layout");
       used += bytes;
@@ -1114,7 +1136,7 @@ static void VerifyPools(CMonitor &vm,
     }
   }
 
-  const uint64_t expected_data_hc = pool ? limit - 3 * page + 0x28 : adam_hc;
+  const uint64_t expected_data_hc = pool ? limit-3*page+sizeof(CMemBlk)+sizeof(CMemUsed) : adam_hc;
   auto adam_heaps = ReadPhysical<2>(vm, adam + 0x20);
   Check(adam_heaps == std::array<uint64_t, 2>{adam_hc, expected_data_hc},
         "Invalid Adam heap selection");
@@ -1140,7 +1162,7 @@ static void VerifyPools(CMonitor &vm,
     bool allow_enter_release=resumed || output.find(DVD_PORT_PROMPT)!=std::string::npos;
     uint64_t prev=srv;
     for (uint64_t job=queues[0];job!=srv;) {
-      Check(job>16 && initial_message_used<0x100,"Invalid initial input queue");
+      Check(job>sizeof(CMemUsed) && initial_message_used<2*BootAllocationSize(112),"Invalid initial input queue");
       auto initial=ReadPhysical<14>(vm,job);
       Check(initial[1]==prev && initial[2]==srv && initial[3]==1 && !initial[13],
             "Invalid initial input message");
@@ -1157,8 +1179,8 @@ static void VerifyPools(CMonitor &vm,
                ", scan code "+std::to_string(initial[10])).c_str());
         allow_enter_release=false;
       }
-      auto allocation=ReadPhysical<2>(vm,job-16);
-      Check(allocation[0]==expected_data_hc && allocation[1]==0x80,
+      auto allocation=ReadAllocation(vm,job);
+      Check(allocation[0]==expected_data_hc && allocation[1]==BootAllocationSize(112),
             "Invalid initial input message allocation");
       initial_message_used+=allocation[1];
       prev=job;
@@ -1188,26 +1210,23 @@ static void VerifyPools(CMonitor &vm,
               ReadPhysical<10>(vm, graphics + 10408) == std::array<uint64_t, 10>{},
           "Compiler failure allocated Adam graphics state");
   }
-  // The dictionary retains REP_OUTSB's empty 16-byte instruction entry.
-  // VerifyCompilerTables accounts for the type records and sorted table views.
-  const uint64_t asm_hash_used = compiler.initialized ? 0x10528 : 0;
   std::smatch raw_screen;
   Check(std::regex_search(output,raw_screen,
                          std::regex(R"(raw screen (0x[0-9a-f]+))")),
         "Missing raw screen image");
   const uint64_t raw=std::stoull(raw_screen[1].str(),nullptr,16);
   constexpr uint64_t raw_used=76*page-24;
-  Check(raw && ReadPhysical<2>(vm,raw-16)==
+  Check(raw && ReadAllocation(vm,raw)==
                    std::array<uint64_t,2>{expected_data_hc,raw_used},
         "Invalid raw screen image allocation");
   // Five 32-byte FIFO records, two 8-byte packet buffers, two 4 KiB
   // byte buffers, and one 32 KiB scan-code buffer, including heap headers.
-  constexpr uint64_t fifo_used = 5 * (32 + 16) + 2 * (8 + 16) +
+  constexpr uint64_t fifo_used = 5 * (32 + sizeof(CMemUsed)) + 2 * (8 + sizeof(CMemUsed)) +
                                  2 * (9 * page - 24) + 65 * page - 24;
   auto code = VerifyHeap(vm, adam_hc, code_pool, adam);
   auto data = pool ? VerifyHeap(vm, expected_data_hc, pool, adam) : CTestHeap{};
   const auto adam_table = ReadPhysical<1>(vm, adam + 0x3D0)[0];
-  const auto kernel_table = ram_end - 0x248;
+  const auto kernel_table = ram_end - (sizeof(CFPU)+24+sizeof(CMemUsed)+sizeof(CHashTable));
   std::array<uint64_t, 2> source_used{};
   if (desktop) {
     Check(adam_table==kernel_table,"Adam replaced the table inherited by the idle tasks");
@@ -1247,7 +1266,7 @@ static void VerifyPools(CMonitor &vm,
     editor_menu_used=VerifyEditorMenu(vm,adam_menu,expected_data_hc,adam);
   }
   // The two God FIFOs each use a 32-byte record and a 16 KiB buffer.
-  const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
+  const uint64_t god_fifo_used = desktop ? 2 * (32 + sizeof(CMemUsed) + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
       VerifyGodVocabulary(vm, god, expected_data_hc, desktop);
   // DskChg replaces the initial /Home only after a successful mount.
@@ -1257,7 +1276,7 @@ static void VerifyPools(CMonitor &vm,
   // Free(img) on a match. Cancelling the Q35 prompt leaves no allocation.
   const auto probe_used=home ? BootAllocationSize(DVD_BLK_SIZE) : 0;
   const auto directory = ReadPhysical<1>(vm, adam + 0x70)[0];
-  const auto directory_header = ReadPhysical<2>(vm, directory - 16);
+  const auto directory_header = ReadAllocation(vm,directory);
   const uint64_t directory_data_used=home ? directory_header[1] : 0;
   const auto cpu_used = VerifyCompilerAllocation(vm, BootCPU(vm), adam_hc,
                                                   MP_PROCESSORS_NUM * sizeof(CCPU));
@@ -1266,7 +1285,7 @@ static void VerifyPools(CMonitor &vm,
                                                 expected_data_hc,desktop);
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
                              drive_used + home_used + initial_message_used + graphics_used +
-                             asm_hash_used + raw_used + fifo_used + key_device_used +
+                             raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used + probe_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
                              editor_menu_used + doc_hash_used +
@@ -1275,18 +1294,22 @@ static void VerifyPools(CMonitor &vm,
                              god_vocab_used + directory_data_used + tss_used;
   // Adam/InsReg retains the linked code and strings for StrCpy, the two
   // HashPublic calls and Print. Each size includes its heap header.
-  const uint64_t registry_code_used = desktop ? 40 + 64 + 56 + 56 : 0;
-  uint64_t code_used = 0x42828 + (home ? 0 : 24) + fault_used + cpu_used +
+  const uint64_t registry_code_used = desktop ? 24+48+40+40+4*sizeof(CMemUsed) : 0;
+  uint64_t code_used = BootAllocationSize(sizeof(CFPU)+15+8) +
+                       BootAllocationSize(sizeof(CHashTable)) +
+                       BootAllocationSize(TASK_HASH_TABLE_SIZE*sizeof(void *)) +
+                       BootAllocationSize(MEM_DFT_STK+sizeof(CTaskStk)) +
+                       (home ? 0 : BootAllocationSize(6)) + fault_used + cpu_used +
                        compiler.code_used + source_used[0] +
-                       registry_code_used + (pool ? 0x5E8 : boot_used);
+                       registry_code_used + (pool ? BootAllocationSize(sizeof(CHeapCtrl)) : boot_used);
   uint64_t data_used = boot_used, data_alloced = 0;
   BlockRanges data_used_ranges;
   for (auto task : {idle, winmgr, pane, left, right}) {
     if (!task)
       continue;
     auto heaps = ReadPhysical<2>(vm, task + 0x20);
-    auto task_allocation = ReadPhysical<2>(vm, task - 16);
-    auto code_hc = ReadPhysical<2>(vm, heaps[0] - 16);
+    auto task_allocation = ReadAllocation(vm,task);
+    auto code_hc = ReadAllocation(vm,heaps[0]);
     Check(task_allocation == std::array<uint64_t, 2>{adam_hc, 3 * page - 24} &&
               code_hc[0] == expected_data_hc &&
               (heaps[0] != heaps[1]) == bool(pool),
@@ -1310,7 +1333,7 @@ static void VerifyPools(CMonitor &vm,
     code.ranges.insert(code.ranges.end(), task_code.ranges.begin(),
                        task_code.ranges.end());
     if (pool) {
-      auto data_hc = ReadPhysical<2>(vm, heaps[1] - 16);
+      auto data_hc = ReadAllocation(vm,heaps[1]);
       auto task_data = VerifyHeap(vm, heaps[1], pool, task);
       Check(data_hc[0] == expected_data_hc &&
                 task_data.alloced > 256 * 1024,
@@ -1408,7 +1431,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   std::vector<CNativeSourceMap> maps;
   const CBootMaps no_maps;
   uint64_t symbol_used =
-      VerifyKernelSymbols(vm,top+0x28,symbols,output, owner, graphics, music, winmgr_slot,
+      VerifyKernelSymbols(vm,top+sizeof(CMemBlk)+sizeof(CMemUsed),symbols,output, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
                           symbols.exports.at("DefineLstLoad"),
                           desktop ? media.native_maps : no_maps,
@@ -1478,7 +1501,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
 
   constexpr uint64_t task_alloced = 0x44800;
   uint64_t used_block = ram_end - task_alloced;
-  uint64_t stk = used_block + 0x28;
+  uint64_t stk = used_block+sizeof(CMemBlk)+sizeof(CMemUsed);
   const auto task_header = ReadPhysical<2>(vm, adam);
   const auto inhibit = desktop ? WIG_TASK_DFT-WIF_SELF_BORDER-
                                      WIF_SELF_GRAB_SCROLL-WIF_SELF_CTRLS
@@ -1499,26 +1522,26 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t rsp = std::stoull(match[1].str(), nullptr, 16);
   if (desktop) {
     const auto idle_stk = ReadPhysical<1>(vm, idle + 0x310)[0];
-    Check(idle_stk > 16, "Missing idle task stack");
+    Check(idle_stk > sizeof(CMemUsed), "Missing idle task stack");
     const auto idle_header = ReadPhysical<3>(vm, idle_stk);
-    const auto allocation = ReadPhysical<2>(vm, idle_stk - 16);
+    const auto allocation = ReadAllocation(vm,idle_stk);
     const auto data_heap = ReadPhysical<1>(vm, idle + 0x28)[0];
     Check(idle_header[0] == 0 && idle_header[1] >= 0x40000 &&
               idle_header[2] == 0 &&
-              allocation == std::array<uint64_t, 2>{data_heap, idle_header[1] + 40} &&
+              allocation == std::array<uint64_t, 2>{data_heap, idle_header[1]+sizeof(CTaskStk)+sizeof(CMemUsed)} &&
               rsp == idle_stk + 24 + idle_header[1],
           "Halted CPU is not on the idle task's stack");
   } else
     Check(rsp > stk + 24 && rsp <= top, "Kernel is not running on Adam's stack");
 
   const auto cur_dir = ReadPhysical<1>(vm, adam + 0x70)[0];
-  uint64_t fpu = ram_end - 0x210, hash = ram_end - 0x248;
+  uint64_t fpu = ram_end - 0x210, hash = ram_end - (sizeof(CFPU)+24+sizeof(CMemUsed)+sizeof(CHashTable));
   Check(bool(ReadPhysical<1>(vm,adam+offsetof(CTask,cur_dv))[0])==mounted &&
         bool(ReadPhysical<1>(vm,disk+offsetof(CBlkDevGlbls,home_dir))[0])==mounted,
         "Adam's drive or home directory disagrees with the boot mount");
   const std::string_view dir_name=!mounted ? "/Home" : desktop ? "/Adam" :
       phase==CBootPhase::AdamSourceFailed ? "/" : "/Compiler";
-  Check(cur_dir && (mounted || cur_dir==ram_end-0x260) && ReadGuestName(vm,cur_dir)==dir_name,
+  Check(cur_dir && (mounted || cur_dir==hash-sizeof(CMemUsed)-8) && ReadGuestName(vm,cur_dir)==dir_name,
         "Invalid Adam working directory");
   VerifyCompilerAllocation(vm,cur_dir,mounted ? owner : fixed+0x1188,dir_name.size()+1);
   Check(ReadPhysical<1>(vm, adam + 0x1B0)[0] == fpu &&
@@ -1529,7 +1552,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
       ReadPhysical<1>(vm, symbols.exports.at("cmp"))[0] : 0;
   Check(adam_hash==hash &&
             ReadPhysical<4>(vm, hash) ==
-                std::array<uint64_t, 4>{dictionary, 1023, 0, top + 0x28},
+                std::array<uint64_t, 4>{dictionary, 1023, 0, top+sizeof(CMemBlk)+sizeof(CMemUsed)},
         "Invalid Adam hash table");
 
   auto idle_hash = ReadPhysical<1>(vm, idle + 0x3D0)[0];
@@ -1540,7 +1563,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
     Check(!(cached & 7) &&
               std::find(slots.begin(), slots.end(), cached) == slots.end(),
           "Invalid cached 56-byte heap slot chain");
-    auto slot = ReadPhysical<2>(vm, cached);
+    auto slot = ReadPhysical<2>(vm,cached+offsetof(CMemUnused,next));
     Check(slot[1] == 56, "Invalid cached 56-byte heap slot size");
     slots.push_back(cached);
     cached = slot[0];

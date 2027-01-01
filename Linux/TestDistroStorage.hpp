@@ -116,7 +116,8 @@ static void VerifyDistroStorage(CCharacterGraphicsTest &test)
         "Unexpected distribution DVD configuration");
   const auto free = field(addr[0]), bytes = field(addr[1]);
   out << "Free " << free << "\nAllocation " << bytes << '\n';
-  Check(bytes == 0x40003d8 && bytes / sizeof(CCacheBlk) * BLK_SIZE == cache,
+  const auto payload=0x4000400-sizeof(CMemBlk)-(test.reference ? 16 : sizeof(CMemUsed));
+  Check(bytes == payload && bytes / sizeof(CCacheBlk) * BLK_SIZE == cache,
         "Unexpected disk cache at 512 MiB");
   Check(free == (last - root) * BLK_SIZE, "Unexpected free space on drive B");
   test.enter_setup(R"("RAM write %d\n",!!FileWrite("B:/DriveProbe.TXT","RedSea",6);)");

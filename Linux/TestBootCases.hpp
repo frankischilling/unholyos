@@ -129,6 +129,8 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckProgramOutput(boot, "/MathHelpersProbe.HC", math_helpers_output, '1');
     CheckProgramOutput(boot, "/MathHelpersProbe.BIN.Z", math_helpers_output,
                        '1');
+    CheckProgramOutput(boot,"/HeapLayoutProbe.HC","Heap layout 7 DONE\n",'1');
+    CheckProgramOutput(boot,"/HeapLayoutProbe.BIN.Z","Heap layout 7 DONE\n",'1');
     CheckProgramOutput(boot, "/MusicPrecision.HC", music_precision_output, '1');
     CheckProgramOutput(boot, "/MusicPrecision.BIN.Z", music_precision_output, '1');
     CheckTextProbes(boot, string_probes);
@@ -412,6 +414,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                          '1');
       CheckProgramOutput(output, "/MathHelpersProbe.BIN.Z", math_helpers_output,
                          '1');
+      CheckProgramOutput(output,"/HeapLayoutProbe.HC","Heap layout 7 DONE\n",'1');
+      CheckProgramOutput(output,"/HeapLayoutProbe.BIN.Z","Heap layout 7 DONE\n",'1');
       CheckProgramOutput(output, "/MusicPrecision.HC", music_precision_output,
                          '1');
       CheckProgramOutput(output, "/MusicPrecision.BIN.Z", music_precision_output,
@@ -620,9 +624,12 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                         "0x0000000000000001, heap value "
                         "0x0000000000000028") != std::string::npos,
             "The guest did not run both native TOSB fixtures");
-      Check(output.find("runtime probe 0x00000000000000ff") !=
-                std::string::npos,
-            "The native HolyC runtime probe did not pass all checks");
+      // The archived binaries use MSize2 and DocSize totals from the
+      // default layout. HeapLayoutProbe repeats all three checks above.
+      const bool stock_headers=sizeof(CMemUsed)==16;
+      Check(output.find(stock_headers ? "UnholyOS: runtime probe 0x00000000000000ff\r\n" :
+                                        "UnholyOS: runtime probe 0x00000000000000fe\r\n")!=
+            std::string::npos,"Unexpected RuntimeProbe.BIN result");
       Check(output.find("file probe 0x000000000000007f") != std::string::npos,
             "The native HolyC file probe did not pass all checks");
       Check(output.find("write probe 0x000000000000007f") != std::string::npos,
@@ -652,10 +659,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                 output.find("UnholyOS: typed imports resolved") !=
                     std::string::npos,
             "The native HolyC symbol probe did not pass all checks");
-      Check(output.find("document probe 0x000000000000007f") !=
+      Check(output.find(stock_headers ? "UnholyOS: document probe 0x000000000000007f\r\n" :
+                                        "UnholyOS: document probe 0x000000000000007c\r\n") !=
                     std::string::npos &&
                 output.find("DOC-LINE\n") != std::string::npos,
-            "The native HolyC document probe did not pass all checks");
+            "Unexpected DocProbe.BIN result");
       Check(output.find("compiler runtime probe 0x000000000000003f") !=
                     std::string::npos &&
                 output.find("RAW-LOCATION.HC,0027\n") != std::string::npos,

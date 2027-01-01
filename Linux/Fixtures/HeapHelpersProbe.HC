@@ -26,7 +26,7 @@ U0 HeapHelpersProbe()
   if (offset_buf && (offset_buf(U64)&63)==5 &&
       MHeapCtrl(offset_buf)==Fs->code_heap) {
     bits|=16;
-    if (offset_buf(I64 *)[-1]<0 && MSize(offset_buf)==112 && MSize2(offset_buf)==128)
+    if (offset_buf(I64 *)[-1]<0 && MSize(offset_buf)==112 && MSize2(offset_buf)==112+sizeof(CMemUsed))
       bits|=32;
   }
   if (large_offset && (large_offset(U64)&63)==5 &&

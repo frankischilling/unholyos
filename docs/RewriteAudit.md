@@ -1496,11 +1496,14 @@ after each failed reload and restores the original dictionary.
   `MassSpring.HC` and supplemental HD Audio graph tests exercise the
   solver through original callers.
 - `Adam/AMem.UCPP` and `Adam/AMem.asm` implement all seven heap inspection
-  functions. The original HolyC also runs unchanged. The non-debug heap
-  metadata now includes memory blocks, used/unused allocations, block
+  functions. The original HolyC also runs unchanged. Both heap layouts
+  describe memory blocks, used/unused allocations, block
   pools, complete heap-controller fields and the free-list arrays.
   Single- and separate-heap checks exercise its allocation accounting,
-  membership traversal and lock/interrupt restoration.
+  membership traversal and lock/interrupt restoration. The paired VMware
+  test checks caller addresses, live and free lists, and allocations on
+  a shared heap. The stock DVD uses its default headers. See the
+  [layout differences](KernelConfiguration.md#trace-heap-allocations).
 - `Adam/TaskRep.UCPP` traverses live CPU and task records with
   the native allocator's counters. The original HolyC probe checks recursive
   task ordering, rendered report contents, interrupt restoration and

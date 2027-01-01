@@ -15,8 +15,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   auto allocation = [&](uint64_t address, uint64_t bytes, uint64_t owner,
                         const BlockRanges &ranges) {
     const auto size = CompilerAllocationSize(bytes);
-    Check(address >= 16 && contains(ranges, address - 16, size) &&
-              ReadPhysical<2>(vm, address - 16) ==
+    Check(address>=sizeof(CMemUsed) && contains(ranges,address-sizeof(CMemUsed),size) &&
+              ReadAllocation(vm,address) ==
                   std::array<uint64_t, 2>{owner, size},
           "Startup class metadata has the wrong allocation or owner");
   };
@@ -72,14 +72,17 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
     std::smatch match;
     std::string index;
     unsigned number=0;
-    bool debug_heap=false;
+    bool heap_layout=false,skip=false;
     for (std::string line;std::getline(header,line);) {
       ++number;
-      if (line=="#if _CFG_HEAP_DBG")
-        debug_heap=true;
-      else if (line=="#else")
-        debug_heap=false;
-      if (debug_heap)
+      if (line=="#if _CFG_HEAP_DBG") {
+        heap_layout=true;
+        skip=sizeof(CMemUsed)==16;
+      } else if (heap_layout && line=="#else")
+        skip=!skip;
+      else if (heap_layout && line=="#endif")
+        heap_layout=skip=false;
+      if (skip)
         continue;
       if (line.starts_with("#help_index \""))
         index=line.substr(13,line.rfind('"')-13);
@@ -123,16 +126,17 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         if ((type & 0x1FFFF) == 0x10 || (type & 0x1FFFF) == 0x20) {
           Check(shared == (type == 0x20), "Startup type in the wrong dictionary");
           allocation(address, 5 * 128, code_heap, code.ranges);
-          Check(entry[1] >= 16 && contains(data.ranges, entry[1] - 16, 16),
+          Check(entry[1]>=sizeof(CMemUsed) &&
+                    contains(data.ranges,entry[1]-sizeof(CMemUsed),sizeof(CMemUsed)),
                 "Startup class name is outside its data heap");
-          const auto name_header = ReadPhysical<2>(vm, entry[1] - 16);
-          Check(name_header[0] == data_heap && name_header[1] >= 24 &&
-                    name_header[1] <= 64 && !(name_header[1] & 7) &&
-                    contains(data.ranges, entry[1] - 16, name_header[1]),
+          const auto name_header = ReadAllocation(vm,entry[1]);
+          Check(name_header[0] == data_heap && name_header[1]>=sizeof(CMemUsed)+8 &&
+                    name_header[1]<=sizeof(CMemUsed)+48 && !(name_header[1] & 7) &&
+                    contains(data.ranges, entry[1]-sizeof(CMemUsed), name_header[1]),
                 "Invalid startup class name allocation");
           std::string name;
           bool ended = false;
-          for (uint64_t offset = 0; offset < name_header[1] - 16 && !ended;
+          for (uint64_t offset = 0; offset < name_header[1]-sizeof(CMemUsed) && !ended;
                offset += 8) {
             auto word = ReadPhysical<1>(vm, entry[1] + offset)[0];
             for (unsigned byte = 0; byte < 8; ++byte, word >>= 8) {
@@ -393,7 +397,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
     indexed[record.type] = internal.at(record.name);
   Check(std::equal(indexed.begin(), indexed.end(), cmp.begin() + 1),
         "Compiler type pointers differ from the shared dictionary");
-  Check(expected.empty() && used == class_count * 656,
+  Check(expected.empty() && used == class_count * (5*128+sizeof(CMemUsed)),
         "Adam class usage differs from its owned class records");
   std::cout << "Verified Adam startup class records " << class_count
             << ", code heap bytes " << used << ", header declarations " << declared.size() << '\n';

@@ -1200,7 +1200,11 @@
     {"FF_NEEDS_WRITE","8",2759,"File/CFile"},
     {"FF_CONTIGUOUS","16",2760,"File/CFile"},
     {"FF_USE_OLD_DATETIME","32",2761,"File/CFile"},
+#ifdef UNHOLYOS_HEAP_DEBUG
+    {"_CFG_HEAP_DBG","TRUE",2773,"Memory/Heap"},
+#else
     {"_CFG_HEAP_DBG","FALSE",2773,"Memory/Heap"},
+#endif
     {"MBS_USED_SIGNATURE_VAL","'MBUs'",2812,"Memory/BlkPool"},
     {"MBS_UNUSED_SIGNATURE_VAL","'MBUn'",2813,"Memory/BlkPool"},
     {"MRT_UNUSED","0",2820,"Memory/BlkPool"},

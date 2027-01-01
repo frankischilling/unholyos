@@ -15,7 +15,7 @@ include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
 
 CXXFLAGS := -x c++ -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-fno-exceptions -fno-rtti -fno-stack-protector -fno-asynchronous-unwind-tables \
-	-mno-red-zone -mgeneral-regs-only -MMD -MP
+	-mno-red-zone -mgeneral-regs-only -MMD -MP $(HEAP_DEBUG_FLAGS)
 ifeq ($(BIOS_AHCI),1)
 CXXFLAGS += -DUNHOLYOS_BIOS_AHCI
 AHCI_ASM := -DUNHOLYOS_BIOS_AHCI
@@ -582,7 +582,7 @@ $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: NASMFLAGS += $(KC
 
 $(BUILD)/Kernel/KStart32HD.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
 	mkdir -p $(@D)
-	$(NASM) -D'KCFG_BOOT_DRV_LET="$(HDD_BOOT_LETTER)"' \
+	$(NASM) $(HEAP_DEBUG_FLAGS) -D'KCFG_BOOT_DRV_LET="$(HDD_BOOT_LETTER)"' \
 		-D'KCFG_FIRST_HD_DRV_LET="$(HDD_BOOT_LETTER)"' $(HDD_KCFG_NASMFLAGS) -f elf64 -o $@ $<
 
 $(BUILD)/Kernel/KernelHD.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(ASM_OBJ)) $(CXX_OBJ)
@@ -591,7 +591,7 @@ $(BUILD)/Linux/KernelHDTest.elf: $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)
 $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: KCFG_TEST_DVD := -DKCFG_BOOT_DVD_BASE0=0x170 -DKCFG_DONT_PROBE=1
 $(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
 	mkdir -p $(@D)
-	$(NASM) -DKCFG_MEM_INIT=0xA5 -DKCFG_HEAP_INIT=0 -DKCFG_VAR_INIT=-1 \
+	$(NASM) $(HEAP_DEBUG_FLAGS) -DKCFG_MEM_INIT=0xA5 -DKCFG_HEAP_INIT=0 -DKCFG_VAR_INIT=-1 \
 		-DKCFG_BOOT_DRV_LET=85 -DKCFG_FIRST_HD_DRV_LET=68 -DKCFG_MOUNT_PRIMARY_HD=0 \
 		-DKCFG_FIRST_DVD_DRV_LET=85 -DKCFG_MOUNT_IDE_AUTO=1 $(KCFG_TEST_DVD) \
 		-D'KCFG_HOME_DIR="::/Account"' -DKCFG_CACHE_MIN=32768 -DKCFG_CACHE_MAX=32768 \
@@ -1224,7 +1224,7 @@ TEST_MODULES := $(MODULE_PROBE) $(MODULE_CALLER) $(RUNTIME_PROBE) $(FILE_READ_PR
 	$(DOC_PROBE) $(COMPILER_RUNTIME_PROBE)
 
 STARTUP_FILES := $(TEST_MODULES) $(LEX_PROBES) $(DOC_SOURCE_PROBES) $(CLASS_META_DEMO) Linux/Fixtures/ClassReportProbe.HC Linux/Fixtures/LastClassRun.HC \
-	Linux/Fixtures/CurveFlagsProbe.HC Linux/Fixtures/FloodFillProbe.HC Linux/Fixtures/SpriteFloodProbe.HC Linux/Fixtures/FifoProbe.HC $(MATH_PROBE) $(MUSIC_PRECISION_PROBE) $(STRINGS_PROBES) \
+	Linux/Fixtures/CurveFlagsProbe.HC Linux/Fixtures/FloodFillProbe.HC Linux/Fixtures/SpriteFloodProbe.HC Linux/Fixtures/FifoProbe.HC $(MATH_PROBE) $(MUSIC_PRECISION_PROBE) $(STRINGS_PROBES) Linux/Fixtures/HeapLayoutProbe.HC \
 	$(PRINT_SOURCE_PROBES) $(STREAM_PROBES) $(ISO_PROBE) $(MEMORY_PROBES) $(CMP_PROBES) $(TIME_CLOCK_PROBE)
 
 $(STARTUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_FIXTURE) $(STARTUP_FILES) $(STARTUP_DOC) $(DOC_BIN_DEMOS) $(DOC_BIN_LINK) $(GRAPHICS_DEMOS) $(GAME_DEMOS) $(QUEUE_PROBE) $(APP_FILES) $(FORM_DEMOS) $(SOUND_DEMOS) Linux/MakeDemoAssets.mk

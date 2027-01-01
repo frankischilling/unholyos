@@ -3,8 +3,8 @@
 #include "../Kernel/KernelA.UHPP"
 
 static_assert(sizeof(CMemBlk)==24 && offsetof(CMemBlk,mb_signature)==16 &&
-              offsetof(CMemBlk,pags)==20 && sizeof(CMemUsed)==16 &&
-              offsetof(CMemUsed,hc)==0 && offsetof(CMemUsed,size)==8 &&
+              offsetof(CMemBlk,pags)==20 && offsetof(CMemUsed,hc)==0 &&
+              offsetof(CMemUsed,size)+sizeof(int64_t)==sizeof(CMemUsed) &&
               offsetof(CTask,data_heap)==0x28);
 
 // TaskStkNew uses all of the data heap allocation after its stack record.

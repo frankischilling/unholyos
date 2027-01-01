@@ -8,12 +8,12 @@ DEBUG_DISTRO_RAM := $(BUILD)/Kernel/DebugRAM.BIN.C
 $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) &: $(DEBUG_DISTRO_TOOL) $(KERNEL)
 	$(DEBUG_DISTRO_TOOL) --warm $(KERNEL) $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM)
 
-DEBUG_DISTRO_INPUTS := $(COMPILER_MODULE) \
+DEBUG_DISTRO_INPUTS := $(COMPILER_MODULE) $(HEAP_HEADER) \
 		$(COMPILER_RESOURCE) $(addprefix $(DOC_LINK_ROOT),$(DEBUG_DISTRO_SRC)) $(DEBUG_DISTRO_ADAM) \
 		$(addprefix $(DEBUG_DISTRO_ROOT)/,$(DEBUG_DISTRO_FILES)) Linux/MakeDistroTests.mk
 DEBUG_DISTRO_ARGS := --compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE) \
 		--compress-at $(COMPILER_RESOURCE).Z $(COMPILER_RESOURCE) \
-		$(foreach path,$(DEBUG_DISTRO_SRC),--compress-at $(path).Z $(DOC_LINK_ROOT)$(path)) \
+		$(foreach path,$(DEBUG_DISTRO_SRC),--compress-at $(path).Z $(call guest_header,$(path))) \
 		$(foreach path,$(DEBUG_DISTRO_ADAM),--compress-at $(path).Z $(path))
 $(DEBUG_DISTRO_ISO): $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) $(LOADER) $(ISO_TOOL) \
 		$(DEBUG_DISTRO_INPUTS) Linux/Fixtures/DebugDistroBoot.HC

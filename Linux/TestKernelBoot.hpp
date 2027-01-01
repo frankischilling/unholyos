@@ -125,10 +125,24 @@ static Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
   return result;
 }
 
-static uint64_t BootAllocationSize(uint64_t bytes)
+// Callers inspect the owner, allocation size and any requested payload.
+// The debug header keeps the call sites and live-list links between them.
+template<size_t Body=0>
+static std::array<uint64_t,Body+2> ReadAllocation(CMonitor &vm,uint64_t ptr)
+{
+  constexpr size_t words=sizeof(CMemUsed)/sizeof(uint64_t);
+  Check(ptr>=sizeof(CMemUsed),"Missing heap allocation");
+  const auto raw=ReadPhysical<words+Body>(vm,ptr-sizeof(CMemUsed));
+  std::array<uint64_t,Body+2> result{};
+  result[0]=raw[0];
+  std::copy_n(raw.begin()+words-1,1+Body,result.begin()+1);
+  return result;
+}
+
+static uint64_t BootAllocationSize(uint64_t bytes,size_t header=sizeof(CMemUsed))
 {
   Check(bytes <= 0x8000000, "Boot allocation is too large");
-  bytes = (bytes + 23) & ~uint64_t{7};
+  bytes = (bytes+header+7) & ~uint64_t{7};
   if (bytes < 1024)
     return bytes;
   uint64_t pages = CeilDiv(bytes + 24, 512);
@@ -149,15 +163,15 @@ static uint64_t VerifyCompilerAllocation(CMonitor &vm, uint64_t pointer,
                                          uint64_t owner, uint64_t bytes,
                                          bool aligned = false)
 {
-  Check(pointer >= 16, "Missing compiler allocation");
+  Check(pointer >= sizeof(CMemUsed), "Missing compiler allocation");
   auto allocation = pointer;
   if (aligned) {
     const auto displacement = int64_t(ReadPhysical<1>(vm, pointer - 8)[0]);
-    Check(displacement < 0 && (0 - uint64_t(displacement)) <= pointer - 16,
+    Check(displacement < 0 && (0 - uint64_t(displacement)) <= pointer - sizeof(CMemUsed),
           "Invalid aligned compiler allocation header");
     allocation += displacement;
   }
-  const auto header = ReadPhysical<2>(vm, allocation - 16);
+  const auto header = ReadAllocation(vm,allocation);
   const auto expected = CompilerAllocationSize(bytes);
   if (header != std::array<uint64_t, 2>{owner, expected}) {
     std::ostringstream message;
@@ -177,6 +191,40 @@ struct CCompilerState
   bool init_started = false, initialized = false;
   std::string unresolved;
 };
+
+// AsmHashLoad keeps the names and variable-length opcode records.
+// The internal classes have separate code and name allocations below.
+static uint64_t VerifyAsmDictionary(CMonitor &vm,uint64_t address,uint64_t owner)
+{
+  auto used=VerifyCompilerAllocation(vm,address,owner,sizeof(CHashTable));
+  const auto table=ReadPhysical<4>(vm,address);
+  used+=VerifyCompilerAllocation(vm,table[3],owner,1024*sizeof(uint64_t));
+  std::set<uint64_t> seen;
+  size_t records=0;
+  for (auto entry:ReadPhysical<1024>(vm,table[3]))
+    while (entry) {
+      Check(seen.insert(entry).second,"Loop in assembler dictionary");
+      const auto symbol=ReadPhysical<4>(vm,entry);
+      const auto type=uint32_t(symbol[2]);
+      if (type!=HTT_INTERNAL_TYPE) {
+        Check(type==HTT_OPCODE || type==HTT_REG ||
+              type==HTT_KEYWORD || type==HTT_ASM_KEYWORD,"Invalid assembler dictionary record");
+        const auto size=type==HTT_OPCODE ?
+            offsetof(CHashOpcode,ins)+uint16_t(symbol[3])*sizeof(CInst) :
+            type==HTT_REG ? sizeof(CHashReg) : sizeof(CHashGeneric);
+        used+=VerifyCompilerAllocation(vm,entry,owner,size);
+        used+=VerifyCompilerAllocation(vm,symbol[1],owner,ReadGuestName(vm,symbol[1]).size()+1);
+        ++records;
+      }
+      entry=symbol[0];
+    }
+  // The 1024 bucket array still occupies 17 pages in either layout.
+  // Only the table, records and names change by the header difference.
+  constexpr size_t expected=553;
+  Check(records==expected && used==0x10528+(1+2*expected)*(sizeof(CMemUsed)-16),
+        "Assembler dictionary allocation total differs");
+  return used;
+}
 
 static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
                                  const CBootSymbols &symbols, uint64_t owner,
@@ -215,6 +263,7 @@ static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
             u[3] == 909 && u[4] == 0xC00880888880 && u[5] == 0xFE &&
             u[6] == 0xF00000,
         "Invalid assembler or disassembler tables");
+  state.data_used+=VerifyAsmDictionary(vm,c[0],owner);
   state.data_used += VerifyCompilerAllocation(vm, u[0], owner, 924 * 8);
   state.data_used += VerifyCompilerAllocation(vm, u[1], owner, 909 * 8);
   for (const auto &type : compiler_internal_types) {
@@ -647,7 +696,7 @@ static uint64_t VerifyDeviceRanges(CMonitor &vm, const std::string &output,
     next = node[0];
   }
   Check(next == head && links[1] == prev, "Device range list does not close");
-  return expected.size() * 0x38;
+  return expected.size() * BootAllocationSize(sizeof(CMemRange));
 }
 
 static void VerifyKernelGlobals(CMonitor &vm, const std::string &output)

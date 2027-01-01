@@ -14721,7 +14721,7 @@ under `Kernel/Mem`. The two block pool aliases are public. The initialization
 flags and memory limits remain private aliases of the kernel's storage.
 
 `Adam/AMem.HC` is preserved from the pinned reference. `CmpHeapData`
-registers the non-debug `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
+registers the selected `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
 and complete `CHeapCtrl` layouts, including the zero-width aliases and
 typed free-list arrays. `Adam/AMem.UCPP` implements the seven desktop
 functions on the native allocator's queues and counters. Shared heaps
@@ -14736,8 +14736,32 @@ the HolyC function falls through after a newline. `Adam/AMem.asm` lets
 the final `PutChars` call return directly to the caller after both locks
 and the interrupt state have been restored. `test-adam-heap` checks
 the native path. `test-adam-mem` compiles the original HolyC in JIT
-and AOT probes at 512 and 3072 MiB. Debug heap traversal and concurrent
-SMP allocation still need separate coverage.
+and AOT probes at 512 and 3072 MiB.
+
+The [debug build](KernelConfiguration.md#trace-heap-allocations) selects
+the other declarations at lines 2776 and 2783 of `Kernel/KernelA.HH`.
+Both allocators append each 48-byte `CMemUsed` record to the heap's live
+list. `HeapCtrlWalk` checks those links under the same lock as its free
+list traversal. The HolyC entries in `Kernel/Mem/MAllocFree.asm` follow
+the return addresses in `_MALLOC` and `_FREE` and apply the reference's
+`mem_heap_limit` checks. Native C++ callers can omit the parent frame.
+The allocator records zero for the second address unless the parent
+lies higher in the current task's stack and both addresses pass the limit.
+
+Two assertions in the pinned source assume the default layout.
+`Kernel/Mem/MemPag.HC` requires the free link at offset zero, and
+`_FREE` in `Kernel/Mem/MAllocFree.HC` requires identical size offsets.
+In the debug declarations, `CMemUnused.next` starts at byte 24.
+The 40-byte free record stores its size at byte 32, where a live record
+has its back link. Both free paths unlink the record before copying
+the size from byte 40 to byte 32.
+
+`HeapDebugProbe.HC` checks the callers, removes a middle block, reuses
+it and tests a bad link on a private heap. `HeapWorkersProbe.HC` first
+leaves one block per CPU in a shared heap. The next pass mixes small and
+page allocations while each worker checks its own data. The serial
+report separates payload and list checks from the byte counter. The
+original DVD provides a comparison for the default layout only.
 
 `Kernel/Mem/BlkPool.UCPP` exposes `BlkPoolInit` and `BlkPoolAdd` from
 Terry A. Davis's `Kernel/Mem/BlkPool.HC`. The pool reserves enough whole

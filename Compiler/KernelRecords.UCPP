@@ -1517,6 +1517,9 @@ static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
   auto *u32 = FindType("U32", table);
   auto *i64 = FindType("I64", table);
   auto *u0 = FindType("U0", table);
+#ifdef UNHOLYOS_HEAP_DEBUG
+  auto *caller=FindType("U8",table)+1;
+#endif
   static_assert(sizeof(CHeapCtrl) == 0x460 &&
                 offsetof(CHeapCtrl, hc_signature) == 8 &&
                 offsetof(CHeapCtrl, locked_flags) == 0x10 &&
@@ -1531,6 +1534,18 @@ static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
     size_t offset;
     size_t count = 0;
   } members[]{
+#ifdef UNHOLYOS_HEAP_DEBUG
+      {"hc",unused,cls+1,offsetof(CMemUnused,hc)},
+      {"caller1",unused,caller,offsetof(CMemUnused,caller1)},
+      {"caller2",unused,caller,offsetof(CMemUnused,caller2)},
+      {"next",unused,unused+1,offsetof(CMemUnused,next)},
+      {"size",unused,i64,offsetof(CMemUnused,size)},
+      {"hc",used,cls+1,offsetof(CMemUsed,hc)},
+      {"caller1",used,caller,offsetof(CMemUsed,caller1)},
+      {"caller2",used,caller,offsetof(CMemUsed,caller2)},
+      {"next",used,used+1,offsetof(CMemUsed,next)},
+      {"last",used,used+1,offsetof(CMemUsed,last)},
+#else
       // The non-debug heap layout retains zero-width reference members.
       {"hc", unused, u0, 0},
       {"caller1", unused, u0, 0},
@@ -1542,6 +1557,7 @@ static CHashClass *CmpHeapData(CHashTable *table, CHashClass *task)
       {"caller2", used, u0, 8},
       {"next", used, u0, 8},
       {"last", used, u0, 8},
+#endif
       {"size", used, i64, offsetof(CMemUsed, size)},
       {"start", used, u0, sizeof(CMemUsed)},
       {"next", block, block + 1, offsetof(CMemBlk, next)},

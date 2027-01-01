@@ -34,13 +34,13 @@ U0 HashHeapProbe()
   try {
     HashGenericAdd(big,HTT_MODULE,1,2,3,task);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==64) bits|=8;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==48+sizeof(CMemUsed)) bits|=8;
     Fs->catch_except=TRUE;
   }
   try {
     FramePtrAdd(big,7,task);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==128) bits|=16;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==96+2*sizeof(CMemUsed)) bits|=16;
     Fs->catch_except=TRUE;
   }
   entry=HashGenericAdd("e",HTT_MODULE,11,22,33,task);
@@ -58,7 +58,7 @@ U0 HashHeapProbe()
     Fs->data_heap=save;
   } catch {
     Fs->data_heap=save;
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==used+152) bits|=128;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==used+104+3*sizeof(CMemUsed)) bits|=128;
     Fs->catch_except=TRUE;
   }
   if ((entry=HashFind("one",table,HTT_FRAME_PTR)) && !entry->user_data0 &&
@@ -72,7 +72,7 @@ U0 HashHeapProbe()
     Fs->data_heap=save;
   } catch {
     Fs->data_heap=save;
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==used+152) bits|=512;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==used+104+3*sizeof(CMemUsed)) bits|=512;
     Fs->catch_except=TRUE;
   }
   Free(def->sub_idx);

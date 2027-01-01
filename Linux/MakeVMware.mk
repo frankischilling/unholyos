@@ -74,6 +74,21 @@ test-vmware-fresh-reader: $(VMWARE_FRESH)
 
 test: test-vmware-fresh-reader
 
+VMWARE_HEAP := $(BUILD)/Linux/TestVMwareHeap
+$(VMWARE_HEAP): Linux/TestVMwareHeap.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp $(HOST_COMPRESS)
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
+
+.PHONY: vmware-heap test-vmware-heap
+vmware-heap: $(VMWARE_HEAP) $(VMWARE_TOOL) $(RUN_ISO) \
+             $(addprefix Linux/Fixtures/,HeapDebugProbe.HC PagePoolProbe.HC TaskPageProbe.HC HeapWorkersProbe.HC)
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)/heap"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/heap/stock.iso" "$(VMWARE_DIR)/TempleOS-Heap"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/heap/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Heap"
+
+test-vmware-heap: $(VMWARE_HEAP)
+	$< report "$(VMWARE_DIR)/TempleOS-Heap/serial.log" "$(VMWARE_DIR)/UnholyOS-Heap/serial.log" $(or $(VMWARE_CPUS),1)
+
 VMWARE_SYMBOLS := $(BUILD)/Linux/TestVMwareSymbols
 $(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp \
                    Linux/Bootstrap/RedSeaMedia.hpp Linux/TestSymbolLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP \

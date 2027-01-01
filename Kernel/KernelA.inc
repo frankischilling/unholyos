@@ -81,6 +81,13 @@
 %define HC_BP			0
 %define HC_SIGNATURE		8
 %define HC_MEM_TASK		0x28
+%ifdef UNHOLYOS_HEAP_DEBUG
+%define CMemUsed_NEXT		24
+%define CFG_HEAP_DBG		1
+%else
+%define CMemUsed_NEXT		8
+%define CFG_HEAP_DBG		0
+%endif
 %define HC_NEXT_UM		0x50
 %define HC_LAST_UM		0x58
 %define CTask_SIGNATURE		8

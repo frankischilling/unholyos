@@ -15,6 +15,10 @@ I64 AdamHeapProbe()
   CMemBlk *m=buf,*n=buf+1024;
   CMemUnused *u=buf+32,*v=buf+96,*w=buf+1056;
 
+#if _CFG_HEAP_DBG
+  a->next_um=a->last_um=(&a->next_um)(U8 *)-offset(CMemUsed.next);
+  b->next_um=b->last_um=(&b->next_um)(U8 *)-offset(CMemUsed.next);
+#endif
   task->code_heap=task->data_heap=a;
   a->alloced_u8s=1600;
   a->used_u8s=1000;

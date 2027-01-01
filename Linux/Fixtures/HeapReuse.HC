@@ -26,31 +26,32 @@ _extern _HEAP_RECYCLE U8 *HeapRecycle(U8 *p,CHeapCtrl *hc,I64 *regs);
 
 I64 HeapBoundaries(CHeapCtrl *hc)
 {
-  I64 i,bits=0;
+  // The last hash bucket and the first whole-page request differ by one byte.
+  I64 i,bits=0,limit=MEM_HEAP_HASH_SIZE-8-sizeof(CMemUsed);
   U8 *a[24],*p,*q,*base;
   CMemBlk *blk;
   for (i=0;i<24;i++) {
-    if (i&1) a[i]=CAlloc(1000,hc);
-    else a[i]=MAlloc(1000,hc);
-    MemSet(a[i],i+1,1000);
+    if (i&1) a[i]=CAlloc(limit,hc);
+    else a[i]=MAlloc(limit,hc);
+    MemSet(a[i],i+1,limit);
   }
   blk=hc->next_mem_blk;
   if (blk==hc->last_mem_blk && blk==hc->last_mergable &&
       blk->pags==67 && hc->alloced_u8s==67*MEM_PAG_SIZE) bits|=1;
-  if (hc->used_u8s==24*1016 && hc->bp->used_u8s==hc->alloced_u8s) bits|=2;
+  if (hc->used_u8s==24*(MEM_HEAP_HASH_SIZE-8) && hc->bp->used_u8s==hc->alloced_u8s) bits|=2;
   for (i=0;i<24;i++) {
-    if (*a[i]!=i+1 || a[i][999]!=i+1 || MSize(a[i])!=1000) throw('Heap');
+    if (*a[i]!=i+1 || a[i][limit-1]!=i+1 || MSize(a[i])!=limit) throw('Heap');
     Free(a[i]);
   }
-  p=CAlloc(1000,hc);
-  if (p==a[23] && !*p && !p[999]) bits|=4;
+  p=CAlloc(limit,hc);
+  if (p==a[23] && !*p && !p[limit-1]) bits|=4;
   Free(p);
-  p=MAlloc(1001,hc);
+  p=MAlloc(limit+1,hc);
   if (MSize2(p)==3*MEM_PAG_SIZE-sizeof(CMemBlk) && MSize2(p)==hc->used_u8s &&
       hc->last_mem_blk->pags==3 && hc->last_mem_blk->last==blk) bits|=8;
   Free(p);
-  q=CAlloc(1001,hc);
-  if (p==q && !*q && !q[1000] && MHeapCtrl(q)==hc) bits|=16;
+  q=CAlloc(limit+1,hc);
+  if (p==q && !*q && !q[limit] && MHeapCtrl(q)==hc) bits|=16;
   Free(q);
   p=MAllocAligned(56,64,hc,5);
   base=p+p(I64 *)[-1];
@@ -59,7 +60,7 @@ I64 HeapBoundaries(CHeapCtrl *hc)
   if (q==base && (p(U64)&63)==5 && MSize(q)==136) bits|=32;
   Free(q);
   if (!hc->used_u8s && hc->last_mem_blk==blk && hc->bp->free_pag_hash[3]) bits|=64;
-  p=AMAlloc(-23);
+  p=AMAlloc(-sizeof(CMemUsed)-7);
   if (!MSize(p) && MHeapCtrl(p)==adam_task->data_heap) bits|=128;
   Free(p);
   return bits;
@@ -77,7 +78,7 @@ U0 HeapReuse()
   b=MAlloc(39,hc);
   Free(b);
   p=HeapRecycle(a,hc,regs);
-  if (regs[0]==56 && regs[1]==b-sizeof(CMemUsed) && regs[2]==hc)
+  if (regs[0]==sizeof(CMemUsed)+40 && regs[1]==b-sizeof(CMemUsed) && regs[2]==hc)
     bits|=1;
   if (p==a && regs[3]==a && !regs[4] && regs[6]==hc)
     bits|=2;
@@ -88,7 +89,7 @@ U0 HeapReuse()
     bits|=8;
   Free(p);
   try {
-    for (i=-23;i<=0;i++) {
+    for (i=-sizeof(CMemUsed)-7;i<=0;i++) {
       p=MAlloc(i,hc);
       j=MSize2(p);
       Free(p);

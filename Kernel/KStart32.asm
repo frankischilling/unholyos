@@ -70,7 +70,7 @@ SECTION .data
 	KCFG_INIT_BYTE sys_heap_init_flag,sys_heap_init_val,KCFG_HEAP_INIT
 	KCFG_INIT_BYTE sys_var_init_flag,sys_var_init_val,KCFG_VAR_INIT
 SYS_STAFF_MODE_FLAG:	DB KCFG_STAFF_MODE
-SYS_HEAP_DBG_FLAG:	DB 0
+SYS_HEAP_DBG_FLAG:	DB CFG_HEAP_DBG
 
 SECTION .rodata
 ALIGN 8

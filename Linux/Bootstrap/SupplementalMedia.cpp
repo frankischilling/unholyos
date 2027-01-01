@@ -261,7 +261,11 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
       const auto path=entry.path().lexically_relative(root).generic_string();
       const auto name=path+".Z";
       const auto original=FileRead(entry.path());
-      Require(Expand(name,FindFile(dvd,name))==original,"Wrong project source: "+name);
+      const auto installed=Expand(name,FindFile(dvd,name));
+      if (path=="Kernel/KernelA.HH")
+        VerifyProjectHeader(installed,original);
+      else
+        Require(installed==original,"Wrong project source: "+name);
       Require(Expand(name,FindFile(dvd,"Doc/Source/"+name))==original,
               "Wrong DolDoc source: "+name);
       Require(!dvd.contains(path),"Duplicate uncompressed project source: "+path);
