@@ -224,6 +224,107 @@ Bool OpenRootSelected(CDrv *dv)
         !MemCmp(dv->cur_fat_blk,dv->bd->RAM_dsk+dv->fat1*BLK_SIZE,BLK_SIZE);
 }
 
+// Change the mode in FileNameAbs, after FOpen counted 'c' but before
+// it checks 'w' and '+'. Keep the allocation hooks free of symbol lookups.
+CTask *mode_owner;
+CFile *mode_file;
+U8 mode_text[260],*mode_buf,*mode_name;
+I64 mode_allocs,mode_late,mode_dirs,mode_flags[2],mode_names,mode_release;
+
+U0 OpenModeAlloc(U8 *p)
+{
+  if (Fs!=mode_owner) return;
+  mode_allocs++;
+  if (mode_allocs==1)
+    mode_file=p;
+  else if (mode_allocs==2 && mode_late)
+    mode_text[1]=mode_late;
+  else if (mode_dirs<2 && MSize(p)==sizeof(CDirContext)) {
+    if (mode_file->de.full_name) Bts(&mode_names,mode_dirs);
+    mode_flags[mode_dirs++]=mode_file->flags;
+  }
+}
+
+U0 OpenModeFree(U8 *p)
+{
+  if (Fs!=mode_owner || mode_file->clus_buf!=mode_buf ||
+      mode_file->de.full_name!=mode_name) return;
+  if (!mode_release && p==mode_buf) mode_release=1;
+  else if (mode_release==1 && p==mode_name) mode_release=2;
+  else if (mode_release==2 && p==mode_file) mode_release=3;
+}
+
+Bool OpenModeClose(CFile *f)
+{
+  U8 *s=ext[EXT_HEAPLOG_FREE];
+  mode_release=0;
+  mode_buf=f->clus_buf;
+  mode_name=f->de.full_name;
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    ext[EXT_HEAPLOG_FREE]=&OpenModeFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    FClose(f);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_FREE]=s;
+  } else FClose(f);
+  POPFD
+  return mode_release==3;
+}
+
+I64 OpenModes()
+{
+  I64 i,bits=0,flags;
+  static I64 cl[8]={303,135,304,135,307,307,307,307};
+  static I64 allocs[8]={84,90,90,90,90,45,45,45};
+  U8 *saved=ext[EXT_HEAPLOG_MALLOC];
+  CFile *f;
+  Bool okay;
+  for (i=0;i<8;i++) {
+    mode_allocs=mode_late=mode_dirs=mode_names=0;
+    MemSet(mode_text,0,sizeof(mode_text));
+    mode_text[0]='w';
+    switch (i) {
+      case 0:MemSet(mode_text+1,'c',256);break;
+      case 1:MemSet(mode_text+1,'c',257);break;
+      case 2:MemSet(mode_text,'w',256);break;
+      case 3:mode_text[1]='c';mode_late=' ';break;
+      case 4:mode_late='c';break;
+      case 5:mode_late='+';break;
+      case 6:MemSet(mode_text+1,'+',256);break;
+      case 7:mode_text[1]='+';break;
+    }
+    f=NULL;
+    PUSHFD
+    CLI
+    if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+      mode_owner=Fs;
+      ext[EXT_HEAPLOG_MALLOC]=&OpenModeAlloc;
+      LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+      f=FOpen("MODE.BIN.C",mode_text,i+1);
+      LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+      ext[EXT_HEAPLOG_MALLOC]=saved;
+    }
+    POPFD
+    if (!f) throw('File');
+    flags=FF_WRITE|FF_NEEDS_WRITE;
+    if (i<=1 || i==3) flags|=FF_CONTIGUOUS;
+    okay=mode_file==f && mode_allocs==allocs[i] && f->flags==flags &&
+          mode_flags[0]==flags && f->de.clus==cl[i] &&
+          f->de.size==MinI64(i+1,5)*BLK_SIZE;
+    if (i<5)
+      okay=okay && mode_dirs==2 && mode_names==2 &&
+            mode_flags[1]==(flags|FF_NEW_FILE);
+    else
+      okay=okay && mode_dirs==1 && !mode_names;
+    if (OpenModeClose(f) && okay) Bts(&bits,i);
+    mode_owner=NULL;
+  }
+  if (Del("MODE.BIN.C",,,FALSE)!=1) throw('File');
+  return bits;
+}
+
 I64 OpenSectors()
 {
   CFile *f;
@@ -271,6 +372,7 @@ I64 OpenSectors()
     Free(d.full_name);
     if (okay && OpenRootSelected(dv)) Bts(&bits,3+i);
   }
+  bits|=OpenModes<<8;
   Cd(saved);
   BlkDevDel(bd);
   Free(ram);

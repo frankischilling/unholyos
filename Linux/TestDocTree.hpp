@@ -65,7 +65,7 @@ constexpr CTextProbe doc_tree_probes[]{
     {"stream-context","/StreamFrames.HC","","Stream context "," DONE",
      "Stream context 3FFFFFFFFFF DONE\n",{},true},
     {"print-frames","/PrintFrames.HC","","Print frames "," DONE",
-     "Print frames 88 88 88 DONE\n",{},true},
+     "Print frames 88 88 88 19 DONE\n",{},true},
     {"doc-tree-errors","/DocTreeErrors.HC","","Tree file errors "," DONE",
      "Tree file errors FFFFFFFF DONE\n",doc_tree_errors,true}};
 

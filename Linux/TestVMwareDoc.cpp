@@ -192,6 +192,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
+  start+="\n"+Source("MacroTime.HC");
   start+="\n"+Source("HelpFrames.HC");
   start+="\n"+Source("SortFrames.HC");
   start+="\n"+Source("SortTime.HC");
@@ -296,10 +297,12 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,32> samples{{
+  std::array<CSamples,34> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
+    {"Macro clocks ","32 conversions of 128 key messages,"},
+    {"File clocks ","32 reads of Now,"},
     {"Open clocks RedSea ","32 RedSea replacements and reopens,"},
     {"Open clocks FAT32 ","32 FAT32 replacements and reopens,"},
     {"Image clocks 0 ","256 nested image pairs, cache off,"},
@@ -350,7 +353,8 @@ struct CTimings
   {
     Check(started,"Missing MakeAdam timing");
     for (const auto &sample:samples)
-      Check(sample.count==sample.ticks.size(),"Incomplete timing run");
+      if (sample.count!=sample.ticks.size())
+        throw std::runtime_error("Incomplete samples for "+std::string(sample.prefix));
   }
 };
 
@@ -505,7 +509,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Try frames ","3 FFF FFF FF DONE"},
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
-      {"Print frames ","88 88 88 DONE"},
+      {"Print frames ","88 88 88 19 DONE"},
       {"Scan callers ","3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE"},
       {"StreamDoc ","42 1 DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
@@ -529,7 +533,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
       {"Stream calls ","FFFFF FFFFF FFFFF FFFFF 3FFF DONE"},
       {"Stream recovery ","1FFFFFFFFFFF 1FFFFFFFFFFF 1FFFFFFFFFFF DONE"},
-      {"Open calls ","FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE"},
+      {"Open calls ","FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 FF7F DONE"},
       {"FAT calls ","FFFC33CF FFFC33CF FFFFFFFF FFFFFFFF DONE"},
       {"Init calls ","FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF FFFFFFFFFF DONE"},
       {"Drive delete ","3FFFF 3FFFF 3FFFF 3FFFF DONE"},

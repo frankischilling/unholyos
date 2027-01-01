@@ -115,8 +115,6 @@ GLOBAL YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC
-GLOBAL SysMacroStripKeyHC,Cmd2MTHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
-GLOBAL PopUpMacroMenuHC,MacroTaskHC,EdMacroUtilHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
 GLOBAL DocTreeWriteJoinHC,DocTreeAppendJoinHC,ExeDocHC,DocTreeExeHC,DocTreeFExeHC
 GLOBAL RegCacheHC,RegInitHC
@@ -326,8 +324,6 @@ EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp
-EXTERN SysMacroStripKeyCpp,Cmd2MT,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
-EXTERN PopUpMacroMenuCpp,MacroTaskCpp,EdMacroUtilCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
 EXTERN ExeDocCpp,DocTreeExeCpp,DocTreeFExeCpp
 EXTERN RegCacheCpp,RegInitCpp
@@ -1242,14 +1238,6 @@ HOLYC_CPP ClipDelHC,ClipDelCpp,0
 HOLYC_CPP ClipCopyHC,ClipCopyCpp,1
 HOLYC_CPP ClipCutHC,ClipCutCpp,1
 HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
-HOLYC_COMMAND SysMacroStripKeyHC,SysMacroStripKeyCpp,3,0,HC_CALL_USER
-HOLYC_COMMAND Cmd2MTHC,Cmd2MT,1,0,HC_CALL_PRINT_HEAP
-HOLYC_COMMAND SysMacro2StrHC,SysMacro2StrCpp,1,0,HC_CALL_USER
-HOLYC_COMMAND PlaySysMacroHC,PlaySysMacroCpp,1,0,HC_CALL_PRINT_HEAP
-HOLYC_COMMAND EdInsCapturedMacroHC,EdInsCapturedMacroCpp,0,0,HC_CALL_PRINT_HEAP
-HOLYC_CPP PopUpMacroMenuHC,PopUpMacroMenuCpp,0
-HOLYC_COMMAND MacroTaskHC,MacroTaskCpp,1,0,HC_CALL_USER
-HOLYC_CPP EdMacroUtilHC,EdMacroUtilCpp,0
 HOLYC_COMMAND DocTreeFindHC,DocTreeFindCpp,5,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DocTreeFFindHC,DocTreeFFindCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocTreeMakeHC,DocTreeMakeCpp,2,0,HC_CALL_PRINT_HEAP

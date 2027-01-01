@@ -916,7 +916,7 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
 
 static bool FAT32FindPos(const CDrv &dv, uint32_t dir, const char *name,
                          CRedSeaDirEntry &entry, CFATDirSpace *space,
-                         uint64_t flags, bool selected = false)
+                         uint64_t flags,bool selected=false,CFAT32StreamLinks *inspect=nullptr)
 {
   uint64_t size;
   bool found = false;
@@ -929,7 +929,7 @@ static bool FAT32FindPos(const CDrv &dv, uint32_t dir, const char *name,
                found = true;
                return 1;
              },
-             size, name, flags, selected,space) &&
+             size,name,flags,selected,space,0,nullptr,inspect) &&
          found;
 }
 
@@ -944,6 +944,16 @@ bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,
     return false;
   return FAT32FindPos(dv, dir, name, entry, nullptr, flags,
                       dv.cur_fat_blk != nullptr);
+}
+
+// This extra directory guard must leave the sector selected by Del
+// for the next DrvFATBlkSet in FAT32AllocContiguousClus.
+bool FAT32StreamIsDir(CDrv &dv,uint64_t dir,const char *name)
+{
+  CDiskLock lock(dv);
+  CFAT32StreamLinks links;
+  CRedSeaDirEntry entry;
+  return FAT32FindPos(dv,dir,name,entry,nullptr,FUF_JUST_DIRS,false,&links);
 }
 
 static bool FAT32ReadWhole(CDrv &dv, uint32_t c, uint8_t *buf, size_t bytes)

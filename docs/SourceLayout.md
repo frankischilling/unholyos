@@ -9275,8 +9275,11 @@ guest heap. [CopyFailureProbe.HC](../Linux/Fixtures/CopyFailureProbe.HC)
 removes the destination directory while copying an empty file and
 write-protects a compressed destination. The probe measures 67,520
 bytes left in the task heap in the first case and 728 in the second
-on both systems. It also checks the exception, working directory, lock
-owners and a subsequent copy. Both guests report `1FF`.
+on both systems with the original heap layout. Each case retains six
+blocks. With `HEAP_DEBUG=1` each block has 32 extra header bytes, so
+the expected totals are 67,712 and 920. The probe also checks the
+exception, working directory, lock owners and a subsequent copy.
+Both guests report `1FF`.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
@@ -9383,6 +9386,23 @@ with `DskBlk.HC::BlkRead` while leaving the cache order alone.
 `OpenSectors` in the same fixture allocates files
 across three FAT sectors. On both guests the root directory keeps sector
 zero selected through creation, replacement, update, close and readback.
+
+`OpenModes` uses the gaps left by those replacements. In
+`Kernel/BlkDev/DskCFile.HC::FOpen`, the count of `c` characters comes
+before `FileNameAbs`. The tests for `w` and `+` come after the cluster
+buffer allocation. A heap callback changes the mode between those reads.
+The callback also checks when the handle acquires its flags and full name.
+On close the fields still contain the original pointers when the allocator
+receives the handle. The test compares the addresses without reading the
+released storage.
+
+With 256 copies of `c`, TempleOS sets `FF_CONTIGUOUS` on the handle.
+`ClusAlloc` reads the low byte of the count, which is zero. On this disk
+the ordinary allocator returns cluster 303. With 257 copies it takes the
+contiguous path and returns 135. The extra directory check in the rewrite
+uses `DrvFATInspect` so it leaves the sector selected by `Del` alone.
+That lets the contiguous search issue the same two reads through
+`DrvFATBlkSet` when it starts over at the root.
 
 `ClusNumNext`, `ClusBlkRead`, and `ClusBlkWrite` hold the drive lock
 across the whole chain walk, as in `Kernel/BlkDev/DskClus.HC`.
@@ -13204,10 +13224,17 @@ The macro menu uses the original `SM_` choices and the expression
 The caller owns the resulting 168-byte `CMacroTmp`. Its buffer starts at
 byte 24. `SysMacro2Str` frees each temporary after copying it, keeping
 the previous character state locally so it never reads a freed node.
-With heap logging enabled the trace goes through `Cmd2MT` and `StrPrint`.
-Otherwise the recorder quotes characters with `MPrintQ` and writes the
-three hexadecimal message arguments with `StrPrintHex`. Both paths
-allocate the same temporary records and the same output buffer.
+With heap logging or a debug heap, the caller chain goes through
+`Cmd2MT` and `StrPrint`. The recorder checks for logging before
+converting or releasing each entry. Otherwise it uses the same
+`MPrintQ` and `StrPrintHex` bodies directly. The module imports both
+from the kernel. Both paths allocate the same records and buffer.
+
+For plain `%X`, `Kernel/StrPrint.UCPP` counts the significant nibbles
+and calls `StrPrintHex`. A zero still takes one digit. If the field
+crosses the buffer boundary, the writer passes the digits through
+the usual growth path. Widths, flags and lowercase digits still go
+through the general number formatter.
 
 `PlaySysMacro` sends each repetition through `InStr` for the focused
 caller or `XTalkStrWait` for another task. `EdInsCapturedMacro` sends

@@ -72,6 +72,8 @@ static CDocBindings DocBindings()
       throw std::runtime_error("Expected a kernel binding for "+std::string(label));
     value.remove_prefix(prefix.size());
     value.remove_suffix(1);
+    if (value.starts_with('&'))
+      value.remove_prefix(1);
     bind(std::string(label),std::string(value));
   }
   return result;

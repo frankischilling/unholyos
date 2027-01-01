@@ -163,7 +163,7 @@ constexpr CTextProbe storage_services_probes[]{
     {"stream-recovery", "/StreamRecovery.HC", "", "Stream recovery ",
      "DONE", "Stream recovery 1FFFFFFFFFFF 1FFFFFFFFFFF 1FFFFFFFFFFF DONE\n", recovery_exceptions, true},
     {"open-calls", "/OpenCalls.HC", "", "Open calls ",
-     "DONE", "Open calls FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE\n", open_call_exceptions, true},
+     "DONE", "Open calls FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 FF7F DONE\n", open_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",
      "DONE", "Whole file full FFFFFFFF FFFFFFFF DONE\n", whole_full_exceptions, true},
     {"whole-calls", "/WholeCalls.HC", "", "Whole calls ", "DONE",

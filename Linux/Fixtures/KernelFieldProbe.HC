@@ -40,7 +40,8 @@ I64 KernelFieldProbe()
   U16 w=0x1234;
   U8 b=0x12;
 
-  if (!abi_heap_dbg && !abi_staff_mode)
+  if (abi_heap_dbg==_CFG_HEAP_DBG && sizeof(CMemUsed)==16+32*abi_heap_dbg &&
+      !abi_staff_mode)
     checks|=1;
   if (0<abi_heap_base<abi_heap_limit<abi_physical_space &&
         abi_mapped_space(U64)-abi_physical_space(U64)==0x100000000 &&

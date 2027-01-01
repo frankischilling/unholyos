@@ -906,6 +906,16 @@ export EdCharDelHC EdCharDel
 export ChkDollarBufSizeHC ChkDollarBufSize
 export EdCharInsHC EdCharIns
 export EdLineDelHC EdLineDel
+export SysMacroStripKeyHC SysMacroStripKey
+export Cmd2MTHC Cmd2MT
+export SysMacro2StrHC SysMacro2Str
+export PlaySysMacroHC PlaySysMacro
+export EdInsCapturedMacroHC EdInsCapturedMacro
+export PopUpMacroMenuHC PopUpMacroMenu
+export MacroTaskHC MacroTask
+export EdMacroUtilHC EdMacroUtil
+export captured_macro_name captured_macro_name
+export sys_macro_repeat_n sys_macro_repeat_n
 export DocPutKeyHC DocPutKey
 export KDDocPutKeyHC KDDocPutKey
 export EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
@@ -1059,6 +1069,8 @@ import native PressAKeyCpp __unholyos_sysv.PressAKeyCpp
 import native DskChgCpp __unholyos_sysv.DskChgCpp
 import native PutExceptCpp __unholyos_sysv.PutExceptCpp
 import native StrCpyCpp __unholyos_sysv.StrCpyCpp
+import native MPrintQCpp __unholyos_sysv.MPrintQCpp
+import native StrPrintHexCpp __unholyos_sysv.StrPrintHexCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native DocSizeCpp __unholyos_sysv.DocSizeCpp
 import native CallExtStr0 __unholyos_sysv.CallExtStr0
@@ -1503,9 +1515,10 @@ import holyc ThrowHC throw
 import holyc MsgHC Msg
 import holyc InHC In
 import holyc InStrHC InStr
-import holyc SysMacroStripKeyHC SysMacroStripKey
-import holyc PlaySysMacroHC PlaySysMacro
-import holyc EdMacroUtilHC EdMacroUtil
+import holyc JobDelHC JobDel
+import holyc TaskValidateHC TaskValidate
+import holyc WinRefocusHC WinRefocus
+import holyc XTalkStrWaitHC XTalkStrWait
 import holyc PostMsgWaitHC PostMsgWait
 import holyc TaskWaitHC TaskWait
 import holyc XTalkWaitHC XTalkWait
@@ -1615,6 +1628,7 @@ import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
 import data char_bmp_dec_numeric char_bmp_dec_numeric
 import data char_bmp_hex_numeric char_bmp_hex_numeric
 import data char_bmp_displayable char_bmp_displayable
+import data char_bmp_macro char_bmp_macro
 import data char_bmp_printable char_bmp_printable
 import data char_bmp_safe_dollar char_bmp_safe_dollar
 import data char_bmp_non_eol char_bmp_non_eol
@@ -1666,6 +1680,7 @@ import data scrncast scrncast
 import data sys_focus_task sys_focus_task
 import data sys_clip_doc sys_clip_doc
 import data sys_macro_head sys_macro_head
+import data sys_macro_lock __unholyos_sysv.sys_macro_lock
 import data sys_macro_task sys_macro_task
 import data sys_task_being_scrn_updated sys_task_being_scrn_updated
 import data sys_os_version sys_os_version

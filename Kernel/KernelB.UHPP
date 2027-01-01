@@ -759,6 +759,7 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
 bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *directory,
                     const char *mask, uint64_t flags, CDirEntry *parent,
                     CDirEntry *&res, uint64_t &dir_size,uint64_t *error);
+bool FAT32StreamIsDir(CDrv &dv,uint64_t dir,const char *name);
 bool FAT32StreamExtent(const CFile &f,uint64_t end,bool guest);
 bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image=false);
 bool FAT32StreamCommit(CFile &f, const char *path);
