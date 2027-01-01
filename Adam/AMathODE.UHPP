@@ -77,6 +77,9 @@ static_assert(offsetof(CMathODE, flags) == 16 &&
               offsetof(CMathODE, mp_derive) == 312 &&
               offsetof(CMathODE, n_internal) == 32 &&
               offsetof(CMathODE, h) == 128 &&
+              offsetof(CMathODE, h_min) == 136 &&
+              offsetof(CMathODE, h_max) == 144 &&
+              offsetof(CMathODE, tolerance_internal) == 168 &&
               offsetof(CMathODE, state_internal) == 192 &&
               offsetof(CMathODE, state_scale) == 208 &&
               offsetof(CMathODE, tmp0) == 224 &&

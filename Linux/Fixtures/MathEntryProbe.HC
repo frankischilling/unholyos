@@ -43,6 +43,47 @@ Bool MathEntry(U8 *name,U8 *source,U8 *index,I64 flags,Bool published=TRUE)
         !f->import_name && !!(f->type&HTF_PUBLIC)==published;
 }
 
+// Compare the native register call with each of the 1,728 HolyC results.
+asm {
+_MATH_CLAMP_REGS::
+  PUSH RBP
+  MOV RBP,RSP
+  PUSH RDI
+  PUSH RSI
+  MOV RAX,U64 16[RBP]
+  MOV RDI,U64 24[RBP]
+  MOV RSI,U64 32[RBP]
+  MOV RDX,U64 40[RBP]
+  CALL RAX
+  POP RSI
+  POP RDI
+  POP RBP
+  RET1 32
+}
+_extern _MATH_CLAMP_REGS U64 MathClampRegs(U8 *addr,F64 a,F64 b,F64 c);
+
+U64 math_bounds[12]={0xFFF0000000000000,0xC008000000000000,
+  0x8000000000000000,0,1,0x8000000000000001,
+  0x4002000000000000,0x4008000000000000,0x7FF0000000000000,
+  0x7FF8000000001234,0xFFF8000000005678,0x7FF0000000001234};
+Bool MathBounds()
+{
+  I64 i,j,k,h=0;
+  U64 x;
+  F64 *v=math_bounds;
+  CHashExport *p=HashFind("__unholyos_sysv.ClampCpp",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (!p && HashFind("__unholyos_sysv.MSize",Fs->hash_table,HTT_EXPORT_SYS_SYM))
+    return FALSE;
+  for (i=0;i<12;i++)
+    for (j=0;j<12;j++)
+      for (k=0;k<12;k++) {
+        x=Clamp(v[i],v[j],v[k])(U64);
+        if (p && x!=MathClampRegs(p->val,v[i],v[j],v[k])) return FALSE;
+        h=(h^x)*0x100000001B3;
+      }
+  return h==0x8D065E1FBE5E54DB;
+}
+
 U0 MathEntryProbe()
 {
   I64 i,checks=0,old_rsp;
@@ -81,6 +122,8 @@ U0 MathEntryProbe()
     checks|=64;
   if (MathPowerRegs)
     checks|=128;
+  if (MathBounds)
+    checks|=256;
   "Math entries %X DONE\n",checks;
 }
 

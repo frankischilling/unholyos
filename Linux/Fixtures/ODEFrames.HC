@@ -146,6 +146,55 @@ Bool ODFEuler()
   return okay;
 }
 
+F64 *odf_swap;
+I64 odf_hash;
+
+U0 ODFStage(CMathODE *o,F64 t,F64 *state,F64 *dst)
+{
+  I64 i;
+  odf_hash=(odf_hash^t(I64))*0x100000001B3;
+  for (i=0;i<2;i++) {
+    odf_hash=(odf_hash^state[i](I64))*0x100000001B3;
+    dst[i]=t-state[i];
+  }
+  if (!odf_calls++) {
+    o->n_internal=1;
+    o->array_base=odf_swap;
+    ODERstPtrs(o);
+    o->h=4.0;
+  }
+  o->t+=1.0;
+}
+
+Bool ODFKarp()
+{
+  CMathODE *o=ODENew(2);
+  F64 *base=o->array_base;
+  I64 i;
+  odf_calls=odf_hash=0;
+  odf_swap=CAlloc(12*2*sizeof(F64));
+  o->state_internal[0]=2.0;
+  o->state_internal[1]=-4.0;
+  o->DstateDt[0]=3.0;
+  o->DstateDt[1]=-1.0;
+  o->h=0.25;
+  o->t=1.0;
+  o->derive=&ODFStage;
+  ODECashKarp(o);
+  o->array_base=base;
+  o->n_internal=2;
+  ODERstPtrs(o);
+  for (i=0;i<2;i++) {
+    odf_hash=(odf_hash^o->tmp6[i](I64))*0x100000001B3;
+    odf_hash=(odf_hash^o->tmp7[i](I64))*0x100000001B3;
+  }
+  for (i=0;i<24;i++)
+    if (odf_swap[i](I64)) break;
+  Free(odf_swap);
+  ODEDel(o);
+  return i==24 && odf_calls==5 && odf_hash==0x17AC9357A81B516F;
+}
+
 U0 ODFLog(U8 *p)
 {
   I64 j;
@@ -194,6 +243,61 @@ Bool ODFHeap()
   return TRUE;
 }
 
+// Check times and all twelve arrays against Terry A. Davis's Adam/AMathODE.HC.
+I64 odg_n,odg_calls,odg_hash;
+U0 ODGridSlope(CMathODE *,F64 t,F64 *state,F64 *dst)
+{
+  I64 i;
+  odg_calls++;
+  if (odg_calls>160) throw('Over',TRUE);
+  odg_hash=(odg_hash^t(U64))*0x100000001B3;
+  for (i=0;i<odg_n;i++)
+    dst[i]=state[(i+1)%odg_n]-t;
+}
+Bool ODGrid()
+{
+  I64 i,j,k,s,tries=0,steps=0,loops=0;
+  U64 *array,result=0;
+  F64 tol;
+  CMathODE *o;
+  for (k=0;k<6;k++) {
+    odg_n=(1<<k)+k;
+    for (j=0;j<5;j++) {
+      tol=1.0;
+      for (i=0;i<3*j;i++) tol/=10;
+      odg_hash=0;
+      for (s=0;s<16;s++) {
+        o=ODENew(odg_n,tol);
+        o->derive=&ODGridSlope;
+        o->t=(s-4)/9.0;
+        o->h=(s+1)/8.0;
+        o->h_min=1e-7;
+        o->h_max=3.0;
+        if (!s) o->h_min=o->h_max=o->h;
+        odg_calls=0;
+        MemSet(o->array_base,0,12*odg_n*8);
+        for (i=0;i<odg_n;i++) {
+          o->state_internal[i]=(i-s)/7.0;
+          o->state_scale[i]=0.125+(i+1)/3.0;
+        }
+        ODECallDerivative(o,o->t,o->state_internal,o->DstateDt);
+        ODERK5OneStep(o);
+        array=o->array_base;
+        for(i=0;i<12*odg_n;i++)
+          odg_hash=(odg_hash^array[i])*0x100000001B3;
+        odg_hash=(odg_hash^o->h(U64))*0x100000001B3;
+        odg_hash=(odg_hash^o->t(U64))*0x100000001B3;
+        steps++;
+        tries+=odg_calls;
+        if (odg_calls>6) loops++;
+        ODEDel(o);
+      }
+      result=(result^odg_hash)*0x100000001B3;
+    }
+  }
+  return steps==480 && tries==5265 && loops==294 && result==0x3BAB4C66CCB0608C;
+}
+
 U0 ODEFrames()
 {
   I64 i,bits=0;
@@ -204,7 +308,9 @@ U0 ODEFrames()
     if (ODFCase(i)) bits|=1<<i;
   if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0) && ODFHeap) bits|=4096;
   if (ODFEuler) bits|=16384;
+  if (ODFKarp) bits|=32768;
   POPFD
+  if (ODGrid) bits|=65536;
   if (sp==GetRSP) bits|=8192;
   "ODE frames %X DONE\n",bits;
 }

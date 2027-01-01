@@ -37,10 +37,6 @@ using F64=COdeF64;
 {
   return F64CompareBits(a.bits, b.bits) < 0;
 }
-[[gnu::always_inline]] static inline bool operator<=(F64 a, F64 b)
-{
-  return F64CompareBits(a.bits, b.bits) <= 0;
-}
 [[gnu::always_inline]] static inline bool operator==(F64 a, F64 b)
 {
   return F64CompareBits(a.bits, b.bits) == 0;
@@ -453,39 +449,20 @@ extern "C" void ODECashKarp(CMathODE &ode,const uintptr_t *rbp,COdeDerivatives *
 
   const COdeKarp step{&ode,n,h,state,tmpstate,{DstateDt,ak2,ak3,ak4,ak5,ak6}};
   derive(step,rbp);
-  const F64 *output[] = {DstateDt, ak3, ak4, ak6};
-  const F64 *error[] = {DstateDt, ak3, ak4, ak5, ak6};
-  ODEKarpOut(n, outstate, state, h, output, c);
-  ODEKarpErr(n, stateerr, nullptr, h, error, dc);
+  ODEKarpOut(n, outstate, state, h, step.slopes, c);
+  ODEKarpErr(n, stateerr, nullptr, h, step.slopes, dc);
 }
 
 constexpr F64 SAFETY = 0.9, PGROW = -0.2, PSHRNK = -ode_quarter,
               ERRCON = 189 * 1e-6;
 
-extern "C" F64 ODEMaxError(int64_t n, const F64 *stateerr, const F64 *scale);
-extern "C" F64 ODEGrow(F64 h, F64 safety, F64 power);
+extern "C" const F64 ODESafety=SAFETY, ODEPgrow=PGROW, ODEErrCon=ERRCON;
 
-extern "C" void ODERK5OneStepCpp(CMathODE *o,CExeFrame frame)
+extern "C" void ODERK5Shrink(CMathODE &ode,F64 errmax)
 {
-  auto &ode = *o;
-  auto *tmpstate = ode.tmp6, *stateerr = ode.tmp7;
-  F64 errmax;
-  for (;;) {
-    ode.h = Clamp(ode.h, ode.h_min, ode.h_max);
-    frame.Invoke(o,ODECashKarpHC);
-    errmax = ODEMaxError(ode.n_internal, stateerr, ode.state_scale);
-    errmax = errmax / ode.tolerance_internal;
-    if (errmax <= 1.0 || ode.h.bits == ode.h_min.bits)
-      break;
-    const auto tmp = ode.h * SAFETY * Pow(errmax, PSHRNK);
-    const auto shrink = 0.1 * ode.h;
-    ode.h = tmp < shrink ? shrink : tmp;
-  }
-  ode.t = ode.t + ode.h;
-  ode.h = ERRCON < errmax ? ODEGrow(ode.h, SAFETY, Pow(errmax, PGROW))
-                          : ode.h * 5.0;
-  ode.h = Clamp(ode.h, ode.h_min, ode.h_max);
-  MemCpy(ode.state_internal, tmpstate, ode.n_internal * sizeof(F64));
+  const auto tmp = ode.h * SAFETY * Pow(errmax, PSHRNK);
+  const auto shrink = 0.1 * ode.h;
+  ode.h = tmp < shrink ? shrink : tmp;
 }
 
 extern "C" void ODEStateScale(int64_t n, F64 *scale, const F64 *state,

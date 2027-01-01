@@ -1174,7 +1174,7 @@ constexpr CTextProbe adam_math_probes[]{
     {"adam-math","/AdamMathProbe.HC","","Adam math ","Adam math ",
      "Adam math 1FFF\n",{},true},
     {"math-entry","/MathEntryProbe.HC","","Math entries ","DONE",
-     "Math entries FF DONE\n",{},true}};
+     "Math entries 1FF DONE\n",{},true}};
 constexpr CTextProbe adam_math_aot_probes[]{
     {"adam-math-aot","/AdamMathAOTProbe.HC","","Adam math AOT compile ","Adam math AOT load ",
      "Adam math AOT compile 0\nAdam math 1FFF\nAdam math AOT load 1\n",{},true}};
@@ -1249,7 +1249,7 @@ constexpr CTextProbe adam_startup_probes[]{
     {"adam-ode","/AdamODEStartupProbe.HC","","Adam ODE "," DONE",
      "Adam ODE 1 1 1 DONE\n",{},true},
     {"ode-frames","/ODEFrames.HC","","ODE frames "," DONE",
-     "ODE frames 7FFF DONE\n",{},true},
+     "ODE frames 1FFFF DONE\n",{},true},
     {"adam-graphics","/AdamGraphicsStartupProbe.HC","","Adam graphics "," DONE",
      "Adam graphics 1 1 1 1 1 DONE\n",{},true},
     {"adam-graphics-aot","/AdamGraphicsAOTProbe.HC","","Adam graphics module "," DONE",
