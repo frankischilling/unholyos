@@ -3,12 +3,14 @@
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "AssemblyLinks.hpp"
 #include "DocLinkConstants.hpp"
+#include "DocLinkSites.hpp"
 #include "DocBindings.hpp"
 #include "RandomEntry.hpp"
 #include "VerifyKernelC.hpp"
 #include "VerifyNativeLinks.hpp"
 #include <charconv>
 #include <sstream>
+#include <stdexcept>
 
 // Check the installed files, including compression and the line numbers
 // seen by the editor. Stop before the binary records at the end of a DolDoc.
@@ -96,6 +98,11 @@ static void VerifyDocLinks(const CFiles &dvd)
 
   auto index=text("Doc/Source/Symbols.TXT");
   VerifyNativeLinks(dvd,index);
+  // The symbol index is one buffer. Bound each view by its end so a
+  // prefix check never scans the rest of the index for a terminator.
+  auto index_tail=[&](const char *p) {
+    return std::string_view(p,index.data()+index.size()-p);
+  };
   auto lookup=[&](const std::string &key) {
     return DocSymbolFind(index.data(),index.size(),key.c_str());
   };
@@ -152,7 +159,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   size_t translations=0;
   auto at=[&](const std::string &name,const std::string &prefix) {
     const auto *p=lookup(name);
-    return p && std::string_view(p,index.data()+index.size()-p).starts_with(prefix);
+    return p && index_tail(p).starts_with(prefix);
   };
   for (const auto &[name,site]:assembly_links.adam_calls) {
     const auto stem=site.file.substr(0,site.file.size()-4);
@@ -202,7 +209,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   auto destination=[&](const std::string &name) {
     const auto *path=lookup(name);
     Require(path,"Missing source for "+name);
-    return std::string(path,std::string_view(path).find('\n'));
+    return std::string(path,index_tail(path).find('\n'));
   };
   for (const std::string name:{
            "PrsAsmBlk","AsmLexExpression","AOTLocalsResolve","AOTGlblsResolve","CmpBuf","CmpJoin",
@@ -384,6 +391,15 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("Doc2PlainText"),"static char *Doc2PlainText(");
   check(destination("Doc2PlainTextFrameCpp"),"char *Doc2PlainTextFrameCpp(");
   check(destination("DocSaveFrameCpp"),"uint8_t *DocSaveFrameCpp(");
+  for (const std::string name:{"GetKey","KbdMsHndlr","KbdMsgsQue"}) {
+    Require(destination(name)==destination(name+"GuestCpp"),"Wrong input callback for "+name);
+    check(destination(name),name+"GuestCpp(");
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
+  }
+  check(destination("KbdHndlr"),"static bool KbdHndlr(");
+  check(destination("KbdBuildSC"),"void KbdBuildSCCpp(");
+  for (const std::string name:{"KbdBuildSC","KbdHndlr"})
+    check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
   assembly_links.CheckCallers(destination,check);
   for (const std::string name:{"DrvChk","BlkDevChk","Let2BlkDev","DrvIsWritable"}) {
     check(destination(name+"HC"),"DRV_LOOKUP "+name+"HC,"+name+"Cpp");
@@ -440,9 +456,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                     std::initializer_list<const char *> names) {
     for (const char *name:names) {
       const auto *path=lookup(name);
-      Require(path && std::string_view(path).starts_with("Kernel/"+file+".asm,"),
+      Require(path && index_tail(path).starts_with("Kernel/"+file+".asm,"),
               std::string("Wrong assembly destination for ")+name);
-      const std::string dest(path,std::string_view(path).find('\n'));
+      const std::string dest(path,index_tail(path).find('\n'));
       check(dest,macro+" "+name+",");
       Require(kernel_map.find(std::string("$LK,\"")+name+"\",A=\"FL:::/"+dest+"\",BI=")!=kernel_map.npos,
               std::string("Wrong assembly address map for ")+name);
@@ -473,14 +489,14 @@ static void VerifyDocLinks(const CFiles &dvd)
              {"",""},{"_DESC","_desc"},{"_MAX","_max"},{"_T0","_t0"},{"_TF","_tf"}}) {
       const auto name="SYS_PROGRESS"+std::to_string(i)+suffix;
       const auto *path=lookup(name);
-      Require(path && std::string_view(path).starts_with("Kernel/KStart32.asm,"),
+      Require(path && index_tail(path).starts_with("Kernel/KStart32.asm,"),
               "Wrong progress record for "+name);
-      check(std::string(path,std::string_view(path).find('\n')),name+":");
+      check(std::string(path,index_tail(path).find('\n')),name+":");
       const auto alias="progress"+std::to_string(i)+field;
       if (std::string_view(field)=="_desc")
         line++;
       const auto *decl=lookup(alias);
-      Require(decl && std::string_view(decl).starts_with("Kernel/KernelB.HH,"+std::to_string(line++)+"\n"),
+      Require(decl && index_tail(decl).starts_with("Kernel/KernelB.HH,"+std::to_string(line++)+"\n"),
               "Wrong progress declaration for "+alias);
     }
   }
@@ -498,7 +514,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       if (!name.starts_with(prefix) || name==skip)
         continue;
       auto *file=lookup(name);
-      Require(file && std::string_view(file).starts_with(target+","),
+      Require(file && index_tail(file).starts_with(target+","),
               "Wrong constant destination for "+name+" from "+source);
       found++;
     }
@@ -549,415 +565,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   Require(destination("BOOT_RAM_BASE").starts_with("Kernel/KernelA.HH,") &&
           destination("TEXT_COLS").starts_with("Adam/Gr/GrGlbls.HC,"),
           "Assembly constants hid HolyC definitions");
-  check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
-  check("Adam/DevInfo.HC,6","PCI_DEV_FILE");
-  check("Adam/DevInfo.HC,55","PCILookUpSingle");
-  check("Adam/DevInfo.HC,121","PCILookUpDevs");
-  check("Adam/DevInfo.HC,152","PCIRep");
-  check("Adam/DevInfo.HC,172","MemBIOSRep");
-  check("Adam/DevInfo.HC,205","MemPageRep");
-  check("Doc/Source/Kernel/PCIBIOS.HC,152","c32_eax");
-  check("Doc/Source/Kernel/PCIBIOS.HC,159","sys_pci_services");
-  check("Doc/Source/Kernel/PCIBIOS.HC,161","FarCall32");
-  check("Doc/Source/Kernel/PCIBIOS.HC,265","PCIClassFind");
-  check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
-  check("Doc/Source/Kernel/KMain.HC,1","SysGlblsInit");
-  check("Doc/Source/Kernel/KMain.HC,65","SysGrInit");
-  check("Doc/Source/Kernel/KMain.HC,89","TimersInit");
-  check("Doc/Source/Kernel/KMain.HC,135","KMain");
-  check("Adam/ASnd.UHPP,5","CMusicGlbls");
-  check("Adam/ASnd.UHPP,43","CSoundEffectFrame");
-  check("Adam/Opt/Utils/Find.UHPP,5","CFind");
-  check("Doc/Source/Kernel/KTask.HC,110","CallStkGrow");
-  check("Doc/Source/Kernel/KMathB.HC,77","RandI16");
-  check("Doc/Source/Kernel/KMathB.HC,87","RandU16");
-  check("Doc/Source/Kernel/KMathB.HC,97","RandI32");
-  check("Doc/Source/Kernel/KMathB.HC,107","RandU32");
-  check("Doc/Source/Kernel/KMathB.HC,117","RandI64");
-  check("Doc/Source/Kernel/KMathB.HC,127","RandU64");
-  check("Doc/Source/Kernel/KMathB.HC,137","Rand");
-  check("Doc/Source/Kernel/KLoad.HC,1","LoadOneImport");
-  check("Doc/Source/Kernel/KLoad.HC,67","LoadPass1");
-  check("Doc/Source/Kernel/KLoad.HC,240","LoadKernel");
-  check("Doc/Source/Kernel/BlkDev/DskCache.HC,1","DskCacheInit");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,218","DskCacheInvalidate");
-  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,1","FSize");
-  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,9","FOpen");
-  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,73","FClose");
-  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,129","FBlkRead");
-  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,181","FBlkWrite");
-  check("Doc/Source/Kernel/BlkDev/DskDirContext.HC,1","DirContextDel");
-  check("Doc/Source/Kernel/BlkDev/DskDirContext.HC,23","DirContextNew");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,1","DirNew");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,238","FileAttr");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,14","DirEntryDel");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,23","DirEntryDel2");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,33","DirTreeDel");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,46","DirTreeDel2");
-  check("Doc/Source/Kernel/BlkDev/DskFind.HC,54","FileFind");
-  check("Doc/Source/Kernel/BlkDev/DskFile.HC,1","FileRead");
-  check("Doc/Source/Kernel/BlkDev/DskFile.HC,79","FileWrite");
-  check("Doc/Source/Kernel/BlkDev/DskFind.HC,27","FilesFind");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,168","BlkDevChk");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,159","BlkDevDel");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,1","BlkDevLock");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,125","BlkDevNextFreeSlot");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,15","BlkDevUnlock");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,114","BlkDevsRelease");
-  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,31","BlkRead");
-  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,71","BlkWrite");
-  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,2","BlkWriteZero");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,31","Clus2Blk");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,128","ClusAlloc");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,44","ClusBlkRead");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,86","ClusBlkWrite");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,1","ClusNumNext");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,81","ClusRead");
-  check("Doc/Source/Kernel/BlkDev/DskClus.HC,123","ClusWrite");
-  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,1","CopySingleZ");
-  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,23","CopySingle");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,153","Drv2Let");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,142","DrvChk");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,69","DrvDel");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,1","DrvLock");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,38","DrvMakeFreeSlot");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,303","DrvModelNum");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,51","DrvNextFreeLet");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,288","DrvSerialNum");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,321","DrvTextAttrGet");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,14","DrvUnlock");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,27","DrvsRelease");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,1","CDate2Dos");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,9","Dos2CDate");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,118","FATNameTo");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,145","FATNameXSum");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,156","FATFromName");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,187","DirLongNameFill");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,214","FAT32CDirFill");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
-  check("Doc/Source/Kernel/StrPrint.HC,1","SPutChar");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,1","SysBadFree");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,6","SysBadMAlloc");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,11","MemPagAlloc");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,83","MemPagFree");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,114","MemPagTaskAlloc");
-  check("Doc/Source/Kernel/Mem/MemPag.HC,153","MemPagTaskFree");
-  check("Doc/Source/Kernel/Sched.HC,38","TaskFocusNext");
-  check("Doc/Source/Kernel/Sched.HC,314","TaskQueInsChild");
-  check("Doc/Source/Kernel/Job.HC,7","JobQueDel");
-  check("Doc/Source/Kernel/Job.HC,18","JobCtrlInit");
-  check("Doc/Source/Kernel/Job.HC,269","JobRunOne");
-  check("Doc/Source/Kernel/Job.HC,164","JobResScan");
-  check("Doc/Source/Kernel/Job.HC,199","JobResGet");
-  check("Doc/Source/Kernel/Job.HC,221","TaskWait");
-  check("Doc/Source/Kernel/Job.HC,349","JobsHndlr");
-  check("Doc/Source/Kernel/KDefine.HC,43","UndefinedDefine");
-  check("Doc/Source/Kernel/KDefine.HC,97","SysDefinesLoad");
-  check("Doc/Source/Kernel/KDbg.HC,337","SysGetStr2");
-  check("Doc/Source/Kernel/KDbg.HC,498","DbgHelp");
-  check("Doc/Source/Kernel/KDbg.HC,533","Dbg2");
-  check("Doc/Source/Kernel/KDbg.HC,564","Fault3");
-  check("Doc/Source/Kernel/KDbg.HC,596","Fault2");
-  check("Doc/Source/Kernel/KInts.HC,129","IntsInit");
-  check("Doc/Source/Kernel/KInts.HC,150","IntDivZero");
-  check("Doc/Source/Kernel/KInts.HC,166","IntFaultHndlrsNew");
-  check("Doc/Source/Kernel/KInts.HC,180","IntInit1");
-  check("Doc/Source/Kernel/KInts.HC,195","IntInit2");
-  check("Doc/Source/Kernel/KMisc.HC,47","IntCore0TimerHndlr");
-  check("Doc/Source/Kernel/KMisc.HC,61","SysTimerRead");
-  check("Doc/Source/Kernel/KMisc.HC,80","HPET");
-  check("Doc/Source/Kernel/KMisc.HC,85","TimeCal");
-  check("Doc/Source/Kernel/KMisc.HC,122","tS");
-  check("Doc/Source/Kernel/KMisc.HC,130","Blink");
-  check("Doc/Source/Kernel/KMisc.HC,136","Busy");
-  check("Doc/Source/Kernel/KMisc.HC,147","SleepUntil");
-  check("Doc/Source/Kernel/KMisc.HC,155","Sleep");
-  check("Doc/Source/Kernel/MultiProc.HC,76","TSSNew");
-  check("Doc/Source/Kernel/MultiProc.HC,116","CPUStructInit");
-  check("Doc/Source/Kernel/MultiProc.HC,171","MPAPICInit");
-  check("Doc/Source/Kernel/MultiProc.HC,275","CoreAPSethInit");
-  check("Doc/Source/Kernel/MultiProc.HC,354","Core0Init");
-  check("Doc/Source/Kernel/Mem/MemPhysical.HC,1","Mem32DevIns");
-  check("Doc/Source/Kernel/Mem/MemPhysical.HC,30","Mem32DevInit");
-  check("Doc/Source/Kernel/Mem/MemPhysical.HC,138","UncachedAliasAlloc");
-  check("Doc/Source/Kernel/Mem/MemPhysical.HC,151","BIOSTotalMem");
-  check("Doc/Source/Kernel/Mem/BlkPool.HC,29","BlkPoolsInit");
-  check("Doc/Source/Kernel/EdLite.HC,7","EdLiteUpdate");
-  check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
-  check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
-  check("Doc/Source/Kernel/KeyDev.HC,108","KDInputFilterPutKey");
-  check("Doc/Source/Kernel/KeyDev.HC,117","KDInputFilterPutS");
-  check("Doc/Source/Kernel/KeyDev.HC,128","CtrlAltDel");
-  check("Doc/Source/Kernel/KeyDev.HC,133","CtrlAltC");
-  check("Doc/Source/Kernel/KeyDev.HC,138","CtrlAltD");
-  check("Doc/Source/Kernel/KeyDev.HC,148","CtrlAltF");
-  check("Doc/Source/Kernel/KeyDev.HC,153","CtrlAltM");
-  check("Doc/Source/Kernel/KeyDev.HC,158","CtrlAltN");
-  check("Doc/Source/Kernel/KeyDev.HC,163","CtrlAltT");
-  check("Doc/Source/Kernel/KeyDev.HC,168","CtrlAltV");
-  check("Doc/Source/Kernel/KeyDev.HC,173","CtrlAltX");
-  check("Doc/Source/Kernel/KeyDev.HC,201","KeyDevInit");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,24","KbdCmdSend");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,36","KbdCmdRead");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,45","KbdCmdFlush");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,52","KbdLEDsSet");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,65","KbdMsCmdAck");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,301","KbdBuildSC");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,388","KbdPktRead");
-  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,441","KbdHndlr");
-  check("Doc/Source/Kernel/SerialDev/Mouse.HC,78","MsHardPktRead");
-  check("Doc/Source/Kernel/SerialDev/Mouse.HC,103","MsHardGetType");
-  check("Doc/Source/Kernel/SerialDev/Mouse.HC,114","MsHardRst");
-  check("Doc/Source/Kernel/SerialDev/Mouse.HC,284","KbdMsRst");
-  check("Doc/Source/Kernel/StrPrint.HC,20","OutStr");
-  check("Doc/Source/Kernel/StrPrint.HC,56","MPrintQ");
-  check("Doc/Source/Kernel/StrPrint.HC,113","MPrintq");
-  check("Doc/Source/Kernel/Compress.HC,102","ArcDetermineCompressionType");
-  check("Doc/Source/Kernel/QSort.HC,32","QSort2a");
-  check("Doc/Source/Kernel/QSort.HC,55","QSort2b");
-  check("Doc/Source/Kernel/FunSeg.HC,1","HasLower");
-  check("Doc/Source/Kernel/FunSeg.HC,10","HashFunSegFind");
-  check("Doc/Source/Kernel/FunSeg.HC,54","FunSegFind");
-  check("Doc/Source/Kernel/FunSeg.HC,92","FunSegCacheAdd");
-  check("Doc/Source/Kernel/FunSeg.HC,114","FunSegCacheFind");
-  check("Doc/Source/Kernel/FunSeg.HC,134","StrPrintFunSeg");
-  check("Doc/Source/Kernel/FunSeg.HC,206","SrcLineNum");
-  check("Doc/Source/Kernel/FunSeg.HC,261","SrcFileName");
-  check("Doc/Source/Kernel/FunSeg.HC,300","SrcEdLink");
-  check("Doc/Source/Kernel/FunSeg.HC,317","PutSrcLink");
-  check("Doc/Source/Kernel/FunSeg.HC,332","Bool E(");
-  check("Doc/Source/Kernel/FunSeg.HC,346","Bool Man(");
-  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,1","ISOInit");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,58","RedSeaInit");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,22","FAT32Init");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,48","FAT32Fmt");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,387","FAT32Cd");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,236","RedSeaCd");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,456","RedSeaFilesDel");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,537","RedSeaFilesFind");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,602","RedSeaMkDir");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,712","FAT32FilesDel");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,832","FAT32FilesFind");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,919","FAT32MkDir");
-  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,399","FAT32FreeClus");
-  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,180","Let2BlkDev");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,172","Let2BlkDevType");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,188","Let2Drv");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,161","Let2Let");
-  check("Doc/Source/Kernel/BlkDev/DskStrB.HC,10","Name2DirClus");
-  check("Doc/Source/Kernel/BlkDev/DskStrB.HC,50","Name2ParentDirClus");
-  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,248","RedSeaFreeClus");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,1","BlkDevLockFwdingSet");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,179","SysGetI64");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
-  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,225","BlkDevsInitAll");
-  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,105","CDualBuf");
-  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,113","DVDImageWriteTask");
-  check("Doc/Source/Kernel/BlkDev/DskFmt.HC,1","DrvTypeSet");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,1","ATABlkSel");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,24","ATAWaitNotBUSY");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,36","ATAWaitDRQ");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,48","ATANop");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,59","ATACmd");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,67","ATAGetRes");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,106","ATAPIWritePktWord");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,118","ATAPISetMaxSpeed");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,131","ATAPISeek");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,144","ATAPIStartStop");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,163","ATAGetDevId");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,194","ATAReadNativeMax");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,257","ATAPIReadCapacity");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,281","ATAPIReadTrackInfo");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,307","ATAInit");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,337","ATAPIWaitReady");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,353","ATAReadBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,376","ATAProbe");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,388","ATAPIReadBlks2");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,416","ATAPIReadBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,445","ATARBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,464","ATAWriteBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,504","ATAPISync");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,524","ATAPIClose");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,538","ATAPIWriteBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATA.HC,582","ATAWBlks");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,1","BootDVDProbe");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,29","BootDVDProbeAll");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,91","ATARepEntry");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,123","ATARepExitAllApplications");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,134","ATARep");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,197","ATARepFind");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,207","ATAIDDrvs");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,248","ATAMount");
-  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,263","MountIDEAuto");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,221","Cd2DirEntry");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,281","DirCur");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,294","DirFile");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,108","DirNameAbs");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,206","DrvIsWritable");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,203","ExtChg");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,212","ExtDft");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,1","FileExtDot");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,10","FileExtRem");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,171","FileNameAbs");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,249","FileNameChk");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,40","FilesFindMatch");
-  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,87","IsDir");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,31","IsDotC");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,22","IsDotZ");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,197","PutDirLink");
-  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,160","PutFileLink");
-  check("Doc/Source/Kernel/EdLite.HC,303","ToFileLine");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,265","ToggleZorNotZ");
-  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,276","FileNameTmpTxt");
-  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,9","Cd");
-  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,82","Del");
-  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,102","Dir");
-  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,162","DirMk");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,263","Drv");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,237","DskChg");
-  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,1","HomeSet");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,252","DrvMap");
-  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,331","DrvRep");
-  check("Doc/Source/Adam/AutoComplete/ACInit.HC,5","ACDWordsLoad");
-  check("Doc/Source/Adam/AutoComplete/ACInit.HC,127","ACInit");
-  check("Doc/Source/Adam/AutoComplete/ACInit.HC,163","AutoCompleteSize");
-  check("Doc/Source/Adam/AutoComplete/ACTask.HC,2","ACDDictWordsAdd");
-  check("Doc/Source/Adam/AutoComplete/ACTask.HC,259","AutoComplete");
-  check("Doc/Source/Adam/AutoComplete/ACFill.HC,2","ACDDefGet");
-  check("Doc/Source/Adam/AutoComplete/ACFill.HC,46","ACDDefsGet");
-  check("Doc/Source/Adam/AutoComplete/ACFill.HC,91","ACDWordPtAt");
-  check("Doc/Source/Adam/AutoComplete/ACFill.HC,150","ACDDefsPut");
-  check("Doc/Source/Adam/AutoComplete/ACFill.HC,193","ACDPopUpDef");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,2","DBlk");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,21","DClus");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,42","Dump");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,61","Copy");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,94","Move");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,103","CopyTree2");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,122","CopyTree");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,161","DelTreeDirs");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,177","DelTreeFiles");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,193","DelTree");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,207","TouchFile");
-  check("Doc/Source/Adam/ABlkDev/ADskA.HC,232","Touch");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,2","DirTreeSerializeSize");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,13","DirTreeSerializeFill");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,32","DirTreeSerialize");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,41","DirTreeUnserialize2");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,56","DirTreeUnserialize");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,64","FOFlatten");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,80","Size1");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,103","Size");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,119","FileCnt");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,133","FF");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,150","Zip");
-  check("Doc/Source/Adam/ABlkDev/ADskB.HC,170","Unzip");
-  check("Doc/Source/Adam/ABlkDev/Mount.HC,2","Mount2");
-  check("Doc/Source/Adam/ABlkDev/Mount.HC,138","Mount");
-  check("Doc/Source/Adam/ABlkDev/Mount.HC,143","Unmount");
-  check("Doc/Source/Adam/ABlkDev/Mount.HC,148","MountFile");
-  check("Adam/Opt/Utils/LineRep.HC,3","LineRep1");
-  check("Adam/Opt/Utils/LineRep.HC,23","LineRep2");
-  check("Adam/Opt/Utils/LineRep.HC,36","LineRep");
-  check("Adam/Opt/Utils/LineRep.HC,55","SizeRep1");
-  check("Adam/Opt/Utils/LineRep.HC,75","SizeRep2");
-  check("Adam/Opt/Utils/LineRep.HC,91","SizeRep");
-  check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
-  check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
-  for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
-                           "IntDivZero\tKernel/KInts.asm,130",
-                           "Panic\tKernel/KDbg.asm,89",
-                           "PanicHC\tKernel/KDbg.asm,89",
-                           "Dbg\tKernel/KDbg.asm,105",
-                           "DbgHC\tKernel/KDbg.asm,105",
-                           "DbgCpp\tKernel/KDbg.asm,116",
-                           "PanicCpp\tKernel/KDbg.asm,119",
-                           "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
-                           "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "CTryStk\tKernel/KExcept.asm,44",
-                           "TestExcept\tKernel/KExcept.asm,16",
-                           "TakeExcept\tKernel/KExcept.asm,21",
-                           "SaveExceptRegs\tKernel/KExcept.asm,27",
-                           "CMP_TEMPLATES\tCompiler/Templates.asm,6",
-                           "CallStkGrow\tKernel/KTask.asm,57",
-                           "ClampCpp\tKernel/KMathB.asm,15",
-                           "RandI16\tKernel/KMathB.asm,130",
-                           "RandU16\tKernel/KMathB.asm,134",
-                           "RandI32\tKernel/KMathB.asm,138",
-                           "RandU32\tKernel/KMathB.asm,142",
-                           "RandI64\tKernel/KMathB.asm,146",
-                           "RandU64\tKernel/KMathB.asm,149",
-                           "Rand\tKernel/KMathB.asm,152",
-                           "GR2MV\tAdam/Gr/ScrnCast.HC,5",
-                           "MV_FILE_MAX\tAdam/Gr/ScrnCast.HC,3",
-                           "CPlannedDrv\tAdam/ABlkDev/DskPrt.HC,6",
-                           "CFind\tAdam/Opt/Utils/Find.HC,198",
-                           "CMusicGlbls\tAdam/ASnd.HC,88",
-                           "CSoundEffectFrame\tAdam/ASnd.HC,335",
-                           "CGrGlbls\tAdam/Gr/GrGlbls.HC,3",
-                           "SPHT_ELEM_CODE\tAdam/Gr/GrGlbls.HC,15",
-                           "GR_PEN_BRUSHES_NUM\tAdam/Gr/GrGlbls.HC,28",
-                           "GR_SCRN_ZOOM_MAX\tAdam/Gr/GrGlbls.HC,36",
-                           "gr\tAdam/Gr/GrGlbls.HC,43",
-                           "god\tAdam/God/GodExt.UCPP,3",
-                           "doldoc\tAdam/DolDoc/MakeDoc.UCPP,7",
-                           "TEXT_ROWS\tAdam/Gr/GrGlbls.HC,52",
-                           "TEXT_COLS\tAdam/Gr/GrGlbls.HC,54",
-                           "ST_RAINBOW_10\tAdam/Gr/GrPalette.UCPP,14",
-                           "ST_OFF_ON\tKernel/KDefine.UCPP,213",
-                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,219",
-                           "ST_ARG_TYPES\tCompiler/CInit.UCPP,778",
-                           "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,32",
-                           "BibleInit\tAdam/God/GodBible.UCPP,15",
-                           "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
-                           "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
-                           "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",
-                           "ROUND_DRV_TO\tAdam/ABlkDev/DskPrt.HC,3",
-                           "DRV_HEADER\tAdam/ABlkDev/DskPrt.HC,4",
-                           "DskPrt\tAdam/ABlkDev/DskPrt.HC,13",
-                           "ChkDskConfirm\tAdam/ABlkDev/DskChk.HC,2",
-                           "RedSeaChkDskLst\tAdam/ABlkDev/DskChk.HC,13",
-                           "RedSeaChkDsk\tAdam/ABlkDev/DskChk.HC,47",
-                           "FAT32ChkDskLst\tAdam/ABlkDev/DskChk.HC,106",
-                           "FAT32ChkDsk\tAdam/ABlkDev/DskChk.HC,152",
-                           "DskChk\tAdam/ABlkDev/DskChk.HC,207",
-                           "RedSeaDrvView\tAdam/ABlkDev/DskChk.HC,232",
-                           "FAT32DrvView\tAdam/ABlkDev/DskChk.HC,274",
-                           "DrvView\tAdam/ABlkDev/DskChk.HC,316",
-                           "DskView\tAdam/ABlkDev/DskChk.HC,333",
-                           "RedSeaUnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,388",
-                           "FAT32UnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,406",
-                           "DrvUnused\tAdam/ABlkDev/DskChk.HC,424",
-                           "ChkDsk\tAdam/ABlkDev/ChkDsk.HC,207",
-                           "PrtDsk\tAdam/ABlkDev/PrtDsk.HC,13",
-                           "UnusedDrvSpace\tAdam/ABlkDev/ChkDsk.HC,424",
-                           "adam_task\tKernel/KGlbls.UCPP,3",
-                           "sys_num_spawned_tasks\tKernel/KGlbls.UCPP,5",
-                           "cpu_structs\tKernel/KGlbls.UCPP,6",
-                           "mp_cnt\tKernel/KGlbls.UCPP,8",
-                           "sys_semas\tKernel/KGlbls.UCPP,14",
-                           "sys_progresses\tKernel/KernelB.HH,234",
-                           "sys_code_bp\tKernel/KernelB.HH,190",
-                           "sys_data_bp\tKernel/KernelB.HH,191",
-                           "sys_focus_task\tKernel/KernelB.HH,200",
-                           "InputFilterTask\tKernel/SerialDev/Message.UCPP,4",
-                           "Bsf\tKernel/KernelB.HH,10",
-                           "Bsr\tKernel/KernelB.HH,12",
-                           "Bt\tKernel/KernelB.HH,14",
-                           "QueIns\tKernel/KernelB.HH,68",
-                           "StrLen\tKernel/KernelB.HH,61",
-                           "I64\tKernel/KernelA.HH,105",
-                           "IC_ADD\tCompiler/CompilerA.HH,83",
-                           "MAlloc\tKernel/KernelC.HH,573"}) {
-    const std::string row=target;
-    const auto tab=row.find('\t');
-    auto *path=lookup(row.substr(0,tab));
-    Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
-            "Wrong symbol destination for "+row);
-  }
+  for (const auto &[target,needle]:doc_lines)
+    check(target,needle);
+  for (const auto &[name,target]:doc_destinations)
+    if (!at(name,std::string(target)+"\n"))
+      throw std::runtime_error(std::string("Wrong symbol destination for ")+name+'\t'+target);
   // Follow the registration call. DefineSub in the editor refers to
   // the same name each time it draws an entry.
   const auto sprite_list=[&](const std::string &name,const std::string &file) {
@@ -1002,7 +614,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "text","fp_getstr2","fp_update_ctrls","fp_doc_put","fp_set_std_palette"}) {
     const auto *path=lookup(name);
     const auto *file=std::string_view(name)=="keydev" ? "Kernel/KeyDev.UCPP," : "Kernel/KGlbls.UCPP,";
-    Require(path && std::string_view(path).starts_with(file),
+    Require(path && index_tail(path).starts_with(file),
             std::string("Wrong native global destination for ")+name);
   }
   // Check initialized objects, arrays and the last declarator in a list.
@@ -1024,672 +636,14 @@ static void VerifyDocLinks(const CFiles &dvd)
       Require(destination(name).starts_with(file+".UCPP,"),"Wrong global definition for "+name);
   for (const char *name:{"__kernel_image_limit","cpp_words","cam_owner","bulk_td"})
     Require(!lookup(name),std::string("Indexed private data or an extern declaration for ")+name);
-  for (const char *target:{"kernel_exports\tKernel/KLoadExports.UCPP",
-                           "kernel_native_exports\tKernel/KLoadExports.UCPP",
-                           "HOME_DIR\tKernel/KernelA.UHPP",
-                           "DFT_TMP_FILENAME\tKernel/KernelA.UHPP",
-                           "BIN_HEADER_SIZE\tKernel/KernelA.UHPP",
-                           "BOOT_DVD_RELOC_BASE\tKernel/KStart16.UHPP",
-                           "BOOT_DVD_RELOC_SIZE\tKernel/KStart16.UHPP",
-                           "ATA_LBA48_SECTORS\tKernel/BlkDev/DskATA.UHPP",
-                           "AHCI_FLUSH\tKernel/BlkDev/DskAHCI.UHPP",
-                           "KCFG_DEVICE_SLOTS\tKernel/KCfgBoot.UHPP",
-                           "AC_STANDBY\tAdam/AutoComplete/AutoComplete.UHPP",
-                           "ACD_WORD_FILENAME\tKernel/KernelA.UHPP",
-                           "ACD_WORD_CHAR\tKernel/KernelA.UHPP",
-                           "ACD_FILLINS_NUM\tKernel/KernelA.UHPP",
-                           "ACD_DEF_FILENAME\tKernel/KernelA.UHPP",
-                           "ACD_DEF_FILENAME_Z\tKernel/KernelA.UHPP",
-                           "AKW_ALIGN\tCompiler/CompilerA.UHPP",
-                           "SPT_BITMAP\tAdam/Gr/Gr.UHPP",
-                           "CSpritePt\tAdam/Gr/Gr.UHPP",
-                           "CGodGlbls\tAdam/God/GodExt.UHPP",
-                           "GOD_BAD_BITS\tAdam/God/GodExt.UHPP",
-                           "GOD_GOOD_BITS\tAdam/God/GodExt.UHPP",
-                           "GOD_WORD_FILE_MASK\tAdam/God/GodExt.UHPP",
-                           "Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
-                           "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
-                           "KbdStageByte\tKernel/SerialDev/Keyboard.UCPP",
-                           "MsHardStageByte\tKernel/SerialDev/Mouse.UCPP",
-                           "KbdMsRetry\tKernel/SerialDev/Keyboard.UHPP",
-                           "KbdMsConfig\tKernel/SerialDev/Mouse.UHPP",
-                           "MsHardResetWait\tKernel/SerialDev/Mouse.UHPP",
-                           "MsSetCpp\tKernel/SerialDev/Mouse.UCPP",
-                           "MsSetHC\tKernel/SerialDev/Mouse.asm",
-                           "MsScalePos\tKernel/SerialDev/Mouse.asm",
-                           "MsUnscalePos\tKernel/SerialDev/Mouse.asm",
-                           "MsSnapPos\tKernel/SerialDev/Mouse.asm",
-                           "MsHardScale\tKernel/SerialDev/Mouse.asm",
-                           "MsHardUnscale\tKernel/SerialDev/Mouse.asm",
-                           "MsHardEdge\tKernel/SerialDev/Mouse.asm",
-                           "MsHardSpeed\tKernel/SerialDev/Mouse.asm",
-                           "KeyDevRemHC\tKernel/KeyDev.asm",
-                           "PutKeyHC\tKernel/KeyDev.asm",
-                           "CallHolyC1ResultChecked\tKernel/KExcept.asm",
-                           "BREAK_FOCUS_USER\tKernel/Sched.asm",
-                           "HANDLE_SYSF_KEY_EVENT\tKernel/Sched.asm",
-                           "BreakHC\tKernel/KExcept.asm",
-                           "BreakLockHC\tKernel/KExcept.asm",
-                           "BreakUnlockHC\tKernel/KExcept.asm",
-                           "SysUntryHC\tKernel/KExcept.asm",
-                           "PutExceptHC\tKernel/KExcept.asm",
-                           "MeshCallHolyC4\tAdam/Gr/SpriteMesh.asm",
-                           "F64AbsBits\tKernel/KMathA.asm",
-                           "ODEKarpErr\tAdam/AMathODE.asm",
-                           "sys_mem_init_flag\tKernel/KStart32.asm",
-                           "SYS_FOCUS_TASK\tKernel/KGlbls.UCPP",
-                           "SYS_CPU_STRUCTS\tKernel/KGlbls.UCPP",
-                           "SYS_MP_CNT\tKernel/KGlbls.UCPP",
-                           "SYS_SEMAS\tKernel/KGlbls.UCPP",
-                           "SYS_CODE_BP\tKernel/Mem/PageTables.asm",
-                           "SYS_DATA_BP\tKernel/Mem/PageTables.asm",
-                           "MEM_2MEG_NUM\tKernel/Mem/PageTables.asm",
-                           "MEM_1GIG_NUM\tKernel/Mem/PageTables.asm",
-                           "MEM_512GIG_NUM\tKernel/Mem/PageTables.asm",
-                           "MEM_PML2\tKernel/Mem/PageTables.asm",
-                           "MEM_PML3\tKernel/Mem/PageTables.asm",
-                           "MEM_PML4\tKernel/Mem/PageTables.asm",
-                           "sys_mem_init_val\tKernel/KStart32.asm",
-                           "AMAllocHC\tKernel/Mem/MAllocFree.asm",
-                           "AMAlloc\tKernel/Mem/MAllocFree.UCPP",
-                           "ClampHC\tKernel/KMathB.asm",
-                           "Min\tKernel/KMathB.asm",
-                           "Max\tKernel/KMathB.asm",
-                           "Pow10I64HC\tKernel/KMathB.asm",
-                           "FloorU64\tKernel/KMathB.asm",
-                           "CeilU64HC\tKernel/KMathB.asm",
-                           "CeilU64\tKernel/KMathB.UCPP",
-                           "Clamp\tKernel/KMathB.asm",
-                           "Pow10I64\tKernel/KMathB.UCPP",
-                           "RoundI64\tKernel/KMathB.asm",
-                           "FloorI64\tKernel/KMathB.asm",
-                           "CeilI64\tKernel/KMathB.asm",
-                           "RandHC\tKernel/KMathB.asm",
-                           "RandI16Cpp\tKernel/KMathB.asm",
-                           "DefineLoad\tKernel/KDefine.UCPP",
-                           "DefineLstLoad\tKernel/KDefine.UCPP",
-                           "BDVD_READ_MSG\tAdam/Opt/Boot/BootDVD.asm",
-                           "BDVD_START\tAdam/Opt/Boot/BootDVD.HC",
-                           "EfiMain\tAdam/Opt/Boot/BootEFI.UCPP",
-                           "EFI_ENTER\tAdam/Opt/Boot/BootEFI.asm",
-                           "CNativeLinkObject\tCompiler/Native/NativeLink.UHPP",
-                           "NativeLinkMain\tCompiler/Native/NativeLink.asm",
-                           "NativeKernelImageMain\tCompiler/Native/NativeKernelImage.asm",
-                           "SleepUntil\tKernel/KMisc.asm",
-                           "CLine\tKernel/EdLite.UCPP",
-                           "CCPURep\tAdam/CPURep.UHPP",
-                           "CDualBuf\tKernel/BlkDev/DskCDDVDImage.UHPP",
-                           "CRILex\tAdam/DolDoc/DocCodeTools.UHPP",
-                           "CRenum\tAdam/DolDoc/DocCodeTools.UHPP",
-                           "EdRACollect\tAdam/DolDoc/DocCodeTools.UCPP",
-                           "EdReplaceTroubleOne\tAdam/DolDoc/DocCodeTools.UCPP",
-                           "CSubSwitch\tCompiler/PrsStmt.UCPP",
-                           "CSwitchCase\tCompiler/PrsStmt.UCPP",
-                           "CAsm\tCompiler/AsmNative.UCPP",
-                           "CSndQueueLock\tAdam/Snd/SndFile.UCPP",
-                           "CSortCompare\tKernel/QSort.UCPP",
-                           "CUSBTD\tKernel/SerialDev/KUSB.UCPP",
-                           "CExtent\tKernel/BlkDev/DskAHCIImage.UHPP",
-                           "CICode\tCompiler/CompilerA.UHPP",
-                           "CLoadError\tKernel/KLoad.UCPP",
-                           "CMem32Insert\tKernel/Mem/MemPhysical.UCPP",
-                           "DocSource\tAdam/DolDoc/DocSource.UHPP",
-                           "CBlkResult\tKernel/KernelB.UHPP",
-                           "DVDImageWriteTask\tKernel/BlkDev/DskCDDVDImage.UCPP",
-                           "UserStartUp\tHomeSys.UCPP",
-                           "SrvStartUp\tHomeSys.UCPP",
-                           "StartUpTasks\tHomeSys.UCPP",
-                           "WinScrollsInit\tAdam/Ctrls/CtrlsA.UCPP",
-                           "ViewAnglesNew\tAdam/Ctrls/CtrlsA.UCPP",
-                           "ViewAnglesDel\tAdam/Ctrls/CtrlsA.UCPP",
-                           "TaskWait\tKernel/Job.UCPP",
-                           "JobResGet\tKernel/Job.UCPP",
-                           "JobResScan\tKernel/Job.UCPP",
-                           "JobsHndlr\tKernel/Job.UCPP",
-                           "HashEntrySize\tCompiler/CHashSize.UCPP",
-                           "LexDocRead\tCompiler/Lex.UCPP",
-                           "LexSkipBuffered\tCompiler/Lex.UCPP",
-                           "MenuNew\tAdam/Menu.UCPP",
-                           "MenuNewCpp\tAdam/Menu.UCPP",
-                           "MenuNewSub\tAdam/MenuParse.UCPP",
-                           "MenuFile\tAdam/Menu.UCPP",
-                           "Cmd2MT\tAdam/DolDoc/DocMacro.UCPP",
-                           "DocWordWrapDel\tAdam/DolDoc/DocRecalc.UCPP",
-                           "DocRecalc\tAdam/DolDoc/DocRecalc.UCPP",
-                           "DocCharDist\tAdam/DolDoc/DocRecalcLib.UHPP",
-                           "DocTreeFind\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeFindCpp\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeMake\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeMakeCpp\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeWriteJoinHC\tKernel/KUtils.asm",
-                           "DocTreeAppendJoinHC\tKernel/KUtils.asm",
-                           "DocTreeWriteJoin\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeAppendJoin\tAdam/DolDoc/DocTree.UCPP",
-                           "ExeDoc\tAdam/DolDoc/DocTree.UCPP",
-                           "DocTreeExe\tAdam/DolDoc/DocTree.UCPP",
-                           "ExeDocHC\tKernel/KUtils.asm",
-                           "ExeCmdLine\tKernel/KTask.UCPP",
-                           "ExePutSCpp\tCompiler/CMain.UCPP",
-                           "ExePutSHC\tCompiler/CMain.asm",
-                           "ExePutS2HC\tCompiler/CMain.asm",
-                           "ExePrint\tCompiler/CMain.asm",
-                           "ExeFile\tCompiler/CMain.asm",
-                           "ExeFile2\tCompiler/CMain.asm",
-                           "StreamExePrint\tCompiler/CMain.asm",
-                           "RunFile\tCompiler/CMain.asm",
-                           "RunFile2\tCompiler/CMain.asm",
-                           "UserTaskContHC\tKernel/KTask.asm",
-                           "DocTreeExeHC\tKernel/KUtils.asm",
-                           "RegCache\tAdam/ARegistry.UCPP",
-                           "RegDft\tAdam/ARegistry.UCPP",
-                           "RegCnt\tAdam/ARegistry.UCPP",
-                           "RegInit\tAdam/ARegistry.UCPP",
-                           "RegCacheHC\tKernel/KUtils.asm",
-                           "RegInitHC\tKernel/KUtils.asm",
-                           "StrPrint\tKernel/StrPrint.asm",
-                           "Date2ISO1\tKernel/BlkDev/FileSysISO.UHPP",
-                           "FMRebuildDoc\tAdam/ABlkDev/FileMgr.UCPP",
-                           "WinMgrTask\tAdam/WinMgr.asm",
-                           "EdRIExp\tAdam/DolDoc/DocCodeToolsLex.UCPP",
-                           "DocD\tAdam/DolDoc/DocPutSExtras.UCPP",
-                           "DocDblBufSwap\tAdam/DolDoc/DocDblBufOps.UCPP",
-                           "DocGoToLine\tAdam/DolDoc/DocFind.UCPP",
-                           "DocLoad\tAdam/DolDoc/DocFile.UCPP",
-                           "DocSave\tAdam/DolDoc/DocFile.UCPP",
-                           "DocLineRead\tAdam/DolDoc/DocFileLines.UCPP",
-                           "StreamDoc\tAdam/DolDoc/DocFileStream.UCPP",
-                           "DocGetStr2\tAdam/DolDoc/DocGetStr.UCPP",
-                           "DocInit\tAdam/DolDoc/DocInit.UCPP",
-                           "DocPutS\tAdam/DolDoc/DocPutS.UCPP",
-                           "DocPutKey\tAdam/DolDoc/DocPutKey.UCPP",
-                           "KDDocPutS\tAdam/DolDoc/DocPutS.UCPP",
-                           "KDDocPutKey\tAdam/DolDoc/DocPutKey.UCPP",
-                           "EdCharDel\tAdam/DolDoc/DocChar.UCPP",
-                           "ChkDollarBufSize\tAdam/DolDoc/DocChar.UCPP",
-                           "EdCharIns\tAdam/DolDoc/DocChar.UCPP",
-                           "EdLineDel\tAdam/DolDoc/DocChar.UCPP",
-                           "DocEntryToggle\tAdam/DolDoc/DocPlainFlags.UCPP",
-                           "PopUpRangeI64\tAdam/DolDoc/DocPopUpGet.UCPP",
-                           "DocPrintPartial\tAdam/DolDoc/DocPutSExtras.UCPP",
-                           "ProgressBarsRegTf\tAdam/WinRegistry.UCPP",
-                           "HelpComment\tAdam/AHash.UCPP",
-                           "Who\tAdam/AHash.UCPP",
-                           "GodInit\tAdam/God/HolySpirit.UCPP",
-                           "GR2MVCpp\tAdam/Gr/ScrnCast.UCPP",
-                           "ISO9660ISO\tAdam/Opt/Boot/DskISO9660.UCPP",
-                           "CISO1PriDesc\tKernel/BlkDev/FileSysISO.UHPP",
-                           "CISO1Date\tKernel/BlkDev/FileSysISO.UHPP",
-                           "CISO1DirEntry\tKernel/BlkDev/FileSysISO.UHPP",
-                           "DVDFileCreate2\tAdam/Opt/Boot/DskISO9660.UCPP",
-                           "DVDTableLen\tAdam/Opt/Boot/DskISO9660.UCPP",
-                           "DVDFillPathTable\tAdam/Opt/Boot/DskISO9660.UCPP",
-                           "CCDVDUserData\tAdam/Opt/Boot/DskISO9660.UHPP",
-                           "CISO1PathEntry\tAdam/Opt/Boot/DskISO9660.UHPP",
-                           "BMPRead\tAdam/Opt/Utils/FileBMP.UCPP",
-                           "DocPhoto\tAdam/Opt/Utils/FileBMP.UCPP",
-                           "LoadDocDefines\tAdam/ADefine.UCPP",
-                           "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
-                           "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",
-                           "SettingsPush\tAdam/TaskSettings.UCPP",
-                           "SettingsPop\tAdam/TaskSettings.UCPP",
-                           "SettingsPop2\tAdam/TaskSettings.UCPP",
-                           "_MEMCPY\tKernel/KUtils.asm",
-                           "InSetMsPlot\tAdam/InFile.UCPP",
-                           "InSetMsPlotHC\tAdam/InFile.asm",
-                           "InPrintHC\tAdam/InFile.asm",
-                           "DrawCtrlBttnHC\tAdam/Ctrls/CtrlsBttn.asm",
-                           "ClassRep2HC\tAdam/ADbg.asm",
-                           "in_plot_l\tAdam/InFile.UCPP",
-                           "in_plot_r\tAdam/InFile.UCPP",
-                           "CWallPaperGlbls\tAdam/WallPaper.UHPP",
-                           "CTaskWallPaperData\tAdam/WallPaper.UHPP",
-                           "TermBttnNew\tAdam/WallPaper.UCPP",
-                           "DocForm\tAdam/DolDoc/DocForm.UCPP",
-                           "KMain\tKernel/KMain.UCPP",
-                           "TaskContextRestore\tKernel/Sched.asm",
-                           "TaskEndNow\tKernel/Sched.asm",
-                           "Exit\tKernel/KTask.asm",
-                           "TaskQueIns\tKernel/Sched.UCPP",
-                           "TaskQueRem\tKernel/Sched.UCPP",
-                           "Seed\tKernel/KMathB.UCPP",
-                           "TaskStkNew\tKernel/KTask.UCPP",
-                           "TaskInit\tKernel/KTask.UCPP",
-                           "TaskDerivedValsUpdate\tKernel/KTask.UCPP",
-                           "TaskDel\tKernel/KTask.UCPP",
-                           "TaskEnd\tKernel/KTask.UCPP",
-                           "TaskKillDying\tKernel/KTask.UCPP",
-                           "SysGlblsInit\tKernel/KMain.UCPP",
-                           "SysGrInit\tKernel/KMain.UCPP",
-                           "TimersInit\tKernel/KMain.UCPP",
-                           "CPUStructInitCpp\tKernel/MultiProc.UCPP",
-                           "KeyDevInit\tKernel/KeyDev.UCPP",
-                           "JobRunOne\tKernel/Job.UCPP",
-                           "ATAPIReadBlks\tKernel/BlkDev/DskATA.UCPP",
-                           "FAT32Init\tKernel/BlkDev/FileSysFAT.UCPP",
-                           "RedSeaInit\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "EdInsLink\tAdam/DolDoc/DocWidgetWiz.UCPP",
-                           "LexGetChar\tCompiler/Lex.UCPP",
-                           "COptReg\tCompiler/CompilerA.UHPP",
-                           "CIntermediateStruct\tCompiler/CompilerA.UHPP",
-                           "CIntermediateCode\tKernel/KernelACompiler.UHPP",
-                           "CDoc\tKernel/KernelADolDoc.UHPP",
-                           "CDocEntry\tKernel/KernelADolDoc.UHPP",
-                           "CDocSettings\tKernel/KernelADolDoc.UHPP",
-                           "CEdFindText\tKernel/KernelADolDoc.UHPP",
-                           "CCodeCtrl\tKernel/KernelACompiler.UHPP",
-                           "CPrsStk\tKernel/KernelACompiler.UHPP",
-                           "CAOT\tKernel/KernelACompiler.UHPP",
-                           "CAOTAbsAddr\tKernel/KernelACompiler.UHPP",
-                           "CAOTImportExport\tKernel/KernelACompiler.UHPP",
-                           "CAOTBinBlk\tKernel/KernelACompiler.UHPP",
-                           "CAOTCtrl\tKernel/KernelACompiler.UHPP",
-                           "CAsmNum\tKernel/KernelACompiler.UHPP",
-                           "CAsmNum2\tKernel/KernelACompiler.UHPP",
-                           "CAsmIns\tKernel/KernelACompiler.UHPP",
-                           "CAsmArg\tKernel/KernelACompiler.UHPP",
-                           "CAsmUnresolvedRef\tKernel/KernelACompiler.UHPP",
-                           "CAsmUndefHash\tKernel/KernelACompiler.UHPP",
-                           "CExternUsage\tKernel/KernelACompiler.UHPP",
-                           "CBlkDev\tKernel/KernelA.UHPP",
-                           "CATAPITrack\tKernel/KernelA.UHPP",
-                           "CAP16BitInit\tKernel/KernelAMultiProc.UHPP",
-                           "CPatchTableAbsAddr\tKernel/KernelACompiler.UHPP",
-                           "CDate\tKernel/KernelA.UHPP",
-                           "CColorROPU32\tKernel/KernelA.UHPP",
-                           "CCPU\tKernel/KernelAMultiProc.UHPP",
-                           "CTask\tKernel/KernelA.UHPP",
-                           "intermediate_code_table\tCompiler/CInit.UCPP",
-                           "cmp_templates\tCompiler/CompilerB.UHPP",
-                           "cmp_templates_dont_pop\tCompiler/CompilerB.UHPP",
-                           "cmp_templates_dont_push\tCompiler/CompilerB.UHPP",
-                           "cmp_templates_dont_push_pop\tCompiler/CompilerB.UHPP",
-                           "cmp_templates_dont_push2\tCompiler/CompilerB.UHPP",
-                           "lex_zeros\tCompiler/Lex.UCPP",
-                           "cmp_type_flags_src_code\tCompiler/Lex.UCPP",
-                           "sys_font_std\tKernel/FontStd.UCPP",
-                           "sys_font_cyrillic\tKernel/FontCyrillic.UCPP",
-                           "PCILookUpSingle\tAdam/DevInfo.HC",
-                           "PCILookUpDevs\tAdam/DevInfo.HC",
-                           "PCIReadU16\tKernel/PCIBIOS.UCPP",
-                           "c32_eax\tKernel/PCIBIOS.asm",
-                           "ext\tKernel/KGlbls.UCPP",
-                           "mem_page_size\tKernel/Mem/PageTables.asm",
-                           "sys_neg_pows_lets\tKernel/StrPrint.UCPP",
-                           "PrsAsmInst\tCompiler/Asm.UCPP",
-                           "PrsAsmBlk\tCompiler/Asm.UCPP",
-                           "AsmHashLoad\tCompiler/AsmInit.UCPP",
-                           "AsmPrsInsFlags\tCompiler/AsmInit.UCPP",
-                           "CmpLoadDefines\tCompiler/CInit.UCPP",
-                           "CmpFillTables\tCompiler/CInit.UCPP",
-                           "INTERNAL_TYPES_NUM\tCompiler/CompilerA.UHPP",
-                           "FM_PICK_DIR\tAdam/ABlkDev/FileMgr.UHPP",
-                           "DEF2_PROCESSED\tAdam/ABlkDev/FileMgr.UCPP",
-                           "DFT_ADDR_LINK_BIN_SIZE\tAdam/DolDoc/DolDoc.UHPP",
-                           "BTF_DONT_FREE\tAdam/Ctrls/CtrlsBttn.UHPP",
-                           "COPY_BUF_BLKS\tKernel/BlkDev/DskCopy.UCPP",
-                           "ICU8\tCompiler/BackLib.UCPP",
-                           "ICRex\tCompiler/BackLib.UCPP",
-                           "ICOpSizeRex\tCompiler/BackLib.UCPP",
-                           "ICU16\tCompiler/BackLib.UCPP",
-                           "ICU24\tCompiler/BackLib.UCPP",
-                           "ICU32\tCompiler/BackLib.UCPP",
-                           "ICU64\tCompiler/BackLib.UCPP",
-                           "ICAddRSP\tCompiler/BackLib.UCPP",
-                           "ICModr1\tCompiler/BackLib.UCPP",
-                           "ICModr2\tCompiler/BackLib.UCPP",
-                           "ICSlashOp\tCompiler/BackLib.UCPP",
-                           "ICPush\tCompiler/BackLib.UCPP",
-                           "ICPushRegs\tCompiler/BackLib.UCPP",
-                           "ICPop\tCompiler/BackLib.UCPP",
-                           "ICPopRegs\tCompiler/BackLib.UCPP",
-                           "ICZero\tCompiler/BackLib.UCPP",
-                           "ICTest\tCompiler/BackLib.UCPP",
-                           "ICBuiltInFloatConst\tCompiler/BackLib.UCPP",
-                           "ICMov\tCompiler/BackLib.UCPP",
-                           "ICLea\tCompiler/BackLib.UCPP",
-                           "ICDeref\tCompiler/BackLib.UCPP",
-                           "CPURep\tAdam/CPURep.UCPP",
-                           "DskCacheInit\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheHash\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheQueRem\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheQueIns\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheFind\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheAdd\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheInvalidate2\tKernel/BlkDev/DskCache.UCPP",
-                           "RCache\tKernel/BlkDev/DskCache.UCPP",
-                           "DskCacheInvalidate\tKernel/BlkDev/DskDrv.UCPP",
-                           "RedSeaFreeFreeLst\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "RedSeaFreeLstBuild\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "FSize\tKernel/BlkDev/DskCFile.UCPP",
-                           "FOpen\tKernel/BlkDev/DskCFile.UCPP",
-                           "FClose\tKernel/BlkDev/DskCFile.UCPP",
-                           "FBlkRead\tKernel/BlkDev/DskCFile.UCPP",
-                           "FBlkWrite\tKernel/BlkDev/DskCFile.UCPP",
-                           "DirContextDel\tKernel/BlkDev/DskDirContext.UCPP",
-                           "DirContextNew\tKernel/BlkDev/DskDirContext.UCPP",
-                           "DirNew\tKernel/BlkDev/DskDirA.UCPP",
-                           "FileAttr\tKernel/BlkDev/DskStrA.UCPP",
-                           "DirEntryDel\tKernel/BlkDev/DskDirA.UCPP",
-                           "DirEntryDel2\tKernel/BlkDev/DskDirA.UCPP",
-                           "DirTreeDel\tKernel/BlkDev/DskDirA.UCPP",
-                           "DirTreeDel2\tKernel/BlkDev/DskDirA.UCPP",
-                           "FileFind\tKernel/BlkDev/DskFind.UCPP",
-                           "FileRead\tKernel/BlkDev/DskFile.UCPP",
-                           "FileWrite\tKernel/BlkDev/DskFile.UCPP",
-                           "FilesFind\tKernel/BlkDev/DskFind.UCPP",
-                           "BlkDevChk\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkDevDel\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkDevLock\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkDevNextFreeSlot\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkDevUnlock\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkDevsRelease\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "BlkRead\tKernel/BlkDev/DskBlk.UCPP",
-                           "BlkWrite\tKernel/BlkDev/DskBlk.UCPP",
-                           "BlkWriteZero\tKernel/BlkDev/DskBlk.UCPP",
-                           "Clus2Blk\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusAlloc\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusBlkRead\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusBlkWrite\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusNumNext\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusRead\tKernel/BlkDev/DskClus.UCPP",
-                           "ClusWrite\tKernel/BlkDev/DskClus.UCPP",
-                           "CopySingle\tKernel/BlkDev/DskCopy.UCPP",
-                           "Drv2Let\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvChk\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvDel\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvLock\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvMakeFreeSlot\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvModelNum\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvNextFreeLet\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvSerialNum\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvTextAttrGet\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvUnlock\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvsRelease\tKernel/BlkDev/DskDrv.UCPP",
-                           "FAT32FreeClus\tKernel/BlkDev/FileSysFAT.UCPP",
-                           "Let2BlkDev\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "Let2BlkDevType\tKernel/BlkDev/DskDrv.UCPP",
-                           "Let2Drv\tKernel/BlkDev/DskDrv.UCPP",
-                           "Let2Let\tKernel/BlkDev/DskDrv.UCPP",
-                           "Name2DirClus\tKernel/BlkDev/DskStrB.UCPP",
-                           "Name2ParentDirClus\tKernel/BlkDev/DskStrB.UCPP",
-                           "RedSeaCd\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "RedSeaFreeClus\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "DrvEnable\tKernel/BlkDev/DskAddDev.UCPP",
-                           "BlkDevAdd\tKernel/BlkDev/DskAddDev.UCPP",
-                           "Cd2DirEntry\tKernel/BlkDev/DskStrA.UCPP",
-                           "DirCur\tKernel/BlkDev/DskStrA.UCPP",
-                           "DirFile\tKernel/BlkDev/DskStrA.UCPP",
-                           "DirNameAbs\tKernel/BlkDev/DskStrA.UCPP",
-                           "DrvIsWritable\tKernel/BlkDev/DskDrv.UCPP",
-                           "ExtChg\tKernel/BlkDev/DskStrA.UCPP",
-                           "ExtDft\tKernel/BlkDev/DskStrA.UCPP",
-                           "FileExtDot\tKernel/BlkDev/DskStrA.UCPP",
-                           "FileExtRem\tKernel/BlkDev/DskStrA.UCPP",
-                           "FileNameAbs\tKernel/BlkDev/DskStrA.UCPP",
-                           "FileNameChk\tKernel/BlkDev/DskStrA.UCPP",
-                           "FilesFindMatch\tKernel/BlkDev/DskStrA.UCPP",
-                           "IsDir\tKernel/BlkDev/DskDirB.UCPP",
-                           "IsDotC\tKernel/BlkDev/DskStrA.UCPP",
-                           "IsDotZ\tKernel/BlkDev/DskStrA.UCPP",
-                           "PutDirLink\tKernel/BlkDev/DskDirA.UCPP",
-                           "PutFileLink\tKernel/BlkDev/DskDirA.UCPP",
-                           "ToFileLine\tKernel/EdLite.UCPP",
-                           "ToggleZorNotZ\tKernel/BlkDev/DskStrA.UCPP",
-                           "FileNameTmpTxt\tKernel/BlkDev/DskStrA.UCPP",
-                           "Cd\tKernel/BlkDev/DskDirB.UCPP",
-                           "Del\tKernel/BlkDev/DskCopy.UCPP",
-                           "Dir\tKernel/BlkDev/DskDirB.UCPP",
-                           "DirMk\tKernel/BlkDev/DskDirB.UCPP",
-                           "Drv\tKernel/BlkDev/DskDrv.UCPP",
-                           "DskChg\tKernel/BlkDev/DskDrv.UCPP",
-                           "HomeSet\tKernel/BlkDev/DskDirB.UCPP",
-                           "DrvMap\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvRep\tKernel/BlkDev/DskDrv.UCPP",
-                           "DBlk\tAdam/ABlkDev/ADskADump.UCPP",
-                           "DClus\tAdam/ABlkDev/ADskADump.UCPP",
-                           "Dump\tAdam/ABlkDev/ADskADump.UCPP",
-                           "Copy\tAdam/ABlkDev/ADskA.UCPP",
-                           "Move\tAdam/ABlkDev/ADskA.UCPP",
-                           "CopyTree2\tAdam/ABlkDev/ADskA.UCPP",
-                           "CopyTree\tAdam/ABlkDev/ADskA.UCPP",
-                           "DelTreeDirs\tAdam/ABlkDev/ADskA.UCPP",
-                           "DelTreeFiles\tAdam/ABlkDev/ADskA.UCPP",
-                           "DelTree\tAdam/ABlkDev/ADskA.UCPP",
-                           "TouchFile\tAdam/ABlkDev/ADskA.UCPP",
-                           "Touch\tAdam/ABlkDev/ADskA.UCPP",
-                           "FileUtilityFind\tAdam/ABlkDev/ADskA.UCPP",
-                           "EdLinkCvtPaths\tAdam/DolDoc/DocLink.UCPP",
-                           "DocLinkChecked\tAdam/DolDoc/DocLink.UCPP",
-                           "DocLinkFileChecked\tAdam/DolDoc/DocLink.UCPP",
-                           "DocLinkFind\tAdam/DolDoc/MakeDocHelp.UCPP",
-                           "DocLinkFallbackModule\tAdam/DolDoc/MakeDocHelp.UCPP",
-                           "DirTreeSerializeSize\tAdam/ABlkDev/ADskB.UCPP",
-                           "DirTreeSerializeFill\tAdam/ABlkDev/ADskB.UCPP",
-                           "DirTreeSerialize\tAdam/ABlkDev/ADskB.UCPP",
-                           "DirTreeUnserialize2\tAdam/ABlkDev/ADskB.UCPP",
-                           "DirTreeUnserialize\tAdam/ABlkDev/ADskB.UCPP",
-                           "FOFlatten\tAdam/ABlkDev/ADskB.UCPP",
-                           "Size1\tAdam/ABlkDev/ADskB.UCPP",
-                           "Size\tAdam/ABlkDev/ADskB.UCPP",
-                           "FileCnt\tAdam/ABlkDev/ADskB.UCPP",
-                           "FF\tAdam/ABlkDev/ADskB.UCPP",
-                           "Zip\tAdam/ABlkDev/ADskB.UCPP",
-                           "Unzip\tAdam/ABlkDev/ADskB.UCPP",
-                           "LineRep1Cpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "LineRep2Cpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "LineRepCpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "SizeRep1Cpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "SizeRep2Cpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "SizeRepCpp\tAdam/Opt/Utils/LineRep.UCPP",
-                           "FAT32DirNew\tKernel/BlkDev/FileSysFAT.UCPP",
-                           "RedSeaDirNew\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "RedSeaAllocClus\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "FAT32AllocClus\tKernel/BlkDev/FileSysFAT.UCPP",
-                           "FAT32AllocContiguousClus\tKernel/BlkDev/FileSysFAT.UCPP",
-                           "DrvFATBlkAlloc\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvFATBlkSet\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvFATBlkClean\tKernel/BlkDev/DskDrv.UCPP",
-                           "DrvBlkDevDel\tKernel/BlkDev/DskDrv.UCPP",
-                           "BlkDevInit\tKernel/BlkDev/DskBlkDev.UCPP",
-                           "RedSeaFmt\tKernel/BlkDev/FileSysRedSea.UCPP",
-                           "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
-                           "CmdLinePmt\tCompiler/CMisc.UCPP",
-                           "UndefinedExtern\tCompiler/CExcept.UCPP",
-                           "UnusedExternWarning\tCompiler/CExcept.UCPP",
-                           "ParenWarning\tCompiler/CExcept.UCPP",
-                           "ICClassPut\tCompiler/CExcept.UCPP",
-                           "ICArgPut\tCompiler/CExcept.UCPP",
-                           "ICPut\tCompiler/CExcept.UCPP",
-                           "COCHeaderPut\tCompiler/PrsLib.UCPP",
-                           "PrsAddOp\tCompiler/PrsExp.UCPP",
-                           "PrsExpression2\tCompiler/PrsExp.UCPP",
-                           "PrsExpression\tCompiler/PrsExp.UCPP",
-                           "PrsSizeOf\tCompiler/PrsExp.UCPP",
-                           "PrsOffsetOf\tCompiler/PrsExp.UCPP",
-                           "PrsFunCall\tCompiler/PrsExp.UCPP",
-                           "PrsUnaryTerm\tCompiler/PrsExp.UCPP",
-                           "PrsUnaryModifier\tCompiler/PrsExp.UCPP",
-                           "LexExpression2Bin\tCompiler/PrsExp.UCPP",
-                           "IsLexExpression2Bin\tCompiler/PrsExp.UCPP",
-                           "LexExpressionI64\tCompiler/PrsExp.UCPP",
-                           "LexExpressionF64\tCompiler/PrsExp.UCPP",
-                           "LexExpression\tCompiler/PrsExp.UCPP",
-                           "PrsVarInit\tCompiler/PrsVar.UCPP",
-                           "PrsVarInit2\tCompiler/PrsVar.UCPP",
-                           "PrsGlblInit\tCompiler/PrsVar.UCPP",
-                           "PrsStaticInit\tCompiler/PrsVar.UCPP",
-                           "PrsArrayDims\tCompiler/PrsVar.UCPP",
-                           "PrsType\tCompiler/PrsVar.UCPP",
-                           "PrsDotDotDot\tCompiler/PrsVar.UCPP",
-                           "PrsVarLst\tCompiler/PrsVar.UCPP",
-                           "PrsClass\tCompiler/PrsStmt.UCPP",
-                           "PrsFunJoin\tCompiler/PrsStmt.UCPP",
-                           "PrsFun\tCompiler/PrsStmt.UCPP",
-                           "PrsGlblVarLst\tCompiler/PrsStmt.UCPP",
-                           "PrsIf\tCompiler/PrsStmt.UCPP",
-                           "PrsWhile\tCompiler/PrsStmt.UCPP",
-                           "PrsDoWhile\tCompiler/PrsStmt.UCPP",
-                           "PrsFor\tCompiler/PrsStmt.UCPP",
-                           "PrsSwitch\tCompiler/PrsStmt.UCPP",
-                           "PrsNoWarn\tCompiler/PrsStmt.UCPP",
-                           "PrsStreamBlk\tCompiler/PrsStmt.UCPP",
-                           "PrsTryBlk\tCompiler/PrsStmt.UCPP",
-                           "PrsStmt\tCompiler/PrsStmt.UCPP",
-                           "LexStmt2Bin\tCompiler/CMain.UCPP",
-                           "COCCompile\tCompiler/PrsLib.UCPP",
-                           "MapFileWrite\tCompiler/CHash.UCPP",
-                           "OptPass5\tCompiler/OptPass5.UCPP",
-                           "OptStorePointer\tCompiler/OptPass6.UCPP",
-                           "ICPointerUpdate\tCompiler/BackA.UCPP",
-                           "ICPointerImm\tCompiler/BackA.UCPP",
-                           "ICStoreOperand\tCompiler/BackC.UCPP",
-                           "CStoreOperand\tCompiler/CompilerB.UHPP",
-                           "CTraceImage\tCompiler/CompilerB.UHPP",
-                           "CCodeOut\tCompiler/CompilerB.UHPP",
-                           "CLexBuffer\tCompiler/Lex.UHPP",
-                           "CMemLock\tKernel/KernelB.UHPP",
-                           "CYieldLock\tKernel/KernelB.UHPP",
-                           "CDiskLock\tKernel/KernelB.UHPP",
-                           "CDocLock\tAdam/DolDoc/DolDoc.UHPP",
-                           "CDocOut\tAdam/DolDoc/DolDoc.UHPP",
-                           "OptIC6\tCompiler/OptPass6.UCPP",
-                           "OptPass6Lag\tCompiler/OptPass6.UCPP",
-                           "OptPass6\tCompiler/OptPass6.UCPP",
-                           "OptPass3\tCompiler/OptPass3.UCPP",
-                           "OptIC4\tCompiler/OptPass4.UCPP",
-                           "OptPass4\tCompiler/OptPass4.UCPP",
-                           "OptPass012\tCompiler/OptPass012.UCPP",
-                           "ICAddEct\tCompiler/BackA.UCPP",
-                           "ICAddSubEctImm\tCompiler/BackA.UCPP",
-                           "ICSub\tCompiler/BackA.UCPP",
-                           "ICMul\tCompiler/BackA.UCPP",
-                           "ICMulEqu\tCompiler/BackA.UCPP",
-                           "ICDiv\tCompiler/BackA.UCPP",
-                           "ICDivEqu\tCompiler/BackA.UCPP",
-                           "ICMod\tCompiler/BackA.UCPP",
-                           "ICAddSubEctEqu\tCompiler/BackA.UCPP",
-                           "ICArithMemory\tCompiler/BackA.UCPP",
-                           "ICUpdateDirect\tCompiler/BackA.UCPP",
-                           "ICUpdateOperands\tCompiler/BackA.UCPP",
-                           "ICUpdateResult\tCompiler/BackA.UCPP",
-                           "ICRegIncDec\tCompiler/BackB.UCPP",
-                           "ICUpdateStore\tCompiler/BackA.UCPP",
-                           "ICMaskReg\tCompiler/BackC.UCPP",
-                           "ICShift\tCompiler/BackA.UCPP",
-                           "ICShiftEqu\tCompiler/BackA.UCPP",
-                           "CmpNoteFloatOp\tCompiler/BackFA.UCPP",
-                           "CmpSetFloatOpPushPop\tCompiler/BackFA.UCPP",
-                           "ICCopyTemplate\tCompiler/BackFA.UCPP",
-                           "ICFCvt\tCompiler/BackFA.UCPP",
-                           "ICFCvt2\tCompiler/BackFA.UCPP",
-                           "ICFUnaryMinus\tCompiler/BackFA.UCPP",
-                           "ICFMod\tCompiler/BackFA.UCPP",
-                           "ICFPow\tCompiler/BackFA.UCPP",
-                           "ICFOp\tCompiler/BackFA.UCPP",
-                           "ICFCmp\tCompiler/BackFA.UCPP",
-                           "ICFModEqu\tCompiler/BackFA.UCPP",
-                           "ICFOpEqu\tCompiler/BackFB.UCPP",
-                           "ICFPointer\tCompiler/BackFB.UCPP",
-                           "ICFPointerAssign\tCompiler/BackFB.UCPP",
-                           "ICFLoadPointer\tCompiler/BackFB.UCPP",
-                           "ICFUpdate\tCompiler/BackFB.UCPP",
-                           "ICFCmpAndBranch\tCompiler/BackFB.UCPP",
-                           "ICFMul\tCompiler/BackFB.UCPP",
-                           "ICFDiv\tCompiler/BackFB.UCPP",
-                           "ICFAdd\tCompiler/BackFB.UCPP",
-                           "ICFSub\tCompiler/BackFB.UCPP",
-                           "ICFPreIncDec\tCompiler/BackFB.UCPP",
-                           "ICFPostIncDec\tCompiler/BackFB.UCPP",
-                           "ICFTemplateFun\tCompiler/BackFB.UCPP",
-                           "ICUnaries\tCompiler/BackB.UCPP",
-                           "ICNot\tCompiler/BackB.UCPP",
-                           "ICAndAnd\tCompiler/BackB.UCPP",
-                           "ICOrOr\tCompiler/BackB.UCPP",
-                           "ICXorXor\tCompiler/BackB.UCPP",
-                           "ICCmp\tCompiler/BackB.UCPP",
-                           "ICBitOps\tCompiler/BackB.UCPP",
-                           "ICToUpper\tCompiler/BackB.UCPP",
-                           "ICToI64\tCompiler/BackB.UCPP",
-                           "ICToF64\tCompiler/BackB.UCPP",
-                           "ICToBool\tCompiler/BackB.UCPP",
-                           "ICPreIncDec\tCompiler/BackB.UCPP",
-                           "ICPostIncDec\tCompiler/BackB.UCPP",
-                           "ICDerefPostIncDec\tCompiler/BackB.UCPP",
-                           "ICAssignPostIncDec\tCompiler/BackB.UCPP",
-                           "ICCmpAndBranch\tCompiler/BackB.UCPP",
-                           "ICTestAndBranch\tCompiler/BackB.UCPP",
-                           "ICFlagBranch\tCompiler/BackB.UCPP",
-                           "ICAndBranch\tCompiler/BackC.UCPP",
-                           "ICAssign\tCompiler/BackC.UCPP",
-                           "ICBrBitOps\tCompiler/BackC.UCPP",
-                           "ICQueInit\tCompiler/BackC.UCPP",
-                           "ICQueIns\tCompiler/BackC.UCPP",
-                           "ICQueInsRev\tCompiler/BackC.UCPP",
-                           "ICQueRem\tCompiler/BackC.UCPP",
-                           "ICMinMax\tCompiler/BackC.UCPP",
-                           "ICSqr\tCompiler/BackC.UCPP",
-                           "ICModU64\tCompiler/BackC.UCPP",
-                           "ICSwap\tCompiler/BackC.UCPP",
-                           "ICAndEqu\tCompiler/BackC.UCPP",
-                           "ICOrEqu\tCompiler/BackC.UCPP",
-                           "ICXorEqu\tCompiler/BackC.UCPP",
-                           "ICSwitch\tCompiler/BackC.UCPP",
-                           "ICLocalVarInit\tCompiler/BackC.UCPP",
-                           "OptPass789A\tCompiler/OptPass789A.UCPP",
-                           "OptLabelFwd\tCompiler/OptLib.UCPP",
-                           "OptSetNOP1\tCompiler/OptLib.UCPP",
-                           "OptSetNOP2\tCompiler/OptLib.UCPP",
-                           "OptFree\tCompiler/OptLib.UCPP",
-                           "OptLag\tCompiler/OptLib.UCPP",
-                           "OptLag1\tCompiler/OptLib.UCPP",
-                           "OptLag2\tCompiler/OptLib.UCPP",
-                           "OptLead1\tCompiler/OptLib.UCPP",
-                           "CmpOffset2Reg\tCompiler/OptLib.UCPP",
-                           "OptFixupBinaryOp1\tCompiler/OptLib.UCPP",
-                           "OptFixupBinaryOp2\tCompiler/OptLib.UCPP",
-                           "OptFixupUnaryOp\tCompiler/OptLib.UCPP",
-                           "OptBrZero\tCompiler/OptLib.UCPP",
-                           "OptBrNotZero\tCompiler/OptLib.UCPP",
-                           "OptFixSizeOf\tCompiler/OptLib.UCPP",
-                           "CmpRawType\tCompiler/OptLib.UCPP",
-                           "CmpRawTypePointed\tCompiler/OptLib.UCPP",
-                           "CmpMinTypePointed\tCompiler/OptLib.UCPP",
-                           "CmpF1PushPop\tCompiler/OptLib.UCPP",
-                           "CmpF2PushPop\tCompiler/OptLib.UCPP",
-                           "OptMVCompare\tCompiler/OptLib.UCPP",
-                           "CmpJoin\tCompiler/CMain.UCPP",
-                           "CmpBuf\tCompiler/CMain.UCPP",
-                           "CmpFixUpJITAsm\tCompiler/CMain.UCPP",
-                           "CmpFixUpAOTAsm\tCompiler/CMain.UCPP",
-                           "CInit\tCompiler/CMain.UCPP",
-                           "AsmStoreNum\tCompiler/Asm.UCPP",
-                           "AsmLexExpression\tCompiler/AsmLib.UCPP",
-                           "AOTLocalsResolve\tCompiler/AsmResolve.UCPP",
-                           "DrawProgressBars\tAdam/Win.UCPP",
-                           "cmp\tCompiler/CInit.UCPP",
-                           "uasm\tCompiler/UAsm.UCPP",
-                           "mon_start_days1\tKernel/KDate.UCPP",
-                           "mon_start_days2\tKernel/KDate.UCPP",
-                           "old_ms\tAdam/Win.UCPP",
-                           "ext_ASCII_task\tAdam/Win.UCPP",
-                           "ACProgressTaskCpp\tAdam/AutoComplete/ACInit.UCPP",
-                           "AutoCompleteSizeCpp\tAdam/AutoComplete/ACInit.UCPP",
-                           "ACTaskCpp\tAdam/AutoComplete/ACTask.UCPP",
-                           "ACTaskEndCBCpp\tAdam/AutoComplete/ACTask.UCPP",
-                           "DrawCtrlBttnCpp\tAdam/Ctrls/CtrlsBttn.UCPP",
-                           "LeftClickCtrlBttnCpp\tAdam/Ctrls/CtrlsBttn.UCPP",
-                           "AsmUnresolvedAdd\tCompiler/AsmResolve.UCPP"}) {
-    const std::string row=target;
-    const auto tab=row.find('\t');
-    auto *path=lookup(row.substr(0,tab));
-    Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
-            "Wrong native source for "+row);
-  }
+  for (const auto &[name,target]:doc_files)
+    if (!at(name,std::string(target)+","))
+      throw std::runtime_error(std::string("Wrong native source for ")+name+'\t'+target);
   auto adapter_source=[&](const std::string &name,const std::string &base,bool direct=false) {
     auto *cpp=lookup(direct?name:name+"Cpp");
     auto *adapter=lookup(name+"HC");
-    Require(cpp && std::string_view(cpp).starts_with(base+".UCPP,") &&
-            adapter && std::string_view(adapter).starts_with(base+".asm,"),
+    Require(cpp && index_tail(cpp).starts_with(base+".UCPP,") &&
+            adapter && index_tail(adapter).starts_with(base+".asm,"),
             "Wrong native implementation for "+name);
   };
   for (const char *name:{"ACDWordsLoad","ACHashAdd","ACSingleFileAdd","ACMainFileLstTraverse",
@@ -1809,7 +763,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/Mem/MemPhysical",true);
   for (const char *name:{"BIOSTotalMem","BIOSTotalMemHC","Scale2Mem","Scale2MemHC"}) {
     auto *source=lookup(name);
-    Require(source && std::string_view(source).starts_with("Kernel/Mem/MemPhysical.asm,"),
+    Require(source && index_tail(source).starts_with("Kernel/Mem/MemPhysical.asm,"),
             std::string("Wrong memory entry for ")+name);
   }
   for (const char *name:{"BlkPoolAdd","BlkPoolInit"})
