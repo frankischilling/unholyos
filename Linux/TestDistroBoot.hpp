@@ -1023,7 +1023,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.vm.ResetDeadline(300s);
       test.cmd("WinMax;AutoComplete(0);");
       test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
-      test.cmd(R"("SUPPLEMENTAL INSTALL %d DONE\n",CopyTree("::/","C:/")>0;)");
+      // This private IDE disk can accept a whole CopySingle buffer per request.
+      // The installer wizard still copies both partitions at the default limit.
+      test.enter_setup("CBlkDev *target=Let2Drv('C')->bd;I64 orig=target->max_writes;");
+      test.cmd(R"(target->max_writes=128;I64 copied=CopyTree("::/","C:/");)"
+               R"(target->max_writes=orig;"SUPPLEMENTAL INSTALL %d DONE\n",)"
+               R"(copied>0 && orig==1 && target->max_writes==1;)");
       test.wait([&](const auto &cells) {
         return test.visible(cells).find("SUPPLEMENTAL INSTALL 1 DONE")!=std::string::npos;
       },"Supplemental installation did not finish",6000);

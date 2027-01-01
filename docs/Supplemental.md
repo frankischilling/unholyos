@@ -96,8 +96,13 @@ disc in both layouts, including the large uncompressed
 The post-install test checks that bundled accounts skip disc swaps and
 accounts without the supplemental trees retain the original prompts.
 The installation test copies the DVD tree to a disposable FAT32 disk in
-QEMU using the installer's `CopyTree` operation. It compares every copied
+QEMU using the installer's `CopyTree` operation. On this disk the test
+raises `max_writes` from one to 128 sectors, enough for one `CopySingle`
+buffer. It checks that the drive started at one and that the original
+setting is back in place after the copy. The test compares every copied
 file with the DVD, then checks the supplemental payloads against the source.
+`make test-native-install-wizard` keeps the default limit for both
+partition installs.
 
 Terry A. Davis's `Misc/DoDistro.HC` selects the directories to ship.
 The UnholyOS distribution DVD and hard disk leave out `Linux/Fixtures`.
