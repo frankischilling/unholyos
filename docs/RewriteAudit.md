@@ -1308,7 +1308,10 @@ after each failed reload and restores the original dictionary.
   follow the buffer from `MAlloc` through `Print` to `Free`. The probe
   checks ten inputs, including a null string and terminators on
   both sides of two allocation boundaries. Both targets above
-  expect `Key device frames FFFFFFFFFFF DONE`.
+  expect `Key device frames FFFFFFFFFFF FFFF DONE`. The second mask
+  covers 16 heap callbacks during description formatting, device
+  replacement and changes to a Ctrl+Alt shortcut. The probe checks
+  which handler, strings and interrupt bit each callback sees.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
@@ -1405,7 +1408,7 @@ after each failed reload and restores the original dictionary.
   after the exception handlers return.
   The VMware run also checks every caller printed by `AdamLog` when
   `StreamPrint` throws. [PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC)
-  checks all 88 combinations of eleven print entries and eight formats
+  checks all 96 combinations of twelve print entries and eight formats
   with missing arguments. Each returned address must lie past the
   start of the expected function.
 - [StreamContextProbe.HC](../Linux/Fixtures/StreamContextProbe.HC) checks

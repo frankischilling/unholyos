@@ -1,9 +1,9 @@
 // Kernel/StrPrint.HC throws before reading a missing argument. Check
 // the same caller chain through the kernel and compiler print entries.
 U8 *frame_fmt[8]={"%d","%s","%X","%*d","%.*d","%p","%n","%c"};
-U8 *frame_print[11]={"StrPrintJoin","StrPrint","CatPrint","MStrPrint","Print",
+U8 *frame_print[12]={"StrPrintJoin","StrPrint","CatPrint","MStrPrint","Print",
                      "PrintErr","PrintWarn","StreamPrint","ExePrint","ExePrint2",
-                     "StreamExePrint"};
+                     "StreamExePrint","KeyDescSet"};
 
 U0 FramePrint(I64 method,U8 *fmt)
 {
@@ -20,6 +20,7 @@ U0 FramePrint(I64 method,U8 *fmt)
     case 8: ExePrint(fmt); break;
     case 9: ExePrint2(fmt); break;
     case 10: StreamExePrint(fmt); break;
+    case 11: KeyDescSet(fmt); break;
   }
 }
 
@@ -52,20 +53,26 @@ I64 FrameHex()
 
 U0 PrintFrames()
 {
-  I64 i,j,errors=0,joins=0,callers=0;
-  for (i=0;i<11;i++)
+  I64 i,j,errors=0,joins=0,callers=0,untouched=0,handler;
+  U8 saved[STR_LEN];
+  for (i=0;i<12;i++)
     for (j=0;j<8;j++)
       try {
+        if (i==11) {
+          StrCpy(saved,keydev.desc);
+          handler=keydev.hndlr;
+        }
         FramePrint(i,frame_fmt[j]);
       } catch {
         Fs->catch_except=TRUE;
         if (Fs->except_ch=='StrPrint') errors++;
         if (FramePrintName(0,"StrPrintJoin")) joins++;
+        if (i==11 && handler==keydev.hndlr && !StrCmp(saved,keydev.desc)) untouched++;
         if ((!i || FramePrintName(1,frame_print[i])) &&
             FramePrintName(1+(i!=0),"FramePrint"))
           callers++;
       }
-  "Print frames %d %d %d %d DONE\n",errors,joins,callers,FrameHex;
+  "Print frames %d %d %d %d %d DONE\n",errors,joins,callers,FrameHex,untouched;
 }
 
 PrintFrames;

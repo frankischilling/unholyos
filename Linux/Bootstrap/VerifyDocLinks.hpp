@@ -196,8 +196,10 @@ static void VerifyDocLinks(const CFiles &dvd)
       check(index.substr(tab+1,nl-tab-1),key+"(");
     if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
       check(index.substr(tab+1,nl-tab-1),key+"(");
-    if (key=="Char2ScanCodeHC" || key=="MsSetHC" || key=="KeyDevRemHC")
+    if (key=="Char2ScanCodeHC" || key=="MsSetHC")
       check(index.substr(tab+1,nl-tab-1),"HOLYC_CPP "+key+",");
+    if (key=="KeyDevRemHC")
+      check(index.substr(tab+1,nl-tab-1),"HOLYC_COMMAND "+key+",KeyDevRemGuestCpp,");
     if (key=="PutKeyHC")
       check(index.substr(tab+1,nl-tab-1),"PutKeyHC:");
     previous=key;
