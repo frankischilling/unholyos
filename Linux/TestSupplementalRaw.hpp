@@ -1,9 +1,5 @@
 #pragma once
 
-static void ChangeDVD(CMonitor &vm,const fs::path &media);
-static Bytes SupplementaryDVD(bool scan);
-static void WriteDVDImage(const fs::path &image,const Bytes &disc);
-
 static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::path &boot_media,
                                       const fs::path &media_dir)
 {

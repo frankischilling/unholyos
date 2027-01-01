@@ -19,7 +19,7 @@
 // The runner can lose its KVM ACL between the launcher's access check
 // and QEMU opening the device. A KVM initialization failure happens
 // before QEMU sends its monitor greeting or runs any guest instructions.
-static bool KvmInitFailed(int sock,const std::filesystem::path &log)
+inline bool KvmInitFailed(int sock,const std::filesystem::path &log)
 {
   pollfd fd{sock,POLLIN,0};
   char first;
@@ -37,7 +37,7 @@ static bool KvmInitFailed(int sock,const std::filesystem::path &log)
   return false;
 }
 
-static inline bool HostedKvm()
+inline bool HostedKvm()
 {
   const char *acl=std::getenv("CI_KVM_ACL");
   struct stat device{};
@@ -45,7 +45,7 @@ static inline bool HostedKvm()
          S_ISCHR(device.st_mode);
 }
 
-static std::pair<pid_t,int> StartMonitoredQemu(const char *machine,
+inline std::pair<pid_t,int> StartMonitoredQemu(const char *machine,
     const std::filesystem::path &log,auto launch,bool hosted=HostedKvm())
 {
   bool try_kvm=hosted && std::string_view(machine)=="pc,accel=kvm:tcg";

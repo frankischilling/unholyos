@@ -1403,7 +1403,7 @@ static void VerifyPools(CMonitor &vm,
         "Incorrect heap limit or data pool");
 }
 
-static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
+void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                             uint64_t heap,
                             const std::string &registers,
                             const std::string &output, CBootPhase phase,

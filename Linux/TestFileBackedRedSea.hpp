@@ -1,12 +1,12 @@
 #pragma once
 
-constexpr std::string_view file_backed_redsea_exceptions[]{
+inline constexpr std::string_view file_backed_redsea_exceptions[]{
     "Drv", "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev"};
-constexpr std::string_view image_mount_exceptions[]{"Drv","Drv","Drv","File"};
-constexpr std::string_view format_progress_exceptions[]{
+inline constexpr std::string_view image_mount_exceptions[]{"Drv","Drv","Drv","File"};
+inline constexpr std::string_view format_progress_exceptions[]{
     "Drv","Drv","Drv","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 
-constexpr CTextProbe file_backed_redsea_probes[]{
+inline constexpr CTextProbe file_backed_redsea_probes[]{
     {"file-backed-redsea", "/FileBackedRedSeaProbe.HC", "",
      "File backed RedSea ", "File backed RedSea ",
      "File backed RedSea 1FF\n", {}, true},
@@ -23,12 +23,12 @@ constexpr CTextProbe file_backed_redsea_probes[]{
      "File backed RedSea native ", "File backed RedSea native ",
      "File backed RedSea native 7FF\n", file_backed_redsea_exceptions, true}};
 
-constexpr std::string_view nested_redsea_exceptions[]{"BlkDev"};
-constexpr std::string_view image_transfer_exceptions[]{"Drv","Drv","Drv","Drv"};
-constexpr std::string_view image_error_exceptions[]{
+inline constexpr std::string_view nested_redsea_exceptions[]{"BlkDev"};
+inline constexpr std::string_view image_transfer_exceptions[]{"Drv","Drv","Drv","Drv"};
+inline constexpr std::string_view image_error_exceptions[]{
     "BlkDev","Drv","Drv","BlkDev","Drv","Drv","BlkDev","Drv","Drv","Drv",
     "Drv","Drv","Drv","Drv","BlkDev","BlkDev"};
-constexpr CTextProbe nested_redsea_probes[]{
+inline constexpr CTextProbe nested_redsea_probes[]{
     {"nested-redsea", "/NestedRedSeaProbe.HC", "", "Nested RedSea ",
      "Nested RedSea ", "Nested RedSea 7F\n", {}, true},
     {"image-transfers", "/ImageTransfers.HC", "", "Image transfers ",
@@ -48,13 +48,13 @@ constexpr CTextProbe nested_redsea_probes[]{
     {"nested-redsea-native", "/NestedRedSeaNativeProbe.HC", "", "Nested RedSea native ",
      "Nested RedSea native ", "Nested RedSea native 7F\n", nested_redsea_exceptions, true}};
 
-constexpr CTextProbe fat32_image_probes[]{
+inline constexpr CTextProbe fat32_image_probes[]{
     {"fat32-image", "/Fat32ImageProbe.HC", "", "FAT32 image ",
      "FAT32 image ", "FAT32 image 7F\n", {}, true},
     {"fat32-image-reboot", "/Fat32ImageProbe.HC", "", "FAT32 image reboot ",
      "FAT32 image reboot ", "FAT32 image reboot 7\n", {}, true}};
 
-constexpr CTextProbe optical_image_probes[]{
+inline constexpr CTextProbe optical_image_probes[]{
     {"optical-image", "/OpticalImageProbe.HC", "",
      "Optical image ", "DONE", "Optical image 3FFFFF DONE\n", {}, true},
     {"optical-letters", "/OpticalLetters.HC", "", "Optical letters ",

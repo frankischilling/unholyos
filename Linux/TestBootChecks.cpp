@@ -1,0 +1,5 @@
+#include "TestBootDriver.hpp"
+#include "TestBootHeap.hpp"
+#include "TestDolDocHelp.hpp"
+#include "TestGuestPrograms.hpp"
+#include "TestGraphicsDemos.hpp"

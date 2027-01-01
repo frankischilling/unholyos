@@ -1,6 +1,25 @@
 #pragma once
 
-static Bytes ReadVGA(const fs::path &path)
+inline constexpr std::array<std::array<uint8_t, 3>, 16> vga_colors{{
+      {0, 0, 0},
+      {0, 0, 168},
+      {0, 168, 0},
+      {0, 168, 168},
+      {168, 0, 0},
+      {168, 0, 168},
+      {168, 87, 0},
+      {168, 168, 168},
+      {87, 87, 87},
+      {87, 87, 255},
+      {87, 255, 87},
+      {87, 255, 255},
+      {255, 87, 87},
+      {255, 87, 255},
+      {255, 255, 87},
+      {255, 255, 255},
+}};
+
+inline Bytes ReadVGA(const fs::path &path)
 {
   std::ifstream file(path, std::ios::binary);
   std::string magic;
@@ -14,14 +33,14 @@ static Bytes ReadVGA(const fs::path &path)
   return rgb;
 }
 
-static void VerifyVGA(const fs::path &path)
+inline void VerifyVGA(const fs::path &path)
 {
   const auto rgb = ReadVGA(path);
   Check(std::any_of(rgb.begin(), rgb.end(), [](uint8_t byte) { return byte; }),
         "The VGA screenshot is blank");
 }
 
-static void MouseMove(CMonitor &vm, int x, int y)
+inline void MouseMove(CMonitor &vm, int x, int y)
 {
   vm.Command(
       R"({"execute":"input-send-event","arguments":{"events":[{"type":"rel","data":{"axis":"x","value":)" +
@@ -29,7 +48,7 @@ static void MouseMove(CMonitor &vm, int x, int y)
       std::to_string(y) + R"(}}]}})");
 }
 
-static void MouseButton(CMonitor &vm, const char *name, bool down)
+inline void MouseButton(CMonitor &vm, const char *name, bool down)
 {
   vm.Command(
       std::string(
@@ -37,7 +56,7 @@ static void MouseButton(CMonitor &vm, const char *name, bool down)
       name + R"(","down":)" + (down ? "true" : "false") + R"(}}]}})");
 }
 
-static std::string KeyboardEvent(std::string_view name,bool down)
+inline std::string KeyboardEvent(std::string_view name,bool down)
 {
   std::string event=R"({"type":"key","data":{"key":{"type":"qcode","data":")";
   event+=name;
@@ -46,12 +65,12 @@ static std::string KeyboardEvent(std::string_view name,bool down)
   return event;
 }
 
-static void KeyboardEvents(CMonitor &vm,const std::string &events)
+inline void KeyboardEvents(CMonitor &vm,const std::string &events)
 {
   vm.Command(R"({"execute":"input-send-event","arguments":{"events":[)"+events+"]}}");
 }
 
-static void KeyboardKey(CMonitor &vm,const char *name,bool down)
+inline void KeyboardKey(CMonitor &vm,const char *name,bool down)
 {
   KeyboardEvents(vm,KeyboardEvent(name,down));
 }
@@ -116,7 +135,7 @@ private:
   }
 };
 
-static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
+inline void DriveSymmetry(CMonitor &vm, const fs::path &screen,
                           uint64_t task, uint64_t mouse, uint64_t refresh_count)
 {
   auto wait_frame = [&](auto ready, const char *error) {
@@ -267,9 +286,9 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
       "Symmetry.HC left strokes on VGA after Escape");
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text);
+inline void TypeTerminalCommand(CMonitor &vm,std::string_view text);
 
-static void DriveDigits(CMonitor &vm, const fs::path &dir,
+inline void DriveDigits(CMonitor &vm, const fs::path &dir,
                         const std::string &boot)
 {
   vm.ResetDeadline(30s);

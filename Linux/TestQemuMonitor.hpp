@@ -9,7 +9,7 @@
 #include <tuple>
 #include <unordered_map>
 
-static void WriteQemuDiskFault(const fs::path &path, const char *event,
+inline void WriteQemuDiskFault(const fs::path &path, const char *event,
                                uint64_t sector,bool once,const char *iotype=nullptr,
                                unsigned errors=1)
 {
@@ -534,7 +534,7 @@ private:
 
 // Only tests that opt in select a PC accelerator. Keep a missing variable
 // distinct from an explicit request for software emulation.
-static const char *FrameMachine(const char *accel)
+inline const char *FrameMachine(const char *accel)
 {
   if (!accel) return "pc";
   const std::string_view choice=accel;
@@ -544,7 +544,7 @@ static const char *FrameMachine(const char *accel)
 }
 
 template <size_t Count>
-static std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
+inline std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
                                                 char width = 'g')
 {
   std::array<uint64_t, Count> values;

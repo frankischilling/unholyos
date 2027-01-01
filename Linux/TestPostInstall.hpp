@@ -1,6 +1,6 @@
 #pragma once
 
-static void WaitPostInstallStart(CCharacterGraphicsTest &test,bool staff,bool bundled=false)
+void WaitPostInstallStart(CCharacterGraphicsTest &test,bool staff,bool bundled)
 {
   test.wait_text("Host VM:");
   test.key("shift-esc");
@@ -16,7 +16,7 @@ static void WaitPostInstallStart(CCharacterGraphicsTest &test,bool staff,bool bu
           "Missing bundled supplemental status");
 }
 
-static void DeclinePostInstallExtras(CCharacterGraphicsTest &test, bool bundled = false)
+void DeclinePostInstallExtras(CCharacterGraphicsTest &test, bool bundled)
 {
   test.key("spc");
   for (int i = 1; !bundled && i <= 3; i++) {

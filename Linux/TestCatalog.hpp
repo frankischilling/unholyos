@@ -2,7 +2,7 @@
 
 #include "CatalogFrames.hpp"
 
-static int TestCatalogMedia(const char *qemu,const fs::path &image,const fs::path &dir)
+int TestCatalogMedia(const char *qemu,const fs::path &image,const fs::path &dir)
 try {
   fs::create_directories(dir);
   CMonitor vm(qemu,image,dir,"pc","512",false);

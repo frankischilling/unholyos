@@ -66,13 +66,13 @@ private:
   int fd;
 };
 
-static bool CommMode(std::string_view mode)
+inline bool CommMode(std::string_view mode)
 {
   return mode=="--comm" || mode=="--comm-reference" ||
          mode=="--comm-example" || mode=="--comm-example-reference";
 }
 
-static void VerifyComm(CCharacterGraphicsTest &test)
+inline void VerifyComm(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
   CCommTestPeer peer(test.vm.SerialSocketPath());
@@ -101,7 +101,7 @@ static void VerifyComm(CCharacterGraphicsTest &test)
 }
 
 // CommTest includes Doc/Comm itself. Use a fresh task and interrupt table.
-static void VerifyCommExample(CCharacterGraphicsTest &test)
+inline void VerifyCommExample(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
   CCommTestPeer peer(test.vm.SerialSocketPath());

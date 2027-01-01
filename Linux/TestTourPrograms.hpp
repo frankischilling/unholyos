@@ -2,7 +2,7 @@
 
 #include "TestSuiteTasks.hpp"
 
-static void VerifyTourFiles(const fs::path &media)
+void VerifyTourFiles(const fs::path &media)
 {
   for (char part : std::string_view("0123456789ABC")) {
     std::string file = "Tour";

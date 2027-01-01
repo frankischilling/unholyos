@@ -2,7 +2,7 @@
 
 uint64_t *FontStdInit();
 
-static bool BootScreenHas(const fs::path &screen,std::string_view text,
+inline bool BootScreenHas(const fs::path &screen,std::string_view text,
                           uint8_t background=255,size_t columns=80,
                           std::string_view preceding={})
 {
@@ -38,7 +38,7 @@ static bool BootScreenHas(const fs::path &screen,std::string_view text,
   return false;
 }
 
-static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir,bool ram_boot=false,
+inline void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir,bool ram_boot=false,
                                bool optional_tour=false)
 {
   // These questions block the terminal before the test can read gr.text_base.

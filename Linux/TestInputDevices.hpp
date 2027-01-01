@@ -555,25 +555,6 @@ static void CheckTry(const std::string &boot)
     throw std::runtime_error("HolyC try parsed without a catch");
 }
 
-static constexpr std::array<std::array<uint8_t, 3>, 16> vga_colors{{
-      {0, 0, 0},
-      {0, 0, 168},
-      {0, 168, 0},
-      {0, 168, 168},
-      {168, 0, 0},
-      {168, 0, 168},
-      {168, 87, 0},
-      {168, 168, 168},
-      {87, 87, 87},
-      {87, 87, 255},
-      {87, 255, 87},
-      {87, 255, 255},
-      {255, 87, 87},
-      {255, 87, 255},
-      {255, 255, 87},
-      {255, 255, 255},
-}};
-
 static void DriveScreen(CMonitor &vm, const fs::path &serial)
 {
   auto capture = [&](const char *phase) {

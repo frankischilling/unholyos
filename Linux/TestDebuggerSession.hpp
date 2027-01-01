@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash_cpus)
+void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash_cpus)
 {
   const bool unhandled = desktop == CDesktopTest::UnhandledException;
   const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;

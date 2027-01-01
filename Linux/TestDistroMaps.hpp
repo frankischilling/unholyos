@@ -2,7 +2,7 @@
 
 #include "../Kernel/Compress.UHPP"
 
-static Bytes DistroArchiveRead(const Bytes &disc, uint64_t directory,
+inline Bytes DistroArchiveRead(const Bytes &disc, uint64_t directory,
                                const std::string &name,
                                std::span<const uint8_t> original = {})
 {
@@ -27,7 +27,7 @@ static Bytes DistroArchiveRead(const Bytes &disc, uint64_t directory,
   return data;
 }
 
-static Bytes DistroMapRead(const Bytes &disc, const std::string &project)
+inline Bytes DistroMapRead(const Bytes &disc, const std::string &project)
 {
   const auto root = ReadLE(disc, 88 * BLK_SIZE + 24, 8);
   const auto dir = FindRedSeaEntry(disc, root, project);
@@ -78,7 +78,7 @@ struct CDistroMap
   }
 };
 
-static void VerifyDistroMaps(const Bytes &stock, const Bytes &native)
+inline void VerifyDistroMaps(const Bytes &stock, const Bytes &native)
 {
   for (const std::string project : {"Compiler", "Kernel"}) {
     const CDistroMap expected(DistroMapRead(stock, project));

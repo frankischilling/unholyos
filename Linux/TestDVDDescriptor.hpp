@@ -3,14 +3,14 @@
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
 #include "../Adam/Opt/Boot/BootDVD.UHPP"
 
-static void ChangeDVD(CMonitor &vm,const fs::path &media)
+void ChangeDVD(CMonitor &vm,const fs::path &media)
 {
   vm.Command(R"({"execute":"blockdev-open-tray","arguments":{"device":"ide1-cd0","force":true}})");
   vm.Command(R"({"execute":"blockdev-change-medium","arguments":{"device":"ide1-cd0","filename":")"+
              fs::absolute(media).string()+R"(","format":"raw"}})");
 }
 
-static Bytes SupplementaryDVD(bool scan)
+Bytes SupplementaryDVD(bool scan)
 {
   constexpr uint32_t volume_sectors=32, physical_sectors=48;
   constexpr uint32_t primary_root=21, supplementary_root=22, file_sector=23;
@@ -125,7 +125,7 @@ static Bytes SupplementaryDVD(bool scan)
   return disc;
 }
 
-static void WriteDVDImage(const fs::path &image,const Bytes &disc)
+void WriteDVDImage(const fs::path &image,const Bytes &disc)
 {
   std::ofstream out(image,std::ios::binary);
   out.write(reinterpret_cast<const char *>(disc.data()),disc.size());
