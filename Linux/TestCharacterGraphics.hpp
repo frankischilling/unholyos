@@ -789,10 +789,11 @@ struct CCharacterGraphicsTest
       return;
     }
     // Each editor probe checks the terminal echo or the resulting document.
-    const bool field=(desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics) &&
+    const bool field=(desktop==CDesktopTest::SpriteCode || desktop==CDesktopTest::DocGraphics ||
+                      desktop==CDesktopTest::SpriteResourceActions) &&
                      (name=="ret" || name=="tab" || name=="end");
     if (!reference && (field || (verify_editor_input && (name=="ret" || name=="shift-esc")) ||
-                       (widget() && name=="down")) &&
+                       ((widget() || desktop==CDesktopTest::SpriteResourceActions) && name=="down")) &&
         hold==35ms && interval==65ms) {
       std::string events;
       AppendTerminalKey(events,name);
@@ -806,7 +807,8 @@ struct CCharacterGraphicsTest
   void type(std::string_view text, bool command = false)
   {
     if (!reference && (widget() || desktop==CDesktopTest::SpriteCode ||
-                       desktop==CDesktopTest::DocGraphics))
+                       desktop==CDesktopTest::DocGraphics ||
+                       desktop==CDesktopTest::SpriteResourceActions))
       TypeTerminalCommand(vm,text);
     else
       TypeGuestText(vm, text, command && !reference);

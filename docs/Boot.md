@@ -352,8 +352,17 @@ task report, heap log and memory report each boot one CPU and then four.
 
 The 509 targets issue 574 TestBoot commands. CPURep runs its four-CPU
 worker check after the other guests exit. The installer gets the first
-runner. The other 19 runners each get 323 to 330 seconds of estimated
+runner. The other 19 runners each get 282 to 286 seconds of estimated
 work across four Make slots, excluding setup and queue time.
+
+The planner uses timings from twelve GCC and Clang runs for #1675
+through #1677. The logs gave separate totals for 486 targets. The other
+23 either ran host tools or shared a command name on the same runner.
+For each desktop the planner counts the cost of the first boot once.
+For example, restoring the desktop let the sprite codec check finish in
+about three seconds. The old estimate allowed 15 seconds on every run.
+The new weights leave extra time for the installer, the 512 MiB startup
+check, the dictionary retry and the packed kernel tests.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
 Five jobs failed across both compilers, including both keyboard shortcut
@@ -516,6 +525,14 @@ pose prints a distinct marker after drawing. The previous pose can
 still be on screen when the test starts reading the shared bitmap.
 Escape retains its normal press and release timing. Sending both events
 in one packet lost the mesh editor's last rotation on both compilers.
+
+The sprite resource editor now types the field values in small groups.
+The driver waits for the keyboard FIFO to drain on Tab, Enter, End and
+Down. It still checks the saved text, resource names, links and editor
+results. In two local GCC runs with four Make jobs the resource test
+took 26.0 seconds with individual keys and 18.0 seconds with grouped
+input. Clipboard selection, File Manager shortcuts and the stock DVD
+keep their existing key timing.
 
 The terminal driver sends the Enter press and release together after
 a native command. Held keys and reference DVD input keep their own timing.
