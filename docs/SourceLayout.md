@@ -6744,14 +6744,29 @@ If the drive shrinks while the file stays open, the block call raises
 a hit in the current buffer. A miss can raise in the cluster walk,
 the old buffer's flush or the new buffer's read. The saved callers
 identify which step failed. Native copy and image callers receive
-a failure result. Concurrent open streams, truncation and recovery
-after interrupted writes still need separate comparisons.
+a failure result.
+
+[StreamRecovery.HC](../Linux/Fixtures/StreamRecovery.HC) opens the same
+file through independent handles on a RedSea RAM drive and on FAT32 with
+one and two sectors per cluster. A buffered reader can keep its old bytes
+after a writer flushes. Two dirty handles keep separate buffers, so closing
+them in reverse order leaves the first writer's data on disk. A reader
+that stays open across truncation keeps its original size and block limit.
+These tests interleave operations in one task.
+
+`FSetClus` selects the new cluster before reading it. After a failed read,
+a retry on that cluster copies the old buffer. Switching clusters forces
+a fresh read. A failed flush leaves the buffer dirty. A failed directory
+write leaves the handle open with the buffer already clean. The probe
+retries both operations and checks the bytes, lock state, file length and
+timestamp with `FF_USE_OLD_DATETIME`.
 
 The HolyC `FOpen` entry raises `Drv` for an invalid drive and `File` when
 a FAT32 contiguous stream is requested without the contiguous filename
-attribute, following `Kernel/BlkDev/DskCFile.HC::FOpen`. Failed opens
-release their allocations before raising. C++ callers retain the
-null-returning open path, including the optical-image module. The FAT32
+attribute, following `Kernel/BlkDev/DskCFile.HC::FOpen`. An ordinary miss
+frees the temporary file and name. A throw skips the remaining frees.
+C++ callers retain the null-returning open path, including the
+optical-image module. The FAT32
 cluster probe checks both read and write rejection, unchanged file
 contents and successful ordinary opens.
 
@@ -9293,9 +9308,21 @@ and the final cluster stays in the `CFile` buffer, as in
 
 `DskCFile.UCPP` calls the guest drive lookup, deletion, cluster allocation
 and directory writers from `FOpen` and `FClose`. If the directory write
-throws, `FClose` leaves the handle open. The cleanup in `DskCFile.asm`
-frees temporary allocations without restoring a directory skipped by
-the throw. [OpenCalls.HC](../Linux/Fixtures/OpenCalls.HC) runs 24 cases
+throws, `FClose` leaves the handle open. The catches in
+`FileSysRedSea.HC` and `FileSysFAT.HC` release the drive and break locks.
+The directory buffers, directory context and any unfinished open remain
+on the calling task's heap when the throw skips their frees.
+`DskCopy.HC::Del` also skips `DirContextDel` on this path. The selected
+directory stays current. Private mounted images retain their separate
+cleanup for handles allocated on Adam's heap.
+
+`StreamRecovery.HC` silences the exception log before comparing heap
+usage. With the normal heap, the failed entry update retained 640 bytes
+on RedSea and 1,168 or 3,136 bytes on FAT32 with one or two sectors per
+cluster. A failed data flush retained no extra bytes. The test uses
+`MSize2` to include the active heap header and allocation sizes.
+
+[OpenCalls.HC](../Linux/Fixtures/OpenCalls.HC) runs 24 cases
 on each filesystem. It checks the 42 exception tags and caller chains,
 walks the saved frame pointers and reads the 16 rejected sectors from
 the arguments to `BlkWrite`. It retries the failed closes after restoring

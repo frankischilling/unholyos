@@ -902,7 +902,9 @@ struct CFileLookup
   template<class Body>
   uintptr_t Change(const char *path,bool deleting,Body body)
   {
-    return FileGuardCall(io.frame,this,Release,[&]() -> uintptr_t {
+    // The DirNew and FilesDel catches unlock the drive and release BreakLock.
+    // Both filesystems free their directory buffers only on the normal path.
+    return FileGuardCall(io.frame,&io,CDrvInit::Release,[&]() -> uintptr_t {
       const auto dir=BeginWrite(path,deleting);
       const auto result=dir?body(dir):0;
       if (deleting) FreeBuf();
