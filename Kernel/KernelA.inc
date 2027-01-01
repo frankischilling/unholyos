@@ -530,20 +530,68 @@ EXTERN %1
 	RET	%3*8
 %endmacro
 
-; The fixed words include argc. argv still points into the HolyC frame.
+; Format in the original frame. The caller removes the variadic words.
 %macro GR_PRINT 2-3 0
 %1:
+	HC_FRAME_ENTER
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	LEA	RAX,[RBP+56+8*%3]
+	PUSH	RAX
+	PUSH	QWORD [RBP+48+8*%3]
+	PUSH	QWORD [RBP+40+8*%3]
+	PUSH	BYTE 0
+	CALL	StrPrintJoinHC
+	PUSH	RAX
 %if %3
-	HC_FRAME_SETUP 6
-	LEA	RAX,[RBP+64]
-	SUB	RSP,16
-	MOV	[RSP],RAX
+	; A transform can change all three coordinates and the saved registers.
+	MOV	RAX,[RBP+16]
+	TEST	RAX,RAX
+	JZ	.print
+	TEST	DWORD [RAX+CDC_FLAGS],DCF_TRANSFORMATION
+	JZ	.print
+%assign %%off 40
+%rep 3
+	LEA	RCX,[RBP+%%off]
+	PUSH	RCX
+%assign %%off %%off-8
+%endrep
+	PUSH	RAX
+	CALL	QWORD [RAX+CDC_TRANSFORM]
+	CLD
+.print:
+	PUSH	QWORD [RSP]
+	PUSH	BYTE 1
+	LEA	RAX,[REL .fmt]
+	PUSH	RAX
 %else
-	HC_FRAME_SETUP 5
-	LEA	R9,[RBP+56]
+	PUSH	RAX
 %endif
+	PUSH	QWORD [RBP+32]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
 	CALL	%2
+%if %3
+	ADD	RSP,48
+%endif
+	POP	RDX
+	PUSH	RAX
+	PUSH	RDX
+	CALL	_FREE
+	CLD
+	POP	RAX
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
 	JMP	HC_RETURN_0
+%if %3
+.fmt:	DB	"%s",0
+%endif
 %endmacro
 
 ; Pass the drawing calls through the existing HolyC exports. Each callee

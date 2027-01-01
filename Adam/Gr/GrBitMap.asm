@@ -5,7 +5,8 @@ BITS 64
 SECTION .text
 GLOBAL GrPlot0HC,GrPeek0HC,GrPutCharHC,GrPrintHC,GrVPrintHC,GrRectHC,GrHLineHC
 GLOBAL GrVLineHC
-EXTERN GrPlot0Cpp,GrPeek0Cpp,GrPutCharCpp,GrPrintCpp,GrVPrintCpp,GrRectCpp
+EXTERN GrPlot0Cpp,GrPeek0Cpp,GrPutCharCpp,GrRectCpp
+EXTERN StrPrintJoinHC,_FREE
 EXTERN GrHLineCpp,GrVLineCpp
 GLOBAL GrBlotHC,GrBitMap4ToBitMap8HC,DCDiffHC
 GLOBAL GrBitMap1ToBitMap8HC,GrRayLenMinusHC,GrRayLenHC
@@ -23,8 +24,8 @@ HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
 %undef HC_SHARED_RETURNS
 HOLYC_CPP GrPutCharHC,GrPutCharCpp,4
 %define HC_SHARED_RETURNS
-GR_PRINT GrPrintHC,GrPrintCpp
-GR_PRINT GrVPrintHC,GrVPrintCpp
+GR_PRINT GrPrintHC,GrPutSHC
+GR_PRINT GrVPrintHC,GrVPutSHC
 %undef HC_SHARED_RETURNS
 HOLYC_CPP GrRectHC,GrRectCpp,5
 HOLYC_CPP GrHLineHC,GrHLineCpp,6

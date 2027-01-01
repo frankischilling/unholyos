@@ -25,7 +25,7 @@ HOLYC_CPP TaskQueSizeGuestHC,TaskQueSizeCpp,1
 
 GLOBAL BlkDevsSizeGuestHC
 EXTERN BlkDevsSizeCpp
-HOLYC_CPP BlkDevsSizeGuestHC,BlkDevsSizeCpp,0
+HOLYC_COMMAND BlkDevsSizeGuestHC,BlkDevsSizeCpp,0,0,HC_CALL_PRINT
 
 GLOBAL DrvsSizeGuestHC
 EXTERN DrvsSizeCpp
@@ -33,10 +33,10 @@ HOLYC_CPP DrvsSizeGuestHC,DrvsSizeCpp,0
 
 GLOBAL MemRepTaskGuestHC
 EXTERN MemRepTaskCpp
-HOLYC_CPP MemRepTaskGuestHC,MemRepTaskCpp,2
+HOLYC_COMMAND MemRepTaskGuestHC,MemRepTaskCpp,2,0,HC_CALL_PRINT
 
 GLOBAL MemRepGuestHC
 EXTERN MemRepCpp
-HOLYC_CPP MemRepGuestHC,MemRepCpp,0
+HOLYC_COMMAND MemRepGuestHC,MemRepCpp,0,0,HC_CALL_PRINT
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

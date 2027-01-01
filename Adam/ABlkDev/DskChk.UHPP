@@ -3,4 +3,5 @@
 #include "../../Kernel/KernelB.UHPP"
 
 extern "C" void DrvUnusedHC();
-int64_t DrvUnused(uint8_t drv_let,const CDiagnosticCaller &caller);
+extern "C" void RedSeaUnusedDrvSpaceHC(),FAT32UnusedDrvSpaceHC();
+extern "C" void RedSeaDrvViewHC(),FAT32DrvViewHC();

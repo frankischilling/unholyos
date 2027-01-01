@@ -337,7 +337,7 @@ EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceEx
 EXTERN DocTreeWriteJoin,DocTreeAppendJoin
 EXTERN DocPrint,DocBinsValidateGuestCpp
 EXTERN DocDisplayCpp,DocBorderCpp
-EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
+EXTERN DocCharDistCpp,DocDelToNumGuest,DocDelToEntryGuest,DocBorderLstDraw
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
 EXTERN CtrlInsideRectCpp,CtrlInside
@@ -357,7 +357,7 @@ EXTERN MenuDelCpp
 EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
-EXTERN DocBottomCpp,DocClearCpp,NowCpp
+EXTERN DocBottomGuestCpp,DocClearGuestCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCursorCpp,DocScrollCpp
 EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN NowDateTimeStructCpp,Bcd2BinCpp
@@ -1207,8 +1207,8 @@ HOLYC_CPP TextBorderHC,TextBorderCpp,7
 HOLYC_CPP DocDisplayHC,DocDisplayCpp,1
 HOLYC_CPP DocBorderHC,DocBorderCpp,1
 HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
-HOLYC_CPP DocDelToNumHC,DocDelToNum,2
-HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
+HOLYC_COMMAND DocDelToNumHC,DocDelToNumGuest,2,1,HC_CALL_USER
+HOLYC_COMMAND DocDelToEntryHC,DocDelToEntryGuest,3,0,HC_CALL_USER
 HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
 HOLYC_COMMAND DocGetKeyHC,DocGetKeyGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DocScanLineHC,DocScanLineGuestCpp,4,0,HC_CALL_USER
@@ -1217,8 +1217,8 @@ HOLYC_COMMAND GetF64HC,GetF64Cpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND GetDateHC,GetDateCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DocCenterHC,DocCenterCpp,2
 HOLYC_CPP DocCollapseHC,DocCollapseCpp,2
-HOLYC_CPP DocBottomHC,DocBottomCpp,1
-HOLYC_CPP DocClearHC,DocClearCpp,2
+HOLYC_COMMAND DocBottomHC,DocBottomGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND DocClearHC,DocClearGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_CPP DocCursorHC,DocCursorCpp,2,1
 HOLYC_CPP DocHighlightCursorHC,DocHighlightCursorCpp,2,1
 HOLYC_CPP DocScrollHC,DocScrollCpp,2,1

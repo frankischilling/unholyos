@@ -195,11 +195,16 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   return x<left ? count : skipped;
 }
 
-extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
-                                  int32_t *db)
+extern "C" void GrFloodFillHC(),GrFloodFillRayHC(),DCReflectHC(),_MALLOC(),_FREE();
+
+extern "C" int64_t GrFloodFillRay(CDC *dc,int64_t x,int64_t y,int64_t z,
+                                  int32_t *db,CExeFrame frame)
 {
   constexpr size_t count = 0x80000;
-  auto *base = reinterpret_cast<CFFRay *>(MAllocOrThrowCpp(sizeof(CFFRay) * count));
+  constexpr size_t bytes=sizeof(CFFRay)*count;
+  auto *base=frame.execute ? reinterpret_cast<CFFRay *>(
+      frame.Invoke(reinterpret_cast<void *>(bytes),_MALLOC,0)) :
+      reinterpret_cast<CFFRay *>(MAllocOrThrowCpp(bytes));
   size_t i = 0;
   int64_t res = 0;
   // A task's own offscreen bitmap needs no window coverage checks. Keep
@@ -273,12 +278,16 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
     }
   }
 done:
-  Free(base);
+  if (frame.execute)
+    frame.Invoke(base,_FREE);
+  else
+    Free(base);
   return res;
 }
 
-extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
-                                  uint8_t not_color, int64_t z, int32_t *db)
+extern "C" int64_t GrFloodFillGuestCpp(CDC *dc,int64_t x,int64_t y,
+                                       uint8_t not_color,int64_t z,int32_t *db,
+                                       CExeFrame frame)
 {
   if (!dc)
     dc = gr.dc;
@@ -289,20 +298,25 @@ extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
   auto old_color2 = dc->color2;
   auto *old_brush = dc->brush;
   dc->brush = nullptr;
+  const auto ray=[&]() -> int64_t {
+    if (frame.execute)
+      return frame.Invoke(dc,GrFloodFillRayHC,x,y,z,db);
+    return GrFloodFillRay(dc,x,y,z,db,{});
+  };
   int64_t j = GrPeekCpp(dc, x, y);
   if (j >= 0) {
     if (not_color) {
       dc->color2 = {{dc->color.c0.color, 0}, {0, 0}};
       dc->flags |= DCF_FILL_NOT_COLOR;
       if (j != dc->color2.c0.color)
-        res = GrFloodFillRay(dc, x, y, z, db);
+        res=ray();
     } else {
       dc->color2 = {{uint8_t(j), 0}, {0, 0}};
       if (j != dc->color.c0.color ||
           ((dc->color.c1.rop & ROPBF_DITHER) &&
            dc->color.c0.color != dc->color.c1.color)) {
         dc->flags &= ~DCF_FILL_NOT_COLOR;
-        res = GrFloodFillRay(dc, x, y, z, db);
+        res=ray();
       }
     }
   }
@@ -310,6 +324,12 @@ extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
   dc->flags = old_flags;
   dc->color2 = old_color2;
   return res;
+}
+
+extern "C" int64_t GrFloodFillCpp(CDC *dc,int64_t x,int64_t y,
+                                  uint8_t not_color,int64_t z,int32_t *db)
+{
+  return GrFloodFillGuestCpp(dc,x,y,not_color,z,db,{});
 }
 
 extern "C" {
@@ -1304,30 +1324,46 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   return true;
 }
 
-extern "C" int64_t GrFloodFill3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
-                                   uint8_t not_color)
+extern "C" int64_t GrFloodFill3GuestCpp(CDC *dc,int64_t x,int64_t y,int64_t z,
+                                        uint8_t not_color,CExeFrame frame)
 {
   if (!dc)
     dc = gr.dc;
   auto old_flags = dc->flags;
   CD3I64 p{x, y, z};
   if (dc->flags & DCF_TRANSFORMATION) {
-    DCTransformPoint(*dc, p);
+    if (frame.execute)
+      frame.Invoke(dc,reinterpret_cast<void (*)()>(dc->transform),&p.x,&p.y,&p.z);
+    else
+      DCTransformPoint(*dc,p);
     dc->flags &= ~DCF_TRANSFORMATION;
   }
+  const auto fill=[&](const CD3I64 &pt) -> int64_t {
+    if (frame.execute)
+      return frame.Invoke(dc,GrFloodFillHC,pt.x,pt.y,not_color,pt.z,dc->depth_buf);
+    return GrFloodFillCpp(dc,pt.x,pt.y,not_color,pt.z,dc->depth_buf);
+  };
   int64_t res = 0;
   const bool mirror = dc->flags & DCF_SYMMETRY;
   if (mirror) {
     auto reflected = p;
-    DCReflectCpp(dc, &reflected.x, &reflected.y, &reflected.z);
+    if (frame.execute)
+      frame.Invoke(dc,DCReflectHC,&reflected.x,&reflected.y,&reflected.z);
+    else
+      DCReflectCpp(dc,&reflected.x,&reflected.y,&reflected.z);
     dc->flags &= ~DCF_SYMMETRY;
-    res = GrFloodFillCpp(dc, reflected.x, reflected.y, not_color, reflected.z, dc->depth_buf);
+    res=fill(reflected);
   }
   // The non-mirrored pass replaces, rather than adds to, the returned count.
   if (!mirror || !(dc->flags & DCF_JUST_MIRROR))
-    res = GrFloodFillCpp(dc, p.x, p.y, not_color, p.z, dc->depth_buf);
+    res=fill(p);
   dc->flags = old_flags;
   return res;
+}
+
+extern "C" int64_t GrFloodFill3Cpp(CDC *dc,int64_t x,int64_t y,int64_t z,uint8_t not_color)
+{
+  return GrFloodFill3GuestCpp(dc,x,y,z,not_color,{});
 }
 
 extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
