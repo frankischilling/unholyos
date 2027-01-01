@@ -11826,8 +11826,11 @@ subtraction can select a different node. The solver also calls
 
 `ODENew` reads its step and both limits from the power table used by
 `Compiler/Lex.HC`. C++ rounds the literals `1e-64` and `1e32` differently.
-`ODEState2Internal` adds six values per mass and initially points both
-mass buffers at the same record. When the caller also passes a shared
+The heap hooks see `ODENew` allocate the control record, zeroed state
+and working array in that order. `ODEState2Internal` counts six more
+values per mass, stores the new count before allocating the array on
+`mem_task` and publishes the new base before freeing the old array.
+It initially points both mass buffers at the same record. When the caller also passes a shared
 buffer to `ODECallDerivative`, clearing acceleration before copying
 velocity affects the result.
 
@@ -11848,17 +11851,26 @@ comparison. The compression test checks the sign bit, following
 With negative displacement and zero stiffness, a spring retains negative
 zero unless `SSF_NO_COMPRESSION` clears it.
 
-`ODEMPWake` allocates the task list on the caller's heap. `ODEMPSleep`
-waits for outstanding derivatives before suspending the workers.
-The solver handles callback failures through the HolyC exception bridge.
-A failed worker clears its completion bit and raises `ODEMP` on the
-calling task so the window manager can continue.
+`ODEMPWake` stores the worker list on the caller's heap before it spawns
+one task per CPU. Each worker calls the derivative from `ODEMPTask`.
+Only a normal return clears that CPU's bit in `mp_not_done_flags`.
+`ODEMPSleep` waits for every bit to clear before suspending the workers.
+An uncaught exception on a worker can therefore leave its caller waiting.
+Bit 63 in `ode->flags` passes through unchanged.
 
-HolyC can call `ODECallDerivative`, the Euler `ODEOneStep`,
-`ODERK4OneStep`, and `ODERK5OneStep` on an initialized solver record.
-RK4 uses the initial slope in `tmp3` after writing the derivative to
-`DstateDt`, matching the reference. `ODEsUpdate` continues to use RK5
-and manages the worker tasks around its integration loop.
+The Euler, RK4 and Cash–Karp entries call `ODECallDerivative` with the
+current HolyC frame. A slope can inspect the whole path back through
+`ODERK5OneStep`, `ODEsUpdate` and `GrUpdateTaskODEs`. A throw during
+`ODEsUpdate` leaves `ODEF_BUSY` set and skips the time adjustment and
+worker suspension, as in `Adam/AMathODE.HC`. A caller recovering from
+that exception must account for the busy flag before calling `ODEPause`
+or `ODEDel`.
+
+`ODEOneStep` reads the step size, state, derivative and count after the
+callback. RK4 saves its count and four scratch pointers before the first
+call. It uses the initial slope in `tmp3` after writing the derivative
+to `DstateDt`. Cash–Karp saves the buffers and step size once, then
+reads the current time at each of its five calls. `ODEsUpdate` uses RK5.
 
 The DVD image includes Terry A. Davis's original
 `Demo/Templates/ODE1.HC` and `Doc/ODE.DD` from the pinned tree.
@@ -13885,10 +13897,13 @@ and `FBlkReadHC` still have separate destinations.
 
 When Adam loads the HolyC file, the unsuffixed name stays with the
 program. For example, [ODECashKarp](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/AMathODE.HC#L488)
-and its translation have identical names. `MN:ODECashKarp` opens the
-HolyC function. `MN:ODECashKarpHC` opens the assembly call.
+has three source links. `MN:ODECashKarp` opens the HolyC function.
+`MN:ODECashKarpHC` opens the assembly entry.
 `MN:ODECashKarpCpp` opens the definition in `Adam/AMathODE.UCPP`.
-The index follows `HOLYC_CPP` and `MESH_ENTRY` only when the callee has
+The earlier `ODEOneStepCpp` and `ODERK4OneStepCpp` links now open their
+loops in `Adam/AMathODE.asm`. The `ODEAdvance` and `ODEMPDerive` aliases
+lead to the update and worker code that replaced the private adapters.
+The index follows `HOLYC_CPP`, `HOLYC_COMMAND` and `MESH_ENTRY` when the callee has
 a unique C++ definition in the corresponding source. A real symbol
 with the `Cpp` suffix keeps its own entry. The guest checks all three
 spellings for this function, `GrPlot1` and `MeshInit`. It also shadows

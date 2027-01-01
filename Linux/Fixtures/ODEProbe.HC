@@ -7,8 +7,11 @@ U0 ODEProbeDerive(CMathODE *ode,F64 t,F64 *state,F64 *DstateDt)
     DstateDt[0]=2.0;
 }
 
+I64 ode_worker_site[64];
+
 U0 ODEProbeMPDerive(CMathODE *ode,F64 t,I64 cpu,F64 *state,F64 *DstateDt)
 {
+  ode_worker_site[cpu]=Caller(1);
   LBts(&ode->user_data,cpu);
   DstateDt[cpu]=cpu+1.0;
 }
@@ -119,17 +122,22 @@ I64 ODEProbeMasses()
 
 I64 ODEProbeWorkers()
 {
-  I64 bits=64,i;
+  I64 bits=64,i,off;
+  CHash *h;
   CMathODE *o=ODENew(mp_cnt);
   o->t_scale=0.0;
   o->mp_derive=&ODEProbeMPDerive;
+  o->flags|=0x8000000000000000;
   QueIns(o,Fs->last_ode);
   ODEsUpdate(Fs);
-  if (!o->slave_tasks || o->mp_not_done_flags)
+  if (!o->slave_tasks || o->mp_not_done_flags || !Bt(&o->flags,63))
     bits=0;
-  for (i=0;i<mp_cnt;i++)
-    if (!Bt(&o->user_data,i) || o->DstateDt[i]!=i+1.0)
+  for (i=0;i<mp_cnt;i++) {
+    h=FunSegFind(ode_worker_site[i],&off);
+    if (!h || off<=0 || StrCmp(h->str,"ODEMPTask") ||
+        !Bt(&o->user_data,i) || o->DstateDt[i]!=i+1.0)
       bits=0;
+  }
   QueRem(o);
   ODEDel(o);
   return bits;

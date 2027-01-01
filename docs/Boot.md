@@ -8023,6 +8023,16 @@ namespace.
 an integer on a temporary DVD and checks that the late type mismatch
 discards the source namespace and all of its allocations.
 
+[ODEFrames.HC](../Linux/Fixtures/ODEFrames.HC) checks the caller chain
+for Euler, RK4, Cash–Karp and RK5. It follows a nested slope back to
+`GrUpdateTaskODEs`, throws from the solver and a worker, and records
+eight allocation and release calls. The worker case calls `ODEMPTask`
+inside a local handler so a throw cannot strand a remote CPU.
+A separate Euler case replaces the buffers and changes the step size
+and count inside the callback. The expected line is `ODE frames 7FFF DONE`
+in `test-adam-startup` and on both VMware DVDs. The multiprocessor tests
+also check each live worker's caller and the high bit of `ode->flags`.
+
 `AdamGraphicsStartupProbe.HC` checks the source links of `GrInit1` and
 `CSprite`, the packed layout, and the two 30-entry sprite lists. The
 probe also calls `GrBitMap4ToBitMap8`, `SpriteQue2Sprite` and the full

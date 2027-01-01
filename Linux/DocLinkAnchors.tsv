@@ -155,3 +155,9 @@ StartUpTasks	HomeSys.UCPP	bool StartUpTasks(
 WinScrollsInit	Adam/Ctrls/CtrlsA.UCPP	WinScrollsInitCpp(CTask *task,CExeFrame frame)
 ViewAnglesNew	Adam/Ctrls/CtrlsA.UCPP	ViewAnglesNewCpp(CTask *task,CExeFrame frame)
 ViewAnglesDel	Adam/Ctrls/CtrlsA.UCPP	ViewAnglesDelCpp(CTask *task,CExeFrame frame)
+ODEOneStepCpp	Adam/AMathODE.asm	ODEOneStepHC:
+ODERK4OneStepCpp	Adam/AMathODE.asm	ODERK4OneStepHC:
+ODEMPDeriveCpp	Adam/AMathODE.UCPP	frame.Invoke(ode,reinterpret_cast<void (*)()>(ode->mp_derive)
+ODEMPDeriveHC	Adam/AMathODE.asm	HOLYC_COMMAND ODEMPTaskHC,
+ODEAdvanceCpp	Adam/AMathODE.UCPP	static void ODEAdvance(
+ODEAdvanceHC	Adam/AMathODE.asm	HOLYC_COMMAND ODEsUpdateHC,

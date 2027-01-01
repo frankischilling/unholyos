@@ -6,7 +6,7 @@ EXTERN _EXP
 %else
 GLOBAL ODENewHC, ODEPauseHC, ODEDelHC, ODESizeHC, ODERenumHC
 GLOBAL MassFindHC, SpringFindHC, MassOrSpringFindHC, MassFindNumHC, ODERstInactiveHC
-GLOBAL ODEMPTaskHC, ODEMPDeriveHC, ODEAdvanceHC, ODEsUpdateHC
+GLOBAL ODEMPTaskHC, ODEsUpdateHC
 GLOBAL ODECallDerivativeHC, ODEOneStepHC, ODERK4OneStepHC, ODERK5OneStepHC
 GLOBAL ODERstPtrsHC, ODESetMassesPtrsHC, ODEState2InternalHC, ODEInternal2StateHC
 GLOBAL ODECalcSpringsHC, ODECalcDragHC, ODEApplyAccelerationLimitHC
@@ -14,11 +14,12 @@ GLOBAL ODEMPWakeHC, ODEMPSleepHC, ODECallMPDerivativeHC, ODECashKarpHC
 EXTERN SYS_POW
 EXTERN ODENewCpp, ODEPauseCpp, ODEDelCpp, ODESizeCpp, ODERenumCpp
 EXTERN MassFindCpp, SpringFindCpp, MassOrSpringFindCpp, MassFindNumCpp, ODERstInactiveCpp
-EXTERN ODEMPTaskCpp, ODEMPDeriveCpp, ODEAdvanceCpp, ODEsUpdateCpp
-EXTERN ODECallDerivativeCpp, ODEOneStepCpp, ODERK4OneStepCpp, ODERK5OneStepCpp
+EXTERN ODEMPTaskCpp, ODEsUpdateCpp
+EXTERN ODECallDerivativeCpp, ODERK5OneStepCpp
 EXTERN ODERstPtrs, ODESetMassesPtrs, ODEState2InternalCpp, ODEInternal2State
 EXTERN ODECalcSprings, ODECalcDrag, ODEApplyAccelerationLimit
-EXTERN ODEMPWakeCpp, ODEMPSleep, ODECallMPDerivative, ODECashKarp
+EXTERN ODEMPWakeCpp, ODEMPSleep, ODECallMPDerivative
+EXTERN ODECashKarp, ODEKarpB2, ODEKarpB3, ODEKarpB4, ODEKarpB5, ODEKarpB6
 %endif
 
 SECTION .text
@@ -69,12 +70,12 @@ ODEPower:
 .end:
 
 HOLYC_CPP ODERstPtrsHC,ODERstPtrs,1
-HOLYC_CPP ODENewHC,ODENewCpp,3
+HOLYC_COMMAND ODENewHC,ODENewCpp,3,0,HC_CALL_USER
 HOLYC_CPP ODEPauseHC,ODEPauseCpp,2,1
-HOLYC_CPP ODEDelHC,ODEDelCpp,1
+HOLYC_COMMAND ODEDelHC,ODEDelCpp,1,0,HC_CALL_USER
 HOLYC_CPP ODESizeHC,ODESizeCpp,1
 HOLYC_CPP ODESetMassesPtrsHC,ODESetMassesPtrs,3
-HOLYC_CPP ODEState2InternalHC,ODEState2InternalCpp,1
+HOLYC_COMMAND ODEState2InternalHC,ODEState2InternalCpp,1,0,HC_CALL_USER
 HOLYC_CPP ODEInternal2StateHC,ODEInternal2State,1
 HOLYC_CPP ODERenumHC,ODERenumCpp,1
 
@@ -228,18 +229,86 @@ ODEDragFactor:
   RET
 .end:
 
-HOLYC_CPP ODEMPTaskHC,ODEMPTaskCpp,1
-HOLYC_CPP ODEMPWakeHC,ODEMPWakeCpp,1
-HOLYC_CPP ODEMPSleepHC,ODEMPSleep,1
+HOLYC_COMMAND ODEMPTaskHC,ODEMPTaskCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND ODEMPWakeHC,ODEMPWakeCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND ODEMPSleepHC,ODEMPSleep,1,0,HC_CALL_USER
 HOLYC_CPP ODECallMPDerivativeHC,ODECallMPDerivative,4
-HOLYC_CPP ODEMPDeriveHC,ODEMPDeriveCpp,2
-HOLYC_CPP ODEAdvanceHC,ODEAdvanceCpp,3
-HOLYC_CPP ODECallDerivativeHC,ODECallDerivativeCpp,4
-HOLYC_CPP ODEOneStepHC,ODEOneStepCpp,1
+%define CMathODE_flags            16
+%define CMathODE_n_internal       32
+%define CMathODE_t               112
+%define CMathODE_h               128
+%define CMathODE_state_internal  192
+%define CMathODE_DstateDt        200
+%define CMathODE_tmp0            224
+%define CMathODE_tmp1            232
+%define CMathODE_tmp2            240
+%define CMathODE_tmp3            248
+%define CMathODE_derive          304
+%define CMathODE_mp_derive       312
+
+; With no masses or workers, pass the four arguments straight to the hook.
+%macro ODE_DERIVE 0
+  MOV RAX,[RSP+8]
+  TEST BYTE [RAX+CMathODE_flags],1
+  JNZ %%full
+  CMP QWORD [RAX+CMathODE_mp_derive],0
+  JNE %%full
+  MOV RAX,[RAX+CMathODE_derive]
+  TEST RAX,RAX
+  JZ %%done
+  PUSH RBP
+  MOV RBP,RSP
+  PUSH QWORD [RBP+40]
+  PUSH QWORD [RBP+32]
+  PUSH QWORD [RBP+24]
+  PUSH QWORD [RBP+16]
+  CALL RAX
+  POP RBP
+%%done:
+  RET 32
+%%full:
+%endmacro
+HOLYC_COMMAND ODECallDerivativeHC,ODECallDerivativeCpp,4,0,HC_CALL_USER|HC_CALL_CHECK,ODE_DERIVE
+
+; The callback can change the time, step, pointers or length.
+; Reload them after the call. Keep h*slope in ST0 through the addition.
+ODEOneStepHC:
+  PUSH RBP
+  MOV RBP,RSP
+  MOV RAX,[RBP+16]
+  PUSH QWORD [RAX+CMathODE_DstateDt]
+  PUSH QWORD [RAX+CMathODE_state_internal]
+  PUSH QWORD [RAX+CMathODE_t]
+  PUSH RAX
+  CALL ODECallDerivativeHC
+  MOV RAX,[RBP+16]
+  MOV RCX,[RAX+CMathODE_n_internal]
+  TEST RCX,RCX
+  JLE .time
+  MOV RDX,[RAX+CMathODE_state_internal]
+  PUSH RBX
+  MOV RBX,[RAX+CMathODE_DstateDt]
+.next:
+  FLD QWORD [RAX+CMathODE_h]
+  FMUL QWORD [RBX]
+  FADD QWORD [RDX]
+  FSTP QWORD [RDX]
+  ADD RBX,8
+  ADD RDX,8
+  DEC RCX
+  JNZ .next
+  POP RBX
+.time:
+  FLD QWORD [RAX+CMathODE_h]
+  FADD QWORD [RAX+CMathODE_t]
+  FSTP QWORD [RAX+CMathODE_t]
+  POP RBP
+  RET 8
 
 ; SysV arguments are n, destination, state, step and slope. The product
 ; stays on the x87 stack through the addition, even for an in-place step.
-GLOBAL ODEAddScaled,ODERK4Middle
+GLOBAL ODEAddScaled:function (ODEAddScaled.end-ODEAddScaled)
+GLOBAL ODERK4Middle:function (ODERK4Middle.end-ODERK4Middle)
 GLOBAL ODERK4Finish:function (ODERK4Finish.end-ODERK4Finish)
 %macro ODE_SCALE 2
 %1:
@@ -263,6 +332,7 @@ GLOBAL ODERK4Finish:function (ODERK4Finish.end-ODERK4Finish)
   POP RCX
 %%done:
   RET
+.end:
 %endmacro
 ODE_SCALE ODEAddScaled,0
 ODE_SCALE ODERK4Middle,1
@@ -292,9 +362,86 @@ ODERK4Finish:
   RET
 .end:
 
-HOLYC_CPP ODERK4OneStepHC,ODERK4OneStepCpp,1
+; ODERK4OneStep takes a snapshot of n and tmp0..tmp3. The first call
+; writes DstateDt in the record, but the first and last sums use tmp3.
+%define RK4_N         RBP-48
+%define RK4_DYM       RBP-56
+%define RK4_DYT       RBP-64
+%define RK4_YT        RBP-72
+%define RK4_DSTATE    RBP-80
+%define RK4_STEP      RBP-88
+%define RK4_H6        RBP-96
+%define RK4_XH        RBP-104
 
-GLOBAL ODEKarp3,ODEKarp4,ODEKarp6,ODEKarpErr
+%macro RK4_SLOPE 3
+  PUSH QWORD %3
+  PUSH QWORD %2
+  PUSH QWORD %1
+  PUSH RAX
+  CALL ODECallDerivativeHC
+  MOV RAX,[RBP+16]
+%endmacro
+
+%macro RK4_SCALE 2
+  MOV RDI,[RK4_N]
+  MOV RSI,[RK4_YT]
+  MOV RDX,[RAX+CMathODE_state_internal]
+  MOV RCX,[RK4_STEP]
+  MOV R8,[%1]
+  CALL %2
+  MOV RAX,[RBP+16]
+%endmacro
+
+ODERK4OneStepHC:
+  HC_FRAME_ENTER
+  MOV RAX,[RBP+16]
+  PUSH QWORD [RAX+CMathODE_n_internal]
+  PUSH QWORD [RAX+CMathODE_tmp0]
+  PUSH QWORD [RAX+CMathODE_tmp1]
+  PUSH QWORD [RAX+CMathODE_tmp2]
+  PUSH QWORD [RAX+CMathODE_tmp3]
+  PUSH RAX
+  FLD QWORD [RAX+CMathODE_h]
+  FMUL QWORD [REL .half]
+  FSTP QWORD [RSP]
+  PUSH 6
+  FLD QWORD [RAX+CMathODE_h]
+  FIDIV DWORD [RSP]
+  FSTP QWORD [RSP]
+  PUSH RAX
+  FLD QWORD [RAX+CMathODE_t]
+  FADD QWORD [RK4_STEP]
+  FSTP QWORD [RSP]
+
+  RK4_SLOPE [RAX+CMathODE_t],[RAX+CMathODE_state_internal],[RAX+CMathODE_DstateDt]
+  RK4_SCALE RK4_DSTATE,ODEAddScaled
+  RK4_SLOPE [RK4_XH],[RK4_YT],[RK4_DYT]
+  RK4_SCALE RK4_DYT,ODEAddScaled
+  RK4_SLOPE [RK4_XH],[RK4_YT],[RK4_DYM]
+  MOV RCX,[RAX+CMathODE_h]
+  MOV [RK4_STEP],RCX
+  MOV R9,[RK4_DYT]
+  RK4_SCALE RK4_DYM,ODERK4Middle
+
+  FLD QWORD [RAX+CMathODE_h]
+  FADD QWORD [RAX+CMathODE_t]
+  FSTP QWORD [RAX+CMathODE_t]
+  RK4_SLOPE [RAX+CMathODE_t],[RK4_YT],[RK4_DYT]
+  MOV RDI,[RK4_N]
+  MOV RSI,[RAX+CMathODE_state_internal]
+  MOV RDX,[RK4_H6]
+  MOV RCX,[RK4_DSTATE]
+  MOV R8,[RK4_DYT]
+  MOV R9,[RK4_DYM]
+  CALL ODERK4Finish
+  HC_FRAME_LEAVE
+  RET 8
+.half: DQ 0.5
+
+GLOBAL ODEKarp3:function (ODEKarp3.end-ODEKarp3)
+GLOBAL ODEKarp4:function (ODEKarp4.end-ODEKarp4)
+GLOBAL ODEKarp6:function (ODEKarp6.end-ODEKarp6)
+GLOBAL ODEKarpErr:function (ODEKarpErr.end-ODEKarpErr)
 GLOBAL ODEStageTime:function (ODEStageTime.end-ODEStageTime)
 GLOBAL ODEKarp5:function (ODEKarp5.end-ODEKarp5)
 GLOBAL ODEKarpOut:function (ODEKarp5.end-ODEKarpOut)
@@ -367,12 +514,12 @@ ODEStageTime:
   POP RBX
 %%done:
   RET
+.end:
 %endmacro
 ODE_KARP ODEKarp3,2,1
 ODE_KARP ODEKarp4,3,1
 ODEKarpOut:
 ODE_KARP ODEKarp5,4,1
-.end:
 ODE_KARP ODEKarp6,5,1
 ODE_KARP ODEKarpErr,5,0
 
@@ -419,8 +566,69 @@ ODEGrow:
   RET
 .end:
 
-HOLYC_CPP ODECashKarpHC,ODECashKarp,1
-HOLYC_CPP ODERK5OneStepHC,ODERK5OneStepCpp,1
+; COdeKarp holds the same buffers and step size through all five calls.
+; Reload ode->t for each slope and round t+a*h in its argument slot.
+%define CK_ODE       0
+%define CK_N         8
+%define CK_H         16
+%define CK_STATE     24
+%define CK_TEMP      32
+%define CK_SLOPES    40
+
+%macro CK_STAGE 1
+  MOV RDI,[RBX+CK_N]
+  MOV RSI,[RBX+CK_TEMP]
+  MOV RDX,[RBX+CK_STATE]
+%if %1=2
+  PUSH RCX
+  FLD QWORD [REL ODEKarpB2+8]
+  FMUL QWORD [RBX+CK_H]
+  FSTP QWORD [RSP]
+  POP RCX
+  MOV R8,[RBX+CK_SLOPES]
+  CALL ODEAddScaled
+%else
+  MOV RCX,[RBX+CK_H]
+  LEA R8,[RBX+CK_SLOPES]
+  LEA R9,[REL ODEKarpB%1+8]
+  CALL ODEKarp%1
+%endif
+  MOV RAX,[RBX+CK_ODE]
+  PUSH QWORD [RBX+CK_SLOPES+(%1-1)*8]
+  PUSH QWORD [RBX+CK_TEMP]
+  PUSH RAX
+  FLD QWORD [REL ODEKarpB%1]
+  FMUL QWORD [RBX+CK_H]
+  FADD QWORD [RAX+CMathODE_t]
+  FSTP QWORD [RSP]
+  PUSH RAX
+  CALL ODECallDerivativeHC
+%if %1<6
+  MOV RBX,[RSP]
+%endif
+%endmacro
+
+HOLYC_COMMAND ODECashKarpHC,ODECashKarp,1,0,HC_CALL_USER,ODEKarpStages
+ODEKarpStages.execute:
+  HC_INVOKE_SAVE_REGS HC_CALL_USER
+  PUSH RDI
+  MOV RBX,RDI
+  CK_STAGE 2
+  CK_STAGE 3
+  CK_STAGE 4
+  CK_STAGE 5
+  CK_STAGE 6
+  POP RDI
+  CLD
+  POP R15
+  POP R14
+  POP R13
+  POP R12
+  POP RBX
+  POP RBP
+  RET
+
+HOLYC_COMMAND ODERK5OneStepHC,ODERK5OneStepCpp,1,0,HC_CALL_USER
 
 ; ODEsUpdate rounds Abs(state)+Abs(DstateDt*h) before adding tolerance.
 GLOBAL ODEStateScale:function (ODEStateScale.end-ODEStateScale)
@@ -475,7 +683,7 @@ ODEInterpolate:
   RET
 .end:
 
-HOLYC_CPP ODEsUpdateHC,ODEsUpdateCpp,1
+HOLYC_COMMAND ODEsUpdateHC,ODEsUpdateCpp,1,0,HC_CALL_USER
 %endif
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -54,7 +54,7 @@ for a missing entry. GCC and Clang inline three private helpers in
 names. Adam binds their original labels when it loads the HolyC files.
 
 The same check follows the exported `HC` and `Cpp` names to their
-source lines. In the December 31 DVD builds, both compilers produced 3,631
+source lines. In the January 1 DVD builds, both compilers produced 3,616
 distinct `HC` and `Cpp` names. The check rejects an absent
 link, a different assembly label, a prototype or an empty C++ body.
 It also checks a second entry for each of the 459 names that open
@@ -64,7 +64,7 @@ in `Adam/Gr/SpriteMesh.UCPP`.
 
 For each of the 1,843 original bodies, the checker follows the selected
 source link through to the native definition. Both toolchains found
-1,697 C++ definitions and 146 assembly entries. A default argument
+1,695 C++ definitions and 148 assembly entries. A default argument
 with braces cannot turn a declaration into a definition. The assembly
 entry must be a linked label or a macro call that defines that label.
 A reference in a comment or a `GLOBAL` directive fails the check.
@@ -92,6 +92,13 @@ assembly. Both `HOLYC_CPP` and `HOLYC_COMMAND` call their second
 argument. For example, `KeyMapFamily` opens the original HolyC body,
 `KeyMapFamilyHC` opens the command adapter and `KeyMapFamilyCpp` opens
 its C++ callee. The drawing routines follow the same rule.
+
+The Euler and RK4 steps now run in `Adam/AMathODE.asm`. Their earlier
+`Cpp` links follow the loops there. Cash–Karp still has a C++ body.
+Its assembly entry calls it with the HolyC frame and a routine for the
+five intermediate slopes. [ODEFrames.HC](../Linux/Fixtures/ODEFrames.HC)
+checks a six-level call chain from the slope to the task that requested
+a window update.
 
 | Manual name | File | Line |
 | --- | --- | ---: |

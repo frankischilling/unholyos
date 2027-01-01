@@ -1248,6 +1248,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam training 1 1 1 DONE\n",{},true},
     {"adam-ode","/AdamODEStartupProbe.HC","","Adam ODE "," DONE",
      "Adam ODE 1 1 1 DONE\n",{},true},
+    {"ode-frames","/ODEFrames.HC","","ODE frames "," DONE",
+     "ODE frames 7FFF DONE\n",{},true},
     {"adam-graphics","/AdamGraphicsStartupProbe.HC","","Adam graphics "," DONE",
      "Adam graphics 1 1 1 1 1 DONE\n",{},true},
     {"adam-graphics-aot","/AdamGraphicsAOTProbe.HC","","Adam graphics module "," DONE",
