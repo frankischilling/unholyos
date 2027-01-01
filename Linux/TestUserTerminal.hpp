@@ -231,8 +231,10 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   };
   auto keys = [&](std::initializer_list<const char *> line) {
     CCommandInput input(vm);
-    for (auto *name : line)
-      input.Tap(name);
+    input.Send("terminal input",[&](auto key) {
+      for (auto name:line)
+        key(name);
+    });
   };
   auto type_cmd = [&](std::string_view cmd) {
     TypeGuestLine(vm,cmd);
@@ -310,8 +312,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   CCommandInput input(vm);
   input.Command(R"("@=%s\n",GetStr();)");
   input.Wait(false);
-  for (const auto *key:{"a","b","backspace","c","ret"})
-    input.Tap(key);
+  keys({"a","b","backspace","c","ret"});
   wait_text("@=ac");
 
   constexpr uint64_t adam = 0x100300, win_left = 0x48, last_task = 0x88;

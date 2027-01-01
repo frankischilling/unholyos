@@ -245,9 +245,14 @@ BIOS menus under `build/original-install-wizard/`. `make test-stock-once`
 covers opening the wizard, displaying the guide, and declining the regular
 install branch.
 
-The runner times the first copy and build through the write of the
-`C:` partition loader. It gives the second copy and build a separate
-deadline. At the reboot prompt it checks both FAT32 loaders and the
+The runner watches for the partition loader that `VMInstallWiz` writes
+after each copy and build. It checks the disk every 250 ms and stops
+if QEMU exits, six minutes pass without a write, or one partition takes
+an hour. It then gives the reboot prompt six minutes to appear. Set
+`FRAME_ACCEL=kvm` on a host with KVM access to use it for the installer
+and both cold boots. The default machine stays `pc`.
+
+At the reboot prompt the runner checks both FAT32 loaders and the
 master boot record. It then boots each partition from the master boot
 menu with the DVD detached, checks the HolyC result of `42` and verifies
 both copies of the supplemental files on each partition.

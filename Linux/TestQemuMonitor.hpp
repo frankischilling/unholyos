@@ -265,6 +265,14 @@ public:
     }
   }
 
+  void CheckRunning(const char *message)
+  {
+    if (pid>0 && waitpid(pid,nullptr,WNOHANG)!=pid)
+      return;
+    pid=-1;
+    throw std::runtime_error(message);
+  }
+
   bool KvmEnabled()
   {
     const auto reply=Command(R"({"execute":"query-kvm"})");
@@ -307,6 +315,7 @@ public:
     size_t last_module=0;
     while (Clock::now() < until) {
       output = ReadText(serial);
+      const auto bytes=output.size();
       output.erase(0, offset);
       if (output.find(marker) != std::string::npos ||
           (!alternate.empty() && output.find(alternate)!=std::string::npos))
@@ -326,11 +335,17 @@ public:
         throw std::runtime_error(output);
       if (output.find(BOOT_MARKER) != std::string::npos)
         throw std::runtime_error("Guest finished before " + std::string(marker));
-      if (waitpid(pid, nullptr, WNOHANG) == pid) {
-        pid = -1;
-        throw std::runtime_error("QEMU stopped before kernel entry");
+      CheckRunning("QEMU stopped before kernel entry");
+      // The UART appends to a regular file. Notice a reply promptly without
+      // copying the log on each poll. Recheck the process and log every 50 ms
+      // even if the file disappears or gets replaced at the same size.
+      const auto retry=std::min(until,Clock::now()+50ms);
+      for (auto delay=2ms;Clock::now()<retry;delay=std::min(12ms,delay*2)) {
+        std::this_thread::sleep_until(std::min(retry,Clock::now()+delay));
+        std::error_code ec;
+        if (fs::file_size(serial,ec)!=bytes || ec)
+          break;
       }
-      std::this_thread::sleep_for(50ms);
     }
     std::string error = "Timed out waiting for " + std::string(marker);
     constexpr auto prefix = "UnholyOS: executing "sv;
