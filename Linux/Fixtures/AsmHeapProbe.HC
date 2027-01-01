@@ -43,7 +43,8 @@ U0 AsmHeapProbe()
     table=cmp.asm_hash;
     good=caught && adam_task->hash_table->next==chain;
     if (i==0) good=good && table==old.asm_hash && !hc->used_u8s;
-    if (i==1) good=good && table==old.asm_hash && hc->used_u8s==sizeof(CHashTable)+16;
+    if (i==1) good=good && table==old.asm_hash &&
+                            hc->used_u8s==sizeof(CHashTable)+sizeof(CMemUsed);
     if (i==2) good=good && table!=old.asm_hash && table->mask==1023 &&
                             MHeapCtrl(table)==hc && MHeapCtrl(table->body)==hc;
     if (good) mask|=1<<(i+18);

@@ -183,10 +183,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
                           bool supplemental = true)
 {
   vm.ResetDeadline(15s);
-  std::smatch match;
-  Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
-        "Missing boot text layer address");
-  auto addr = std::stoull(match[1].str(), nullptr, 16);
+  const auto addr=BootTextLayer(vm,boot);
   auto path = dir / "terminal-text.bin";
   auto wait_text = [&](std::string_view wanted, bool right_pane = false,
                        size_t count = 1, size_t row = 60,
@@ -963,6 +960,17 @@ static int TestUserTask(int argc, char **argv, std::string_view mode)
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false);
     vm.Connect();
     const auto output = vm.Boot(dir / "serial.log");
+    if ((mode=="--digits" || mode=="--user-task") &&
+        output.find("UnholyOS: text base ")==std::string::npos) {
+      // Once.HC writes the first prompt before it asks about installation.
+      auto test=TerminalProbe(vm,dir,output,"once-text.bin");
+      test.wait_text("Install onto hard drive (y or n)?");
+      test.key("n");
+      test.wait_text("Take Tour(y or n)?");
+      test.key("n");
+      test.wait_text_pair("Install onto hard drive (y or n)? NO","Take Tour(y or n)? NO");
+      WaitForOnceStartup(vm);
+    }
     if (mode == "--digits")
       DriveDigits(vm, dir, output);
     else if (mode == "--user-task")

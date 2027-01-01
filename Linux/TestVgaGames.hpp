@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Adam/Gr/GrGlbls.UHPP"
+
 inline constexpr std::array<std::array<uint8_t, 3>, 16> vga_colors{{
       {0, 0, 0},
       {0, 0, 168},
@@ -288,14 +290,47 @@ inline void DriveSymmetry(CMonitor &vm, const fs::path &screen,
 
 inline void TypeTerminalCommand(CMonitor &vm,std::string_view text);
 
+inline uint64_t BootTextLayer(CMonitor &vm,const std::string &boot)
+{
+  std::smatch match;
+  if (std::regex_search(boot,match,std::regex(R"(text base (0x[0-9a-f]+))")))
+    return std::stoull(match[1].str(),nullptr,16);
+  // The standard DVD has the same gr export without the test kernel's trace.
+  const auto gr=ReadBootExport(vm,"gr");
+  const auto base=ReadPhysical<1>(vm,gr+offsetof(CGrGlbls,text_base))[0];
+  Check(base && !(base&3),"Invalid gr.text_base");
+  return base;
+}
+
+// DocRecalc sets DOCET_BLINK and inverts both color nibbles at the cursor.
+struct CDigitsColors
+{
+  bool cursor=false;
+
+  constexpr bool Match(uint32_t cell,uint8_t expected)
+  {
+    const auto color=uint8_t(cell>>8);
+    if (color==expected)
+      return true;
+    if (cursor || !(cell&ATTRF_BLINK) || color!=uint8_t(expected^0xFF))
+      return false;
+    cursor=true;
+    return true;
+  }
+};
+
+static_assert([] {
+  CDigitsColors colors;
+  return colors.Match(0x8E34,0x8E) && !colors.Match(0x7134,0x8E) &&
+         !colors.Match(0x10007034,0x8E) && colors.Match(0x10007134,0x8E) &&
+         !colors.Match(0x10007134,0x8E);
+}());
+
 inline void DriveDigits(CMonitor &vm, const fs::path &dir,
                         const std::string &boot)
 {
   vm.ResetDeadline(30s);
-  std::smatch match;
-  Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
-        "Missing boot text layer address");
-  auto addr = std::stoull(match[1].str(), nullptr, 16);
+  const auto addr=BootTextLayer(vm,boot);
   auto path = dir / "digits-text.bin";
   auto key = [&](std::string name) {
     vm.Hmp("sendkey " + name + " 35");
@@ -306,12 +341,14 @@ inline void DriveDigits(CMonitor &vm, const fs::path &dir,
     key("ret");
   };
   Bytes cells;
+  CDigitsColors colors;
   auto read = [&] {
     vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
                std::to_string(addr) + R"(,"size":19200,"filename":")" +
                path.string() + R"("}})");
     cells = FileRead(path);
     Check(cells.size() == 80 * 60 * 4, "Incomplete Digits text layer");
+    colors={};
   };
   auto line = [&](size_t y) {
     std::string result;
@@ -352,7 +389,7 @@ inline void DriveDigits(CMonitor &vm, const fs::path &dir,
     for (size_t i = 0; i < pattern.size(); ++i) {
       Check(cells[start + i * 4] == uint8_t(pattern[i]),
             "Digits pattern differs");
-      Check(cells[start + i * 4 + 1] == (0x80 | rainbow[pattern[i] - '0']),
+      Check(colors.Match(ReadLE(cells,start+i*4,4),0x80|rainbow[pattern[i]-'0']),
             "Digits pattern color differs");
     }
   };
@@ -360,7 +397,8 @@ inline void DriveDigits(CMonitor &vm, const fs::path &dir,
     auto label = "Length:" + std::to_string(pattern.size());
     wait(label, "PRESS A KEY");
     auto length = find(label);
-    Check(find("Pattern") && cells[length + 1] == 0x8F, "Digits pattern heading differs");
+    Check(find("Pattern") && colors.Match(ReadLE(cells,length,4),0x8F),
+          "Digits pattern heading differs");
     check_digits(length + 2 * 80 * 4, pattern);
   };
   auto check_hidden = [&](size_t count) {
@@ -412,7 +450,6 @@ inline void DriveDigits(CMonitor &vm, const fs::path &dir,
         "Digits introduction did not wrap at the reference word boundary");
   constexpr const char *names[]{"BLACK", "BROWN", "RED", "LTRED", "YELLOW",
                                 "GREEN", "BLUE", "PURPLE", "LTGRAY", "WHITE"};
-  size_t cursor_cells = 0;
   for (size_t i = 0; i < std::size(names); ++i) {
     auto legend = std::to_string(i) + ": " + names[i];
     auto pos = find(legend);
@@ -420,13 +457,7 @@ inline void DriveDigits(CMonitor &vm, const fs::path &dir,
     for (size_t j = 0; j < legend.size(); ++j) {
       const auto cell = ReadLE(cells, pos + 4 * j, 4);
       const auto expected = uint8_t(0x80 | rainbow[i]);
-      const auto color = uint8_t(cell >> 8);
-      if (color == expected)
-        continue;
-      // DocRecalc inverts the document cursor and sets DOCET_BLINK.
-      Check((cell & 0x10000000) && color == uint8_t(expected ^ 0xFF) &&
-                ++cursor_cells == 1,
-            "Digits legend colors differ");
+      Check(colors.Match(cell,expected),"Digits legend colors differ");
     }
   }
   key("spc");

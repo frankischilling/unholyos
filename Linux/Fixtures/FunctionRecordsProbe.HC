@@ -57,7 +57,7 @@ U64 FunctionRecordsCompanions(CHashFun *base)
 
 Bool FunctionRecordsAllocation(CHashFun *base)
 {
-  return base && MSize(base)==840 && MSize2(base)==856 &&
+  return base && MSize(base)==840 && MSize2(base)==840+sizeof(CMemUsed) &&
       FunctionRecordsOwner(base)==Fs->code_heap &&
       (base->type&0x1FFFF)==64 && !base->ptr_stars_cnt &&
       base->raw_type==10 && !base->base_class && !base->fwd_class &&

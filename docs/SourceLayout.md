@@ -1482,8 +1482,9 @@ header checks. This occurs when `Sup1Distro/DbgMakeAdam.HC` includes
 from `Kernel/KernelC.HH`. Its existing kernel export and HolyC adapter now
 have typed metadata in both source execution and AOT compilation tables.
 
-The block requests 840 bytes and charges 856 bytes including its heap
-header. Previously, named functions used one 184-byte data-heap block,
+The block requests 840 bytes. Including its heap header, it costs
+856 bytes normally and 888 with `HEAP_DEBUG=1`. Previously, named
+functions used one 184-byte data-heap block,
 and signatures allocated only enough records for their declared pointer
 depth. The C++ constructor retains its existing null return on allocation
 failure; the pinned constructor assumes success. Shared compiler
