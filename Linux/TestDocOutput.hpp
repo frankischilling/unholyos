@@ -12,7 +12,7 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-term-frames", "/DocTermFrames.HC", "", "Terminal frames ", "DONE",
      "Terminal frames FF FF DONE\n", {}, true},
     {"editor-frames", "/EditorFrames.HC", "", "Editor frames ", "DONE",
-     "Editor frames FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 DONE\n", editor_errors, true},
+     "Editor frames FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 FFFFF 44 F DONE\n", editor_errors, true},
     {"doc-actions", "/DocActions.HC", "", "Doc actions ", "Tag callbacks F DONE",
      "Doc actions 7FF 7FF 7FF 7FF DONE\nTag callbacks F DONE\n", {}, true},
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",

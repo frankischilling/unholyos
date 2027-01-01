@@ -8184,13 +8184,23 @@ reading the clock. Calendar boundaries retain the fractional day and
 for small scalar fields and passes larger destinations directly to
 `StrScan`. It retains tag truncation, terminator restoration, and
 reallocated string ownership from `DocForm.HC`. Neither field routine
-takes a second document lock. For a valid list value, `DocDataFmt`
+takes a second document lock. Like `DocForm.HC`, `DocFormFwd` and `DocFormBwd`
+move the cursor without changing `DOCf_BREAK_UNLOCKED` or the caller's
+lock. The editor probe sets the flag with breaks disabled, then moves
+from either end of a form. An extra call to `DocLock` would clear it.
+
+The probe also reads and writes unaligned signed and unsigned fields,
+checks the adjacent bytes and tests the largest unsigned and smallest
+signed decimal values. The scanner uses the digit range alone for
+radices 2 through 10. The cases for `0b`, `0d` and `0x` follow
+`Kernel/StrScan.HC::Str2I64`, including the end pointer after each parse.
+
+For a valid list value, `DocDataFmt`
 formats the label with `MStrPrint`, frees the old tag and copies the new
 one to the document heap. The paired editor probe checks the three
-allocation sites and the caller of each scan. A list
-with no tag stores zero, and a checkbox with no tag still stores its
-checked state. The
-compiler exposes the existing `CDocEntry.define_str` and `my_fmt_data`
+allocation sites and the caller of each scan. A list with no tag stores
+zero, and a checkbox with no tag still stores its checked state.
+The compiler exposes the existing `CDocEntry.define_str` and `my_fmt_data`
 members with offset assertions. Native pointer and metadata validation
 still restrict invalid document entries.
 

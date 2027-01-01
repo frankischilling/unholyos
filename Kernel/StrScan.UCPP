@@ -39,17 +39,23 @@ extern "C" int64_t Str2I64Cpp(const char *text, int64_t radix, const char **end)
     }
   }
   uint64_t res = 0;
-  for (; *text; text++) {
-    int ch = upper(*text), digit;
-    if ('0' <= ch && ch <= '9')
-      digit = ch - '0';
-    else if ('A' <= ch && ch <= 'Z')
-      digit = ch - 'A' + 10;
-    else
-      break;
-    if (digit >= radix)
-      break;
-    res = res * radix + digit;
+  if (radix<=10) {
+    for (;;text++) {
+      const unsigned digit=uint8_t(*text)-'0';
+      if (digit>=unsigned(radix))
+        break;
+      res=res*radix+digit;
+    }
+  } else {
+    for (;*text;text++) {
+      const int ch=upper(*text);
+      if ('0'<=ch && ch<='9')
+        res=res*radix+ch-'0';
+      else if ('A'<=ch && ch<='A'+radix-11)
+        res=res*radix+ch-'A'+10;
+      else
+        break;
+    }
   }
   if (end)
     *end = text;

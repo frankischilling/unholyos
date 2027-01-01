@@ -525,6 +525,117 @@ I64 EdfPopup()
   return bits;
 }
 
+I64 EdfNarrow()
+{
+  CDoc *doc=DocNew;
+  CDocEntry *e=CAlloc(sizeof(CDocEntry));
+  I64 type,k,n,value,bits=0;
+  U8 raw[8],want[32],data[8];
+  e->type_u8=DOCT_DATA;
+  e->de_flags=DOCEF_TAG|DOCEF_AUX_STR|DOCEF_DEREF_DATA|DOCEF_HAS_TERMINATOR;
+  e->len=22;
+  e->tag=CAlloc(24);
+  e->aux_str="%d";
+  e->data=raw+1;
+  for (type=RT_I0;type<=RT_U32;type++) {
+    k=type-RT_I0;
+    n=0;
+    if (type>=RT_I8) n=1<<((type-RT_I8)/2);
+    e->raw_type=type;
+    MemSet(raw,0xA5,sizeof(raw));
+    if (n) MemSet(raw+1,0xFF,n);
+    MemCpy(data,raw,sizeof(raw));
+    value=0;
+    if (n) {
+      if (type&1) value=(1<<(8*n))-1;
+      else value=-1;
+    }
+    StrPrint(want,"%d_",value);
+    DocDataFmt(doc,e);
+    if (!StrCmp(e->tag,want) && e->max_col==StrLen(want) &&
+        !MemCmp(raw,data,sizeof(raw))) bits|=1<<k;
+    StrCpy(e->tag,"-2_");
+    if (n) data[1]=0xFE;
+    DocDataScan(doc,e);
+    if (!MemCmp(raw,data,sizeof(raw)) &&
+        (n && !StrCmp(e->tag,"-2_") || !n && !StrCmp(e->tag,"-2")))
+      bits|=256<<k;
+  }
+  e->data=&value;
+  e->raw_type=RT_I64;
+  value=0x8000000000000000;
+  DocDataFmt(doc,e);
+  if (!StrCmp(e->tag,"-9223372036854775808_") && e->max_col==21)
+    bits|=0x10000;
+  value=0;
+  DocDataScan(doc,e);
+  if (value==0x8000000000000000 && !StrCmp(e->tag,"-9223372036854775808_"))
+    bits|=0x20000;
+  e->aux_str="%u";
+  value=-1;
+  DocDataFmt(doc,e);
+  if (!StrCmp(e->tag,"18446744073709551615_") && e->max_col==21)
+    bits|=0x40000;
+  e->aux_str="%d";
+  value=0;
+  DocDataFmt(doc,e);
+  if (!StrCmp(e->tag,"0_") && e->max_col==2) bits|=0x80000;
+  Free(e->tag);
+  Free(e);
+  DocDel(doc);
+  return bits;
+}
+
+I64 EdfRadix()
+{
+  U8 *digits="0123456789abcdefghijklmnopqrstuvwxyz",*end,buf[8];
+  I64 radix,count=0;
+  for (radix=2;radix<=36;radix++) {
+    StrCpy(buf," -+10?");
+    buf[4]=digits[radix-1];
+    if (radix<36) buf[5]=digits[radix];
+    if (Str2I64(buf,radix,&end)==1-2*radix && end==buf+5)
+      count++;
+  }
+  if (Str2I64(" --0xFf!",10,&end)==255 && *end=='!') count++;
+  if (Str2I64("0b101!",16,&end)==0xB101 && *end=='!') count++;
+  if (Str2I64("0b1012",10,&end)==5 && *end=='2') count++;
+  if (Str2I64("0d019e",8,&end)==19 && *end=='e') count++;
+  if (Str2I64("0o10",10,&end)==0 && *end=='o') count++;
+  if (Str2I64("18446744073709551616!",10,&end)==0 && *end=='!') count++;
+  if (Str2I64(buf,1,&end)==0 && end==buf) count++;
+  if (Str2I64(buf,37,&end)==0 && end==buf) count++;
+  if (Str2I64(NULL,10,&end)==0 && !end) count++;
+  return count;
+}
+
+I64 EdfNavigation()
+{
+  I64 bits=0;
+  CDoc *doc=DocNew;
+  Bool unlocked=BreakLock;
+  doc->flags|=DOCF_NO_CURSOR;
+  DocPrint(doc,"gap$$BT,\"First\"$$gap$$BT,\"Last\"$$gap");
+  doc->flags|=DOCF_FORM;
+  // A lock taken inside either helper would clear BREAK_UNLOCKED.
+  LBts(&doc->flags,DOCf_BREAK_UNLOCKED);
+  doc->cur_entry=doc->head.next;
+  DocFormFwd(doc);
+  if (doc->cur_entry->type_u8==DOCT_BTTN &&
+      !StrCmp(doc->cur_entry->tag,"First")) bits|=1;
+  if (Bt(&doc->flags,DOCf_BREAK_UNLOCKED)) bits|=2;
+  LBts(&doc->flags,DOCf_BREAK_UNLOCKED);
+  doc->cur_entry=doc->head.last;
+  DocFormBwd(doc);
+  if (doc->cur_entry->type_u8==DOCT_BTTN &&
+      !StrCmp(doc->cur_entry->tag,"Last")) bits|=4;
+  if (Bt(&doc->flags,DOCf_BREAK_UNLOCKED)) bits|=8;
+  LBtr(&doc->flags,DOCf_BREAK_UNLOCKED);
+  if (unlocked) BreakUnlock;
+  DocDel(doc);
+  return bits;
+}
+
 I64 EdfWidths()
 {
   CDoc *doc=DocNew;
@@ -643,7 +754,7 @@ I64 EdfClocks()
 
 U0 EditorFrames()
 {
-  I64 a,b,c,d,m,n,t,w,f,g,h,r,restart;
+  I64 a,b,c,d,m,n,t,w,f,g,h,r,restart,narrow,radix,nav;
   edf_flags=0;
   a=EdfRun(0);
   b=EdfRun(1);
@@ -657,9 +768,12 @@ U0 EditorFrames()
   f=EdfFields;
   g=EdfPopup;
   r=EdfWidths;
+  narrow=EdfNarrow;
+  radix=EdfRadix;
+  nav=EdfNavigation;
   h=EdfClocks;
-  "\nEditor frames %X %X %X %X %X %X %X %X %X %X %X %X %X %X DONE\n",
-        a,b,c,edf_flags,d,m,n,t,restart,w,f,g,r,h;
+  "\nEditor frames %X %X %X %X %X %X %X %X %X %X %X %X %X %X %X %d %X DONE\n",
+        a,b,c,edf_flags,d,m,n,t,restart,w,f,g,r,h,narrow,radix,nav;
 }
 
 EditorFrames;

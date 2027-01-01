@@ -986,6 +986,21 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   }
 }
 
+// Twenty bytes cover UINT64_MAX and the sign and magnitude of INT64_MIN.
+static char *DecimalDigits(char *end,uint64_t value,char kind)
+{
+  const bool negative=kind=='d' && int64_t(value)<0;
+  if (negative)
+    value=0-value;
+  do {
+    *--end='0'+value%10;
+    value/=10;
+  } while (value);
+  if (negative)
+    *--end='-';
+  return end;
+}
+
 static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc,
                               const uint64_t *argv,const uintptr_t *frame,
                               char *buf=nullptr,bool guest=false)
@@ -1017,17 +1032,9 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
     // SpriteElem2Summary and directory reports print bare decimal fields.
     // Emit each byte in order so a short caller buffer keeps the same prefix.
     if (*fmt=='d' || *fmt=='u') {
-      uint64_t value=args.Take();
-      if (*fmt++=='d' && int64_t(value)<0) {
-        out.Put('-');
-        value=0-value;
-      }
       char digits[20];
-      auto *end=digits+sizeof(digits),*p=end;
-      do {
-        *--p='0'+value%10;
-        value/=10;
-      } while (value);
+      auto *end=digits+sizeof(digits);
+      auto *p=DecimalDigits(end,args.Take(),*fmt++);
       while (p<end)
         out.Put(*p++);
       continue;
@@ -1057,6 +1064,19 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
 extern "C" char *StrPrintBuf(char *dst,size_t size,const char *fmt,int64_t argc,
                              const uint64_t *argv)
 {
+  // DocDataFmt supplies a fixed tag with space for the whole number.
+  // If output could overwrite the format terminator, keep streaming.
+  if (dst && size>=21 && fmt && fmt[0]=='%' && (fmt[1]=='d' || fmt[1]=='u') &&
+      !fmt[2] && argc>0 && argv && uintptr_t(fmt+2)-uintptr_t(dst)>=20) {
+    char digits[21];
+    digits[20]=0;
+    auto *p=DecimalDigits(digits+20,*argv,fmt[1]);
+    char *out=dst;
+    do
+      *out++=*p;
+    while (*p++);
+    return dst;
+  }
   return StrPrintBufFrame(dst,size,fmt,argc,argv,nullptr);
 }
 

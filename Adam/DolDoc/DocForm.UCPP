@@ -61,18 +61,14 @@ void DocFormBwd(CDoc &doc, bool giveup)
 
 extern "C" void DocFormFwdCpp(CDoc *doc, uint64_t giveup)
 {
-  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
-    CDocLock lock(*doc);
-    DocFormFwd(*doc, uint8_t(giveup)!=0);
-  }
+  if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
+    DocFormFwd(*doc,uint8_t(giveup)!=0);
 }
 
 extern "C" void DocFormBwdCpp(CDoc *doc, uint64_t giveup)
 {
-  if (doc && doc->doc_signature == DOC_SIGNATURE_VAL) {
-    CDocLock lock(*doc);
-    DocFormBwd(*doc, uint8_t(giveup)!=0);
-  }
+  if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
+    DocFormBwd(*doc,uint8_t(giveup)!=0);
 }
 
 static CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry)
@@ -102,13 +98,23 @@ static bool DataAddress(CDocEntry &entry, uint8_t *&ptr, size_t &size)
 
 static uint64_t DataValue(const uint8_t *ptr, uint8_t type, size_t size)
 {
-  uint64_t value = 0;
-  MemCpy(&value, ptr, size);
-  if (size < 8 && !(type & 1)) {
-    unsigned shift = 64 - 8 * size;
-    value = int64_t(value << shift) >> shift;
+  uint64_t value;
+  switch (size) {
+    case 1: return type==RT_I8?int8_t(*ptr):*ptr;
+    case 2: {
+      uint16_t u;
+      __builtin_memcpy(&u,ptr,2);
+      return type==RT_I16?int16_t(u):u;
+    }
+    case 4: {
+      uint32_t u;
+      __builtin_memcpy(&u,ptr,4);
+      return type==RT_I32?int64_t(int32_t(u)):u;
+    }
+    default:
+      __builtin_memcpy(&value,ptr,8);
+      return value;
   }
-  return value;
 }
 
 extern "C" void DocDataFmtHC(),DocDataScanHC(),_FREE(),_MALLOC();
@@ -285,8 +291,12 @@ static bool DocDataScan(CDoc &doc,CDocEntry &entry,CExeFrame frame)
     }
   } else
     value = bool(base.de_flags & DOCEF_CHECKED_COLLAPSED);
-  if (size)
-    MemCpy(ptr,&value,size);
+  switch (size) {
+    case 1: *ptr=uint8_t(value); break;
+    case 2: __builtin_memcpy(ptr,&value,2); break;
+    case 4: __builtin_memcpy(ptr,&value,4); break;
+    case 8: __builtin_memcpy(ptr,&value,8); break;
+  }
   return true;
 }
 
