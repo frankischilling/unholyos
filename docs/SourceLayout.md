@@ -7763,8 +7763,13 @@ available width, the tag allocates the text length plus eight bytes and
 sets the field length from the new allocation. The C++ path publishes
 the new data and tag after their allocations succeed. A fixed field with
 enough space formats directly into its tag and reserves room for the
-optional underscore. It uses a separate buffer when the format or its
-arguments point inside the tag.
+optional underscore. As in `OutStr`, a string argument pointing inside
+the tag sees earlier writes. Only an overlapping format string or a
+missing or unusable tag needs a separate starting buffer. The private
+`StrPrintHC.field` and `StrPrintJoinHC.field` entries pass the available
+capacity after the original arguments. The public argument offsets stay
+the same. A missing argument leaves the partial text in the tag and the
+two print frames in the exception trace.
 
 Form navigation uses the shared `DocPutKey` paths from
 `Adam/DolDoc/DocPutKey.HC`. Home, End, and the paging keys use the same
@@ -8199,7 +8204,15 @@ reading the clock. Calendar boundaries retain the fractional day and
 
 `DocDataScan` in `Adam/DolDoc/DocForm.UCPP` uses an eight-byte temporary
 for small scalar fields and passes larger destinations directly to
-`StrScan`. It retains tag truncation, terminator restoration, and
+`StrScan`. The assembly call site passes both words in the original
+`DocDataScan` frame. A numeric edit shorter than `min_col` still reaches
+the scanner. A missing format raises `Scan` after the underscore is
+removed. A resizable string copies the text without reading the format.
+The editor probe checks these cases, the heap callback, overlapping
+strings and the exception callers. It times 4,096 scans separately from
+512 format and scan pairs.
+
+The routine retains tag truncation, terminator restoration, and
 reallocated string ownership from `DocForm.HC`. Neither field routine
 takes a second document lock. Like `DocForm.HC`, `DocFormFwd` and `DocFormBwd`
 move the cursor without changing `DOCf_BREAK_UNLOCKED` or the caller's

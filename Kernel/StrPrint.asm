@@ -7,6 +7,7 @@ EXTERN SPutCharCpp,OutStrCpp,MPrintQCpp,MPrintqCpp
 GLOBAL StrPrintJoinHC:function (StrPrintJoinHC.end-StrPrintJoinHC)
 GLOBAL StrPrintHC,CatPrintHC,PrintHC,MStrPrintHC,MStrPrintImageHC,PrintErrHC,PrintWarnHC
 EXTERN StrPrintJoinGuest,StrNewHC,PutSHC,PrintErrBuf,PrintWarnBuf
+EXTERN StrPrintJoinField
 EXTERN DefineHC,DefineSubHC,GetOutOfDollarHC,adam_task,_MALLOC,_FREE
 
 SECTION .text
@@ -56,6 +57,11 @@ StrPrintJoinHC:
 	CALL	StrPrintJoinGuest
 	JMP	HC_RETURN_4
 
+.field:
+	HC_FRAME_SETUP 5
+	CALL	StrPrintJoinField
+	JMP	HC_RETURN_5
+
 ; %p and %P format an address in StrPrintJoin's bounded temporary.
 EXTERN StrPrintFunSegHC.temp
 GLOBAL StrPrintJoinHC.pointer
@@ -96,6 +102,19 @@ GLOBAL StrPrintJoinHC.definition
 
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
+; DocDataFmt passes two format words followed by its private buffer
+; capacity. Keep the public StrPrint and StrPrintJoin argument offsets.
+GLOBAL StrPrintHC.field
+StrPrintHC.field:
+	CALL	HC_ENTRY_0
+	PUSH	QWORD [RBP+56]
+	LEA	RAX,[RBP+40]
+	PUSH	RAX
+	PUSH	QWORD [RBP+32]
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	StrPrintJoinHC.field
+	JMP	HC_RETURN_0
 HOLYC_PRINT CatPrintHC,StrPrintJoinHC,2,HC_JOIN
 HOLYC_PRINT PrintHC,PutSHC,1,HC_JOIN
 HOLYC_PRINT MStrPrintHC,StrNewHC,1,HC_JOIN

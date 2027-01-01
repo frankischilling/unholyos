@@ -118,14 +118,16 @@ static uint64_t DataValue(const uint8_t *ptr, uint8_t type, size_t size)
 }
 
 extern "C" void DocDataFmtHC(),DocDataScanHC(),_FREE(),_MALLOC();
-extern "C" void MStrPrintHC(),StrNewHC(),StrScanHC(),CAllocHC();
+extern "C" void MStrPrintHC(),StrNewHC(),CAllocHC();
+extern "C" void StrPrintField() asm("StrPrintHC.field");
+extern "C" void ScanField(const uintptr_t *rbp,char *src,const char *fmt,void *dst,void *data)
+    asm("DocDataScanHC.scan");
 
 static void DocDataFmt(CDoc &doc,CDocEntry &entry,int64_t d,CExeFrame frame)
 {
   auto &base = entry.base;
   if (base.Type() != DOCT_CHECK_BOX && !(base.de_flags & DOCEF_LST) &&
-      (base.Type() != DOCT_DATA || !(base.de_flags & DOCEF_AUX_STR) ||
-       !entry.aux_str))
+      (base.Type() != DOCT_DATA || !(base.de_flags & DOCEF_AUX_STR)))
     return;
   uint8_t *ptr;
   size_t size;
@@ -154,7 +156,7 @@ static void DocDataFmt(CDoc &doc,CDocEntry &entry,int64_t d,CExeFrame frame)
   }
   // Class reports show at most 40 bytes of a live string.
   char str[41];
-  if (entry.aux_str[0]=='%' && entry.aux_str[1]=='4' &&
+  if (entry.aux_str && entry.aux_str[0]=='%' && entry.aux_str[1]=='4' &&
       !StrCmpCpp(reinterpret_cast<const uint8_t *>(entry.aux_str+2),
                  reinterpret_cast<const uint8_t *>("0ts"))) {
     auto *src = reinterpret_cast<const char *>(d);
@@ -194,32 +196,35 @@ static void DocDataFmt(CDoc &doc,CDocEntry &entry,int64_t d,CExeFrame frame)
     base.max_col=len;
     return;
   }
-  uint64_t args[]{uint64_t(d),reinterpret_cast<uintptr_t>(entry.my_fmt_data)};
   const auto tag_size=base.tag?MSize(base.tag):0;
   auto field_len=int64_t(entry.len);
-  // DocForm.HC formats fixed fields in their tags. Reserve the optional
-  // underscore and keep a separate buffer if the input aliases the tag.
-  auto aliases=[&](uintptr_t p){return p-uintptr_t(base.tag)<tag_size;};
-  const bool direct=tag_size>term && field_len>=0 &&
-      size_t(field_len)+base.min_col+2<=tag_size &&
-      !aliases(d) && !aliases(uintptr_t(entry.aux_str)) &&
-      !aliases(uintptr_t(entry.my_fmt_data));
+  // OutStr reads each byte after writing the previous one. Both format
+  // arguments may point into the tag. Keep the format string itself intact.
+  auto *fmt=entry.aux_str;
+  const bool direct=tag_size>term && uintptr_t(fmt)-uintptr_t(base.tag)>=tag_size;
   char buf[STR_LEN];
-  auto *text=StrPrintBuf(direct?base.tag:buf,direct?tag_size-term:sizeof(buf),
-                         entry.aux_str,2,args);
+  auto *dst=direct?base.tag:buf;
+  const auto room=direct?tag_size-term:sizeof(buf);
+  char *text;
+  // A bare decimal fits in 20 characters and cannot call back or throw.
+  if (room>=21 && fmt && fmt[0]=='%' && (fmt[1]=='d' || fmt[1]=='u') && !fmt[2]) {
+    uint64_t value=d;
+    text=StrPrintBuf(dst,room,fmt,1,&value);
+  } else
+    text=reinterpret_cast<char *>(frame.Invoke(dst,StrPrintField,fmt,2,d,entry.my_fmt_data,room));
   if (!text)
     return;
   const auto len=StrLen(text);
-  auto capacity=len+1+term;
-  if (field_len>=0 && size_t(field_len)+base.min_col+2>capacity)
-    capacity=size_t(field_len)+base.min_col+2;
-  if (text!=base.tag && tag_size<capacity) {
-    auto *tag=reinterpret_cast<char *>(
-        frame.Invoke(reinterpret_cast<void *>(capacity),_MALLOC,doc.mem_task));
-    frame.Invoke(base.tag,_FREE);
-    base.tag=tag;
-  }
   if (text!=base.tag) {
+    auto capacity=len+1+term;
+    if (field_len>=0 && size_t(field_len)+base.min_col+2>capacity)
+      capacity=size_t(field_len)+base.min_col+2;
+    if (tag_size<capacity) {
+      auto *tag=reinterpret_cast<char *>(
+          frame.Invoke(reinterpret_cast<void *>(capacity),_MALLOC,doc.mem_task));
+      frame.Invoke(base.tag,_FREE);
+      base.tag=tag;
+    }
     MemCpy(base.tag,text,len+1);
     if (text!=buf)
       frame.Invoke(text,_FREE);
@@ -235,8 +240,7 @@ static bool DocDataScan(CDoc &doc,CDocEntry &entry,CExeFrame frame)
 {
   auto &base = entry.base;
   if (base.Type() != DOCT_CHECK_BOX && !(base.de_flags & DOCEF_LST) &&
-      (base.Type() != DOCT_DATA || !(base.de_flags & DOCEF_AUX_STR) ||
-       !entry.aux_str))
+      (base.Type() != DOCT_DATA || !(base.de_flags & DOCEF_AUX_STR)))
     return false;
   uint8_t *ptr;
   size_t size;
@@ -253,13 +257,16 @@ static bool DocDataScan(CDoc &doc,CDocEntry &entry,CExeFrame frame)
         return false;
       base.tag[--len] = 0;
     }
-    if (entry.len < 0 || len < base.min_col)
+    const auto limit=int64_t(entry.len)+base.min_col;
+    if (limit<0)
       return false;
-    if (len > size_t(entry.len) + base.min_col)
-      base.tag[size_t(entry.len) + base.min_col] = 0;
+    if (len>size_t(limit))
+      base.tag[limit]=0;
     if (!size)
       return true;
     if (size==8 && base.de_flags&DOCEF_REMALLOC_DATA) {
+      if (len<base.min_col)
+        return false;
       auto *bytes=reinterpret_cast<void *>(len-base.min_col+8);
       auto *data=reinterpret_cast<uint8_t *>(frame.Invoke(bytes,_MALLOC,doc.mem_task));
       MemCpy(data,base.tag+base.min_col,len-base.min_col+1);
@@ -268,7 +275,7 @@ static bool DocDataScan(CDoc &doc,CDocEntry &entry,CExeFrame frame)
       entry.len=MSize(data)-1;
     } else {
       auto *dest=size==8?ptr:reinterpret_cast<uint8_t *>(&value);
-      frame.Invoke(base.tag,StrScanHC,entry.aux_str,2,dest,entry.my_fmt_data);
+      ScanField(frame.rbp,base.tag,entry.aux_str,dest,entry.my_fmt_data);
     }
     if (terminator)
       base.tag[len]='_';

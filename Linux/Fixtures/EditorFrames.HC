@@ -478,6 +478,118 @@ I64 EdfFields()
   return bits;
 }
 
+// Check Terry A. Davis's Adam/DolDoc/DocForm.HC with unfinished
+// edits, overlapping arguments and missing formats.
+I64 EdfScanFields()
+{
+  CDoc *doc=DocNew;
+  CDocEntry *e=CAlloc(sizeof(CDocEntry));
+  U8 *save=ext[EXT_HEAPLOG_MALLOC],*sp=GetRSP;
+  I64 noreg bits=0,v=0x1234567800000042;
+  e->type_u8=DOCT_DATA;
+  e->de_flags=DOCEF_TAG|DOCEF_AUX_STR|DOCEF_DEREF_DATA|DOCEF_HAS_TERMINATOR;
+  e->raw_type=RT_U32;
+  e->data=&v;
+  e->tag=CAlloc(32);
+  e->len=20;
+  e->min_col=4;
+  e->aux_str="%d";
+  StrCpy(e->tag,"37_");
+  edf_calls=0;
+  edf_task=Fs;
+  try {
+    ext[EXT_HEAPLOG_MALLOC]=&EdfAlloc;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    DocDataScan(doc,e);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  } catch {
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    Fs->catch_except=TRUE;
+  }
+  ext[EXT_HEAPLOG_MALLOC]=save;
+  edf_task=NULL;
+  if (v==0x1234567800000025 && !StrCmp(e->tag,"37_")) bits|=1;
+  if (edf_calls==1 && EdfSite(edf_heap_pc[0][1],"StrScan") &&
+      EdfSite(edf_heap_pc[0][2],"DocDataScan") &&
+      EdfSite(edf_heap_pc[0][3],"EdfScanFields")) bits|=2;
+  e->min_col=0;
+  e->aux_str=NULL;
+  StrCpy(e->tag,"21_");
+  try {
+    DocDataScan(doc,e);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Scan' && !StrCmp(e->tag,"21")) bits|=4;
+    if (EdfSite(Fs->except_callers[0],"StrScan") &&
+        EdfSite(Fs->except_callers[1],"DocDataScan") &&
+        EdfSite(Fs->except_callers[2],"EdfScanFields")) bits|=8;
+  }
+  try {
+    DocDataFmt(doc,e,77);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='StrPrint' &&
+        EdfSite(Fs->except_callers[0],"StrPrintJoin") &&
+        EdfSite(Fs->except_callers[1],"StrPrint") &&
+        EdfSite(Fs->except_callers[2],"DocDataFmt")) bits|=16;
+  }
+  e->aux_str="%d:%d:%d";
+  e->my_fmt_data=19;
+  StrCpy(e->tag,"????????");
+  try {
+    DocDataFmt(doc,e,77);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='StrPrint' && !StrCmp(e->tag,"77:19:??")) bits|=32;
+    if (EdfSite(Fs->except_callers[0],"StrPrintJoin") &&
+        EdfSite(Fs->except_callers[1],"StrPrint") &&
+        EdfSite(Fs->except_callers[2],"DocDataFmt")) bits|=64;
+  }
+  StrCpy(e->tag,"abc");
+  e->aux_str="x%s";
+  DocDataFmt(doc,e,e->tag);
+  if (!StrCmp(e->tag,"xxxx_") && e->max_col==5) bits|=256;
+  StrCpy(e->tag,"abc");
+  e->my_fmt_data=e->tag;
+  e->aux_str="Q%*s";
+  DocDataFmt(doc,e,0);
+  if (!StrCmp(e->tag,"QQQQ_") && e->max_col==5) bits|=512;
+  e->my_fmt_data=19;
+  e->len=48;
+  e->aux_str="%d:%d:%d";
+  StrCpy(e->tag,"????????");
+  try {
+    DocDataFmt(doc,e,77);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='StrPrint' && !StrCmp(e->tag,"77:19:??")) bits|=1024;
+  }
+  e->len=20;
+  e->raw_type=RT_I64;
+  e->de_flags|=DOCEF_REMALLOC_DATA;
+  e->data=StrNew("old");
+  e->aux_str=NULL;
+  e->min_col=2;
+  StrCpy(e->tag,"::June_");
+  DocDataScan(doc,e);
+  if (!StrCmp(e->tag,"::June_") && !StrCmp(e->data,"June") &&
+      e->len==MSize(e->data)-1) bits|=128;
+  try {
+    DocDataFmt(doc,e,77);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='StrPrint' && EdfSite(Fs->except_callers[0],"StrPrintJoin") &&
+        EdfSite(Fs->except_callers[1],"MStrPrint") &&
+        EdfSite(Fs->except_callers[2],"DocDataFmt")) bits|=2048;
+  }
+  Free(e->data);
+  Free(e->tag);
+  Free(e);
+  DocDel(doc);
+  if (sp!=GetRSP) return 0;
+  return bits;
+}
+
 CTask *edf_popup;
 CDoc *edf_parent;
 U0 EdfPopupWait(CDoc *doc)
@@ -702,7 +814,7 @@ I64 EdfClocks()
 {
   CDoc *doc=DocNew,*edit=DocNew;
   CDocEntry *e=CAlloc(sizeof(CDocEntry)),*list;
-  I64 i,j,t,ticks[4][9],bits=0,unit;
+  I64 i,j,t,ticks[5][9],bits=0,unit;
   U32 value=0;
   doc->flags|=DOCF_NO_CURSOR;
   list=DocPrint(doc,"$$LS-P,\"Blue\",D=\"ST_EDF_LIST\"$$");
@@ -726,6 +838,12 @@ I64 EdfClocks()
       DocDataScan(doc,e);
     }
     ticks[0][i]=GetTSC-t;
+    if (value!=511) bits|=32;
+    value=0;
+    t=GetTSC;
+    for (j=0;j<4096;j++) DocDataScan(doc,e);
+    ticks[4][i]=GetTSC-t;
+    if (value!=511) bits|=64;
     t=GetTSC;
     for (j=0;j<256;j++) {
       DocDataFmt(doc,list,j&1);
@@ -747,7 +865,7 @@ I64 EdfClocks()
   DocDel(edit);
   DocDel(doc);
   "\n";
-  for (i=0;i<4;i++)
+  for (i=0;i<5;i++)
     for (j=0;j<9;j++) "Editor clocks %d %d %d\n",i,j,ticks[i][j];
   return bits;
 }
@@ -771,6 +889,7 @@ U0 EditorFrames()
   narrow=EdfNarrow;
   radix=EdfRadix;
   nav=EdfNavigation;
+  "\nForm scan %X DONE\n",EdfScanFields;
   h=EdfClocks;
   "\nEditor frames %X %X %X %X %X %X %X %X %X %X %X %X %X %X %X %d %X DONE\n",
         a,b,c,edf_flags,d,m,n,t,restart,w,f,g,r,h,narrow,radix,nav;
