@@ -589,7 +589,7 @@ EXTERN %1
 	POP	R13
 	POP	R12
 	POP	RBX
-	JMP	HC_RETURN_0
+	HC_ADAPTER_RETURN HC_RETURN_0
 %if %3
 .fmt:	DB	"%s",0
 %endif
@@ -760,8 +760,9 @@ EXTERN %2
 	RET
 %endmacro
 
-; Remove the setup address before saving registers or pushing arguments.
-; Each command keeps its own call site for Caller, SysTry and heap hooks.
+; Move the command's return address above the arguments. Jumping to the
+; guest keeps Caller, SysTry and heap hooks in the command's own frame.
+%define HC_RESTORE_RSP_SIZE 3
 %macro HC_INVOKE_ENTRY 2
 	HC_FRAME_RANGE %1
 %1:
@@ -770,16 +771,19 @@ EXTERN %2
 	HC_INVOKE_PUSH %2
 	PUSH	RAX
 %if %2=HC_CALL_PRINT_HEAP
-	; Pass ZF back to the caller. Only the variadic path needs RBX
-	; to recover RSP after the call. A heap hook may overwrite RBX.
+	; Only the variadic path restores RSP from RBX. Heap hooks can
+	; overwrite RBX, so return past the command's MOV RSP,RBX.
 	LEA	RAX,[REL _FREE]
 	CMP	RDX,RAX
-	JE	.return
+	JE	.heap
 	LEA	RAX,[REL _MALLOC]
 	CMP	RDX,RAX
-.return:
+	JNE	.call
+.heap:
+	ADD	QWORD [RSP],HC_RESTORE_RSP_SIZE
+.call:
 %endif
-	RET
+	JMP	RDX
 .end:
 %endmacro
 
@@ -870,7 +874,7 @@ HC_INVOKE_LEAVE:
 .untry:
 	ADD	RSP,8
 	CALL	SysUntryHC
-	JMP	HC_INVOKE_LEAVE
+	HC_ADAPTER_RETURN HC_INVOKE_LEAVE
 .format:
 	DB	"%s",0
 .dispatch:
@@ -915,6 +919,11 @@ HC_INVOKE_LEAVE:
 %ifdef HC_SHARED_COMMANDS
 %if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 	CALL	HC_INVOKE_HEAP
+%%restore:
+	MOV	RSP,RBX
+%if $-%%restore!=HC_RESTORE_RSP_SIZE
+	%error "Unexpected variadic stack restore size"
+%endif
 %elif %%mode=HC_CALL_PRINT
 	CALL	HC_INVOKE_PRINT
 %elif %%mode=HC_CALL_USER
@@ -922,17 +931,18 @@ HC_INVOKE_LEAVE:
 %else
 	CALL	HC_INVOKE
 %endif
+%if %%mode=HC_CALL_USER || %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
+	HC_ADAPTER_RETURN HC_INVOKE_LEAVE
+%exitmacro
+%endif
 %else
 	HC_INVOKE_PUSH %%mode
-%endif
 %if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
-%ifndef HC_SHARED_COMMANDS
 	LEA	RAX,[REL _FREE]
 	CMP	RDX,RAX
 	JE	.heap
 	LEA	RAX,[REL _MALLOC]
 	CMP	RDX,RAX
-%endif
 	JE	.heap
 	CALL	RDX
 	MOV	RSP,RBX
@@ -942,11 +952,6 @@ HC_INVOKE_LEAVE:
 	CALL	RDX
 %if %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
 .done:
-%endif
-%ifdef HC_SHARED_COMMANDS
-%if %%mode=HC_CALL_USER || %%mode=HC_CALL_PRINT_HEAP || %%mode=HC_CALL_DISK
-	JMP	HC_INVOKE_LEAVE
-%exitmacro
 %endif
 %endif
 	HC_INVOKE_POP %%mode
@@ -1011,7 +1016,7 @@ HC_INVOKE_LEAVE:
 	MOVZX	EAX,AL
 %endif
 %ifdef HC_SHARED_RETURNS
-	JMP	HC_RETURN_%3
+	HC_ADAPTER_RETURN HC_RETURN_%3
 %else
 	HC_FRAME_LEAVE
 	RET	%3*8
@@ -1117,7 +1122,7 @@ HC_INVOKE_LEAVE:
 	CALL	%2
 %endif
 %ifdef HC_SHARED_RETURNS
-	JMP	HC_RETURN_0
+	HC_ADAPTER_RETURN HC_RETURN_0
 %else
 	HC_FRAME_LEAVE
 	RET

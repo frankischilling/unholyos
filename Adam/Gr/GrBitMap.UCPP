@@ -451,8 +451,10 @@ extern "C" uint8_t *GrBitMap1ToBitMap8(uint8_t *dst, const uint8_t *src,
   return dst;
 }
 
-extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
-                          CTask *task)
+extern "C" void DCNewHC(),DCFillHC(),GrBlotHC(),DCExtHC();
+
+static CDC *DCExt(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
+                  CTask *task,CExeFrame frame)
 {
   if (!dc) dc=gr.dc;
   if (x1>x2) {int64_t i=x1; x1=x2; x2=i;}
@@ -464,7 +466,10 @@ extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
     x1+=x; x2+=x;
     y1+=y; y2+=y;
   }
-  CDC *res=DCNewCpp(uint64_t(x2)-x1+1,uint64_t(y2)-y1+1,task,false);
+  const auto width=uint64_t(x2)-x1+1,height=uint64_t(y2)-y1+1;
+  CDC *res=frame.execute ? reinterpret_cast<CDC *>(frame.Invoke(
+      reinterpret_cast<void *>(width),DCNewHC,height,task,false)) :
+      DCNewCpp(width,height,task,false);
   if (res) {
     // A transparent source pixel leaves the new transparent fill intact.
     // For a contained rectangle this gives the source bytes verbatim.
@@ -486,10 +491,27 @@ extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
         }
       return res;
     }
-    DCFillCpp(res,TRANSPARENT);
-    GrBlotCpp(res,-uint64_t(x1),-uint64_t(y1),dc);
+    if (frame.execute) {
+      frame.Invoke(res,DCFillHC,TRANSPARENT);
+      frame.Invoke(res,GrBlotHC,-uint64_t(x1),-uint64_t(y1),dc);
+    } else {
+      DCFillCpp(res,TRANSPARENT);
+      GrBlotCpp(res,-uint64_t(x1),-uint64_t(y1),dc);
+    }
   }
   return res;
+}
+
+extern "C" CDC *DCExtGuestCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
+                              CTask *task,CExeFrame frame)
+{
+  return DCExt(dc,x1,y1,x2,y2,task,frame);
+}
+
+extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
+                         CTask *task)
+{
+  return DCExt(dc,x1,y1,x2,y2,task,{});
 }
 
 static uint64_t GrDiffWord(const uint8_t *base,const uint8_t *update)
@@ -560,10 +582,14 @@ static bool GrDiffFits(const CDC *base,const CDC *update)
   return height*width<=size && (height-1)*base->width_internal+width<=size;
 }
 
-extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
+extern "C" CDC *DCDiffGuestCpp(CDC *base,CDC *update,CExeFrame frame)
 {
-  if (!GrDiffFits(base,update))
-    return nullptr;
+  if (!GrDiffFits(base,update)) {
+    const auto source=__atomic_load_n(&dc_diff_source,__ATOMIC_ACQUIRE);
+    if (!source)
+      return nullptr;
+    return reinterpret_cast<CDC *>(frame.Invoke(base,reinterpret_cast<void (*)()>(source),update));
+  }
   const int64_t width=update->width,stride=update->width_internal,
                 height=update->height;
   // The reference's vertical scans advance by the logical width, not stride.
@@ -584,22 +610,12 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
   }
   if (x2<x1)
     x2=x1; // A difference found only in padding selects the last column.
-  CDC *res=DCExtCpp(update,x1,y1,x2,y2,nullptr);
+  auto *res=reinterpret_cast<CDC *>(frame.Invoke(update,DCExtHC,x1,y1,x2,y2,0));
   if (res) {
     res->x0=x1;
     res->y0=y1;
   }
   return res;
-}
-
-extern "C" CDC *DCDiffGuestCpp(CDC *base, CDC *update)
-{
-  const auto source = __atomic_load_n(&dc_diff_source, __ATOMIC_ACQUIRE);
-  if (!source || GrDiffFits(base,update))
-    return DCDiffCpp(base, update);
-  return reinterpret_cast<CDC *>(
-      CallHolyC2(source, reinterpret_cast<uintptr_t>(base),
-                 reinterpret_cast<uintptr_t>(update)));
 }
 
 static inline void GrGlyphWord(uint8_t *dst, uint64_t mask, uint64_t ink,

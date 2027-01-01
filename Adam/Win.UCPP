@@ -91,13 +91,14 @@ extern "C" void DrawWinGrid(CDC *dc,CExeFrame frame)
   }
 }
 
-extern "C" void WinGridCpp(uint8_t val)
+extern "C" void PopUpFormHC(),GridInitHC(),PopUpHC(),CtrlAltGHC();
+
+extern "C" void WinGridCpp(uint8_t val,CExeFrame frame)
 {
   const auto last_grid = ms_grid;
-  if (!val || PopUpFormCpp(reinterpret_cast<uint8_t *>(&ms_grid), "CGridGlbls",
-                         DOF_SIZE_MIN, nullptr, nullptr)) {
+  if (!val || frame.Invoke(&ms_grid,PopUpFormHC,"CGridGlbls",DOF_SIZE_MIN,0,0)) {
     if (!val)
-      GridInitCpp();
+      frame.Invoke0(GridInitHC);
     const auto rescale = [](int64_t prescale, uint64_t last, uint64_t speed) {
       return F64ToI64(F64MulBits(F64FromI64(prescale), F64DivBits(last, speed)),
                       0x0C00);
@@ -112,55 +113,45 @@ extern "C" void WinGridCpp(uint8_t val)
     ms_grid = last_grid;
 }
 
-extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
-extern "C" void CtrlAltGHC();
-
-extern "C" void CtrlAltGCpp(int64_t sc)
+extern "C" void CtrlAltGCpp(int64_t sc,CExeFrame frame)
 {
-  PopUpCpp(sc & SCF_SHIFT ? "WinGrid(OFF);" : "WinGrid(ON);", nullptr, nullptr);
+  frame.Invoke(sc&SCF_SHIFT ? "WinGrid(OFF);" : "WinGrid(ON);",PopUpHC,0,0);
 }
 
 CTask *ext_ASCII_task;
-extern "C" void ExtendedASCIIHC();
-extern "C" void CtrlAltAHC();
-extern "C" void PostMsgCpp(CTask *task, int64_t msg_code, int64_t arg1,
-                          int64_t arg2, int64_t flags);
+extern "C" void ExtendedASCIIHC(),CtrlAltAHC(),DocNewHC(),DocPrintHC(),PopUpMenuHC();
+extern "C" void DocDelHC(),PostMsgHC(),Char2ScanCodeHC(),SpawnHC();
 
-extern "C" void ExtendedASCIICpp()
+extern "C" void ExtendedASCIICpp(CExeFrame frame)
 {
-  auto *doc = DocNewCpp(nullptr, nullptr);
-  if (!doc)
-    return;
-  constexpr char header[] = "Sel Char and Press <ESC>\n$LTBLUE$";
-  DocPutS(*doc, header, sizeof(header) - 1);
-  for (uint64_t i = 0; i < 256; ++i) {
-    if (i >= CH_SHIFT_SPACE && i != 0x7F) {
-      char literal[]{char(i), 0};
-      const char *label = literal;
-      switch (i) {
-        case CH_SHIFT_SPACE: label = R"(\x1F)"; break;
-        case '$': label = R"(\x24)"; break;
-        case '"': label = R"(\")"; break;
-        case '\\': label = R"(\\)"; break;
-      }
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(label), i};
-      DocPrintCpp(doc, R"($MU-UL,"%s",LE=%d$)", 2, args);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
+  frame.Invoke(doc,DocPrintHC,"Sel Char and Press <ESC>\n$LTBLUE$",0);
+  for (int64_t i=0;i<256;i++) {
+    if (i>=CH_SHIFT_SPACE && i!=0x7F) {
+      if (i==CH_SHIFT_SPACE)
+        frame.Invoke(doc,DocPrintHC,R"($MU-UL,"\x1F",LE=%d$)",1,i);
+      else if (i=='$')
+        frame.Invoke(doc,DocPrintHC,R"($MU-UL,"\x24",LE=%d$)",1,i);
+      else if (i=='"' || i=='\\')
+        frame.Invoke(doc,DocPrintHC,R"($MU-UL,"\%c",LE=%d$)",2,i,i);
+      else
+        frame.Invoke(doc,DocPrintHC,R"($MU-UL,"%c",LE=%d$)",2,i,i);
     } else
-      DocPutS(*doc, " ", 1);
-    if ((i & 15) == 15)
-      DocPutS(*doc, "\n", 1);
+      frame.Invoke(doc,DocPrintHC," ",0);
+    if ((i&15)==15)
+      frame.Invoke(doc,DocPrintHC,"\n",0);
   }
-  const auto ch = PopUpMenuCpp(doc, 0);
-  DocDelCpp(doc);
-  if (ch >= 0)
-    PostMsgCpp(ext_ASCII_task, MSG_KEY_DOWN_UP, ch, Char2ScanCodeCpp(ch, 0), 0);
+  const auto i=int64_t(frame.Invoke(doc,PopUpMenuHC,0));
+  frame.Invoke(doc,DocDelHC);
+  if (i>=0)
+    frame.Invoke(ext_ASCII_task,PostMsgHC,MSG_KEY_DOWN_UP,i,
+                 frame.Invoke(reinterpret_cast<void *>(i),Char2ScanCodeHC,0),0);
 }
 
-extern "C" void CtrlAltACpp(int64_t)
+extern "C" void CtrlAltACpp(int64_t,CExeFrame frame)
 {
-  if ((ext_ASCII_task = sys_focus_task))
-    SpawnCpp(reinterpret_cast<uintptr_t>(ExtendedASCIIHC), nullptr, nullptr, -1,
-             nullptr, 0, JOBF_ADD_TO_QUE);
+  if ((ext_ASCII_task=sys_focus_task))
+    frame.Invoke(reinterpret_cast<void *>(ExtendedASCIIHC),SpawnHC,0,0,-1,0,0,JOBF_ADD_TO_QUE);
 }
 
 bool WinInit()

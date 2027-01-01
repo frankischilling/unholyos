@@ -208,7 +208,7 @@ EXTERN DCThickScaleCpp
 EXTERN D3I32DistCpp
 EXTERN D3I32DistSqrCpp
 EXTERN D3I32NormSqrCpp
-EXTERN DCExtCpp,DocGRCpp
+EXTERN DCExtGuestCpp,DocGRCpp
 EXTERN PressAKeyCpp
 EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp
 EXTERN Mat4x4NormSqr65536Cpp,DCMat4x4SetCpp,DCLightingCpp,DCFillCpp
@@ -393,7 +393,7 @@ HOLYC_CPP BootTextLayerHC,BootTextLayer,1
 HOLYC_CPP SignI64HC,SignI64Cpp,1
 HOLYC_CPP IsPixCovered0HC,IsPixCovered0Cpp,3
 %define HC_SHARED_RETURNS
-HOLYC_CPP DCExtHC,DCExtCpp,6
+HOLYC_COMMAND DCExtHC,DCExtGuestCpp,6,0,HC_CALL_USER
 HOLYC_CPP DocGRHC,DocGRCpp,2
 HOLYC_CPP D3I32DistHC,D3I32DistCpp,2
 HOLYC_CPP D3I32DistSqrHC,D3I32DistSqrCpp,2
@@ -1500,9 +1500,84 @@ _MEMCMP:
 	MOV	RSI,[RBP+16]
 	MOV	RDI,[RBP+24]
 	MOV	RCX,[RBP+32]
-	XOR	RAX,RAX
-	REPE CMPSB
-	JZ	.done
+	; Never fetch a word across a page boundary before comparing
+	; the bytes on this page. RCX counts the unexamined bytes.
+	CMP	RCX,8
+	JB	.tail
+	MOV	RAX,RSI
+	OR	RAX,RDI
+	TEST	AL,7
+	JNZ	.page
+	CMP	RCX,32
+	JB	.word
+.words:
+%assign memcmp_index 0
+%rep 4
+	MOV	RAX,[RSI+memcmp_index]
+	CMP	RAX,[RDI+memcmp_index]
+	JNE	.byte
+%assign memcmp_index memcmp_index+8
+%endrep
+%undef memcmp_index
+	ADD	RSI,32
+	ADD	RDI,32
+	SUB	RCX,32
+	JZ	.equal
+	CMP	RCX,32
+	JAE	.words
+	CMP	RCX,8
+	JB	.last
+.word:
+	MOV	RAX,[RSI]
+	CMP	RAX,[RDI]
+	JNE	.byte
+	ADD	RSI,8
+	ADD	RDI,8
+	SUB	RCX,8
+	CMP	RCX,8
+	JAE	.word
+.last:
+	JRCXZ	.equal
+	; The final word overlaps the aligned bytes we just matched.
+	MOV	RAX,[RSI+RCX-8]
+	CMP	RAX,[RDI+RCX-8]
+	JNE	.byte
+	XOR	ECX,ECX
+	JMP	.equal
+.page:
+	MOV	EAX,ESI
+	AND	EAX,0x1000-1
+	CMP	EAX,0x1000-8
+	JA	.byte
+	MOV	EAX,EDI
+	AND	EAX,0x1000-1
+	CMP	EAX,0x1000-8
+	JA	.byte
+	MOV	RAX,[RSI]
+	CMP	RAX,[RDI]
+	JNE	.byte
+	ADD	RSI,8
+	ADD	RDI,8
+	SUB	RCX,8
+	CMP	RCX,8
+	JAE	.page
+.tail:
+	JRCXZ	.equal
+.byte:
+	MOVZX	EAX,BYTE [RSI]
+	LEA	RCX,[RCX-1]
+	CMP	AL,[RDI]
+	JNE	.order
+	INC	RSI
+	INC	RDI
+	CMP	RCX,8
+	JAE	.page
+	TEST	RCX,RCX
+	JNZ	.byte
+.equal:
+	XOR	EAX,EAX
+	JMP	.done
+.order:
 	MOV	AL,1
 	JA	.done
 	MOV	RAX,-1

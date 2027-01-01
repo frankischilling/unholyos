@@ -100,41 +100,83 @@ U0 SCVSplit()
   "SC split %X\n",bits;
 }
 
+// Run after Adam has entered the server loop so the window manager
+// can report the failed write and return to its normal refresh loop.
+Bool SCVDenied()
+{
+  CBlkDev *bd=Let2BlkDev('B');
+  I64 flags=bd->flags;
+  CDC *first,*delta;
+  CDirEntry *list;
+  Bool ok=FALSE;
+  DirMk("B:/Denied");
+  scv_phase=0;
+  bd->flags|=BDF_READ_ONLY;
+  ScrnCast(TRUE,FALSE,"B:/Denied/%X.GR");
+  Refresh(4);
+  bd->flags=flags;
+  first=scrncast.dc;
+  scv_phase=1;
+  Refresh(4);
+  if (first && scrncast.dc==first) ok=TRUE;
+  ScrnCast(FALSE);
+  Refresh(2);
+  list=FilesFind("B:/Denied/*.GR",FUF_JUST_FILES);
+  if (list && !list->next) {
+    delta=GRRead(list->full_name);
+    if (!delta || delta->x0!=41 || delta->y0!=31 || delta->width!=2 ||
+        delta->height!=2 || delta->body[0]!=RED || delta->body[delta->width_internal+1]!=YELLOW)
+      ok=FALSE;
+    DCDel(delta);
+  } else ok=FALSE;
+  DirTreeDel(list);
+  return ok;
+}
+
 U0 SCVWriteFailure()
 {
-  I64 bits=0,size=0,expected='BlkDev';
+  I64 bits=0,size=0,next_size=0,expected='BlkDev';
   CDirEntry *frames;
   CDC *frame;
   scv_old_draw=gr.fp_final_scrn_update;
   gr.fp_final_scrn_update=&SCVDraw;
+  if (SCVDenied) bits|=16;
   scv_phase=0;
   FileWrite("B:/FAIL","file",4);
   ScrnCast(TRUE,FALSE,"B:/FAIL/%X.GR");
   Refresh(3);
-  if (!scrncast.dc)
+  frame=scrncast.dc;
+  if (frame && frame->flags&DCF_ALIAS && frame->alias==gr.dc2 &&
+        !frame->mem_task && frame->body!=gr.dc2->body &&
+        frame->body[31*640+41]==BLUE && FileFind("B:/FAIL",NULL,FUF_JUST_DIRS))
     bits|=1;
   scv_phase=1;
-  Del("B:/FAIL");
-  DirMk("B:/FAIL");
   Refresh(3);
   ScrnCast(FALSE);
   Refresh(2);
   gr.fp_final_scrn_update=scv_old_draw;
   frames=FilesFind("B:/FAIL/*.GR",FUF_JUST_FILES);
-  if (frames && !frames->next) {
+  if (frames && frames->next && !frames->next->next) {
     frame=GRRead(frames->full_name);
     if (frame && frame->width==640 && frame->height==480 &&
-        frame->body[31*640+41]==RED)
+        frame->body[31*640+41]==BLUE)
+      bits|=8;
+    if (frame) Free(DCSave(frame,&size));
+    DCDel(frame);
+    frame=GRRead(frames->next->full_name);
+    if (frame && frame->x0==41 && frame->y0==31 &&
+        frame->width==2 && frame->height==2 && frame->body[0]==RED &&
+        frame->body[frame->width_internal+1]==YELLOW)
       bits|=2;
     // The test DVD's only free extent is its final sector padding.
-    if (frame) Free(DCSave(frame,&size));
-    if (size>DrvUnused('T')) expected='Drv';
+    if (frame) Free(DCSave(frame,&next_size));
+    if (size+next_size>DrvUnused('T')) expected='Drv';
     DCDel(frame);
     try {
       GR2MV("T:/SCV%03d.MV","B:/FAIL/*.GR");
     } catch {
       if (Fs->except_ch==expected && FileFind(frames->full_name) &&
-          progress1==1 && progress1_max==1)
+          FileFind(frames->next->full_name) && progress1==2 && progress1_max==2)
         bits|=4;
       Fs->catch_except=TRUE;
     }

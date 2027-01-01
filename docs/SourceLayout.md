@@ -2567,6 +2567,10 @@ from `_LOG2` in `Kernel/KMathA.HC`. The packed `CAUData`, `CSndData`,
 and `CScrnCastGlbls` records in `Kernel/KernelA.UHPP` follow
 `Kernel/KernelA.HH`. `Kernel/KMisc.asm` holds the HolyC stack adapters
 for the timers, sound and task flags in `Kernel/KMisc.HC`.
+`ScrnCast` frees the old pattern before calling `AStrNew`. It sets the
+start times and enables recording before calling `Snd`. The queue
+allocations pass through `ACAlloc` in the calling HolyC frame. This
+also applies to `SndRst`, `Mute` and both `Snd` calls in `Beep`.
 
 `Kernel/KMisc.asm` implements `SleepUntil` from `Kernel/KMisc.HC`.
 It sets the idle bit and wake jiffy before yielding, then restores the
@@ -2591,6 +2595,21 @@ window manager uses the same conversion for video timestamps. The
 result matches the AU bytes written by stock TempleOS at tick
 boundaries. `make test-screencast-video` checks the timestamp bytes,
 negative zero, and a NaN in the sound queue.
+
+`Adam/WinMgr.HC::WinMgrSleep` saves the first `DCCopy` before it calls
+`GRWrite`. A failed write still leaves that baseline in place. On a
+change, `DCDiff` calls `DCExt` for the visible rectangle. After the
+write, the window manager deletes the rectangle and replaces the old
+body with `MAllocIdent`. Stopping clears the pointer and deletes the
+context. The copy retains `DCF_ALIAS`, so `DCDel` leaves the final body
+on the window manager's heap. Repeated recordings consume memory on
+both systems.
+
+The comparison covers `MSize` bytes, including any padding. In
+`Kernel/KUtils.asm`, `_MEMCMP` checks aligned spans in 32-byte groups.
+It resolves unequal words in byte order, as in `Kernel/KUtils.HC`.
+The last word can overlap bytes already matched. For unaligned
+ranges the loop scans individual bytes at each page boundary.
 
 `GR2MV` creates its 640 by 480 canvas before scanning `+f+F` in the
 calling task's `ST_FILE_UTIL_FLAGS` list. If that allocation raises
@@ -4226,7 +4245,8 @@ See [VGA scanline checks](VGAScanlines.md) for the VMware comparison.
 `Adam/Win.UCPP` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
 from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
 before the progress bars, menu, and pointer. The grid form edits the
-shared `ms_grid` record and restores its saved settings on cancel.
+shared `ms_grid` record through `PopUpForm` and restores its saved
+settings on cancel. The shifted shortcut calls `GridInit`.
 Applying or resetting the grid rescales the mouse's three prescale
 coordinates by the old speed divided by the new speed.
 `Compiler/AdamRecords.UCPP` supplies the field formats from `CGridGlbls`
@@ -7859,7 +7879,9 @@ the letter callbacks, following `KeyMapCtrlAltFamily` in
 `Adam/Training.HC`.
 `Adam/Win.UCPP` translates `ExtendedASCII` and `CtrlAltA` from
 `Adam/Win.HC`. The callback saves the focused task, starts the chooser
-task, and posts the chosen byte to the saved task through the regular
+task with `Spawn`, and builds each label with `DocPrint`. After
+`PopUpMenu` returns, the chooser deletes the document and posts the
+chosen byte to the saved task through the regular
 `PostMsg` input-filter path. The paired message uses `MSG_KEY_DOWN_UP`.
 
 ## Kernel memory dumps
@@ -11967,11 +11989,22 @@ in `Compiler/OptPass789A.HC::IC_LEAVE`. Each adapter retains its own call
 to C++ and return address. This saves space in the two IDE test kernels
 without changing the DVD loader address or the packed export format.
 
-`HC_ADAPTER_RETURN` lets nearby `HOLYC_CPP` wrappers share the final
-jump to the same cleanup routine. NASM uses a two-byte jump when the
-direct branch lies within 126 bytes of its start in the same section.
-Each short jump leads to a direct branch, so the wrappers never form
-a chain. The call to C++ stays in the original wrapper.
+Nearby `HOLYC_CPP` wrappers and command callbacks use `HC_ADAPTER_RETURN`
+to share the final jump to the same cleanup routine. NASM uses a
+two-byte jump when the direct branch lies within 126 bytes of its
+start in the same section. Each short jump leads to a direct branch,
+so the wrappers never form a chain. The call to C++ stays in the
+original wrapper.
+
+`HC_INVOKE_ENTRY` moves the return address above the HolyC arguments
+and jumps to the callee. The caller address still belongs to the
+command, as required by `Kernel/KDbg.HC::Caller` and
+`Kernel/KExcept.HC::SysTry`. For a variadic call the command restores
+RSP from RBX. Calls to `_MALLOC` and `_FREE` skip the three-byte
+restore because heap hooks can overwrite RBX. NASM checks the size
+of that instruction. The `Spawn`, `SpawnQue`, `JobQue` and
+`ClusBlkWrite` map checks include the last instruction of each
+callback.
 
 For kernel commands with zero through four arguments, two argument
 registers remain available for `CExeFrame`. The corresponding

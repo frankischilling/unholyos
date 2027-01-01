@@ -595,42 +595,45 @@ static void WinBorderMouse(CTask *task,CExeFrame frame)
 extern "C" void WinMgrTaskEntry();
 extern "C" decltype(ScrnCastCDateDelta) KScrnCastCDateDelta;
 
-static void WinScrnCast()
+extern "C" void DCCopyHC(),DCDiffHC(),DCDelHC(),MAllocIdentHC(),MStrPrintHC(),GRWriteHC();
+extern "C" void _FREE(),_MEMCMP(),TimeCalHC(),tSHC(),FifoI64FlushHC(),TaskValidateHC();
+extern "C" void SpawnHC(),KillHC(),KbdMsHndlrHC(),SleepUntilHC();
+
+static void WinScrnCast(CExeFrame frame)
 {
-  auto *alias = scrncast.dc2_alias;
-  auto *dc = scrncast.dc;
-  if (!__atomic_load_n(&scrncast.record, __ATOMIC_ACQUIRE) ||
+  auto *dc=scrncast.dc;
+  if (!__atomic_load_n(&scrncast.record,__ATOMIC_ACQUIRE) ||
       __atomic_load_n(&scrncast.just_audio,__ATOMIC_RELAXED)) {
     if (dc) {
-      DCDelCpp(dc);
-      scrncast.dc = nullptr;
+      frame.Invoke(dc,DCDelHC);
+      scrncast.dc=nullptr;
     }
     return;
   }
+  auto *alias=scrncast.dc2_alias;
   if (!alias || !scrncast.print_fmt)
     return;
-  const auto time=tSCpp();
-  const size_t size = size_t(alias->width_internal) * alias->height;
-  auto *frame = dc ? DCDiffCpp(dc, alias) : DCCopyCpp(alias, CurrentTask());
-  if (!frame)
-    return;
-  // A snapshot owns the pixels copied from the live screen alias.
-  frame->flags &= ~DCF_ALIAS;
-  frame->alias = nullptr;
-  frame->cdt = scrncast.t0_now + KScrnCastCDateDelta(time,scrncast.t0_tS);
-  uint64_t args[] = {frame->cdt};
-  auto *name = MStrPrintCpp(scrncast.print_fmt, 1, args);
-  bool saved = name && GRWriteFile(name, frame, DCSF_COMPRESSED);
-  Free(name);
-  if (!saved) {
-    DCDelCpp(frame);
-    return;
+  const auto cdt=scrncast.t0_now+KScrnCastCDateDelta(frame.Invoke0(tSHC),scrncast.t0_tS);
+  CDC *image;
+  if (!dc) {
+    // The first frame becomes the base even when GRWrite cannot open its file.
+    image=scrncast.dc=reinterpret_cast<CDC *>(frame.Invoke(alias,DCCopyHC,0));
+  } else {
+    if (!frame.Invoke(dc->body,_MEMCMP,alias->body,MSize(alias->body)))
+      return;
+    image=reinterpret_cast<CDC *>(frame.Invoke(dc,DCDiffHC,alias));
+    if (!image)
+      return;
   }
+  image->cdt=cdt;
+  auto *st=reinterpret_cast<char *>(frame.Invoke(scrncast.print_fmt,MStrPrintHC,1,cdt));
+  frame.Invoke(st,GRWriteHC,image,DCSF_COMPRESSED);
+  frame.Invoke(st,_FREE);
   if (dc) {
-    DCDelCpp(frame);
-    MemCpy(dc->body, alias->body, size);
-  } else
-    scrncast.dc = frame;
+    frame.Invoke(image,DCDelHC);
+    frame.Invoke(dc->body,_FREE);
+    dc->body=reinterpret_cast<uint8_t *>(frame.Invoke(alias->body,MAllocIdentHC,0));
+  }
 }
 
 extern "C" void WinCalcIdles()
@@ -706,11 +709,11 @@ extern "C" int64_t WinMgrSleepCpp(uint8_t flush_msgs,CExeFrame frame)
   // WinMgrLoop. Only the window manager may consume camera completions.
   if ((BootAHCI() || sys_efi.dvd) && CurrentTask()==sys_winmgr_task)
     USBService();
-  TimeCal();
+  frame.Invoke0(TimeCalHC);
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
   constexpr auto hundredth = std::bit_cast<uint64_t>(WIN_HUNDREDTH);
   constexpr uint64_t sign = uint64_t{1} << 63;
-  auto time = tSCpp();
+  auto time=frame.Invoke0(tSHC);
   auto delta = F64AddBits(time, winmgr.last_refresh_tS ^ sign);
   winmgr.last_refresh_tS = time;
   if (!(delta & sign) && delta > hundredth)
@@ -722,14 +725,14 @@ extern "C" int64_t WinMgrSleepCpp(uint8_t flush_msgs,CExeFrame frame)
 
   int64_t msg_code = MSG_NULL;
   if (flush_msgs)
-    FifoFlush(*kbd.scan_code_fifo);
-  else if (TaskValidateCpp(sys_focus_task)) {
+    frame.Invoke(kbd.scan_code_fifo,FifoI64FlushHC);
+  else if (frame.Invoke(sys_focus_task,TaskValidateHC)) {
     frame.Invoke0(KbdMsgsQueHC);
     msg_code=WinQueueMouseMsgs(frame);
   } else {
     frame.Invoke(sys_focus_task,WinRefocusHC);
-    if (!TaskValidateCpp(sys_focus_task))
-      FifoFlush(*kbd.scan_code_fifo);
+    if (!frame.Invoke(sys_focus_task,TaskValidateHC))
+      frame.Invoke(kbd.scan_code_fifo,FifoI64FlushHC);
   }
   if (auto *task = sys_focus_task)
     __atomic_fetch_and(&task->task_flags, ~uint32_t{TASKF_HAS_SONG},
@@ -741,36 +744,35 @@ extern "C" int64_t WinMgrSleepCpp(uint8_t flush_msgs,CExeFrame frame)
     return msg_code;
   constexpr auto period=std::bit_cast<uint64_t>(WINMGR_PERIOD);
   constexpr auto lead=std::bit_cast<uint64_t>(WINMGR_PERIOD/8);
-  const auto next=F64AddBits(tSCpp(),lead);
+  const auto next=F64AddBits(frame.Invoke0(tSHC),lead);
   while (F64CompareBits(winmgr.ideal_refresh_tS,next)<0)
     winmgr.ideal_refresh_tS=F64AddBits(winmgr.ideal_refresh_tS,period);
-  const auto delay=F64SubBits(winmgr.ideal_refresh_tS,tSCpp());
+  const auto delay=F64SubBits(winmgr.ideal_refresh_tS,frame.Invoke0(tSHC));
   const auto timeout=__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)+
       F64ToI64(F64MulBits(delay,F64FromI64(JIFFY_FREQ)),0x0C00);
   auto &refresh = sys_semas[SEMA_REFRESH_IN_PROGRESS].flags;
   __atomic_fetch_or(&refresh, 1, __ATOMIC_RELAXED);
   frame.Invoke0(GrUpdateScrnHC);
   __atomic_fetch_and(&refresh, ~uint64_t{1}, __ATOMIC_RELAXED);
-  WinScrnCast();
+  WinScrnCast(frame);
   if (auto *task = sys_focus_task;
       task && !(__atomic_load_n(&task->task_flags, __ATOMIC_RELAXED) &
                 TASKF_HAS_SONG)) {
-    Free(music.cur_song);
+    frame.Invoke(music.cur_song,_FREE);
     music.cur_song = nullptr;
   }
   if (music.cur_song) {
     if (!music.cur_song_task)
-      music.cur_song_task =
-          SpawnCpp(reinterpret_cast<uintptr_t>(CurSongTaskHC), nullptr, "Song",
-                   -1, nullptr, 0, JOBF_ADD_TO_QUE);
+      music.cur_song_task=reinterpret_cast<CTask *>(frame.Invoke(
+          reinterpret_cast<void *>(CurSongTaskHC),SpawnHC,0,"Song",-1,0,0,JOBF_ADD_TO_QUE));
   } else if (music.cur_song_task) {
-    KillTask(music.cur_song_task);
+    frame.Invoke(music.cur_song_task,KillHC,true,false);
     music.cur_song_task = nullptr;
   }
   __atomic_fetch_add(WinMgrUpdates(), 1, __ATOMIC_RELAXED);
   if (ms_hard.install_attempts)
-    KbdMsHndlr(false,true);
-  SleepUntilCpp(timeout);
+    frame.Invoke(nullptr,KbdMsHndlrHC,true);
+  frame.Invoke(reinterpret_cast<void *>(timeout),SleepUntilHC);
   return msg_code;
 }
 

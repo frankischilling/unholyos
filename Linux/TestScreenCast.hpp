@@ -120,15 +120,12 @@ inline void CCharacterGraphicsTest::RunScreenCastVideo()
   wait_text_at_column("SC protected 7FF DONE",1,
                       "Capture errors, frame deletion or retry differed");
   std::cout << "Checked protected GR, screen, sound and movie writes and retry\n";
-  if (!reference) {
-    cmd("SCVWriteFailure;0;");
-    wait_text_at_column("SC failure 7 ", 1,
-                        "Failed video writes damaged the recording");
-    // The failed movie write selected the DVD. Resume on the RAM drive.
-    wait_text("T:/> ");
-    cmd(R"(Cd("B:/");0;)");
-    std::cout << "Preserved the video base and inputs after failed writes\n";
-  }
+  cmd("SCVWriteFailure;0;");
+  wait_text_at_column("SC failure 1F ",1,"Capture on a protected drive or a blocked path differed");
+  // The failed movie write selected the DVD. Resume on the RAM drive.
+  wait_text("T:/> ");
+  cmd(R"(Cd("B:/");0;)");
+  std::cout << "Checked a failed first frame, path replacement and both inputs after failed export\n";
   vm.ResetDeadline(45s);
   wait_text("B:/> ");
   enter_setup(R"("WPF %X %X %X\n",&sys_focus_task,Fs,sys_winmgr_task;)");
