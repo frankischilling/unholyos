@@ -11,11 +11,16 @@ alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(WINMGR_FPS),
                    0, 0, nullptr, false, false, false};
 
 extern "C" void WinToTopHC(),WinFocusHC();
+extern "C" void GrRectHC(),GrLineHC(),GrPrintHC(),tSHC(),StrNewHC(),MStrPrintHC(),_FREE();
+extern "C" void DrawWinGridHC(),DrawProgressBarsHC(),DrawMsHC();
+
+static_assert(PROGRESS_BARS_NUM==4 && offsetof(CProgress,max)==8);
+static_assert(offsetof(CMsStateGlbls,show)==162 && offsetof(CMsHardStateGlbls,installed)==128);
 
 constexpr int64_t PROGRESS_BAR_HEIGHT = 20;
 constexpr int64_t PROGRESS_BAR_WIDTH = 3 * GR_WIDTH / 4;
 
-extern "C" void DrawProgressBars(CDC *dc)
+extern "C" void DrawProgressBars(CDC *dc,CExeFrame frame)
 {
   constexpr auto x = (GR_WIDTH - PROGRESS_BAR_WIDTH) / 2;
   for (int64_t i = 0; i < PROGRESS_BARS_NUM; i++) {
@@ -27,13 +32,13 @@ extern "C" void DrawProgressBars(CDC *dc)
               (PROGRESS_BARS_NUM * 2 - 1 - i * 4) * PROGRESS_BAR_HEIGHT) /
              2;
     dc->color = {{BLACK, 0}, {0, 0}};
-    GrRectCpp(dc, x, y, PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT);
+    frame.Invoke(dc,GrRectHC,x, y, PROGRESS_BAR_WIDTH, PROGRESS_BAR_HEIGHT);
 
     dc->color = {{LTGREEN, 0}, {0, 0}};
     auto n = progress.val;
     if (n > m)
       n = m;
-    GrRectCpp(dc, x + 2, y + 2,
+    frame.Invoke(dc,GrRectHC,x + 2, y + 2,
               int64_t(uint64_t(n) * (PROGRESS_BAR_WIDTH - 4)) / m,
               PROGRESS_BAR_HEIGHT - 4);
 
@@ -42,37 +47,33 @@ extern "C" void DrawProgressBars(CDC *dc)
       auto k = m > 20 ? 20 : m;
       for (int64_t j = 0; j < k; j++) {
         auto tick = x + 1 + j * (PROGRESS_BAR_WIDTH - 4) / k;
-        GrLineCpp(dc, tick, y + 4, tick, y + PROGRESS_BAR_HEIGHT - 4, 1, 0);
+        frame.Invoke(dc,GrLineHC,tick, y + 4, tick, y + PROGRESS_BAR_HEIGHT - 4, 1, 0);
       }
     }
 
     dc->color = {{GREEN, 0}, {0, 0}};
-    const uint64_t values[]{uint64_t(n), uint64_t(m)};
-    char *st = *progress.desc ? StrNew(progress.desc, CurrentTask()->data_heap)
-                              : MStrPrintCpp("%d/%d", 2, values);
+    auto *st=reinterpret_cast<char *>(*progress.desc ?
+        frame.Invoke(progress.desc,StrNewHC,0) : frame.Invoke("%d/%d",MStrPrintHC,2,n,m));
     if (st && progress.t0) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(st),
-                            F64AddBits(tSCpp(), progress.t0 ^ (1ULL << 63))};
-      auto *st2 = MStrPrintCpp("%s %fs", 2, args);
-      Free(st);
-      st = st2;
+      auto elapsed=F64AddBits(frame.Invoke0(tSHC),progress.t0^(1ULL<<63));
+      auto *st2=reinterpret_cast<char *>(frame.Invoke("%s %fs",MStrPrintHC,2,st,elapsed));
+      frame.Invoke(st,_FREE);
+      st=st2;
     }
     if (st && progress.tf) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(st), progress.tf};
-      auto *st2 = MStrPrintCpp("%s/%fs", 2, args);
-      Free(st);
-      st = st2;
+      auto *st2=reinterpret_cast<char *>(frame.Invoke("%s/%fs",MStrPrintHC,2,st,progress.tf));
+      frame.Invoke(st,_FREE);
+      st=st2;
     }
     if (st) {
-      const uint64_t arg = reinterpret_cast<uintptr_t>(st);
-      GrPrintCpp(dc, (GR_WIDTH - FONT_WIDTH * StrLen(st)) / 2,
-                 y + (PROGRESS_BAR_HEIGHT - FONT_HEIGHT) / 2, "%s", 1, &arg);
-      Free(st);
+      frame.Invoke(dc,GrPrintHC,(GR_WIDTH-FONT_WIDTH*int64_t(StrLen(st)))/2,
+                   y+(PROGRESS_BAR_HEIGHT-FONT_HEIGHT)/2,"%s",1,st);
+      frame.Invoke(st,_FREE);
     }
   }
 }
 
-extern "C" void DrawWinGrid(CDC *dc)
+extern "C" void DrawWinGrid(CDC *dc,CExeFrame frame)
 {
   constexpr auto width = std::bit_cast<uint64_t>(double(GR_WIDTH));
   constexpr auto height = std::bit_cast<uint64_t>(double(GR_HEIGHT));
@@ -81,12 +82,12 @@ extern "C" void DrawWinGrid(CDC *dc)
   for (auto d = ms_grid.x_offset; F64CompareBits(d, width) < 0;
        d = F64AddBits(d, ms_grid.x)) {
     auto x = F64ToI64(d, 0x0C00);
-    GrLineCpp(dc, x, 0, x, GR_HEIGHT - 1, 1, 0);
+    frame.Invoke(dc,GrLineHC,x, 0, x, GR_HEIGHT - 1, 1, 0);
   }
   for (auto d = ms_grid.y_offset; F64CompareBits(d, height) < 0;
        d = F64AddBits(d, ms_grid.y)) {
     auto y = F64ToI64(d, 0x0C00);
-    GrLineCpp(dc, 0, y, GR_WIDTH - 1, y, 1, 0);
+    frame.Invoke(dc,GrLineHC,0, y, GR_WIDTH - 1, y, 1, 0);
   }
 }
 
@@ -467,7 +468,7 @@ extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s)
   task->scroll_z = s->z;
 }
 
-extern "C" void DrawMs(CDC *dc)
+extern "C" void DrawMs(CDC *dc,CExeFrame frame)
 {
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -486,28 +487,26 @@ extern "C" void DrawMs(CDC *dc)
 
   const auto color = ms.lb ? LTPURPLE : ms.rb ? LTCYAN : BLACK;
   dc->color = {{uint8_t(color ^ TRANSPARENT), ROPB_XOR}, {0, 0}};
-  auto addr = reinterpret_cast<uintptr_t>(dc);
   if (winmgr.grab_scroll && gr.fp_draw_grab_ms)
-    CallHolyC4(gr.fp_draw_grab_ms, addr, x, y, winmgr.grab_scroll_closed);
+    frame.Invoke(dc,reinterpret_cast<void (*)()>(gr.fp_draw_grab_ms),x,y,
+                 winmgr.grab_scroll_closed);
   else
-    CallHolyC3(gr.fp_draw_ms, addr, x, y);
+    frame.Invoke(dc,reinterpret_cast<void (*)()>(gr.fp_draw_ms),x,y);
 }
 
-extern "C" void WinFinalUpdateCpp(CDC *dc)
+extern "C" void WinFinalUpdateCpp(CDC *dc,CExeFrame frame)
 {
   if (ms_grid.show)
-    DrawWinGrid(dc);
-  if (ms_grid.coord) {
-    const uint64_t args[]{uint64_t(ms.pos.x), uint64_t(ms.pos.y)};
-    GrPrintCpp(dc, GR_WIDTH - FONT_WIDTH * 10, FONT_HEIGHT * 3,
-               "(%03d,%03d)", 2, args);
-  }
-  DrawProgressBars(dc);
+    frame.Invoke(dc,DrawWinGridHC);
+  if (ms_grid.coord)
+    frame.Invoke(dc,GrPrintHC,GR_WIDTH-FONT_WIDTH*10,FONT_HEIGHT*3,
+                 "(%03d,%03d)",2,ms.pos.x,ms.pos.y);
+  frame.Invoke(dc,DrawProgressBarsHC);
   if (winmgr.show_menu)
-    DrawMenu(dc);
+    frame.Invoke(dc,DrawMenuHC);
   else
     MenuSelect(nullptr);
-  DrawMs(dc);
+  frame.Invoke(dc,DrawMsHC);
 }
 
 bool WinMsInput()

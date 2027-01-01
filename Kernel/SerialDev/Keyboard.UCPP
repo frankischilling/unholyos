@@ -641,17 +641,30 @@ void KbdInputService(bool dispatch_callbacks)
     }
 }
 
-extern "C" int64_t KbdMsgsQue()
+extern "C" void FifoI64RemHC(),ScanCode2CharHC(),TaskMsgHC();
+
+extern "C" int64_t KbdMsgsQueGuestCpp(CExeFrame frame)
 {
   int64_t msg_code = MSG_NULL;
   if (auto *focus = sys_focus_task; focus && kbd.scan_code_fifo) {
     int64_t sc;
-    while (FifoRem(*kbd.scan_code_fifo, sc)) {
-      msg_code = sc & SCF_KEY_UP ? MSG_KEY_UP : MSG_KEY_DOWN;
-      TaskMsgCpp(focus, nullptr, msg_code, ScanCode2CharCpp(sc), sc, 0);
+    while (frame.execute ? frame.Invoke(kbd.scan_code_fifo,FifoI64RemHC,&sc) :
+           FifoRem(*kbd.scan_code_fifo,sc)) {
+      auto ch=frame.execute ? frame.Invoke(reinterpret_cast<void *>(sc),ScanCode2CharHC) :
+              ScanCode2CharCpp(sc);
+      msg_code=sc&SCF_KEY_UP ? MSG_KEY_UP : MSG_KEY_DOWN;
+      if (frame.execute)
+        frame.Invoke(focus,TaskMsgHC,0,msg_code,ch,sc,0);
+      else
+        TaskMsgCpp(focus,nullptr,msg_code,ch,sc,0);
     }
   }
   return msg_code;
+}
+
+extern "C" int64_t KbdMsgsQue()
+{
+  return KbdMsgsQueGuestCpp({});
 }
 
 extern "C" int64_t KbdMsEvtTimeCpp()

@@ -2534,6 +2534,11 @@ button state alone.
 
 `Adam/WinMgr.UCPP::WinQueIPMsgs` takes the saved click position before
 processing either button, as in `Adam/WinMgr.HC::WinQueIPMsgs`.
+When the deadline expires, it chooses the single or double click branch
+before queuing the press. It reads the button again after `TaskMsg` returns.
+A release during that call can queue both messages in one pass.
+`KbdMsgsQue` uses the task it found at entry for the whole scan code queue,
+even if an allocation callback moves focus.
 `MouseOverlapProbe.HC` checks the delayed right press when a left press
 arrives in the same pass, then checks both releases and the delayed left
 press.
@@ -3887,6 +3892,17 @@ Right. `Adam/Menu.HC::DrawMenu` draws the menu of the current task, which
 receives the highlighted command when the key is released. The native
 loop stops using the original headings if `MenuDel` or task heap teardown
 frees their storage. It can still select an entry from the current menu.
+
+`DrawMenu` keeps the previous selection while it draws the heading and
+looks up the shortcut. It updates `sys_cur_submenu_entry` before drawing
+the selected row. When no row matches, it clears the selection after the
+last heading. A throw from a heap callback releases the native menu lock.
+`WinFinalUpdate` calls the menu, progress bars, grid and mouse through
+their HolyC entries. The guest can follow a label allocation back through
+`GrPrint` to the function that drew it. The `DrawProgressBars` entry
+returns directly if all four maxima are zero. The `DrawMs` entry does
+the same if the pointer is hidden or the mouse is absent. Both entries
+still pop the device context argument.
 
 The mouse menu follows the held left-button loop in
 `Adam/WinMgr.HC::WinMgrTask`. A focus change leaves it open. The last

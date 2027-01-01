@@ -8,7 +8,7 @@ GLOBAL KbdCmdSendHC,KbdCmdReadHC,KbdLEDsSetHC,KbdMsCmdAckHC
 EXTERN KbdCmdSendCpp,KbdCmdReadCpp,KbdLEDsSetCpp,KbdMsCmdAckCpp
 EXTERN KbdCmdFlush,KbdBuildSCCpp,KbdPktRead,KbdHndlrCpp
 EXTERN KbdTypeMaticCpp,Char2ScanCodeCpp,ScanCode2CharCpp,Char2KeyNameGuestCpp,ScanCode2KeyNameGuestCpp
-EXTERN KbdInitCpp,KbdMsgsQue,KbdMsEvtTimeCpp
+EXTERN KbdInitCpp,KbdMsgsQueGuestCpp,KbdMsEvtTimeCpp
 
 SECTION .data
 ALIGN 8
@@ -48,7 +48,7 @@ HOLYC_CPP KbdBuildSCHC,KbdBuildSCCpp,4
 HOLYC_CPP KbdPktReadHC,KbdPktRead,0
 HOLYC_CPP KbdInitHC,KbdInitCpp,0
 HOLYC_CPP KbdHndlrHC,KbdHndlrCpp,0
-HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
+HOLYC_COMMAND KbdMsgsQueHC,KbdMsgsQueGuestCpp,0,0,HC_CALL_USER
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

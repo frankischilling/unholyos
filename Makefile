@@ -281,6 +281,7 @@ ADAM_STARTUP_PROBES += Linux/Fixtures/AdamTextBaseProbe.HC Linux/Fixtures/AdamGr
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamPaletteProbe.HC Linux/Fixtures/AdamPaletteAOTProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/AdamDCProbe.HC Linux/Fixtures/AdamDCAOTProbe.HC Linux/Fixtures/AdamGrInitProbe.HC Linux/Fixtures/GrInitTablesProbe.HC Linux/Fixtures/GrInitReentry.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrInitMenus.HC Linux/Fixtures/DCFrames.HC Linux/Fixtures/DrawCtrlFrames.HC Linux/Fixtures/ScreenFrames.HC
+ADAM_STARTUP_PROBES += Linux/Fixtures/MenuDrawCalls.HC Linux/Fixtures/InputFrames.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrMathDefaultProbe.HC Linux/Fixtures/GrMathAOTProbe.HC Linux/Fixtures/GrScreenAOTProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrScrnBlotProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrLayoutProbe.HC

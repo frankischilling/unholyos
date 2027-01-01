@@ -6,7 +6,7 @@ constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 
 extern "C" CTask *MenuTask();
 void MenuForgetTask(CTask *task);
-bool MenuKeyStart();
+bool MenuKeyStart(CExeFrame frame);
 extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task,
                                CExeFrame frame={});
 struct CStmtCaller;
@@ -24,9 +24,9 @@ struct CMenuParse
 };
 static_assert(sizeof(CMenuSource)==24 && sizeof(CMenuParse)==24);
 extern "C" bool MenuParseCpp(CCmpCtrl *cc,CTask *task,CMenuEntry **link,const CMenuParse &parse);
-int64_t MenuKeyMove(int64_t x,uint8_t key);
-extern "C" void DrawMenu(CDC *dc);
-void MenuSend(CTask *focus);
+int64_t MenuKeyMove(int64_t x,uint8_t key,CExeFrame frame);
+extern "C" void DrawMenuHC();
+void MenuSend(CTask *focus,CExeFrame frame);
 
 extern CMenuEntry *sys_cur_submenu_entry;
 

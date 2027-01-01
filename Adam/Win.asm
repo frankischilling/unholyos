@@ -19,8 +19,35 @@ EXTERN WinTileVertCpp,WinMaxCpp,WinBorderCpp
 SECTION .text
 BITS 64
 HC_KERNEL_FRAMES EXTERN
-HOLYC_CPP DrawProgressBarsHC,DrawProgressBars,1
-HOLYC_CPP DrawWinGridHC,DrawWinGrid,1
+EXTERN SYS_PROGRESSES,ms,ms_hard
+%define CProgress_MAX 8
+%define CMsStateGlbls_SHOW 162
+%define CMsHardStateGlbls_INSTALLED 128
+
+; Keep the HolyC calls even when the window has no overlays to draw.
+%macro PROGRESS_EMPTY 0
+%assign %%idx 0
+%rep PROGRESS_BARS_NUM
+	CMP	QWORD [REL SYS_PROGRESSES+%%idx*CProgress_SIZE+CProgress_MAX],0
+	JNE	%%draw
+%assign %%idx %%idx+1
+%endrep
+	RET	8
+%%draw:
+%endmacro
+
+%macro MOUSE_HIDDEN 0
+	CMP	BYTE [REL ms+CMsStateGlbls_SHOW],0
+	JE	%%hidden
+	CMP	BYTE [REL ms_hard+CMsHardStateGlbls_INSTALLED],0
+	JNE	%%draw
+%%hidden:
+	RET	8
+%%draw:
+%endmacro
+
+HOLYC_COMMAND DrawProgressBarsHC,DrawProgressBars,1,0,HC_CALL_PRINT_HEAP|HC_CALL_CHECK,PROGRESS_EMPTY
+HOLYC_COMMAND DrawWinGridHC,DrawWinGrid,1,0,HC_CALL_USER
 HOLYC_CPP WinGridHC,WinGridCpp,1
 HOLYC_CPP CtrlAltGHC,CtrlAltGCpp,1
 HOLYC_CPP ExtendedASCIIHC,ExtendedASCIICpp,0
@@ -28,8 +55,8 @@ HOLYC_CPP CtrlAltAHC,CtrlAltACpp,1
 HOLYC_CPP WinScrollNullHC,WinScrollNullCpp,2
 HOLYC_CPP WinScrollRestoreHC,WinScrollRestoreCpp,2
 %undef HC_SHARED_RETURNS
-HOLYC_CPP DrawMsHC,DrawMs,1
-HOLYC_CPP WinFinalUpdateHC,WinFinalUpdateCpp,1
+HOLYC_COMMAND DrawMsHC,DrawMs,1,0,HC_CALL_USER|HC_CALL_CHECK,MOUSE_HIDDEN
+HOLYC_COMMAND WinFinalUpdateHC,WinFinalUpdateCpp,1,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP WinMsUpdateHC,WinMsUpdate,0
 %define HC_SHARED_RETURNS
 HOLYC_CPP WinRefocusHC,WinRefocusCpp,1
