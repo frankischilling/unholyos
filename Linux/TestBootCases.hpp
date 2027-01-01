@@ -1318,26 +1318,27 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-adam-source", "adam-core", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"wrong-tip-arguments", "adam-core", CBootPhase::AdamSourceFailed, "Training.HC"},
       {"invalid-ode-factor", "adam-core", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
-      {"missing-graphics-label", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
-      {"failed-sprite-lists", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrInitA.HC"},
-      {"failed-graphics-init", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
-      {"malformed-graphics-math", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
-      {"fixed-argument-print", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
-      {"malformed-graphics-primitives", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
-      {"malformed-sprite-records", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
-      {"malformed-sprite-plot", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/GrSpritePlot.HC"},
-      {"malformed-sprite-mesh", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteMesh.HC"},
-      {"malformed-sprite-bitmap", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteBitMap.HC"},
-      {"malformed-sprite-code", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteCode.HC"},
-      {"malformed-sprite-sidebar", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteSideBar.HC"},
-      {"malformed-sprite-edit", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteEd.HC"},
-      {"malformed-sprite-main", "adam-graphics", CBootPhase::AdamSourceFailed, "Gr/SpriteMain.HC"},
-      {"malformed-doc-graphics", "adam-graphics", CBootPhase::AdamSourceFailed, "DolDoc/DocGr.HC"},
+      {"missing-graphics-label", "adam-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
+      {"failed-sprite-lists", "adam-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitA.HC"},
+      {"failed-graphics-init", "adam-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
+      {"malformed-graphics-math", "adam-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
+      {"fixed-argument-print", "adam-graphics-init", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
+      {"malformed-graphics-primitives", "adam-graphics-sprites", CBootPhase::AdamSourceFailed, "Gr/GrPrimatives.HC"},
+      {"malformed-sprite-records", "adam-graphics-sprites", CBootPhase::AdamSourceFailed, "Gr/SpriteNew.HC"},
+      {"malformed-sprite-plot", "adam-graphics-sprites", CBootPhase::AdamSourceFailed, "Gr/GrSpritePlot.HC"},
+      {"malformed-sprite-mesh", "adam-graphics-sprites", CBootPhase::AdamSourceFailed, "Gr/SpriteMesh.HC"},
+      {"malformed-sprite-bitmap", "adam-graphics-sprites", CBootPhase::AdamSourceFailed, "Gr/SpriteBitMap.HC"},
+      {"malformed-sprite-code", "adam-graphics-editor", CBootPhase::AdamSourceFailed, "Gr/SpriteCode.HC"},
+      {"malformed-sprite-sidebar", "adam-graphics-editor", CBootPhase::AdamSourceFailed, "Gr/SpriteSideBar.HC"},
+      {"malformed-sprite-edit", "adam-graphics-editor", CBootPhase::AdamSourceFailed, "Gr/SpriteEd.HC"},
+      {"malformed-sprite-main", "adam-graphics-editor", CBootPhase::AdamSourceFailed, "Gr/SpriteMain.HC"},
+      {"malformed-doc-graphics", "adam-graphics-editor", CBootPhase::AdamSourceFailed, "DolDoc/DocGr.HC"},
       {"boot-without-native-adam-sources", "desktop", CBootPhase::Desktop}};
-  // The original adam command still runs both groups on a single DVD.
+  // Keep the original commands for running either set on a single DVD.
   auto selected=[&](const CCase &test) {
     return group.empty() || test.group==group ||
-           (group=="adam" && test.group.starts_with("adam-"));
+           (group=="adam" && test.group.starts_with("adam-")) ||
+           (group=="adam-graphics" && test.group.starts_with("adam-graphics-"));
   };
   Check(std::ranges::any_of(cases,selected),"Unknown compiler failure test group");
   char path[] = "/tmp/unholyos-compiler-failures-XXXXXX";
