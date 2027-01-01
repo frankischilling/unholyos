@@ -404,7 +404,9 @@ void MsHardService()
   }
 }
 
-extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
+extern "C" void KbdHndlrHC();
+
+extern "C" void KbdMsHndlrGuestCpp(bool poll_kbd,bool poll_ms,CExeFrame frame)
 {
   if (ms_hard.install_in_progress) {
     _YIELD();
@@ -449,6 +451,15 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
     KbdMsRst();
     return;
   }
-  KbdInputService(true);
+  if (frame.execute) {
+    while (FifoCnt(*kbd.fifo2))
+      frame.Invoke0(KbdHndlrHC);
+  } else
+    KbdInputService(true);
   MsHardService();
+}
+
+extern "C" void KbdMsHndlr(bool poll_kbd,bool poll_ms)
+{
+  KbdMsHndlrGuestCpp(poll_kbd,poll_ms,{});
 }

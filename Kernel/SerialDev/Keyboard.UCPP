@@ -25,7 +25,7 @@ bool KbdTableLinks(CTask &task)
 static bool ready;
 
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
-                           uint64_t last_sc,bool in_irq,bool dispatch);
+                           uint64_t last_sc,bool in_irq,bool dispatch,const CExeFrame *frame=nullptr);
 
 static CKbdWait KbdWait(bool flush=false)
 {
@@ -402,7 +402,7 @@ static bool KbdCtrlAltDown(uint64_t sc)
 }
 
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
-                           uint64_t last_sc,bool in_irq,bool dispatch)
+                           uint64_t last_sc,bool in_irq,bool dispatch,const CExeFrame *frame)
 {
   if (raw_byte == 0xE0) {
     last_raw_byte = raw_byte;
@@ -464,16 +464,19 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
   flags |= new_key;
   const auto result = uint64_t(flags | sc) | (uint64_t(flags | sc_raw) << 32);
   if (dispatch && KbdCtrlAltDown(result))
-    KbdCtrlAltKey(result,in_irq);
+    KbdCtrlAltKey(result,in_irq,frame);
   if (set_leds && !in_irq)
     KbdLEDsSet(flags, true);
   return result;
 }
 
 extern "C" void KbdBuildSCCpp(uint8_t raw_byte,uint8_t in_irq,uint8_t *last_raw_byte,
-                              uint64_t *last_sc)
+                              void *last_sc,CExeFrame frame)
 {
-  *last_sc=KbdBuildSC(raw_byte,*last_raw_byte,*last_sc,in_irq,true);
+  uint64_t sc;
+  __builtin_memcpy(&sc,last_sc,sizeof(sc));
+  sc=KbdBuildSC(raw_byte,*last_raw_byte,sc,in_irq,true,&frame);
+  __builtin_memcpy(last_sc,&sc,sizeof(sc));
 }
 
 // A pending IRQ can outlive the byte consumed during controller setup.
@@ -590,7 +593,9 @@ extern "C" void KbdInitCpp()
   KbdInit(true);
 }
 
-static bool KbdHndlr(bool dispatch_callbacks)
+extern "C" void KbdBuildSCHC();
+
+static bool KbdHndlr(bool dispatch_callbacks,const CExeFrame *frame=nullptr)
 {
   static uint8_t last_raw_byte;
   uint8_t raw_byte;
@@ -600,13 +605,26 @@ static bool KbdHndlr(bool dispatch_callbacks)
   auto flags = GetRFlags();
   if (BootAHCI() || sys_efi.dvd)
     asm volatile("cli" : : : "memory");
-  auto sc=KbdBuildSC(raw_byte,last_raw_byte,kbd.scan_code,false,false);
-  if (raw_byte == 0xE0 && FifoRem(*kbd.fifo2, raw_byte))
-    sc=KbdBuildSC(raw_byte,last_raw_byte,sc,false,false);
-  if (dispatch_callbacks && KbdCtrlAltDown(sc)) {
-    // Task callbacks can sleep or yield.
+  auto sc=kbd.scan_code;
+  auto build=[&] {
+    if (frame) {
+      // A make code can call a task that sleeps. Keep firmware LED updates
+      // masked on key release, including the second byte after an E0.
+      if (!(raw_byte&0x80))
+        SetRFlags(flags);
+      auto *dest=reinterpret_cast<uint8_t *>(&kbd)+offsetof(CKbdStateGlbls,scan_code);
+      frame->Invoke(reinterpret_cast<void *>(uintptr_t(raw_byte)),KbdBuildSCHC,
+                    false,&last_raw_byte,dest);
+      sc=kbd.scan_code;
+    } else
+      sc=KbdBuildSC(raw_byte,last_raw_byte,sc,false,false);
+  };
+  build();
+  if (raw_byte==0xE0 && FifoRem(*kbd.fifo2,raw_byte))
+    build();
+  if (!frame && dispatch_callbacks && KbdCtrlAltDown(sc)) {
     SetRFlags(flags);
-    KbdCtrlAltKey(sc, false);
+    KbdCtrlAltKey(sc,false);
   }
   asm volatile("cli" : : : "memory");
   if (sc & SCF_NEW_KEY) {
@@ -629,9 +647,9 @@ static bool KbdHndlr(bool dispatch_callbacks)
   return true;
 }
 
-extern "C" void KbdHndlrCpp()
+extern "C" void KbdHndlrCpp(CExeFrame frame)
 {
-  KbdHndlr(true);
+  KbdHndlr(true,&frame);
 }
 
 void KbdInputService(bool dispatch_callbacks)
@@ -690,14 +708,5 @@ extern "C" void KbdMsService()
   WinMsInput();
   KbdMsgsQue();
   WinQueueMouseMsgs();
-  SetRFlags(flags);
-}
-
-void KbdPoll()
-{
-  auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  KbdMsHndlr(true,false);
-  KbdMsgsQue();
   SetRFlags(flags);
 }

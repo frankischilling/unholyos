@@ -139,7 +139,7 @@ extern "C" int64_t ScanCharCpp()
 }
 
 extern "C" void PutKeyHC(),PutCharsHC(),PrintHC(),GetKeyHC(),GetCharHC(),GetStrHC(),GetSHC();
-extern "C" void _FREE(),StrNewHC();
+extern "C" void _FREE(),StrNewHC(),KbdMsHndlrHC(),KbdMsgsQueHC();
 
 extern "C" uint64_t ScanKeyGuestCpp(int64_t *ch,int64_t *scan_code,uint8_t echo,CExeFrame frame)
 {
@@ -175,7 +175,11 @@ extern "C" int64_t GetKeyGuestCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cu
     }
     if (IsDbgModeCpp()) {
       __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
-      KbdPoll();
+      auto flags=GetRFlags();
+      asm volatile("cli" ::: "memory");
+      frame.Invoke(reinterpret_cast<void *>(1),KbdMsHndlrHC,false);
+      frame.Invoke0(KbdMsgsQueHC);
+      SetRFlags(flags);
     } else {
       auto flags = GetRFlags();
       asm volatile("cli" : : : "memory");

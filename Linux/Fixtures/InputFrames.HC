@@ -31,6 +31,129 @@ Bool WiAt(I64 j,I64 i,U8 *name)
   return !StrCmp(h->str,name);
 }
 
+// Keyboard.HC calls the Ctrl+Alt handler before storing the new scan code.
+I64 wi_sc[5],wi_prev[5],wi_seen;
+
+U0 WiChord(I64 sc)
+{
+  I64 i,j=wi_seen++;
+  if (j>=5) return;
+  for (i=0;i<4+(j==4);i++) wi_pc[j][i]=Caller(i+1);
+  wi_sc[j]=sc;
+  wi_prev[j]=kbd.scan_code;
+  if (j==2) throw('WiChord',TRUE);
+}
+
+I64 WiScan()
+{
+  CKbdStateGlbls old;
+  CFifoU8 *keys=FifoU8New(8),*mouse=FifoU8New(8),*saved;
+  CFifoI64 *scan=FifoI64New(8);
+  U8 *desc,*shift,last=0;
+  U0 (*handler)(I64),(*build)(U8,Bool,U8 *,I64 *);
+  I64 irq,bits=0,base=SCF_CTRL|SCF_ALT,prev,j,sp=GetRSP;
+  Bool busy,debug;
+  CTask *focus;
+  I64 sc,ch;
+
+  build=&KbdBuildSC;
+  PUSHFD
+  CLI
+  MemCpy(&old,&kbd,sizeof(kbd));
+  saved=ms_hard.fifo2;
+  busy=ms_hard.install_in_progress;
+  ms_hard.fifo2=mouse;
+  ms_hard.install_in_progress=FALSE;
+  kbd.fifo2=keys;
+  kbd.scan_code_fifo=scan;
+  kbd.rst=FALSE;
+  handler=keydev.fp_ctrl_alt_cbs[0];
+  desc=keydev.ctrl_alt_no_shift_descs[0];
+  shift=keydev.ctrl_alt_shift_descs[0];
+  irq=keydev.ctrl_alt_in_irq_flags;
+  keydev.fp_ctrl_alt_cbs[0]=&WiChord;
+  keydev.ctrl_alt_no_shift_descs[0]=keydev.ctrl_alt_shift_descs[0]="test";
+  Btr(&keydev.ctrl_alt_in_irq_flags,0);
+  kbd.cnt=wi_seen=0;
+  kbd.scan_code=base|SC_ALT;
+  FifoU8Ins(keys,0x1E);
+  KbdMsHndlr(FALSE,FALSE);
+  if (wi_seen==1 && wi_prev[0]==(base|SC_ALT) && wi_sc[0]==kbd.scan_code &&
+      wi_sc[0]==kbd.last_down_scan_code && wi_sc[0].u8[0]==0x1E)
+    bits|=1;
+
+  Bts(&keydev.ctrl_alt_in_irq_flags,0);
+  FifoU8Ins(keys,0x1E);
+  KbdMsHndlr(FALSE,FALSE);
+  if (wi_seen==1 && !FifoU8Cnt(keys)) bits|=2;
+  kbd.scan_code=base|SCF_SHIFT|SC_SHIFT;
+  FifoU8Ins(keys,0x1E);
+  KbdMsHndlr(FALSE,FALSE);
+  if (wi_seen==2 && wi_sc[1]&SCF_SHIFT && wi_sc[1]==kbd.scan_code &&
+      wi_prev[1]==(base|SCF_SHIFT|SC_SHIFT)) bits|=4;
+  Btr(&keydev.ctrl_alt_in_irq_flags,0);
+  kbd.scan_code=prev=base|SC_CTRL;
+  FifoU8Ins(keys,0x1E);
+  try {
+    KbdMsHndlr(FALSE,FALSE);
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='WiChord' && wi_seen==3 && kbd.scan_code==prev &&
+        wi_prev[2]==prev && kbd.last_down_scan_code==wi_sc[2]) bits|=8;
+  }
+  if (!kbd.cnt && !FifoI64Cnt(scan) && !FifoU8Cnt(keys) && !(GetRFlags&0x200))
+    bits|=16;
+  sc=base;
+  Bts(&keydev.ctrl_alt_in_irq_flags,0);
+  (*build)(0x1E,TRUE,&last,&sc);
+  if (wi_seen==4 && wi_sc[3]==sc && wi_prev[3]==prev && last==0x1E &&
+      sc==kbd.last_down_scan_code && !Bt(&sc,SCf_NEW_KEY))
+    bits|=512;
+  // Let GetKey poll the private queues in debugger mode. The ordinary
+  // scan code releases the wait even if the callback did not run.
+  focus=sys_focus_task;
+  sys_focus_task=Fs;
+  debug=DbgMode(TRUE);
+  Btr(&keydev.ctrl_alt_in_irq_flags,0);
+  kbd.scan_code=base|SC_CTRL;
+  FifoU8Ins(keys,0x1E);
+  FifoI64Ins(scan,0x1E);
+  ch=GetKey(&sc);
+  DbgMode(debug);
+  sys_focus_task=focus;
+  if (ch=='a' && sc==0x1E && wi_seen==5 && !FifoI64Cnt(scan) &&
+      !FifoU8Cnt(keys) && !(GetRFlags&0x200)) bits|=2048;
+  Bts(kbd.down_bitmap,0x1E);
+  Bts(kbd.down_bitmap2,0x1E);
+  FifoU8Ins(keys,0x9E);
+  KbdMsHndlr(FALSE,FALSE);
+  if (wi_seen==5 && kbd.cnt==1 && FifoI64Rem(scan,&sc) &&
+      sc&SCF_KEY_UP && sc.u8[0]==0x1E && !Bt(kbd.down_bitmap,0x1E) &&
+      !Bt(kbd.down_bitmap2,0x1E) && !(GetRFlags&0x200)) bits|=8192;
+  keydev.fp_ctrl_alt_cbs[0]=handler;
+  keydev.ctrl_alt_no_shift_descs[0]=desc;
+  keydev.ctrl_alt_shift_descs[0]=shift;
+  keydev.ctrl_alt_in_irq_flags=irq;
+  MemCpy(&kbd,&old,sizeof(kbd));
+  ms_hard.fifo2=saved;
+  ms_hard.install_in_progress=busy;
+  POPFD
+  FifoU8Del(keys);
+  FifoU8Del(mouse);
+  FifoI64Del(scan);
+  for (j=0;j<wi_seen && j<3;j++)
+    if (WiAt(j,0,"KbdBuildSC") && WiAt(j,1,"KbdHndlr") &&
+        WiAt(j,2,"KbdMsHndlr") && WiAt(j,3,"WiScan"))
+      bits|=32<<j;
+  if (GetRSP==sp) bits|=256;
+  if (wi_seen>=4 && WiAt(3,0,"KbdBuildSC") && WiAt(3,1,"WiScan"))
+    bits|=1024;
+  if (wi_seen==5 && WiAt(4,0,"KbdBuildSC") && WiAt(4,1,"KbdHndlr") &&
+      WiAt(4,2,"KbdMsHndlr") && WiAt(4,3,"GetKey") && WiAt(4,4,"WiScan"))
+    bits|=4096;
+  return bits;
+}
+
 U0 WiTest()
 {
   CTask *saved;
@@ -140,6 +263,6 @@ U0 WiTest()
       break;
   }
   if (j==7 && wi_n==7 && sp==GetRSP) checks|=512;
-  "Input frames %X DONE\n",checks;
+  "Input frames %X %X DONE\n",checks,WiScan;
 }
 WiTest;
