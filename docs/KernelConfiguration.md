@@ -81,6 +81,59 @@ configured boot drive fails to mount, `KMain` stops before setting
 `RLF_BLKDEV` or starting the other processors. The native serial console
 prints `Could not mount the configured boot drive`.
 
+## Trace heap allocations
+
+Build the kernel, compiler and Adam together with `make HEAP_DEBUG=1 all`.
+The DVD is `build/heap-debug/unholyos.iso`. A plain `make all` still
+builds `build/unholyos.iso` with the 16-byte headers from the original
+DVD. Boot the matching DVD after switching builds. The layouts differ,
+so changing the value of `sys_heap_dbg` in a running guest cannot switch
+the allocator.
+
+The debug build follows `Doc/HeapDbg.DD` and the first branch of
+`_CFG_HEAP_DBG` in `Kernel/KernelA.HH`. Only the editable copy of that
+header changes on the DVD. The archive under `Doc/Source` keeps the
+original text. From HolyC, inspect `Fs->data_heap->next_um` and follow
+`next` to the list head at
+`(&Fs->data_heap->next_um)(U8 *)-offset(CMemUsed.next)`. The last item
+links back to the head. A live record includes the heap, two caller
+addresses, the links and the allocation size. A free record keeps the
+freeing addresses until reuse.
+
+Run the allocator, boot and memory report checks with
+
+```sh
+make HEAP_DEBUG=1 test-adam-heap test-boot test-memory-report test-boot-startup-512
+```
+
+The archived `RuntimeProbe.BIN` and `DocProbe.BIN` include three totals
+calculated with 16-byte headers. The startup test still runs both
+binaries unchanged. It expects masks `FF` and `7F` on the default kernel
+and `FE` and `7C` on the debug kernel. `HeapLayoutProbe.HC` repeats those
+three cases with the active sizes. Its JIT and AOT runs must both return
+all three bits on each kernel, including the reboot from the guest-built DVD.
+
+To compare with the original DVD in VMware, set
+`TEMPLEOS_REFERENCE_ISO` to that image and choose a new output directory.
+
+```sh
+make HEAP_DEBUG=1 vmware-heap VMWARE_CPUS=4 VMWARE_MEMORY=3072 VMWARE_DIR=VMs/Heap
+```
+
+Start `TempleOS-Heap/Boot.vmx` and `UnholyOS-Heap/Boot.vmx` under
+`VMs/Heap`. After both serial logs show `End heap checks`, run
+
+```sh
+make HEAP_DEBUG=1 test-vmware-heap VMWARE_CPUS=4 VMWARE_DIR=VMs/Heap
+```
+
+Both guests run the same HolyC probes. The stock DVD uses its normal
+headers. Each worker checks 1,024 allocations and frees on the shared
+heap. The test reports any difference between the retained bytes and
+`used_u8s` before and after freeing the last blocks. TempleOS can lose
+updates when multiple processors free blocks together. The test requires
+zero drift on one CPU and on every UnholyOS run.
+
 ## Host build options
 
 | Setting | DVD default | Consumer |

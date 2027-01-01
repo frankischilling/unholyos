@@ -9,7 +9,7 @@ U0 PrintHeapProbe()
   Bool single;
   MemSet(s,'Q',600);
   p=StrPrint(NULL,"%s",s);
-  if (StrLen(p)==600 && MSize(p)==1496 && !StrCmp(p,s)) bits|=1;
+  if (StrLen(p)==600 && MSize(p)==3*MEM_PAG_SIZE-sizeof(CMemBlk)-sizeof(CMemUsed) && !StrCmp(p,s)) bits|=1;
   Free(p);
   p=StrPrint(NULL,"%500s","a");
   if (StrLen(p)==500 && MSize(p)==600 && p[498]==' ' && p[499]=='a') bits|=2;
@@ -48,7 +48,7 @@ U0 PrintHeapProbe()
     Fs->data_heap=save;
   } catch {
     Fs->data_heap=save;
-    if (Fs->except_ch=='StrPrint' && hc->used_u8s==160) bits|=16;
+    if (Fs->except_ch=='StrPrint' && hc->used_u8s==144+sizeof(CMemUsed)) bits|=16;
     Fs->catch_except=TRUE;
   }
   used=hc->used_u8s;
@@ -58,7 +58,7 @@ U0 PrintHeapProbe()
     Fs->data_heap=save;
   } catch {
     Fs->data_heap=save;
-    if (Fs->except_ch=='StrPrint' && hc->used_u8s==used+160) bits|=32;
+    if (Fs->except_ch=='StrPrint' && hc->used_u8s==used+144+sizeof(CMemUsed)) bits|=32;
     Fs->catch_except=TRUE;
   }
   used=hc->used_u8s;
@@ -68,7 +68,7 @@ U0 PrintHeapProbe()
     Fs->data_heap=save;
   } catch {
     Fs->data_heap=save;
-    if (Fs->except_ch=='StrPrint' && hc->used_u8s==used+160) bits|=512;
+    if (Fs->except_ch=='StrPrint' && hc->used_u8s==used+144+sizeof(CMemUsed)) bits|=512;
     Fs->catch_except=TRUE;
   }
   used=hc->used_u8s;

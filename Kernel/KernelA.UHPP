@@ -122,6 +122,10 @@ struct CMemBlk
 
 struct CMemUnused
 {
+#ifdef UNHOLYOS_HEAP_DEBUG
+  CHeapCtrl *hc;
+  uint8_t *caller1,*caller2;
+#endif
   CMemUnused *next;
   int64_t size;
 };
@@ -129,8 +133,19 @@ struct CMemUnused
 struct CMemUsed
 {
   CHeapCtrl *hc;
+#ifdef UNHOLYOS_HEAP_DEBUG
+  uint8_t *caller1,*caller2;
+  CMemUsed *next,*last;
+#endif
   int64_t size;
 };
+
+// In the normal heap, the zero-width next and last precede size.
+#ifdef UNHOLYOS_HEAP_DEBUG
+constexpr size_t MEM_USED_NEXT=offsetof(CMemUsed,next);
+#else
+constexpr size_t MEM_USED_NEXT=offsetof(CMemUsed,size);
+#endif
 
 struct CBlkPool
 {
@@ -1792,7 +1807,17 @@ struct alignas(4096) CSysFixedArea
 };
 
 static_assert(sizeof(CMemBlk) == 0x18 && offsetof(CMemBlk, pags) == 0x14);
+#ifdef UNHOLYOS_HEAP_DEBUG
+static_assert(sizeof(CMemUnused)==40 && offsetof(CMemUnused,hc)==0 &&
+              offsetof(CMemUnused,caller1)==8 && offsetof(CMemUnused,caller2)==16 &&
+              offsetof(CMemUnused,next)==24 && offsetof(CMemUnused,size)==32);
+static_assert(sizeof(CMemUsed)==48 && offsetof(CMemUsed,hc)==0 &&
+              offsetof(CMemUsed,caller1)==8 && offsetof(CMemUsed,caller2)==16 &&
+              MEM_USED_NEXT==24 && offsetof(CMemUsed,last)==32 &&
+              offsetof(CMemUsed,size)==40);
+#else
 static_assert(sizeof(CMemUsed) == 0x10 && sizeof(CMemUnused) == 0x10);
+#endif
 static_assert(offsetof(CBlkPool, mem_free_lst) == 0x18);
 static_assert(offsetof(CHeapCtrl, hc_signature) == 8);
 static_assert(offsetof(CHeapCtrl, next_um) == 0x50);

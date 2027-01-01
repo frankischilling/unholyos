@@ -15,7 +15,7 @@ U0 PromptCompilerProbe()
       buf==cc->cur_buf_ptr && file->line_num==1 && file->depth==-1)
     checks|=2;
   bytes=MSize2(buf);
-  if (bytes==24 && CmpCtrlSize(cc)==MSize2(cc)+MSize2(file)+
+  if (bytes==8+sizeof(CMemUsed) && CmpCtrlSize(cc)==MSize2(cc)+MSize2(file)+
       MSize2(file->full_name)+bytes)
     checks|=4;
   CmpCtrlDel(cc);
@@ -27,7 +27,7 @@ U0 PromptCompilerProbe()
     bytes=MSize2(buf);
     size=CmpCtrlSize(cc);
     cc->flags&=~CCF_DONT_FREE_BUF;
-    if (buf && bytes==24 && CmpCtrlSize(cc)==size+bytes)
+    if (buf && bytes==8+sizeof(CMemUsed) && CmpCtrlSize(cc)==size+bytes)
       checks|=16;
     cc->flags|=CCF_DONT_FREE_BUF;
     CmpCtrlDel(cc);

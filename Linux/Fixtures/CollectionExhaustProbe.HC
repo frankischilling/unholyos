@@ -90,7 +90,7 @@ U0 CollectionExhaustProbe()
 U0 PartialCollectionProbe()
 {
   // The pool holds each header or first node. The next request needs 64 KiB.
-  I64 bits=0;
+  I64 bits=0,hdr=sizeof(CMemUsed);
   U8 *arena=MAllocAligned(32*MEM_PAG_SIZE,MEM_PAG_SIZE);
   CBlkPool *bp=CAlloc(sizeof(CBlkPool));
   CHeapCtrl *hc=HeapCtrlInit(,Fs,bp);
@@ -103,31 +103,31 @@ U0 PartialCollectionProbe()
   try {
     LinkedLstCopy(node,hc);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==24) bits|=1;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==8+hdr) bits|=1;
     Fs->catch_except=TRUE;
   }
   try {
     QueCopy(head,hc);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==56) bits|=2;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==24+2*hdr) bits|=2;
     Fs->catch_except=TRUE;
   }
   try {
     FifoU8New(65536,hc);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==104) bits|=4;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==56+3*hdr) bits|=4;
     Fs->catch_except=TRUE;
   }
   try {
     FifoI64New(8192,hc);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==152) bits|=8;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==88+4*hdr) bits|=8;
     Fs->catch_except=TRUE;
   }
   try {
     HashTableNew(8192,hc);
   } catch {
-    if (Fs->except_ch=='OutMem' && hc->used_u8s==200) bits|=16;
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==120+5*hdr) bits|=16;
     Fs->catch_except=TRUE;
   }
   if (*node==big && head->next==tail && tail->last==head && head->last==tail && tail->next==head)

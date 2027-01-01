@@ -728,11 +728,11 @@ private:
   uint64_t Allocation(uint64_t address, unsigned kind, uint64_t requested = 0,
                        std::string_view name = {})
   {
-    Check(address >= 16 && !(address & 7), "Invalid Adam allocation address");
-    const auto head = address - 16;
-    const auto header = Read<2>(head);
-    const auto size = header[1];
-    if (!(header[0] == owners[kind] && size >= 16 && !(size & 7) &&
+    Check(address >= sizeof(CMemUsed) && !(address & 7), "Invalid Adam allocation address");
+    const auto head = address - sizeof(CMemUsed);
+    const auto header = Read<sizeof(CMemUsed)/8>(head);
+    const auto size = header.back();
+    if (!(header[0] == owners[kind] && size >= sizeof(CMemUsed) && !(size & 7) &&
           size < 16 * 1024 * 1024 &&
           (!requested || size == CompilerAllocationSize(requested)) &&
           InHeap(ranges[kind],head,size))) {
@@ -751,7 +751,7 @@ private:
           "Repeated or overlapping Adam startup allocation");
     allocations.emplace_hint(next, head, head + size);
     used[kind] += size;
-    return size - 16;
+    return size - sizeof(CMemUsed);
   }
 
   void String(uint64_t address,std::string *text=nullptr)

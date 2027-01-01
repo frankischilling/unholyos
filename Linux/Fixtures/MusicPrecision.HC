@@ -137,8 +137,10 @@ U0 MPNotation()
   for (i=1;i<=32;i++) {
     low[2]=i;
     note=0;
-    if (17<=i<=24) note=hc.u8[i-17];
-    if (i==25) note=sizeof(CMusicGlbls)+16;
+    // The native global has no live heap links. The owner is within
+    // the preceding 32 bytes only with the short header.
+    if (sizeof(CMemUsed)==16 && 17<=i<=24) note=hc.u8[i-17];
+    if (i==25) note=sizeof(CMusicGlbls)+sizeof(CMemUsed);
     Play(low);
     if (scrncast.ona(U8)!=(Note2Ona(note+1)&255) || music.play_note_num!=1) break;
   }

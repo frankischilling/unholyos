@@ -5,6 +5,7 @@
 #include "::/Kernel/KernelC.HH"
 #include "::/Compiler/CompilerB.HH"
 #include "::/Adam/AExts.HC"
+extern I64 DocSize(CDoc *doc);
 extern U0 DocLoad(CDoc *doc,U8 *src2,I64 size);
 extern U8 *DocSave(CDoc *doc,I64 *_size=NULL);
 extern CDoc *Doc2TXT(CDoc *doc_in);

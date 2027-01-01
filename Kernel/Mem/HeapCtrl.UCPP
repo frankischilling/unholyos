@@ -11,7 +11,7 @@ static CHeapCtrl *HeapCtrlInit(CHeapCtrl *hc,CTask *task,CBlkPool *bp)
   QueInit(hc->next_mem_blk, hc->last_mem_blk);
   hc->last_mergable=nullptr;
   hc->next_um = hc->last_um = reinterpret_cast<CMemUsed *>(
-      reinterpret_cast<uintptr_t>(&hc->next_um) - sizeof(void *));
+      reinterpret_cast<uintptr_t>(&hc->next_um) - MEM_USED_NEXT);
   return hc;
 }
 

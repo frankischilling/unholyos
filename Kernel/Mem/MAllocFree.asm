@@ -11,15 +11,49 @@ EXTERN CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowFromHolyC
 EXTERN MAllocIdentFromHolyC,AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
 EXTERN StrNewCpp,AStrNewCpp
 
-; Terry A. Davis's Kernel/Mem/MAllocFree.HC, _CFG_HEAP_DBG=FALSE.
+; Terry A. Davis's Kernel/Mem/MAllocFree.HC.
 ; Keep the HolyC register results, including the next free chunk in RCX.
 ; The C++ allocator also serves native calls that return NULL on exhaustion.
 %define CMemUsed_HC        0
+%ifdef UNHOLYOS_HEAP_DEBUG
+EXTERN MEM_HEAP_LIMIT
+%define CMemUsed_CALLER1   8
+%define CMemUsed_CALLER2  16
+%define CMemUsed_LAST     32
+%define CMemUsed_SIZE     40
+%define CMemUsed_START    48
+%define CMemUnused_NEXT   24
+%define CMemUnused_SIZE   32
+%define CMemUnused_BYTES  40
+
+; Both debug headers keep the callers at the same offsets.
+%macro HEAP_CALLERS 0
+	MOV	RDX,[REL MEM_HEAP_LIMIT]
+	MOV	RDI,[RBP+8]
+	CMP	RDI,RDX
+	JB	%%first
+	XOR	EDI,EDI
+	MOV	[RSI+CMemUsed_CALLER1],RDI
+	JMP	%%second
+%%first:
+	MOV	[RSI+CMemUsed_CALLER1],RDI
+	MOV	RDI,[RBP]
+	CMP	RDI,RDX
+	JAE	%%none
+	MOV	RDI,[RDI+8]
+	CMP	RDI,RDX
+	JB	%%second
+%%none:	XOR	EDI,EDI
+%%second:
+	MOV	[RSI+CMemUsed_CALLER2],RDI
+%endmacro
+%else
 %define CMemUsed_SIZE      8
 %define CMemUsed_START    16
 %define CMemUnused_NEXT    0
 %define CMemUnused_SIZE    8
 %define CMemUnused_BYTES  16
+%endif
 %define CMemBlk_NEXT       0
 %define CMemBlk_LAST       8
 %define CMemBlk_BYTES     24
@@ -162,6 +196,17 @@ _MALLOC:
 .take:	ADD	RSI,[RSI+CMemUnused_SIZE]
 .almost_done:
 	ADD	[RDX+HC_USED_U8S],RAX
+%ifdef UNHOLYOS_HEAP_DEBUG
+	MOV	RDI,[RDX+HC_LAST_UM]
+	MOV	[RDI+CMemUsed_NEXT],RSI
+	MOV	[RDX+HC_LAST_UM],RSI
+	MOV	[RSI+CMemUsed_LAST],RDI
+	LEA	RDI,[RDX+HC_NEXT_UM-CMemUsed_NEXT]
+	MOV	[RSI+CMemUsed_NEXT],RDI
+	PUSH	RDX
+	HEAP_CALLERS
+	POP	RDX
+%endif
 	LOCK BTR DWORD [RDX+HC_LOCKED_FLAGS],0
 	POPFQ
 	MOV	[RSI+CMemUsed_SIZE],RAX
@@ -237,6 +282,16 @@ _FREE:
 	HEAP_LOCK
 	; Keep the counter under the same lock as native frees on other CPUs.
 	SUB	[RDX+HC_USED_U8S],RAX
+%ifdef UNHOLYOS_HEAP_DEBUG
+	MOV	RDX,[RSI+CMemUsed_NEXT]
+	MOV	RDI,[RSI+CMemUsed_LAST]
+	MOV	[RDX+CMemUsed_LAST],RDI
+	MOV	[RDI+CMemUsed_NEXT],RDX
+	HEAP_CALLERS
+	MOV	RDX,[RSI+CMemUsed_HC]
+	; Free headers have no last link. Their size replaces that link.
+	MOV	[RSI+CMemUnused_SIZE],RAX
+%endif
 	CMP	RAX,MEM_HEAP_HASH_SIZE
 	JAE	.big
 	MOV	RBX,[RDX+RAX+HC_HEAP_HASH]

@@ -1788,8 +1788,13 @@ bool CmpAdamSourceLinks(CHashTable *table,bool gr_source)
     {"CBlkDevGlbls",2730,"File/System",true},
     {"CDirContext",2747,"File/Internal",true},
     {"CFile",2763,"File/CFile",true},
+#ifdef UNHOLYOS_HEAP_DEBUG
+    {"CMemUnused",2776,"Memory/Heap",false},
+    {"CMemUsed",2783,"Memory/Heap",false},
+#else
     {"CMemUnused",2792,"Memory/Heap",false},
     {"CMemUsed",2799,"Memory/Heap",false},
+#endif
     {"CMemBlk",2814,"Memory/BlkPool",false},
     {"CMemRange",2824,"Memory/BlkPool",false},
     {"CBlkPool",2849,"Memory/BlkPool",true},

@@ -47,7 +47,7 @@ U0 SpawnHeapProbe()
       adam_task->code_heap=code;
       if (!i && Fs->except_ch=='MultCore' && !hc->used_u8s ||
           i && Fs->except_ch=='OutMem' && (i<4 && !hc->used_u8s ||
-          i>=4 && hc->used_u8s==used+128))
+          i>=4 && hc->used_u8s==used+sizeof(CJob)+sizeof(CMemUsed)))
         bits|=1<<i;
       Fs->catch_except=TRUE;
     }

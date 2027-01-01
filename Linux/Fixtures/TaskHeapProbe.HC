@@ -60,8 +60,8 @@ U0 TaskHeapProbe()
       good=good && t->addr==t && t->next_task==t;
       if (!i) good=good && t->fpu_mmx==Fs->fpu_mmx && !hc->used_u8s;
       else good=good && t->fpu_mmx && t->fpu_mmx!=Fs->fpu_mmx && !(t->fpu_mmx&15);
-      if (i==1) good=good && hc->used_u8s==552;
-      if (i==2) good=good && hc->used_u8s==552+sizeof(CHashTable)+16;
+      if (i==1) good=good && hc->used_u8s==sizeof(CFPU)+24+sizeof(CMemUsed);
+      if (i==2) good=good && hc->used_u8s==sizeof(CFPU)+24+sizeof(CHashTable)+2*sizeof(CMemUsed);
       if (i<3) good=good && t->hash_table==Fs->hash_table;
       else good=good && t->hash_table && t->hash_table->mask==TASK_HASH_TABLE_SIZE-1 &&
                   MHeapCtrl(t->hash_table)==hc && MHeapCtrl(t->hash_table->body)==hc;

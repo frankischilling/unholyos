@@ -51,10 +51,15 @@ U0 AdamMemProbe()
   I64 res=0,before,alloced,flags;
   CHeapCtrl *hc=Fs->data_heap;
   U8 *small,*large;
-  if (sizeof(CMemUnused)==16 && sizeof(CMemUsed)==16 &&
+  I64 unused_size=16,used_size=16;
+#if _CFG_HEAP_DBG
+  unused_size=40;
+  used_size=48;
+#endif
+  if (sizeof(CMemUnused)==unused_size && sizeof(CMemUsed)==used_size &&
       sizeof(CMemBlk)==24 && sizeof(CHeapCtrl)==0x460 &&
       offset(CHeapCtrl.heap_hash)==0x60 &&
-      offset(CMemBlk.pags)==20 && offset(CMemUsed.start)==16) res|=1;
+      offset(CMemBlk.pags)==20 && offset(CMemUsed.start)==used_size) res|=1;
   before=TaskMemUsed;
   alloced=TaskMemAlloced;
   if (before>0 && alloced>=before &&

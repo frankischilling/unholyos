@@ -113,6 +113,20 @@ static void VerifyDocumentEdit(const std::string &name,const Bytes &pinned,const
   Require(Bytes(text.begin(),text.end())==pinned,"Changed reference text or attachment: "+name);
 }
 
+// The editable header follows the build. Doc/Source keeps the pinned file.
+static void VerifyProjectHeader(const Bytes &installed,const Bytes &pinned)
+{
+  std::string expected(pinned.begin(),pinned.end());
+#ifdef UNHOLYOS_HEAP_DEBUG
+  constexpr std::string_view setting="\n#define _CFG_HEAP_DBG FALSE\n";
+  const auto pos=expected.find(setting);
+  Require(pos!=expected.npos && expected.find(setting,pos+1)==expected.npos,
+          "Missing or duplicated reference heap setting");
+  expected.replace(pos,setting.size(),"\n#define _CFG_HEAP_DBG TRUE\n");
+#endif
+  Require(installed==Bytes(expected.begin(),expected.end()),"Wrong project source: Kernel/KernelA.HH");
+}
+
 static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CFiles &stock)
 {
   VerifyDownloads(dvd);
@@ -140,6 +154,7 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
 
   const std::set<std::string> startup{"StartOS.HC","PersonalMenu.DD"};
   size_t from_git=0,from_disc=0,archived=0,tools=0,built=0,changes=0;
+  size_t configured=0;
   for (const auto &name:paths) {
     if (host.contains(name)) {
       Require(!HasDistributionFile(stock,name),"Unexpected DVD download: "+name);
@@ -157,6 +172,14 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
     const bool archive=name=="PersonalMenu.DD" || !HasDistributionFile(dvd,name);
     Require(archive==startup.contains(name),"Unexpected project or archive path: "+name);
     const auto installed=DistributionBytes(dvd,archive?"Doc/Source/"+name:name);
+#ifdef UNHOLYOS_HEAP_DEBUG
+    if (name=="Kernel/KernelA.HH") {
+      VerifyProjectHeader(installed,pinned);
+      Require(DistributionBytes(dvd,"Doc/Source/"+name)==pinned,"Modified archived kernel header");
+      configured++;
+      continue;
+    }
+#endif
     if (edited.contains(name)) {
       VerifyDocumentEdit(name,pinned,installed);
       changes++;
@@ -173,8 +196,10 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
   }
   Require(git_files==686 && stock.size()==652 && paths.size()==687 &&
           tools==host.size() && built==generated.size() && changes==edited.size() &&
-          from_git==616 && from_disc==55 && archived==startup.size(),
+          from_git+configured==616 && from_disc==55 && archived==startup.size(),
           "Expected the pinned c26482bb archive and TempleOS V5.03 DVD");
+  if (configured)
+    std::cout<<"Verified the heap debug setting and archived kernel header\n";
   std::cout<<"Compared "<<git_files<<" pinned paths and "<<stock.size()<<" V5.03 paths\n"
            <<from_git<<" pinned and "<<from_disc<<" DVD files match, including "<<archived
            <<" archived sources\n"<<changes<<" edited documents, "<<built<<" build products, "

@@ -1,9 +1,11 @@
 #include "../KernelB.UHPP"
 
+#ifndef UNHOLYOS_HEAP_DEBUG
 static_assert(offsetof(CMemUsed,hc)==0 && offsetof(CMemUsed,size)==8 &&
               sizeof(CMemUsed)==16);
 static_assert(offsetof(CMemUnused,next)==0 && offsetof(CMemUnused,size)==8 &&
               sizeof(CMemUnused)==16);
+#endif
 static_assert(offsetof(CMemBlk,next)==0 && offsetof(CMemBlk,last)==8 &&
               offsetof(CMemBlk,pags)==20 && sizeof(CMemBlk)==24);
 static_assert(offsetof(CHeapCtrl,locked_flags)==0x10 &&
@@ -100,6 +102,34 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
                                       unused->size);
 }
 
+#ifdef UNHOLYOS_HEAP_DEBUG
+// Native callers can omit their frame pointer. Only follow a saved RBP
+// within the current task's stack. HolyC records its two frames in NASM.
+static void HeapCallers(CMemUsed *um,const uintptr_t *frame)
+{
+  um->caller1=um->caller2=nullptr;
+  if (frame[1]>=MEM_HEAP_LIMIT)
+    return;
+  um->caller1=reinterpret_cast<uint8_t *>(frame[1]);
+  auto parent=frame[0];
+  if (parent<=reinterpret_cast<uintptr_t>(frame) || parent>=MEM_HEAP_LIMIT)
+    return;
+  auto *stk=CurrentTask()->stk;
+  if (!stk || parent<reinterpret_cast<uintptr_t>(stk+1) ||
+      parent+2*sizeof(uintptr_t)>reinterpret_cast<uintptr_t>(stk+1)+stk->stk_size)
+    return;
+  uintptr_t caller;
+  __builtin_memcpy(&caller,reinterpret_cast<const void *>(parent+sizeof(uintptr_t)),sizeof(caller));
+  if (caller<MEM_HEAP_LIMIT)
+    um->caller2=reinterpret_cast<uint8_t *>(caller);
+}
+
+static CMemUsed *HeapHead(CHeapCtrl *hc)
+{
+  return reinterpret_cast<CMemUsed *>(reinterpret_cast<uintptr_t>(&hc->next_um)-MEM_USED_NEXT);
+}
+#endif
+
 static constexpr size_t MAX_ALLOC_SIZE=
     SIZE_MAX-sizeof(CMemUsed)-sizeof(CMemBlk)-MEM_PAG_SIZE-7;
 
@@ -130,6 +160,17 @@ uint8_t *MAlloc(size_t size,CHeapCtrl *hc)
     hc->used_u8s += size;
     used->size = size;
     used->hc = hc;
+#ifdef UNHOLYOS_HEAP_DEBUG
+    auto *head=HeapHead(hc);
+    used->last=hc->last_um;
+    used->next=head;
+    if (used->last==head)
+      hc->next_um=used;
+    else
+      used->last->next=used;
+    hc->last_um=used;
+    HeapCallers(used,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
+#endif
   }
 
   auto *res=reinterpret_cast<uint8_t *>(used + 1);
@@ -218,6 +259,25 @@ size_t MSize2(const void *ptr)
 static bool MAllocCovers(CHeapCtrl *hc,uintptr_t addr,size_t bytes)
 {
   CMemLock lock(hc->locked_flags);
+#ifdef UNHOLYOS_HEAP_DEBUG
+  // A free header keeps the heap pointer but has no last link.
+  auto *head=HeapHead(hc);
+  for (auto *um=hc->next_um;um!=head;um=um->next) {
+    auto base=reinterpret_cast<uintptr_t>(um+1);
+    const auto used=static_cast<size_t>(um->size);
+    if (addr<base || used<sizeof(*um) || addr-base>=used-sizeof(*um))
+      continue;
+    if (bytes>used-sizeof(*um)-(addr-base))
+      return false;
+    if (addr==base)
+      return true;
+    uintptr_t offset;
+    if (addr-base<sizeof(offset))
+      return false;
+    __builtin_memcpy(&offset,reinterpret_cast<const void *>(addr-sizeof(offset)),sizeof(offset));
+    return offset==base-addr;
+  }
+#else
   auto *head=reinterpret_cast<CMemBlk *>(&hc->next_mem_blk);
   for (auto *blk=hc->last_mem_blk;blk!=head;blk=blk->last) {
     auto pos=reinterpret_cast<uintptr_t>(blk+1);
@@ -248,6 +308,7 @@ static bool MAllocCovers(CHeapCtrl *hc,uintptr_t addr,size_t bytes)
     }
     return false;
   }
+#endif
   return false;
 }
 
@@ -277,6 +338,19 @@ void Free(void *ptr)
   CMemLock lock(hc->locked_flags);
   size_t size = used->size;
   hc->used_u8s -= size;
+#ifdef UNHOLYOS_HEAP_DEBUG
+  auto *head=HeapHead(hc);
+  if (used->next==head)
+    hc->last_um=used->last;
+  else
+    used->next->last=used->last;
+  if (used->last==head)
+    hc->next_um=used->next;
+  else
+    used->last->next=used->next;
+  HeapCallers(used,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
+  reinterpret_cast<CMemUnused *>(used)->size=size;
+#endif
   if (size < MEM_HEAP_HASH_SIZE) {
     auto *unused = reinterpret_cast<CMemUnused *>(used);
     auto &slot = hc->heap_hash[size / sizeof(void *)];

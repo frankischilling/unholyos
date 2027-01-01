@@ -133,7 +133,9 @@ static uint8_t MusicNote(int64_t note)
     return reinterpret_cast<const uint8_t *>(&music)[base+note];
   constexpr int64_t start=base+sizeof(CMemUsed);
   if (note>=-start) {
-    CMemUsed header{adam_task->code_heap,sizeof(CMemUsed)+sizeof(music)};
+    CMemUsed header{};
+    header.hc=adam_task->code_heap;
+    header.size=sizeof(CMemUsed)+sizeof(music);
     return reinterpret_cast<const uint8_t *>(&header)[start+note];
   }
   return 0;

@@ -40,7 +40,7 @@ U0 JobHeapProbe()
     } catch {
       adam_task->data_heap=save;
       if (Fs->except_ch=='OutMem' && (i<12 && !hc->used_u8s ||
-          12<=i<14 && hc->used_u8s==used+128))
+          12<=i<14 && hc->used_u8s==used+sizeof(CJob)+sizeof(CMemUsed)))
         bits|=1<<i;
       Fs->catch_except=TRUE;
     }

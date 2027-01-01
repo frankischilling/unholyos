@@ -39,6 +39,12 @@ struct CHeader {
     }
     if (auto comment=data.find("//");comment!=std::string::npos)
       data.resize(comment);
+#ifdef UNHOLYOS_HEAP_DEBUG
+    if (name=="_CFG_HEAP_DBG") {
+      Check(data=="FALSE","Unexpected reference debug heap setting");
+      data="TRUE";
+    }
+#endif
     if (name=="FILEMASK_SRC") {
       Check(data==R"("*.HC*;*.HH*;*.IN*;*.PRJ*")","Unexpected reference source mask");
       data.insert(data.size()-1,";*.UCPP;*.UHPP;*.UCPP.Z;*.UHPP.Z");

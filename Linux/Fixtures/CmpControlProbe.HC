@@ -158,7 +158,7 @@ U0 CmpControlProbe()
   if (sizeof(CCmpCtrl)==472 && offset(CCmpCtrl.error_cnt)==344 &&
       offset(CCmpCtrl.warning_cnt)==352 && offset(CCmpCtrl.pmt_line)==464)
     checks|=1;
-  if (MSize(cc)==472 && MSize2(cc)==488 && MSize(file)==80)
+  if (MSize(cc)==472 && MSize2(cc)==472+sizeof(CMemUsed) && MSize(file)==80)
     checks|=2;
   if (CmpCtrlSize(cc)==MSize2(cc)+MSize2(file)+MSize2(file->full_name))
     checks|=4;

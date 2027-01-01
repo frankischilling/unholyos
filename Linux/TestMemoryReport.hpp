@@ -29,11 +29,23 @@ static void VerifyMemoryReport(CCharacterGraphicsTest &test, unsigned cpus)
   for (auto b : data)
     hash = hash * 31 + b;
   std::cout << "MemRep sizes " << std::hex << hash << std::dec << std::endl;
-  for (size_t i = 0; i < 64; ++i)
-    Check(ReadLE(data, i * 32 + 24, 8) == 1,
+  const size_t header=test.reference ? 16 : sizeof(CMemUsed);
+  auto alloc=[&](size_t size) { return BootAllocationSize(size,header); };
+  for (size_t i=0;i<64;i++) {
+    const auto stack=(i&2) ? alloc(sizeof(CTaskStk)+i*9)+
+                            ((i&1) ? alloc(sizeof(CTaskStk)+i*19) : 0) : 0;
+    const auto tss=alloc(sizeof(CTSS))+alloc(1+i*3)+alloc(1+i*5)+
+                   ((i&4) ? alloc(1+i*7) : 0);
+    const auto waiting=(i&8) ? alloc(sizeof(CJob))+((i&32) ? alloc(i+1) : 0) : 0;
+    const auto done=(i&16) ? alloc(sizeof(CJob))+alloc(i*7+1) : 0;
+    Check(ReadLE(data,i*32,8)==stack && ReadLE(data,i*32+8,8)==tss &&
+          ReadLE(data,i*32+16,8)==waiting+done,
+          ("Wrong task stack, TSS or job queue size in row "+std::to_string(i)).c_str());
+    Check(ReadLE(data,i*32+24,8)==1,
           "MemRep changed the queue lock, interrupts or task validation");
-  Check(hash == 0x75ec184e07334ecbULL,
-        "Task stack, TSS or job queue totals differ from TempleOS");
+  }
+  if (header==16)
+    Check(hash==0x75ec184e07334ecbULL,"Task memory report differs from TempleOS");
   const std::string_view report(reinterpret_cast<const char *>(text.data()),
                                 text.size());
   for (auto label :
@@ -41,18 +53,29 @@ static void VerifyMemoryReport(CCharacterGraphicsTest &test, unsigned cpus)
         "$LK,\"SYS_FIXED_AREA\",A=\"MN:CSysFixedArea\"$"
         "\t:0000100000-0000101FFF\n",
         "HeapCtrls", "TSSes", "HashTable", "AutoComplete",
-        "FPU\t\t:0000000228\n", "RAMDsk B\t:000000F400/0004000200\n",
-        "BlkDevs\t:0000000DE8\n", "Drvs\t:0000001608\n",
-        "DskCache\t:0004020810\n", "CmpCtrl",
-        "CMathODE\t:00000004E0\n", "gr.pen_brushes\t:000007D900\n",
-        "gr.scrn_zoom_tbles\t:0000002BB8\n", "gr.win_z_buf\t:00000047D0\n",
-        "gr.zoomed_dc\t:0000080590\n"})
+        "RAMDsk B\t:000000F400/0004000200\n", "BlkDevs\t:0000000DE8\n",
+        "CmpCtrl", "gr.win_z_buf\t:00000047D0\n"})
     Check(report.find(label) != report.npos,
           (std::string("MemRep omitted ") + label).c_str());
-  std::ostringstream tss;
-  tss << "TSSes\t:" << std::uppercase << std::hex << std::setfill('0')
-      << std::setw(10) << cpus * 0xC2DA0 << '\n';
-  Check(report.find(tss.str()) != report.npos, "Wrong TSS allocation total");
+  auto amount=[&](std::string_view name,uint64_t bytes) {
+    std::ostringstream line;
+    line<<name<<':'<<std::uppercase<<std::hex<<std::setfill('0')<<std::setw(10)<<bytes<<'\n';
+    Check(report.find(line.str())!=report.npos,("MemRep omitted "+line.str()).c_str());
+  };
+  // DCSize counts the header and pixels, excluding the transform matrix.
+  uint64_t brushes=0,zoom=0;
+  for (size_t i=0;i<GR_PEN_BRUSHES_NUM;i++)
+    brushes+=4*(alloc(408)+alloc(((i+7)&~size_t{7})*i));
+  for (unsigned i=1;i<=GR_SCRN_ZOOM_MAX;i++)
+    zoom+=alloc(256*i);
+  amount("gr.pen_brushes\t",brushes);
+  amount("gr.scrn_zoom_tbles\t",zoom);
+  amount("gr.zoomed_dc\t",alloc(408)+alloc(GR_WIDTH*GR_HEIGHT));
+  amount("FPU\t\t",alloc(sizeof(CFPU)+15+8));
+  amount("Drvs\t",0x1608+2*(header-16));
+  amount("DskCache\t",0x4020810+header-16);
+  amount("CMathODE\t",0x4E0+3*(header-16));
+  amount("TSSes\t",cpus*(alloc(sizeof(CTSS))+3*alloc(MEM_INTERRUPT_STK)));
   for (unsigned i = 0; i < cpus; i++)
     Check(report.find("$FG,5$CPU" + std::to_string(i) + "$FG$\n") !=
               report.npos,

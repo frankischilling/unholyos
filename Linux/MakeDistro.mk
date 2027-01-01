@@ -44,7 +44,18 @@ DISTRO_MEDIA += $(DOC_LINK_FILES) $(HOLYC_PROJECT_LIST) $(ADAM_PROJECT_LIST)
 DISTRO_ARGS += $(DOC_LINK_ARGS) $(DISTRO_PROJECT_ARGS)
 # StartOS.HC includes five headers. SortHeaders.HC also opens KExts and
 # CExts. Keep the editable copies separate from the DolDoc source archive.
-PROBE_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(DOC_LINK_ROOT)$(file))
+ifeq ($(HEAP_DEBUG),1)
+HEAP_HEADER := $(BUILD)/Kernel/KernelA.HH
+$(BUILD)/Linux/Bootstrap/MakeHeapHeader: Linux/Bootstrap/MakeHeapHeader.cpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+$(HEAP_HEADER): $(DOC_LINK_ROOT)Kernel/KernelA.HH $(BUILD)/Linux/Bootstrap/MakeHeapHeader
+	mkdir -p $(@D)
+	$(BUILD)/Linux/Bootstrap/MakeHeapHeader $< $@
+DISTRO_MEDIA += $(HEAP_HEADER)
+endif
+guest_header = $(if $(and $(HEAP_HEADER),$(filter Kernel/KernelA.HH,$(1))),$(HEAP_HEADER),$(DOC_LINK_ROOT)$(1))
+PROBE_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(call guest_header,$(file)))
 # Original startup images already supply Adam from the reference checkout.
 DISTRO_HEADER_ARGS := $(PROBE_HEADER_ARGS) --compress-list $(ADAM_PROJECT_LIST)
 DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
@@ -262,7 +273,7 @@ test: test-native-install-wizard
 DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
 PROBE_HEADER_MEDIA := $(filter-out $(TEST_ISO) $(DISTRO_DVDS),$(BOOT_TEST_MEDIA)) $(BOOT_CFG_TEST_MEDIA)
 PROBE_HEADER_MEDIA += $(NATIVE_KERNEL_IMAGE_ISO)
-$(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS)) Linux/Fixtures/ProbeProject.HC
+$(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS)) $(HEAP_HEADER) Linux/Fixtures/ProbeProject.HC
 $(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeProject.HC Linux/Fixtures/ProbeProject.HC
 $(PROBE_HEADER_MEDIA): Linux/Fixtures/ProbeHeaders.HH
 $(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeHeaders.HH $(PROBE_HEADER) $(PROBE_HEADER_ARGS)
