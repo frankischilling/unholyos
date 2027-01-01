@@ -8,7 +8,7 @@ extern "C" int64_t DocCharDistCpp(const CDoc &doc,int64_t x,int64_t y)
   return DocCharDist(doc,x,y);
 }
 
-extern "C" bool DocDelToNum(CDoc &doc, int64_t count)
+extern "C" bool DocDelToNumGuest(CDoc &doc,int64_t count,CExeFrame frame)
 {
   bool removed = false;
   for (auto *entry = doc.head.next; entry != &doc.head && count > 0; --count) {
@@ -18,7 +18,10 @@ extern "C" bool DocDelToNum(CDoc &doc, int64_t count)
         doc.cur_entry = next;
         doc.cur_col = next->min_col;
       }
-      DocEntryDel(doc, *entry);
+      if (frame.execute && doc_imports.DocEntryDel)
+        frame.Invoke(&doc,doc_imports.DocEntryDel,entry);
+      else
+        DocEntryDel(doc,*entry);
       removed = true;
     }
     entry = next;
@@ -26,7 +29,13 @@ extern "C" bool DocDelToNum(CDoc &doc, int64_t count)
   return removed;
 }
 
-extern "C" void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, uint8_t clear_holds)
+extern "C" bool DocDelToNum(CDoc &doc,int64_t count)
+{
+  return DocDelToNumGuest(doc,count,{});
+}
+
+extern "C" void DocDelToEntryGuest(CDoc &doc,CDocEntryBase *clear_entry,
+                                    uint8_t clear_holds,CExeFrame frame)
 {
   for (auto *entry = doc.head.next; entry != &doc.head;) {
     auto *next = entry->next;
@@ -36,12 +45,20 @@ extern "C" void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, uint8_t cle
         doc.cur_entry = next;
         doc.cur_col = next->min_col;
       }
-      DocEntryDel(doc, *entry);
+      if (frame.execute && doc_imports.DocEntryDel)
+        frame.Invoke(&doc,doc_imports.DocEntryDel,entry);
+      else
+        DocEntryDel(doc,*entry);
     }
     if (done)
       break;
     entry = next;
   }
+}
+
+extern "C" void DocDelToEntry(CDoc &doc,CDocEntryBase *clear_entry,uint8_t clear_holds)
+{
+  DocDelToEntryGuest(doc,clear_entry,clear_holds,{});
 }
 
 static int64_t DocDescLen(uint64_t desc)
@@ -122,30 +139,51 @@ extern "C" void DocCenterCpp(CDoc *doc,int64_t recalc_flags,CExeFrame frame)
     doc->top_line_num=doc->y-((task->win_height+1)>>1);
 }
 
-static void DocBottom(CDoc &doc)
+static void DocBottom(CDoc &doc,CExeFrame frame={})
 {
   doc.cur_entry=&doc.head;
   doc.cur_col=0;
-  DocRecalc(doc);
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(&doc,doc_imports.DocRecalc,RECALCt_NORMAL);
+  else
+    DocRecalc(doc);
+}
+
+extern "C" void DocBottomGuestCpp(CDoc *doc,CExeFrame frame)
+{
+  if (!(doc=DocRecalcTarget(doc)))
+    return;
+  CDocLock lock(*doc);
+  DocBottom(*doc,frame);
 }
 
 extern "C" void DocBottomCpp(CDoc *doc)
 {
-  if (!(doc=DocRecalcTarget(doc)))
-    return;
-  CDocLock lock(*doc);
-  DocBottom(*doc);
+  DocBottomGuestCpp(doc,{});
 }
 
-extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)
+extern "C" void DocBottomHC(),DocPrintHC();
+
+extern "C" void DocClearGuestCpp(CDoc *doc,uint8_t clear_holds,CExeFrame frame)
 {
   if (!(doc=DocRecalcTarget(doc)))
     return;
   CDocLock lock(*doc);
-  DocBottom(*doc);
-  const char *clear = clear_holds ? "$CL+H$" : "$CL$";
-  DocPutS(*doc, clear, clear_holds ? 6 : 4);
-  DocRecalc(*doc);
+  const char *clear=clear_holds ? "$CL+H$" : "$CL$";
+  if (frame.execute && doc_imports.DocRecalc) {
+    frame.Invoke(doc,DocBottomHC);
+    frame.Invoke(doc,DocPrintHC,clear,0);
+    frame.Invoke(doc,doc_imports.DocRecalc,RECALCt_NORMAL);
+  } else {
+    DocBottom(*doc);
+    DocPutS(*doc,clear,clear_holds ? 6 : 4);
+    DocRecalc(*doc);
+  }
+}
+
+extern "C" void DocClearCpp(CDoc *doc,uint8_t clear_holds)
+{
+  DocClearGuestCpp(doc,clear_holds,{});
 }
 
 template<uint64_t mask>

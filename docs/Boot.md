@@ -8138,6 +8138,14 @@ calls and the disk operations, then restores the drive and directory.
 Both VMware guests and `test-adam-startup` should print
 `Hex callers FFFFF DONE`.
 
+`DriveMaps.HC` interrupts the allocation of a RedSea bitmap and a FAT32
+table on a temporary RAM disk. Each catch must release the drive lock
+and return to the saved exception handler with the original stack.
+The test traces a successful free-space query and checks the callers
+of the transform, text formatter and flood-fill allocator on a 64 by 64
+bitmap. Expect `Drive maps 1FFFFF DONE` from both VMware guests and
+`test-adam-startup`.
+
 `AdamEdSpriteProbe.HC` selects Make Sprite and Abort in the resource menu
 through the original `EdSprite` declaration. It checks the complete DolDoc
 command and the null result on cancellation. The expected result is

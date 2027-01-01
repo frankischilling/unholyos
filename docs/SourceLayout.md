@@ -3215,6 +3215,8 @@ and `GrFloodFill3` in `GrPrimatives.UCPP` follow the reference's
 The mirrored pass in `GrFloodFill3` runs first; the normal pass replaces
 its returned count. The C++ traversal stops at the reference's fixed
 stack allocation limit rather than writing outside it.
+The HolyC path calls `GrFloodFillRay` through its own stack frame so the
+allocation of the ray stack reports both routines to a heap hook.
 Adam binds `GrFloodFill` directly to the native entry. Older modules can
 still resolve `__unholyos_holyc.GrFloodFillGuest` to that address.
 The ray scanners compare eight adjacent pixels together when possible.
@@ -3457,7 +3459,9 @@ lookup, and failed startup restores the previous function addresses.
 `GrPrint3` and `GrVPrint3` format the input before the transform callback.
 After the callback they pass the result through `GrPrint` or `GrVPrint`
 with `"%s"`, as in Terry A. Davis's `Adam/Gr/GrPrimatives.HC`.
-`GrTextBox3` and `GrTextDiamond3` also use `GrPrint`. This preserves the
+All four print adapters call `StrPrintJoin` and free the formatted text
+through the guest. Each transform receives pointers to the three stack
+arguments. `GrTextBox3` and `GrTextDiamond3` also use `GrPrint`. This preserves the
 input if the first glyph overwrites the text on the destination bitmap.
 For plain `%s`, `%d` and `%u`, `StrPrintBuf` can skip the flag parser.
 Like `Kernel/StrPrint.HC`, it negates the magnitude in unsigned arithmetic
@@ -7058,6 +7062,14 @@ The DVD includes Terry A. Davis's `Demo/Dsk/BlkDevRep.HC` and
 from `Drv`, as in `DskChk.HC::DrvUnused`. The drive report test checks
 the block device fields, free-space display, both diagnostics, and
 the restored current directory.
+
+The memory reports, drive maps and partition chart now call the HolyC
+entries for the routines they share with the shell. Each map reader
+sets up a guest exception handler before allocating the whole sectors
+it will read. A failure calls `DrvUnlock` and propagates the exception.
+The map viewer clears its document through `DocClear`. Its cursor,
+deletion and layout calls keep their own return addresses, including
+when a long document loses entries from the top.
 
 Terry A. Davis's `Adam/Opt/Utils/MakeUtils.HC` loads the file utilities
 after the kernel starts. The native build links `Diff`, `Find`, `LineRep`,

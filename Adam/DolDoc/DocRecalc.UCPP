@@ -32,7 +32,7 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
 
 extern "C" void DocEntryDelHC(),DocWordWrapDelHC(),FilesFindMatchHC(),StrNewHC();
 extern "C" void DocSplitTagHC(),DocWordWrapAddHC(),MAllocIdentHC();
-extern "C" void DCAliasHC(),DCDelHC(),DocRecalcHC();
+extern "C" void DCAliasHC(),DCDelHC(),DocRecalcHC(),DocDelToEntryHC(),DocDelToNumHC();
 
 [[gnu::noinline]]
 static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
@@ -1341,9 +1341,9 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
   if (full_refresh) {
     const auto excess=int64_t(uint64_t(num_entries)-uint64_t(doc.max_entries));
     if (clear_entry) {
-      DocDelToEntry(doc,clear_entry,(clear_entry->de_flags&DOCEF_HOLD)!=0);
+      frame.Invoke(&doc,DocDelToEntryHC,clear_entry,(clear_entry->de_flags&DOCEF_HOLD)!=0);
       frame.Invoke(&doc,DocRecalcHC,recalc_flags);
-    } else if (excess>1024 && DocDelToNum(doc,excess))
+    } else if (excess>1024 && frame.Invoke(&doc,DocDelToNumHC,excess))
       frame.Invoke(&doc,DocRecalcHC,recalc_flags);
   }
   if (sprite_dc)

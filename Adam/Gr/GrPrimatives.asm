@@ -6,10 +6,11 @@ GLOBAL GrLineHC,GrCircleHC,GrEllipseHC,GrRegPolyHC,Gr2BezierHC,Gr3BezierHC
 GLOBAL Gr2BSplineHC,Gr3BSplineHC,GrLine3HC,GrPutChar3HC,GrPrint3HC,GrVPrint3HC
 GLOBAL GrEllipse3HC,GrCircle3HC,GrRegPoly3HC,GrFloodFill3HC,GrBlot3HC
 GLOBAL Gr2Bezier3HC,Gr3Bezier3HC,Gr2BSpline3HC,Gr3BSpline3HC,GrFillTri0HC
-EXTERN GrClampCpp,GrPlotCpp,GrFloodFillCpp,GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp
+EXTERN GrClampCpp,GrPlotCpp,GrFloodFillGuestCpp,GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp
 EXTERN GrLineCpp,GrCircleCpp,GrEllipseCpp,GrRegPolyCpp,Gr2BezierCpp,Gr3BezierCpp
-EXTERN Gr2BSplineCpp,Gr3BSplineCpp,GrLine3Cpp,GrPutChar3Cpp,GrPrint3Cpp
-EXTERN GrVPrint3Cpp,GrEllipse3Cpp,GrCircle3Cpp,GrRegPoly3Cpp,GrFloodFill3Cpp
+EXTERN Gr2BSplineCpp,Gr3BSplineCpp,GrLine3Cpp,GrPutChar3Cpp
+EXTERN GrPrintHC,GrVPrintHC,StrPrintJoinHC,_FREE
+EXTERN GrEllipse3Cpp,GrCircle3Cpp,GrRegPoly3Cpp,GrFloodFill3GuestCpp
 EXTERN GrBlot3Cpp,Gr2Bezier3Cpp,Gr3Bezier3Cpp,Gr2BSpline3Cpp,Gr3BSpline3Cpp
 EXTERN GrFillTri0Cpp
 GLOBAL GrPeekHC,GrLineGuestHC,GrBlot3GuestHC
@@ -24,6 +25,8 @@ EXTERN GrBlot3GuestCpp,gr_blot3_source
 %define CDC_WIDTH_INTERNAL	20
 %define CDC_HEIGHT	24
 %define CDC_FLAGS	28
+%define CDC_TRANSFORM	232
+%define DCF_TRANSFORMATION	0x100
 %define CDC_BODY	384
 %define DCF_SCRN_BITMAP	0x4000
 
@@ -69,8 +72,8 @@ GrPeekHC:
 	RET	24
 
 HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
-HOLYC_CPP GrFloodFillRayHC,GrFloodFillRay,5
-HOLYC_CPP GrFloodFillHC,GrFloodFillCpp,6
+HOLYC_COMMAND GrFloodFillRayHC,GrFloodFillRay,5,0,HC_CALL_USER
+HOLYC_COMMAND GrFloodFillHC,GrFloodFillGuestCpp,6,0,HC_CALL_USER
 HOLYC_CPP GrFillSemiCircleHC,GrFillSemiCircle,6
 HOLYC_CPP GrFillCircleHC,GrFillCircleCpp,5
 %undef HC_SHARED_RETURNS
@@ -92,12 +95,12 @@ HOLYC_CPP Gr3BSplineHC,Gr3BSplineCpp,4,1
 HOLYC_CPP GrLineFat3HC,GrLineFat3Cpp,9
 HOLYC_CPP GrLine3HC,GrLine3Cpp,9,1
 HOLYC_CPP GrPutChar3HC,GrPutChar3Cpp,5,1
-GR_PRINT GrPrint3HC,GrPrint3Cpp,1
-GR_PRINT GrVPrint3HC,GrVPrint3Cpp,1
+GR_PRINT GrPrint3HC,GrPrintHC,1
+GR_PRINT GrVPrint3HC,GrVPrintHC,1
 HOLYC_CPP GrEllipse3HC,GrEllipse3Cpp,10,1
 HOLYC_CPP GrCircle3HC,GrCircle3Cpp,8,1
 HOLYC_CPP GrRegPoly3HC,GrRegPoly3Cpp,11,1
-HOLYC_CPP GrFloodFill3HC,GrFloodFill3Cpp,5
+HOLYC_COMMAND GrFloodFill3HC,GrFloodFill3GuestCpp,5,0,HC_CALL_USER
 HOLYC_CPP GrBlot3HC,GrBlot3Cpp,5
 HOLYC_CPP Gr2Bezier3HC,Gr2Bezier3Cpp,2,1
 HOLYC_CPP Gr3Bezier3HC,Gr3Bezier3Cpp,2,1

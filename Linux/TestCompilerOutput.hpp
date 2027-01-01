@@ -1244,6 +1244,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam hex 7F 3 3 3 DONE\n",{},true},
     {"hex-callers","/HexCallers.HC","","Hex callers "," DONE",
      "Hex callers FFFFF DONE\n",{},true},
+    {"drive-maps","/DriveMaps.HC","","Drive maps "," DONE",
+     "Drive maps 1FFFFF DONE\n",{},true},
     {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",
      "Adam sprite 3 DONE\n",{},true},
     {"adam-training","/AdamTrainingProbe.HC","","Adam training "," DONE",

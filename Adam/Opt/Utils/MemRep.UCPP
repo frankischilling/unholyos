@@ -6,7 +6,7 @@
 
 // Adam/Opt/Utils/MemRep.HC by Terry A. Davis.
 extern "C" {
-void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+void PrintHC();
 int64_t DCSizeCpp(CDC *dc);
 void BlkDevsSizeGuestHC();
 void MemRepTaskGuestHC();
@@ -23,10 +23,9 @@ static_assert(sizeof(CJob) == 112 && offsetof(CJob, aux_str) == 64 &&
 static_assert(offsetof(CBlkDev, dev_id_record) == 68 &&
               offsetof(CDrv, cur_fat_blk) == 136);
 
-template <class... T> static void RepPrint(const char *fmt, T... args)
+template <class... T> static void RepPrint(CExeFrame frame,const char *fmt,T... args)
 {
-  uint64_t values[]{uint64_t(args)..., 0};
-  PrintCpp(fmt, sizeof...(args), values);
+  frame.Invoke(fmt,PrintHC,sizeof...(args),args...);
 }
 
 extern "C" int64_t TSSSizeCpp(const CTSS *tss)
@@ -74,7 +73,7 @@ extern "C" int64_t TaskQueSizeCpp(CTask *task)
   return size(&ctrl.next_waiting) + size(&ctrl.next_done);
 }
 
-static int64_t BlkDevsSize(const CDiagnosticCaller &caller)
+extern "C" int64_t BlkDevsSizeCpp(CExeFrame frame)
 {
   int64_t res = MSize2(blkdev.blkdevs);
   for (size_t i = 0; i < BLKDEVS_NUM; i++) {
@@ -82,17 +81,13 @@ static int64_t BlkDevsSize(const CDiagnosticCaller &caller)
     if (bd.bd_signature == BD_SIGNATURE_VAL) {
       const auto j = (uint64_t(bd.max_blk) + 1) * BLK_SIZE;
       if (bd.type == BDT_RAM)
-        RepPrint("RAMDsk %C\t:%010X/%010X\n", bd.first_drv_let,
-                 j - DrvUnused(bd.first_drv_let,{DrvUnusedHC,&caller}), j);
+        RepPrint(frame,"RAMDsk %C\t:%010X/%010X\n", bd.first_drv_let,
+                 j-frame.Invoke(reinterpret_cast<void *>(uintptr_t(bd.first_drv_let)),
+                                DrvUnusedHC),j);
       res += MSize2(bd.dev_id_record);
     }
   }
   return res;
-}
-
-extern "C" int64_t BlkDevsSizeCpp()
-{
-  return BlkDevsSize(CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t DrvsSizeCpp()
@@ -103,14 +98,14 @@ extern "C" int64_t DrvsSizeCpp()
   return res;
 }
 
-static bool MemRepTask(CTask *task,uint8_t override_validate,const CDiagnosticCaller &caller)
+extern "C" bool MemRepTaskCpp(CTask *task,uint8_t override_validate,CExeFrame frame)
 {
   if (!override_validate && !TaskValidateCpp(task))
     return false;
   if (task == CurrentTask())
     asm volatile("movq %%rsp,%0" : "=r"(task->rsp));
-  RepPrint("$BLACK$%-27t$Q#%08X$FG$\n", task->task_title, task);
-  RepPrint("$ID,2$Heap\t:%010X/%010X\n",
+  RepPrint(frame,"$BLACK$%-27t$Q#%08X$FG$\n", task->task_title, task);
+  RepPrint(frame,"$ID,2$Heap\t:%010X/%010X\n",
            TaskMemUsedCpp(task, override_validate),
            TaskMemAllocedCpp(task, override_validate));
 
@@ -119,34 +114,34 @@ static bool MemRepTask(CTask *task,uint8_t override_validate,const CDiagnosticCa
   const auto unused = UnusedStkCpp(task, rsp);
   const auto size = TaskStkSizeCpp(task);
   if (0 <= unused && unused <= task->stk->stk_size)
-    RepPrint("Stk\t\t:%010X/%010X\n", size - unused, size);
+    RepPrint(frame,"Stk\t\t:%010X/%010X\n", size - unused, size);
   else
-    RepPrint("Stk\t\t:$RED$$BK,1$Overflow$BK,0$$FG$/%010X\n", size);
+    RepPrint(frame,"Stk\t\t:$RED$$BK,1$Overflow$BK,0$$FG$/%010X\n", size);
 
-  RepPrint("HashTable\t:%010X\n", HashTableSize2Cpp(task->hash_table));
-  RepPrint("FPU\t\t:%010X\n", MSize2(task->fpu_mmx));
-  RepPrint("DirCur\t:%010X\n", MSize2(task->cur_dir));
+  RepPrint(frame,"HashTable\t:%010X\n", HashTableSize2Cpp(task->hash_table));
+  RepPrint(frame,"FPU\t\t:%010X\n", MSize2(task->fpu_mmx));
+  RepPrint(frame,"DirCur\t:%010X\n", MSize2(task->cur_dir));
 
   auto *pdoc = DocPutCpp(task);
   if (pdoc)
-    RepPrint("PutDoc\t:%010X\n", DocSizeCpp(pdoc));
+    RepPrint(frame,"PutDoc\t:%010X\n", DocSizeCpp(pdoc));
   if (auto *ddoc = DocDisplayCpp(task); ddoc && pdoc != ddoc)
-    RepPrint("DisplayDoc\t:%010X\n", DocSizeCpp(ddoc));
+    RepPrint(frame,"DisplayDoc\t:%010X\n", DocSizeCpp(ddoc));
   if (auto *bdoc = DocBorderCpp(task))
-    RepPrint("BorderDoc\t:%010X\n", DocSizeCpp(bdoc));
+    RepPrint(frame,"BorderDoc\t:%010X\n", DocSizeCpp(bdoc));
 
   for (auto *cc = task->next_cc;
        cc != reinterpret_cast<CCmpCtrl *>(&task->next_cc); cc = cc->next)
-    RepPrint("CmpCtrl\t:%010X\n", CmpCtrlSizeCpp(cc));
+    RepPrint(frame,"CmpCtrl\t:%010X\n", CmpCtrlSizeCpp(cc));
   for (auto *o = task->next_ode;
        o != reinterpret_cast<CMathODE *>(&task->next_ode); o = o->next)
-    RepPrint("CMathODE\t:%010X\n", ODESizeCpp(o));
+    RepPrint(frame,"CMathODE\t:%010X\n", ODESizeCpp(o));
 
   if (task == sys_winmgr_task) {
-    RepPrint("gr.pen_brushes\t:%010X\n", PenBrushesSizeCpp());
-    RepPrint("gr.scrn_zoom_tbles\t:%010X\n", ScrnZoomTablesSizeCpp());
-    RepPrint("scrncast.dc\t:%010X\n", DCSizeCpp(scrncast.dc));
-    RepPrint("scrncast.dc2_alias\t:%010X\n", DCSizeCpp(scrncast.dc2_alias));
+    RepPrint(frame,"gr.pen_brushes\t:%010X\n", PenBrushesSizeCpp());
+    RepPrint(frame,"gr.scrn_zoom_tbles\t:%010X\n", ScrnZoomTablesSizeCpp());
+    RepPrint(frame,"scrncast.dc\t:%010X\n", DCSizeCpp(scrncast.dc));
+    RepPrint(frame,"scrncast.dc2_alias\t:%010X\n", DCSizeCpp(scrncast.dc2_alias));
   } else if (task == adam_task) {
     int64_t j = 0, k = 0, m = 0, n = 0;
     auto count = [&](CTask *task1) {
@@ -168,13 +163,13 @@ static bool MemRepTask(CTask *task,uint8_t override_validate,const CDiagnosticCa
       } while (task1 != c.seth_task);
       count(c.idle_task);
     }
-    RepPrint("TaskStructs\t:%010X\n", j);
-    RepPrint("TSSes\t:%010X\n", k);
-    RepPrint("HeapCtrls\t:%010X\n", m);
+    RepPrint(frame,"TaskStructs\t:%010X\n", j);
+    RepPrint(frame,"TSSes\t:%010X\n", k);
+    RepPrint(frame,"HeapCtrls\t:%010X\n", m);
     if (n)
-      RepPrint("TaskQues\t:%010X\n", n);
-    RepPrint("BlkDevs\t:%010X\n", BlkDevsSize({BlkDevsSizeGuestHC,&caller}));
-    RepPrint("Drvs\t:%010X\n", DrvsSizeCpp());
+      RepPrint(frame,"TaskQues\t:%010X\n", n);
+    RepPrint(frame,"BlkDevs\t:%010X\n", frame.Invoke0(BlkDevsSizeGuestHC));
+    RepPrint(frame,"Drvs\t:%010X\n", DrvsSizeCpp());
     if (DskCacheEnabled()) {
       int64_t size=0;
       {
@@ -184,67 +179,60 @@ static bool MemRepTask(CTask *task,uint8_t override_validate,const CDiagnosticCa
                MSize2(blkdev.cache_ctrl);
       }
       if (size)
-        RepPrint("DskCache\t:%010X\n",size);
+        RepPrint(frame,"DskCache\t:%010X\n",size);
     }
-    RepPrint("Clip\t:%010X\n", DocSizeCpp(sys_clip_doc));
-    RepPrint("AutoComplete:%010X\n", CallExtStr0("AutoCompleteSize"));
-    RepPrint("gr.to_8_bits\t:%010X\n", MSize2(gr.to_8_bits));
-    RepPrint("gr.to_8_colors\t:%010X\n", MSize2(gr.to_8_colors));
-    RepPrint("gr.text_base\t:%010X\n", MSize2(gr.text_base));
-    RepPrint("gr.vga_text_cache\t:%010X\n", MSize2(gr.vga_text_cache));
-    RepPrint("gr.win_z_buf\t:%010X\n",
+    RepPrint(frame,"Clip\t:%010X\n", DocSizeCpp(sys_clip_doc));
+    RepPrint(frame,"AutoComplete:%010X\n", CallExtStr0("AutoCompleteSize"));
+    RepPrint(frame,"gr.to_8_bits\t:%010X\n", MSize2(gr.to_8_bits));
+    RepPrint(frame,"gr.to_8_colors\t:%010X\n", MSize2(gr.to_8_colors));
+    RepPrint(frame,"gr.text_base\t:%010X\n", MSize2(gr.text_base));
+    RepPrint(frame,"gr.vga_text_cache\t:%010X\n", MSize2(gr.vga_text_cache));
+    RepPrint(frame,"gr.win_z_buf\t:%010X\n",
              MSize2(gr.win_z_buf) + MSize2(gr.win_uncovered_bitmap));
-    RepPrint("gr.dc\t\t:%010X\n", DCSizeCpp(gr.dc));
-    RepPrint("gr.dc1\t\t:%010X\n", DCSizeCpp(gr.dc1));
-    RepPrint("gr.dc2\t\t:%010X\n", DCSizeCpp(gr.dc2));
-    RepPrint("gr.dc_cache\t\t:%010X\n", DCSizeCpp(gr.dc_cache));
-    RepPrint("gr.scrn_image\t:%010X\n", DCSizeCpp(gr.scrn_image));
-    RepPrint("gr.zoomed_dc\t:%010X\n", DCSizeCpp(gr.zoomed_dc));
+    RepPrint(frame,"gr.dc\t\t:%010X\n", DCSizeCpp(gr.dc));
+    RepPrint(frame,"gr.dc1\t\t:%010X\n", DCSizeCpp(gr.dc1));
+    RepPrint(frame,"gr.dc2\t\t:%010X\n", DCSizeCpp(gr.dc2));
+    RepPrint(frame,"gr.dc_cache\t\t:%010X\n", DCSizeCpp(gr.dc_cache));
+    RepPrint(frame,"gr.scrn_image\t:%010X\n", DCSizeCpp(gr.scrn_image));
+    RepPrint(frame,"gr.zoomed_dc\t:%010X\n", DCSizeCpp(gr.zoomed_dc));
   }
-  RepPrint("$ID,-2$");
+  RepPrint(frame,"$ID,-2$");
   return true;
 }
 
-extern "C" bool MemRepTaskCpp(CTask *task,uint8_t override_validate)
+extern "C" void MemRepCpp(CExeFrame frame)
 {
-  return MemRepTask(task,override_validate,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-extern "C" void MemRepCpp()
-{
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  const CDiagnosticCaller report{MemRepTaskGuestHC,&caller};
   const auto kernel = uintptr_t(MEM_BOOT_BASE) - sizeof(CBinFile);
   const auto *bfh = reinterpret_cast<const CBinFile *>(kernel);
 
-  RepPrint("$BLACK$Low Memory\t:0000100000$FG$\n$ID,2$");
-  RepPrint("Kernel\t:%010X-%010X\n", kernel, kernel + bfh->file_size - 1);
-  RepPrint("VGA\t\t:00000A0000-00000BFFFF\n");
-  RepPrint("$ID,-2$$BLACK$High Memory\t:0000100000-%010X$FG$\n",
+  RepPrint(frame,"$BLACK$Low Memory\t:0000100000$FG$\n$ID,2$");
+  RepPrint(frame,"Kernel\t:%010X-%010X\n", kernel, kernel + bfh->file_size - 1);
+  RepPrint(frame,"VGA\t\t:00000A0000-00000BFFFF\n");
+  RepPrint(frame,"$ID,-2$$BLACK$High Memory\t:0000100000-%010X$FG$\n",
            MEM_HEAP_LIMIT);
-  RepPrint("$LK,\"SYS_FIXED_AREA\",A=\"MN:CSysFixedArea\"$\t:%010X-%010X\n",
+  RepPrint(frame,"$LK,\"SYS_FIXED_AREA\",A=\"MN:CSysFixedArea\"$\t:%010X-%010X\n",
            SYS_FIXED_AREA, SYS_FIXED_AREA + sizeof(CSysFixedArea) - 1);
 
   if (SYS_DATA_BP) {
-    RepPrint("$BLACK$Code Heap\t:%010X/%010X$FG$\n", SYS_CODE_BP->used_u8s,
+    RepPrint(frame,"$BLACK$Code Heap\t:%010X/%010X$FG$\n", SYS_CODE_BP->used_u8s,
              SYS_CODE_BP->alloced_u8s);
-    RepPrint("$BLACK$Data Heap\t:%010X/%010X$FG$\n", SYS_DATA_BP->used_u8s,
+    RepPrint(frame,"$BLACK$Data Heap\t:%010X/%010X$FG$\n", SYS_DATA_BP->used_u8s,
              SYS_DATA_BP->alloced_u8s);
   } else
-    RepPrint("$BLACK$Code/Data Heap\t:%010X/%010X$FG$\n", SYS_CODE_BP->used_u8s,
+    RepPrint(frame,"$BLACK$Code/Data Heap\t:%010X/%010X$FG$\n", SYS_CODE_BP->used_u8s,
              SYS_CODE_BP->alloced_u8s);
 
   for (int64_t i = 0; i < mp_cnt; i++) {
     auto &c = cpu_structs[i];
-    RepPrint("$PURPLE$CPU%d$FG$\n$ID,2$", i);
+    RepPrint(frame,"$PURPLE$CPU%d$FG$\n$ID,2$", i);
     auto *task = c.seth_task;
     do {
-      if (!MemRepTask(task,false,report))
+      if (!frame.Invoke(task,MemRepTaskGuestHC,0))
         break;
       task = task->next_task;
     } while (task != c.seth_task);
-    MemRepTask(c.idle_task,true,report);
-    RepPrint("$ID,-2$");
+    frame.Invoke(c.idle_task,MemRepTaskGuestHC,1);
+    RepPrint(frame,"$ID,-2$");
   }
 }
 

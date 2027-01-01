@@ -6,12 +6,11 @@
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void RedSeaChkDskLstHC(),RedSeaChkDskHC(),FAT32ChkDskLstHC(),FAT32ChkDskHC();
 extern "C" uint64_t YorNCpp();
-extern "C" uint64_t ScanKeyCpp(int64_t *ch,int64_t *scan_code,uint8_t echo);
-extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
-extern "C" CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
-extern "C" void SettingsPopCpp(CTask *task,int64_t flags);
-extern "C" bool GrCircleCpp(CDC *dc,int64_t cx,int64_t cy,int64_t radius,
-                            int64_t step,uint64_t start,uint64_t length);
+extern "C" void Let2DrvHC(),Let2BlkDevHC(),DrvHC(),Drv2LetHC(),DrvTextAttrGetHC(),CdHC();
+extern "C" void PrintErrHC(),StrNewHC(),BlkReadHC(),SettingsPushHC(),SettingsPopHC();
+extern "C" void WinMaxHC(),WinBorderHC(),DocCursorHC(),DocClearHC(),DCFillHC();
+extern "C" void DCAliasHC(),DCDelHC(),ScanKeyHC(),GetCharHC();
+extern "C" void GrCircleHC(),GrLineHC(),GrPrintHC(),GrFloodFillHC();
 
 namespace {
 
@@ -372,100 +371,186 @@ bool DrvMapAllocated(const uint8_t *bitmap,int64_t c,bool fat32)
                  ChkDskBit(bitmap,c);
 }
 
-void DrvMapView(CDrv *dv,int64_t s,bool fat32)
+uint64_t DrvMapWord(const void *p)
 {
-  // HolyC evaluates the shift in GR_WIDTH-FONT_WIDTH<<1 before subtraction.
+  uint64_t bits;
+  __builtin_memcpy(&bits,p,sizeof(bits));
+  return bits;
+}
+
+int64_t RedSeaCountFree(const uint8_t *bitmap,int64_t l)
+{
+  int64_t res=l;
+  for (int64_t i=0;i<l;i+=64) {
+    uint64_t bits=DrvMapWord(bitmap+(i>>3));
+    if (l-i<64)
+      bits&=(1ULL<<(l-i))-1;
+    if (!bits)
+      continue;
+    // Count allocated bits in parallel without requiring POPCNT.
+    bits-=(bits>>1)&0x5555555555555555ULL;
+    bits=(bits&0x3333333333333333ULL)+((bits>>2)&0x3333333333333333ULL);
+    bits=(bits+(bits>>4))&0x0F0F0F0F0F0F0F0FULL;
+    res-=bits*0x0101010101010101ULL>>56;
+  }
+  return res;
+}
+
+int64_t FAT32CountFree(const uint32_t *bitmap,int64_t l)
+{
+  int64_t i=0,res=0;
+  // DrvUnused tests the entire FAT entry, including the upper four bits.
+  for (;i+8<=l;i+=8) {
+    auto *p=bitmap+i;
+    if (!(DrvMapWord(p)|DrvMapWord(p+2)|DrvMapWord(p+4)|DrvMapWord(p+6)))
+      res+=8;
+    else
+      for (int j=0;j<8;j++)
+        res+=!p[j];
+  }
+  for (;i<l;i++)
+    res+=!bitmap[i];
+  return res;
+}
+
+struct CDrvMap
+{
+  CDrv *dv;
+  CDC *dc;
+  int64_t size,res;
+  bool fat32;
+  CExeFrame frame;
+};
+static_assert(offsetof(CDrvMap,dv)==0);
+
+using CDrvMapTry=void(CDrvMap *,const uintptr_t *);
+extern "C" CDrvMapTry RedSeaViewTry asm("RedSeaDrvViewHC.read"),
+                      FAT32ViewTry asm("FAT32DrvViewHC.read"),
+                      RedSeaUnusedTry asm("RedSeaUnusedDrvSpaceHC.read"),
+                      FAT32UnusedTry asm("FAT32UnusedDrvSpaceHC.read");
+
+void DrvMapPlot(CDC *dc,const uint8_t *bitmap,int64_t s,bool fat32,CExeFrame frame)
+{
+  // The shift in GR_WIDTH-FONT_WIDTH<<1 precedes the subtraction.
   constexpr int64_t h=GR_HEIGHT-3*FONT_HEIGHT,w=GR_WIDTH-(FONT_WIDTH<<1),l=w*h;
-  auto *dc=DCAliasCpp(nullptr,nullptr);
+  // Carry the remainder to get floor(i*s/l) without a divide per pixel.
+  const int64_t step=s/l,frac=s%l;
+  int64_t c1=0,part=0;
+  for (int64_t y=0;y<h;y++) {
+    if (frame.Invoke(nullptr,ScanKeyHC,0,0))
+      break;
+    for (int64_t x=0;x<w;x++) {
+      uint8_t color=DrvMapAllocated(bitmap,c1,fat32) ? BLUE : WHITE;
+      dc->color={{uint8_t(color^TRANSPARENT),ROPB_XOR},{}};
+      GrPlotCpp(dc,x,y);
+      c1+=step;
+      part+=frac;
+      if (part>=l) {
+        part-=l;
+        c1++;
+      }
+    }
+  }
+}
+
+extern "C" void DrvMapRead(CDrvMap &map)
+{
+  const auto frame=map.frame;
+  const auto l=map.size;
+  if (l<=0 || l>INT64_MAX/int64_t(BLK_SIZE) || (map.fat32 && l>=FAT32_EOC))
+    return;
+  const int64_t bytes=map.fat32 ? l*4 : (l+7)>>3;
+  const int64_t blocks=(bytes+BLK_SIZE-1)/BLK_SIZE;
+  auto *bitmap=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(blocks*BLK_SIZE),_MALLOC,0));
+  if (frame.Invoke(map.dv,BlkReadHC,bitmap,map.dv->fat1,blocks)) {
+    if (map.dc)
+      DrvMapPlot(map.dc,bitmap,l,map.fat32,frame);
+    else if (map.fat32)
+      map.res=FAT32CountFree(reinterpret_cast<uint32_t *>(bitmap),l);
+    else
+      map.res=RedSeaCountFree(bitmap,l);
+  }
+  frame.Invoke(bitmap,_FREE);
+}
+
+CDrv *ChkDskDrv(uint8_t drv_let,CExeFrame frame)
+{
+  return reinterpret_cast<CDrv *>(
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(drv_let)),Let2DrvHC,1));
+}
+
+void DrvMapView(CDrv *dv,int64_t s,bool fat32,CExeFrame frame,CDrvMapTry *read)
+{
+  auto *dc=reinterpret_cast<CDC *>(frame.Invoke(nullptr,DCAliasHC,0));
   if (!dc)
     return;
-  if (SettingsPushCpp(nullptr,0)) {
-    WinMaxCpp(CurrentTask());
-    WinBorderCpp(true,CurrentTask());
-    DocCursorCpp(false,nullptr);
-    DocClearCpp(nullptr,false);
-    DCFillCpp(nullptr,TRANSPARENT);
-    auto *bitmap=ChkDskReadMap(dv,s,fat32);
-    if (bitmap) {
-      // Carry the remainder so c1 stays floor(i*s/l) without forming i*s.
-      const int64_t step=s/l,frac=s%l;
-      int64_t c1=0,part=0;
-      for (int64_t y=0;y<h;y++) {
-        if (ScanKeyCpp(nullptr,nullptr,false))
-          break;
-        for (int64_t x=0;x<w;x++) {
-          uint8_t color=DrvMapAllocated(bitmap,c1,fat32) ? BLUE : WHITE;
-          dc->color={{uint8_t(color^TRANSPARENT),ROPB_XOR},{}};
-          GrPlotCpp(dc,x,y);
-          c1+=step;
-          part+=frac;
-          if (part>=l) {
-            part-=l;
-            c1++;
-          }
-        }
-      }
-      Free(bitmap);
-    }
-    GetCharCpp(nullptr,true,false);
-    SettingsPopCpp(nullptr,0);
-    DCFillCpp(nullptr,TRANSPARENT);
+  if (frame.Invoke(nullptr,SettingsPushHC,0)) {
+    frame.Invoke(nullptr,WinMaxHC);
+    frame.Invoke(reinterpret_cast<void *>(1),WinBorderHC,0);
+    frame.Invoke(nullptr,DocCursorHC,0);
+    frame.Invoke(nullptr,DocClearHC,0);
+    frame.Invoke(nullptr,DCFillHC,TRANSPARENT);
+    CDrvMap map{dv,dc,s,0,fat32,frame};
+    read(&map,frame.rbp);
+    frame.Invoke(nullptr,GetCharHC,1,0);
+    frame.Invoke(nullptr,SettingsPopHC,0);
+    frame.Invoke(nullptr,DCFillHC,TRANSPARENT);
   }
-  DCDelCpp(dc);
+  frame.Invoke(dc,DCDelHC);
 }
 
-extern "C" void RedSeaDrvViewCpp(uint8_t drv_let)
+extern "C" void RedSeaDrvViewCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(drv_let,true);
-  DrvMapView(dv,RedSeaMapSize(dv),false);
+  auto *dv=ChkDskDrv(drv_let,frame);
+  DrvMapView(dv,RedSeaMapSize(dv),false,frame,RedSeaViewTry);
 }
 
-extern "C" void FAT32DrvViewCpp(uint8_t drv_let)
+extern "C" void FAT32DrvViewCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(drv_let,true);
-  DrvMapView(dv,FAT32MapSize(dv),true);
+  auto *dv=ChkDskDrv(drv_let,frame);
+  DrvMapView(dv,FAT32MapSize(dv),true,frame,FAT32ViewTry);
 }
 
 } // namespace
 
-extern "C" void DrvViewCpp(uint8_t drv_let)
+extern "C" void DrvViewCpp(uint8_t drv_let,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *dv=Let2DrvCpp(drv_let,true),*old_dv=CurrentTask()->cur_dv;
-  bool usable=DrvChecked(drv_let,&caller);
+  auto *dv=ChkDskDrv(drv_let,frame),*old_dv=CurrentTask()->cur_dv;
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  frame.Invoke(letter,DrvHC);
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      if (usable)
-        RedSeaDrvViewCpp(drv_let);
+      frame.Invoke(letter,RedSeaDrvViewHC);
       break;
     case FSt_FAT32:
-      if (usable)
-        FAT32DrvViewCpp(drv_let);
+      frame.Invoke(letter,FAT32DrvViewHC);
       break;
     default:
-      caller.Error("File System Not Supported\n",0,nullptr);
+      frame.Invoke("File System Not Supported\n",PrintErrHC,0);
   }
-  DrvCpp(Drv2LetCpp(old_dv));
+  frame.Invoke(reinterpret_cast<void *>(frame.Invoke(old_dv,Drv2LetHC)),DrvHC);
 }
 
-extern "C" void DskViewCpp(uint8_t drv_let)
+extern "C" void DskViewCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *bd=Let2BlkDevCpp(drv_let,true);
+  auto *task=CurrentTask();
+  const int64_t h=task->pix_width,v=task->pix_height;
+  auto *bd=reinterpret_cast<CBlkDev *>(
+      frame.Invoke(reinterpret_cast<void *>(uintptr_t(drv_let)),Let2BlkDevHC,1));
   if (!blkdev.drvs || bd->max_blk<0 || bd->max_blk==INT64_MAX)
     return;
-  auto *task=CurrentTask();
-  int64_t h=task->pix_width,v=task->pix_height;
   int64_t radius=F64ToI64(F64MulBits(0x3FD999999999999A,
                                     F64FromI64(h<v ? h : v)),0x0C00);
-  auto *dc=DCAliasCpp(nullptr,nullptr);
+  auto *dc=reinterpret_cast<CDC *>(frame.Invoke(nullptr,DCAliasHC,0));
   if (!dc)
     return;
-  if (SettingsPushCpp(task,0)) {
-    DocCursorCpp(false,nullptr);
-    DocClearCpp(nullptr,false);
-    DCFillCpp(nullptr,TRANSPARENT);
+  if (frame.Invoke(nullptr,SettingsPushHC,0)) {
+    frame.Invoke(nullptr,DocCursorHC,0);
+    frame.Invoke(nullptr,DocClearHC,0);
+    frame.Invoke(nullptr,DCFillHC,TRANSPARENT);
     dc->color={{BLACK,0},{}};
-    GrCircleCpp(dc,h>>1,v>>1,radius,1,0,TAU);
+    frame.Invoke(dc,GrCircleHC,h>>1,v>>1,radius,1,0,TAU);
 
     auto theta=[bd](int64_t blk) {
       return F64DivBits(F64MulBits(F64FromI64(blk),TAU | (1ULL<<63)),
@@ -486,109 +571,62 @@ extern "C" void DskViewCpp(uint8_t drv_let)
         uint64_t sect_start=theta(dv->drv_offset),
                  sect_end=theta(dv->drv_offset+dv->size);
         dc->color={{BLACK,0},{}};
-        GrLineCpp(dc,h>>1,v>>1,x(radius,sect_start),y(radius,sect_start),1,0);
-        GrLineCpp(dc,h>>1,v>>1,x(radius,sect_end),y(radius,sect_end),1,0);
+        frame.Invoke(dc,GrLineHC,h>>1,v>>1,x(radius,sect_start),y(radius,sect_start),1,0);
+        frame.Invoke(dc,GrLineHC,h>>1,v>>1,x(radius,sect_end),y(radius,sect_end),1,0);
 
-        uint64_t letter=Drv2LetCpp(dv),attr=DrvTextAttrGetCpp(letter);
-        uint64_t args[]={letter,dv->fs_type,reinterpret_cast<uintptr_t>("ST_DRV_TYPES")};
+        auto *letter=reinterpret_cast<void *>(frame.Invoke(dv,Drv2LetHC));
+        uint64_t attr=frame.Invoke(letter,DrvTextAttrGetHC);
         dc->color={{uint8_t(attr&15),0},{}};
-        GrPrintCpp(dc,0,v-FONT_HEIGHT*j,"%C %-8Z",3,args);
+        frame.Invoke(dc,GrPrintHC,0,v-FONT_HEIGHT*j,"%C %-8Z",3,
+                     frame.Invoke(dv,Drv2LetHC),dv->fs_type,"ST_DRV_TYPES");
         dc->color.c1={uint8_t(attr>>4),ROPBF_DITHER};
         uint64_t middle=F64MulBits(F64AddBits(sect_start,sect_end),0x3FE0000000000000);
-        GrFloodFillCpp(dc,x(radius-4,middle),y(radius-4,middle),false,0,nullptr);
+        frame.Invoke(dc,GrFloodFillHC,x(radius-4,middle),y(radius-4,middle),0,0,0);
         j++;
       }
     }
-    GetCharCpp(nullptr,false,false);
-    SettingsPopCpp(task,0);
-    DCFillCpp(nullptr,TRANSPARENT);
+    frame.Invoke(nullptr,GetCharHC,0,0);
+    frame.Invoke(nullptr,SettingsPopHC,0);
+    frame.Invoke(nullptr,DCFillHC,TRANSPARENT);
   }
-  DCDelCpp(dc);
+  frame.Invoke(dc,DCDelHC);
 }
 
-namespace {
-
-uint64_t DrvMapWord(const void *p)
+extern "C" int64_t RedSeaUnusedDrvSpaceCpp(uint8_t drv_let,CExeFrame frame)
 {
-  uint64_t bits;
-  __builtin_memcpy(&bits,p,sizeof(bits));
-  return bits;
+  auto *dv=ChkDskDrv(drv_let,frame);
+  CDrvMap map{dv,nullptr,RedSeaMapSize(dv),0,false,frame};
+  RedSeaUnusedTry(&map,frame.rbp);
+  return map.res*BLK_SIZE*dv->spc;
 }
 
-extern "C" int64_t RedSeaUnusedDrvSpaceCpp(uint8_t drv_let)
+extern "C" int64_t FAT32UnusedDrvSpaceCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(drv_let,true);
-  int64_t l=RedSeaMapSize(dv),res=l;
-  auto *bitmap=ChkDskReadMap(dv,l,false);
-  if (!bitmap)
-    return 0;
-  for (int64_t i=0;i<l;i+=64) {
-    uint64_t bits=DrvMapWord(bitmap+(i>>3));
-    if (l-i<64)
-      bits&=(1ULL<<(l-i))-1;
-    if (!bits)
-      continue;
-    // Count allocated bits in parallel without requiring POPCNT.
-    bits-=(bits>>1)&0x5555555555555555ULL;
-    bits=(bits&0x3333333333333333ULL)+((bits>>2)&0x3333333333333333ULL);
-    bits=(bits+(bits>>4))&0x0F0F0F0F0F0F0F0FULL;
-    res-=bits*0x0101010101010101ULL>>56;
-  }
-  Free(bitmap);
-  return res*BLK_SIZE*dv->spc;
+  auto *dv=ChkDskDrv(drv_let,frame);
+  CDrvMap map{dv,nullptr,FAT32MapSize(dv),0,true,frame};
+  FAT32UnusedTry(&map,frame.rbp);
+  return map.res*BLK_SIZE*dv->spc;
 }
 
-extern "C" int64_t FAT32UnusedDrvSpaceCpp(uint8_t drv_let)
+extern "C" int64_t DrvUnusedCpp(uint8_t drv_let,CExeFrame frame)
 {
-  auto *dv=Let2DrvCpp(drv_let,true);
-  int64_t l=FAT32MapSize(dv),i=0,res=0;
-  auto *bitmap=reinterpret_cast<uint32_t *>(ChkDskReadMap(dv,l,true));
-  if (!bitmap)
-    return 0;
-  // DrvUnused tests the entire FAT entry, including the upper four bits.
-  for (;i+8<=l;i+=8) {
-    auto *p=bitmap+i;
-    if (!(DrvMapWord(p)|DrvMapWord(p+2)|DrvMapWord(p+4)|DrvMapWord(p+6)))
-      res+=8;
-    else
-      for (int j=0;j<8;j++)
-        res+=!p[j];
-  }
-  for (;i<l;i++)
-    res+=!bitmap[i];
-  Free(bitmap);
-  return res*BLK_SIZE*dv->spc;
-}
-
-} // namespace
-
-int64_t DrvUnused(uint8_t drv_let,const CDiagnosticCaller &caller)
-{
-  auto *dv=Let2DrvCpp(drv_let,true);
-  auto *old_dir=DirCurCpp(nullptr,nullptr);
+  auto *dv=ChkDskDrv(drv_let,frame),*old_dv=CurrentTask()->cur_dv;
+  auto *old_dir=reinterpret_cast<char *>(frame.Invoke(CurrentTask()->cur_dir,StrNewHC,0));
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
   int64_t res=0;
-  if (old_dir) {
-    bool usable=DrvChecked(drv_let,&caller);
-    switch (dv->fs_type) {
-      case FSt_REDSEA:
-        if (usable)
-          res=RedSeaUnusedDrvSpaceCpp(drv_let);
-        break;
-      case FSt_FAT32:
-        if (usable)
-          res=FAT32UnusedDrvSpaceCpp(drv_let);
-        break;
-      default:
-        // The reference DrvUnused reports this again after Drv.
-        caller.Error("File System Not Supported\n",0,nullptr);
-    }
-    CdCpp(old_dir,false);
-    Free(old_dir);
+  frame.Invoke(letter,DrvHC);
+  switch (dv->fs_type) {
+    case FSt_REDSEA:
+      res=frame.Invoke(letter,RedSeaUnusedDrvSpaceHC);
+      break;
+    case FSt_FAT32:
+      res=frame.Invoke(letter,FAT32UnusedDrvSpaceHC);
+      break;
+    default:
+      frame.Invoke("File System Not Supported\n",PrintErrHC,0);
   }
+  frame.Invoke(reinterpret_cast<void *>(frame.Invoke(old_dv,Drv2LetHC)),DrvHC);
+  frame.Invoke(old_dir,CdHC,0);
+  frame.Invoke(old_dir,_FREE);
   return res;
-}
-
-extern "C" int64_t DrvUnusedCpp(uint8_t drv_let)
-{
-  return DrvUnused(drv_let,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }

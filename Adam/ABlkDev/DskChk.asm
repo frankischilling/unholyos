@@ -9,6 +9,35 @@ EXTERN FAT32ChkDskLstCpp,FAT32ChkDskCpp,DskChkCpp
 EXTERN RedSeaDrvViewCpp,FAT32DrvViewCpp,DrvViewCpp,DskViewCpp
 EXTERN RedSeaUnusedDrvSpaceCpp,FAT32UnusedDrvSpaceCpp,DrvUnusedCpp
 
+EXTERN DrvMapRead,SysTryHC,SysUntryHC,DrvUnlockHC,_MALLOC,_FREE
+
+; Each try belongs to the public function. SysTry saves the drive
+; in RDI for the catch and the caller's frame in RBP.
+%macro DRV_MAP_TRY 1
+GLOBAL %1.read
+.read:
+	HC_INVOKE_SAVE_REGS HC_CALL_USER
+	PUSH	RDI
+	MOV	RDI,[RDI]
+	LEA	RAX,[REL .untry]
+	PUSH	RAX
+	LEA	RAX,[REL .catch]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RDI,[RSP]
+	CALL	DrvMapRead
+	JMP	.untry
+.catch:
+	PUSH	BYTE 0
+	PUSH	RDI
+	CALL	DrvUnlockHC
+	RET
+.untry:
+	CALL	SysUntryHC
+	ADD	RSP,8
+	HC_INVOKE_POP HC_CALL_USER
+%endmacro
+
 SECTION .text
 BITS 64
 HOLYC_CPP ChkDskConfirmHC,ChkDskConfirmCpp,2,1
@@ -17,13 +46,17 @@ HOLYC_CPP RedSeaChkDskHC,RedSeaChkDskCpp,3
 HOLYC_CPP FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6
 HOLYC_CPP FAT32ChkDskHC,FAT32ChkDskCpp,3
 HOLYC_CPP DskChkHC,DskChkCpp,3
-HOLYC_CPP RedSeaDrvViewHC,RedSeaDrvViewCpp,1
-HOLYC_CPP FAT32DrvViewHC,FAT32DrvViewCpp,1
-HOLYC_CPP DrvViewHC,DrvViewCpp,1
-HOLYC_CPP DskViewHC,DskViewCpp,1
-HOLYC_CPP RedSeaUnusedDrvSpaceHC,RedSeaUnusedDrvSpaceCpp,1
-HOLYC_CPP FAT32UnusedDrvSpaceHC,FAT32UnusedDrvSpaceCpp,1
-HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1
+HOLYC_COMMAND RedSeaDrvViewHC,RedSeaDrvViewCpp,1,0,HC_CALL_USER
+DRV_MAP_TRY RedSeaDrvViewHC
+HOLYC_COMMAND FAT32DrvViewHC,FAT32DrvViewCpp,1,0,HC_CALL_USER
+DRV_MAP_TRY FAT32DrvViewHC
+HOLYC_COMMAND DrvViewHC,DrvViewCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DskViewHC,DskViewCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND RedSeaUnusedDrvSpaceHC,RedSeaUnusedDrvSpaceCpp,1,0,HC_CALL_USER
+DRV_MAP_TRY RedSeaUnusedDrvSpaceHC
+HOLYC_COMMAND FAT32UnusedDrvSpaceHC,FAT32UnusedDrvSpaceCpp,1,0,HC_CALL_USER
+DRV_MAP_TRY FAT32UnusedDrvSpaceHC
+HOLYC_COMMAND DrvUnusedHC,DrvUnusedCpp,1,0,HC_CALL_PRINT_HEAP
 
 SPRITE_DRAW_IMPORT ClusNumNextCpp,ClusNumNextHC,3
 
