@@ -71,7 +71,7 @@ Bool SortSite(U8 *pc,U8 *name)
 Bool SortFramesCase(I64 mode,I64 width)
 {
   U8 *m=ext[EXT_HEAPLOG_MALLOC],*f=ext[EXT_HEAPLOG_FREE],*sp=GetRSP,*part;
-  U8 data[138];
+  U8 data[257*8+2];
   I64 i,j,fp=&SortCompare;
   sf_mode=mode;
   sf_width=width;
@@ -109,7 +109,7 @@ Bool SortFramesCase(I64 mode,I64 width)
     if (sf_base[width*i]!=i) return FALSE;
     if (mode==2)
       for (j=1;j<width;j++)
-        if (sf_base[width*i+j]!=i*17+j) return FALSE;
+        if (sf_base[width*i+j]!=((i*17+j)&255)) return FALSE;
   }
   part="QSortI64";
   if (sf_target!=fp || sf_bad_target) return FALSE;
@@ -262,8 +262,8 @@ U8 sf_trace[24];
 I64 SortTrace(I64 a,I64 b)
 {
   if (sf_mode) {
-    a=*a(I64 *);
-    b=*b(I64 *);
+    a=*a(U16 *);
+    b=*b(U16 *);
   }
   if (sf_calls<sizeof(sf_trace))
     sf_trace[sf_calls]=(a>>8)*16+(b>>8);
@@ -277,9 +277,11 @@ Bool SortTraceCase(I64 mode,I64 stop)
   static U8 pairs[23]={0x04,0x74,0x64,0x14,0x24,0x54,0x34,0x44,0x44,
     0x65,0x35,0x15,0x55,0x35,0x55,0x16,0x66,0x66,0x20,0x00,0x70,0x27,0x77};
   static U8 partial[8]={3,5,1,6,4,2,0,7},complete[8]={5,3,1,6,4,7,2,0};
-  I64 i,id,a[16],tmp[4];
-  I64 noreg caught=0;
-  I64 noreg stride=1;
+  static I64 widths[8]={8,8,16,3,17,33,65,257};
+  I64 i,j,id;
+  U8 data[8*257+2],scratch[2*257+2];
+  I64 noreg caught=0,width=widths[mode];
+  U8 noreg *a=data+1,*tmp=scratch+1;
   U8 noreg *sp=GetRSP;
   CExcept noreg *top=Fs->last_except;
   U0 (*records)(U8 *,I64,I64,I64,U8 *);
@@ -287,15 +289,19 @@ Bool SortTraceCase(I64 mode,I64 stop)
   sf_mode=mode;
   sf_stop=stop;
   sf_calls=0;
-  if (mode==2) stride=2;
+  MemSet(data,0,sizeof(data));
+  MemSet(scratch,0xA5,sizeof(scratch));
+  data[0]=a[width*8]=0xA5;
   for (i=0;i<8;i++) {
-    a[i*stride]=i*256+keys[i];
-    if (mode==2) a[i*stride+1]=1000+i;
+    a[i*width]=keys[i];
+    a[i*width+1]=i;
+    if (mode>=2)
+      for (j=2;j<width;j++) a[i*width+j]=i*17+j;
   }
   try {
     if (!mode) QSortI64(a,8,&SortTrace);
     else if (mode==1) QSort(a,8,8,&SortTrace);
-    else (*records)(a,8,16,&SortTrace,tmp);
+    else (*records)(a,8,width,&SortTrace,tmp);
   } catch {
     caught=Fs->except_ch;
     Fs->catch_except=TRUE;
@@ -305,10 +311,23 @@ Bool SortTraceCase(I64 mode,I64 stop)
     if (sf_calls!=stop || caught!='SortStop') return FALSE;
   } else if (sf_calls!=sizeof(pairs) || caught) return FALSE;
   if (MemCmp(pairs,sf_trace,sf_calls)) return FALSE;
+  if (data[0]!=0xA5 || a[width*8]!=0xA5 || scratch[0]!=0xA5 ||
+      tmp[2*width]!=0xA5) return FALSE;
   for (i=0;i<8;i++) {
     if (stop) id=partial[i]; else id=complete[i];
-    if (a[i*stride]!=id*256+keys[id] || stride==2 && a[i*stride+1]!=1000+id)
+    if (a[i*width]!=keys[id] || a[i*width+1]!=id) return FALSE;
+    if (mode>=2)
+      for (j=2;j<width;j++)
+        if (a[i*width+j]!=((id*17+j)&255)) return FALSE;
+  }
+  if (mode>=2) {
+    // The last saved right record and pivot both hold record 5 at
+    // comparison 15. Both hold record 7 after the last partition.
+    if (stop) id=5; else id=7;
+    if (tmp[0]!=keys[id] || tmp[1]!=id || MemCmp(tmp,tmp+width,width))
       return FALSE;
+    for (j=2;j<width;j++)
+      if (tmp[j]!=((id*17+j)&255)) return FALSE;
   }
   return TRUE;
 }
@@ -332,6 +351,14 @@ U0 SortFrames()
     if (SortTraceCase(i,0)) bits|=0x8000<<i;
     if (SortTraceCase(i,15)) bits|=0x40000<<i;
   }
+  for (i=3;i<7;i++) {
+    if (SortTraceCase(i,0)) bits|=0x200000<<(i-3);
+    if (SortTraceCase(i,15)) bits|=0x2000000<<(i-3);
+  }
+  for (i=18;i<=257;i++)
+    if (!SortFramesCase(2,i)) break;
+  if (i==258) bits|=0x20000000;
+  if (SortTraceCase(7,0) && SortTraceCase(7,15)) bits|=0x40000000;
   "Sort frames %X %X %X %X DONE\n",bits,SortWordDir,SortRecordDir(TRUE),SortRecordDir(FALSE);
 }
 

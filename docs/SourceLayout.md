@@ -3611,22 +3611,28 @@ A direct one-element call to `QSort2a` still compares twice.
 
 `QSort` allocates two records for other widths. `QSort2b` swaps through
 the first record and keeps the pivot in the second across recursive
-calls. Four-byte copies use one unaligned load and store. For five to
-eight bytes, each copy covers the first and last four bytes. For nine
-to sixteen bytes it covers the first and last eight. Loading both ends
-before storing handles overlap without reading past the record. Other
-widths use `REP MOVSB`. Like `Kernel/KUtils.HC::_MEMCPY`, the pivot copy
+calls. For one to three bytes, the copy takes the first byte and, if
+present, the final two. Four-byte records use a single load and store.
+For five to eight bytes each copy covers the first and last four bytes.
+For nine to sixteen bytes it covers the first and last eight.
+
+From 17 through 192 bytes the swap walks the records in 16-byte groups.
+It saves the last 16 bytes of both records first so an overlapping tail
+never swaps the same bytes twice. Larger records use `REP MOVSB`.
+Like `Kernel/KUtils.HC::_MEMCPY`, the pivot copy
 and each actual swap clear the direction flag. Neither the scalar word
 sorts nor a comparison of a record with itself clears it on return.
 The adapters skip invalid negative widths and
 nonpositive partition counts. The reference helpers expect valid inputs.
 Native callers use the C++ partitions in `Kernel/QSort.UCPP` with SysV
 callbacks. `Linux/Fixtures/SortFrames.HC` checks both recursive caller
-frames, the allocation and release, pivot addresses and record contents.
-It checks the direction flag at callback entry and on return, then
-compares all 23 argument pairs for eight records with duplicate keys.
-Throwing at comparison 15 checks the partially sorted array, stack
-pointer and exception chain inside a recursive partition.
+frames, the allocation and release, pivot addresses and record contents
+at every width from 1 through 257. It checks the direction flag at
+callback entry and on return for widths 1 through 17. For eight records
+with duplicate keys it compares all 23 argument pairs, including for
+unaligned records. Throwing at comparison 15 checks the partially
+sorted array, both halves of the scratch buffer, the stack pointer and
+the exception chain inside a recursive partition.
 
 `Compiler/CHashSize.UCPP` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
