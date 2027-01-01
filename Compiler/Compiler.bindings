@@ -1110,7 +1110,6 @@ import native _Z16FilesFindReadDirR4CDrvPKcS2_mP9CDirEntryRS4_RmPm __unholyos_sy
 import native CallHolyC2Checked __unholyos_sysv.CallHolyC2Checked
 import native CallHolyC3Checked __unholyos_sysv.CallHolyC3Checked
 import native CallHolyC4 __unholyos_sysv.CallHolyC4
-import native CallHolyC5 __unholyos_sysv.CallHolyC5
 import native ClampCpp __unholyos_sysv.ClampCpp
 import native D3AddEquCpp __unholyos_sysv.D3AddEquCpp
 import native D3DivEquCpp __unholyos_sysv.D3DivEquCpp
@@ -1120,8 +1119,6 @@ import native D3NormBits __unholyos_sysv.D3NormBits
 import native D3NormSqrBits __unholyos_sysv.D3NormSqrBits
 import native D3SubCpp __unholyos_sysv.D3SubCpp
 import native D3SubEquCpp __unholyos_sysv.D3SubEquCpp
-import native KillCpp __unholyos_sysv.KillCpp
-import native MPInt __unholyos_sysv.MPInt
 import native SuspendCpp __unholyos_sysv.SuspendCpp
 import native UnusedStkCpp __unholyos_sysv.UnusedStkCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
@@ -1526,6 +1523,9 @@ import holyc EdMacroUtilHC EdMacroUtil
 import holyc PostMsgWaitHC PostMsgWait
 import holyc TaskWaitHC TaskWait
 import holyc XTalkWaitHC XTalkWait
+import holyc SpawnHC Spawn
+import holyc SuspendHC Suspend
+import holyc MPIntHC MPInt
 import holyc KillHC Kill
 import holyc PopUpHC PopUp
 import holyc DskChgHC DskChg

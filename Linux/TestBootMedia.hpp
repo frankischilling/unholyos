@@ -776,6 +776,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
       "HashFind", "In", "InStr", "PopUp", "MStrUtil", "DocType", "TaskWait", "XTalkWait", "Kill",
+      "Spawn", "Suspend", "MPInt",
       "SysMacroStripKey", "PlaySysMacro", "EdMacroUtil", "PostMsgWait",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
@@ -884,10 +885,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FilesFindMatch", "DocInsDoc",
       "StrPrintFunSeg", "FunSegColumnsCpp"};
   constexpr std::string_view ode_imports[]{
-      "CallHolyC2Checked", "CallHolyC3Checked", "CallHolyC4", "CallHolyC5",
+      "CallHolyC2Checked", "CallHolyC3Checked", "CallHolyC4",
       "ClampCpp", "D3AddEquCpp", "D3DivEquCpp", "D3MulCpp",
       "D3MulEquCpp", "D3NormBits", "D3NormSqrBits", "D3SubCpp",
-      "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
+      "D3SubEquCpp", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
       "RawCpp", "PutCharsCpp", "DocEntryDelCpp",
       "DocUndoRestore", "DocUndoDelCpp", "EdUndoFilter", "DocFormCpp",

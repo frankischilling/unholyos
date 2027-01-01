@@ -301,6 +301,12 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");
     document_entries.emplace("DocUpdateTaskDocs","Adam/DolDoc/DocRecalcLib.asm");
     document_entries.emplace("DrawCtrls","Adam/Ctrls/CtrlsA.asm");
+    for (auto name:{"__unholyos_holyc.ODENewGuest","__unholyos_holyc.ODEDelGuest",
+                    "__unholyos_holyc.ODEState2InternalGuest","__unholyos_holyc.ODEMPTaskGuest",
+                    "__unholyos_holyc.ODECallDerivativeGuest","__unholyos_holyc.ODEOneStepGuest",
+                    "__unholyos_holyc.ODERK4OneStepGuest","__unholyos_holyc.ODECashKarpGuest",
+                    "__unholyos_holyc.ODERK5OneStepGuest","__unholyos_holyc.ODEsUpdateGuest"})
+      document_entries.emplace(name,"Adam/AMathODE.asm");
     document_entries.emplace("__unholyos_sysv.SpriteEditorImports","Adam/Gr/SpriteEd.asm");
     for (auto name:{"PopUpColor","PopUpColorLighting","PopUpTransform",
                     "DitherColorDrawIt","DitherColor2","PopUpColorDither"})
