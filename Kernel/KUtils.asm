@@ -1883,4 +1883,9 @@ EXTERN TermBttnNew,WallPaperInitCpp
 GLOBAL TermBttnNewHC,WallPaperInitHC
 HOLYC_CPP TermBttnNewHC,TermBttnNew,0
 HOLYC_CPP WallPaperInitHC,WallPaperInitCpp,0
+; The private disk scan carries a completion flag through both callers.
+EXTERN FilesFindRepairCpp,FilesFind2RepairCpp
+GLOBAL FilesFindRepairHC,FilesFind2RepairHC
+HOLYC_COMMAND FilesFindRepairHC,FilesFindRepairCpp,2,0,0,FilesFindHC
+HOLYC_COMMAND FilesFind2RepairHC,FilesFind2RepairCpp,2,0,HC_CALL_PRINT,FilesFind2HC
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

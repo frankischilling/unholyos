@@ -1756,7 +1756,15 @@ void CDirScan::RedSea()
     if (de.attr&RS_ATTR_DELETED) continue;
     size_t j=0;
     while (j<sizeof(de.name) && de.name[j]) j++;
-    if (j<sizeof(de.name)) Add(&de,false);
+    if (j==sizeof(de.name)) {
+      if (complete) *complete=false;
+      continue;
+    }
+    auto *entry=reinterpret_cast<CDirEntry *>(read.io.frame.Invoke(
+        reinterpret_cast<void *>(sizeof(CDirEntry)),CAllocHC,0));
+    static_assert(sizeof(de)==sizeof(CDirEntry)-offsetof(CDirEntry,attr));
+    MemCpy(&entry->attr,&de,sizeof(de));
+    Add(entry,false);
   }
 }
 

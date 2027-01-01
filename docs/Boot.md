@@ -8146,6 +8146,18 @@ of the transform, text formatter and flood-fill allocator on a 64 by 64
 bitmap. Expect `Drive maps 1FFFFF DONE` from both VMware guests and
 `test-adam-startup`.
 
+`DiskFrames.HC` puts a 700-byte file two directories deep on a RAM
+disk and allocates two clusters outside the file. It checks the
+directory walk, repair and warning callers, then reads the file back.
+Run `make test-disk-check` or the paired VMware test for
+`Disk frames FFF FFF DONE` on RedSea and FAT32.
+
+The native test also runs `DiskRepair.HC`. A RedSea entry without a
+name terminator must stop repair and leave the allocation map intact.
+A FAT32 orphan that points into a file must lose only its own link.
+The probe checks both FAT copies and the file bytes before printing
+`Disk repair 3F DONE`.
+
 `AdamEdSpriteProbe.HC` selects Make Sprite and Abort in the resource menu
 through the original `EdSprite` declaration. It checks the complete DolDoc
 command and the null result on cancellation. The expected result is

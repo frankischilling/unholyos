@@ -3,11 +3,11 @@
 #include "../Gr/GrExt.UHPP"
 #include "../Menu.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+extern "C" void CAllocHC(),ChkDskConfirmHC(),YorNHC(),MStrPrintHC(),PrintWarnHC();
+extern "C" void DirEntryDelHC(),FilesFindHC(),ClusNumNextHC(),RedSeaFreeClusHC(),FAT32FreeClusHC();
 extern "C" void RedSeaChkDskLstHC(),RedSeaChkDskHC(),FAT32ChkDskLstHC(),FAT32ChkDskHC();
-extern "C" uint64_t YorNCpp();
 extern "C" void Let2DrvHC(),Let2BlkDevHC(),DrvHC(),Drv2LetHC(),DrvTextAttrGetHC(),CdHC();
-extern "C" void PrintErrHC(),StrNewHC(),BlkReadHC(),SettingsPushHC(),SettingsPopHC();
+extern "C" void PrintHC(),PrintErrHC(),StrNewHC(),BlkReadHC(),SettingsPushHC(),SettingsPopHC();
 extern "C" void WinMaxHC(),WinBorderHC(),DocCursorHC(),DocClearHC(),DCFillHC();
 extern "C" void DCAliasHC(),DCDelHC(),ScanKeyHC(),GetCharHC();
 extern "C" void GrCircleHC(),GrLineHC(),GrPrintHC(),GrFloodFillHC();
@@ -18,11 +18,11 @@ constexpr uint32_t FAT32_EOC=0x0FFFFFF8;
 constexpr uint64_t TAU=0x401921FB54442D18;
 
 // Port of Adam/ABlkDev/DskChk.HC by Terry A. Davis.
-extern "C" uint8_t ChkDskConfirmCpp(uint8_t *_fix,uint8_t *_confirm)
+extern "C" uint8_t ChkDskConfirmCpp(uint8_t *_fix,uint8_t *_confirm,CExeFrame frame)
 {
   if (*_fix && *_confirm) {
-    PrintCpp("Fix ",0,nullptr);
-    if (!YorNCpp())
+    frame.Invoke("Fix ",PrintHC,0);
+    if (!frame.Invoke0(YorNHC))
       *_fix=false;
     *_confirm=false;
   }
@@ -34,7 +34,11 @@ class CChkDskLock
 public:
   explicit CChkDskLock(CDrv *dv) : dv(dv),bd(BlkDevLockTarget(dv->bd)),
     unlock_bd(BlkDevLockOwner(bd)),unlock_dv(DrvLockOwner(dv)) {}
-  ~CChkDskLock()
+  static void Release(void *owner)
+  {
+    static_cast<CChkDskLock *>(owner)->Unlock();
+  }
+  void Unlock()
   {
     if (unlock_dv)
       DrvUnlockOwner(dv);
@@ -64,11 +68,14 @@ void ChkDskClear(uint8_t *bits,int64_t c)
   bits[c>>3]&=~(1U<<(c&7));
 }
 
-[[gnu::cold]] void ChkDskClusErr(const CDiagnosticCaller &caller,const char *msg,
-                                  const char *name,int64_t c)
+// Root messages have one argument. Directory messages have two.
+[[gnu::cold]] void ChkDskClusErr(CExeFrame frame,const char *file_fmt,const char *root_fmt,
+                                 const char *name,int64_t c)
 {
-  const uint64_t args[]={reinterpret_cast<uintptr_t>(name),uint64_t(c)};
-  caller.Error(msg,2,args);
+  if (name)
+    frame.Invoke(file_fmt,PrintErrHC,2,name,c);
+  else
+    frame.Invoke(root_fmt,PrintErrHC,1,c);
 }
 
 int64_t ChkDskSize(const CDrv *dv)
@@ -79,53 +86,39 @@ int64_t ChkDskSize(const CDrv *dv)
   return (dv->size-(dv->data_area-dv->drv_offset))/dv->spc;
 }
 
-uint8_t *ChkDskReadMap(CDrv *dv,int64_t size,bool fat32)
-{
-  if (size<=0 || size>INT64_MAX/int64_t(BLK_SIZE) ||
-      (fat32 && size>=FAT32_EOC))
-    return nullptr;
-  int64_t bytes=fat32 ? size*4 : (size+7)>>3;
-  int64_t blocks=(bytes+BLK_SIZE-1)/BLK_SIZE;
-  auto *map=MAlloc(blocks*BLK_SIZE+sizeof(uint32_t),CurrentTask()->data_heap);
-  // FAT32ChkDskChain accepts c==size. Keep its extra entry zero when
-  // the map ends on a sector boundary. BlkRead fills all earlier bytes.
-  if (map)
-    __builtin_memset(map+blocks*BLK_SIZE,0,sizeof(uint32_t));
-  if (map && !BlkReadCpp(dv,map,dv->fat1,blocks)) {
-    Free(map);
-    map=nullptr;
-  }
-  return map;
-}
+CDrv *ChkDskDrv(uint8_t drv_let,CExeFrame frame);
 
-bool ChkDskFiles(CDrv *dv,CDirEntry *&entries)
+bool ChkDskFiles(CDrv *dv,const char *mask,bool repair,CDirEntry *&entries,CExeFrame frame)
 {
-  char root[]={char(Drv2LetCpp(dv)),':','/',0};
-  uint64_t dir_size;
-  return FilesFindReadDir(*dv,root,"*",FUF_RECURSE,nullptr,entries,dir_size) &&
-      DirFilesSort(entries,false);
+  if (!repair) {
+    entries=reinterpret_cast<CDirEntry *>(frame.Invoke(mask,FilesFindHC,FUF_RECURSE));
+    return true;
+  }
+  bool complete=false;
+  entries=FilesFindForRepair(dv,mask,&complete,frame);
+  return complete;
 }
 
 int64_t RedSeaChkDskExtent(CDrv *dv,const char *name,int64_t c,uint64_t len,
                            uint8_t *bits,uint8_t *bits2,int64_t size,int64_t bpc,
-                           const CDiagnosticCaller &caller)
+                           CExeFrame frame)
 {
   int64_t errs=0;
   uint64_t j=len/bpc+(len%bpc!=0);
   for (uint64_t i=0;i<j;i++) {
     uint64_t cluster=uint64_t(c)+i,index=cluster-dv->data_area;
     if (index>uint64_t(size)) {
-      ChkDskClusErr(caller,"Invalid Clus:%s Clus:%X\n",name,cluster);
+      ChkDskClusErr(frame,"Invalid Clus:%s Clus:%X\n","Invalid Clus: RootDir Clus:%X\n",name,cluster);
       errs++;
       break;
     }
     if (ChkDskBit(bits,index)) {
-      ChkDskClusErr(caller,"Dbl Alloc:%s Clus:%X\n",name,c+i);
+      ChkDskClusErr(frame,"Dbl Alloc:%s Clus:%X\n","Dbl Alloc: RootDir Clus:%X\n",name,c+i);
       errs++;
     }
     ChkDskSet(bits,index);
     if (!ChkDskBit(bits2,index)) {
-      ChkDskClusErr(caller,"UnAlloc:%s Clus:%X\n",name,c+i);
+      ChkDskClusErr(frame,"UnAlloc:%s Clus:%X\n","UnAlloc: RootDir Clus:%X\n",name,c+i);
       errs++;
     }
     ChkDskClear(bits2,index);
@@ -133,92 +126,50 @@ int64_t RedSeaChkDskExtent(CDrv *dv,const char *name,int64_t c,uint64_t len,
   return errs;
 }
 
-int64_t RedSeaChkDskLst(CDrv *dv,CDirEntry *tmpde1,uint8_t *bits,uint8_t *bits2,
-                        int64_t size,int64_t bpc,const CDiagnosticCaller &caller)
+extern "C" int64_t RedSeaChkDskLstCpp(CDrv *dv,CDirEntry *tmpde1,
+                                      uint8_t *bits,uint8_t *bits2,int64_t size,int64_t bpc,
+                                      CExeFrame frame)
 {
   int64_t errs=0;
   while (tmpde1) {
     auto *tmpde2=tmpde1->next;
     if (tmpde1->attr&RS_ATTR_DIR && tmpde1->sub)
-      errs+=RedSeaChkDskLst(dv,tmpde1->sub,bits,bits2,size,bpc,{RedSeaChkDskLstHC,&caller});
+      errs+=frame.Invoke(dv,RedSeaChkDskLstHC,tmpde1->sub,bits,bits2,size,bpc);
     errs+=RedSeaChkDskExtent(dv,tmpde1->full_name,tmpde1->clus,tmpde1->size,
-                             bits,bits2,size,bpc,caller);
-    DirEntryDelCpp(tmpde1);
+                             bits,bits2,size,bpc,frame);
+    frame.Invoke(tmpde1,DirEntryDelHC);
     tmpde1=tmpde2;
   }
   return errs;
 }
 
-extern "C" int64_t RedSeaChkDskLstCpp(CDrv *dv,CDirEntry *tmpde1,
-                                      uint8_t *bits,uint8_t *bits2,int64_t size,int64_t bpc)
-{
-  return RedSeaChkDskLst(dv,tmpde1,bits,bits2,size,bpc,
-                         CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-int64_t RedSeaChkDsk(CDrv *dv,uint8_t *_fix,uint8_t *_confirm,const CDiagnosticCaller &caller)
-{
-  CChkDskLock lock(dv);
-  PrintCpp("Scanning...\n",0,nullptr);
-  int64_t size=ChkDskSize(dv),bpc=dv->spc*BLK_SIZE,errs=0;
-  auto *bits2=ChkDskReadMap(dv,size,false);
-  auto *bits=bits2 ? CAlloc((size>>3)+1,CurrentTask()->data_heap) : nullptr;
-  CRedSeaDirEntry root[BLK_SIZE/sizeof(CRedSeaDirEntry)];
-  CDirEntry *entries=nullptr;
-  if (bits && BlkReadCpp(dv,reinterpret_cast<uint8_t *>(root),dv->root_clus,1) &&
-      ChkDskFiles(dv,entries)) {
-    errs=RedSeaChkDskExtent(dv," RootDir",dv->root_clus,root[0].size,
-                            bits,bits2,size,bpc,caller);
-    errs+=RedSeaChkDskLst(dv,entries,bits,bits2,size,bpc,{RedSeaChkDskLstHC,&caller});
-    for (int64_t i=1;i<size;i++)
-      if (ChkDskBit(bits2,i)) {
-        const uint64_t c=i+dv->data_area;
-        caller.Warn("Shouldn't Alloc Clus:%0X\n",1,&c);
-        errs++;
-        if (ChkDskConfirmCpp(_fix,_confirm))
-          RedSeaFreeClusCpp(dv,c,1);
-      }
-  } else {
-    DirTreeDelCpp(entries);
-    caller.Error("Unable to scan drive\n",0,nullptr);
-    *_fix=false;
-    errs=1;
-  }
-  Free(bits);
-  Free(bits2);
-  return errs;
-}
-
-// A whole-drive scan owns a snapshot of the FAT. A HolyC caller can pass
-// an independent allocation table, so follow the drive's links in that case.
 struct CFAT32Check
 {
   CDrv *dv;
   uint8_t *bits;
   uint32_t *bits2;
   int64_t size,bpc;
-  bool snapshot;
 };
 
 int64_t FAT32ChkDskChain(const CFAT32Check &scan,const char *name,int64_t c,int64_t &errs,
-                         const CDiagnosticCaller &caller)
+                         CExeFrame frame)
 {
   int64_t i=0,anchor=c,step=1;
   while (0<c && c<FAT32_EOC) {
     if (c>scan.size) {
-      ChkDskClusErr(caller,"Invalid Clus:%s Clus:%X\n",name,c);
+      ChkDskClusErr(frame,"Invalid Clus:%s Clus:%X\n","Invalid Clus: RootDir Clus:%X\n",name,c);
       errs++;
       break;
     }
     bool used=ChkDskBit(scan.bits,c);
     if (used) {
-      ChkDskClusErr(caller,"Dbl Alloc:%s Clus:%X\n",name,c);
+      ChkDskClusErr(frame,"Dbl Alloc:%s Clus:%X\n","Dbl Alloc: RootDir Clus:%X\n",name,c);
       errs++;
     }
     ChkDskSet(scan.bits,c);
     uint32_t link=scan.bits2[c];
-    if (!link || (scan.snapshot && used)) {
-      ChkDskClusErr(caller,"UnAlloc:%s Clus:%X\n",name,c);
+    if (!link) {
+      ChkDskClusErr(frame,"UnAlloc:%s Clus:%X\n","UnAlloc: RootDir Clus:%X\n",name,c);
       errs++;
     }
     // Brent's cycle check needs one saved cluster and no second FAT walk.
@@ -228,124 +179,160 @@ int64_t FAT32ChkDskChain(const CFAT32Check &scan,const char *name,int64_t c,int6
       anchor=c;
       step=step*2+1;
     }
-    if (!scan.snapshot) {
-      scan.bits2[c]=0;
-      c=ClusNumNextCpp(scan.dv,c,1);
-    } else
-      c=link;
+    scan.bits2[c]=0;
+    c=frame.Invoke(scan.dv,ClusNumNextHC,c,1);
     i++;
   }
   return i;
 }
 
-int64_t FAT32ChkDskLst(const CFAT32Check &scan,CDirEntry *tmpde1,const CDiagnosticCaller &caller)
+extern "C" int64_t FAT32ChkDskLstCpp(CDrv *dv,CDirEntry *tmpde1,
+                                     uint8_t *bits,uint32_t *bits2,int64_t size,int64_t bpc,
+                                     CExeFrame frame)
 {
   int64_t errs=0;
+  const CFAT32Check scan{dv,bits,bits2,size,bpc};
   while (tmpde1) {
     auto *tmpde2=tmpde1->next;
     if (tmpde1->attr&RS_ATTR_DIR && tmpde1->sub)
-      errs+=FAT32ChkDskLst(scan,tmpde1->sub,{FAT32ChkDskLstHC,&caller});
-    int64_t i=FAT32ChkDskChain(scan,tmpde1->full_name,tmpde1->clus,errs,caller)*scan.bpc;
+      errs+=frame.Invoke(dv,FAT32ChkDskLstHC,tmpde1->sub,bits,bits2,size,bpc);
+    int64_t i=FAT32ChkDskChain(scan,tmpde1->full_name,tmpde1->clus,errs,frame)*bpc;
     if (!(tmpde1->attr&RS_ATTR_DIR)) {
-      const uint64_t name=reinterpret_cast<uintptr_t>(tmpde1->full_name);
       if (tmpde1->size>i) {
-        caller.Error("Alloced File Too Short:%s\n",1,&name);
+        frame.Invoke("Alloced File Too Short:%s\n",PrintErrHC,1,tmpde1->full_name);
         errs++;
       }
-      if (i-scan.bpc>=tmpde1->size) {
-        caller.Warn("Alloced File Too Long:%s\n",1,&name);
+      if (i-bpc>=tmpde1->size) {
+        frame.Invoke("Alloced File Too Long:%s\n",PrintWarnHC,1,tmpde1->full_name);
         errs++;
       }
     }
-    DirEntryDelCpp(tmpde1);
+    frame.Invoke(tmpde1,DirEntryDelHC);
     tmpde1=tmpde2;
   }
   return errs;
 }
 
-extern "C" int64_t FAT32ChkDskLstCpp(CDrv *dv,CDirEntry *tmpde1,
-                                     uint8_t *bits,uint32_t *bits2,int64_t size,int64_t bpc)
+int64_t ChkDskDrive(uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm,bool fat32,CExeFrame frame)
 {
-  return FAT32ChkDskLst({dv,bits,bits2,size,bpc,false},tmpde1,
-                        CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
-}
-
-int64_t FAT32ChkDsk(CDrv *dv,uint8_t *_fix,uint8_t *_confirm,const CDiagnosticCaller &caller)
-{
-  CChkDskLock lock(dv);
-  PrintCpp("Scanning...\n",0,nullptr);
-  int64_t size=ChkDskSize(dv),bpc=dv->spc*BLK_SIZE,errs=0;
-  auto *bits2=reinterpret_cast<uint32_t *>(ChkDskReadMap(dv,size,true));
-  size_t bytes=(size>>3)+1;
-  auto *bits=bits2 ? CAlloc(bytes,CurrentTask()->data_heap) : nullptr;
-  CDirEntry *entries=nullptr;
-  if (bits && ChkDskFiles(dv,entries)) {
-    const CFAT32Check scan{dv,bits,bits2,size,bpc,true};
-    FAT32ChkDskChain(scan," RootDir",dv->root_clus,errs,caller);
-    errs+=FAT32ChkDskLst(scan,entries,{FAT32ChkDskLstHC,&caller});
-    // Entry 1 is reserved by FAT32Fmt.
-    for (uint64_t i=2;i<uint64_t(size);i++)
-      if (bits2[i] && !ChkDskBit(bits,i)) {
-        caller.Warn("Shouldn't Alloc Clus:%0X\n",1,&i);
-        errs++;
-        if (ChkDskConfirmCpp(_fix,_confirm))
-          FAT32FreeOrphan(*dv,i,bits2[i]);
-      }
-  } else {
-    DirTreeDelCpp(entries);
-    caller.Error("Unable to scan drive\n",0,nullptr);
-    *_fix=false;
-    errs=1;
-  }
-  Free(bits);
-  Free(bits2);
-  return errs;
-}
-
-int64_t ChkDskDrive(CDrv *dv,uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm,bool fat32,
-                    const CDiagnosticCaller &caller)
-{
-  auto *old_dir=DirCurCpp(nullptr,nullptr);
+  auto *dv=ChkDskDrv(drv_let,frame),*old_dv=CurrentTask()->cur_dv;
+  auto *mask=reinterpret_cast<char *>(frame.Invoke("%c:/*",MStrPrintHC,1,
+                                                 frame.Invoke(dv,Drv2LetHC)));
+  auto *old_dir=reinterpret_cast<char *>(frame.Invoke(CurrentTask()->cur_dir,StrNewHC,0));
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  uint8_t *bits=nullptr,*bits2=nullptr;
   int64_t errs=0;
-  if (old_dir && DrvChecked(drv_let,&caller)) {
-    if (BlkDevLockTarget(dv->bd))
-      errs=fat32 ? FAT32ChkDsk(dv,_fix,_confirm,caller) : RedSeaChkDsk(dv,_fix,_confirm,caller);
-    CdCpp(old_dir,false);
+  const bool repair=*_fix;
+  auto scan=[&]() -> bool {
+    frame.Invoke("Scanning...\n",PrintHC,0);
+    const int64_t size=ChkDskSize(dv),bpc=dv->spc*BLK_SIZE;
+    if (size<=0 || size>INT64_MAX/int64_t(BLK_SIZE) || (fat32 && size>=FAT32_EOC))
+      return false;
+    const int64_t bytes=fat32 ? size*4 : (size+7)>>3;
+    auto alloc=[&](int64_t n) {
+      return reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(n),CAllocHC,0));
+    };
+    // The original test accepts c==size. Reserve the corresponding bit
+    // even when size falls exactly on a byte boundary.
+    bits=alloc((size>>3)+1);
+    bits2=alloc(bytes+BLK_SIZE);
+    if (!frame.Invoke(dv,BlkReadHC,bits2,dv->fat1,(bytes+BLK_SIZE-1)/BLK_SIZE))
+      return false;
+    auto *fat=reinterpret_cast<uint32_t *>(bits2);
+    if (fat32) {
+      FAT32ChkDskChain({dv,bits,fat,size,bpc},nullptr,dv->root_clus,errs,frame);
+    } else {
+      auto *root=reinterpret_cast<CRedSeaDirEntry *>(
+          frame.Invoke(reinterpret_cast<void *>(bpc),_MALLOC,0));
+      bool ok=frame.Invoke(dv,BlkReadHC,root,dv->root_clus,1);
+      const auto len=ok ? root->size : 0;
+      frame.Invoke(root,_FREE);
+      if (!ok)
+        return false;
+      errs+=RedSeaChkDskExtent(dv,nullptr,dv->root_clus,len,bits,bits2,size,bpc,frame);
+    }
+    CDirEntry *entries=nullptr;
+    if (!ChkDskFiles(dv,mask,repair,entries,frame)) {
+      DirTreeDelCpp(entries);
+      return false;
+    }
+    errs+=frame.Invoke(dv,fat32 ? FAT32ChkDskLstHC : RedSeaChkDskLstHC,
+                       entries,bits,bits2,size,bpc);
+    if (fat32)
+      fat[1]=0; // Reserved by FAT32Fmt.
+    for (int64_t i=1;i<size;i++) {
+      if (!(fat32 ? fat[i]!=0 : ChkDskBit(bits2,i)))
+        continue;
+      const int64_t c=fat32 ? i : i+dv->data_area;
+      frame.Invoke("Shouldn't Alloc Clus:%0X\n",PrintWarnHC,1,c);
+      errs++;
+      if (frame.Invoke(_fix,ChkDskConfirmHC,_confirm) && repair) {
+        if (!fat32)
+          frame.Invoke(dv,RedSeaFreeClusHC,c,1);
+        else if (FAT32OrphanChain(dv,c,fat,size))
+          frame.Invoke(dv,FAT32FreeClusHC,c);
+        else
+          FAT32FreeOrphan(*dv,c,fat[i]);
+      }
+    }
+    return true;
+  };
+
+  if (frame.Invoke(letter,DrvHC) && BlkDevLockTarget(dv->bd)) {
+    bool ok;
+    if (repair) {
+      CChkDskLock lock(dv);
+      ok=FileCleanupCall(&lock,CChkDskLock::Release,scan);
+      lock.Unlock();
+    } else
+      ok=scan();
+    if (!ok) {
+      frame.Invoke("Unable to scan drive\n",PrintErrHC,0);
+      *_fix=false;
+      errs++;
+    }
   }
-  Free(old_dir);
+  frame.Invoke(mask,_FREE);
+  frame.Invoke(bits,_FREE);
+  frame.Invoke(bits2,_FREE);
+  frame.Invoke(reinterpret_cast<void *>(frame.Invoke(old_dv,Drv2LetHC)),DrvHC);
+  frame.Invoke(old_dir,CdHC,0);
+  frame.Invoke(old_dir,_FREE);
   return errs;
 }
 
 } // namespace
 
-extern "C" int64_t RedSeaChkDskCpp(uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm)
+extern "C" int64_t RedSeaChkDskCpp(uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm,CExeFrame frame)
 {
-  return ChkDskDrive(Let2DrvCpp(drv_let,true),drv_let,_fix,_confirm,false,
-                     CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  return ChkDskDrive(drv_let,_fix,_confirm,false,frame);
 }
 
-extern "C" int64_t FAT32ChkDskCpp(uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm)
+extern "C" int64_t FAT32ChkDskCpp(uint8_t drv_let,uint8_t *_fix,uint8_t *_confirm,CExeFrame frame)
 {
-  return ChkDskDrive(Let2DrvCpp(drv_let,true),drv_let,_fix,_confirm,true,
-                     CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+  return ChkDskDrive(drv_let,_fix,_confirm,true,frame);
 }
 
-extern "C" int64_t DskChkCpp(uint8_t drv_let,uint8_t fix,uint8_t confirm)
+extern "C" int64_t DskChkCpp(uint8_t drv_let,uint8_t fix,uint8_t confirm,CExeFrame frame)
 {
-  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
-  auto *dv=Let2DrvCpp(drv_let,true);
-  if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32) {
-    caller.Error("File System Not Supported\n",0,nullptr);
-    return 0;
+  auto *dv=ChkDskDrv(drv_let,frame);
+  auto *letter=reinterpret_cast<void *>(uintptr_t(drv_let));
+  int64_t errs=0;
+  switch (dv->fs_type) {
+    case FSt_REDSEA:
+      errs=frame.Invoke(letter,RedSeaChkDskHC,&fix,&confirm);
+      break;
+    case FSt_FAT32:
+      errs=frame.Invoke(letter,FAT32ChkDskHC,&fix,&confirm);
+      break;
+    default:
+      frame.Invoke("File System Not Supported\n",PrintErrHC,0);
   }
-  bool fat32=dv->fs_type==FSt_FAT32;
-  int64_t errs=ChkDskDrive(dv,drv_let,&fix,&confirm,fat32,
-                           {fat32?FAT32ChkDskHC:RedSeaChkDskHC,&caller});
   if (errs) {
     if (fix)
-      PrintCpp("It might be a little better.  ",0,nullptr);
-    PrintCpp("Copy files to another partition or CD/DVD, "
-             "reformat, and copy back.  Or, copy from a back-up.\n",0,nullptr);
+      frame.Invoke("It might be a little better.  ",PrintHC,0);
+    frame.Invoke("Copy files to another partition or CD/DVD, "
+                 "reformat, and copy back.  Or, copy from a back-up.\n",PrintHC,0);
   }
   return errs;
 }

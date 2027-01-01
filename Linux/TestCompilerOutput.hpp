@@ -1638,7 +1638,11 @@ constexpr CTextProbe disk_check_probes[]{
     {"disk-lists", "/DskChkListProbe.HC", "", "Disk lists ", "DONE",
      "Disk lists 7 FF 1F DONE\n", disk_list_exceptions, true},
     {"disk-cycle", "/DskChkCycleProbe.HC", "", "Disk cycle ", "DONE",
-     "Disk cycle 3 DONE\n", {}, true, nullptr, true}};
+     "Disk cycle 3 DONE\n", {}, true, nullptr, true},
+    {"disk-frames", "/DiskFrames.HC", "", "Disk frames ", "DONE",
+     "Disk frames FFF FFF DONE\n", {}, true},
+    {"disk-repair", "/DiskRepair.HC", "", "Disk repair ", "DONE",
+     "Disk repair 3F DONE\n", {}, true, nullptr, true}};
 
 constexpr std::string_view disk_cache_exceptions[]{"BlkDev", "BlkDev"};
 constexpr std::string_view disk_unlock_exceptions[]{

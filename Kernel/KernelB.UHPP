@@ -923,10 +923,12 @@ struct CDirScan
   CDirEntry *parent,*res=nullptr;
   int64_t dir=0;
   uint64_t size=0;
+  // The repair caller owns both disk locks and needs the whole tree.
+  bool *complete=nullptr;
 
   CDirEntry *Run(bool fat);
   void RedSea();
-  void Add(const void *record,bool fat);
+  void Add(CDirEntry *entry,bool fat);
   static void Release(void *owner);
 };
 
@@ -1030,6 +1032,7 @@ inline bool BlkWriteFormatted(CDrv &dv,const void *data,int64_t blk,int64_t cnt=
 }
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale);
 bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next);
+extern "C" bool FAT32OrphanChain(CDrv *dv,uint32_t c,const uint32_t *map,uint32_t size);
 bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected);
 int64_t ClusAllocGuest(CDrv *dv,int64_t c,int64_t cnt,bool contiguous,bool fat,CExeFrame frame);
 extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt,CExeFrame frame);
@@ -1078,6 +1081,7 @@ extern "C" int64_t DelTreeCpp(const char *mask, const char *fu_flags,CExeFrame f
 inline constexpr uint64_t SCAN_FLAG_EXCEPTION=0x67616C466E616353ULL; // ScanFlag
 int64_t DirEntryCompareName(const CRedSeaDirEntry &a, const CRedSeaDirEntry &b);
 bool DirFilesSort(CDirEntry *&first, bool by_cluster);
+extern "C" CDirEntry *FilesFindForRepair(CDrv *dv,const char *mask,bool *complete,CExeFrame frame);
 extern "C" int64_t DirEntryCompareNameCpp(const CDirEntry *a,const CDirEntry *b);
 extern "C" int64_t DirEntryCompareClusCpp(const CDirEntry *a,const CDirEntry *b);
 extern "C" void DirFilesSortCpp(CDirEntry **first,int64_t key,CExeFrame frame);

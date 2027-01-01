@@ -42,6 +42,8 @@ DriveTableProbe
 DskChkProbe
 DskChkListProbe
 DskChkCycleProbe
+DiskFrames
+DiskRepair
 FatSectorCacheProbe
 DirectoryScanLockProbe
 Fat32WholeExtentProbe

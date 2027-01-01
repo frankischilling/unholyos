@@ -221,29 +221,9 @@ static bool FAT32Writable(CDrv &dv,bool retry=false)
          (!(dv.fat_blk_dirty&1) || (retry && DrvFATRetry(dv)));
 }
 
-// Update both FAT copies, retaining the reserved high four bits of each.
-// The caller holds the drive lock. Preserve each mirror's reserved bits and
-// write immediately; the raw-write hook keeps the cached sector coherent.
-static bool FAT32SetLink(CDrv &dv,uint32_t c,uint32_t next)
+extern "C" bool FAT32OrphanChain(CDrv *dv,uint32_t c,const uint32_t *map,uint32_t size)
 {
-  if ((dv.fat_blk_dirty&1) || !FAT32ValidClus(dv,c) || next>0x0FFFFFFF ||
-      (next && next<FAT32_EOC && !FAT32ValidClus(dv,next)))
-    return false;
-  uint64_t p1=uint64_t(dv.fat1)*BLK_SIZE+c*4,p2=uint64_t(dv.fat2)*BLK_SIZE+c*4;
-  uint32_t old1,old2;
-  if (!DrvFATRead(dv,c/(BLK_SIZE/4),&old1,(c%(BLK_SIZE/4))*4,4))
-    return false;
-  old2=old1;
-  if (p1!=p2 && !DrvReadBytes(dv,reinterpret_cast<uint8_t *>(&old2),p2,4))
-    return false;
-  uint32_t value1=(old1&0xF0000000)|next,value2=(old2&0xF0000000)|next;
-  if (!BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&value1),p1,4))
-    return false;
-  if (p1!=p2 && !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&value2),p2,4)) {
-    BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&old1),p1,4);
-    return false;
-  }
-  return true;
+  return FAT32Writable(*dv) && FAT32OrphanLinks(*dv,c,map,size);
 }
 
 bool FAT32FreeOrphan(CDrv &dv,uint32_t c,uint32_t expected)
@@ -1030,7 +1010,7 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
   return FAT32ReadChain(dv, entry.clus, pos, buf, bytes);
 }
 
-extern "C" void ClusReadHC(),ClusNumNextHC();
+extern "C" void ClusReadHC(),ClusNumNextHC(),_MALLOC(),DirEntryDelHC();
 
 bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64_t flags,
                              CDirScan *scan)
@@ -1040,7 +1020,7 @@ bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64
   const size_t bytes=BLK_SIZE*dv.spc;
   Alloc(bytes);
   auto *entries=reinterpret_cast<const CFAT32DirEntry *>(buf);
-  CFATLongName long_name;
+  CDirEntry long_name{};
   int64_t xsum=0;
   // ClusRead selects the FAT sector after the data transfer. Even a
   // lookup that ends in the first slot can observe that change.
@@ -1059,13 +1039,21 @@ bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64
           continue;
         }
         if (!(de.attr&8) && (scan || FileFindAttr(de.attr,flags))) {
-          const bool use_long=*long_name.name && xsum==FATNameXSumCpp(de.name);
           if (scan) {
-            res={};
-            if (use_long) MemCpy(res.name,long_name.name,sizeof(res.name));
-            if (FAT32CDirFillCpp(&res,&de,dv.fat32_local_time_offset))
-              scan->Add(&res.attr,true);
+            auto *entry=reinterpret_cast<CDirEntry *>(io.frame.Invoke(
+                reinterpret_cast<void *>(sizeof(CDirEntry)),_MALLOC,0));
+            if (xsum==FATNameXSumCpp(de.name))
+              *entry=long_name;
+            else
+              *entry={};
+            if (FAT32CDirFillCpp(entry,&de,dv.fat32_local_time_offset))
+              scan->Add(entry,true);
+            else {
+              if (scan->complete) *scan->complete=false;
+              io.frame.Invoke(entry,DirEntryDelHC);
+            }
           } else {
+            const bool use_long=*long_name.name && xsum==FATNameXSumCpp(de.name);
             char short_name[CDIR_FILENAME_LEN];
             const char *leaf=use_long?long_name.name:short_name;
             if ((use_long || FATFromNameCpp(short_name,de.name)) &&
@@ -1084,7 +1072,11 @@ bool CFileLookup::FAT32Lookup(int64_t dir,const char *name,CDirEntry &res,uint64
     }
     const int64_t link=io.frame.Invoke(&dv,ClusNumNextHC,dir,1);
     uint32_t next;
-    if (link<=0 || link>=FAT32_EOC || !links.Follow(dir,link,next)) return false;
+    if (link<=0 || link>=FAT32_EOC) return false;
+    if (!links.Follow(dir,link,next)) {
+      if (scan && scan->complete) *scan->complete=false;
+      return false;
+    }
     dir=next;
   }
 }
