@@ -772,12 +772,12 @@ int main(int argc, char **argv)
         for (const auto &probe : probes)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
                                 probe.source + 1);
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
-      vm.Connect();
+      CTerminalBoot guest(argv[2],argv[3],dir,nullptr,reference);
+      auto &vm=*guest.monitor;
       const CModuleFile report_files[]{
           {"Adam/DevInfo.HC", "Adam/DevInfo.HC", "dev-info-source"},
           {"Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC", "dev-info-probe"}};
-      const auto boot=reference ? "" : vm.Boot(dir / "serial.log");
+      const auto boot=guest.Boot();
       if (mode=="--adam-startup") {
         const auto &layout=gr_text_composition_probes[1];
         CheckProgramOutput(boot,layout.source,layout.expected,'1');
@@ -1780,8 +1780,10 @@ int main(int argc, char **argv)
                                 mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
       const auto *accel=TextProbeAccel(mode);
+      // Serial-only checks below read the events from a fresh boot. The
+      // callback and task probes run interactively after the kernel marker.
       CTerminalBoot guest(argv[2],argv[3],dir,accel,reference,TextProbeCPU(mode),memory,
-                          text_probes.empty());
+                          text_probes.empty() || doc_callbacks || task_probe);
       auto &vm=*guest.monitor;
       const bool combined_storage=mode=="--storage-services" || mode=="--storage-io" ||
                                   mode=="--storage-iso";

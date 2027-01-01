@@ -546,6 +546,11 @@ $(CI_KVM_TESTS) test-native-kernel-pack $(PACKED_KERNEL_BOOTS) $(PACKED_SIZE_BOO
   test-packed-drives test-packed-debug: \
   private export FRAME_ACCEL ?= kvm:tcg
 $(CI_TEXT_TESTS): private export TEXT_PROBE_ACCEL = $(FRAME_ACCEL)
+# These recipes start several terminal checks on the same read-only DVD.
+# Only the first prerequisite can share a boot within the recipe.
+test-doc-callbacks test-boot-graphics test-doc-find test-compiler-parser-warning \
+  test-dev-info test-aot-data-heap test-doc-tree test-task-output test-backend \
+  test-extern-import-option test-god-input test-god-song: private export CI_TERMINAL_DVD = $<
 endif
 
 DISTRO_BOOT_TESTS := test-distro-dvd-boot test-distro-hd-startup $(DOLDOC_HD_TESTS)
