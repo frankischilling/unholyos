@@ -159,12 +159,9 @@ static void BootAOTProgramsReport(const CDrv &dv)
       paths+=StrLen(paths)+1;
     if (paths<end)
       paths++;
-    CRedSeaDirEntry entry;
-    size_t prefix;
     char path[STR_LEN];
     BootHolyCPath(path,aot);
-    BootFileProgramsReport(dv,*path && RedSeaFileLookup(dv,path,false,false,entry,prefix)
-        ? aot : source);
+    BootFileProgramsReport(dv,*path && BootProbeExists(dv,path) ? aot : source);
   }
   Free(list);
 }
@@ -765,10 +762,7 @@ static void BootPrintReport(const CDrv &dv, const char *path)
 
 static void BootTimeClockReport(const CDrv &dvd)
 {
-  CRedSeaDirEntry entry;
-  size_t prefix;
-  if (!MountedDrive('B') ||
-      !RedSeaFileLookup(dvd,inputs.path_time_clock_probe,false,false,entry,prefix))
+  if (!MountedDrive('B') || !BootProbeExists(dvd,inputs.path_time_clock_probe))
     return;
   auto *task=CurrentTask();
   auto *saved_dir=DirCurCpp(task,task);
@@ -884,9 +878,7 @@ static void BootStagedLoadReport(const CDrv &dvd, const char *probe,
                                  const char *consumer, const char *ram_consumer,
                                  const char *marker)
 {
-  CRedSeaDirEntry entry;
-  size_t prefix;
-  if (!RedSeaFileLookup(dvd, probe, false, false, entry, prefix))
+  if (!BootProbeExists(dvd,probe))
     return;
   auto *ram = MountedDrive('B');
   if (!ram || ram->bd->type != BDT_RAM || ram->fs_type != FSt_REDSEA)
@@ -921,11 +913,8 @@ static void BootStagedLoadReport(const CDrv &dvd, const char *probe,
 
 static void BootISOReport(const CDrv &dv)
 {
-  CRedSeaDirEntry entry;
-  size_t prefix;
   auto *source = MountedDrive('B');
-  if (!source || !RedSeaFileLookup(dv, inputs.path_red_sea_isoprobe, false, false,
-                                  entry, prefix))
+  if (!source || !BootProbeExists(dv,inputs.path_red_sea_isoprobe))
     return;
 
   // Keep the fixed-size file-operation test drive intact. Reserve space for
@@ -1494,11 +1483,8 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
 static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  CRedSeaDirEntry fixture;
-  size_t prefix;
   constexpr uint8_t payload[]{0xB8, 42, 0, 0, 0, 0xC3};
-  if (!ram ||
-      !RedSeaFileLookup(dvd, inputs.path_fixed_asm, false, false, fixture, prefix) ||
+  if (!ram || !BootProbeExists(dvd,inputs.path_fixed_asm) ||
       !RedSeaFileWrite(*ram, inputs.path_fixed_payload_bin, payload, sizeof(payload), 0,
                        0) ||
       !BootFileOkay(dvd, inputs.path_fixed_asm))
@@ -1753,6 +1739,7 @@ void BootProbe()
     const auto &dvd=*task.cur_dv;
     if (!BootSourcesRead(dvd))
       return;
+    BootProbeIndex(&dvd);
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);
     const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
@@ -1911,6 +1898,7 @@ void BootProbe()
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
     BootISOReport(dvd);
+    BootProbeIndex(nullptr);
     if (!(level&RLF_ADAM_SERVER))
       __atomic_fetch_and(&SYS_RUN_LEVEL,~RLF_ADAM_SERVER,__ATOMIC_RELEASE);
     serve_spawns=false;

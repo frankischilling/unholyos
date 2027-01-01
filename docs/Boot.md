@@ -249,6 +249,20 @@ from the driver. When adding a probe or a group that the driver calls by
 name, list it in `Linux/TestProbeDefinitions.inc`. Editing the strings in
 an existing group only rebuilds the catalog and relinks the driver.
 
+Most test DVDs contain only a few programs from the shared probe lists.
+With the small disk cache used by the IDE tests, looking up each absent
+file can reread both sectors of the root directory. The test kernel
+reads the read-only RedSea DVD root once and records a bit for each
+name. A clear bit rules out an exact name in the root. A set bit,
+a nested path or an incomplete index still calls `RedSeaFileLookup`.
+Writable drives and the standard kernel keep their usual lookup path.
+
+On one local run with GCC and 512 MiB, `test-kernel-cfg-ide` and
+`test-kernel-cfg-explicit-ide` took 15.2 and 14.5 seconds under KVM,
+down from 25.4 and 25.7. Under TCG the same tests took 22.3 and 22.4
+seconds, down from 31.5 and 31.3. Each pair printed the same program
+names and completion flags, including `/Linux/ProbeProject.HC`.
+
 The GCC and Clang workflows each request 20 parallel jobs. Each shard
 asks `TestPlan --inputs` for the build prerequisites of its first eight
 tests. One Make invocation queues those files and all the tests. A test
