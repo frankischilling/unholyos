@@ -2850,7 +2850,17 @@ the reference's separate autocomplete window. UnholyOS also passed
 Shift-Escape at the introduction. The two beeps run through the existing
 speaker implementation; their audio was not compared in this test.
 
-The focused check builds and boots the standard disc using:
+The text check accounts for the cursor in the legend, pattern and score.
+In `Adam/DolDoc/DocRecalc.HC`, `DocRecalc` sets `DOCET_BLINK` and
+inverts both color nibbles at one position. For example, a captured
+`4` had cell value `0x10007134` instead of `0x8E34`. A second inversion,
+a missing blink flag or a different color still fails the check.
+
+The focused check boots the standard DVD. That kernel omits the
+`text base` trace, so the driver reads `gr.text_base` through the
+kernel's export table. It answers No to installation and the tour and
+waits for the terminal to finish `Once.HC` before typing. Use these
+commands from the source root.
 
 ```sh
 make -j4 BUILD=build/digits-check
@@ -6675,16 +6685,22 @@ with a callback signature. QEMU 8.2.2 uses `pc`, `qemu64`, 3 GiB of memory,
 and one CPU for both guests. Each record lives on its task's code heap,
 has 840 bytes of payload and a total allocation of 856 bytes, and exposes
 all four pointer companions. Both guests print `FR layout 840 856 1 F`
-for each record.
+for each record with the normal heap. With `HEAP_DEBUG=1` the native
+guest prints `FR layout 840 888 1 F` twice. The payload stays at five
+168-byte records. The two caller addresses and two links in `CMemUsed`
+add 32 bytes to the allocation. The reference check always expects
+856 bytes on the original DVD, even with a debug build of the driver.
 
 ```sh
 make -j4 test-function-records
+make -j4 HEAP_DEBUG=1 test-function-records
 build/Linux/TestBoot --function-records-layout-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/function-records-layout-reference
 ```
 
 The remaining captures in this section are from the original draft at
-`631bd38`. The source and AOT fixture keeps its original bytes.
+`631bd38`. The current source and AOT probe checks the allocation
+against 840 bytes plus the size of the guest's active heap header.
 
 The GCC and Clang native builds execute `FunctionRecordsProbe.HC` as source
 and as a guest-built TOSB module. Its record checks follow Terry A. Davis's

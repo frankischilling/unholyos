@@ -84,12 +84,8 @@ void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ra
     if (!in_memory(base, 19200))
       vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
                  (dir / "reference-startup.ppm").string() + R"("}})");
-  } else {
-    std::smatch match;
-    Check(std::regex_search(boot, match, std::regex(R"(text base (0x[0-9a-f]+))")),
-          "Missing text base address");
-    base = std::stoull(match[1].str(), nullptr, 16);
-  }
+  } else
+    base=BootTextLayer(vm,boot);
   Check(in_memory(base, 19200), "Invalid character graphics text buffer");
   if (!reference_dictionary)
     prompt = initial_prompt;

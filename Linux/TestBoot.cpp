@@ -1585,6 +1585,8 @@ int main(int argc, char **argv)
       text_probes = function_records_probes;
     else if (mode == "--function-pointer-casts-reference")
       text_probes = std::span(&direct_cast_reject_probe,1);
+    else if (mode=="--function-records-layout" && sizeof(CMemUsed)==48)
+      text_probes = function_records_debug_layout_probes;
     else if (function_records_layout_probe)
       text_probes = function_records_layout_probes;
     else if (list_utilities_probe)

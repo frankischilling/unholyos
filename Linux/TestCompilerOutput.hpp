@@ -544,10 +544,15 @@ constexpr CTextProbe var_init_runtime_reference_probes[]{
      "Runtime initializers ", "VI AOT DONE",
      "Runtime initializers 3F DONE\nVI AOT compile 0\nVI AOT load 1\nVI AOT DONE\n",
      {}, true}};
+constexpr CTextProbe FunctionRecordLayout(std::string_view expected)
+{
+  return {"function-records-layout", "/FunctionRecordLayoutProbe.HC", "",
+          "FR layout 840", "FR layout DONE", expected, {}, true};
+}
 constexpr CTextProbe function_records_layout_probes[]{
-    {"function-records-layout", "/FunctionRecordLayoutProbe.HC", "",
-     "FR layout 840", "FR layout DONE",
-     "FR layout 840 856 1 F\nFR layout 840 856 1 F\nFR layout DONE\n", {}, true}};
+    FunctionRecordLayout("FR layout 840 856 1 F\nFR layout 840 856 1 F\nFR layout DONE\n")};
+constexpr CTextProbe function_records_debug_layout_probes[]{
+    FunctionRecordLayout("FR layout 840 888 1 F\nFR layout 840 888 1 F\nFR layout DONE\n")};
 
 constexpr CTextProbe hash_lookup_probes[]{
     {"hash-lookup", "/HashLookupProbe.HC", "/HashLookupProbe.BIN.Z", "Hash lookup ", "DONE",
