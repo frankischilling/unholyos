@@ -3,23 +3,35 @@ U0 CPURepProbe()
 {
   CDoc *saved=Fs->put_doc,*doc=DocNew;
   Bool old_raw=Raw(FALSE);
-  I64 checks=0;
+  I64 checks=0,freq;
   F64 t0,elapsed;
   U8 *summary,*report,*row,*total,*avg,*ratio,*ns;
   CJob *job;
 
   doc->flags|=DOCF_NO_CURSOR;
   Fs->put_doc=doc;
+  // On this one-core guest, keep WinMgrSleep from recalibrating the clock
+  // between the sample and the short report. The full report needs interrupts.
+  PUSHFD
+  CLI
+  freq=cnts.time_stamp_freq;
   CPURep;
-  summary=MStrPrint("%03X Cores %6h?nHz\n",mp_cnt,ToF64(cnts.time_stamp_freq));
+  POPFD
+  summary=MStrPrint("%03X Cores %6h?nHz\n",mp_cnt,ToF64(freq));
   report=DocSave(doc);
-  if (mp_cnt==1 && cnts.time_stamp_freq>0 && !StrCmp(summary,report))
+  if (mp_cnt==1 && freq>0 && !StrCmp(summary,report))
     checks|=1;
   Free(report);
+  Free(summary);
   DocClear(doc,1);
+  PUSHFD
+  CLI
+  freq=cnts.time_stamp_freq;
   CPURep(FALSE);
+  POPFD
+  summary=MStrPrint("%03X Cores %6h?nHz\n",mp_cnt,ToF64(freq));
   report=DocSave(doc);
-  if (!StrCmp(summary,report)) checks|=2;
+  if (freq>0 && !StrCmp(summary,report)) checks|=2;
   Free(report);
 
   DocClear(doc,1);
