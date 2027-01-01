@@ -8175,6 +8175,13 @@ widths and precision still consume their arguments. The zero-width
 precision branch retains its separate reference control flow. `%s`
 takes a pointer to a destination pointer, `%c` and `%C` write one byte,
 and numeric, date, list, and define conversions write eight bytes.
+For `%s`, `StrCpy` in `Kernel/StrA.HC` skips a null destination.
+The scanner still consumes the field and reads the next argument.
+It copies from a temporary field buffer, so a write into the source
+can change the bytes read by the next directive. `FileExtRem` and
+`CFileNameTo` in `Kernel/BlkDev/DskStrA.HC` and `DskStrB.HC` also
+call `StrCpy`. The first clears the dot after copying the extension.
+The second clears the directory name before checking the input.
 Missing arguments and a null format raise `Scan`. Argument checks that
 follow allocation retain that ordering on the exception path.
 
@@ -8310,7 +8317,12 @@ bits of `RAX`. The comparison entries retain their HolyC stack arguments
 and `RET 16` or `RET 24` cleanup. The explicit C++ adapters for routines
 that use `BL` as scratch preserve `RBX` and translate the SysV argument
 registers into that stack layout. `_STRCPY` retains its null destination
-and null source behavior. `_STRIMATCH` retains its null and empty needle
+and null source behavior. Its C++ adapter `StrCpyCpp` uses the SysV
+argument registers directly. Like the HolyC entry it reads and writes
+one byte at a time, in order, through the terminating zero. The host
+string test compares both entries on overlapping and unaligned buffers.
+
+`_STRIMATCH` retains its null and empty needle
 checks, preserves `RSI` and `RDI` and leaves the last folded byte in `BL`
 when it compares a nonempty needle. The private `StrIMatchCpp` entry
 uses SysV scratch registers. It masks bit 5 during the first-byte scan
@@ -9310,7 +9322,10 @@ entries for matching attributes. A change in compression or contiguity
 goes through `CopySingleZ`, `FileRead` and `FileWrite`. A throw in `Kernel/BlkDev/DskFile.HC` can
 skip the final frees. [DrivePathExceptionProbe.HC](../Linux/Fixtures/DrivePathExceptionProbe.HC)
 checks the heap change on nine invalid paths. Reading `?:/Missing`
-leaves 168 bytes in the task heap. Writing it leaves 136.
+leaves 168 bytes in the task heap. Writing it leaves 136. The read
+retains five allocations, including both names passed to the hash
+lookup. The write retains four. With debug headers the same allocations
+account for 328 and 264 bytes.
 
 The private cleanup record in `DskCFile.asm::FileCleanup` lives on the
 native stack. It joins the task's exception queue while the owner is live.

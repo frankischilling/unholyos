@@ -47,14 +47,16 @@ I64 DriveDirCurProbe()
 
 U0 DrivePathExceptionsProbe()
 {
-  // Bytes left in the task heap when each call throws before returning.
-  static I64 retained[9]={0,168,136,104,104,104,104,136,192};
-  I64 result=0,i,used;
+  // Count each allocation's header separately from its rounded data.
+  static I64 data[9]={0,88,72,56,56,56,56,72,96};
+  static I64 allocs[9]={0,5,4,3,3,3,3,4,6};
+  I64 result=0,i,used,retained;
   Bool silent=Silent(FALSE),stable=TRUE,quiet=TRUE;
   U8 *before=DirCur,*after;
   for (i=0;i<9;i++) {
     used=Fs->data_heap->used_u8s;
-    if (DrivePathExceptionProbe(i) && Fs->data_heap->used_u8s-used==retained[i])
+    retained=data[i]+allocs[i]*offset(CMemUsed.start);
+    if (DrivePathExceptionProbe(i) && Fs->data_heap->used_u8s-used==retained)
       result|=1<<i;
     after=DirCur;
     if (StrCmp(before,after)) stable=FALSE;

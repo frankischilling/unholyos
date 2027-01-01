@@ -1,11 +1,11 @@
+#include <array>
 #include <cinttypes>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 
 // StrA.asm also contains raw output entries. These test-only stubs satisfy
-// their relocations; this executable calls only the comparison and uppercase
-// entries.
+// their relocations. This executable only exercises string operations.
 extern "C" void PutHexHC()
 {
 }
@@ -221,6 +221,23 @@ int main()
   StrCpyCpp(copied, copied + 2);
   bad += copied[0] != 'C' || copied[1] != 'D' || copied[2] != 'E' ||
          copied[3] != 0;
+  StrCpyCpp(nullptr, nullptr);
+  StrCpyCpp(nullptr, "text");
+  StrCpyCpp(copied, nullptr);
+  bad += copied[0] != 0 || copied[1] != 'D';
+  // Compare the entire buffer, including bytes outside the copy.
+  for (size_t n = 0; n <= 256; n++)
+    for (size_t offset = 0; offset < 8; offset++) {
+      std::array<char, 280> direct;
+      direct.fill(char(0xA5));
+      for (size_t i = 0; i < n; i++)
+        direct[1 + offset + i] = char(i % 255 + 1);
+      direct[1 + offset + n] = 0;
+      auto native = direct;
+      raw(0, direct.data() + 1, direct.data() + 1 + offset);
+      StrCpyCpp(native.data() + 1, native.data() + 1 + offset);
+      bad += native != direct;
+    }
   const char match[] = "aaB";
   auto r = raw(2, "AB", match);
   bad += r.value != reinterpret_cast<int64_t>(match + 1);

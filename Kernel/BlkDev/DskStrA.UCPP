@@ -2,9 +2,10 @@
 
 const char *FileExtDot(const char *name)
 {
-  for (; *name; name++)
-    if (*name == '.' && name[1] != '/' && name[1] != '.')
-      return name;
+  char ch;
+  while ((ch=*name++))
+    if (ch=='.' && *name!='/' && *name!='.')
+      return name-1;
   return nullptr;
 }
 
@@ -17,7 +18,7 @@ extern "C" char *FileExtRemCpp(char *src, char *dst)
 {
   if (auto *ptr = FileExtDotCpp(src)) {
     if (dst)
-      MemCpy(dst, ptr + 1, StrLen(ptr + 1) + 1);
+      StrCpyCpp(dst,ptr+1);
     *ptr = 0;
   } else if (dst)
     *dst = 0;
