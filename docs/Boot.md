@@ -121,7 +121,7 @@ exiting. Adam then finishes the script and starts the server.
 None of these scripts reaches Home startup. Their serial logs
 are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
-The startup prompts and debugger accept batches of up to eight PS/2 scan
+The startup prompts and debugger accept batches of up to 14 PS/2 scan
 codes. The driver waits for the keyboard FIFO to record each batch before
 pressing Enter. When Adam rejects a source file, it measures both heaps
 before starting the job server. The driver holds Enter until the rollback
@@ -259,11 +259,8 @@ The original Bling program discards a frame if its first 20 rows take
 more than 100 ms. The profiler checks for an idle interrupt during a
 60 ms sleep.
 
-For terminal input, `TypeTerminalCommand` checks the keyboard FIFO after
-each group of scan codes. The editor, sprite code, file manager,
-terminal file menu, document graphics, clipboard, search and widget
-tests send up to eight scan codes per QMP request, including Shift.
-The driver waits for the guest to release Ctrl, Alt and Shift first.
+Before typing a command, `TypeTerminalCommand` waits for the guest to
+release Ctrl, Alt and Shift.
 This keeps Ctrl+Alt+Shift+Z from turning the next command into a break
 in the clipboard test. The stock DVD keeps its original input timing.
 `enter_setup` checks the full line before pressing Enter.
@@ -341,7 +338,7 @@ task report, heap log and memory report each boot one CPU and then four.
 
 The 507 targets issue 572 TestBoot commands. CPURep runs its four-CPU
 worker check after the other guests exit. The installer gets the first
-runner. The other 19 runners each get 400 to 405 seconds of estimated
+runner. The other 19 runners each get 356 to 365 seconds of estimated
 work across four Make slots, excluding setup and queue time.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
@@ -506,15 +503,19 @@ still be on screen when the test starts reading the shared bitmap.
 Escape retains its normal press and release timing. Sending both events
 in one packet lost the mesh editor's last rotation on both compilers.
 
-The terminal driver checks the guest's keyboard FIFO before sending
-more text. The user terminal and DolDoc graphics tests send commands
-in batches of up to 14 scan codes. Other tests use up to eight. Each
-batch keeps Shift and its release together. Held keys and reference
-DVD input keep their own timing. For native source maps the driver
-sends both Enter events together. It checks each project command before
-submitting it and waits for the prompt after loading the file.
-The monitor remembers the address of the kernel's `kbd` global
-until reset. It reads the current FIFO and modifiers from guest RAM.
+The terminal driver sends the Enter press and release together after
+a native command. Held keys and reference DVD input keep their own timing.
+The monitor remembers the address of the kernel's `kbd` global until reset.
+It reads the current FIFO and modifiers from guest RAM. The shortcut
+test waits for the guest to register Ctrl+Alt+Q and to run `Mute(0)`
+before sending the corresponding keys.
+
+A Down key in the button form sends four bytes, including two E0 prefixes.
+In run 53124283165 the cursor stopped on Escape and `42` landed three rows
+above Left Click Expression. The driver now checks that `KbdHndlr` drained
+the FIFO after each step. Each document dump prints a new number with its
+address. Before reading the bytes, the driver checks that `dout` still
+points at that copy.
 
 The user terminal check gives the guest a separate startup interval
 after it reports the text buffer. During keyboard menu navigation the
@@ -522,10 +523,18 @@ driver waits for the pointer to reach the first heading. It checks
 each arrow in the guest's key bitmap, holds it across two refreshes
 and verifies where the pointer moves on release.
 
+The PR and main runs for #1663 and #1664 each timed 572 TestBoot commands
+per compiler. The planner uses all eight runs to update 142 estimates.
+It groups guests that use the same DVD and debug console. The first
+such guest starts alongside the longest test. A cold boot adds ten
+seconds to the estimate. The planner can split a group if keeping it
+together would add a minute of work across four slots.
+
 Each hosted shard gives `CI_DESKTOP_DIR` a new, empty directory in
-the runner's temporary storage. For a single CPU and 512 MiB under
-software emulation, the first test that uses the read-only distribution
-DVD saves the VM after the kernel's boot marker, before sending any input.
+the runner's temporary storage. With one CPU, 512 MiB and software
+emulation, the first eligible test saves its VM at the kernel marker,
+before sending any input. The read-only distribution DVD and the copy
+with extra test files (`unholyos-probes.iso`) have separate saves.
 Other tests that start during the save boot normally. Later tests start
 a new QEMU process and load a private copy of the saved desktop. Each
 still checks the prompt and runs its own guest commands. The saved boot
@@ -699,15 +708,12 @@ native code and address links. Run `make test-doldoc-manuals` or
 `make test-doldoc-files` for a whole list in one guest. Append `-1`
 or `-2` to run either half on its own.
 
-`TypeTerminalCommand` normally holds each key for 1 ms and waits 2 ms
-between taps. After eight or more scan codes and at the end of the
-command it checks that `IRQKbd` put the expected bytes in `kbd.fifo2`.
-The Digits test uses this helper for setup and launch commands. It keeps
-the original delays for the game's controls.
+`TypeTerminalCommand` sends up to 14 scan codes per QMP request.
+A shifted character includes both Shift events in the same request.
+Before sending the next group, the driver checks that `IRQKbd` put the
+expected bytes in `kbd.fifo2`. The Digits test uses this helper for setup
+and launch commands. It keeps the original delays for the game's controls.
 
-The editor, source, guide and startup command checks send up to eight
-scan codes per QMP request. A shifted character includes both Shift
-events in the same request. Each batch waits for the keyboard interrupt.
 The editor probes check the command echo and read the document or
 prompt after an editor switch.
 The source checks fill each transfer to about 60 KiB and compare the

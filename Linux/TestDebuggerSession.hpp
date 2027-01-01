@@ -243,7 +243,8 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   if (keyboard_shortcuts) {
     enter_setup("I64 kc=0;");
     enter_setup("U0 KQ(I64 s){kc=kc+1+(s==0);}");
-    enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q","Cmd /SQ",1);)");
+    enter_setup(R"(CtrlAltCBSet('Q',&KQ,"Cmd /Q","Cmd /SQ",1);"Q ready %d\n",kc;)");
+    wait_text("Q ready 0 ");
     key("ctrl-alt-q");
     enter_setup(R"("IRQ chord %d\n",kc;)");
     wait_text("IRQ chord 1 ");
@@ -251,7 +252,8 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     enter_setup(R"("Shift chord %d\n",kc;)");
     wait_text("Shift chord 3 ");
 
-    enter_setup("Mute(0);");
+    enter_setup(R"(Mute(0);"Mute ready %d\n",IsMute;)");
+    wait_text("Mute ready 0 ");
     chord("m");
     enter_setup(R"("Muted %d\n",IsMute;)");
     wait_text("Muted 1 ");
