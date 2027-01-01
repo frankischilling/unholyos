@@ -176,30 +176,3 @@ extern "C" void EdHexInsCpp(CDoc *doc,uint8_t ch)
   MemCpy(p,&ch,1);
   doc->cur_col++;
 }
-
-static void DocHexPrint(uint8_t *buf,int64_t cnt,const char *fmt)
-{
-  auto *doc=DocPut();
-  if (!doc)
-    return;
-  const bool unlock=DocLock(*doc);
-  const uint64_t args[]{uint64_t(cnt)};
-  auto *entry=DocPrintCpp(doc,fmt,1,args);
-  if (entry && entry->Type()==DOCT_HEX_ED) {
-    reinterpret_cast<CDocEntry *>(entry)->data=buf;
-    doc->cur_entry=entry->next;
-    DocRecalc(*doc);
-  }
-  if (unlock)
-    DocUnlock(*doc);
-}
-
-extern "C" void DocDmCpp(uint8_t *buf,int64_t cnt)
-{
-  DocHexPrint(buf,cnt,"$HX-Z,%d,16$");
-}
-
-extern "C" void DocDCpp(uint8_t *buf,int64_t cnt)
-{
-  DocHexPrint(buf,cnt,"$HX,%d,16$");
-}

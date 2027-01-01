@@ -286,7 +286,8 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Adam/Gr/GrScrn.asm");
     for (auto name:{"ClusNumNext","ClusBlkRead","ClusBlkWrite"})
       document_entries.emplace(name,"Kernel/BlkDev/DskClus.asm");
-    for (auto name:{"BlkRead","BlkWrite","StrPrintJoin"})
+    document_entries.emplace("StrPrintJoin","Kernel/StrPrint.asm");
+    for (auto name:{"BlkRead","BlkWrite"})
       document_entries.emplace(name,"Kernel/KUtils.asm");
     for (auto name:{"_MALLOC","MAlloc","_FREE","Free"})
       document_entries.emplace(name,"Kernel/Mem/MAllocFree.asm");

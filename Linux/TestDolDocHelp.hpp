@@ -1098,6 +1098,11 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   for (const char *name:{"DocPrint","DocPrintPartial","DocPrintAtomic","DocDump",
                          "DocPutLine","DocDm","DocD"})
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DocPutS.HC.Z");
+  for (const char *name:{"DocD","DocDm"}) {
+    const auto link=std::string("MN:")+name;
+    verify_source(link+"Cpp","Adam/DolDoc/DocPutSExtras.UCPP");
+    verify_source(link+"HC","Adam/DolDoc/DocPutS.asm");
+  }
   verify_source("MN:DocHighlight","Adam/DolDoc/DocHighlight.HC.Z");
   verify_source("MN:highlight_hash_type_colors","Adam/DolDoc/DocHighlight.HC.Z");
   test.vm.ResetDeadline(90s);
@@ -1566,6 +1571,9 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
                          "ExportSourceFile","SourceSymbol","HashSourceSymbol",
                          "SourceMapAddress","SourceString","SrcLocation"})
     verify_source(std::string("MN:")+name,"Kernel/FunSeg.UCPP");
+  for (const char *name:{"StrPrintJoin","StrPrint","CatPrint","Print","MStrPrint",
+                         "PrintErr","PrintWarn"})
+    verify_source(std::string("MN:")+name+"HC","Kernel/StrPrint.asm");
   verify_source("MN:OutPointer","Kernel/StrPrint.UCPP");
   verify_source("MN:DbgWaitForMouse","Kernel/KDbg.UCPP");
   verify_source("MN:GrOverlayWord","Adam/Gr/GrScrn.UCPP");

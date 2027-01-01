@@ -138,7 +138,7 @@ DocTreeExe	Adam/DolDoc/DocTree.UCPP	uint64_t DocTreeExeCpp(CDoc *doc,
 RegCache	Adam/ARegistry.UCPP	uint64_t RegCacheCpp(CExeFrame frame)
 RegInit	Adam/ARegistry.UCPP	void RegInitCpp(CExeFrame frame)
 MapFileLoad	Adam/AHash.UCPP	static void MapFileLoad(
-StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
+StrPrint	Kernel/StrPrint.asm	HOLYC_PRINT StrPrintHC,StrPrintJoinHC,2,HC_JOIN
 Define	Kernel/KDefine.asm	DefineHC:
 DefineSub	Kernel/KDefine.asm	DefineSubHC:
 DefineCnt	Kernel/KDefine.asm	DefineCntHC:

@@ -267,8 +267,6 @@ static bool Function(const CRoutine &f,CLinks &links,const std::set<std::string>
   const auto src=links.Check(key,name);
   auto origin=f.path.substr(0,f.path.size()-3);
   if (f.path.starts_with("Adam/Snd/") && sound.contains(name)) origin="Adam/ASnd";
-  if (f.name=="DocD" || f.name=="DocDm") origin="Adam/DolDoc/DocHex";
-  if (f.name=="StrPrint") origin="Kernel/KUtils";
   if (!src.path.starts_with(origin))
     throw std::runtime_error("Wrong source for "+key+" in "+src.path);
 

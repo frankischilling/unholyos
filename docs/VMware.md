@@ -316,9 +316,13 @@ comparison. Both modes require complete, ordered samples and passing
 functional checks. To prepare the guests for manual startup, use
 `vmware-doc`.
 
+The reference DVD has nine sectors for the RedSea allocation bitmap.
+The test builder packs the probe source as `StartOS.HC.Z`, checks that
+it expands to the original bytes and appends it to a private copy of
+the DVD. This leaves room for the same `Embedded.ISO.C` in both guests.
+
 The reference copy runs the HolyC probes after `RegInit` and sends
-the document text to COM1. It
-loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
+the document text to COM1. It loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
 needed by the probes. The UnholyOS test DVD runs the same checks with
 the native implementations.
 

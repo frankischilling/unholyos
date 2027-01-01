@@ -116,10 +116,14 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(bodies.size()==29 && bodies.contains("DocScanLineCpp") &&
+    RedSeaMedia::Require(bodies.size()==27 && bodies.contains("DocScanLineCpp") &&
+                         bodies.contains("ClusNumNextCpp") && !bodies.contains("ClusReadCpp") &&
+                         !bodies.contains("ClusWriteCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==190+labels.size()+3 && !sites.contains("DocGetExit") &&
+                         !sites.contains("DumpView") && !sites.contains("DumpFileRead") &&
+                         !sites.contains("DumpBlkRead") && !sites.contains("DumpBlkWrite") &&
                          !sites.contains("DocLineTop") &&
                          sites.contains("KExePrintHC") && sites.contains("CompilerImport") &&
                          sites.contains("KCopyHC") && sites.contains("KMoveHC") &&

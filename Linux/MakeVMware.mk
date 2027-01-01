@@ -203,7 +203,7 @@ VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TaskLinkProbe ControlFrames TSSAl
 VMWARE_DOC_PROBES += CommandFrames ExeHeapFrames CmpHeapFrames FixHeapFrames StreamCallers InitCallers EmbeddedCallers LexThrowProbe AsmFrames AsmRelocations
 VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocEntryFrames DocActions DocLoadStateProbe FileErrorStateProbe
-VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors MountFrames
+VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors MountFrames HexCallers
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageErrors ImageTransferTime DiskLockTime
 VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddressProbe OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls OpenCalls FatDriveCalls InitCalls DriveDelete DriveCommands DirectoryLookup LookupFrames WriteFrames DirectoryListing DirectoryCleanup PathFrames PathLookup
@@ -246,9 +246,10 @@ VMWARE_REZIP := Home/Supplemental/Sup1CodeScraps/Rezip.HC
 VMWARE_MEM_FILES := $(addprefix Home/Supplemental/Sup1CodeScraps/Mem/,\
 	Mem2Meg.HC UncachedAlloc.HC UncachedAlias.HC PageTableEntries.HC)
 
-$(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/ReferenceStorage.hpp
+$(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp \
+                                 Linux/ReferenceStorage.hpp Kernel/Compress.UHPP $(HOST_COMPRESS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
 
 $(BUILD)/Linux/JobFrames.HC: $(BUILD)/Linux/TestVMwareDoc Linux/Fixtures/JobFrames.HC Linux/Fixtures/DocLinkSources/HomeSys.HC
 	$< job-frames > $@

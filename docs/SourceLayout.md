@@ -122,6 +122,11 @@ cursor. Edits outside the backing range are ignored. `DocHex.UCPP` and
 `DocPutSExtras.UCPP` run in the loaded compiler module to keep the kernel below
 the relocated DVD loader.
 
+`DocPutSExtras.UCPP` also contains `DocDm` and `DocD`. Both call `DocPut`,
+`DocLock`, `DocPrint` and `DocRecalc` through the HolyC frame. They leave
+the live buffer in the new hex entry, advance the cursor past it and
+unlock the document only if they acquired its lock.
+
 The nine output and dump functions from `Adam/DolDoc/DocPutS.HC`
 carry their definition lines and help indexes. `DocD` is public and
 `DocDump` stays local to Adam. Their earlier declarations in `AExts.HC`
@@ -6855,6 +6860,8 @@ space for a full final sector. Run
 `Adam/ABlkDev/ADskADump.UCPP` follows the opening of `ADskA.HC` for `DBlk`,
 `DClus`, and `Dump`. It loads with the compiler module to use `DocD` and
 keeps the public HolyC read and write calls, including their exceptions.
+The heap hooks see `DBlk`, `DClus` or `Dump` above `DocD`. They also see
+`DClus` when it prints the cluster number and `Dump` during the file lookup.
 The dump returns the live hex editor buffer, and `View` accepts Esc to
 write changes or Shift-Esc to leave the disk unchanged. The disk demos
 test exercises block, cluster and file dumps on a scratch RedSea drive,
@@ -8232,8 +8239,10 @@ follows that order.
 `StrPrintJoin` raises at the read of a missing argument, before formatting
 a replacement value or appending the completion NUL. Earlier bytes remain
 intact. With a null destination, `Kernel/StrPrint.HC` allocates `STR_LEN`
-bytes before reading the format. `StrPrintJoinHC` makes this allocation
-through `_MALLOC` and passes it to `CPrintOut`. Direct C++ callers
+bytes before reading the format. `Kernel/StrPrint.asm` keeps the entry
+for `StrPrintJoin` next to `StrPrint` and the other variadic formatters.
+`StrPrintJoinHC` allocates the buffer through `_MALLOC` and passes it
+to `CPrintOut`. Direct C++ callers
 allocate the same buffer in `CPrintOut`. The first
 missing argument leaves that allocation in place. Bulk copies and padding
 stop at each `MSize` boundary so the next allocation matches `SPutChar`,

@@ -78,10 +78,10 @@ static void Write64(Bytes &disc,size_t pos,uint64_t value)
     disc.at(pos+i)=value>>(i*8);
 }
 
-// TempleOS V5.03 RedSea DVD. The reference StartOS.HC.Z is the last
-// file. Append a plain StartOS.HC to the copy and redirect its entry.
+// The V5.03 DVD ends with StartOS.HC.Z. Redirect that entry in the copy.
+// A packed replacement keeps the original name and compression flag.
 inline void PrepareStockDVD(const fs::path &input,const fs::path &output,
-                            const std::string &start,const Bytes &image={})
+                            const std::string &start,const Bytes &image={},bool packed=false)
 {
   Check(!fs::exists(output),"Choose a new output file for the test DVD");
   auto disc=FileRead(input);
@@ -126,8 +126,10 @@ inline void PrepareStockDVD(const fs::path &input,const fs::path &output,
   for (size_t i=first-97;i<first-97+CeilDiv(start.size(),512);i++)
     disc[bitmap+i/8]|=1u<<(i%8);
   Write64(disc,base+16,end-88);
-  disc[entry+1]=8;
-  disc[entry+12]=disc[entry+13]=0;
+  if (!packed) {
+    disc[entry+1]=8;
+    disc[entry+12]=disc[entry+13]=0;
+  }
   Write64(disc,entry+40,first);
   Write64(disc,entry+48,start.size());
   std::ofstream out(output,std::ios::binary);

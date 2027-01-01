@@ -149,14 +149,15 @@ Bool NativeAssemblyRows()
 {
   CHashExport *idle=HashFind("SYS_IDLE_PT",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   U8 *utils=":/Kernel/KUtils.asm",*ex=":/Compiler/CExcept.asm";
+  U8 *print=":/Kernel/StrPrint.asm";
   return idle && NativeCodeRow(idle->val,-1,0xF4,":/Kernel/Sched.asm","HLT") &&
     NativeCodeRow(&BlkWrite,-1,0xC3,utils,"BLK_TRANSFER BlkReadHC,") &&
     NativeCodeRow(&BlkWriteZero,-1,0xC3,utils,"BLK_TRANSFER BlkWriteHC,") &&
-    NativeCodeRow(&StrPrint,-36,0xE8,utils,"HC_INVOKE_USER") &&
-    NativeCodeRow(&StrPrint,-31,0xFF,utils,"RDX") &&
-    NativeCodeRow(&StrPrint,-29,0xE9,utils,"HC_INVOKE_LEAVE") &&
-    NativeCodeRow(&StrPrint,-24,0x55,utils,"PUSH") &&
-    NativeCodeRow(&StrPrint,-1,0xC3,utils,"RET") &&
+    NativeCodeRow(&StrPrint,-36,0xE8,print,"HC_INVOKE_USER") &&
+    NativeCodeRow(&StrPrint,-31,0xFF,print,"RDX") &&
+    NativeCodeRow(&StrPrint,-29,0xE9,print,"HC_INVOKE_LEAVE") &&
+    NativeCodeRow(&StrPrint,-24,0x55,print,"PUSH") &&
+    NativeCodeRow(&StrPrint,-1,0xC3,print,"RET") &&
     NativeCodeRow(&LexExcept,120,0x55,ex,"PUSH") &&
     NativeCodeRow(&LexExcept,127,0xE8,ex,"ThrowHC") &&
     NativeCodeRow(&LexExcept,133,0x0B,ex,"UD2") &&
