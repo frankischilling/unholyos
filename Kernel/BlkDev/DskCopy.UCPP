@@ -178,22 +178,10 @@ extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   auto *dv=dirc->dv;
   int64_t res=0;
-  if (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) {
-    struct CDelete {
-      CDirContext *dirc;
-      CExeFrame frame;
-      uint8_t del_dir,print_msg;
-    } call{dirc,frame,del_dir,print_msg};
-    auto run=[](void *context) {
-      auto &c=*static_cast<CDelete *>(context);
-      auto *drive=c.dirc->dv;
-      return c.frame.Invoke(drive,drive->fs_type==FSt_REDSEA?RedSeaFilesDelHC:FAT32FilesDelHC,
-                            CurrentTask()->cur_dir,c.dirc->mask,0,c.del_dir,c.print_msg);
-    };
-    res=FileCleanup(dirc,[](void *owner) {
-      DirContextDelChecked(static_cast<CDirContext *>(owner),false);
-    },&call,run);
-  } else
+  if (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)
+    res=frame.Invoke(dv,dv->fs_type==FSt_REDSEA?RedSeaFilesDelHC:FAT32FilesDelHC,
+                     CurrentTask()->cur_dir,dirc->mask,0,del_dir,print_msg);
+  else
     caller.Error("File System Not Supported\n",0,nullptr);
   frame.Invoke(dirc,DirContextDelHC,true);
   return res;

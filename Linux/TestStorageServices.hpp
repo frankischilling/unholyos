@@ -63,6 +63,14 @@ constexpr auto stream_call_exceptions=[] {
     errors[i]=errors[i+20]="BlkDev";
   return errors;
 }();
+constexpr auto recovery_exceptions=[] {
+  std::array<std::string_view,24> errors;
+  size_t n=0;
+  for (int i=0;i<3;i++)
+    for (const auto *tag:{"BlkDev","BlkDev","Drv","BlkDev","BlkDev","Drv",i?"File":"Drv","Drv"})
+      errors[n++]=tag;
+  return errors;
+}();
 constexpr auto open_call_exceptions=[] {
   std::array<std::string_view,42> errors;
   size_t n=0;
@@ -152,6 +160,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Stream buffer FFFFFFFF FFFFFFFF DONE\n", stream_buffer_exceptions, true},
     {"stream-calls", "/StreamCalls.HC", "", "Stream calls ",
      "DONE", "Stream calls FFFFF FFFFF FFFFF FFFFF 3FFF DONE\n", stream_call_exceptions, true},
+    {"stream-recovery", "/StreamRecovery.HC", "", "Stream recovery ",
+     "DONE", "Stream recovery 1FFFFFFFFFFF 1FFFFFFFFFFF 1FFFFFFFFFFF DONE\n", recovery_exceptions, true},
     {"open-calls", "/OpenCalls.HC", "", "Open calls ",
      "DONE", "Open calls FFFFFFFFFFFF DDFFBFDDFFBF DDFFBFDDFFBF 1D03901D0390 7F DONE\n", open_call_exceptions, true},
     {"whole-file-full", "/WholeFileFull.HC", "", "Whole file full ",

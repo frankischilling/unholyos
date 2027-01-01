@@ -17,6 +17,7 @@ StreamOpenErrors
 StreamOpenNative
 StreamBuffer
 StreamCalls
+StreamRecovery
 OpenCalls
 FatDriveCalls
 InitCalls
