@@ -72,9 +72,9 @@ static int TestStockDesktop(int argc, char **argv, bool reference, CDesktopTest 
   try {
     fs::create_directories(dir);
     const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
-    CMonitor vm(argv[2], argv[3], dir, FrameMachine(accel), "512", false, {}, false, reference);
-    vm.Connect(accel);
-    const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
+    CTerminalBoot guest(argv[2],argv[3],dir,accel,reference);
+    auto &vm=*guest.monitor;
+    const auto boot=guest.Boot();
     DriveCharacterGraphics(vm, dir, boot, reference, false, false, false,
                            false, false, false, false, false, {}, {},
                            0x20000000, {}, CStockStartup::None,

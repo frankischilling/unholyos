@@ -11,12 +11,13 @@ struct CDesktopBoot
   bool resume=false,kvm=false;
 
   CDesktopBoot(const fs::path &media,std::string_view mode,std::string_view machine,
-               bool debugcon,bool plain_dvd)
+               bool debugcon,bool plain_dvd,bool terminal=false)
   {
     auto root=std::getenv("CI_DESKTOP_DIR");
     kvm=machine=="pc,accel=kvm" || machine=="pc,accel=kvm:tcg";
     if (!root || !*root || !plain_dvd ||
-        (media.filename()!="unholyos.iso" && media.filename()!="unholyos-probes.iso") ||
+        (terminal ? media.filename()!="unholyos-test.iso" :
+         media.filename()!="unholyos.iso" && media.filename()!="unholyos-probes.iso") ||
         (!kvm && machine!="pc" && machine!="pc,accel=tcg"))
       return;
     // Bling skips a frame when the first 20 rows take more than 100 ms.
@@ -88,10 +89,13 @@ struct CDesktopBoot
     throw std::runtime_error("Desktop snapshot timed out");
   }
 
-  std::string Boot(CMonitor &vm,const fs::path &serial)
+  std::string Boot(CMonitor &vm,const fs::path &serial,bool modules=false)
   {
+    auto cold=[&] {
+      return modules ? vm.WaitSerial(serial,BOOT_MARKER,0,30s,{},true) : vm.Boot(serial);
+    };
     if (state.empty())
-      return vm.Boot(serial);
+      return cold();
 
     const auto stream=(state/"memory.bin").string();
     const auto log=state/"boot.log";
@@ -104,7 +108,7 @@ struct CDesktopBoot
       return text;
     }
 
-    auto text=vm.Boot(serial);
+    auto text=cold();
     vm.Command(R"({"execute":"stop"})");
     vm.Command(R"({"execute":"migrate-set-parameters","arguments":{"max-bandwidth":2147483648}})");
     vm.Command(R"({"execute":"migrate","arguments":{"uri":"file:)"+stream+"\"}}");
@@ -118,5 +122,36 @@ struct CDesktopBoot
     fs::rename(tmp,log);
     std::cout<<"Saved desktop in "<<state<<'\n';
     return text;
+  }
+};
+
+// Only terminal tests with the same drive, CPU and console can share a boot.
+// Keep the startup probes and the first keyboard input on opposite sides
+// of the save. The resumed VM runs its own desktop checks.
+struct CTerminalBoot
+{
+  CDesktopBoot start;
+  std::unique_ptr<CMonitor> monitor;
+  fs::path serial;
+  bool reference;
+
+  CTerminalBoot(const char *qemu,const fs::path &media,const fs::path &dir,
+                const char *accel,bool stock,CMonitorCPU cpu="1",
+                const char *memory="512",bool interactive=true)
+    :start(media,{},FrameMachine(accel),stock,
+           interactive && !stock && std::string_view(memory)=="512" &&
+           std::string_view(cpu.count)=="1" && std::string_view(cpu.model)=="qemu64",true),
+     serial(dir/"serial.log"),reference(stock)
+  {
+    auto launch=[&](bool resume) {
+      return std::make_unique<CMonitor>(qemu,media,dir,CMonitorMachine{FrameMachine(accel),resume},
+                                        memory,false,fs::path{},false,stock,false,fs::path{},cpu);
+    };
+    monitor=start.Connect(launch,accel,30s);
+  }
+
+  std::string Boot(bool modules=false)
+  {
+    return reference ? std::string{} : start.Boot(*monitor,serial,modules);
   }
 };

@@ -121,14 +121,13 @@ static int TestTextProgram(int argc, char **argv, bool reference,
         VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                               probe.source+1);
     const auto *accel=reference ? nullptr : TextProbeAccel(argv[1]);
-    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,
-                reference,false,{},cpus);
-    vm.Connect(accel);
+    CTerminalBoot guest(argv[2],argv[3],dir,accel,reference,cpus);
+    auto &vm=*guest.monitor;
     std::string boot;
     if (!reference) {
       // A single requested result can share a DVD with many startup probes.
       vm.ResetDeadline(60s);
-      boot=vm.WaitSerial(dir/"serial.log",BOOT_MARKER,0,30s,{},true);
+      boot=guest.Boot(true);
     }
     DriveCharacterGraphics(
         vm, dir, boot, reference, false,

@@ -529,18 +529,30 @@ It groups guests that use the same DVD, accelerator and debug console.
 The first four Make slots start different desktops when possible. A
 cold boot adds ten seconds for software emulation or eight for KVM.
 The planner can split a software group if keeping it together would
-add a minute of work across four slots.
+add 40 seconds of work across four slots. It moves desktop starts up
+by eight seconds in the queue and uses short independent tests to
+fill the last slots.
 
 The KVM estimates use the PR and main runs for #1665 and #1666.
-On 20 runners the planner groups 43 KVM targets around ten desktop
-saves. A target can also boot a separate guest. For example, the task
-and memory reports each check four CPUs as well as one.
+The #1668 PR and main runs each saved ten KVM desktops, restored
+33 and ran all 572 guest sessions per compiler. A target can also boot
+a separate guest. The task and memory reports each check four CPUs
+as well as one.
+
+The terminal estimates use the main runs for #1666, the PR runs for
+#1667 and both sets for #1668. On 20 runners the planner groups 37 terminal
+targets around three software and two KVM boots. The distribution
+and probe DVDs have seven KVM groups between them. The installer
+keeps its own runner.
 
 Each hosted shard gives `CI_DESKTOP_DIR` a new, empty directory in
 the runner's temporary storage. With one CPU and 512 MiB, the first
 eligible test saves its VM at the kernel marker before sending any
-input. The read-only distribution DVD and the copy with extra test
-files (`unholyos-probes.iso`) have separate saves.
+input. The distribution DVD, the copy with extra probes
+(`unholyos-probes.iso`) and the terminal DVD (`unholyos-test.iso`)
+have separate saves. Only the default qemu64 CPU can share a terminal
+boot. Tests with extra drives or serial sockets start from power on.
+
 Other tests that start during the save boot normally. Later tests start
 a new QEMU process and load a private copy of the saved desktop. Each
 still checks the prompt and runs its own guest commands. The saved boot
@@ -564,8 +576,8 @@ had the last digit before the line ending arrived.
 
 `CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 165 targets.
 Six runners get eight accelerated targets each and thirteen get nine.
-The installer keeps its own runner. `TestPlan --kvm` tells the workflow
-when to allow access to `/dev/kvm`. The list includes the DolDoc links,
+`TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
+The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
 tour macros, search and debugging, source maps, task reports, statement
 diagnostics and four OS suite tests. It also includes processor services,
