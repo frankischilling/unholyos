@@ -135,11 +135,11 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     if (grab_unwind && !reference)
       VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowGrabUnwindProbe.HC","WindowGrabUnwindProbe.HC");
     fs::create_directories(dir);
-    CMonitor vm(qemu, iso, dir, "pc", "512", false, {}, false, reference);
-    vm.Connect();
+    CTerminalBoot guest(qemu,iso,dir,nullptr,reference);
+    auto &vm=*guest.monitor;
     // The full distribution can take longer to boot alongside other QEMU tests.
     vm.ResetDeadline(90s);
-    auto boot = reference ? std::string{} : vm.Boot(dir / "serial.log");
+    auto boot=guest.Boot();
     CCharacterGraphicsTest t{.vm = vm,
                              .dir = dir,
                              .boot = boot,

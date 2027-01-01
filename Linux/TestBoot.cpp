@@ -1,5 +1,6 @@
 #include "TestBootMedia.hpp"
 #include "TestQemuMonitor.hpp"
+#include "TestDesktopBoot.hpp"
 #include "TestKernelBoot.hpp"
 #include "TestBootHeap.hpp"
 #include "TestVgaGames.hpp"
@@ -634,12 +635,13 @@ int main(int argc, char **argv)
                                   probe.source+1);
       }
       const auto *accel=TextProbeAccel(mode);
-      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
-      vm.Connect(accel);
+      CTerminalBoot guest(argv[2],argv[3],dir,accel,reference);
+      auto &vm=*guest.monitor;
       if (!reference && (debugger || unhandled || user_terminal)) {
-        // Keep the initial 30-second display deadline. BootProbe still
-        // has to run its compiler tests before Adam starts the terminal.
-        vm.WaitSerial(dir/"serial.log","UnholyOS: text base ");
+        // Keep the 30-second display deadline on cold boots. Restores
+        // read the text address from the saved startup log in WaitDesktop.
+        if (!guest.start.resume)
+          vm.WaitSerial(dir/"serial.log","UnholyOS: text base ");
         vm.ResetDeadline(90s);
       }
       std::span<const CTextProbe> probes = doc_tree_probes;
@@ -687,7 +689,7 @@ int main(int argc, char **argv)
         probes = dictionary_probes;
       else if (aot)
         probes = doc_tree_aot_probes;
-      DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
+      DriveCharacterGraphics(vm, dir, guest.Boot(),
                              reference, false, false, false, false, false,
                              false, false, false, probes, {}, 0x20000000,
                              once && !reference ? "Once startup 2A 2 2" : "",
@@ -1786,9 +1788,9 @@ int main(int argc, char **argv)
                                 mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
       const auto *accel=TextProbeAccel(mode);
-      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),memory,false,{},false,
-                  reference,false,{},TextProbeCPU(mode));
-      vm.Connect(accel);
+      CTerminalBoot guest(argv[2],argv[3],dir,accel,reference,TextProbeCPU(mode),memory,
+                          text_probes.empty());
+      auto &vm=*guest.monitor;
       const bool combined_storage=mode=="--storage-services" || mode=="--storage-io" ||
                                   mode=="--storage-iso";
       if (combined_storage || mode=="--database")
@@ -1878,13 +1880,12 @@ int main(int argc, char **argv)
                  flood_fill || blot || sprite_flood || music_demo ||
                  !text_probes.empty())
         DriveCharacterGraphics(
-            vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
+            vm, dir, guest.Boot(), reference,
             tic, breaks, screen_capture, spline, flood_fill, blot, sprite_flood,
             music_demo, text_probes, {},
             large_memory ? 0xC0000000ULL : 0x20000000ULL);
       else
-        DriveDataBase(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
-                      std::string_view(argv[1]) == "--form");
+        DriveDataBase(vm,dir,guest.Boot(),reference,mode=="--form");
       vm.Command(R"({"execute":"quit"})");
       if (argc == 4)
         fs::remove_all(dir);

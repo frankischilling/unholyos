@@ -162,10 +162,9 @@ static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
     auto run = [&](const fs::path &capture, CDesktopTest test) {
       fs::create_directories(capture);
       const auto *accel=reference ? nullptr : std::getenv("FRAME_ACCEL");
-      CMonitor vm(argv[2],argv[3],capture,FrameMachine(accel),"512",false,{},false,reference);
-      vm.Connect(accel);
-      DriveCharacterGraphics(vm, capture,
-                             reference ? "" : vm.Boot(capture / "serial.log"),
+      CTerminalBoot guest(argv[2],argv[3],capture,accel,reference);
+      auto &vm=*guest.monitor;
+      DriveCharacterGraphics(vm,capture,guest.Boot(),
                              reference, false, false, false, false, false,
                              false, false, false, {}, {}, 0x20000000, {},
                              CStockStartup::None, test);

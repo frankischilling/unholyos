@@ -27,8 +27,8 @@ static bool FourCPUs(std::string_view target)
 }
 
 // Scheduling hints only. TestBoot checks the actual machine and media.
-enum {DVD=1,DVD_DEBUG=2,PROBES=4,PROBES_DEBUG=8,
-      KVM_DVD=16,KVM_DVD_DEBUG=32,KVM_PROBES=64};
+enum {DVD=1,DVD_DEBUG=2,PROBES=4,PROBES_DEBUG=8,TEST_DVD=16,
+      KVM_DVD=32,KVM_DVD_DEBUG=64,KVM_PROBES=128,KVM_TEST=256};
 static constexpr unsigned cold_boot_seconds=10,kvm_boot_seconds=8;
 
 struct CTestEstimate
@@ -44,7 +44,7 @@ static CTestEstimate Estimate(std::string_view target)
   // Count every boot in the recipe and estimate host-only work locally.
   // Bling and CPURep run alone, so charge them for all four Make slots.
   static constexpr CTestEstimate weights[]{
-      {"test-ac-callbacks", 10},
+      {"test-ac-callbacks", 4, TEST_DVD},
       {"test-account-home", 5},
       {"test-adam-heap", 5, DVD_DEBUG},
       {"test-adam-help", 5, DVD},
@@ -99,10 +99,10 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-boot-case-no-hpet", 10},
       {"test-boot-case-q35", 5},
       {"test-boot-case-secondary-slave", 25},
-      {"test-boot-database", 15},
+      {"test-boot-database", 10, KVM_TEST},
       {"test-boot-database-persistent", 25},
       {"test-boot-graphics", 30},
-      {"test-boot-music", 55},
+      {"test-boot-music", 50, TEST_DVD},
       {"test-boot-ram-dvd", 20},
       {"test-boot-ram-hd", 30},
       {"test-boot-sources-null", 10},
@@ -129,7 +129,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-color-conversions", 5},
       {"test-comm", 20},
       {"test-compiler-defines", 5},
-      {"test-compiler-diagnostic", 25},
+      {"test-compiler-diagnostic", 4, KVM_TEST},
       {"test-compiler-failures-adam-core", 30},
       {"test-compiler-failures-adam-graphics-editor", 15},
       {"test-compiler-failures-adam-graphics-init", 15},
@@ -151,12 +151,12 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-dc-callback-identity", 5, DVD_DEBUG},
       {"test-dc-native", 5, DVD_DEBUG},
       {"test-debug-distro", 5},
-      {"test-debugger", 50},
+      {"test-debugger", 29, KVM_TEST},
       {"test-debugger-demos", 15, DVD_DEBUG},
-      {"test-demo-blot", 15},
-      {"test-demo-screen-capture", 15},
-      {"test-demo-spline", 15},
-      {"test-demo-tic-tac-toe", 45},
+      {"test-demo-blot", 4, TEST_DVD},
+      {"test-demo-screen-capture", 4, TEST_DVD},
+      {"test-demo-spline", 4, TEST_DVD},
+      {"test-demo-tic-tac-toe", 37, KVM_TEST},
       {"test-dev-info", 10},
       {"test-dictionary-generator", 25},
       {"test-dictionary-install", 30},
@@ -174,17 +174,17 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-distro-dvd-boot", 20},
       {"test-distro-hd-startup", 10},
       {"test-distro-tour", 20},
-      {"test-doc-bin-commands", 10},
-      {"test-doc-border-labels", 15},
-      {"test-doc-border-title", 15},
+      {"test-doc-bin-commands", 4, TEST_DVD},
+      {"test-doc-border-labels", 4, TEST_DVD},
+      {"test-doc-border-title", 5, TEST_DVD},
       {"test-doc-callbacks", 35},
       {"test-doc-clipboard", 30},
       {"test-doc-display", 15, DVD_DEBUG},
       {"test-doc-find", 40},
-      {"test-doc-graphics", 45},
-      {"test-doc-highlight", 15},
+      {"test-doc-graphics", 32, KVM_TEST},
+      {"test-doc-highlight", 4, TEST_DVD},
       {"test-doc-list", 10, KVM_DVD},
-      {"test-doc-macro", 25},
+      {"test-doc-macro", 14, KVM_TEST},
       {"test-doc-plain-toggle", 5},
       {"test-doc-print", 5},
       {"test-doc-recalc-entries", 5},
@@ -195,8 +195,8 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-doc-to-txt", 5},
       {"test-doc-tree", 15},
       {"test-doc-undo", 5},
-      {"test-doc-widget-content", 30},
-      {"test-doc-widget-controls", 25},
+      {"test-doc-widget-content", 20, KVM_TEST},
+      {"test-doc-widget-controls", 17, KVM_TEST},
       {"test-doldoc-conversion", 5, DVD},
       {"test-doldoc-demos", 5, DVD},
       {"test-doldoc-editor", 30, KVM_DVD_DEBUG},
@@ -226,7 +226,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-elephant-walk", 5, DVD},
       {"test-elijah", 20, DVD},
       {"test-endian", 5},
-      {"test-extended-ascii", 15},
+      {"test-extended-ascii", 6, TEST_DVD},
       {"test-extern-import-option", 10},
       {"test-f64-file-demos", 15, DVD},
       {"test-face-native", 10, DVD_DEBUG},
@@ -235,7 +235,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-file-backed-redsea", 5},
       {"test-file-bmp", 5},
       {"test-file-diff", 15},
-      {"test-file-manager", 45},
+      {"test-file-manager", 37, KVM_TEST},
       {"test-file-templates", 10, PROBES},
       {"test-fill-tri", 5, DVD},
       {"test-fixed-array-init", 10},
@@ -275,7 +275,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-home-snippets", 20, DVD},
       {"test-home-startup", 10},
       {"test-horizontal-lines", 10, PROBES},
-      {"test-host-disc", 15},
+      {"test-host-disc", 4, TEST_DVD},
       {"test-host-modules", 5},
       {"test-infile-demos", 10, KVM_DVD},
       {"test-ink-native", 10, DVD_DEBUG},
@@ -290,9 +290,9 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-kernel-cfg-ide", 35},
       {"test-kernel-mp", 20},
       {"test-key-map", 5},
-      {"test-keyboard-callbacks", 15},
+      {"test-keyboard-callbacks", 4, TEST_DVD},
       {"test-keyboard-lookup", 5, DVD_DEBUG},
-      {"test-keyboard-shortcuts", 15},
+      {"test-keyboard-shortcuts", 4, TEST_DVD},
       {"test-keyboard-sound-demos", 5, DVD},
       {"test-language-templates", 10, PROBES},
       {"test-late-imports", 5},
@@ -315,14 +315,14 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-matrix-native", 5, DVD_DEBUG},
       {"test-memory-dump", 5},
       {"test-memory-report", 10, KVM_DVD_DEBUG},
-      {"test-menu-diagnostic", 30},
+      {"test-menu-diagnostic", 5, KVM_TEST},
       {"test-mesh-native", 5, DVD_DEBUG},
       {"test-mini-compiler", 5, DVD},
       {"test-mixed-chain", 5},
       {"test-mount-partition", 10},
       {"test-mount-whole", 15},
       {"test-mouse-demo", 5, DVD},
-      {"test-mouse-grid", 20},
+      {"test-mouse-grid", 4, TEST_DVD},
       {"test-mouse-state", 15, DVD_DEBUG},
       {"test-mp-radix", 20},
       {"test-multicore-demos-1", 20, DVD},
@@ -356,7 +356,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-pci-bios", 5},
       {"test-pci-interrupts-1", 10, PROBES},
       {"test-pci-interrupts-4", 15},
-      {"test-personal-menu", 15},
+      {"test-personal-menu", 4, KVM_TEST},
       {"test-pick-3d", 5, DVD},
       {"test-pick-demo", 5, DVD},
       {"test-pointer-right", 5, DVD},
@@ -369,7 +369,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-primes-1", 5, DVD},
       {"test-primes-4", 10},
       {"test-processor-services", 10},
-      {"test-progress", 25},
+      {"test-progress", 21, KVM_TEST},
       {"test-prompt-path", 5},
       {"test-psalmody", 10, DVD},
       {"test-qemu-start", 1},
@@ -419,7 +419,7 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-sprite-plot-3d", 5, DVD},
       {"test-sprite-raw", 5, DVD},
       {"test-sprite-records", 5, DVD_DEBUG},
-      {"test-sprite-resource-actions", 40},
+      {"test-sprite-resource-actions", 28, KVM_TEST},
       {"test-sprite-sidebar", 5, DVD_DEBUG},
       {"test-sprite-text", 5},
       {"test-sprite-transform", 5, DVD_DEBUG},
@@ -485,9 +485,9 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-task-cleanup-2", 15},
       {"test-task-output", 15},
       {"test-task-report", 15, KVM_DVD},
-      {"test-task-shortcuts", 15},
+      {"test-task-shortcuts", 4, TEST_DVD},
       {"test-task-wait", 10},
-      {"test-terminal-file-menu", 35},
+      {"test-terminal-file-menu", 30, KVM_TEST},
       {"test-text-desktop", 10},
       {"test-text-foreground", 10, DVD_DEBUG},
       {"test-the-dead", 5, DVD},
@@ -517,8 +517,8 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-uasm-jit", 5},
       {"test-unary-types", 10},
       {"test-usb-hid", 5},
-      {"test-user-terminal", 20},
-      {"test-utility-commands", 10},
+      {"test-user-terminal", 8, KVM_TEST},
+      {"test-utility-commands", 4, TEST_DVD},
       {"test-vga-sprite-animations", 5, DVD},
       {"test-vmware-catalog-media", 10},
       {"test-vmware-clock-reader", 5},
@@ -533,15 +533,15 @@ static CTestEstimate Estimate(std::string_view target)
       {"test-wallpaper-fish", 5, DVD},
       {"test-waveform", 5},
       {"test-web-log-demos", 15, PROBES},
-      {"test-webcam-window", 15},
+      {"test-webcam-window", 4, TEST_DVD},
       {"test-whap", 5, DVD},
-      {"test-window-border-unwind", 15},
-      {"test-window-doc-release-unwind", 20},
+      {"test-window-border-unwind", 4, TEST_DVD},
+      {"test-window-doc-release-unwind", 6, TEST_DVD},
       {"test-window-grab", 15, DVD},
-      {"test-window-grab-unwind", 15},
+      {"test-window-grab-unwind", 4, TEST_DVD},
       {"test-window-overlays", 5, DVD_DEBUG},
-      {"test-window-pixel-bounds", 15},
-      {"test-window-pointer", 20},
+      {"test-window-pixel-bounds", 4, TEST_DVD},
+      {"test-window-pointer", 12, TEST_DVD},
       {"test-window-points", 10, DVD_DEBUG},
       {"test-window-pump", 10, DVD_DEBUG},
       {"test-window-startup", 15},
@@ -677,8 +677,10 @@ int main(int argc,char **argv) try
     if (target=="test-processor-services" || target=="test-predator-prey-4")
       return 90U;
     const auto test=Estimate(target);
-    // Give each KVM desktop a chance to start early enough for reuse.
-    return test.seconds+(test.desktop>=KVM_DVD?kvm_boot_seconds:0);
+    // Give both kinds of desktop a head start. Leave short, independent
+    // tests until last so they can fill the remaining slots.
+    const unsigned head_start=test.desktop?8:0;
+    return test.seconds+head_start;
   };
   std::stable_sort(tests.begin(),tests.end(),[&](const auto &a,const auto &b) {
     return priority(a)>priority(b);
@@ -703,15 +705,15 @@ int main(int argc,char **argv) try
     const auto test=Estimate(target);
     auto &shard=*std::ranges::min_element(shards,{},[=](const Shard &s) {
       // The first KVM boot includes the desktop save. Prefer a matching
-      // runner until it has three more accelerated tests than the others.
+      // runner until it has five more accelerated tests than the others.
       const bool match=test.desktop&s.desktops;
       const bool cold=test.desktop>=KVM_DVD && !match;
       const bool other=test.desktop && test.desktop<KVM_DVD &&
                        (s.desktops&(KVM_DVD-1)) && !match;
       const bool full=accelerated && s.accelerated>=accelerated_share;
       return std::tuple{heavy?s.heavy:0U,full,
-                        accelerated?s.accelerated+(cold && !full?3U:0U):0U,
-                        s.seconds+(other?60U:0U)};
+                        accelerated?s.accelerated+(cold && !full?5U:0U):0U,
+                        s.seconds+(other?40U:0U)};
     });
     shard.accelerated+=accelerated;
     if (heavy)
