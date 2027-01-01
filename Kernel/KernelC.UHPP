@@ -741,13 +741,13 @@ extern "C" void MPIntAll(uint8_t num);
 extern "C" void MPNMInt();
 extern "C" [[gnu::noinline]] CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,
     const char *name,int64_t target_cpu,CTask *parent,int64_t stk_size,
-    uint64_t flags,bool holyc);
+    uint64_t flags,bool holyc,CExeFrame frame={});
 
 extern "C" void MPHalt();
 
 extern "C" [[gnu::noinline]] CJob *JobQue(uintptr_t addr,uint8_t *data,
     int64_t target_cpu,int64_t flags,int64_t job_code,const char *aux_str,
-    int64_t aux1,int64_t aux2,bool holyc);
+    int64_t aux1,int64_t aux2,bool holyc,CExeFrame frame={});
 
 extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
 extern "C" uint16_t PCIReadU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg);

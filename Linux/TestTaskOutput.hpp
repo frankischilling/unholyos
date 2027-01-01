@@ -35,6 +35,8 @@ constexpr CTextProbe task_output_probes[]{
      "Input jobs 3F DONE\n",{},true},
     {"job-frames","/JobFrames.HC","","Job frames ","DONE",
      "Job frames FFFFFFFFFFFFFFF DONE\n",job_frame_exceptions,true},
+    {"stack-jobs","/TaskStackFrames.HC","","Stack jobs ","DONE",
+     "Stack jobs 7FF DONE\n",{},true},
     {"home-frames","/HomeFrames.HC","","Home frames ","DONE",
      "Home frames 33F 3FF DONE\n",{},true},
     {"registry-frames","/RegistryFrames.HC","","Registry frames ","DONE",
@@ -80,6 +82,8 @@ constexpr CTextProbe task_wait_probes[]{
     {"key-queue", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
      "Key queue 1F 0/1 DONE\n", {}, true}};
 constexpr CTextProbe task_queue_smp[]{
+    {"stack-jobs-smp","/TaskStackFrames.HC","","Stack jobs ","DONE",
+     "Stack jobs 7FF DONE\n",{},true},
     {"spawn-dispatch","/SpawnDispatchProbe.HC","","Spawn dispatch ","DONE",
      "Spawn dispatch FFF DONE\n",{},true},
     {"key-queue-smp", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",

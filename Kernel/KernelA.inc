@@ -458,7 +458,8 @@ EXTERN %1
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 ; An optional fifth argument runs on the original HolyC stack.
 ; HC_TASK_ARGS appends the native holyc flag after the stack arguments.
-; A sixth argument gives Spawn a CExeFrame after that flag.
+; A sixth argument adds CExeFrame after that flag. Place any alignment
+; padding above the whole frame so its two words stay together.
 ; Nearby wrappers with the same stack cleanup can jump to one direct
 ; branch. Keep each CALL and its return address in the named wrapper.
 ; Only direct branches become targets, so there is at most one extra hop.
@@ -482,13 +483,13 @@ EXTERN %1
 %1:
 %ifidni %5,HC_TASK_ARGS
 	HC_FRAME_SETUP 6
-%if %0=6
-	HC_FRAME_STACK 6,1
-%endif
 %if %3=8
 	PUSH	RAX
 %elif %3!=7
 	%error "Task entries take seven or eight arguments"
+%endif
+%if %0=6
+	HC_FRAME_STACK 6,1
 %endif
 	PUSH	BYTE 1
 %if %3=8

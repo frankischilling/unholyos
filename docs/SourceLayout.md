@@ -939,10 +939,12 @@ places `argc` after the fixed arguments and `argv` in the next stack slot.
 compiler recognizes the declaration in `Kernel/KernelC.HH` as variadic
 and callee-cleaned. When the remaining stack meets the threshold, the
 entry discards its fixed arguments and count, then tail jumps to the
-fixed-argument callback. Otherwise it allocates a `CTaskStk`, copies the
+fixed-argument callback. Otherwise it calls `TaskStkNew` through the
+same entry as a HolyC caller. It copies the
 argument slots, and switches the active stack and `RSP` with interrupts
 disabled. It restores the preceding stack and pointer saved in the
-entry frame before freeing the temporary stack. A throw accepted on an
+entry frame before calling `Free` on the temporary stack. Both heap
+hooks see `CallStkGrow` in the caller chain. A throw accepted on an
 earlier stack skips that return cleanup, as
 in the pinned kernel. The probe restores the link and frees the
 temporary stack after observing this case. The stock threshold samples
@@ -2184,6 +2186,9 @@ release and checks when each result becomes available.
 It wakes Seth only when the queue is empty and Seth is awaiting a message.
 Seth clears its own idle bit after yielding. Both `JobQue` and `SpawnQue`
 yield on a busy queue lock and restore the caller's interrupt state.
+The server on each secondary CPU and the window manager on CPU zero
+call `TaskKillDying` through its HolyC entry. When it reclaims a task,
+`TaskDel` can follow the caller chain back to the server or window manager.
 For `JOBT_SPAWN_TASK`, `JobRunOne` unlinks the job, marks it dispatched
 and releases the lock before calling `Spawn`. An allocation exception
 leaves the job out of both queues. `ServantJobProbe.HC` checks this on
@@ -2275,13 +2280,16 @@ Native callers can release the partial request and return null.
 `Kernel/KExcept.HC::throw` saves the callers in the task. On an
 invalid CPU request, the order is `JobQue`, `SpawnQue`, `Spawn`, then
 the HolyC caller. Direct calls to `JobQue` or `SpawnQue` start with
-shorter chains. `ExceptionCallers` walks the stack once and skips the
-three possible returns to the assembly adapters for a native exception.
-It keeps the return PCs in the translated functions. The public `Caller`
-entry still walks the physical stack.
+shorter chains. `ExceptionCallers` skips the return from the C++ body
+to its adapter for a native exception. It keeps the return addresses of
+nested HolyC calls. In the editor the first address opens the throw in
+`MultiProc.UCPP`. The next two open the calls in the `SpawnQue` and
+`Spawn` adapters. The public `Caller` entry walks the physical stack.
 
 `HC_TASK_ARGS` passes the HolyC flag after the original seven or eight
-arguments. `Kernel.ld` gives each C++ body an end address so `FunSegFind`
+arguments, followed by the frame pointer and the address used for
+nested calls. In `JobQue` the alignment word follows all three.
+`Kernel.ld` gives each C++ body an end address so `FunSegFind`
 and `%p` can identify it before the source maps load. `JobQue` keeps the
 return from `MultCore` separate from `OutMem`. Sharing that instruction
 put the first address on the allocation failure or in an inline header.
@@ -14500,8 +14508,8 @@ address opens the code that runs there.
 `Kernel/KExcept.HC` walks return addresses inside the caller. In
 `Kernel/KTask.asm` and `Kernel/MultiProc.asm`, the public return labels
 inside the `Spawn`, `SpawnQue` and `JobQue` adapters precede a five-byte
-jump. The ELF sizes include this jump. The `Spawn` range also includes
-the 12-byte callback that follows it. The address probe follows both
+jump. Each ELF range includes the jump and the 12-byte callback that
+follows it. The callback ends in a second jump. The address probe follows both
 ends of each jump to the macro call in the correct file. The native body
 test also checks the boundaries of the startup, scheduler, heap,
 input, sound, graphics and ODE routines. It excludes the message after

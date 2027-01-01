@@ -4,7 +4,7 @@
 GLOBAL ExitHC,CallStkGrowHC
 GLOBAL Exit:function (Exit.end-Exit)
 EXTERN ExitCpp,ExitLogCpp,TaskExit,sys_focus_task,sys_semas,SYS_STAFF_MODE_FLAG
-EXTERN TaskStkGrowAlloc,_Z4FreePv
+EXTERN _FREE,ThrowHC
 
 SECTION .text
 BITS 64
@@ -81,11 +81,13 @@ CallStkGrowHC:
 	PUSH	R10
 	PUSH	R11
 	SUB	RSP,32
-	AND	RSP,-16
-	MOV	RDI,[RBP+STK_SIZE]
-	MOV	RSI,[RBP+STK_ARGC]
-	CALL	TaskStkGrowAlloc
-	LEA	RSP,[RBP+STK_PREV]
+	PUSH	QWORD [FS:0]
+	PUSH	QWORD [RBP+STK_SIZE]
+	CALL	TaskStkNewHC
+	MOV	RDX,[RAX+CTaskStk_SIZE]
+	SHR	RDX,3
+	CMP	RDX,[RBP+STK_ARGC]
+	JBE	.full
 	MOV	[RBP+STK_NEW],RAX
 
 	MOV	RCX,[RBP+STK_ARGC]
@@ -125,7 +127,6 @@ CallStkGrowHC:
 	PUSHFQ
 	POP	RDX
 	CLI
-	MOV	RDI,[RBP+STK_NEW]
 	MOV	RAX,[FS:0]
 	MOV	RCX,[RBP+STK_PREV]
 	MOV	[RAX+CTask_STK],RCX
@@ -133,8 +134,8 @@ CallStkGrowHC:
 	PUSH	RDX
 	POPFQ
 
-	AND	RSP,-16
-	CALL	_Z4FreePv
+	PUSH	QWORD [RBP+STK_NEW]
+	CALL	_FREE
 	MOV	RSI,[RBP-8]
 	MOV	RDI,[RBP-16]
 	MOV	R10,[RBP-24]
@@ -145,6 +146,16 @@ CallStkGrowHC:
 	MOV	RBP,[RBP]
 	MOV	RSP,RDX
 	JMP	RBX
+
+.full:
+	; Leave room for the return address after copying the arguments.
+	PUSH	RAX
+	CALL	_FREE
+	PUSH	0
+	MOV	RAX,'OutMem'
+	PUSH	RAX
+	CALL	ThrowHC
+	UD2
 
 GLOBAL TaskValidateHC
 EXTERN TaskValidateCpp

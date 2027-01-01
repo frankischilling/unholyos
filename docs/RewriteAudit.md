@@ -1036,6 +1036,15 @@ The modal `PopUp` and `PopUpPrint` cases check 11 and 13 calls
 respectively. Each checks the returned value and stack position.
 Both VMware guests returned `Job frames FFFFFFFFFFFFFFF DONE`.
 
+[TaskStackFrames.HC](../Linux/Fixtures/TaskStackFrames.HC) checks two
+stack allocations and three requests to Seth. It pairs each allocation
+with the free of the same address and follows the caller chain on all
+16 callbacks. The first stack comes from `TaskStkNew`. The second comes
+from `CallStkGrow`, which saves the old stack pointer 64 bytes below its
+frame pointer. The three requests enter through `JobQue`, `SpawnQue`
+and `Spawn`. Both single-CPU VMware guests printed `Stack jobs 7FF DONE`.
+The four-CPU test sends the requests to the next CPU.
+
 [HomeFrames.HC](../Linux/Fixtures/HomeFrames.HC) checks the user and
 servant startup hooks in Terry A. Davis's `HomeSys.HC`. Both guests
 returned `Home frames 33F 3FF DONE`. The test follows `DocTermNew`
