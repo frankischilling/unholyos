@@ -66,6 +66,65 @@ static bool FAT32ValidClus(const CDrv &dv,uint64_t c)
   return c>=2 && c<FAT32_RESERVED && c<FAT32ClusLimit(dv);
 }
 
+// Update both FAT copies, retaining the reserved high four bits of each.
+// The caller holds the drive lock. Preserve each mirror's reserved bits and
+// write immediately; the raw-write hook keeps the cached sector coherent.
+static inline bool FAT32SetLink(CDrv &dv,uint32_t c,uint32_t next)
+{
+  if ((dv.fat_blk_dirty&1) || !FAT32ValidClus(dv,c) || next>0x0FFFFFFF ||
+      (next && next<FAT32_EOC && !FAT32ValidClus(dv,next)))
+    return false;
+  uint64_t p1=uint64_t(dv.fat1)*BLK_SIZE+c*4,p2=uint64_t(dv.fat2)*BLK_SIZE+c*4;
+  uint32_t old1,old2;
+  if (!DrvFATRead(dv,c/(BLK_SIZE/4),&old1,(c%(BLK_SIZE/4))*4,4))
+    return false;
+  old2=old1;
+  if (p1!=p2 && !DrvReadBytes(dv,reinterpret_cast<uint8_t *>(&old2),p2,4))
+    return false;
+  uint32_t value1=(old1&0xF0000000)|next,value2=(old2&0xF0000000)|next;
+  if (!BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&value1),p1,4))
+    return false;
+  if (p1!=p2 && !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&value2),p2,4)) {
+    BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&old1),p1,4);
+    return false;
+  }
+  return true;
+}
+
+// DskChk clears the entries for live files in its private FAT. Only follow
+// an orphan chain when both on-disk copies still agree with that snapshot.
+static inline bool FAT32OrphanLinks(const CDrv &dv,uint32_t c,const uint32_t *map,uint32_t size)
+{
+  const auto limit=FAT32ClusLimit(dv);
+  auto *target=BlkDevLockTarget(dv.bd);
+  if (!target || !DiskLockOwned(&dv,CurrentTask()) || !DiskLockOwned(target,CurrentTask()))
+    return false;
+  uint32_t anchor=c,step=1;
+  for (uint32_t i=0;i<size;i++) {
+    if (c<2 || c>=size || c>=limit || c==dv.root_clus || !map[c])
+      return false;
+    uint32_t link,other;
+    if (!DrvFATRead(dv,c/(BLK_SIZE/4),&link,(c%(BLK_SIZE/4))*4,4) ||
+        (link && link!=map[c]) || (link&0xF0000000))
+      return false;
+    if (dv.fat1!=dv.fat2 &&
+        (!DrvReadBytes(dv,reinterpret_cast<uint8_t *>(&other),
+                       uint64_t(dv.fat2)*BLK_SIZE+uint64_t(c)*4,4) || other!=link))
+      return false;
+    // A previous orphan can already have freed this suffix.
+    if (!link || link>=FAT32_EOC)
+      return true;
+    if (i && c==anchor)
+      return false;
+    if (i==step) {
+      anchor=c;
+      step=step*2+1;
+    }
+    c=link;
+  }
+  return false;
+}
+
 static bool FAT32Link(const CDrv &dv,uint64_t c,uint32_t &next)
 {
   if (!FAT32ValidClus(dv,c) ||

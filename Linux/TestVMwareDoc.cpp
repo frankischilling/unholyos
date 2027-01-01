@@ -75,6 +75,7 @@ Free(vm_adam_line);
   start+="\n"+Source("MountFrames.HC");
   start+="\n"+Source("HexCallers.HC");
   start+="\n"+Source("DriveMaps.HC");
+  start+="\n"+Source("DiskFrames.HC");
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
   start+="\n"+Source("ImageReadEdges.HC");
@@ -501,7 +502,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Format frames ","7F 7F DONE"},
       {"Image mount errors ","FFFF DONE"},
       {"Mount frames ","3FFF DONE"},{"Hex callers ","FFFFF DONE"},
-      {"Drive maps ","1FFFFF DONE"},
+      {"Drive maps ","1FFFFF DONE"},{"Disk frames ","FFF FFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
       {"Image read edges ","FFFFFF DONE"},{"Image reset ","1FFF DONE"},
       {"Image errors ","7FFFFF FFFF DONE"},{"Image timing ","1 DONE"},

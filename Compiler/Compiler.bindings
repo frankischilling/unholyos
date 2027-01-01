@@ -1091,12 +1091,11 @@ import native GrPaletteGetCpp __unholyos_sysv.GrPaletteGetCpp
 import native GrPlotCpp __unholyos_sysv.GrPlotCpp
 import native GrPrintCpp __unholyos_sysv.GrPrintCpp
 import native Let2BlkDevCpp __unholyos_sysv.Let2BlkDevCpp
-import native RedSeaFreeClusCpp __unholyos_sysv.RedSeaFreeClusCpp
 import native ToUpperCpp __unholyos_sysv.ToUpperCpp
-import native YorNCpp __unholyos_sysv.YorNCpp
-import native _Z12DirFilesSortRP9CDirEntryb __unholyos_sysv.DirFilesSort
+import native FilesFindForRepair __unholyos_sysv.FilesFindForRepair
 import native _Z12DrvLockOwnerP4CDrv __unholyos_sysv.DrvLockOwner
 import native _Z14DrvUnlockOwnerP4CDrv __unholyos_sysv.DrvUnlockOwner
+import native FAT32OrphanChain __unholyos_sysv.FAT32OrphanChain
 import native _Z15FAT32FreeOrphanR4CDrvjj __unholyos_sysv.FAT32FreeOrphan
 import native _Z16FileWriteCheckedPKcPKhmmmRm __unholyos_sysv.FileWriteChecked
 import native FileWriteAtCpp __unholyos_sysv.FileWriteAtCpp
@@ -1551,6 +1550,8 @@ import holyc Clus2BlkHC Clus2Blk
 import holyc BlkReadHC BlkRead
 import holyc BlkWriteHC BlkWrite
 import holyc ClusNumNextHC ClusNumNext
+import holyc RedSeaFreeClusHC RedSeaFreeClus
+import holyc FAT32FreeClusHC FAT32FreeClus
 import holyc ClusReadHC ClusRead
 import holyc ClusWriteHC ClusWrite
 import holyc FileReadHC FileRead

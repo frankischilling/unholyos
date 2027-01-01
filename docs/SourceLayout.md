@@ -7013,8 +7013,8 @@ uses the `Cpp` and `HC` suffixes for the C++ functions and assembly adapters.
 
 `Kernel/StrPrint.HC` prints four caller names for each error or warning.
 `CDiagnosticCaller` preserves that order when a native call skips a HolyC
-entry. A recursive directory or disk scan contributes one entry for each
-level. `DirContextDel` reports a failed drive change through `Drv` before
+entry. The disk checker now calls each list walker through its own
+HolyC entry, including the recursive calls for subdirectories. `DirContextDel` reports a failed drive change through `Drv` before
 trying to restore the old directory. The HolyC adapter supplies the rest
 of the stack.
 
@@ -7027,12 +7027,11 @@ the color commands and newlines. After Home loads the memory reports,
 `BlkDevsSize`, `MemRepTask` and `MemRep`.
 
 `RedSeaChkDskLst` and `FAT32ChkDskLst` visit children first, update the
-caller's maps and free each directory entry. A FAT list caller may supply
-an allocation table containing flags. The walker clears each visited
-entry before asking `ClusNumNext` for the drive's link. A full drive scan
-already holds the FAT in memory. It reads links from that copy and uses
-the visited bits to track which entries it has consumed. Both paths
-compare the full 32-bit link against the end marker.
+caller's maps and free each directory entry. Each FAT pass clears
+the visited slot in the caller's map and asks `ClusNumNext` for the link
+on the drive. The root walk and the directory walker compare the full
+32-bit link with the end marker. The checker leaves room for bit `size`
+because the original range test accepts that index.
 
 The original `FAT32ChkDskLst` has no cycle check. UnholyOS saves one
 cluster number at successively doubled intervals and stops when the
@@ -7043,12 +7042,16 @@ Run `make test-disk-check test-cluster-entry` for the allocation maps,
 drive errors and declaration records. Only UnholyOS runs the cycle test.
 It restores the cached FAT link before returning.
 
-`RedSeaChkDsk` and `FAT32ChkDsk` use the recursive directory readers
-directly so a failed enumeration cannot lead to orphan repair.
-Orphan repair clears each unreferenced FAT entry in both copies and
-keeps reserved and bad-cluster entries. This prevents an orphan link
-into a live file from freeing that file's chain, which can happen when
-`FAT32ChkDsk` in the reference calls `FAT32FreeClus`.
+A read-only scan uses `FilesFind` with `FUF_RECURSE`. A repair shares
+the same guest calls but holds the disk locks and carries a completion
+flag through the walk. A failed directory change or an invalid name
+prevents the checker from treating the missing files as free space.
+
+Terry A. Davis's `FAT32ChkDsk` calls `FAT32FreeClus` for each orphan.
+UnholyOS first checks that both copies of every link agree and the file
+walk left the chain unclaimed. Only then does it release the chain.
+If an orphan links into a file, `FAT32FreeOrphan` checks the original
+entry again and clears just that link. It skips reserved and bad clusters.
 
 The distribution also includes Terry A. Davis's unchanged `DskChk.HC`.
 `make test-disk-check-source` loads it in the guest and runs the existing
@@ -9184,9 +9187,14 @@ directory context. As in Terry A. Davis's `Kernel/BlkDev/DskFind.HC`,
 each scan calls `DrvLock` before resolving the path and `DrvUnlock` on
 exit, even if the caller held the lock. `CDirScan` follows those calls,
 unlocks before `Cd` and locks again after returning from the child.
-If a read throws inside the child, the task stays there. The native
-disk checker and ISO builder keep their separate checked traversal
-through `FilesFindReadDir`.
+If a read throws inside the child, the task stays there. The ISO
+builder uses `FilesFindReadDir`. Disk repair uses `FilesFindForRepair`
+to keep the locks held even while visiting subdirectories.
+
+RedSea allocates each directory entry with `CAlloc` and copies the
+64-byte on-disk record. FAT32 calls `MAlloc` before checking the short
+name checksum, then copies the long name record or clears the entry.
+A failed name conversion passes the entry to `DirEntryDel`.
 
 The HolyC exports `RedSeaFilesFind` and `FAT32FilesFind` return the
 unsorted list in reverse disk order. They attach the caller's parent

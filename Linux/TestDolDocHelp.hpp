@@ -865,7 +865,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   test.wait_text("int64_t FAT32ChkDskLstCpp(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:FAT32ChkDskLstHC");)");
-  test.wait_text("HOLYC_CPP FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6");
+  test.wait_text("HOLYC_COMMAND FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6");
   test.key("shift-esc");
   for (const char *name:{"ROUND_DRV_TO","DRV_HEADER","CPlannedDrv","DskPrt"})
     verify_source(std::string("MN:")+name,"Adam/ABlkDev/DskPrt.HC");
