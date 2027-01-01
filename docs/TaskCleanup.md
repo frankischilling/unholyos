@@ -44,18 +44,33 @@ and leaves it alive. Otherwise it sets `TASKf_KILL_TASK` and enters
 `END_RSI_TASK` immediately. A pending Ctrl-Alt-C reaches the new focus
 after `TaskEnd` has handled the old one.
 
-`Kernel/Sched.asm` keeps the old pointer in R12 across the System V
-callback. The native task check also routes a stale pointer to Seth.
-The separate HolyC `Kill` function still checks the window manager and
-the Seth tasks.
+`Kernel/Sched.asm` leaves the old pointer in RSI across
+`TaskFocusNext`. The scheduler checks the starting task before walking
+the queue and validates the old focus again before switching FS.
+A stale pointer takes the same path as a missing focus. The direct
+HolyC entry also accepts a private circular list, as in `Kernel/Sched.HC`.
+
+`TaskLinkProbe.HC` checks the window callback with interrupts disabled.
+The saved frame pointers are 48 bytes apart from the callback to
+`CallExtNum` and 80 bytes apart from there to `TaskFocusNext`. The
+extension number, argument count, selected task and update flag are
+still on the stack. This also covers a missing extension and a queue
+where each candidate has `WIf_SELF_FOCUS` set.
+
+The HolyC `Kill` function checks the window manager and the Seth tasks.
 
 [FocusExit.HC](../Linux/Fixtures/FocusExit.HC) puts two child tasks in
 the queue. The first check observes which runs when the old focus has
 `WIf_SELF_FOCUS` set. The second queues both shortcuts and checks the old
 task's callback, wake time and flags while the new focus holds a break
 lock. The callback runs once. The original and native Workstation guests
-both print `Focus exit FF DONE`. Run `make run-vmware-doc` or the
-individual `test-task-cleanup-1` and `test-task-cleanup-2` targets.
+both print `Focus exit FF DONE`. A separate child takes focus and exits.
+Its palette callback checks that `TaskEnd` has cleared the focus, still
+holds the task lock and has yet to invalidate the signature. It looks
+up the caller after the child exits. The result is `Exit hook F DONE`.
+
+Run `make run-vmware-doc` or the individual `test-task-cleanup-1` and
+`test-task-cleanup-2` targets.
 
 ## HolyC bindings
 

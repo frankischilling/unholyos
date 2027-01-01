@@ -1,10 +1,24 @@
 // Terry A. Davis's Kernel/Sched.HC. Use private task records for both lists.
 CTask *sched_focus_seen;
-I64 sched_focus_count;
+I64 sched_focus_count,sched_focus_args;
+U8 *sched_call_pc,*sched_focus_pc;
+
+Bool SchedCaller(U8 *pc,U8 *name)
+{
+  I64 offset;
+  CHash *h=FunSegFind(pc,&offset);
+  return h && offset>0 && !StrCmp(h->str,name);
+}
 
 U0 SchedFocusTop(CTask *task,Bool update)
 {
+  I64 *bp=GetRBP,*call=*bp;
   if (task==sys_focus_task && update) {
+    sched_call_pc=Caller(1);
+    sched_focus_pc=Caller(2);
+    if (call(U8 *)-bp(U8 *)==48 && (*call)(U8 *)-call(U8 *)==80 &&
+        call[2]==EXT_WIN_TO_TOP && call[3]==2 && call[4]==task && call[5]==TRUE)
+      sched_focus_args++;
     sched_focus_seen=task;
     sched_focus_count++;
   }
@@ -39,7 +53,7 @@ U0 TaskLinkProbe()
   c->next_task=a;
   b->win_inhibit=WIF_SELF_FOCUS;
   sched_focus_seen=NULL;
-  sched_focus_count=0;
+  sched_focus_count=sched_focus_args=0;
   CLI
   old=sys_focus_task;
   save=ext[EXT_WIN_TO_TOP];
@@ -59,6 +73,9 @@ U0 TaskLinkProbe()
   sys_focus_task=old;
   ext[EXT_WIN_TO_TOP]=save;
   SetRFlags(flags);
+  if (sched_focus_args==1) bits|=32;
+  if (SchedCaller(sched_call_pc,"CallExtNum")) bits|=64;
+  if (SchedCaller(sched_focus_pc,"TaskFocusNext")) bits|=128;
   sched_focus_seen=NULL;
   Free(c);
   Free(b);

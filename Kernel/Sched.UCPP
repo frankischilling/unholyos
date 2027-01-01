@@ -1,7 +1,15 @@
 #include "KernelB.UHPP"
 
-static void TaskFocusNext(CTask *start)
+struct CFocusNext
 {
+  CTask *task,*start;
+};
+static_assert(sizeof(CFocusNext)==16 && offsetof(CFocusNext,start)==8);
+
+static CFocusNext TaskFocusNext(CTask *start,uint8_t checked)
+{
+  if (checked && !TaskValidateCpp(start))
+    start=nullptr;
   sys_focus_task = nullptr;
   if (!start)
     start = adam_task;
@@ -9,23 +17,16 @@ static void TaskFocusNext(CTask *start)
   do {
     if (!(task->win_inhibit & WIF_SELF_FOCUS)) {
       sys_focus_task = task;
-      if (auto target=ext[EXT_WIN_TO_TOP])
-        CallHolyC2(reinterpret_cast<uintptr_t>(target),reinterpret_cast<uintptr_t>(task),true);
-      return;
+      return {task,start};
     }
     task = task->next_task;
   } while (task != start);
+  return {nullptr,start};
 }
 
-extern "C" void TaskFocusNextCpp()
+extern "C" CFocusNext TaskFocusNextCpp(uint8_t checked)
 {
-  TaskFocusNext(sys_focus_task);
-}
-
-extern "C" void TaskFocusNextChecked()
-{
-  auto *start=sys_focus_task;
-  TaskFocusNext(TaskValidateCpp(start)?start:nullptr);
+  return TaskFocusNext(sys_focus_task,checked);
 }
 
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred)

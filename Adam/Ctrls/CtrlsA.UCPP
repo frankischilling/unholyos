@@ -20,12 +20,16 @@ extern "C" CCtrl *CtrlFindUniqueCpp(CTask *task, int64_t type)
   return nullptr;
 }
 
-extern "C" void CtrlsUpdate(CTask *task)
+extern "C" void CtrlsUpdate(CTask *task,CExeFrame frame)
 {
   auto *head = CtrlHead(task);
   for (auto *c = task->next_ctrl; c != head; c = c->next) {
-    if (c->update_derived_vals)
-      CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    if (auto update=c->update_derived_vals) {
+      if (frame.execute)
+        frame.Invoke(c,reinterpret_cast<void (*)()>(update));
+      else
+        CallHolyC1(update,reinterpret_cast<uintptr_t>(c));
+    }
     const bool border = c->flags & CTRLF_BORDER;
     const auto x =
         gr.pan_text_x + uint64_t(task->pix_left) - (border ? FONT_WIDTH : 0);
@@ -49,14 +53,20 @@ extern "C" bool CtrlInsideRectCpp(const CCtrl *c,int64_t x,int64_t y)
          y <= c->scrn_bottom;
 }
 
-extern "C" uint64_t CtrlInsideCpp(CCtrl *c, int64_t x, int64_t y)
+extern "C" uint64_t CtrlInside(CCtrl *c,int64_t x,int64_t y,CExeFrame frame)
 {
   if (!(c->flags & CTRLF_SHOW))
     return false;
   if (!c->inside_ctrl)
     return CtrlInsideRectCpp(c,x,y);
-  return uint8_t(CallHolyC3(c->inside_ctrl, reinterpret_cast<uintptr_t>(c),
-                            x, y));
+  if (frame.execute)
+    return uint8_t(frame.Invoke(c,reinterpret_cast<void (*)()>(c->inside_ctrl),x,y));
+  return uint8_t(CallHolyC3(c->inside_ctrl,reinterpret_cast<uintptr_t>(c),x,y));
+}
+
+extern "C" uint64_t CtrlInsideCpp(CCtrl *c,int64_t x,int64_t y)
+{
+  return CtrlInside(c,x,y,{});
 }
 
 bool DrawCtrls(CTask *task)
@@ -165,45 +175,48 @@ extern "C" void WinDerivedScrollValsUpdateCpp(CCtrl *c)
   c->bottom = uint64_t(c->top) + WIN_SCROLL_SIZE - 1;
 }
 
-static void LeftClickWinScroll(CCtrl *c, int64_t pos, int64_t range, bool down)
+struct CScrollFrame
 {
-  auto *s = static_cast<CWinScroll *>(c->state);
+  const uintptr_t *rbp;
+  int64_t (*divide)(uint64_t,int64_t,const uintptr_t *);
+};
+static_assert(sizeof(CScrollFrame)==16 && offsetof(CScrollFrame,divide)==8);
+
+static uintptr_t LeftClickWinScroll(CCtrl *c,uint64_t pixel,int64_t range,bool down,
+                                    CScrollFrame frame)
+{
+  auto *s=static_cast<CWinScroll *>(c->state);
   __atomic_fetch_or(&s->flags,WSSF_SET_TO_POS,__ATOMIC_SEQ_CST);
-  if (range)
-    s->pos = uint64_t(int64_t((uint64_t(pos) -
-                               (FONT_WIDTH - WIN_SCROLL_BORDER_BONUS)) *
-                                  (uint64_t(s->max) - s->min + 1) +
-                              range / 2) /
-                      range) +
-             s->min;
-  c->flags = down ? c->flags | CTRLF_CLICKED : c->flags & ~CTRLF_CLICKED;
-  if (c->update_derived_vals)
-    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+  // HolyC shifts the signed half range and wraps the product before IDIV.
+  const auto value=pixel*(uint64_t(s->max)-s->min+1)+(range>>1);
+  s->pos=uint64_t(frame.divide(value,range,frame.rbp))+s->min;
+  c->flags=down?c->flags|CTRLF_CLICKED:c->flags&~CTRLF_CLICKED;
+  return c->update_derived_vals;
 }
 
-extern "C" void LeftClickHWinScrollCpp(CCtrl *c, int64_t x, int64_t, uint64_t down)
+extern "C" uintptr_t LeftClickHWinScrollCpp(CCtrl *c,int64_t x,int64_t,uint64_t down,
+                                            CScrollFrame frame)
 {
-  LeftClickWinScroll(c, x,
-                     c->win_task->pix_width + 2 * WIN_SCROLL_BORDER_BONUS -
-                         WIN_SCROLL_SIZE,
-                     uint8_t(down)!=0);
+  const auto range=uint64_t(c->win_task->pix_width)+2*WIN_SCROLL_BORDER_BONUS-WIN_SCROLL_SIZE;
+  return LeftClickWinScroll(c,uint64_t(x)-(FONT_WIDTH-WIN_SCROLL_BORDER_BONUS),
+                            range,uint8_t(down)!=0,frame);
 }
 
-extern "C" void LeftClickVWinScrollCpp(CCtrl *c, int64_t, int64_t y, uint64_t down)
+extern "C" uintptr_t LeftClickVWinScrollCpp(CCtrl *c,int64_t,int64_t y,uint64_t down,
+                                            CScrollFrame frame)
 {
-  LeftClickWinScroll(c, y,
-                     c->win_task->pix_height + 2 * WIN_SCROLL_BORDER_BONUS -
-                         WIN_SCROLL_SIZE,
-                     uint8_t(down)!=0);
+  const auto range=uint64_t(c->win_task->pix_height)+2*WIN_SCROLL_BORDER_BONUS-WIN_SCROLL_SIZE;
+  return LeftClickWinScroll(c,uint64_t(y)-(FONT_HEIGHT-WIN_SCROLL_BORDER_BONUS),
+                            range,uint8_t(down)!=0,frame);
 }
 
-extern "C" void WheelChangeWinScrollCpp(CCtrl *c, int64_t delta)
+extern "C" void WheelChangeWinScrollCpp(CCtrl *c,int64_t delta,CExeFrame frame)
 {
   auto *s = static_cast<CWinScroll *>(c->state);
   __atomic_fetch_or(&s->flags,WSSF_SET_TO_POS,__ATOMIC_SEQ_CST);
   s->pos = uint64_t(s->pos) + delta;
   if (c->update_derived_vals)
-    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    frame.Invoke(c,reinterpret_cast<void (*)()>(c->update_derived_vals));
 }
 
 extern "C" void WinScrollsInitCpp(CTask *task,CExeFrame frame)
@@ -311,7 +324,7 @@ extern "C" void UpdateDerivedViewAnglesCtrlCpp(CCtrl *c)
   s->az = angle(s->sz);
 }
 
-extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, uint64_t)
+extern "C" void LeftClickViewAnglesCpp(CCtrl *c,int64_t x,int64_t y,uint64_t,CExeFrame frame)
 {
   auto *s = static_cast<CViewAngles *>(c->state);
   int64_t i = VIEWANGLES_RANGE - 1 - (y - (c->top + VIEWANGLES_SPACING));
@@ -326,7 +339,7 @@ extern "C" void LeftClickViewAnglesCpp(CCtrl *c, int64_t x, int64_t y, uint64_t)
   else
     s->sz = i;
   if (c->update_derived_vals)
-    CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
+    frame.Invoke(c,reinterpret_cast<void (*)()>(c->update_derived_vals));
 }
 
 extern "C" CCtrl *ViewAnglesNewCpp(CTask *task,CExeFrame frame)

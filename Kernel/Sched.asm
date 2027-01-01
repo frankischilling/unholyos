@@ -8,20 +8,58 @@ GLOBAL _TASK_CONTEXT_RESTORE
 GLOBAL RESTORE_RSI_TASK:function (SYS_IDLE_PT-RESTORE_RSI_TASK)
 GLOBAL _YIELD,_TASK_END_NOW,SYS_IDLE_PT
 GLOBAL TaskExit:function (TaskExit.end-TaskExit)
-EXTERN SET_FS_BASE,_RET,TaskEnd,SysHlt,cnts,SYS_SEMAS,KbdMsService
+EXTERN SET_FS_BASE,_RET,TaskEndHC,SysHlt,cnts,SYS_SEMAS,KbdMsService
 GLOBAL HANDLE_SYSF_KEY_EVENT:function (HANDLE_SYSF_KEY_EVENT.end-HANDLE_SYSF_KEY_EVENT)
 GLOBAL BREAK_FOCUS_USER:function (BREAK_FOCUS_USER.end-BREAK_FOCUS_USER)
 GLOBAL END_FOCUS_USER:function (END_FOCUS_USER.end-END_FOCUS_USER)
 GLOBAL RESTORE_FS_TASK:function (RESTORE_FS_TASK.end-RESTORE_FS_TASK)
 EXTERN sys_ctrl_alt_flags,sys_focus_task,RebootCpp,sys_winmgr_task
-EXTERN TaskFocusNextChecked,TaskValidateCpp,BreakHC,TaskRstAwaitingMsgHC
+EXTERN TaskValidateCpp,BreakHC,TaskRstAwaitingMsgHC
 
 SECTION .text
 BITS 64
 
 GLOBAL TaskFocusNextHC
-EXTERN TaskFocusNextCpp
-HOLYC_CPP TaskFocusNextHC,TaskFocusNextCpp,0
+EXTERN TaskFocusNextCpp,_CALLEXTNUM
+
+TaskFocusNextChecked:
+	MOV	EAX,1
+	JMP	TaskFocusNextHC.enter
+
+TaskFocusNextHC:
+	XOR	EAX,EAX
+.enter:
+	PUSH	RBP
+	MOV	RBP,RSP
+	; Use the two local slots for registers clobbered by the C++ call.
+	PUSH	R10
+	PUSH	R11
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	R9
+	MOV	EDI,EAX
+	AND	RSP,-16
+	CLD
+	CALL	TaskFocusNextCpp
+	LEA	RSP,[RBP-40]
+	POP	R9
+	MOV	RSI,RAX
+	MOV	RDI,RDX
+	TEST	RSI,RSI
+	JZ	.done
+	PUSH	BYTE 1
+	PUSH	RSI
+	PUSH	BYTE 2
+	PUSH	BYTE EXT_WIN_TO_TOP
+	CALL	_CALLEXTNUM
+	ADD	RSP,32
+.done:
+	POP	RDI
+	POP	RSI
+	POP	R11
+	POP	R10
+	POP	RBP
+	RET
 
 TASK_CONTEXT_SAVE:
 	PUSH	RSI
@@ -123,10 +161,7 @@ END_RSI_TASK:
 .end:
 _TASK_END_NOW:
 	CLD
-	MOV	RBX,RSP
-	AND	RSP,-16
-	CALL	TaskEnd
-	MOV	RSP,RBX
+	CALL	TaskEndHC
 	MOV	RSI,RAX
 	CALL	SET_FS_BASE
 	JMP	RESTORE_RSI_TASK
@@ -242,11 +277,7 @@ HANDLE_SYSF_KEY_EVENT:
 	JE	RESTORE_SETH_TASK_IF_READY
 	LOCK BTR DWORD [REL sys_ctrl_alt_flags],CTRL_ALT_TAB
 	JNC	.kill
-	MOV	RBX,RSP
-	AND	RSP,-16
-	CLD
 	CALL	TaskFocusNextChecked
-	MOV	RSP,RBX
 	JMP	RESTORE_FS_TASK
 .reboot:
 	AND	RSP,-16
@@ -291,13 +322,13 @@ BREAK_FOCUS_USER:
 .end:
 
 END_FOCUS_USER:
-	; Keep the former focus across the SysV window callback.
-	MOV	R12,[REL sys_focus_task]
+	MOV	RSI,[REL sys_focus_task]
+	CALL	TaskFocusNextChecked
+	MOV	R12,RSI
 	MOV	RBX,RSP
 	AND	RSP,-16
 	CLD
-	CALL	TaskFocusNextChecked
-	MOV	RDI,R12
+	MOV	RDI,RSI
 	CALL	TaskValidateCpp
 	MOV	RSP,RBX
 	MOV	RSI,R12

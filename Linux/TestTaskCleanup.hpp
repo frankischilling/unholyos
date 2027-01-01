@@ -22,8 +22,9 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   test.wait_text("Exit frames 1FF DONE");
   std::cout<<"Exit frames 1FF DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/FocusExit.HC"),true,true,true);
+  test.wait_text("Exit hook F DONE");
   test.wait_text("Focus exit FF DONE");
-  std::cout<<"Focus exit FF DONE\n";
+  std::cout<<"Exit hook F DONE\nFocus exit FF DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/TaskHeapProbe.HC"),true,true,true);
   test.wait_text("Task heap FF DONE");
   std::cout << "Task heap FF DONE\n";

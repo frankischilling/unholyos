@@ -177,8 +177,8 @@ EXTERN Spawn
 HOLYC_CPP SpawnHC,Spawn,7,0,HC_TASK_ARGS,HC_CALL_USER
 SpawnHC.end:
 GLOBAL TaskDerivedValsUpdateHC
-EXTERN TaskDerivedValsUpdateCpp
-HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
+EXTERN TaskDerivedValsUpdate
+HOLYC_COMMAND TaskDerivedValsUpdateHC,TaskDerivedValsUpdate,2,0,HC_CALL_USER
 ; The one-argument SysV entry has no retained context or callback.
 ; Leave the caller of ExeCmdLine on the stack for KExcept.
 GLOBAL ExeCmdLineCpp:function (ExeCmdLineCpp.end-ExeCmdLineCpp)
@@ -216,7 +216,7 @@ EXTERN SrvTaskContCpp
 HOLYC_CPP SrvTaskContHC,SrvTaskContCpp,0
 GLOBAL UserTaskContHC
 EXTERN UserTaskContCpp
-HOLYC_COMMAND UserTaskContHC,UserTaskContCpp,0
+HOLYC_COMMAND UserTaskContHC,UserTaskContCpp,0,0,HC_CALL_USER
 ; KernelC.HH exposes the command loops without arguments. Their task
 ; entry points consume the dummy argument pushed by Spawn.
 GLOBAL SrvCmdLineHC
@@ -241,7 +241,7 @@ EXTERN TaskDelGuest
 HOLYC_COMMAND TaskDelHC,TaskDelGuest,1,0,HC_CALL_USER
 GLOBAL TaskEndHC
 EXTERN TaskEnd
-HOLYC_CPP TaskEndHC,TaskEnd,0
+HOLYC_COMMAND TaskEndHC,TaskEnd,0,0,HC_CALL_USER
 GLOBAL TaskKillDyingHC
 EXTERN TaskKillDyingGuest
 HOLYC_COMMAND TaskKillDyingHC,TaskKillDyingGuest,0,0,HC_CALL_USER
