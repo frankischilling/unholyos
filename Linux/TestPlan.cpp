@@ -453,7 +453,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-hymn-interpolation", 15},
       {"test-supplemental-hymns", 25},
       {"test-supplemental-hymns-hd", 25},
-      {"test-supplemental-install", 70},
+      {"test-supplemental-install", 54},
       {"test-supplemental-key-help", 10},
       {"test-supplemental-media", 20},
       {"test-supplemental-memory", 10},
