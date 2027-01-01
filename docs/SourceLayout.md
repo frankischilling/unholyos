@@ -3894,10 +3894,19 @@ HolyC callers can use the private callbacks in `Adam/Ctrls/CtrlsA.HC`
 directly. `CtrlInsideRect` includes all four edges even when the control
 is hidden. `CtrlInside` checks visibility before calling a custom hit
 test or the rectangle test. The click and wheel handlers set
-`WSSf_SET_TO_POS` atomically, as in the original `LBts`. A click on a
-zero-width or zero-height track keeps the position instead of dividing
-by zero. `WinScrollsInit` checks for each control with `CtrlFindUnique`
-and allocates missing controls from the calling task. Both allocations
+`WSSf_SET_TO_POS` atomically, as in the original `LBts`. The scroll
+handlers shift the signed half range, wrap the product at 64 bits and
+divide with `IDIV` in the handler's HolyC frame. A zero range or a
+quotient outside the signed range raises `DivZero`. The pending flag
+is set, but the position and click state still have their old values.
+
+`ControlFrames.HC` checks both faults in both directions. It also checks
+the callers of the task and control update hooks, the hit test, scroll
+buttons, wheel and view angle control. A direct `TaskDerivedValsUpdate`
+call holds the task lock with interrupts off through `CtrlsUpdate`.
+
+`WinScrollsInit` checks for each control with `CtrlFindUnique` and
+allocates missing controls from the calling task. Both allocations
 go through the HolyC `CAlloc` entry before `TaskDerivedValsUpdate`.
 Running the initializer again leaves both records on the same queue.
 
@@ -7773,8 +7782,9 @@ The HolyC name `throw` opens `ThrowCpp` because C++ reserves that name.
 that order. Ctrl-Alt-N and Ctrl-Alt-Tab validate the starting task before
 walking the queue. A direct HolyC call to `TaskFocusNext` starts at
 `sys_focus_task` or Adam if focus is clear. Both paths skip tasks marked
-for self-focus and call `EXT_WIN_TO_TOP` when installed. Ctrl-Alt-X saves
-the old focus across that call. [The scheduler](TaskCleanup.md#ctrl-alt-x)
+for self-focus. `CallExtNum` passes the selected task and `TRUE` to
+`EXT_WIN_TO_TOP` when installed. Ctrl-Alt-X keeps the old focus in RSI
+across that call. [The scheduler](TaskCleanup.md#ctrl-alt-x)
 handles its exit before delivering a pending break to the new focus.
 
 `Kernel/KMain.UCPP` implements `Reboot` from `Kernel/KMain.HC`. It
@@ -14624,7 +14634,8 @@ or `SysBadFree` and then halt. Both diagnostics pass the address to `Panic`.
 
 `make test-processor-services` runs `TaskPageProbe.HC` and `TaskLinkProbe.HC`
 as source and compiled modules. They check heap and pool accounting,
-hash thresholds, sibling order, focus callbacks and interrupt state.
+hash thresholds, sibling order, interrupt state and the arguments and
+caller frames of the focus callback.
 `make test-debugger` checks each diagnostic's address and resumes with G.
 
 The shared native allocator rejects nonpositive requests.

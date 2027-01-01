@@ -269,7 +269,7 @@ extern "C" void UserTaskContCpp(CExeFrame frame)
     auto *doc = task->put_doc;
     if (doc && doc->doc_signature==DOC_SIGNATURE_VAL)
       if (auto unlock=doc_imports.DocUnlock)
-        CallHolyC1(unlock,reinterpret_cast<uintptr_t>(doc));
+        frame.Invoke(doc,reinterpret_cast<void (*)()>(unlock));
     PutExceptCpp(true);
   }
 }
@@ -536,7 +536,7 @@ void TaskUnlock(CTask *task)
   __atomic_fetch_and(&task->task_flags, ~TASKF_TASK_LOCK, __ATOMIC_RELEASE);
 }
 
-extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
+extern "C" void TaskDerivedValsUpdate(CTask *task,uint8_t update_z_buf,CExeFrame frame)
 {
   if (!task)
     task = CurrentTask();
@@ -545,7 +545,9 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
   TaskLock(task);
   WinDerivedValsUpdate(task);
   const auto update=fp_update_ctrls;
-  if (update==reinterpret_cast<uintptr_t>(CtrlsUpdateHC))
+  if (update && frame.execute)
+    frame.Invoke(task,reinterpret_cast<void (*)()>(update));
+  else if (update==reinterpret_cast<uintptr_t>(CtrlsUpdateHC))
     CtrlsUpdate(task);
   else if (update)
     CallHolyC1(update,reinterpret_cast<uintptr_t>(task));
@@ -553,6 +555,11 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1, __ATOMIC_RELAXED);
   TaskUnlock(task);
   SetRFlags(flags);
+}
+
+extern "C" void TaskDerivedValsUpdateCpp(CTask *task,uint8_t update_z_buf)
+{
+  TaskDerivedValsUpdate(task,update_z_buf,{});
 }
 
 bool KillTask(CTask *task, bool wait)
@@ -742,7 +749,7 @@ static void TaskDyingUnlock(CCPU *cpu)
   __atomic_fetch_and(&cpu->cpu_flags, ~CPUF_DYING_TASK_QUE, __ATOMIC_RELEASE);
 }
 
-extern "C" CTask *TaskEnd()
+extern "C" CTask *TaskEnd(CExeFrame frame)
 {
   auto *task = CurrentTask();
   if (task == sys_task_being_scrn_updated) {
@@ -807,11 +814,8 @@ extern "C" CTask *TaskEnd()
       if (!CurrentCPU()->num)
         SingleUserCpp(false);
       sys_focus_task = nullptr;
-      const auto set_palette = fp_set_std_palette;
-      if (set_palette == reinterpret_cast<uintptr_t>(PaletteSetStdHC))
-        PaletteSetStdCpp();
-      else if (set_palette)
-        CallHolyC0(reinterpret_cast<const uint8_t *>(set_palette));
+      if (auto set_palette=fp_set_std_palette)
+        frame.Invoke0(reinterpret_cast<void (*)()>(set_palette));
     }
 
     {

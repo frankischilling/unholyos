@@ -344,7 +344,7 @@ EXTERN DocDisplayCpp,DocBorderCpp
 EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
-EXTERN CtrlInsideRectCpp,CtrlInsideCpp
+EXTERN CtrlInsideRectCpp,CtrlInside
 EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
 EXTERN D3I32NormCpp
@@ -1235,20 +1235,42 @@ HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3
 HOLYC_CPP MPrintDateHC,MPrintDateCpp,1
 HOLYC_CPP MPrintTimeHC,MPrintTimeCpp,1
 HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
-HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
+HOLYC_COMMAND CtrlsUpdateHC,CtrlsUpdate,1,0,HC_CALL_USER
 HOLYC_CPP CtrlInsideRectHC,CtrlInsideRectCpp,3,1
-HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
+HOLYC_COMMAND CtrlInsideHC,CtrlInside,3,0,HC_CALL_USER
 HOLYC_COMMAND WinScrollsInitHC,WinScrollsInitCpp,1,0,HC_CALL_USER
 HOLYC_CPP WinDerivedScrollValsUpdateHC,WinDerivedScrollValsUpdateCpp,1
 HOLYC_CPP DrawWinScrollHC,DrawWinScrollCpp,2
-HOLYC_CPP LeftClickHWinScrollHC,LeftClickHWinScrollCpp,4
-HOLYC_CPP LeftClickVWinScrollHC,LeftClickVWinScrollCpp,4
-HOLYC_CPP WheelChangeWinScrollHC,WheelChangeWinScrollCpp,2
+%macro SCROLL_CLICK 1
+	HC_FRAME_SETUP 4
+	MOV	R8,RBP
+	LEA	R9,[REL .divide]
+	CALL	%1
+	TEST	RAX,RAX
+	JZ	HC_RETURN_4
+	PUSH	QWORD [RBP+16]
+	CALL	RAX
+	JMP	HC_RETURN_4
+.divide:
+	; IntDivZero must find the click handler and its four stack arguments.
+	PUSH	RBP
+	MOV	RBP,RDX
+	MOV	RAX,RDI
+	CQO
+	IDIV	RSI
+	POP	RBP
+	RET
+%endmacro
+LeftClickHWinScrollHC:
+	SCROLL_CLICK LeftClickHWinScrollCpp
+LeftClickVWinScrollHC:
+	SCROLL_CLICK LeftClickVWinScrollCpp
+HOLYC_COMMAND WheelChangeWinScrollHC,WheelChangeWinScrollCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND ViewAnglesNewHC,ViewAnglesNewCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND ViewAnglesDelHC,ViewAnglesDelCpp,1,0,HC_CALL_USER
 HOLYC_CPP DrawViewAnglesCtrlHC,DrawViewAnglesCtrlCpp,2
 HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
-HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4
+HOLYC_COMMAND LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4,0,HC_CALL_USER
 HOLYC_CPP MenuSubEntryFindHC,MenuSubEntryFindCpp,2
 HOLYC_COMMAND MenuEntryFindHC,MenuEntryFindCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND MenuNewHC,MenuNewCpp,3,0,HC_CALL_USER
