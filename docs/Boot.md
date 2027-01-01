@@ -506,21 +506,28 @@ still be on screen when the test starts reading the shared bitmap.
 Escape retains its normal press and release timing. Sending both events
 in one packet lost the mesh editor's last rotation on both compilers.
 
-The terminal driver sends up to eight scan codes together and checks
-the guest's keyboard FIFO before sending more. It keeps Shift and its
-release together. Held keys and reference DVD input keep their own
-timing. For native source maps the driver sends both Enter events
-together. It still checks each project command on screen before
+The terminal driver checks the guest's keyboard FIFO before sending
+more text. The user terminal and DolDoc graphics tests send commands
+in batches of up to 14 scan codes. Other tests use up to eight. Each
+batch keeps Shift and its release together. Held keys and reference
+DVD input keep their own timing. For native source maps the driver
+sends both Enter events together. It checks each project command before
 submitting it and waits for the prompt after loading the file.
 The monitor remembers the address of the kernel's `kbd` global
 until reset. It reads the current FIFO and modifiers from guest RAM.
+
+The user terminal check gives the guest a separate startup interval
+after it reports the text buffer. During keyboard menu navigation the
+driver waits for the pointer to reach the first heading. It checks
+each arrow in the guest's key bitmap, holds it across two refreshes
+and verifies where the pointer moves on release.
 
 The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 164 targets.
-Seven runners get eight accelerated targets each and twelve get nine.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 165 targets.
+Six runners get eight accelerated targets each and thirteen get nine.
 The installer keeps its own runner. `TestPlan --kvm` tells the workflow
 when to allow access to `/dev/kvm`. The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -545,11 +552,11 @@ counts on DVD and hard disk. The same setting covers the sprite menu
 and both supplemental hymn tests.
 The stock BootRAM checks still use the original PC settings.
 
-The 64 targets in `CI_TEXT_TESTS` run 99 TestBoot commands per compiler.
-These include the two reboot checks, the debugger and unhandled
-exception, both dictionary generators and the DolDoc macro test.
-That list is part of `CI_KVM_TESTS`, so the planner counts their time and
-spreads them across the same runners. The test driver reads
+The 65 targets in `CI_TEXT_TESTS` run 100 TestBoot commands per compiler.
+They include the user terminal, both reboot checks, the debugger,
+unhandled exceptions, both dictionary generators and the DolDoc macro
+test. The planner includes those tests in `CI_KVM_TESTS` and spreads
+them across the same runners. The test driver reads
 `TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
 through `FRAME_ACCEL` for these targets on CI. Reference boots keep the
 original machine settings.

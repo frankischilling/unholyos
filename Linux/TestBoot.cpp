@@ -636,7 +636,7 @@ int main(int argc, char **argv)
       const auto *accel=TextProbeAccel(mode);
       CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
       vm.Connect(accel);
-      if (!reference && (debugger || unhandled)) {
+      if (!reference && (debugger || unhandled || user_terminal)) {
         // Keep the initial 30-second display deadline. BootProbe still
         // has to run its compiler tests before Adam starts the terminal.
         vm.WaitSerial(dir/"serial.log","UnholyOS: text base ");

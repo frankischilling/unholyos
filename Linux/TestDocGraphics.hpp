@@ -717,6 +717,8 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
   cmd("FocusProbeAddresses;");
   const auto mouse=addresses("MFA ", {16, 8, 8});
   const auto fields=addresses("MFB ", {16, 40, 1});
+  const auto keys=addresses("MFC ", {32, 1, 1});
+  const CWindowInput menu{vm,mouse[0],mouse[1],keys[0]};
   const auto closed=fields[1]+4*sizeof(uint64_t);
   const auto focus=[&] { return ReadPhysical<1>(vm, mouse[2])[0]; };
   const auto terminal=focus();
@@ -725,12 +727,6 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
     const auto target=ReadPhysical<1>(vm, mouse[1])[0]+count;
     wait([&](const Cells &) { return ReadPhysical<1>(vm, mouse[1])[0]>=target; },
          "The keyboard menu stopped updating");
-  };
-  const auto arrow=[&](const char *name) {
-    KeyboardKey(vm, name, true);
-    frames(4);
-    KeyboardKey(vm, name, false);
-    frames(4);
   };
   const auto run=[&](int close_origin) {
     const auto position=[&](const char *step,uint64_t x,uint64_t y) {
@@ -754,11 +750,11 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
     }, "The menu focus windows did not open");
     move_pointer(200, 160, mouse, 0);
     KeyboardKey(vm, "meta_l", true);
+    menu.Position(0,0);
     frames(4);
     position("opened",0,0);
-    arrow("right");
-    position("first heading",32,0);
-    arrow("down");
+    menu.Arrow("right",SC_CURSOR_RIGHT,32,0);
+    menu.Arrow("down",SC_CURSOR_DOWN,32,8);
     wait([&](const Cells &) {
       return focus()==tasks[1] && (!close_origin ||
                                   ReadPhysical<1>(vm, closed)[0]);
@@ -766,11 +762,9 @@ inline void CCharacterGraphicsTest::RunKeyboardMenuFocus()
     frames(4);
     Check(show(), "Changing focus closed the keyboard menu");
     position("focus changed",32,8);
-    arrow("right");
     const uint64_t x=close_origin ? 32 : 64;
-    position("next heading",x,0);
-    arrow("down");
-    position("entry selected",x,8);
+    menu.Arrow("right",SC_CURSOR_RIGHT,x,0);
+    menu.Arrow("down",SC_CURSOR_DOWN,x,8);
     KeyboardKey(vm, "meta_l", false);
     wait([&](const Cells &) {
       return ReadPhysical<4>(vm, fields[1])==std::array<uint64_t,4>{0,21,0,201};
@@ -796,7 +790,8 @@ inline void CCharacterGraphicsTest::RunMouseMenuFocus()
   cmd("FocusProbeAddresses;");
   const auto state=addresses("MFA ", {16, 8, 8});
   const auto fields=addresses("MFB ", {16, 40, 1});
-  const auto mouse=addresses("MFC ", {16, 1, 1});
+  const auto buttons=addresses("MFC ", {32, 1, 1});
+  const std::array<uint64_t,3> mouse{state[0],buttons[1],buttons[2]};
   const auto focus=[&] { return ReadPhysical<1>(vm, state[2])[0]; };
   const auto terminal=focus();
   cmd("FocusProbeStart(0,TRUE);0;");
