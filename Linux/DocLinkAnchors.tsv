@@ -132,7 +132,9 @@ DocTreeWriteJoin	Adam/DolDoc/DocTree.UCPP	uint64_t DocTreeWriteJoin(
 DocTreeAppendJoin	Adam/DolDoc/DocTree.UCPP	uint64_t DocTreeAppendJoin(
 ExeDoc	Adam/DolDoc/DocTree.UCPP	uint64_t ExeDocCpp(CDoc *doc,
 ExeCmdLine	Kernel/KTask.UCPP	extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,
-ExeFile	Compiler/CMain.asm	EXE_FILE ExeFileHC,ExePutSHC
+ExeFile	Compiler/CMain.UCPP	int64_t ExeFileCpp(
+ExeFile2	Compiler/CMain.UCPP	int64_t ExeFile2Cpp(
+LastFun	Compiler/CMisc.asm	LastFunHC: ;
 StreamExePrint	Compiler/CMain.asm	EXE_PRINT StreamExePrintHC,ExePutSHC
 DocTreeExe	Adam/DolDoc/DocTree.UCPP	uint64_t DocTreeExeCpp(CDoc *doc,
 RegCache	Adam/ARegistry.UCPP	uint64_t RegCacheCpp(CExeFrame frame)

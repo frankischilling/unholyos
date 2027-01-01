@@ -40,8 +40,10 @@ Free(vm_adam_line);
   start+="\n"+Source("TaskTypes.HC");
   start+="\n"+Source("DocExecContext.HC");
   start+="\n"+Source("CommandFrames.HC");
+  start+="\n"+Source("CommandTargets.HC");
   start+="\n"+Source("ExeHeapFrames.HC");
   start+="\n"+Source("CmpHeapFrames.HC");
+  start+="\n"+Source("OptionQueue.HC");
   start+="\n"+Source("FixHeapFrames.HC");
   start+="\n"+Source("StreamCallers.HC");
   start+="\n"+Source("InitCallers.HC");
@@ -485,8 +487,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Adam definitions ","FF DONE"},
       {"Adam picker ","FF DONE"},
       {"Task types ","1FF FF 10 18 1F DONE"},{"Doc execution ","7FFFF DONE"},
-      {"Command frames ","1FFF DONE"},{"Command heap frames ","7F 7F DONE"},
-      {"Cmp heap frames ","1FF 1FF DONE"},
+      {"Command frames ","1FFF DONE"},{"Command targets ","FF FF FF FF F F F F F F DONE"},
+      {"Command heap frames ","7F 7F DONE"},
+      {"Cmp heap frames ","1FF 1FF DONE"},{"Option queue ","FFF 7F 3F DONE"},
       {"Fix heap frames ","7F DONE"},
       {"Stream callers ","7FFFFF DONE"},
       {"Initializer callers ","7FFFFFFFFF DONE"},

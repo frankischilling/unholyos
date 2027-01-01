@@ -5,7 +5,7 @@ SECTION .text
 GLOBAL CmpHC,ExePutSHC,ExeFileHC,StreamExePrintHC
 GLOBAL ExePutSBodyHC
 EXTERN ExePutSBodyCpp
-EXTERN CmpCpp,ExePutSCpp,ExeFileCpp,StreamExePrintCpp
+EXTERN CmpCpp,ExePutSCpp,ExeFileCpp,ExeFile2Cpp,StreamExePrintCpp
 EXTERN StrPrintJoinHC
 GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
@@ -14,7 +14,7 @@ EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
 GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
-EXTERN ExePutS2Cpp,LastFunCpp,_Z4FreePv,_FREE,RaiseHolyC
+EXTERN ExePutS2Cpp,_LAST_FUN,_MALLOC,_FREE,RaiseHolyC
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp,CmpLoadDefinesHC
 
@@ -116,41 +116,16 @@ HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 	UD2
 %endmacro
 
-%macro EXE_FILE 2
-%1:
-	HC_FRAME_SETUP 1
-	CALL	ExeFileCpp
-	TEST	RAX,RAX
-	JZ	.done
-	PUSH	RDX
-	PUSH	RAX
-%ifidni %2,ExePutSHC
-	PUSH	BYTE 0
-%endif
-	PUSH	QWORD [RBP+24]
-	PUSH	QWORD [RBP+16]
-	PUSH	RAX
-	CALL	%2
-	MOV	RDI,[RSP]
-	MOV	[RSP],RAX
-	CALL	_Z4FreePv
-	MOV	RDI,[RSP+8]
-	CALL	_Z4FreePv
-	MOV	RAX,[RSP]
-.done:
-	HC_FRAME_LEAVE
-	RET	16
-%endmacro
-
 %macro RUN_FILE 2
 %1:
 	HC_FRAME_SETUP 0
 	PUSH	QWORD [RBP+24]
 	PUSH	QWORD [RBP+16]
 	CALL	%2
-	MOV	RDI,[RBP+32]
-	LEA	RSI,[RBP+40]
-	CALL	LastFunCpp
+	LEA	RAX,[RBP+40]
+	PUSH	RAX
+	PUSH	QWORD [RBP+32]
+	CALL	_LAST_FUN
 	HC_FRAME_LEAVE
 	RET
 %endmacro
@@ -203,11 +178,11 @@ ExePutSTry:
 	RET
 .end:
 EXE_PRINT ExePrintHC,ExePutSHC
-EXE_FILE ExeFileHC,ExePutSHC
+HOLYC_COMMAND ExeFileHC,ExeFileCpp,2,0,HC_CALL_PRINT_HEAP
 RUN_FILE RunFileHC,ExeFileHC
 HOLYC_COMMAND ExePutS2HC,ExePutS2Cpp,3,0,HC_CALL_USER
 EXE_PRINT ExePrint2HC,ExePutS2HC
-EXE_FILE ExeFile2HC,ExePutS2HC
+HOLYC_COMMAND ExeFile2HC,ExeFile2Cpp,2,0,HC_CALL_PRINT_HEAP
 RUN_FILE RunFile2HC,ExeFile2HC
 EXE_PRINT StreamExePrintHC,ExePutSHC
 HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2

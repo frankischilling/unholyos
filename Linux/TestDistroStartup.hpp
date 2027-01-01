@@ -63,10 +63,59 @@ static void DistroStartup(CCharacterGraphicsTest &test,const fs::path &media,
 {
   WaitDistroDesktop(test,hard_drive && !test.reference ? "D:/Home>" : "T:/Home>",
                     mode=="--account-home-reference");
-  if (test.reference || mode=="--original-startup-hd")
+  if (test.reference)
     return;
+  if (mode=="--original-startup" || mode=="--original-startup-hd")
+    capture=true;
   if (hard_drive || DistroOnce(media))
     AnswerDistroOnce(test,hard_drive,capture);
   else
     Check(!capture,"Missing Once.HC.Z on the live DVD");
+}
+
+static void VerifyOriginalStartup(CCharacterGraphicsTest &test,bool hard_drive)
+{
+  Check(test.reference || test.boot.find("UnholyOS: Original StartOS.HC returned")!=std::string::npos,
+        "Original StartOS.HC did not return to the kernel");
+  test.vm.ResetDeadline(120s);
+  test.wait_text("AutoComplete is in StandBy");
+  auto command=[&](std::string_view text) {
+    TypeTerminalCommand(test.vm,text);
+    TerminalEnter(test.vm);
+  };
+  // Make room for the size and address checks in the first terminal.
+  command(R"(AutoComplete(OFF);WinMax;Refresh(2);DocClear;"Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
+  test.wait_text("Adam startup 42 1");
+  command(R"(Refresh(2);U8 *adam_buf=MAlloc(24);"Adam heap %d %d %d %d\n",)"
+           R"(_CFG_HEAP_DBG,sizeof(CMemUsed),sizeof(CMemUnused),MSize2(adam_buf)-MSize(adam_buf);)"
+           "Free(adam_buf);");
+  const bool debug=!test.reference && sizeof(CMemUsed)==48;
+  test.wait_text(debug ? "Adam heap 1 48 40 48" : "Adam heap 0 16 16 16");
+  if (hard_drive) {
+    command(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
+    test.wait_text("Adam Tmp 1");
+  }
+  command(R"(CHashFun *opt=HashFind("Option",Fs->hash_table,HTT_FUN);)");
+  command(R"(Refresh(2);"Option %d %d %d\n",opt->arg_cnt,Bt(&opt->flags,Cf_EXTERN),)"
+           R"(Bt(&opt->flags,Ff__EXTERN);)");
+  test.wait_text("Option 2 0 0");
+  command(R"(CHashGlblVar *gg=HashFind("gr",Fs->hash_table,HTT_GLBL_VAR);)");
+  command(R"(CHashGlblVar *dd=HashFind("doldoc",Fs->hash_table,HTT_GLBL_VAR);)");
+  command("I64 clean=!gg->flags&&!dd->flags&&!gg->import_name&&!dd->import_name;");
+  command(R"(Refresh(2);"Adam globals %d %d %d %d %d\n",gg->data_addr==&gr,dd->data_addr==&doldoc,)"
+           R"(gg->size,dd->size,clean;)");
+  test.wait_text("Adam globals 1 1 10507 588 1");
+  if (!test.reference) {
+    command(R"("Shared %d %d\n",&gr==)"+std::to_string(ReadBootExport(test.vm,"gr"))+
+             ",&doldoc=="+std::to_string(ReadBootExport(test.vm,"doldoc"))+";");
+    test.wait_text("Shared 1 1");
+  }
+  // TermBttnNew gets these bounds from the sprite in WallPaper.HC.
+  command(
+      "CCtrl *term_ctrl=CtrlFindUnique(sys_winmgr_task,CTRLT_GENERIC);");
+  command(R"("Term %d %d %d %d\n",term_ctrl->left,term_ctrl->top,)"
+           "term_ctrl->right,term_ctrl->bottom;");
+  const auto cells = test.wait_text("Term 599 455 639 479");
+  std::ofstream(test.dir/"original-startup.txt") << test.visible(cells);
+  test.snapshot("original-startup");
 }

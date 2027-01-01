@@ -29,7 +29,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   const bool global=token=="HEAP_ALLOC_HOLYC" || token=="MESH_ENTRY" || imported;
   static constexpr std::string_view macros[]{
       "HOLYC_CPP","HOLYC_PRINT","HOLYC_COMMAND","IRQ_FRAME","GR_PRINT","DOC_TREE_PRINT",
-      "EXE_PRINT","EXE_FILE","RUN_FILE",
+      "EXE_PRINT","RUN_FILE",
       "GR_POINT","GR_DEPTH_GUEST","MATRIX_NEW","AMATH_INVERSE","HYPERBOLIC",
       "CALL_HOLYC_CALLBACK","CALL_HOLYC_CHECKED","F64_BINOP","F64_UNOP",
       "F64_ROUND","F64_EXP","F64_LOG","ODE_SCALE","ODE_KARP","MEMSET",

@@ -1595,8 +1595,12 @@ after each failed reload and restores the original dictionary.
   compiler options the bit numbers from `Kernel/KernelA.HH`.
   `Option` and `GetOption` use the current compiler context.
   Tests cover individual effects such as private symbols, unused
-  variables and register allocation. Combinations of options and
-  nested compiler contexts still need broader comparison.
+  variables and register allocation. [OptionQueue.HC](../Linux/Fixtures/OptionQueue.HC)
+  toggles all 12 bits and checks that nested `ExePutS` and `ExePutS2`
+  calls inherit the changed options. Each child starts with a fresh
+  pass trace. `CmpBuf` starts with the two default warnings. Its `#exe`
+  block reads a local define through `StreamExePrint` and the resulting
+  code returns 42. The checks also read the parent after each call.
   `HashTablePurge` removes superseded entries in its own table.
 - `Adam/DolDoc/DocTree.UCPP` implements nested branch lookup, creation,
   replacement, append, file persistence and execution from the actual

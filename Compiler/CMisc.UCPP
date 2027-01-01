@@ -1,7 +1,7 @@
 #include "CompilerB.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
-extern "C" void StreamPrintHC(),PrintErrHC();
+extern "C" void StreamPrintHC(),PrintErrHC(),MStrPrintHC(),DirFileHC();
 
 static void LexPointToken(CCmpCtrl &cc,int64_t token,const char *message,
                           const CStmtCaller &caller)
@@ -150,16 +150,12 @@ extern "C" void StreamPrint(char *text,CExeFrame frame)
   if (cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc) &&
       cc->last_stream_blk!=reinterpret_cast<CStreamBlk *>(&cc->next_stream_blk)) {
     auto &stream=*cc->last_stream_blk;
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(stream.body),
-                          reinterpret_cast<uintptr_t>(text)};
-    auto *body=MStrPrintCpp("%s%s",2,args);
-    if (!body)
-      RaiseHolyC(0x6D654D74754FULL); // OutMem
-    Free(stream.body);
+    auto *body=reinterpret_cast<char *>(frame.Invoke("%s%s",MStrPrintHC,2,stream.body,text));
+    frame.Invoke(stream.body,_FREE);
     stream.body=body;
   } else
     frame.Invoke("No exe{} blk\n",PrintErrHC,0);
-  Free(text);
+  frame.Invoke(text,_FREE);
 }
 
 extern "C" void StreamDirCpp(CExeFrame frame)
@@ -170,9 +166,10 @@ extern "C" void StreamDirCpp(CExeFrame frame)
     return;
   auto *file = cc->lex_include_stk;
   if (file && file->full_name) {
-    if (auto *dirname = DirFileGuestCpp(file->full_name, nullptr, nullptr)) {
+    auto *dirname=reinterpret_cast<char *>(frame.Invoke(file->full_name,DirFileHC,nullptr,nullptr));
+    if (dirname) {
       frame.Invoke("\"%s\"",StreamPrintHC,1,dirname);
-      Free(dirname);
+      frame.Invoke(dirname,_FREE);
     }
   }
 }

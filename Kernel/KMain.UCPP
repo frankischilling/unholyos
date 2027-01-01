@@ -1,5 +1,6 @@
 #include "KernelB.UHPP"
 #include "KernelC.UHPP"
+#include "KExts.UHPP"
 #include "KCfgExpr.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
@@ -390,6 +391,12 @@ extern "C" void KMainCpp()
 #ifndef UNHOLYOS_BOOT_TESTS
   // The instrumented kernel reads its standalone StartOS fixture as data.
   if (FileFindCpp("::/StartOS.HC.Z",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z)) {
+    // StartOS.HC includes Adam/DolDoc/MakeDoc.HC. Its window manager
+    // can reach native drawing commands before StartOS.HC returns.
+    if (!DocImportsBind(adam_task->hash_table)) {
+      BootCompilerError("Could not bind document imports");
+      return;
+    }
     const auto result=StartOSFile();
     if (result.okay)
       BootSerialReport("Original StartOS.HC returned\r\n");
