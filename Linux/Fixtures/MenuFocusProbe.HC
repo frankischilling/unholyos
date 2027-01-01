@@ -68,7 +68,7 @@ U0 FocusProbeAddresses()
 {
   "\n  MFA %X %X %X\n",&ms.pos.x,&winmgr.updates,&sys_focus_task;
   "  MFB %X %X %X\n",focus_windows,focus_results,&winmgr.show_menu;
-  "  MFC %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;
+  "  MFC %X %X %X\n",kbd.down_bitmap,&ms.lb,&ms.rb;
 }
 
 U0 FocusProbeStart(I64 close_origin,Bool pointer=FALSE)

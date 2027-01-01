@@ -503,7 +503,7 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-zero-width test-size-offset test-computed-scalar-deref test-unary-types \
                  test-fixed-array-init test-asm-directives test-asm-calls test-asm-context \
                  test-stream-context test-launch-path test-prompt-path test-color-conversions \
-                 test-doc-print test-doc-to-txt \
+                 test-doc-print test-doc-to-txt test-user-terminal \
                  test-doc-tree test-doc-find test-doc-graphics test-terminal-file-menu \
                  test-doc-undo test-asm-float test-asm-grammar test-rip-address test-uasm-jit \
                  test-uasm-funrep test-format-missing-args test-compiler-parser-warning \

@@ -267,7 +267,7 @@ static void DriveSymmetry(CMonitor &vm, const fs::path &screen,
       "Symmetry.HC left strokes on VGA after Escape");
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch=false);
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text,unsigned limit=8);
 
 static void DriveDigits(CMonitor &vm, const fs::path &dir,
                         const std::string &boot)
@@ -283,7 +283,7 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
     std::this_thread::sleep_for(65ms);
   };
   auto type_cmd = [&](std::string_view cmd) {
-    TypeTerminalCommand(vm,cmd,true);
+    TypeTerminalCommand(vm,cmd);
     key("ret");
   };
   Bytes cells;

@@ -579,19 +579,15 @@ inline uint64_t CMonitor::TerminalKeyboard()
   return terminal_kbd;
 }
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
+static void TypeTerminalCommand(CMonitor &vm,std::string_view text,unsigned limit)
 {
-  // IRQKbd puts every make and break code in fifo2. Each QMP request
-  // carries at most eight scan codes including the Shift events.
   const auto kbd=vm.TerminalKeyboard();
-  if (batch) {
-    // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
-    // Wait for KbdBuildSC to process the break code before sending text.
-    const auto until=Clock::now()+1600ms;
-    while (ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS) {
-      Check(Clock::now()<until,"Keyboard modifier stayed down before command");
-      std::this_thread::sleep_for(5ms);
-    }
+  // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
+  // Wait for KbdBuildSC to process the break code before sending text.
+  const auto release=Clock::now()+1600ms;
+  while (ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,scan_code))[0]&KEYBOARD_MODIFIERS) {
+    Check(Clock::now()<release,"Keyboard modifier stayed down before command");
+    std::this_thread::sleep_for(5ms);
   }
   const auto fifo=ReadPhysical<1>(vm,kbd+offsetof(CKbdStateGlbls,fifo2))[0];
   Check(fifo,"Missing keyboard FIFO");
@@ -601,10 +597,8 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
   unsigned pending=0;
   std::string events;
   auto drain=[&] {
-    if (batch) {
-      KeyboardEvents(vm,events);
-      events.clear();
-    }
+    KeyboardEvents(vm,events);
+    events.clear();
     const auto until=Clock::now()+1600ms;
     for (auto delay=1ms;;delay=std::min(20ms,delay*2)) {
       const auto next=ReadPhysical<1>(vm,counter)[0];
@@ -620,15 +614,11 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
   };
   GuestTextKeys(text,[&](std::string_view key) {
     const auto count=key.starts_with("shift-") ? 4U : 2U;
-    if (batch) {
-      if (pending+count>8)
-        drain();
-      AppendTerminalKey(events,key);
-    } else
-      TapGuestKey(vm,key,1ms,2ms);
-    pending+=count;
-    if (!batch && pending>=8)
+    // IRQKbd queues make and break codes, including both Shift events.
+    if (pending+count>limit)
       drain();
+    AppendTerminalKey(events,key);
+    pending+=count;
   });
   if (pending)
     drain();
@@ -641,7 +631,7 @@ static void TerminalEnter(CMonitor &vm)
 
 static void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=false)
 {
-  TypeTerminalCommand(vm,text,true);
+  TypeTerminalCommand(vm,text);
   if (hold_enter)
     KeyboardKey(vm,"ret",true);
   else
@@ -771,7 +761,7 @@ struct CCharacterGraphicsTest
   {
     if (!reference && (widget() || desktop==CDesktopTest::SpriteCode ||
                        desktop==CDesktopTest::DocGraphics))
-      TypeTerminalCommand(vm,text,true);
+      TypeTerminalCommand(vm,text);
     else
       TypeGuestText(vm, text, command && !reference);
   }
@@ -783,7 +773,8 @@ struct CCharacterGraphicsTest
     if (reference)
       type(text);
     else
-      TypeTerminalCommand(vm,text,true);
+      TypeTerminalCommand(vm,text,desktop==CDesktopTest::UserTerminal ||
+                          desktop==CDesktopTest::DocGraphics ? 14 : 8);
   }
 
   void command_enter()
@@ -900,7 +891,7 @@ struct CCharacterGraphicsTest
   {
     return !reference && (widget() || desktop==CDesktopTest::TerminalFileMenu ||
                           desktop==CDesktopTest::DocFind || desktop==CDesktopTest::DocRenumAsm ||
-                          desktop==CDesktopTest::DocRunKey);
+                          desktop==CDesktopTest::DocRunKey || desktop==CDesktopTest::UserTerminal);
   }
 
   void enter_setup(std::string_view line) {
