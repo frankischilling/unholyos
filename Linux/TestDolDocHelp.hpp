@@ -301,10 +301,45 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   return mouse;
 }
 
+struct CSourceEditor {
+  const char *link,*text,*second=nullptr,*capture=nullptr;
+};
+
+static void VerifySourceEditors(CCharacterGraphicsTest &test,
+    std::vector<CSourceEditor> &editors,unsigned batch)
+{
+  // Let the terminal execute consecutive Ed calls. Each one still waits
+  // for Shift+Esc from the host after we read the visible document.
+  const auto id=std::to_string(batch);
+  const auto file=test.dir/("DocEditors"+id+".HC");
+  const auto marker="Editors "+id+" closed ";
+  std::ofstream out(file);
+  out<<"I64 closed"<<id<<"=0;\n";
+  for (const auto &editor:editors)
+    out<<"Ed("<<std::quoted(editor.link)<<");closed"<<id<<"++;\n";
+  out<<"\""<<marker<<"%d!\\n\",closed"<<id<<";\n";
+  out.close();
+  Check(bool(out),"Could not write the source editor probe");
+  test.vm.ResetDeadline(180s);
+  test.upload(file,true,true,true);
+  for (const auto &editor:editors) {
+    test.wait_text(editor.text);
+    if (editor.second)
+      test.wait_text(editor.second);
+    if (editor.capture)
+      test.snapshot(editor.capture);
+    test.key("shift-esc");
+  }
+  test.wait_text(marker+std::to_string(editors.size())+"!");
+  std::cout<<"Ed opened and closed "<<editors.size()<<" source documents\n";
+  editors.clear();
+}
+
 static void VerifyDolDocSources(CCharacterGraphicsTest &test)
 {
-  // Keep interactive navigation above and below. Run the path comparisons
-  // inside the guest to avoid typing a command for every symbol.
+  // Type the boot articles, address expressions and last two searches at
+  // the prompt. Group the other Ed calls around the address lookups.
+  std::vector<CSourceEditor> editors;
   std::vector<CDocLinkTarget> sources;
   auto verify_source=[&](std::string_view link,std::string_view path) {
     sources.push_back({std::string(link),std::string(path)});
@@ -415,20 +450,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   }
   verify_source("MN:HashDefineLstAddHolyC","Kernel/KHashB.UCPP");
   verify_source("MN:HashGenericAddGuestCpp","Kernel/KHashB.UCPP");
-  test.vm.ResetDeadline(90s);
-  test.enter_setup(R"(Ed("MN:Yield");)");
-  test.wait_text("_extern _YIELD U0 Yield()");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/Sched.asm,_YIELD:2");)");
-  test.wait_text("_YIELD:");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:StrUtil");)");
-  test.wait_text("U8 *StrUtil(U8 *_src,I64 flags)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/StrA.UCPP,StrUtilCpp");)");
-  test.wait_text("char *StrUtilCpp(char *_src, int64_t flags)");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
+  editors.push_back({"MN:Yield","_extern _YIELD U0 Yield()"});
+  editors.push_back({"FF:::/Kernel/Sched.asm,_YIELD:2","_YIELD:"});
+  editors.push_back({"MN:StrUtil","U8 *StrUtil(U8 *_src,I64 flags)"});
+  editors.push_back({"FF:::/Kernel/StrA.UCPP,StrUtilCpp","char *StrUtilCpp(char *_src, int64_t flags)"});
   verify_source("MN:TRUE","Kernel/KernelA.HH.Z");
   verify_source("MN:MRT_RAM","Kernel/KernelA.HH.Z");
   verify_source("MN:GR_WIDTH","Kernel/KernelA.HH.Z");
@@ -518,7 +543,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:BOOT_HIGH_LOC_HD","Adam/Opt/Boot/BootHD.HC");
   for (const auto &home:home_signatures)
     verify_source("MN:"+std::string(home.name),std::string(home.source.substr(0,home.source.find(','))));
-  test.vm.ResetDeadline(90s);
   verify_source("MN:GR_HEIGHT","Kernel/KernelA.HH.Z");
   verify_source("FF:::/Compiler/CompilerDefines.inc,IC_ADD","Compiler/CompilerDefines.inc");
   verify_source("FF:::/Compiler/RuntimeFileUtils.inc,PopUpDiffMenu","Compiler/RuntimeFileUtils.inc");
@@ -564,7 +588,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+e.name,"Adam/DolDoc/"+source.substr(0,source.find(',')));
   }
   verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:InputHeaders::desktop) {
     const std::string source=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/"+source.substr(0,source.find(',')));
@@ -580,15 +603,12 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:InSetMsPlotHC","Adam/InFile.asm");
   verify_source("MN:InPrintHC","Adam/InFile.asm");
   verify_source("MN:DrawCtrlBttnHC","Adam/Ctrls/CtrlsBttn.asm");
-  test.vm.ResetDeadline(90s);
   verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
   verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
   verify_source("FF:::/Kernel/Kernel.PRJ,KStart16:1","Kernel/Kernel.PRJ.Z");
   verify_source("FF:::/Compiler/CMain.HC,16 ALIGN","Compiler/CMain.HC.Z");
   verify_source("FI:::/Compiler/Compiler.PRJ","Compiler/Compiler.PRJ.Z");
-  test.enter_setup(R"(Ed("MN:SLASH_OP_DIV");)");
-  test.wait_text("0x0000000000F7F606");
-  test.key("shift-esc");
+  editors.push_back({"MN:SLASH_OP_DIV","0x0000000000F7F606"});
   verify_source("MN:KeyDevInit","Kernel/KeyDev.HC.Z");
   verify_source("MN:UndefinedDefine","Kernel/KDefine.HC.Z");
   verify_source("MN:SysDefinesLoad","Kernel/KDefine.HC.Z");
@@ -620,7 +640,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/DolDoc/DocMacro.UCPP,Cmd2MT","Adam/DolDoc/DocMacro.UCPP");
   verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,struct CMacroTmp","Adam/DolDoc/DolDoc.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:ControlHeaders::functions)
     verify_source(std::string("MN:")+entry.name,"Adam/Ctrls/CtrlsA.HC.Z");
   for (const auto &entry:ControlHeaders::constants) {
@@ -628,7 +647,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+entry.name,path.substr(6,path.size()-7));
   }
   verify_source("FF:::/Adam/Ctrls/CtrlsA.UCPP,CtrlInsideRectCpp","Adam/Ctrls/CtrlsA.UCPP");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:ControlHeaders::adam) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/"+path.substr(0,path.find(',')));
@@ -636,19 +654,13 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:CCtrlBttnState","Adam/Ctrls/CtrlsBttn.HC.Z");
   for (auto name:{"CTemplateCSSlider","CTemplateCS"})
     verify_source(std::string("MN:")+name,"Adam/Ctrls/CtrlsSlider.HC.Z");
-  test.vm.ResetDeadline(90s);
   for (auto name:{"winmgr","ProgressBarsRegTf","WinGrid","WinFocus","WinToTop","WinMax"})
     verify_source(std::string("MN:")+name,"Adam/Win.HC.Z");
   for (auto name:{"Refresh","WinMgrSleep","WinMgrTask"})
     verify_source(std::string("MN:")+name,"Adam/WinMgr.HC.Z");
   verify_source("MN:DrawGrabMs","Adam/AMouse.HC.Z");
-  test.enter_setup(R"(Ed("MN:WinFocus");)");
-  test.wait_text("public CTask *WinFocus(CTask *task=NULL)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/Win.UCPP,WinFocusCpp");)");
-  test.wait_text("CTask *WinFocusCpp(CTask *task)");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
+  editors.push_back({"MN:WinFocus","public CTask *WinFocus(CTask *task=NULL)"});
+  editors.push_back({"FF:::/Adam/Win.UCPP,WinFocusCpp","CTask *WinFocusCpp(CTask *task)"});
   for (auto name:{"DocPut","DocDisplay","DocBorder","DocDblBufStart","DocDblBufEnd","DocDblBufSwap"})
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DocDblBuf.HC.Z");
   for (auto name:{"ClipDel","ClipCopy","ClipCut","ClipPaste","DocCut","DocCopy"})
@@ -693,31 +705,16 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   sources.push_back({"MN:ODEsUpdateCpp","Adam/AMathODE.UCPP",507});
   sources.push_back({"MN:ODEMPTask","Adam/AMathODE.HC",333});
   sources.push_back({"MN:ODEMPTaskCpp","Adam/AMathODE.UCPP",301});
-  test.enter_setup(R"(Ed("MN:GrPlot1Cpp");)");
-  test.wait_text("bool GrPlot1(CDC *dc, int64_t x, int64_t y)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocExt.HC,extern U8 *DocSave(");)");
-  test.wait_text("extern U8 *DocSave(CDoc *doc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CGodGlbls");)");
-  test.wait_text("public class CGodGlbls");
-  test.key("shift-esc");
+  editors.push_back({"MN:GrPlot1Cpp","bool GrPlot1(CDC *dc, int64_t x, int64_t y)"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocExt.HC,extern U8 *DocSave(","extern U8 *DocSave(CDoc *doc"});
+  editors.push_back({"MN:CGodGlbls","public class CGodGlbls"});
   verify_source("MN:HostChgDsk","Adam/Host.HC.Z");
   verify_source("MN:DrawIt","Adam/DolDoc/DocGr.HC");
-  test.enter_setup(R"(Ed("MN:DrawIt");)");
-  test.wait_text("U0 DrawIt(CTask *task,CDC *dc)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocGr.UCPP,DitherColorDrawItCpp");)");
-  test.wait_text("void DitherColorDrawItCpp(CTask *task, CDC *dc)");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
-  test.enter_setup(R"(Ed("MN:ACMan");)");
-  test.wait_text("U0 ACMan(I64 n,CTask *parent_task=NULL)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/AutoComplete/ACFill.UCPP,void ACMan(");)");
-  test.wait_text("void ACMan(");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
+  editors.push_back({"MN:DrawIt","U0 DrawIt(CTask *task,CDC *dc)"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocGr.UCPP,DitherColorDrawItCpp",
+                     "void DitherColorDrawItCpp(CTask *task, CDC *dc)"});
+  editors.push_back({"MN:ACMan","U0 ACMan(I64 n,CTask *parent_task=NULL)"});
+  editors.push_back({"FF:::/Adam/AutoComplete/ACFill.UCPP,void ACMan(","void ACMan("});
   auto widget_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DocWidgetWiz.HC.Z");
   };
@@ -726,12 +723,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     widget_source(entry.name);
   for (const auto &entry:WidgetHeaders::constants)
     widget_source(entry.name);
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:CompilerHeaders::bindings) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Compiler/"+path.substr(0,path.find(',')));
   }
-  test.vm.ResetDeadline(90s);
   verify_source("FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC","Compiler/Lex.asm");
   for (const char *name:{"InstEntriesCompare","InstEntryFind","UAsmHashLoad","Ui","U","Un"}) {
     const auto link=std::string("MN:")+name;
@@ -746,18 +741,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
                          "UiMemory","UiDecode","UiListing"})
     verify_source(std::string("MN:")+name,"Compiler/UAsm.UCPP");
   verify_source("MN:DbgInstruction","Kernel/KDbg.UCPP");
-  test.enter_setup(R"(Ed("MN:Ui");)");
-  test.wait_text("U0 Ui(U8 *buf,U8 **_rip");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:UiCpp");)");
-  test.wait_text("void UiCpp(char *buf,const uint8_t **rip");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:UiHC");)");
-  test.wait_text("HOLYC_CPP UiHC,UiCpp,5");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/UAsm.UCPP,*UCpp(");)");
-  test.wait_text("const uint8_t *UCpp(const uint8_t *rip");
-  test.key("shift-esc");
+  editors.push_back({"MN:Ui","U0 Ui(U8 *buf,U8 **_rip"});
+  editors.push_back({"MN:UiCpp","void UiCpp(char *buf,const uint8_t **rip"});
+  editors.push_back({"MN:UiHC","HOLYC_CPP UiHC,UiCpp,5"});
+  editors.push_back({"FF:::/Compiler/UAsm.UCPP,*UCpp(","const uint8_t *UCpp(const uint8_t *rip"});
   verify_source("MN:LexDocRead","Compiler/Lex.HC.Z");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Adam/DolDoc/DocCodeTools.HC.Z");
@@ -766,7 +753,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/DolDoc/DocCodeTools.UHPP,struct CRenum","Adam/DolDoc/DocCodeTools.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocCodeToolsLex.UCPP,void EdRIExp(","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("FF:::/Adam/DolDoc/DocCodeTools.asm,EdRIExpHC:2","Adam/DolDoc/DocCodeTools.asm");
-  test.vm.ResetDeadline(90s);
   for (const char *name:{"MenuTask","sys_cur_submenu_entry","MenuSubEntryFind","MenuEntryFind",
                          "MenuNewSub","MenuNew","MenuFile","MenuDelSub","MenuDel","MenuEntryWidth",
                          "MenuPush","MenuFilePush","MenuPop","DrawMenu"})
@@ -781,7 +767,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/DolDoc/DocRecalc.UCPP,DocTmpAttrCpp","Adam/DolDoc/DocRecalc.UCPP");
   verify_source("FF:::/Adam/DolDoc/DocRecalc.asm,DocRecalcXYHC","Adam/DolDoc/DocRecalc.asm");
   verify_source("FF:::/Adam/DolDoc/DocRecalcLib.UHPP,DocCharDist","Adam/DolDoc/DocRecalcLib.UHPP");
-  test.vm.ResetDeadline(90s);
   auto manager_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Adam/ABlkDev/FileMgr.HC.Z");
   };
@@ -791,26 +776,21 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
     manager_source(entry.name);
   for (const char *name:{"CFMUncollapsedLst","fm_ms_str","fp_old_final_scrn_update"})
     manager_source(name);
-  test.vm.ResetDeadline(90s);
   verify_source("FF:::/Adam/ABlkDev/FileMgr.UCPP,FMRebuildDocCpp","Adam/ABlkDev/FileMgr.UCPP");
   verify_source("MN:RandI16","Kernel/KMathB.HC.Z");
   verify_source("MN:RandI16HC","Kernel/KMathB.asm");
   verify_source("MN:RandU64Cpp","Kernel/KMathB.asm");
-  test.vm.ResetDeadline(90s);
   for (const char *name:{"CTryStk","SaveExceptRegs","TestExcept","TakeExcept",
                          "BreakHC","BreakLockHC","BreakUnlockHC"})
     verify_source(std::string("MN:")+name,"Kernel/KExcept.asm");
   verify_source("MN:BREAK_FOCUS_USER","Kernel/Sched.asm");
-  test.enter_setup(R"(Ed("MN:CTryStk");)");
-  test.wait_text("STRUC CTryStk");
-  test.key("shift-esc");
+  editors.push_back({"MN:CTryStk","STRUC CTryStk"});
   verify_source("MN:_FLOOR","Kernel/KMathA.asm");
   verify_source("MN:_LOG2","Kernel/KMathA.asm");
   verify_source("MN:_LXCHG_U8","Kernel/KUtils.asm");
   verify_source("MN:PUT_HEX_U32","Kernel/StrA.asm");
-  test.enter_setup(R"(Ed("MN:_FLOOR");)");
-  test.wait_text("F64_ROUND _FLOOR,0x0400");
-  test.key("shift-esc");
+  editors.push_back({"MN:_FLOOR","F64_ROUND _FLOOR,0x0400"});
+  VerifySourceEditors(test,editors,1);
   test.enter_setup(R"(Ed("AD:&MemSetI64,1");)");
   test.wait_text("public _extern _MEMSET_I64 I64 *MemSetI64(");
   test.key("shift-esc");
@@ -826,65 +806,35 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:MEM_PML3","Kernel/Mem/PageTables.asm");
   verify_source("MN:SYS_CPU_STRUCTS","Kernel/KGlbls.UCPP");
   verify_source("FI:::/Kernel/KMathB.HC","Kernel/KMathB.HC.Z");
-  test.enter_setup(R"(Ed("MN:RandU64Cpp");)");
-  test.wait_text("RAND_ENTRY RandU64");
-  test.key("shift-esc");
+  editors.push_back({"MN:RandU64Cpp","RAND_ENTRY RandU64"});
   verify_source("FI:::/Kernel/KMain.HC","Kernel/KMain.HC.Z");
   for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit","KMain"})
     verify_source(std::string("MN:")+name,"Kernel/KMain.HC.Z");
-  test.enter_setup(R"(Ed("MN:SysGrInit");)");
-  test.wait_text("U0 SysGrInit()");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:SysGrInitHC");)");
-  test.wait_text("HOLYC_CPP SysGrInitHC,SysGrInit,0");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:JobRunOne");)");
-  test.wait_text("I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:JobRunOneHC");)");
-  test.wait_text("HOLYC_COMMAND JobRunOneHC,JobRunOne,2,0,HC_CALL_JOB");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:JobsHndlrHC");)");
-  test.wait_text("HOLYC_COMMAND JobsHndlrHC,JobsHndlr,2,0,HC_CALL_USER");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:JobResScanHC");)");
-  test.wait_text("HOLYC_COMMAND JobResScanHC,JobResScan,2,0,HC_CALL_USER");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KMain.UCPP,SysGrInit");)");
-  test.wait_text("bool SysGrInit()");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:ICU8");)");
-  test.wait_text("U0 ICU8(CIntermediateCode *tmpi,U8 b)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:ICU8HC");)");
-  test.wait_text("HOLYC_CPP ICU8HC,ICU8Cpp,2");
-  test.key("shift-esc");
+  editors.push_back({"MN:SysGrInit","U0 SysGrInit()"});
+  editors.push_back({"MN:SysGrInitHC","HOLYC_CPP SysGrInitHC,SysGrInit,0"});
+  editors.push_back({"MN:JobRunOne","I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)"});
+  editors.push_back({"MN:JobRunOneHC","HOLYC_COMMAND JobRunOneHC,JobRunOne,2,0,HC_CALL_JOB"});
+  editors.push_back({"MN:JobsHndlrHC","HOLYC_COMMAND JobsHndlrHC,JobsHndlr,2,0,HC_CALL_USER"});
+  editors.push_back({"MN:JobResScanHC","HOLYC_COMMAND JobResScanHC,JobResScan,2,0,HC_CALL_USER"});
+  editors.push_back({"FF:::/Kernel/KMain.UCPP,SysGrInit","bool SysGrInit()"});
+  editors.push_back({"MN:ICU8","U0 ICU8(CIntermediateCode *tmpi,U8 b)"});
+  editors.push_back({"MN:ICU8HC","HOLYC_CPP ICU8HC,ICU8Cpp,2"});
   for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
                          "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
                          "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
                          "FAT32UnusedDrvSpace","DrvUnused"})
     verify_source(std::string("MN:")+name,"Adam/ABlkDev/DskChk.HC");
-  test.enter_setup(R"(Ed("MN:FAT32ChkDskLstCpp");)");
-  test.wait_text("int64_t FAT32ChkDskLstCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:FAT32ChkDskLstHC");)");
-  test.wait_text("HOLYC_COMMAND FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6");
-  test.key("shift-esc");
+  editors.push_back({"MN:FAT32ChkDskLstCpp","int64_t FAT32ChkDskLstCpp("});
+  editors.push_back({"MN:FAT32ChkDskLstHC","HOLYC_COMMAND FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6"});
   for (const char *name:{"ROUND_DRV_TO","DRV_HEADER","CPlannedDrv","DskPrt"})
     verify_source(std::string("MN:")+name,"Adam/ABlkDev/DskPrt.HC");
   for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
     verify_source(std::string("MN:")+name,"Adam/ABlkDev/Mount.HC.Z");
-  test.enter_setup(R"(Ed("MN:DskPrtHC");)");
-  test.wait_text("HOLYC_PRINT DskPrtHC,DskPrtCpp,1");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:MountFileHC");)");
-  test.wait_text("HOLYC_COMMAND MountFileHC,MountFileCpp,1,1,HC_CALL_PRINT_HEAP");
-  test.key("shift-esc");
+  editors.push_back({"MN:DskPrtHC","HOLYC_PRINT DskPrtHC,DskPrtCpp,1"});
+  editors.push_back({"MN:MountFileHC","HOLYC_COMMAND MountFileHC,MountFileCpp,1,1,HC_CALL_PRINT_HEAP"});
   verify_source("MN:ChkDsk","Adam/ABlkDev/ChkDsk.HC.Z");
   verify_source("FI:::/Doc/Source/Adam/Gr/GrMV.HC","Doc/Source/Adam/Gr/GrMV.HC.Z");
-  test.enter_setup(R"(Ed("MN:RedSeaUnusedDrvSpace");)");
-  test.wait_text("I64 RedSeaUnusedDrvSpace(U8 drv_let=0)");
-  test.key("shift-esc");
+  editors.push_back({"MN:RedSeaUnusedDrvSpace","I64 RedSeaUnusedDrvSpace(U8 drv_let=0)"});
   verify_source("MN:COptReg","Compiler/CompilerA.HH.Z");
   verify_source("MN:OptStorePointer","Compiler/OptPass6.UCPP");
   for (const char *name:{"ICPointerUpdate","ICPointerImm","ICArithMemory",
@@ -992,15 +942,10 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Kernel/KernelC.HH,TaskWait(","Kernel/KernelC.HH.Z");
   verify_source("FF:::/Kernel/KernelC.UHPP,inline void PortNop(","Kernel/KernelC.UHPP");
   verify_source("MN:PortNopCpp","Kernel/KMisc.UCPP");
-  test.enter_setup(R"(Ed("MN:HashSrcFileSet");)");
-  test.wait_text("U0 HashSrcFileSet(CCmpCtrl *cc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:HashSrcFileSetCpp");)");
-  test.wait_text("void HashSrcFileSetCpp(const CCmpCtrl *cc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:HashSrcFileSetHC");)");
-  test.wait_text("HOLYC_COMMAND HashSrcFileSetHC,HashSrcFileSetGuestCpp,3,0,HC_CALL_PRINT_HEAP");
-  test.key("shift-esc");
+  editors.push_back({"MN:HashSrcFileSet","U0 HashSrcFileSet(CCmpCtrl *cc"});
+  editors.push_back({"MN:HashSrcFileSetCpp","void HashSrcFileSetCpp(const CCmpCtrl *cc"});
+  editors.push_back({"MN:HashSrcFileSetHC",
+                     "HOLYC_COMMAND HashSrcFileSetHC,HashSrcFileSetGuestCpp,3,0,HC_CALL_PRINT_HEAP"});
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
   for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
@@ -1023,7 +968,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:lex_zeros","Compiler/Lex.UCPP");
   verify_source("MN:cmp_type_flags_src_code","Compiler/Lex.UCPP");
   verify_source("MN:sys_font_cyrillic","Kernel/FontCyrillic.UCPP");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:GodHeaders::functions) {
     const std::string source=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/God/"+source.substr(0,source.find(',')));
@@ -1040,7 +984,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/God/GodSong.UCPP,void InsNote(","Adam/God/GodSong.UCPP");
   verify_source("FF:::/Adam/God/GodSong.UHPP,CMakeSongSettings","Adam/God/GodSong.UHPP");
   verify_source("FF:::/Adam/God/GodDoodle.UCPP,void GodDoodleSmooth(","Adam/God/GodDoodle.UCPP");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:ProcessorHeaders::devices)
     verify_source(std::string("MN:")+entry.name,entry.file);
   for (const auto &entry:ProcessorHeaders::registers) {
@@ -1054,46 +997,27 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/DevInfo.UCPP,void PCILookUpDevs(","Adam/DevInfo.UCPP");
   verify_source("FF:::/Kernel/PCIBIOS.UCPP,uint16_t PCIReadU16(","Kernel/PCIBIOS.UCPP");
   verify_source("FF:::/Kernel/PCIBIOS.asm,C32_EAX:","Kernel/PCIBIOS.asm");
-  test.enter_setup(R"(Ed("FF:::/Compiler/Asm.UCPP,PrsAsmInstCpp");)");
-  test.wait_text("bool PrsAsmInstCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/Asm.HC,PrsAsmInst");)");
-  test.wait_text("Bool PrsAsmInst(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CAsm");)");
-  test.wait_text("class CAsm");
-  test.wait_text("CAsm(CCmpState &state");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CLoadError");)");
-  test.wait_text("enum CLoadError : uint8_t");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
+  editors.push_back({"FF:::/Compiler/Asm.UCPP,PrsAsmInstCpp","bool PrsAsmInstCpp("});
+  editors.push_back({"FF:::/Compiler/Asm.HC,PrsAsmInst","Bool PrsAsmInst("});
+  editors.push_back({"MN:CAsm","class CAsm","CAsm(CCmpState &state"});
+  editors.push_back({"MN:CLoadError","enum CLoadError : uint8_t"});
   for (const auto &entry:PopUpHeaders::editing) {
     const std::string source=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/DolDoc/"+source.substr(0,source.find(',')));
   }
-  test.enter_setup(R"(Ed("MN:EdCharIns");)");
-  test.wait_text("U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(");)");
-  test.wait_text("void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.asm,EdCharInsHC:2");)");
-  test.wait_text("HOLYC_COMMAND EdCharInsHC,EdCharIns,3,0,HC_CALL_PRINT");
-  test.key("shift-esc");
+  editors.push_back({"MN:EdCharIns","U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(",
+                     "void EdCharIns(int64_t ch,int64_t sc,CDoc &doc,CExeFrame frame)"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocChar.asm,EdCharInsHC:2",
+                     "HOLYC_COMMAND EdCharInsHC,EdCharIns,3,0,HC_CALL_PRINT"});
   verify_source("FF:::/Adam/DolDoc/DocEd.asm,EdMoreCBHC","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.HC.Z");
-  test.enter_setup(R"(Ed("MN:DocInsDoc");)");
-  test.wait_text("public U0 DocInsDoc(CDoc *doc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFile.UCPP,DocInsDoc");)");
-  test.wait_text("bool DocInsDoc(CDoc &doc");
-  test.key("shift-esc");
+  editors.push_back({"MN:DocInsDoc","public U0 DocInsDoc(CDoc *doc"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocFile.UCPP,DocInsDoc","bool DocInsDoc(CDoc &doc"});
   verify_source("MN:DocLineReadHC","Adam/DolDoc/DocFile.asm");
   verify_source("MN:DocLineWriteHC","Adam/DolDoc/DocFile.asm");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFile.asm,DocInsDocHC:2");)");
-  test.wait_text("HOLYC_COMMAND DocInsDocHC,DocInsDocFrameCpp,2");
-  test.key("shift-esc");
+  editors.push_back({"FF:::/Adam/DolDoc/DocFile.asm,DocInsDocHC:2",
+                     "HOLYC_COMMAND DocInsDocHC,DocInsDocFrameCpp,2"});
   verify_source("MN:EdLinkCvt","Adam/DolDoc/DocLink.HC.Z");
   for (const char *name:{"HelpIndexCnt","HelpIndexStr","HelpComment","Who","HDR_NUM","HashDepthRep"})
     verify_source(std::string("MN:")+name,"Adam/AHash.HC.Z");
@@ -1108,7 +1032,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   }
   verify_source("MN:DocHighlight","Adam/DolDoc/DocHighlight.HC.Z");
   verify_source("MN:highlight_hash_type_colors","Adam/DolDoc/DocHighlight.HC.Z");
-  test.vm.ResetDeadline(90s);
   for (const char *name:{"DocCharDist","DocDelToNum","DocDelToEntry","DocBorderLstDraw",
                          "DocTop","DocCenter","DocBottom","DocClear","DocCursor",
                          "DocHighlightCursor","DocScroll","DocCollapse","DocMax","DocUpdateTaskDocs"})
@@ -1118,33 +1041,20 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   for (const char *name:{"CEdFileFindLink","CEdProject","CEdPageSetting2",
                          "CEdDataStr","CEdMenuSprite"})
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DocWidgetWiz.HC.Z");
-  test.enter_setup(R"(Ed("MN:CEdProject");)");
-  test.wait_text("class CEdProject");
-  test.key("shift-esc");
+  editors.push_back({"MN:CEdProject","class CEdProject"});
   verify_source("MN:RIGHT_ED","Adam/DolDoc/DocTerm.HC.Z");
   verify_source("MN:KeyDescSet","Kernel/KeyDev.HC.Z");
   verify_source("MN:PutS","Kernel/KeyDev.HC.Z");
-  test.vm.ResetDeadline(90s);
   for (auto name:{"LinkedLstCopy","QueSize","QueVectU8Put","FifoU8Peek","FifoI64Ins"})
     verify_source(std::string("MN:")+name,"Kernel/KDataTypes.HC.Z");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KDataTypes.UCPP,QueVectU8PutCpp");)");
-  test.wait_text("void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KUtils.asm,FifoI64InsHC:2");)");
-  test.wait_text("HOLYC_CPP FifoI64InsHC,FifoI64InsCpp,2,1");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:KeyDevRem");)");
-  test.wait_text("U0 KeyDevRem(CKeyDevEntry *tmpk)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KeyDev.UCPP,KeyDevRemCpp");)");
-  test.wait_text("void KeyDevRemCpp(CKeyDevEntry *entry)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KeyDev.asm,KeyDevRemHC:2");)");
-  test.wait_text("HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1");
-  test.key("shift-esc");
+  editors.push_back({"FF:::/Kernel/KDataTypes.UCPP,QueVectU8PutCpp",
+                     "void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch)"});
+  editors.push_back({"FF:::/Kernel/KUtils.asm,FifoI64InsHC:2","HOLYC_CPP FifoI64InsHC,FifoI64InsCpp,2,1"});
+  editors.push_back({"MN:KeyDevRem","U0 KeyDevRem(CKeyDevEntry *tmpk)"});
+  editors.push_back({"FF:::/Kernel/KeyDev.UCPP,KeyDevRemCpp","void KeyDevRemCpp(CKeyDevEntry *entry)"});
+  editors.push_back({"FF:::/Kernel/KeyDev.asm,KeyDevRemHC:2","HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1"});
   verify_source("MN:Char2ScanCode","Kernel/SerialDev/Keyboard.HC.Z");
   verify_source("MN:MsSet","Kernel/SerialDev/Mouse.HC.Z");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:GlobalHeaders::bitmaps)
     verify_source(std::string("MN:")+entry.name,"Kernel/StrA.HC.Z");
   for (const auto &entry:GlobalHeaders::globals) {
@@ -1166,30 +1076,18 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:doc_defaults","Adam/DolDoc/DocInit.UCPP");
   verify_source("MN:asm_seg_prefixes","Compiler/Asm.UCPP");
   verify_source("MN:CInitStatus","Compiler/CMain.UCPP");
-  test.enter_setup(R"(Ed("MN:MusicJiffyRate");)");
-  test.wait_text("MusicJiffyRate=F64(JIFFY_FREQ)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:sys_macro_head");)");
-  test.wait_text("CJob sys_macro_head;");
-  test.key("shift-esc");
+  editors.push_back({"MN:MusicJiffyRate","MusicJiffyRate=F64(JIFFY_FREQ)"});
+  editors.push_back({"MN:sys_macro_head","CJob sys_macro_head;"});
   verify_source("MN:NORMAL_KEY_SCAN_DECODE_TABLE","Kernel/SerialDev/Keyboard.HC.Z");
-  test.enter_setup(R"(Ed("MN:Char2ScanCode");)");
-  test.wait_text("I64 Char2ScanCode(I64 ch,I64 sc_flags=0)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.UCPP,Char2ScanCodeCpp");)");
-  test.wait_text("int64_t Char2ScanCodeCpp(int64_t ch");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.asm,Char2ScanCodeHC:2");)");
-  test.wait_text("HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2");
-  test.key("shift-esc");
+  editors.push_back({"MN:Char2ScanCode","I64 Char2ScanCode(I64 ch,I64 sc_flags=0)"});
+  editors.push_back({"FF:::/Kernel/SerialDev/Keyboard.UCPP,Char2ScanCodeCpp",
+                     "int64_t Char2ScanCodeCpp(int64_t ch"});
+  editors.push_back({"FF:::/Kernel/SerialDev/Keyboard.asm,Char2ScanCodeHC:2",
+                     "HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2"});
   verify_source("MN:Char2ScanCodeCpp","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:Char2ScanCodeHC","Kernel/SerialDev/Keyboard.asm");
-  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.UCPP,KbdPktRead");)");
-  test.wait_text("void KbdPktRead()");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Mouse.UCPP,MsHardPktRead");)");
-  test.wait_text("void MsHardPktRead()");
-  test.key("shift-esc");
+  editors.push_back({"FF:::/Kernel/SerialDev/Keyboard.UCPP,KbdPktRead","void KbdPktRead()"});
+  editors.push_back({"FF:::/Kernel/SerialDev/Mouse.UCPP,MsHardPktRead","void MsHardPktRead()"});
   verify_source("MN:KbdStageByte","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:KbdMsRetry","Kernel/SerialDev/Keyboard.UHPP");
   verify_source("MN:MsHardResetWait","Kernel/SerialDev/Mouse.UHPP");
@@ -1197,12 +1095,8 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:MsSetCpp","Kernel/SerialDev/Mouse.UCPP");
   verify_source("MN:MsSetHC","Kernel/SerialDev/Mouse.asm");
   verify_source("MN:CIntermediateCodeABI","Kernel/KernelACompiler.UHPP");
-  test.enter_setup(R"(Ed("MN:Char2ScanCodeCpp");)");
-  test.wait_text("int64_t Char2ScanCodeCpp(int64_t ch");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:Char2ScanCodeHC");)");
-  test.wait_text("HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2");
-  test.key("shift-esc");
+  editors.push_back({"MN:Char2ScanCodeCpp","int64_t Char2ScanCodeCpp(int64_t ch"});
+  editors.push_back({"MN:Char2ScanCodeHC","HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2"});
   verify_source("MN:SC_ENTER","Kernel/KernelA.HH.Z");
   verify_source("MN:TK_SHR","Kernel/KernelA.HH.Z");
   verify_source("MN:DOCEf_LINK","Kernel/KernelA.HH.Z");
@@ -1213,109 +1107,46 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:FAT32_ENTRIES_BITS","Kernel/KernelA.HH.Z");
   verify_source("MN:KBD_PORT","Kernel/KernelA.HH.Z");
   verify_source("MN:CKeyDevEntry","Kernel/KernelA.HH.Z");
-  test.enter_setup(R"(Ed("MN:SC_ENTER");)");
-  test.wait_text("#define SC_ENTER");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KernelChar.inc,SC_ENTER");)");
-  test.wait_text("SC_ENTER,0x1C,3500");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KCfg.inc,KCFG_MEM_INIT");)");
-  test.wait_text("%define KCFG_MEM_INIT -1");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:AMATH_INVERSE");)");
-  test.wait_text("%macro AMATH_INVERSE 2");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:KCFG_FIELD");)");
-  test.wait_text("#define KCFG_FIELD(c,m)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CFG_MEM_INIT");)");
-  test.wait_text("CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:SK_CLUS");)");
-  test.wait_text("enum { SK_NAME, SK_CLUS };");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:LIN_CONGRUE_A");)");
-  test.wait_text("%define LIN_CONGRUE_A");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/KCfgMembers.inc,KCfgCDirEntry");)");
-  test.wait_text("KCFG_FIELD(CDirEntry,attr)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/KernelDefines.inc,TK_SHR");)");
-  test.wait_text(R"("TK_SHR","0x10A",2093)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/KernelBootRecords.inc,CFAT32DirEntryLong");)");
-  test.wait_text("auto *long_dir=CmpKernelClass");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/KernelISORecords.inc,type_m_path_table");)");
-  test.wait_text("type_m_path_table\",desc1,u32");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/RuntimeMemory.inc,MemCmp");)");
-  test.wait_text(R"(.name="MemCmp", .result=I64)");
-  test.key("shift-esc");
+  editors.push_back({"MN:SC_ENTER","#define SC_ENTER"});
+  editors.push_back({"FF:::/Kernel/KernelChar.inc,SC_ENTER","SC_ENTER,0x1C,3500"});
+  editors.push_back({"FF:::/Kernel/KCfg.inc,KCFG_MEM_INIT","%define KCFG_MEM_INIT -1"});
+  editors.push_back({"MN:AMATH_INVERSE","%macro AMATH_INVERSE 2"});
+  editors.push_back({"MN:KCFG_FIELD","#define KCFG_FIELD(c,m)"});
+  editors.push_back({"MN:CFG_MEM_INIT","CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT"});
+  editors.push_back({"MN:SK_CLUS","enum { SK_NAME, SK_CLUS };"});
+  editors.push_back({"MN:LIN_CONGRUE_A","%define LIN_CONGRUE_A"});
+  editors.push_back({"FF:::/Kernel/KCfgMembers.inc,KCfgCDirEntry","KCFG_FIELD(CDirEntry,attr)"});
+  editors.push_back({"FF:::/Compiler/KernelDefines.inc,TK_SHR",R"("TK_SHR","0x10A",2093)"});
+  editors.push_back({"FF:::/Compiler/KernelBootRecords.inc,CFAT32DirEntryLong",
+                     "auto *long_dir=CmpKernelClass"});
+  editors.push_back({"FF:::/Compiler/KernelISORecords.inc,type_m_path_table",
+                     "type_m_path_table\",desc1,u32"});
+  editors.push_back({"FF:::/Compiler/RuntimeMemory.inc,MemCmp",R"(.name="MemCmp", .result=I64)"});
   verify_source("MN:DocDataFmt","Adam/DolDoc/DocForm.HC.Z");
   verify_source("MN:PrsDocFlags","Adam/DolDoc/DocPlain.HC.Z");
-  test.enter_setup(R"(Ed("MN:Doc2PlainText");)");
-  test.wait_text("U8 *Doc2PlainText(CDoc *doc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPlain.UCPP,Doc2PlainTextCpp");)");
-  test.wait_text("char *Doc2PlainTextCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPlain.asm,Doc2PlainTextHC:2");)");
-  test.wait_text("HOLYC_COMMAND Doc2PlainTextHC,Doc2PlainTextFrameCpp,2");
-  test.key("shift-esc");
+  editors.push_back({"MN:Doc2PlainText","U8 *Doc2PlainText(CDoc *doc"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocPlain.UCPP,Doc2PlainTextCpp","char *Doc2PlainTextCpp("});
+  editors.push_back({"FF:::/Adam/DolDoc/DocPlain.asm,Doc2PlainTextHC:2",
+                     "HOLYC_COMMAND Doc2PlainTextHC,Doc2PlainTextFrameCpp,2"});
   verify_source("MN:PopUpRangeF64","Adam/DolDoc/DocPopUp.HC.Z");
-  test.enter_setup(R"(Ed("MN:PopUp2");)");
-  test.wait_text("public I64 PopUp2(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPopUp.UCPP,PopUp2Cpp");)");
-  test.wait_text("int64_t PopUp2Cpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2");)");
-  test.wait_text("HOLYC_CPP PopUp2HC,PopUp2Cpp,6");
-  test.key("shift-esc");
-  test.vm.ResetDeadline(90s);
-  test.enter_setup(R"(Ed("MN:RD");)");
-  test.wait_text("public I64 RD(U8 *needle_str");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:MyPutS");)");
-  test.wait_text("Bool MyPutS(U8 *)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:StartUpTasks");)");
-  test.wait_text("U0 StartUpTasks()");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:HiMemCpy");)");
-  test.wait_text("_extern _HI_MEMCPY U8 *HiMemCpy");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/HomeWrappers.UCPP,RDCpp");)");
-  test.wait_text("int64_t RDCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:EdLinkCvt");)");
-  test.wait_text("public I64 EdLinkCvt(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.UCPP,EdLinkCvtCpp");)");
-  test.wait_text("int64_t EdLinkCvtCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2");)");
-  test.wait_text("HOLYC_COMMAND EdLinkCvtHC,EdLinkCvtCpp,");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:RESTORE_RSI_TASK");)");
-  test.wait_text("RESTORE_RSI_TASK:");
-  test.wait_text("RESTORE_RSI_TASK2:");
-  test.snapshot("scheduler-label");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CTask_WIN_LEFT");)");
-  test.wait_text("%define CTask_WIN_LEFT");
-  test.snapshot("task-offset");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:kernel_native_exports");)");
-  test.wait_text("asm(\"kernel_native_exports\")");
-  test.snapshot("native-exports");
-  test.key("shift-esc");
+  editors.push_back({"MN:PopUp2","public I64 PopUp2("});
+  editors.push_back({"FF:::/Adam/DolDoc/DocPopUp.UCPP,PopUp2Cpp","int64_t PopUp2Cpp("});
+  editors.push_back({"FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2","HOLYC_CPP PopUp2HC,PopUp2Cpp,6"});
+  editors.push_back({"MN:RD","public I64 RD(U8 *needle_str"});
+  editors.push_back({"MN:MyPutS","Bool MyPutS(U8 *)"});
+  editors.push_back({"MN:StartUpTasks","U0 StartUpTasks()"});
+  editors.push_back({"MN:HiMemCpy","_extern _HI_MEMCPY U8 *HiMemCpy"});
+  editors.push_back({"FF:::/HomeWrappers.UCPP,RDCpp","int64_t RDCpp("});
+  editors.push_back({"MN:EdLinkCvt","public I64 EdLinkCvt("});
+  editors.push_back({"FF:::/Adam/DolDoc/DocLink.UCPP,EdLinkCvtCpp","int64_t EdLinkCvtCpp("});
+  editors.push_back({"FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2",
+                     "HOLYC_COMMAND EdLinkCvtHC,EdLinkCvtCpp,"});
+  editors.push_back({"MN:RESTORE_RSI_TASK","RESTORE_RSI_TASK:","RESTORE_RSI_TASK2:","scheduler-label"});
+  editors.push_back({"MN:CTask_WIN_LEFT","%define CTask_WIN_LEFT",nullptr,"task-offset"});
+  editors.push_back({"MN:kernel_native_exports","asm(\"kernel_native_exports\")",nullptr,"native-exports"});
   verify_source("MN:SpawnQue","Kernel/MultiProc.HC.Z");
   verify_source("MN:TaskKillDying","Kernel/KTask.HC.Z");
   verify_source("MN:JobResGet","Kernel/Job.HC.Z");
-  // The disk commands alone require over a hundred separate terminal calls.
-  test.vm.ResetDeadline(90s);
   verify_source("MN:DskCacheInit","Kernel/BlkDev/DskCache.HC.Z");
   verify_source("MN:CCacheClusterRun","Kernel/KernelB.UHPP");
   verify_source("MN:DskCacheClusterRun","Kernel/BlkDev/DskCache.UCPP");
@@ -1432,12 +1263,8 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
                          "ATAPIWaitReady","ATAPIReadBlks2","ATAPIReadBlks","ATARBlks",
                          "ATAPISync","ATAPIClose","ATAPIWriteBlks","ATAWBlks"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.HC.Z");
-  test.enter_setup(R"(Ed("MN:ATAReadNativeMaxCpp");)");
-  test.wait_text("int64_t ATAReadNativeMaxCpp");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:ATAInitCpp");)");
-  test.wait_text("bool ATAInitCpp");
-  test.key("shift-esc");
+  editors.push_back({"MN:ATAReadNativeMaxCpp","int64_t ATAReadNativeMaxCpp"});
+  editors.push_back({"MN:ATAInitCpp","bool ATAInitCpp"});
   for (const char *name:{"ATAPIStartStop","ATAReadBlks","ATAProbe","ATAWriteBlks"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.HC.Z");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
@@ -1453,24 +1280,16 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevsInitAll","Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:CDualBuf","Kernel/BlkDev/DskCDDVDImage.UHPP");
-  test.enter_setup(R"(Ed("MN:CDualBuf");)");
-  test.wait_text("struct CDualBuf");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FL:::/Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z,105");)");
-  test.wait_text("class CDualBuf");
-  test.key("shift-esc");
+  editors.push_back({"MN:CDualBuf","struct CDualBuf"});
+  editors.push_back({"FL:::/Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z,105","class CDualBuf"});
   verify_source("MN:DVDImageWriteTask","Kernel/BlkDev/DskCDDVD.HC.Z");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd",
                          "FAT32Init","FAT32Fmt","FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.HC.Z");
   verify_source("MN:DrvTypeSet","Kernel/BlkDev/DskFmt.HC.Z");
-  test.enter_setup(R"(Ed("FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry");)");
-  test.wait_text("void ATARepEntry(int64_t base0");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:ATARepEntryHC");)");
-  test.wait_text("HOLYC_CPP ATARepEntryHC,ATARepEntry,6");
-  test.key("shift-esc");
+  editors.push_back({"FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry","void ATARepEntry(int64_t base0"});
+  editors.push_back({"MN:ATARepEntryHC","HOLYC_CPP ATARepEntryHC,ATARepEntry,6"});
   verify_source("MN:Cd2DirEntry","Kernel/BlkDev/DskStrA.HC.Z");
   verify_source("MN:DirCur","Kernel/BlkDev/DskStrA.HC.Z");
   verify_source("MN:DirFile","Kernel/BlkDev/DskStrA.HC.Z");
@@ -1524,7 +1343,6 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:FF","Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Zip","Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Unzip","Adam/ABlkDev/ADskB.HC.Z");
-  test.vm.ResetDeadline(90s);
   verify_source("MN:CElTorito","Adam/Opt/Boot/DskISORedSea.HC");
   for (const char *name:{"FillU16Palindrome","FillU32Palindrome","RedSeaISO9660Stage1",
                          "RedSeaISO9660","RedSeaISOPass1","RedSeaISO"}) {
@@ -1545,17 +1363,14 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:PF_ARRAY_CNT","Adam/Opt/Utils/Profiler.HC");
   for (const auto &entry:ReportHeaders::globals)
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/Profiler.HC");
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:DiskHeaders::utility_defines) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));
   }
-  test.vm.ResetDeadline(90s);
   for (const auto &entry:DiskHeaders::reports) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));
   }
-  test.vm.ResetDeadline(90s);
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     verify_source(std::string("MN:")+name,"Kernel/StrPrint.HC.Z");
   verify_source("MN:ArcDetermineCompressionType","Kernel/Compress.HC.Z");
@@ -1604,42 +1419,19 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
                          "Ellipse","RegPoly","Bezier2","Bezier3",
                          "BSpline2","BSpline3"})
     graphics_source(name,"Adam/Gr/GrMath");
-  test.enter_setup(R"(Ed("MN:GrTextBox3");)");
-  test.wait_text("Bool GrTextBox3(CDC *dc=gr.dc");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:GrTextBox3Cpp");)");
-  test.wait_text("bool GrTextBox3Cpp(CDC *dc, int64_t x1");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:GrTextBox3HC");)");
-  test.wait_text("HOLYC_CPP GrTextBox3HC,GrTextBox3Cpp,6,1");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:SrcLineNum");)");
-  test.wait_text("I64 SrcLineNum(U8 *addr,I64 cnt=1)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:SrcLineNumCpp");)");
-  test.wait_text("int64_t SrcLineNumCpp(uintptr_t addr,int64_t count)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:SrcLineNumHC");)");
-  test.wait_text("HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CopyTree2");)");
-  test.wait_text("I64 CopyTree2(CDirEntry *tmpde");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/ABlkDev/ADskA.UCPP,CopyTree2Cpp");)");
-  test.wait_text("int64_t CopyTree2Cpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Adam/ABlkDev/ADskA.asm,CopyTree2HC:2");)");
-  test.wait_text("HOLYC_COMMAND CopyTree2HC,CopyTree2Cpp,4");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:JobQue");)");
-  test.wait_text("CJob *JobQue(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.UCPP,SpawnQue(");)");
-  test.wait_text("CTask *SpawnQue(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.asm,JobQueHC:2");)");
-  test.wait_text("HOLYC_CPP JobQueHC,JobQue,8");
-  test.key("shift-esc");
+  editors.push_back({"MN:GrTextBox3","Bool GrTextBox3(CDC *dc=gr.dc"});
+  editors.push_back({"MN:GrTextBox3Cpp","bool GrTextBox3Cpp(CDC *dc, int64_t x1"});
+  editors.push_back({"MN:GrTextBox3HC","HOLYC_CPP GrTextBox3HC,GrTextBox3Cpp,6,1"});
+  editors.push_back({"MN:SrcLineNum","I64 SrcLineNum(U8 *addr,I64 cnt=1)"});
+  editors.push_back({"MN:SrcLineNumCpp","int64_t SrcLineNumCpp(uintptr_t addr,int64_t count)"});
+  editors.push_back({"MN:SrcLineNumHC","HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2"});
+  editors.push_back({"MN:CopyTree2","I64 CopyTree2(CDirEntry *tmpde"});
+  editors.push_back({"FF:::/Adam/ABlkDev/ADskA.UCPP,CopyTree2Cpp","int64_t CopyTree2Cpp("});
+  editors.push_back({"FF:::/Adam/ABlkDev/ADskA.asm,CopyTree2HC:2",
+                     "HOLYC_COMMAND CopyTree2HC,CopyTree2Cpp,4"});
+  editors.push_back({"MN:JobQue","CJob *JobQue("});
+  editors.push_back({"FF:::/Kernel/MultiProc.UCPP,SpawnQue(","CTask *SpawnQue("});
+  editors.push_back({"FF:::/Kernel/MultiProc.asm,JobQueHC:2","HOLYC_CPP JobQueHC,JobQue,8"});
   verify_source("MN:CAlloc","Kernel/Mem/MAllocFree.HC.Z");
   for (const char *name:{"SysBadFree","SysBadMAlloc","MemPagTaskAlloc","MemPagTaskFree"})
     verify_source(std::string("MN:")+name,"Kernel/Mem/MemPag.HC.Z");
@@ -1678,17 +1470,11 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   }
   verify_source("MN:RedSeaFileRead","Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:FAT32FileRead","Kernel/BlkDev/FileSysFAT.HC.Z");
-  test.enter_setup(R"(Ed("MN:ISO1FilesFind");)");
-  test.wait_text("static bool ISO1FilesFind(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:ISO1FilesFindHC");)");
-  test.wait_text("HOLYC_CPP ISO1FilesFindHC,ISO1FilesFindCpp,3");
-  test.key("shift-esc");
+  editors.push_back({"MN:ISO1FilesFind","static bool ISO1FilesFind("});
+  editors.push_back({"MN:ISO1FilesFindHC","HOLYC_CPP ISO1FilesFindHC,ISO1FilesFindCpp,3"});
   for (unsigned argc=0;argc<=4;argc++)
     verify_source("MN:HC_COMMAND_"+std::to_string(argc),"Kernel/KernelA.inc");
-  test.enter_setup(R"(Ed("MN:HC_COMMAND_3");)");
-  test.wait_text("HC_COMMAND_ENTRY HC_COMMAND_3,3,RCX,R8");
-  test.key("shift-esc");
+  editors.push_back({"MN:HC_COMMAND_3","HC_COMMAND_ENTRY HC_COMMAND_3,3,RCX,R8"});
   for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
     for (unsigned argc=0;argc<=12;argc++)
       verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");
@@ -1704,32 +1490,18 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:_Z11AsmHashLoadv","Kernel/KExts.asm");
   verify_source("MN:MemberMetaDataCpp","Compiler/LexLib.UCPP");
   verify_source("MN:ClusReadCpp","Kernel/BlkDev/DskClus.UCPP");
-  test.enter_setup(R"(Ed("MN:HC_RETURN_U8_12");)");
-  test.wait_text("HC_RETURN_U8_%+%%argc:");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:FMFilesFind");)");
-  test.wait_text("SPRITE_DRAW_IMPORT FMFilesFind,FilesFindHC,2");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:_MSIZE2");)");
-  test.wait_text("HEAP_QUERY _MSIZE2,CMemUsed_SIZE");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("MN:CAlloc");)");
-  test.wait_text("U8 *CAlloc(I64 size,CTask *mem_task=NULL)");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/Mem/MAllocFree.UCPP,CAllocOrThrowCpp");)");
-  test.wait_text("uint8_t *CAllocOrThrowCpp(");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Kernel/Mem/MAllocFree.asm,HEAP_ALLOC_HOLYC CAllocHC");)");
-  test.wait_text("HEAP_ALLOC_HOLYC CAllocHC,");
-  test.key("shift-esc");
+  editors.push_back({"MN:HC_RETURN_U8_12","HC_RETURN_U8_%+%%argc:"});
+  editors.push_back({"MN:FMFilesFind","SPRITE_DRAW_IMPORT FMFilesFind,FilesFindHC,2"});
+  editors.push_back({"MN:_MSIZE2","HEAP_QUERY _MSIZE2,CMemUsed_SIZE"});
+  editors.push_back({"MN:CAlloc","U8 *CAlloc(I64 size,CTask *mem_task=NULL)"});
+  editors.push_back({"FF:::/Kernel/Mem/MAllocFree.UCPP,CAllocOrThrowCpp","uint8_t *CAllocOrThrowCpp("});
+  editors.push_back({"FF:::/Kernel/Mem/MAllocFree.asm,HEAP_ALLOC_HOLYC CAllocHC",
+                     "HEAP_ALLOC_HOLYC CAllocHC,"});
   verify_source("FF:::/Kernel/KUtils.asm,DocTreeWriteHC","Kernel/KUtils.asm");
-  test.enter_setup(R"(Ed("MN:COptReg");)");
-  test.wait_text("class COptReg");
-  test.key("shift-esc");
-  test.enter_setup(R"(Ed("FF:::/Compiler/CompilerA.UHPP,struct COptReg");)");
-  test.wait_text("struct COptReg");
-  test.key("shift-esc");
+  editors.push_back({"MN:COptReg","class COptReg"});
+  editors.push_back({"FF:::/Compiler/CompilerA.UHPP,struct COptReg","struct COptReg"});
   verify_source("FI:::/Doc/Source/Kernel/KernelB.HH","Doc/Source/Kernel/KernelB.HH.Z");
+  VerifySourceEditors(test,editors,2);
   test.enter_setup(R"(Ed("FF:::/Kernel/KernelB.HH,IC_QUE_INS");)");
   test.wait_text("IC_QUE_INS U0 QueIns(");
   test.key("shift-esc");

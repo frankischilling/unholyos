@@ -20,6 +20,9 @@ $(HOST_BOOT)/NativeKernelImage.o: Compiler/Native/NativeKernelImage.UCPP
 $(HOST_COMPRESS): Kernel/Compress.UCPP
 $(addsuffix .o,$(filter $(HOST_BOOT)/%,$(BOOT_TOOLS))): $(HOST_BOOT)/%.o: Linux/Bootstrap/%.cpp
 
+# Optimizing the DVD verifier at -O2 costs more time than it saves on each runner.
+$(SUPPLEMENTAL_TOOL).o: private HOSTCXXFLAGS := $(HOSTCXXFLAGS:-O2=-Og)
+
 $(BOOT_TOOL_OBJECTS):
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
