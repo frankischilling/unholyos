@@ -102,20 +102,6 @@ ThrowHC:
 GLOBAL ThrowHC.execute
 	HC_COMMAND_EXECUTE HC_CALL_PRINT_HEAP
 
-; A declined catch returns on the throw stack. Free the old handler
-; from the original HolyC frame before trying the next one.
-GLOBAL ThrowFree:function (ThrowFree.end-ThrowFree)
-ThrowFree:
-	PUSH	RBP
-	MOV	RBP,RDI
-	PUSH	RBX
-	PUSH	RSI
-	CALL	_FREE
-	POP	RBX
-	POP	RBP
-	RET
-.end:
-
 RaiseHolyC:
 	PUSH	RBP
 	MOV	RBP,RSP

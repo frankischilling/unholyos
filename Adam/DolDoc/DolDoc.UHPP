@@ -242,7 +242,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags = RECALCt_NORMAL);
 extern "C" uint32_t highlight_hash_type_colors[17];
 uint32_t *DocHighlight(CDocEntryBase &doc_e, char *src, size_t len,
                        uint32_t attr);
-extern "C" void DocUpdateTaskDocs(CTask *task);
+extern "C" void DocUpdateTaskDocs(CTask *task,CExeFrame frame);
 extern char captured_macro_name[STR_LEN];
 extern int64_t sys_macro_repeat_n;
 struct CMacroTmp

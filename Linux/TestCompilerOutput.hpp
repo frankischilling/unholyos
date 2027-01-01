@@ -1274,6 +1274,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Sprite menus FF FF 3 DONE\n",{},true},
     {"dc-frames","/DCFrames.HC","","DC frames ","DC copy frames 3F DONE",
      "DC frames 3FF DONE\nDC copy frames 3F DONE\n",{},true},
+    {"draw-ctrl-frames","/DrawCtrlFrames.HC","","Draw controls "," DONE",
+     "Draw controls 7FF DONE\n",{},true},
     {"screen-frames","/ScreenFrames.HC","","Screen frames "," DONE",
      "Screen frames 7F DONE\n",screen_frame_exceptions,true},
     gr_math_default_probes[0],

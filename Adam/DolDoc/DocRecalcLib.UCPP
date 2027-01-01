@@ -206,7 +206,9 @@ extern "C" int64_t DocMaxCpp(int64_t entries)
   return 0;
 }
 
-extern "C" void DocUpdateTaskDocs(CTask *task)
+extern "C" void WinScrollNullHC(),WinScrollRestoreHC();
+
+extern "C" void DocUpdateTaskDocs(CTask *task,CExeFrame frame)
 {
   if (task->border_src == BDS_CUR_DRV && task->cur_dv)
     task->border_attr = DrvTextAttrGetCpp(Drv2LetCpp(task->cur_dv));
@@ -218,12 +220,12 @@ extern "C" void DocUpdateTaskDocs(CTask *task)
       task->border_attr = DrvTextAttrGetCpp(doc->filename.name[0]);
     if (task->title_src == TTS_ED_FILENAME)
       MemCpy(task->task_title, doc->filename.name, STR_LEN - 1);
-    DocRecalc(*doc, RECALCt_TO_SCRN | RECALCF_HAS_CURSOR);
+    frame.Invoke(doc,doc_imports.DocRecalc,RECALCt_TO_SCRN|RECALCF_HAS_CURSOR);
   }
   if (auto *doc = DocBorderCpp(task); doc && !(doc->flags & DOCF_DONT_SHOW)) {
     CD3I64 saved_scroll;
-    WinScrollNullCpp(task, &saved_scroll);
-    DocRecalc(*doc, RECALCt_TO_SCRN);
-    WinScrollRestoreCpp(task, &saved_scroll);
+    frame.Invoke(task,WinScrollNullHC,&saved_scroll);
+    frame.Invoke(doc,doc_imports.DocRecalc,RECALCt_TO_SCRN);
+    frame.Invoke(task,WinScrollRestoreHC,&saved_scroll);
   }
 }

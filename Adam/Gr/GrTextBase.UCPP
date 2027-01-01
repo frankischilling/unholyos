@@ -62,16 +62,33 @@ extern "C" void TextBorderCpp(CTask *task, int64_t l, int64_t r, int64_t t,
   put(left, bottom, 10);
   put(right, bottom, 12);
 
-  // Clip the spans without moving a border onto the edge of the screen.
-  for (auto x = x_offset + l < 0 ? -x_offset : l;
-       x <= r && x + x_offset < TEXT_COLS; x++) {
-    put(x, top, 2);
-    put(x, bottom, 2);
+  // TextChar rejects negative window coordinates before adding the origin.
+  // Clip each edge once, keeping a hidden edge off the screen.
+  const int64_t x_min=task->win_left>0 ? task->win_left : 0;
+  const int64_t y_min=task->win_top>0 ? task->win_top : 0;
+  const int64_t x_max=task->win_right<TEXT_COLS ? task->win_right : TEXT_COLS-1;
+  const int64_t y_max=task->win_bottom<GrTextRows() ? task->win_bottom : GrTextRows()-1;
+  if (x_min>x_max || y_min>y_max)
+    return;
+  const bool upper=y0>=y_min && y0<=y_max,lower=y1>=y_min && y1<=y_max;
+  if (upper || lower) {
+    const auto start=x0<x_min ? x_min : x0+1;
+    const auto end=x1>x_max ? x_max : x1-1;
+    if (start<=end)
+      for (int64_t x=start;x<=int64_t(end);x++) {
+        if (upper) gr.text_base[int64_t(y0)*TEXT_COLS+x]=cell(2);
+        if (lower) gr.text_base[int64_t(y1)*TEXT_COLS+x]=cell(2);
+      }
   }
-  for (auto y = y_offset + t < 0 ? -y_offset : t;
-       y <= b && y + y_offset < GrTextRows(); y++) {
-    put(left, y, 4);
-    put(right, y, 4);
+  const bool left_edge=x0>=x_min && x0<=x_max,right_edge=x1>=x_min && x1<=x_max;
+  if (left_edge || right_edge) {
+    const auto start=y0<y_min ? y_min : y0+1;
+    const auto end=y1>y_max ? y_max : y1-1;
+    if (start<=end)
+      for (int64_t y=start;y<=int64_t(end);y++) {
+        if (left_edge) gr.text_base[y*TEXT_COLS+int64_t(x0)]=cell(4);
+        if (right_edge) gr.text_base[y*TEXT_COLS+int64_t(x1)]=cell(4);
+      }
   }
 }
 
@@ -90,9 +107,15 @@ extern "C" void TextRectCpp(int64_t l, int64_t r, int64_t t, int64_t b,
     return;
   const auto w = r - l + 1;
   auto *dst=gr.text_base+t*TEXT_COLS+l;
-  if (w==TEXT_COLS)
+  if (w==TEXT_COLS) {
     MemSetU32(dst,d,w*(b-t+1));
-  else
-    for (;t<=b;t++)
-      MemSetU32(gr.text_base+t*TEXT_COLS+l,d,w);
+    return;
+  }
+  // Partial rows can start on an odd column. Use the stock dword stores
+  // to avoid splitting a qword store across each cache line.
+  for (;t<=b;t++) {
+    auto *row=gr.text_base+t*TEXT_COLS+l;
+    auto count=w;
+    asm volatile("cld; rep stosl" : "+D"(row), "+c"(count) : "a"(d) : "cc","memory");
+  }
 }

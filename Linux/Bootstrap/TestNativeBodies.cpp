@@ -96,7 +96,7 @@ static auto ExpectedAssembly(bool kernel)
     group("Kernel/KInts.asm",{"IntSpurious"});
     group("Kernel/KMisc.asm",{"Freq2OnaTrunc","SleepUntilCpp"});
     group("Kernel/KDbg.asm",{"DbgCpp","PanicCpp"});
-    group("Kernel/KExcept.asm",{"TestExcept","TakeExcept","ThrowFree"});
+    group("Kernel/KExcept.asm",{"TestExcept","TakeExcept"});
     group("Kernel/Sched.asm",{"TASK_CONTEXT_RESTORE","END_RSI_TASK","TaskExit",
         "RESTORE_RSI_TASK",
         "RESTORE_SETH_TASK_IF_READY","HANDLE_SYSF_KEY_EVENT","BREAK_FOCUS_USER",
@@ -281,6 +281,9 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Kernel/BlkDev/DskCFile.asm");
     document_entries.emplace("__unholyos_sysv.DocPutCpp","Adam/DolDoc/DocDblBuf.UCPP");
     document_entries.emplace("__unholyos_sysv.HashFindPrehashedCpp","Kernel/KHashA.asm");
+    document_entries.emplace("throw","Kernel/KExcept.asm");
+    for (auto name:{"GrUpdateTaskWin","GrUpdateTaskODEs","GrUpdateTasks"})
+      document_entries.emplace(name,"Adam/Gr/GrScrn.asm");
     for (auto name:{"ClusNumNext","ClusBlkRead","ClusBlkWrite"})
       document_entries.emplace(name,"Kernel/BlkDev/DskClus.asm");
     for (auto name:{"BlkRead","BlkWrite","StrPrintJoin"})
@@ -296,6 +299,8 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
                     "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
       document_entries.emplace(name,"Adam/DolDoc/DocRecalc.asm");
+    document_entries.emplace("DocUpdateTaskDocs","Adam/DolDoc/DocRecalcLib.asm");
+    document_entries.emplace("DrawCtrls","Adam/Ctrls/CtrlsA.asm");
     document_entries.emplace("__unholyos_sysv.SpriteEditorImports","Adam/Gr/SpriteEd.asm");
     for (auto name:{"PopUpColor","PopUpColorLighting","PopUpTransform",
                     "DitherColorDrawIt","DitherColor2","PopUpColorDither"})

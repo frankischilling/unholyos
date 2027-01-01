@@ -30,7 +30,8 @@ bool DocImportsBind(CHashTable *table)
       "__unholyos_sysv.DocLinkSymbol","DocHelpIdx","DocPrintPartial","MountFile",
       "DocGoToLine","DocFind","DocAnchorFind","DocInit","KDDocPutKey",
       "__unholyos_sysv.DocPutKeyCpp","ClassMemberLstDel",
-      "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry","DocDump"};
+      "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry","DocDump",
+      "DocUpdateTaskDocs","DrawCtrls"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -52,6 +53,8 @@ bool DocImportsBind(CHashTable *table)
                reinterpret_cast<decltype(doc_imports.DocBinDel)>(entries[20]),
                reinterpret_cast<decltype(doc_imports.DocRecalc)>(entries[21]),
                reinterpret_cast<decltype(doc_imports.DocInsEntry)>(entries[22]),
-               reinterpret_cast<decltype(doc_imports.DocDump)>(entries[23])};
+               reinterpret_cast<decltype(doc_imports.DocDump)>(entries[23]),
+               reinterpret_cast<decltype(doc_imports.DocUpdateTaskDocs)>(entries[24]),
+               reinterpret_cast<decltype(doc_imports.DrawCtrls)>(entries[25])};
   return true;
 }

@@ -1,5 +1,6 @@
 #include "../../Kernel/KernelB.UHPP"
 #include "GrExt.UHPP"
+#include "../../Kernel/KExts.UHPP"
 #include "../../Kernel/BootEFI.UHPP"
 #include "../../Kernel/SerialDev/KUSB.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
@@ -11,8 +12,6 @@
 uintptr_t ode_update;
 COdeF64 *ode_alloced_factor_ptr;
 extern "C" uint64_t ClampCpp(uint64_t,uint64_t,uint64_t);
-
-constexpr int64_t FONT_WIDTH = 8, FONT_HEIGHT = 8;
 
 extern "C" void GrFixZoomScaleCpp()
 {
@@ -446,115 +445,123 @@ extern "C" void GrUpdateVGAGraphicsCpp()
   }
 }
 
-[[gnu::cold,gnu::noinline]] static void GrTaskUpdateError(const char *msg)
+extern "C" void DCAliasHC(),DCDelHC(),GrUpdateTaskODEsHC(),GrUpdateTaskWinHC(),GrUpdateTasksHC();
+extern "C" void TextBorderHC(),TextRectHC(),WinScrollNullHC(),WinScrollRestoreHC(),WinZBufUpdateHC();
+extern "C" void SleepHC(),VGAFlushHC(),PutSHC(),PutExceptHC(),DbgHC(),GrUpdateScrnHC();
+
+struct CGrTaskUpdate
 {
-  PutS("Exception in WinMgr");
-  PutS(msg);
-  PutExceptCpp(true);
-  SleepCpp(3000);
-  VGAFlush();
-}
+  CTask *task;
+  CExeFrame frame;
 
-static bool GrUpdateTaskWin(CTask *task)
-{
-  sys_task_being_scrn_updated = task;
-  if (!(task->display_flags & DISPLAYF_NO_BORDER))
-    TextBorderCpp(CurrentTask(), task->win_left, task->win_right,
-                  task->win_top, task->win_bottom, task->border_attr,
-                  task == sys_focus_task);
-  TextRectCpp(task->win_left, task->win_right, task->win_top, task->win_bottom,
-              static_cast<uint32_t>(task->text_attr) << 8);
-  bool drawn = true;
-  if (task == sys_winmgr_task) {
-    if (gr.fp_wall_paper)
-      drawn = CallHolyC1Checked(gr.fp_wall_paper,
-                                reinterpret_cast<uintptr_t>(task));
-  } else if (!(task->win_inhibit & WIF_SELF_DOC))
-    DocUpdateTaskDocs(task);
+  [[gnu::cold]] void Error(const char *msg)
+  {
+    frame.Invoke(msg,PutSHC);
+    frame.Invoke(reinterpret_cast<void *>(1),PutExceptHC);
+    frame.Invoke(reinterpret_cast<void *>(3000),SleepHC);
+    frame.Invoke0(VGAFlushHC);
+  }
 
-  if ((sys_efi.frame || BootAHCI()) && drawn && TaskValidateCpp(task))
-    if (auto *bgr=ISightDisplay(task))
-      GrCameraWin(task,bgr);
+  static void ODEError(void *p)
+  {
+    auto &update=*static_cast<CGrTaskUpdate *>(p);
+    __atomic_fetch_or(&update.task->win_inhibit,WIF_SELF_ODE,__ATOMIC_RELAXED);
+    update.Error("Exception in WinMgr: Update Task ODEs\n");
+  }
 
-  if (drawn && TaskValidateCpp(task) && task->draw_it) {
-    bool dedicated_page;
-    if (auto *dc=DCAliasForDraw(gr.dc2,task,dedicated_page)) {
-      uint64_t result;
-      drawn = CallHolyC2Checked(reinterpret_cast<uintptr_t>(task->draw_it),
-                                reinterpret_cast<uintptr_t>(task),
-                                reinterpret_cast<uintptr_t>(dc), &result);
-      DCDelForDraw(dc,dedicated_page);
+  static void WinError(void *p)
+  {
+    auto &update=*static_cast<CGrTaskUpdate *>(p);
+    auto *task=update.task;
+    if (task!=CurrentTask() && TaskValidateCpp(task)) {
+      __atomic_fetch_and(&task->display_flags,~DISPLAYF_SHOW,__ATOMIC_RELAXED);
+      update.Error("Exception in WinMgr: Update Task Win\n");
     }
   }
-  if (drawn && TaskValidateCpp(task)) {
-    CD3I64 saved_scroll;
-    WinScrollNullCpp(task, &saved_scroll);
-    drawn = DrawCtrls(task);
-    WinScrollRestoreCpp(task, &saved_scroll);
-  }
-  if (!drawn) {
-    if (task == CurrentTask() || !TaskValidateCpp(task))
-      return false;
-    task->display_flags &= ~DISPLAYF_SHOW;
-    __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
-                      __ATOMIC_RELAXED);
-    GrTaskUpdateError(": Update Task Win\n");
-  }
-  sys_task_being_scrn_updated = nullptr;
-  return true;
-}
+};
 
-extern "C" void GrUpdateTaskODEsCpp(CTask *task)
+extern "C" void GrUpdateTaskODEsCpp(CTask *task,CExeFrame frame)
 {
   sys_task_being_scrn_updated=task;
-  if (task->next_ode==reinterpret_cast<CMathODE *>(&task->next_ode)) {
-    const uint64_t zero=0;
-    MemCpy(&task->last_ode_time,&zero,sizeof(zero));
-  } else if (!CallHolyC1Checked(ode_update,reinterpret_cast<uintptr_t>(task))) {
-    if (TaskValidateCpp(task))
-      task->win_inhibit|=WIF_SELF_ODE;
-    GrTaskUpdateError(": Update Task ODEs\n");
-  }
+  CGrTaskUpdate update{task,frame};
+  FileGuardCall(frame,&update,CGrTaskUpdate::ODEError,[&] {
+    return frame.Invoke(task,reinterpret_cast<void (*)()>(ode_update));
+  });
   sys_task_being_scrn_updated=nullptr;
 }
 
-extern "C" void GrUpdateTasksCpp()
+extern "C" void GrUpdateTaskWinCpp(CTask *task,CExeFrame frame)
 {
-  if (!sys_winmgr_task)
-    return;
-  winmgr.ode_time=0;
-  if (__atomic_load_n(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags,
-                      __ATOMIC_RELAXED) &
-      1)
-    WinZBufUpdateCpp();
-  auto *task = sys_winmgr_task;
-  do {
-    if (!TaskValidateCpp(task))
-      break;
-    auto z = task->win_z_num;
-    if ((task->display_flags & DISPLAYF_SHOW) &&
-        (gr.win_uncovered_bitmap[z >> 4] & (1 << (z & 15))) &&
-        !GrUpdateTaskWin(task)) {
-      PutExceptCpp(false);
-      DbgCpp("Exception in WinMgr",0);
-      RethrowHolyC();
+  sys_task_being_scrn_updated=task;
+  CGrTaskUpdate update{task,frame};
+  FileGuardCall(frame,&update,CGrTaskUpdate::WinError,[&] {
+    if (!(task->display_flags&DISPLAYF_NO_BORDER))
+      frame.Invoke(CurrentTask(),TextBorderHC,task->win_left,task->win_right,
+                   task->win_top,task->win_bottom,task->border_attr,task==sys_focus_task);
+    frame.Invoke(reinterpret_cast<void *>(task->win_left),TextRectHC,task->win_right,
+                 task->win_top,task->win_bottom,static_cast<uint32_t>(task->text_attr)<<8);
+    if (task==sys_winmgr_task) {
+      if (auto draw=gr.fp_wall_paper)
+        frame.Invoke(task,reinterpret_cast<void (*)()>(draw));
+    } else if (!(task->win_inhibit&WIF_SELF_DOC))
+      frame.Invoke(task,doc_imports.DocUpdateTaskDocs);
+
+    if ((sys_efi.frame || BootAHCI()) && TaskValidateCpp(task))
+      if (auto *bgr=ISightDisplay(task))
+        GrCameraWin(task,bgr);
+
+    if (TaskValidateCpp(task)) {
+      if (task->draw_it) {
+        auto *dc=reinterpret_cast<CDC *>(frame.Invoke(gr.dc2,DCAliasHC,task));
+        frame.Invoke(task,reinterpret_cast<void (*)()>(task->draw_it),dc);
+        frame.Invoke(dc,DCDelHC);
+      }
+      if (TaskValidateCpp(task)) {
+        CD3I64 saved_scroll;
+        frame.Invoke(task,WinScrollNullHC,&saved_scroll);
+        frame.Invoke(task,doc_imports.DrawCtrls);
+        frame.Invoke(task,WinScrollRestoreHC,&saved_scroll);
+      }
     }
-    if (!TaskValidateCpp(task))
-      break;
-    task = task->next_task;
-  } while (task != sys_winmgr_task);
-  for (int64_t i=0;i<mp_cnt;i++) {
-    auto *head=cpu_structs[i].seth_task;
-    task=head;
+    return 0;
+  });
+  sys_task_being_scrn_updated=nullptr;
+}
+
+static void GrUpdateError(void *p)
+{
+  auto frame=*static_cast<CExeFrame *>(p);
+  frame.Invoke(nullptr,PutExceptHC);
+  frame.Invoke("Exception in WinMgr",DbgHC,0);
+}
+
+extern "C" void GrUpdateTasksCpp(CExeFrame frame)
+{
+  if (!sys_winmgr_task) return;
+  FileGuardCall(frame,&frame,GrUpdateError,[&] {
+    winmgr.ode_time=0;
+    if (__atomic_load_n(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags,__ATOMIC_RELAXED)&1)
+      frame.Invoke0(WinZBufUpdateHC);
+    auto *head=sys_winmgr_task,*task=head;
     do {
-      if (!TaskValidateCpp(task))
-        break;
-      GrUpdateTaskODEsCpp(task);
-      if (!TaskValidateCpp(task))
-        break;
+      if (!TaskValidateCpp(task)) break;
+      auto z=task->win_z_num;
+      if ((task->display_flags&DISPLAYF_SHOW) && (gr.win_uncovered_bitmap[z>>4]&(1<<(z&15))))
+        frame.Invoke(task,GrUpdateTaskWinHC);
+      if (!TaskValidateCpp(task)) break;
       task=task->next_task;
     } while (task!=head);
-  }
+    for (int64_t i=0;i<mp_cnt;i++) {
+      task=head=cpu_structs[i].seth_task;
+      do {
+        if (!TaskValidateCpp(task)) break;
+        frame.Invoke(task,GrUpdateTaskODEsHC);
+        if (!TaskValidateCpp(task)) break;
+        task=task->next_task;
+      } while (task!=head);
+    }
+    return 0;
+  });
   winmgr.last_ode_time=winmgr.ode_time;
   if (F64CompareBits(winmgr.fps,0)>0) {
     uint64_t idle;
@@ -567,9 +574,7 @@ extern "C" void GrUpdateTasksCpp()
   sys_task_being_scrn_updated=nullptr;
 }
 
-extern "C" void DCAliasHC(),DCDelHC(),GrUpdateTasksHC();
-
-static bool GrUpdateScrn(CExeFrame frame)
+extern "C" void GrUpdateScrnCpp(CExeFrame frame)
 {
   const bool graphics = SYS_RUN_LEVEL & RLF_VGA;
   if (graphics) {
@@ -579,7 +584,6 @@ static bool GrUpdateScrn(CExeFrame frame)
   }
   preview={};
   if (frame.execute) frame.Invoke0(GrUpdateTasksHC);
-  else GrUpdateTasksCpp();
   if (graphics)
     DCBlotColor8Cpp(gr.dc2, gr.dc);
 
@@ -589,31 +593,15 @@ static bool GrUpdateScrn(CExeFrame frame)
     if (auto hook=gr.fp_final_scrn_update)
       frame.Invoke(dc,reinterpret_cast<void (*)()>(hook));
     frame.Invoke(dc,DCDelHC);
-  } else if (sys_winmgr_task && gr.fp_final_scrn_update) {
-    if (auto *dc = DCAliasCpp(gr.dc2, CurrentTask())) {
-      dc->flags |= DCF_ON_TOP;
-      bool drawn = CallHolyC1Checked(gr.fp_final_scrn_update,
-                                     reinterpret_cast<uintptr_t>(dc));
-      DCDelCpp(dc);
-      if (!drawn)
-        return false;
-    }
   }
 
   if (!(SYS_RUN_LEVEL & RLF_VGA)) {
     GrUpdateTextModeText(GrTextBlink());
-    return true;
+    return;
   }
   DCBlotColor4(gr.dc1->body, gr.dc2->body, gr.dc_cache->body,
                gr.dc2->height * gr.dc2->width_internal >> 3);
   GrUpdateVGAGraphicsCpp();
-  return true;
-}
-
-extern "C" void GrUpdateTaskWinCpp(CTask *task)
-{
-  if (!GrUpdateTaskWin(task))
-    sys_task_being_scrn_updated=nullptr;
 }
 
 extern "C" void GrUpdateTextBGCpp()
@@ -633,12 +621,11 @@ extern "C" void GrUpdateTextModeTextCpp()
   GrUpdateTextModeText(GrTextBlink());
 }
 
-bool GrUpdateScrn()
+void GrUpdateScrn()
 {
-  return GrUpdateScrn({});
-}
-
-extern "C" void GrUpdateScrnCpp(CExeFrame frame)
-{
-  GrUpdateScrn(frame);
+  // BootPutS can paint the text layer before Adam has loaded its callbacks.
+  if (sys_winmgr_task)
+    CallHolyC0(reinterpret_cast<const uint8_t *>(GrUpdateScrnHC));
+  else
+    GrUpdateScrnCpp({});
 }

@@ -69,15 +69,13 @@ extern "C" uint64_t CtrlInsideCpp(CCtrl *c,int64_t x,int64_t y)
   return CtrlInside(c,x,y,{});
 }
 
-bool DrawCtrls(CTask *task)
+extern "C" void DCAliasHC(),DCDelHC(),WinDerivedValsUpdateHC();
+
+extern "C" void DrawCtrlsCpp(CTask *task,CExeFrame frame)
 {
   auto *head = CtrlHead(task);
-  if (task->next_ctrl == head)
-    return true;
-  auto *dc = DCAliasCpp(gr.dc2, task);
-  if (!dc)
-    return true;
-  auto expand = [task](uint64_t border) {
+  auto *dc=reinterpret_cast<CDC *>(frame.Invoke(gr.dc2,DCAliasHC,task));
+  auto expand=[task,frame](uint64_t border) {
     auto flags = GetRFlags();
     asm volatile("cli" : : : "memory");
     TaskLock(task);
@@ -85,35 +83,24 @@ bool DrawCtrls(CTask *task)
     task->win_right += border;
     task->win_top -= border;
     task->win_bottom += border;
-    WinDerivedValsUpdate(task);
+    frame.Invoke(task,WinDerivedValsUpdateHC);
     TaskUnlock(task);
     SetRFlags(flags);
   };
-  bool drawn = true;
   for (auto *c = task->next_ctrl; c != head; c = c->next) {
-    if (!(c->flags & CTRLF_SHOW) || !c->draw_it)
+    if (!(c->flags & CTRLF_SHOW))
       continue;
     bool border = c->flags & CTRLF_BORDER;
     if (border && (task->display_flags & DISPLAYF_NO_BORDER))
       continue;
     if (border)
       expand(1);
-    uint64_t result;
-    drawn = CallHolyC2Checked(c->draw_it, reinterpret_cast<uintptr_t>(dc),
-                              reinterpret_cast<uintptr_t>(c), &result);
+    if (auto draw=c->draw_it)
+      frame.Invoke(dc,reinterpret_cast<void (*)()>(draw),c);
     if (border)
       expand(uint64_t(-1));
-    if (!drawn)
-      break;
   }
-  DCDelCpp(dc);
-  return drawn;
-}
-
-extern "C" void DrawCtrlsCpp(CTask *task)
-{
-  if (TaskValidateCpp(task) && !DrawCtrls(task))
-    RethrowHolyC();
+  frame.Invoke(dc,DCDelHC);
 }
 
 constexpr int64_t WIN_SCROLL_SIZE = 8, WIN_SCROLL_BORDER_BONUS = 4;

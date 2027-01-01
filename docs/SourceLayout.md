@@ -77,10 +77,12 @@ The compiler module also supplies HolyC stack adapters for `WinCursorPosSet`,
 `DocUpdateTaskDocs`, and `DrawCtrls` in `Adam/WinMgr.asm`,
 `Adam/DolDoc/DocRecalcLib.asm`, and `Adam/Ctrls/CtrlsA.asm`. The cursor routine
 uses the document's previous viewport offsets and the task scroll to place
-the cursor. Its lookup-only mode leaves both in place. If a border control's
-draw callback throws, the rewrite restores the window geometry and releases
-its drawing alias before forwarding the exception. In
-`Adam/Ctrls/CtrlsA.HC::DrawCtrls`, the callback runs before that cleanup.
+the cursor. Its lookup-only mode leaves both in place. In `Adam/Ctrls/CtrlsA.HC::DrawCtrls`, the alias
+exists even for an empty queue. A visible border control expands the window,
+updates its derived coordinates and releases the lock before calling its
+drawing routine. The reverse adjustment and `DCDel` run only on return.
+If the callback throws, the border stays expanded and the alias stays
+on the window owner's heap.
 
 `Adam/AutoComplete/ACFill.asm` binds `ACDFillin`, `ACDDef`, `ACFillIn`, and
 `ACMan` to the native routines in `Adam/AutoComplete/ACFill.UCPP`. The original
@@ -3987,14 +3989,19 @@ the callers of the directory and memory routines.
 `WinBorder` in `Adam/Win.UCPP` preserves the one-cell geometry changes
 and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
 `Adam/Gr/GrScrn.UCPP` calls the visible task's `draw_it` with a task-owned
-alias of `gr.dc2`, using the HolyC stack convention. When code and data
-share a task heap, the temporary context can make frequent writes to a
-page containing active HolyC instructions. The window manager reserves an
-aligned 4 KiB backing page for the alias and releases it after the call.
-This keeps writes to the alias away from pages QEMU marks as translated code.
-The alias retains the ordinary `DCAlias` size, owner, and bitmap. The
-backing page contributes to allocated heap bytes during the callback.
-The ordinary allocator supplies the alias if a separate page is unavailable.
+alias of `gr.dc2`, using the HolyC stack convention. The manager and
+direct calls use the same `DCAlias` and `DCDel` entries. This also applies
+when the task shares a heap between data and code. The caller chain for
+`draw_it` runs through `GrUpdateTaskWin`, `GrUpdateTasks`, `GrUpdateScrn`,
+`WinMgrSleep` and `WinMgrTask`. The callback can change RBX. The caller
+lets the callee pop its two arguments and restores the saved registers
+from the stack.
+
+`GrUpdateTaskWin` saves and zeroes the scroll coordinates before calling
+`DrawCtrls`. A throw skips the scroll restore. If the window belongs to
+the current task or the owner no longer validates, the handler declines
+the exception. The outer handler sees `sys_task_being_scrn_updated` still
+set and the heap hook sees `throw` release the declined handler.
 As in `Adam/Gr/GrScrn.HC::GrUpdateTaskWin`, a valid application's failed
 window is hidden and the refresh continues after the diagnostic and
 delay. A failure that the window handler declines, such as an
@@ -4163,9 +4170,9 @@ empty. A throw from the hook skips `DCDel` and presentation, as in
 `Adam/Gr/GrScrn.HC`. [ScreenFrames.HC](../Linux/Fixtures/ScreenFrames.HC)
 checks both return paths and frees the alias after catching the throw.
 
-The native window manager releases its alias before rethrowing to
-its HolyC handler. As in `Adam/WinMgr.HC::WinMgrTask`,
-the manager beeps and restarts without publishing the failed refresh.
+The running window manager uses this same path. As in
+`Adam/WinMgr.HC::WinMgrTask`, its outer handler beeps and restarts
+without publishing the failed refresh.
 The compiler attaches the HolyC signatures to the callback
 slots. Terry A. Davis's unchanged `Demo/Graphics/Grid.HC` saves and
 replaces the cursor callback through its original typed declaration.
@@ -4892,7 +4899,8 @@ callback while keeping the existing `wall` pointer.
 `Adam/Gr/GrTextBase.UCPP` fills rectangles and draws the original CP437 frame.
 `TextBorder` writes the four corners, the horizontal edges and then the
 vertical edges. A frame entirely inside the scrolled window and screen
-needs just one bounds check. Clipped frames still go through `TextChar`.
+needs just one bounds check. Clipped frames use `TextChar` for the four
+corners, then intersect each edge with the window and the screen.
 The `solid` byte in `GrTextBase.HC::TextBorder` selects an offset in
 `text.border_chars`. Offsets 2 and 3 work alongside 0 and 1. Larger
 offsets would read past the 16-byte table for the last corner. The
@@ -12185,7 +12193,9 @@ up the variable argument list for `TextPrint`. The compiler resolves typed
 global member addresses in JIT assembly and for data in an AOT module.
 External AOT relocations still use the original patch format, which
 has no field for an imported member offset. The native rectangle fill
-uses `MemSetU32` once per clipped row and combines consecutive full rows.
+combines consecutive full rows. For partial rows it uses the same
+`REP STOSD` as `Kernel/KUtils.HC::_MEMSET_U32`. This keeps a fill
+starting on an odd column aligned to the size of a text cell.
 
 The original `Gr/GrAsm.HC` assembles the scanline copy and flush,
 four-plane packing, window coverage, and foreground glyph routines during

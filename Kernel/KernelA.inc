@@ -661,6 +661,9 @@ EXTERN %2
 %define HC_CALL_JOB 7
 ; Combine expression evaluation with the register and stack cleanup mode.
 %define HC_CALL_EXPR 8
+; A null target runs a protected body. Keep the normal cleanup mode
+; for real callbacks, which can change RBX before returning.
+%define HC_CALL_GUARD 32
 %macro HC_INVOKE_SAVE_REGS 1
 	PUSH	RBP
 	MOV	RBP,RSI
@@ -840,7 +843,7 @@ HC_INVOKE_LEAVE:
 %ifndef HC_SHARED_COMMANDS
 	HC_INVOKE_SAVE_REGS %%mode
 %endif
-%if %%mode=HC_CALL_DISK
+%if %%mode=HC_CALL_DISK || ((%1) & HC_CALL_GUARD)
 	; A null entry runs a protected native body.
 	TEST	RDX,RDX
 	JNZ	.dispatch
@@ -852,7 +855,7 @@ HC_INVOKE_LEAVE:
 	JMP	SHORT .untry
 .accepted:
 %if $-%%try!=HC_GUARD_CATCH_OFFSET
-	%error "Unexpected disk command catch offset"
+	%error "Unexpected command catch offset"
 %endif
 	XOR	EBX,EBX
 .untry:

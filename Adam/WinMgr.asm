@@ -13,8 +13,8 @@ HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP RefreshHC,RefreshCpp,2,0,{MOV RDX,R14}
 HOLYC_CPP WinQueIPMsgsHC,WinQueIPMsgsCpp,1
 HOLYC_CPP WinCalcIdlesHC,WinCalcIdles,0
-HOLYC_CPP WinMgrSleepHC,WinMgrSleepCpp,1
-HOLYC_CPP WinKeyNavMenuHC,WinKeyNavMenu,0,1
+HOLYC_COMMAND WinMgrSleepHC,WinMgrSleepCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND WinKeyNavMenuHC,WinKeyNavMenu,0,1,HC_CALL_USER
 %undef HC_SHARED_RETURNS
 
 GLOBAL WinMgrTaskEntry
@@ -35,6 +35,8 @@ WinMgrTaskEntry:
 	PUSH	.untry
 	PUSH	.catch
 	CALL	SysTryHC
+	MOV	RDI,RBP
+	LEA	RSI,[REL .execute]
 	CALL	WinMgrLoopCpp
 .catch:
 	; TestExcept enters the handler with RSP aligned for a C++ call.
@@ -44,6 +46,7 @@ WinMgrTaskEntry:
 	CLD
 	CALL	SysUntryHC
 	JMP	.try
+	HC_COMMAND_EXECUTE HC_CALL_USER
 %else
 GLOBAL WinCursorPosSetHC
 EXTERN WinCursorPosSetCpp
