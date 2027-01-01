@@ -1,4 +1,5 @@
 #pragma once
+#include "TestDesktopBoot.hpp"
 
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "TestRainDrops.hpp"
@@ -889,9 +890,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const auto *accel=catalog?"kvm":std::getenv("FRAME_ACCEL");
     const char *machine=FrameMachine(accel);
     const bool suite_disk=mode=="--ostest-disk";
-    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, suite_disk?"1024":"512", false,
-                hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
-                supplemental_install,
+    const bool debugcon=
                 reference || mode=="--keyboard-lookup" || mode=="--dirty-vga" ||
                     mode=="--dc-callback-identity" || DolDocHelpMode(mode) || DolDocMediaMode(mode) ||
                     mode=="--distro-hd-boot" || mode=="--distro-hd-startup" || mode=="--supplemental-boot" ||
@@ -945,8 +944,15 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--supplemental-awake" ||
                     mode=="--supplemental-hymn-interpolation" ||
                     mode=="--window-points" ||
-                    mode=="--bitmap-transform-upload", false, {},
-                cpus, optical_fault, CommMode(mode));
+                    mode=="--bitmap-transform-upload";
+    const bool plain_dvd=!reference && !catalog && !hard_drive && !suite_disk &&
+                         !supplemental_install && !supplemental_raw &&
+                         optical_fault.empty() && !CommMode(mode) && std::string_view(cpus)=="1";
+    CDesktopBoot start(media,mode,machine,debugcon,plain_dvd);
+    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, {machine,start.resume},
+                suite_disk?"1024":"512", false,
+                hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
+                supplemental_install, debugcon, false, {}, cpus, optical_fault, CommMode(mode));
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot" || mode=="--distro-hd-startup";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
@@ -968,7 +974,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       ChooseHDBoot(vm, dir);
     if (mode=="--invalid-startup-global")
       return TestInvalidStartupGlobal(vm,dir/"serial.log");
-    const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
+    const auto boot = reference ? "" : start.Boot(vm,dir/"serial.log");
     CCharacterGraphicsTest test{
         .vm = vm, .dir = dir, .boot = boot,
         .reference = reference, .tic = false, .breaks = false,

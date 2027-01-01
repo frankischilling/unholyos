@@ -1,0 +1,101 @@
+#pragma once
+
+#include <sys/stat.h>
+
+// One immutable DVD, one QEMU binary and a fresh directory per CI shard.
+// Each test still has its own QEMU process, devices, logs and guest RAM.
+struct CDesktopBoot
+{
+  fs::path state;
+  bool resume=false;
+
+  CDesktopBoot(const fs::path &media,std::string_view mode,std::string_view machine,
+               bool debugcon,bool plain_dvd)
+  {
+    auto root=std::getenv("CI_DESKTOP_DIR");
+    if (!root || !*root || !plain_dvd || media.filename()!="unholyos.iso" ||
+        (machine!="pc" && machine!="pc,accel=tcg"))
+      return;
+    // Bling skips a frame when the first 20 rows take more than 100 ms.
+    for (auto prefix:{"--atapi-","--bling","--boot-","--distro-","--dvd-","--original-",
+                      "--ostest-","--invalid-","--window-startup","--supplemental-boot"})
+      if (mode.starts_with(prefix))
+        return;
+
+    struct stat info{};
+    Check(stat(media.c_str(),&info)==0 && S_ISREG(info.st_mode),"Missing distribution DVD");
+    std::ostringstream key;
+    key<<(debugcon?"debug-":"plain-")<<(machine=="pc"?"default-":"tcg-")
+       <<info.st_dev<<'-'<<info.st_ino<<'-'<<info.st_size<<'-'<<info.st_ctim.tv_sec
+       <<'-'<<info.st_ctim.tv_nsec<<'-'<<info.st_mtim.tv_sec<<'-'<<info.st_mtim.tv_nsec;
+    state=fs::path(root)/key.str();
+    Check(state.is_absolute() && state.string().find_first_not_of(
+            "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")==std::string::npos,
+          "Invalid desktop snapshot path");
+    // Only the first process saves. Concurrent boots need not wait for it.
+    if (!fs::create_directory(state)) {
+      resume=fs::exists(state/"boot.log");
+      if (!resume)
+        state.clear();
+    }
+  }
+
+  static void WaitStatus(CMonitor &vm,bool restore)
+  {
+    const auto until=Clock::now()+15s;
+    while (Clock::now()<until) {
+      if (!restore) {
+        auto reply=vm.Command(R"({"execute":"query-migrate"})");
+        Check(reply.find(R"("status": "failed")")==reply.npos &&
+              reply.find(R"("status": "cancelled")")==reply.npos,reply.c_str());
+        if (reply.find(R"("status": "completed")")==reply.npos) {
+          std::this_thread::sleep_for(10ms);
+          continue;
+        }
+      }
+      auto status=vm.Command(R"({"execute":"query-status"})");
+      if (restore && status.find(R"("status": "inmigrate")")!=status.npos) {
+        std::this_thread::sleep_for(10ms);
+        continue;
+      }
+      auto expected=restore?R"("status": "paused")":R"("status": "postmigrate")";
+      Check(status.find(expected)!=status.npos,
+            ("Unexpected desktop snapshot state "+status).c_str());
+      vm.Command(R"({"execute":"cont"})");
+      return;
+    }
+    throw std::runtime_error("Desktop snapshot timed out");
+  }
+
+  std::string Boot(CMonitor &vm,const fs::path &serial)
+  {
+    if (state.empty())
+      return vm.Boot(serial);
+
+    const auto stream=(state/"memory.bin").string();
+    const auto log=state/"boot.log";
+    if (resume) {
+      auto text=ReadText(log);
+      Check(text.find(BOOT_MARKER)!=text.npos,"Missing desktop boot marker");
+      vm.Command(R"({"execute":"migrate-incoming","arguments":{"uri":"file:)"+stream+"\"}}");
+      WaitStatus(vm,true);
+      std::cout<<"Restored desktop from "<<state<<'\n';
+      return text;
+    }
+
+    auto text=vm.Boot(serial);
+    vm.Command(R"({"execute":"stop"})");
+    vm.Command(R"({"execute":"migrate-set-parameters","arguments":{"max-bandwidth":2147483648}})");
+    vm.Command(R"({"execute":"migrate","arguments":{"uri":"file:)"+stream+"\"}}");
+    WaitStatus(vm,false);
+    // Publish the original serial output only after the whole stream is ready.
+    auto tmp=state/"boot.tmp";
+    std::ofstream out(tmp);
+    out<<text;
+    out.close();
+    Check(bool(out),"Could not save desktop boot log");
+    fs::rename(tmp,log);
+    std::cout<<"Saved desktop in "<<state<<'\n';
+    return text;
+  }
+};

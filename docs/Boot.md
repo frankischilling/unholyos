@@ -522,6 +522,23 @@ driver waits for the pointer to reach the first heading. It checks
 each arrow in the guest's key bitmap, holds it across two refreshes
 and verifies where the pointer moves on release.
 
+Each hosted shard gives `CI_DESKTOP_DIR` a new, empty directory in
+the runner's temporary storage. For a single CPU and 512 MiB under
+software emulation, the first test that uses the read-only distribution
+DVD saves the VM after the kernel's boot marker, before sending any input.
+Other tests that start during the save boot normally. Later tests start
+a new QEMU process and load a private copy of the saved desktop. Each
+still checks the prompt and runs its own guest commands. The saved boot
+log supplies the startup messages. The new serial log begins at resume.
+
+The snapshot key includes the DVD's file identity and timestamps, the
+machine setting and the presence of the debug console. A failed restore
+fails the test. Startup, disk fault, installation, OS suite, reference,
+multiprocessor and KVM checks keep their own boots. So do both Bling
+checks. The original program skips a frame if it spends more than 100 ms
+on the first 20 rows. To run any check from power on, leave
+`CI_DESKTOP_DIR` unset.
+
 The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.

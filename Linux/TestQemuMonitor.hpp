@@ -27,6 +27,14 @@ static void WriteQemuDiskFault(const fs::path &path, const char *event,
   Check(bool(config), "Could not write ATA fault configuration");
 }
 
+struct CMonitorMachine
+{
+  const char *name;
+  bool incoming;
+  CMonitorMachine(const char *machine,bool restore=false)
+    : name(machine),incoming(restore) {}
+};
+
 struct CMonitorCPU
 {
   const char *count,*model;
@@ -94,7 +102,7 @@ public:
   }
 
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
-           const char *requested, const char *memory, bool secondary_slave,
+           CMonitorMachine requested, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            CMonitorCPU cpu="1", const fs::path &optical_fault={},
@@ -171,6 +179,7 @@ public:
     std::string debug = "file:" + (dir / "debugcon.bin").string();
     std::string gdb_server = "unix:" + sockets.gdb + ",server=on,wait=off";
     std::string paste_server = "unix:" + sockets.paste + ",server=on,wait=off";
+    const char *incoming=requested.incoming?"-incoming":nullptr;
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     auto launch=[&](const char *machine) {
@@ -213,7 +222,7 @@ public:
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
-               gdb_server.c_str(), no_reboot,
+               gdb_server.c_str(), no_reboot, incoming, "defer",
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
@@ -233,10 +242,10 @@ public:
              "-rtc", rtc, "-boot", "d", secondary_slave ? "-drive" : optical_option,
              secondary_slave ? drive.c_str() : optical_value, "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
-             "stdio", no_reboot, static_cast<char *>(nullptr));
+             "stdio", no_reboot, incoming, "defer", static_cast<char *>(nullptr));
       _exit(127);
     };
-    std::tie(pid,sock)=StartMonitoredQemu(requested,log,launch);
+    std::tie(pid,sock)=StartMonitoredQemu(requested.name,log,launch);
   }
 
   CMonitor(const CMonitor &) = delete;
