@@ -525,27 +525,37 @@ and verifies where the pointer moves on release.
 
 The PR and main runs for #1663 and #1664 each timed 572 TestBoot commands
 per compiler. The planner uses all eight runs to update 142 estimates.
-It groups guests that use the same DVD and debug console. The first
-such guest starts alongside the longest test. A cold boot adds ten
-seconds to the estimate. The planner can split a group if keeping it
-together would add a minute of work across four slots.
+It groups guests that use the same DVD, accelerator and debug console.
+The first four Make slots start different desktops when possible. A
+cold boot adds ten seconds for software emulation or eight for KVM.
+The planner can split a software group if keeping it together would
+add a minute of work across four slots.
+
+The KVM estimates use the PR and main runs for #1665 and #1666.
+On 20 runners the planner groups 43 KVM targets around ten desktop
+saves. A target can also boot a separate guest. For example, the task
+and memory reports each check four CPUs as well as one.
 
 Each hosted shard gives `CI_DESKTOP_DIR` a new, empty directory in
-the runner's temporary storage. With one CPU, 512 MiB and software
-emulation, the first eligible test saves its VM at the kernel marker,
-before sending any input. The read-only distribution DVD and the copy
-with extra test files (`unholyos-probes.iso`) have separate saves.
+the runner's temporary storage. With one CPU and 512 MiB, the first
+eligible test saves its VM at the kernel marker before sending any
+input. The read-only distribution DVD and the copy with extra test
+files (`unholyos-probes.iso`) have separate saves.
 Other tests that start during the save boot normally. Later tests start
 a new QEMU process and load a private copy of the saved desktop. Each
 still checks the prompt and runs its own guest commands. The saved boot
 log supplies the startup messages. The new serial log begins at resume.
 
 The snapshot key includes the DVD's file identity and timestamps, the
-machine setting and the presence of the debug console. A failed restore
-fails the test. Startup, disk fault, installation, OS suite, reference,
-multiprocessor and KVM checks keep their own boots. So do both Bling
-checks. The original program skips a frame if it spends more than 100 ms
-on the first 20 rows. To run any check from power on, leave
+machine setting and the presence of the debug console. Each KVM guest
+checks the active accelerator through the QEMU monitor. If `kvm:tcg`
+falls back to software, it boots from the DVD and leaves the KVM save
+alone. A failed restore fails the test.
+
+Startup, disk fault, installation, OS suite, reference and multiprocessor
+checks keep their own boots. So do both Bling checks. The original
+program skips a frame if it spends more than 100 ms on the first
+20 rows. To run any check from power on, leave
 `CI_DESKTOP_DIR` unset.
 
 The Lines and Exceptions checks wait for the full result

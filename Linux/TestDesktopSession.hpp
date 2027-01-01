@@ -530,12 +530,14 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::ExtendedASCII) {
+    // Keep the command and prompt below 78 columns. A horizontal scroll
+    // can put the first letter of AEADDR under the window border.
     enter_setup("I64 ae[3];ae[0]=0;");
-    enter_setup("U0 ExPick(I64 a,I64 m){if(a==0x9A){ae[0]=ae[0]+1;ae[ae[0]]=m;}}");
-    enter_setup("U0 ExWait(){I64 a,b,m;while(ae[0]<2){m=GetMsg(&a,&b,12);ExPick(a,m);}}");
+    enter_setup("U0 AePut(I64 a,I64 m){if(a==0x9A){ae[0]=ae[0]+1;ae[ae[0]]=m;}}");
+    enter_setup("U0 AeGet(){I64 a,b,m;while(ae[0]<2){m=GetMsg(&a,&b,12);AePut(a,m);}}");
     enter_setup(R"("AEADDR %X %X %X\n",&ms.pos.x,&ms.lb,ae;)");
     const auto mouse = addresses("AEADDR ", {16, 1, 24});
-    enter_setup(R"(ExWait;"ASCII events %d %d\n",ae[1],ae[2];)");
+    enter_setup(R"(AeGet;"ASCII events %d %d\n",ae[1],ae[2];)");
     key("ctrl-alt-a");
     constexpr std::string_view anchor = "PQRSTUVWXYZ";
     size_t x = 0, top = 0;

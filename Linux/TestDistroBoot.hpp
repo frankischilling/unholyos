@@ -949,18 +949,21 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                          !supplemental_install && !supplemental_raw &&
                          optical_fault.empty() && !CommMode(mode) && std::string_view(cpus)=="1";
     CDesktopBoot start(media,mode,machine,debugcon,plain_dvd);
-    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, {machine,start.resume},
-                suite_disk?"1024":"512", false,
-                hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
-                supplemental_install, debugcon, false, {}, cpus, optical_fault, CommMode(mode));
+    auto launch=[&](bool resume) {
+      return std::make_unique<CMonitor>(qemu,hard_drive?fs::path{}:media,dir,
+          CMonitorMachine{machine,resume},suite_disk?"1024":"512",false,
+          hard_drive?media:(supplemental_install || supplemental_raw)?dir/"owned.img":fs::path{},
+          supplemental_install,debugcon,false,fs::path{},cpus,optical_fault,CommMode(mode));
+    };
+    auto timeout=30s;
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot" || mode=="--distro-hd-startup";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
     if (mode=="--original-startup" || mode=="--original-startup-hd")
-      vm.ResetDeadline(180s);
+      timeout=180s;
     else if (supplemental_raw || mode.starts_with("--supplemental-rezip") ||
              mode.starts_with("--supplemental-memory") || catalog)
-      vm.ResetDeadline(120s);
+      timeout=120s;
     else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
              distro_boot ||
@@ -968,8 +971,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
              mode.starts_with("--range-demos") || mode=="--mass-spring" ||
              mode=="--predator-prey" || mode=="--flood-spans" ||
              mode=="--game-template")
-      vm.ResetDeadline(90s);
-    vm.Connect(accel);
+      timeout=90s;
+    auto monitor=start.Connect(launch,accel,timeout);
+    auto &vm=*monitor;
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     if (mode=="--invalid-startup-global")

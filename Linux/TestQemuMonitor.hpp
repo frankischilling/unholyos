@@ -275,12 +275,13 @@ public:
     return false;
   }
 
-  void Connect(const char *accel=nullptr)
+  // Return true only when the monitor confirms KVM.
+  bool Connect(const char *accel=nullptr)
   {
     Check(Receive().find("\"QMP\"") != std::string::npos,
           "Missing QEMU monitor greeting");
     Command(R"({"execute":"qmp_capabilities"})");
-    if (!accel) return;
+    if (!accel) return false;
     const bool kvm=KvmEnabled();
     const auto *active=kvm?"kvm":"tcg";
     const std::string_view choice=accel;
@@ -292,6 +293,7 @@ public:
       std::cout<<"KVM fallback, /dev/kvm accessible="<<available<<"\n"
                <<ReadText(log).substr(0,384)<<'\n';
     }
+    return kvm;
   }
 
   std::string WaitSerial(const fs::path &serial, std::string_view marker,

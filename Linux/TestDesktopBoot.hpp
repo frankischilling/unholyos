@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <sys/stat.h>
 
 // Read-only DVDs, one QEMU binary and a fresh directory per CI shard.
@@ -7,15 +8,16 @@
 struct CDesktopBoot
 {
   fs::path state;
-  bool resume=false;
+  bool resume=false,kvm=false;
 
   CDesktopBoot(const fs::path &media,std::string_view mode,std::string_view machine,
                bool debugcon,bool plain_dvd)
   {
     auto root=std::getenv("CI_DESKTOP_DIR");
+    kvm=machine=="pc,accel=kvm" || machine=="pc,accel=kvm:tcg";
     if (!root || !*root || !plain_dvd ||
         (media.filename()!="unholyos.iso" && media.filename()!="unholyos-probes.iso") ||
-        (machine!="pc" && machine!="pc,accel=tcg"))
+        (!kvm && machine!="pc" && machine!="pc,accel=tcg"))
       return;
     // Bling skips a frame when the first 20 rows take more than 100 ms.
     for (auto prefix:{"--atapi-","--bling","--boot-","--distro-","--dvd-","--original-",
@@ -26,7 +28,7 @@ struct CDesktopBoot
     struct stat info{};
     Check(stat(media.c_str(),&info)==0 && S_ISREG(info.st_mode),"Missing distribution DVD");
     std::ostringstream key;
-    key<<(debugcon?"debug-":"plain-")<<(machine=="pc"?"default-":"tcg-")
+    key<<(debugcon?"debug-":"plain-")<<(kvm?"kvm-":machine=="pc"?"default-":"tcg-")
        <<info.st_dev<<'-'<<info.st_ino<<'-'<<info.st_size<<'-'<<info.st_ctim.tv_sec
        <<'-'<<info.st_ctim.tv_nsec<<'-'<<info.st_mtim.tv_sec<<'-'<<info.st_mtim.tv_nsec;
     state=fs::path(root)/key.str();
@@ -38,6 +40,24 @@ struct CDesktopBoot
       resume=fs::exists(state/"boot.log");
       if (!resume)
         state.clear();
+    }
+  }
+
+  std::unique_ptr<CMonitor> Connect(auto launch,const char *accel,Clock::duration timeout)
+  {
+    for (;;) {
+      auto vm=launch(resume);
+      vm->ResetDeadline(timeout);
+      const bool active_kvm=vm->Connect(accel);
+      if (state.empty() || !kvm || active_kvm)
+        return vm;
+      // A kvm:tcg launch may fall back to TCG. Never read or publish
+      // a KVM stream in that process. A deferred receiver needs a new
+      // process to boot directly from the DVD.
+      state.clear();
+      if (!resume)
+        return vm;
+      resume=false;
     }
   }
 
