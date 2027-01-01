@@ -85,6 +85,9 @@ jobs:
           # Queue inputs for two rounds. Start each test when its own files are ready.
           inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs*2}" < "$RUNNER_TEMP/make-db")
           read -ra files <<< "$inputs"
+          # Keep read-only desktop snapshots private to this make invocation.
+          CI_DESKTOP_DIR=$(mktemp -d "$RUNNER_TEMP/desktop-XXXXXX")
+          export CI_DESKTOP_DIR
           "${build[@]}" CI_SHARD=1 "${files[@]}" "${tests[@]}"
       - name: Report compiler cache use
         env:
