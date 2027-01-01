@@ -8337,7 +8337,9 @@ The address and offsets depend on the build.
 [PrintFrames.HC](../Linux/Fixtures/PrintFrames.HC) checks eight
 missing arguments through eleven kernel and compiler entry points.
 It counts the `StrPrint` exceptions, first frames in `StrPrintJoin`
-and call chains that lead back to the test function.
+and call chains that lead back to the test function. The fourth count
+covers an unpadded `%X` with zero, 15 and the signed limits, followed
+by 18 positions of a 16-digit field across the end of the buffer.
 
 The VMware and terminal checks expect these lines.
 
@@ -8345,7 +8347,7 @@ The VMware and terminal checks expect these lines.
 Task types 1FF FF 10 18 1F DONE
 Doc execution 7FFFF DONE
 Stream context 3FFFFFFFFFF DONE
-Print frames 88 88 88 DONE
+Print frames 88 88 88 19 DONE
 ```
 
 The VMware run also checks `Startup stream jobs 6 DONE` and

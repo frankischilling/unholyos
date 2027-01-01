@@ -7,6 +7,7 @@ extern "C" uint64_t JobResScanCpp(CJob *job, int64_t *res);
 extern "C" void InStrHC(),XTalkStrWaitHC(),TaskValidateHC(),_FREE();
 extern "C" void Cmd2MTHC(),SysMacro2StrHC(),PlaySysMacroHC(),EdInsCapturedMacroHC();
 extern "C" void CAllocHC(),_MALLOC(),XTalkHC(),QueDelHC();
+extern "C" void WinRefocusHC(),PopUpMacroMenuHC();
 extern "C" char *MPrintQCpp(const char *text,int64_t flags,CExeFrame frame);
 
 char captured_macro_name[STR_LEN] = "Test";
@@ -100,22 +101,31 @@ extern "C" CMacroTmp *Cmd2MT(const CJob *job,CExeFrame frame)
   return tmp;
 }
 
+static bool MacroHeapFrames()
+{
+#ifdef UNHOLYOS_HEAP_DEBUG
+  return true;
+#else
+  return __atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1;
+#endif
+}
+
 extern "C" char *SysMacro2StrCpp(CJob *macro_head,CExeFrame frame)
 {
   if (!macro_head)
     return nullptr;
-  CMacroTmp head{};
+  CMacroTmp head;
   QueInit(head.next,head.last);
+  head.type=MT_NULL;
   size_t count=1;
   CJob *job;
   uint64_t revision;
   {
     CMemLock lock(sys_macro_lock);
-    __atomic_fetch_and(&sys_semas[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
+    __atomic_fetch_and(&SYS_SEMAS[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
     revision=macro_revision;
     job=macro_head->next;
   }
-  const bool log=__atomic_load_n(&SYS_SEMAS[SEMA_HEAPLOG_ACTIVE].flags,__ATOMIC_RELAXED)&1;
   while (job!=macro_head) {
     CJob key;
     auto *src=job;
@@ -129,7 +139,8 @@ extern "C" char *SysMacro2StrCpp(CJob *macro_head,CExeFrame frame)
       job=job->next;
     } else
       job=job->next;
-    auto *tmp=log?reinterpret_cast<CMacroTmp *>(frame.Invoke(src,Cmd2MTHC)):Cmd2MT(src,{});
+    auto *tmp=MacroHeapFrames()?reinterpret_cast<CMacroTmp *>(frame.Invoke(src,Cmd2MTHC)):
+                               Cmd2MT(src,{});
     QueIns(*tmp,*head.last);
     count+=StrLen(tmp->buf);
     if (tmp->type==MT_CHAR) {
@@ -155,7 +166,7 @@ extern "C" char *SysMacro2StrCpp(CJob *macro_head,CExeFrame frame)
         *ptr++ = ';';
       }
     }
-    if (log)
+    if (MacroHeapFrames())
       frame.Invoke(tmp,_FREE);
     else
       Free(tmp);
@@ -171,7 +182,7 @@ extern "C" void PlaySysMacroCpp(uint64_t n,CExeFrame frame)
   auto *task=sys_focus_task;
   if (!frame.Invoke(task,TaskValidateHC))
     return;
-  __atomic_fetch_and(&sys_semas[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
+  __atomic_fetch_and(&SYS_SEMAS[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
   auto *macro=reinterpret_cast<char *>(frame.Invoke(&sys_macro_head,SysMacro2StrHC));
   if (!macro)
     return;
@@ -226,13 +237,14 @@ extern "C" int64_t PopUpMacroMenuCpp()
   repeat_entry.data = reinterpret_cast<uint8_t *>(&sys_macro_repeat_n);
   DocDataFmt(*doc, repeat_entry);
 
-  constexpr char buttons[] = "\n$CM+LX,1,3$$BT,\"RECORD\",LE=SM_RECORD$"
-                             "$CM+LX,17,0$$BT,\"INSERT\",LE=SM_INS$"
-                             "$CM+LX,1,3$$BT,\"PLAY\",LE=SM_PLAY$"
-                             "$CM+LX,17,0$$BT,\"REPEAT N\",LE=SM_REPEAT_N$"
-                             "$CM+LX,1,3$$BT,\"STOP\",LE=SM_STOP$"
-                             "$CM+LX,17,0$$BT,\"CANCEL\",LE=DOCM_CANCEL$"
-                             "\n\n\n$GREEN$SHIFT-F2$FG$ will play macro.\n";
+  static constexpr char buttons[]=
+    "\n$CM+LX,1,3$$BT,\"RECORD\",LE=SM_RECORD$"
+    "$CM+LX,17,0$$BT,\"INSERT\",LE=SM_INS$"
+    "$CM+LX,1,3$$BT,\"PLAY\",LE=SM_PLAY$"
+    "$CM+LX,17,0$$BT,\"REPEAT N\",LE=SM_REPEAT_N$"
+    "$CM+LX,1,3$$BT,\"STOP\",LE=SM_STOP$"
+    "$CM+LX,17,0$$BT,\"CANCEL\",LE=DOCM_CANCEL$"
+    "\n\n\n$GREEN$SHIFT-F2$FG$ will play macro.\n";
   DocPutS(*doc, buttons, sizeof(buttons) - 1);
   doc->flags |= DOCF_SIZE_MIN | DOCF_FORM;
   char buf[STR_LEN];
@@ -272,11 +284,11 @@ extern "C" void MacroTaskCpp(int64_t,CExeFrame frame)
   sys_macro_repeat_n = 1;
   int64_t choice;
   do {
-    choice = PopUpMacroMenuCpp();
-    WinRefocusCpp(sys_focus_task);
+    choice=frame.Invoke0(PopUpMacroMenuHC);
+    frame.Invoke(sys_focus_task,WinRefocusHC);
     switch (choice) {
     case SM_RECORD: {
-      auto &flags=sys_semas[SEMA_RECORD_MACRO].flags;
+      auto &flags=SYS_SEMAS[SEMA_RECORD_MACRO].flags;
       CJob old;
       QueInit(old.next,old.last);
       {
@@ -295,7 +307,7 @@ extern "C" void MacroTaskCpp(int64_t,CExeFrame frame)
       break;
     }
     case SM_INS:
-      __atomic_fetch_and(&sys_semas[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
+      __atomic_fetch_and(&SYS_SEMAS[SEMA_RECORD_MACRO].flags,~uint64_t{1},__ATOMIC_SEQ_CST);
       frame.Invoke0(EdInsCapturedMacroHC);
       break;
     case SM_PLAY:
@@ -306,7 +318,7 @@ extern "C" void MacroTaskCpp(int64_t,CExeFrame frame)
       break;
     case SM_STOP: {
       CMemLock lock(sys_macro_lock);
-      __atomic_fetch_and(&sys_semas[SEMA_RECORD_MACRO].flags, ~uint64_t{1},
+      __atomic_fetch_and(&SYS_SEMAS[SEMA_RECORD_MACRO].flags, ~uint64_t{1},
                          __ATOMIC_RELAXED);
       break;
     }

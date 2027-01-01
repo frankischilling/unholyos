@@ -461,6 +461,20 @@ compares every byte and deletes it. The comparator reports the median
 of nine samples each for 4 KiB and 64 KiB. These timings exclude
 formatting and data generation. They cover RAM storage only.
 
+The same run times 32 calls to `Now` separately from the two `FClose`
+calls in each replacement and update pair. The clock reads follow
+`Kernel/KDate.HC::NowDateTimeStruct` in register order, with the update
+checks on either side. Each file test checks that reopening an
+eight-block file with a request for 16 blocks keeps its size and cluster.
+Timing includes the guest's port I/O and the cost of emulating the clock.
+
+[MacroInputFrames.HC](../Linux/Fixtures/MacroInputFrames.HC) checks
+quoting, message text and the heap callbacks during playback.
+[MacroTime.HC](../Linux/Fixtures/MacroTime.HC) converts the same 128
+alternating key presses and releases 32 times in each of nine samples.
+Each conversion must match the first and the task must recover all
+the temporary storage.
+
 [FrameDates.HC](../Linux/Fixtures/FrameDates.HC) checks GR conversion
 at five pairs of signed dates. The core utility reads the GR headers.
 [SupplementalFrames.HC](../Linux/Fixtures/SupplementalFrames.HC) loads

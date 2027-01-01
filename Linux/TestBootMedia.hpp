@@ -337,6 +337,8 @@ constexpr std::string_view compiler_public_names[]{
     "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
     "DocInit", "EdCurU8", "EdCursorLeft", "EdCursorRight", "EdLineUp", "EdLineDown",
     "EdCharDel", "ChkDollarBufSize", "EdCharIns", "EdLineDel", "DocPutKey", "KDDocPutKey",
+    "SysMacroStripKey", "Cmd2MT", "SysMacro2Str", "PlaySysMacro", "EdInsCapturedMacro",
+    "PopUpMacroMenu", "MacroTask", "EdMacroUtil", "captured_macro_name", "sys_macro_repeat_n",
     "DocGoToLine", "DocFind", "DocAnchorFind", "EdFindNext", "EdSelAll",
     "EdFindPaired", "EdGoToFun", "EdSelFun", "EdReplace",
     "PopUpReplaceSkipAllCancel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
@@ -777,7 +779,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view holyc_import_names[]{
       "HashFind", "In", "InStr", "PopUp", "MStrUtil", "DocType", "TaskWait", "XTalkWait", "Kill",
       "Spawn", "Suspend", "MPInt",
-      "SysMacroStripKey", "PlaySysMacro", "EdMacroUtil", "PostMsgWait",
+      "JobDel", "TaskValidate", "WinRefocus", "XTalkStrWait", "PostMsgWait",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3",
@@ -854,7 +856,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "SYS_PCI_BUSES", "MEM_E801", "MEM_E820",
       "MEM_PML2", "MEM_PML3", "MEM_PML4",
       "MEM_2MEG_NUM", "MEM_1GIG_NUM", "MEM_512GIG_NUM",
-      "MEM_PAGE_SIZE", "ins_reg", "sys_macro_head", "sys_macro_task"};
+      "MEM_PAGE_SIZE", "ins_reg", "sys_macro_head", "sys_macro_task", "char_bmp_macro"};
   constexpr std::string_view utility_imports[]{
       "IsDotCCpp", "PressAKeyCpp", "DskChgCpp", "PutExceptCpp",
       "BlkDevImageBacking", "BlkDevImageCanWrite", "BlkDevReadBytes", "BlkDevWriteBytes",
@@ -936,6 +938,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view report_imports[]{
       "HashEntrySizeCpp", "HashTypeNumCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
   constexpr std::string_view editor_imports[]{
+      "sys_macro_lock", "MPrintQCpp", "StrPrintHexCpp",
       "RefreshCpp", "DocDataFmtCpp", "SpriteElem2SummaryCpp", "DocHighlightCursorCpp",
       "DocPutCpp", "BlinkCpp", "ScanMsgCpp", "Mat4x4MulXYZCpp", "Mat4x4NormSqr65536Cpp",
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",

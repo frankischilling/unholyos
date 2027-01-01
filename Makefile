@@ -50,7 +50,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Adam/Gr/SpriteNew.UCPP Adam/Gr/GrSpritePlot.UCPP \
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
 	Adam/DolDoc/DocPlain.UCPP Adam/DolDoc/DocBin.UCPP Adam/DolDoc/DocPutS.UCPP Adam/DolDoc/DocFile.UCPP Adam/DolDoc/DocClipBoard.UCPP Adam/DolDoc/DocTree.UCPP \
-	Adam/DolDoc/DocMacro.UCPP Adam/DolDoc/MakeDoc.UCPP \
+	Adam/DolDoc/MakeDoc.UCPP \
 	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocTerm.UCPP \
 	$(KERNEL_BOOT_SRC) StartOS.UCPP
 CXX_SRC += Compiler/CHashSize.UCPP
@@ -67,7 +67,7 @@ COMPILER_ASM_SRC += Adam/CPURep.asm Adam/AutoComplete/ACDictGen.asm
 COMPILER_ASM_SRC += Adam/AHash.asm Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
 COMPILER_ASM_SRC += Adam/DevInfo.asm Adam/Snd/SndMath.asm Adam/Snd/SndFile.asm Adam/God/MakeGod.asm
 COMPILER_ASM_SRC += Adam/Host.asm
-COMPILER_ASM_SRC += Adam/DolDoc/DocGr.asm Adam/DolDoc/DocInit.asm Adam/DolDoc/DocChar.asm Adam/DolDoc/DocPutKey.asm
+COMPILER_ASM_SRC += Adam/DolDoc/DocGr.asm Adam/DolDoc/DocInit.asm Adam/DolDoc/DocChar.asm Adam/DolDoc/DocMacro.asm Adam/DolDoc/DocPutKey.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
 	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocSource.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCode.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
@@ -84,7 +84,7 @@ COMPILER_CXX_SRC += Adam/CPURep.UCPP Adam/AutoComplete/ACDictGen.UCPP
 COMPILER_CXX_SRC += Adam/AHash.UCPP Adam/InFile.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/ADbg.UCPP
 COMPILER_CXX_SRC += Adam/DevInfo.UCPP Adam/Snd/SndMath.UCPP Adam/Snd/SndFile.UCPP
 COMPILER_CXX_SRC += Adam/Host.UCPP
-COMPILER_CXX_SRC += Adam/DolDoc/DocGr.UCPP Adam/DolDoc/DocInit.UCPP Adam/DolDoc/DocChar.UCPP Adam/DolDoc/DocPutKey.UCPP Adam/HostPaste.UCPP
+COMPILER_CXX_SRC += Adam/DolDoc/DocGr.UCPP Adam/DolDoc/DocInit.UCPP Adam/DolDoc/DocChar.UCPP Adam/DolDoc/DocMacro.UCPP Adam/DolDoc/DocPutKey.UCPP Adam/HostPaste.UCPP
 ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o) $(COMPILER_AC_ASM:%.asm=$(BUILD)/%Kernel.asm.o)
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(ADAM_KERNEL_ASM)
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)

@@ -1,3 +1,16 @@
+// Isolate the timestamp read from the two FClose calls in each pair.
+U0 FileClockTime()
+{
+  I64 i,j,t;
+  for (i=0;i<9;i++) {
+    t=GetTSC;
+    for (j=0;j<32;j++)
+      Now;
+    t=GetTSC-t;
+    "File clocks %d %d\n",i,t;
+  }
+}
+
 // Replace an existing eight-block file and reopen it for update. The
 // second open must keep the chain despite the larger requested length.
 U0 StreamOpenTime(U8 *fs)
@@ -38,6 +51,7 @@ U0 Fat32Time()
       Fs->cur_dv->bd!=bd || bd->type!=BDT_RAM)
     throw('Drv');
   if (Fs->cur_dv->fs_type!=FSt_REDSEA) throw('Drv');
+  FileClockTime;
   StreamOpenTime("RedSea");
   (*fmt)(letter,TRUE);
   if (Fs->cur_dv->fs_type!=FSt_FAT32) throw('Drv');

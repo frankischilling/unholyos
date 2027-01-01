@@ -154,6 +154,19 @@ public:
     }
   }
 
+  void Hex(uint64_t value)
+  {
+    size_t digits=16-__builtin_clzll(value|1)/4;
+    if (ok && digits<=capacity-length) {
+      StrPrintHexCpp(data+length,value,digits);
+      length+=digits;
+    } else {
+      char buf[16];
+      StrPrintHexCpp(buf,value,digits);
+      Put(buf,digits);
+    }
+  }
+
   void Fill(char ch, size_t count)
   {
     while (count) {
@@ -1031,6 +1044,11 @@ static char *StrPrintBufFrame(char *dst,size_t size,const char *fmt,int64_t argc
     }
     // SpriteElem2Summary and directory reports print bare decimal fields.
     // Emit each byte in order so a short caller buffer keeps the same prefix.
+    if (*fmt=='X') {
+      fmt++;
+      out.Hex(args.Take());
+      continue;
+    }
     if (*fmt=='d' || *fmt=='u') {
       char digits[20];
       auto *end=digits+sizeof(digits);

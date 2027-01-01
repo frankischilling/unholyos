@@ -114,6 +114,7 @@ void FifoU8PeekHC(), FifoU8FlushHC(), FifoU8CntHC();
 void FifoI64NewHC(), FifoI64DelHC(), FifoI64InsHC(), FifoI64RemHC();
 void FifoI64PeekHC(), FifoI64FlushHC(), FifoI64CntHC();
 void SPutCharHC(), OutStrHC(), MPrintQHC(), MPrintqHC();
+char *MPrintQCpp(const char *text,int64_t flags,CExeFrame frame);
 void ArcDetermineCompressionTypeHC();
 void QSort2aHC(), QSort2bHC();
 void HasLowerHC(), HashFunSegFindHC(), FunSegCacheAddHC(), FunSegCacheFindHC(), StrPrintFunSegHC();
@@ -359,8 +360,6 @@ void DocRemSoftNewLinesHC();
 void DocReadHC(), DocTypeHC(), TypeHC();
 void DocCutHC(), DocCopyHC(), DocTreeFindHC(), DocTreeFFindHC(), DocTreeMakeHC();
 void DocInsDocHC(), ClipDelHC(), ClipCopyHC(), ClipCutHC(), ClipPasteHC();
-void SysMacroStripKeyHC(), Cmd2MTHC(), SysMacro2StrHC(), PlaySysMacroHC(), EdInsCapturedMacroHC(),
-    PopUpMacroMenuHC(), MacroTaskHC(), EdMacroUtilHC();
 void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
 void DocTreeWriteJoinHC(), DocTreeAppendJoinHC(), ExeDocHC(), DocTreeExeHC(),
     DocTreeFExeHC();

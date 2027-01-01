@@ -154,9 +154,13 @@ void NowDateTimeStruct(CDateStruct &ds)
     do {
       while (InU8(0x71) & 0x80)
         asm volatile("pause");
-      constexpr uint8_t regs[]{0, 2, 4, 6, 7, 8, 9};
-      for (size_t i = 0; i < sizeof(regs); i++)
-        b[i + 2] = CMOSRead(regs[i]);
+      b[2] = CMOSRead(0);
+      b[3] = CMOSRead(2);
+      b[4] = CMOSRead(4);
+      b[5] = CMOSRead(6);
+      b[6] = CMOSRead(7);
+      b[7] = CMOSRead(8);
+      b[8] = CMOSRead(9);
     } while (CMOSRead(0x0A) & 0x80);
     is_bcd = !(CMOSRead(0x0B) & 4);
   }

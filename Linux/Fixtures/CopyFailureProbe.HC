@@ -66,8 +66,9 @@ U0 CopyFailureProbe()
   if (error=='File') bits|=4;
   if (!dv->owning_task && !bd->owning_task && Fs->cur_dv==previous &&
       !StrCmp(Fs->cur_dir,old)) bits|=8;
-  // DskCopy.HC leaves the handles and copy buffer in the throwing task.
-  if (Fs->data_heap->used_u8s-used==67520) bits|=16;
+  // Each failure leaves six allocations in the throwing task. The header
+  // size follows the running kernel, including its heap debug fields.
+  if (Fs->data_heap->used_u8s-used==67424+6*offset(CMemUsed.start)) bits|=16;
   FileWrite(src,"Hello",5);
   copy_failure_seen=FALSE;
   copy_failure_action=2;
@@ -76,7 +77,7 @@ U0 CopyFailureProbe()
   bd->flags=flags;
   if (copy_failure_seen && error=='BlkDev') bits|=32;
   if (!FileFind(zip) && !dv->owning_task && !bd->owning_task) bits|=64;
-  if (Fs->data_heap->used_u8s-used==728) bits|=128;
+  if (Fs->data_heap->used_u8s-used==632+6*offset(CMemUsed.start)) bits|=128;
   KeyDevRem(hook);
   copy_failure_task=NULL;
   if (DirMk("B:/CopyAway") && CopySingle(src,dst) && FileFind(dst))

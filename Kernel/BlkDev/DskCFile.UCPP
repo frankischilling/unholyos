@@ -11,14 +11,6 @@ extern "C" int64_t FSizeCpp(CFile *f)
   return f ? f->de.size : 0;
 }
 
-static bool FFlag(const char *flags, char ch)
-{
-  for (; *flags; flags++)
-    if (*flags == ch)
-      return true;
-  return false;
-}
-
 void FDel(CFile *f)
 {
   if (!f) return;
@@ -29,11 +21,8 @@ void FDel(CFile *f)
 
 static void FDelGuest(CFile *f,CExeFrame frame)
 {
-  // CopySingle can still own the handle if a later Free hook throws.
   frame.Invoke(f->clus_buf,_FREE);
-  f->clus_buf=nullptr;
   frame.Invoke(f->de.full_name,_FREE);
-  f->de.full_name=nullptr;
   frame.Invoke(f,_FREE);
 }
 
@@ -566,39 +555,40 @@ static void FPublish(CFileCall &call,CFile &f)
                     bool(f.flags&FF_NEW_FILE));
 }
 
-static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,uint64_t &error,
+static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,int64_t contiguous,uint64_t &error,
                             const CDiagnosticCaller &caller,CFileCall *call=nullptr)
 {
   auto &dv=*f.dv;
   size_t prefix;
-  if (!FSinglePath(f.de.full_name+2,prefix) ||
-      cnt>INT64_MAX/int64_t(BLK_SIZE) ||
-      (dv.fs_type==FSt_FAT32 && (cnt>int64_t(UINT32_MAX/BLK_SIZE) ||
-        !FAT32NameValid(f.de.full_name+2+prefix))))
-    return false;
-  if (!update) {
+  auto *name=call?call->name:f.de.full_name;
+  const bool valid=FSinglePath(name+2,prefix) && cnt<=INT64_MAX/int64_t(BLK_SIZE) &&
+    (dv.fs_type!=FSt_FAT32 || (cnt<=int64_t(UINT32_MAX/BLK_SIZE) &&
+                                FAT32NameValid(name+2+prefix)));
+  if (valid && !update) {
     if (call)
-      call->frame.Invoke(f.de.full_name,DelHC,0,0,0);
+      call->frame.Invoke(name,DelHC,0,0,0);
     else
-      Del(f.de.full_name,false,false,false,&error,{DelHC,&caller});
-    if (error) return false;
+      Del(name,false,false,false,&error,{DelHC,&caller});
   }
+  f.de.full_name=name;
+  if (call) call->name=nullptr;
+  if (!valid || error) return false;
+  f.flags|=FF_NEW_FILE;
   bool bad_drive=false;
   auto *dirc=call ? FDirectory(*call,f.de.full_name) :
                     DirContextNewChecked(f.de.full_name,false,false,false,&bad_drive,&error,&caller);
   if (bad_drive) error=0x767244; // Drv
   if (!dirc) return false;
-  const bool contiguous=f.flags&FF_CONTIGUOUS;
   auto *dir=CurrentTask()->cur_dir;
   CRedSeaDirEntry de;
   uint64_t clus;
   // DskCFile.HC permits a new empty handle before ClusAlloc or DirNew
   // checks the filesystem. Never read the directory as the wrong format.
   bool okay=!ReadableFS(dv) || (Name2DirClus(dv,dir,StrLen(dir),clus) &&
-                              !FsFileFind(dv,clus,dirc->mask,de,FUF_JUST_DIRS));
+    !(dv.fs_type==FSt_FAT32 ? FAT32StreamIsDir(dv,clus,dirc->mask) :
+                              FsFileFind(dv,clus,dirc->mask,de,FUF_JUST_DIRS)));
   if (okay) {
     StrCpyCpp(f.de.name,dirc->mask);
-    f.flags|=FF_NEW_FILE;
     if (cnt>0) {
       const auto clusters=(uint64_t(cnt)+dv.spc-1)/dv.spc;
       int64_t first;
@@ -607,7 +597,7 @@ static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,uint64_t &error,
       else if (dv.fs_type==FSt_REDSEA)
         error=RedSeaAllocChecked(dv,clusters,first);
       else if (dv.fs_type==FSt_FAT32)
-        error=FAT32AllocChecked(dv,0,clusters,contiguous,first);
+        error=FAT32AllocChecked(dv,0,clusters,uint8_t(contiguous),first);
       else
         error=0x767244;
       if (!error) {
@@ -632,7 +622,7 @@ static bool FOpenNewChecked(CFile &f,bool update,int64_t cnt,uint64_t &error,
 
 extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
 {
-  return FOpenNewChecked(f,update,cnt,error,{FOpenHC});
+  return FOpenNewChecked(f,update,cnt,bool(f.flags&FF_CONTIGUOUS),error,{FOpenHC});
 }
 
 static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd_align,
@@ -651,6 +641,10 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
   auto *f=reinterpret_cast<CFile *>(alloc(sizeof(CFile)));
   if (!f)
     return nullptr;
+  auto *mode=reinterpret_cast<const uint8_t *>(flags);
+  // DskCFile.HC reads 'c' before FileNameAbs. ClusAlloc receives the
+  // low byte of that count even when the full count set FF_CONTIGUOUS.
+  auto contiguous=StrOccCpp(mode,'c');
   f->clus = f->file_clus_num = INVALID_CLUS;
   f->max_blk = cnt > 0 ? cnt - 1 : INT64_MAX;
   if (call) call->opening=f;
@@ -668,9 +662,11 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
     FDel(f);
     return nullptr;
   }
-  if (f->dv->fs_type==FSt_REDSEA || FFlag(flags,'c'))
-    f->flags=FF_CONTIGUOUS;
-  if (f->dv->fs_type!=FSt_REDSEA && (f->flags&FF_CONTIGUOUS) &&
+  if (f->dv->fs_type==FSt_REDSEA)
+    contiguous=1;
+  if (contiguous)
+    f->flags|=FF_CONTIGUOUS;
+  if (contiguous && f->dv->fs_type!=FSt_REDSEA &&
       !(FileAttrCpp(filename,0)&RS_ATTR_CONTIGUOUS)) {
     error=0x656C6946; // File
     if (call && !call->mem_task) return nullptr;
@@ -685,7 +681,10 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
     return nullptr;
   }
 
-  const bool write=FFlag(flags,'w'),update=write && FFlag(flags,'+');
+  const bool write=StrOccCpp(mode,'w');
+  if (write)
+    f->flags|=FF_WRITE|FF_NEEDS_WRITE;
+  const bool update=write && StrOccCpp(mode,'+');
   const CDiagnosticCaller find{FileFindHC,&caller};
   const bool found=(!write || update) && (call ?
       call->frame.Invoke(full_name,call->mem_task?FileFindImageHC:FileFindHC,
@@ -706,7 +705,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
       prefix=FImagePrefixDevice(*f)!=nullptr;
     }
     if (prefix) {
-      f->flags|=FF_WRITE|FF_IMAGE_PREFIX;
+      f->flags=(f->flags&~FF_NEEDS_WRITE)|FF_IMAGE_PREFIX;
       f->max_blk=f->de.size/BLK_SIZE-1;
       if (call) {
         call->name=nullptr;
@@ -725,8 +724,6 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
     FDel(f);
     return nullptr;
   }
-  if (write)
-    f->flags |= FF_WRITE | FF_NEEDS_WRITE;
   if (found) {
     if (call) {
       call->name=nullptr;
@@ -740,18 +737,18 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
       FDel(f);
       return nullptr;
     }
-    if (!write || (f->flags&FF_CONTIGUOUS))
-      f->max_blk = f->de.size / int64_t(BLK_SIZE) +
-                   (f->de.size % BLK_SIZE != 0) - 1;
+    if (!write || contiguous)
+      f->max_blk=int64_t((uint64_t(f->de.size)+BLK_SIZE-1)/BLK_SIZE)-1;
     return f;
   }
-  f->de.full_name=full_name;
-  if (call) call->name=nullptr;
+  if (!call) f->de.full_name=full_name;
   // The native DVD builder needs the aligned kernel extent for BootDVD.
   if (write && guest && (!dvd_align || protect)) {
-    if (FOpenNewChecked(*f,update,cnt,error,caller,call))
+    if (FOpenNewChecked(*f,update,cnt,contiguous,error,caller,call))
       return f;
   } else if (write) {
+    f->de.full_name=full_name;
+    if (call) call->name=nullptr;
     bool prepared=f->dv->fs_type==FSt_FAT32?
       FAT32StreamPrepare(*f,full_name+2,cnt):
       RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt,dvd_align);
@@ -762,8 +759,17 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,bool dvd
       return f;
     }
   }
-  if (call && !error) FDelGuest(f,call->frame);
-  else FDel(f);
+  if (call && !error) {
+    call->frame.Invoke(f->clus_buf,_FREE);
+    if (call->mem_task) f->clus_buf=nullptr;
+    call->frame.Invoke(full_name,_FREE);
+    if (call->mem_task) {
+      f->de.full_name=nullptr;
+      call->name=nullptr;
+    }
+    call->frame.Invoke(f,_FREE);
+  } else
+    FDel(f);
   return nullptr;
 }
 

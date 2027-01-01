@@ -458,6 +458,13 @@ On the native path the kernel calls the module's
 It registers `KDDocPutKey` after the clipboard is ready. AutoComplete
 uses the native bridge to enter the same `DocPutKey` frame.
 
+`Compiler.BIN` also carries the eight commands in
+`Adam/DolDoc/DocMacro.asm`, the captured name and the repeat count.
+This keeps the recorder beside its keyboard callers and leaves room
+for the debug heap in the boot image. The queue and its lock stay in
+the kernel. The module imports the same lock that `Job.UCPP` takes
+when it records a key. Its private link opens `Kernel/KGlbls.UCPP`.
+
 The kernel still imports `DocGoToLine`, `DocFind` and `DocAnchorFind`.
 The keyboard handler calls `EdFindNext`, `EdFindPaired`, `EdFindReplace`,
 `EdGoToLine` and the God commands within `Compiler.BIN`.

@@ -30,6 +30,26 @@ Bool FramePrintName(I64 i,U8 *name)
   return sym && offset>0 && !StrCmp(sym->str,name);
 }
 
+I64 FrameHex()
+{
+  I64 i,passed=0;
+  U8 prefix[STR_LEN+1],*s;
+  s=StrPrint(NULL,"%X:%X:%X:%X",0,15,I64_MIN,I64_MAX);
+  if (!StrCmp(s,"0:F:8000000000000000:7FFFFFFFFFFFFFFF")) passed++;
+  Free(s);
+  // Move a 16-digit field across the end of the initial buffer.
+  MemSet(prefix,'r',STR_LEN);
+  for (i=STR_LEN;i>=STR_LEN-17;i--) {
+    prefix[i]=0;
+    s=StrPrint(NULL,"%s%X",prefix,-1);
+    if (StrLen(s)==i+16 && !MemCmp(s,prefix,i) &&
+        !StrCmp(s+i,"FFFFFFFFFFFFFFFF") && MSize(s)>i+16)
+      passed++;
+    Free(s);
+  }
+  return passed;
+}
+
 U0 PrintFrames()
 {
   I64 i,j,errors=0,joins=0,callers=0;
@@ -45,7 +65,7 @@ U0 PrintFrames()
             FramePrintName(1+(i!=0),"FramePrint"))
           callers++;
       }
-  "Print frames %d %d %d DONE\n",errors,joins,callers;
+  "Print frames %d %d %d %d DONE\n",errors,joins,callers,FrameHex;
 }
 
 PrintFrames;

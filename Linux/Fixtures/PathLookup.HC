@@ -116,10 +116,10 @@ I64 PathLookupCases(I64 letter)
   // and both failed candidates when it returns the default copy.
   b=Fs->data_heap->used_u8s;
   Free(PathNameSelect(1));
-  if (Fs->data_heap->used_u8s-b==40) bits|=1024;
+  if (Fs->data_heap->used_u8s-b==24+offset(CMemUsed.start)) bits|=1024;
   b=Fs->data_heap->used_u8s;
   Free(PathNameSelect(3));
-  if (Fs->data_heap->used_u8s-b==80) bits|=2048;
+  if (Fs->data_heap->used_u8s-b==2*(24+offset(CMemUsed.start))) bits|=2048;
   return bits;
 }
 
