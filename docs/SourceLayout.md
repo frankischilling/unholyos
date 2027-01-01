@@ -9732,9 +9732,22 @@ physical burn and read-back remain unverified.
 `Adam/ABlkDev/Mount.UCPP` translates `MountFile` and `Unmount`, including
 the default `.ISO.C` extension. `MountFile` keeps both temporary names
 until `BlkDevAdd` returns, then frees the absolute path first.
-[MountFrames.HC](../Linux/Fixtures/MountFrames.HC) checks those calls
-and the seven releases under `Unmount` on a RAM-backed ISO. Image setup
-inside `BlkDevAdd` still uses native file and volume helpers.
+[MountFrames.HC](../Linux/Fixtures/MountFrames.HC) checks those calls,
+the read-only open, volume initialization, cache invalidation and the
+seven releases under `Unmount` on a RAM-backed ISO.
+
+As in `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevInit` calls `FileFind` before
+`FOpen`. The first lookup leaves its name on the calling task's heap.
+The second name belongs to the stream. UnholyOS allocates that name,
+the stream and its cluster buffer on Adam's heap so the mount survives
+the exit of the task that opened it. The guest calls still go through
+`CAlloc`, `FileFind`, `MStrPrint` and `StrNew`.
+
+A directory lookup can yield. `BlkDevAdd` reserves the device first and
+checks the file's extent again under the backing lock. It releases the
+table locks before calling `RedSeaValidate` and `RedSeaInit`. Only the
+mounting task can look up the new letter until initialization succeeds.
+Early boot and writable image creation use native file and volume helpers.
 
 `Kernel/BlkDev/DskAddDev.UCPP` initializes
 read-only image devices on M–P and writable image devices on Q–S. Both
@@ -9871,6 +9884,13 @@ filename hint and returns zero. On a bad signature the driver prints
 `Not RedSea`. `DskCacheFind` still finds the rejected sector at block
 88 of the M slot. The test shows a valid image failing there, then
 clears the entry with `DskCacheInvalidate2` and mounts the same file.
+
+A read after a successful mount can also leave a sector behind. With
+the cache enabled, `RedSeaInit` can take the previous volume's 40-sector
+size from block 88 when the new file holds only four volume sectors.
+The backing stream still bounds physical reads. `DskCacheInvalidate`
+then clears the slot, so the next read sees the four-sector header.
+Disabling `BDF_READ_CACHE` skips both lookup and invalidation.
 
 The backing stream rounds up to include a partial final sector.
 The block device exposes only full sectors. If sector 88 lies past
@@ -15371,9 +15391,8 @@ for a bad directory component. It also checks `Drv`, `BlkDev` and
 first code byte. The same ten checks run on RedSea and FAT32.
 
 `BlkDevInit` prints both image mount errors in
-`Kernel/BlkDev/DskBlkDev.HC`. The native mount path defers the message
-until it has released the device locks. It keeps the addresses of
-`BlkDevInit`, `BlkDevAdd` and the caller for that message. In the
+`Kernel/BlkDev/DskBlkDev.HC`. The read-only mount calls `PrintErr` from
+the `BlkDevInit` frame with the device locks released. In the
 [VMware test](../Linux/TestVMwareDoc.cpp) both guests must identify
 `BlkDevInit &BlkDevAdd &MountFile &ImageMountErrors`.
 

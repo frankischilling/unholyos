@@ -1008,9 +1008,13 @@ HC_INVOKE_LEAVE:
 	CALL	%2
 	POP	RAX
 	PRINT_HEAP _FREE
-%elifidni %1,MStrPrintHC
+%elifidni %2,StrNewHC
 	PUSH	RAX
+%ifidni %1,MStrPrintImageHC
+	PUSH	QWORD [REL adam_task]
+%else
 	PUSH	BYTE 0
+%endif
 	PUSH	RAX
 	CALL	%2
 	POP	RCX

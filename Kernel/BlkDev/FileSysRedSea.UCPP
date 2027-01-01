@@ -20,6 +20,24 @@ static bool RedSeaSignature(const CRedSeaBoot &br)
   return br.signature==MBR_PT_REDSEA && br.signature2==0xAA55;
 }
 
+static bool RedSeaGeometry(uint64_t first,uint64_t sects,uint64_t bitmap,uint64_t root)
+{
+  // DrvFATBlkSet indexes bits from data_area, after the bitmap sectors.
+  return bitmap && bitmap<sects && sects<=UINT64_MAX-first &&
+         (sects-bitmap-1)/(8*BLK_SIZE)<bitmap &&
+         root>=first+bitmap && root<first+sects;
+}
+
+bool RedSeaImageReady(const CDrv &dv,bool cached)
+{
+  // The cache belongs to the letter. A previous volume can supply the
+  // header until BlkDevInit invalidates it. FBlkRead still limits physical
+  // transfers to the current file's extent.
+  return dv.size>0 && dv.data_area>dv.drv_offset &&
+         (cached || dv.size<=dv.bd->max_blk+1-dv.drv_offset) &&
+         RedSeaGeometry(dv.drv_offset,dv.size,dv.data_area-dv.drv_offset,dv.root_clus);
+}
+
 bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
 {
   CRedSeaBoot boot;
@@ -35,13 +53,9 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
     if (unformatted) *unformatted=true;
     return false;
   }
-  if (boot.sects > end - first || !boot.bitmap_sects ||
+  if (boot.sects > end - first ||
       (dv.bd->type==BDT_ATA && (dv.size<=0 || boot.sects>uint64_t(dv.size))) ||
-      boot.bitmap_sects >= boot.sects ||
-      // DrvFATBlkSet indexes bits from data_area, after the bitmap sectors.
-      (boot.sects-boot.bitmap_sects-1)/(8*BLK_SIZE)>=boot.bitmap_sects ||
-      boot.root_clus<first+boot.bitmap_sects ||
-      boot.root_clus >= first + boot.sects)
+      !RedSeaGeometry(first,boot.sects,boot.bitmap_sects,boot.root_clus))
     return false;
   if (dv.next_free) {
     if (!DrvFreeListValid(dv)) return false;

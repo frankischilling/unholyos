@@ -927,7 +927,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   constexpr std::string_view mount_imports[]{
-      "ATARepartition", "Str2I64Cpp", "mount_flags"};
+      "ATARepartition", "Str2I64Cpp"};
   constexpr std::string_view report_imports[]{
       "HashEntrySizeCpp", "HashTypeNumCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
   constexpr std::string_view editor_imports[]{
@@ -953,6 +953,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
+            !import_names.contains("__unholyos_sysv.mount_flags") &&
             std::ranges::all_of(mount_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&

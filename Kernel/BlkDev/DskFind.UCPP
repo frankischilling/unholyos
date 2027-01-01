@@ -391,13 +391,14 @@ extern "C" uint64_t FileFindCpp(const char *name,CDirEntry *entry,uint64_t flags
 }
 
 extern "C" void Let2DrvHC(),ISO1FileFindHC();
-extern "C" void Drv2LetHC(),MStrPrintHC(),ToggleZorNotZHC(),_FREE();
+extern "C" void Drv2LetHC(),MStrPrintHC(),MStrPrintImageHC(),ToggleZorNotZHC(),_FREE();
 
 struct CFileSearch
 {
   CExeFrame frame;
   char *alt,*full=nullptr;
   CDirContext *dirc=nullptr;
+  bool image=false;
 
   static void Release(void *owner)
   {
@@ -431,12 +432,15 @@ struct CFileSearch
         frame.Invoke("File System Not Supported\n",PrintErrHC,0);
     } while (!found && parents);
     if (found && want_name) {
+      // A mounted image can outlive the task that called FOpen.
+      // Allocate its directory entry's pathname on Adam's heap.
+      auto print=image?MStrPrintImageHC:MStrPrintHC;
       const auto letter=frame.Invoke(task.cur_dv,Drv2LetHC);
       if (task.cur_dir[1])
-        full=reinterpret_cast<char *>(frame.Invoke("%C:%s/%s",MStrPrintHC,3,
+        full=reinterpret_cast<char *>(frame.Invoke("%C:%s/%s",print,3,
                                                    letter,task.cur_dir,de.name));
       else
-        full=reinterpret_cast<char *>(frame.Invoke("%C:/%s",MStrPrintHC,2,letter,de.name));
+        full=reinterpret_cast<char *>(frame.Invoke("%C:/%s",print,2,letter,de.name));
       if (!full) frame.Invoke(reinterpret_cast<void *>(0x6D654D74754FULL),ThrowHC,0);
     }
     frame.Invoke(dirc,DirContextDelHC,true);
@@ -445,8 +449,8 @@ struct CFileSearch
   }
 };
 
-extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t flags,
-                                      CExeFrame frame)
+static uint64_t FileFindGuest(const char *name,CDirEntry *entry,uint64_t flags,
+                              CExeFrame frame,bool image)
 {
   if (flags&~FUG_FILE_FIND)
     frame.Invoke(reinterpret_cast<void *>(0x465546),ThrowHC,0);
@@ -455,6 +459,7 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
     return false;
   auto *alt=reinterpret_cast<char *>(frame.Invoke(name,ToggleZorNotZHC));
   CFileSearch search{frame,alt};
+  search.image=image;
   CDirEntry de;
   auto found=FileCleanupCall(&search,CFileSearch::Release,[&]() {
     // Try both spellings in the requested directory before looking up.
@@ -474,4 +479,16 @@ extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t 
   }
   frame.Invoke(alt,_FREE);
   return found;
+}
+
+extern "C" uint64_t FileFindGuestCpp(const char *name,CDirEntry *entry,uint64_t flags,
+                                      CExeFrame frame)
+{
+  return FileFindGuest(name,entry,flags,frame,false);
+}
+
+extern "C" uint64_t FileFindImageCpp(const char *name,CDirEntry *entry,uint64_t flags,
+                                      CExeFrame frame)
+{
+  return FileFindGuest(name,entry,flags,frame,true);
 }

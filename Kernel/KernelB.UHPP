@@ -596,8 +596,9 @@ bool BlkDevImageDependsOn(const CBlkDev &image,const CBlkDev &parent);
 bool BlkDevImageBacking(const CBlkDev *bd);
 bool BlkDevRegistered(const CBlkDev *bd);
 bool BlkDevShortImage(const CBlkDev &bd);
+struct CImageRead;
 int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *caller,
-                       const char *boot_path=nullptr);
+                       const char *boot_path=nullptr,CImageRead *read=nullptr);
 void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller);
 const CBlkDev *BlkDevImageChain(const CBlkDev &bd,bool write=false,bool *initialized=nullptr);
 bool BlkDevImageCanWrite(const CBlkDev *bd);
@@ -1004,6 +1005,7 @@ bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file
 extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest=false);
+bool FImageReadReady(CFile &f,CDrv &backing,bool &not_contiguous);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous);
 struct CImageMountUndo
 {

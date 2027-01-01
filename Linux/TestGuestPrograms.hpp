@@ -1467,9 +1467,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       } else if (reference && std::string_view(probe.name) == "dev-info-source") {
         upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), false, false);
         cmd(R"(DocClear(,1);Cd("B:/");ExePutS(cgprobe);Cd("T:/Home");Free(cgprobe);)");
-      } else if (probe_name=="doc-compiler-queue") {
-        // The deliberate parse error can scroll the first columns of the
-        // result and the following prompt out of view on either system.
+      } else if (probe_name=="doc-compiler-queue" || probe_name=="dvd-installer-source") {
+        // The deliberate parse error and the duplicate BDVD_START label
+        // can scroll the result and final prompt to the left of the window.
         if (reference) {
           upload(fs::absolute(std::string("Linux/Fixtures")+probe.source),false,false);
           cmd("DocClear(,1);ExePutS(cgprobe);DocPut->line_start_col=0;Free(cgprobe);");

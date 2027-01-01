@@ -160,6 +160,13 @@ extern "C" CCacheBlk *DskCacheFind(CDrv *dv,int64_t blk)
   return nullptr;
 }
 
+bool DskCacheHasBlock(CDrv *dv,int64_t blk)
+{
+  if (!DskCacheEnabled()) return false;
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
+  return blkdev.cache_hash_table && DskCacheFind(dv,blk);
+}
+
 static bool CacheCount(int64_t cnt)
 {
   return cnt>0 && cnt<=INT64_MAX/int64_t(BLK_SIZE);

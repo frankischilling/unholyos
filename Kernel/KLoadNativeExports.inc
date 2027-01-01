@@ -35,7 +35,6 @@
       KERNEL_EXPORT("ATAPIReadBlks2", reinterpret_cast<uintptr_t>(ATAPIReadBlks2))
       KERNEL_EXPORT("ATARepartition", reinterpret_cast<uintptr_t>(ATARepartition))
       KERNEL_EXPORT("Str2I64Cpp", reinterpret_cast<uintptr_t>(Str2I64Cpp))
-      KERNEL_EXPORT("mount_flags", reinterpret_cast<uintptr_t>(&mount_flags))
       KERNEL_EXPORT("BlkDevImageBacking", reinterpret_cast<uintptr_t>(BlkDevImageBacking))
       KERNEL_EXPORT("BlkDevImageCanWrite", reinterpret_cast<uintptr_t>(BlkDevImageCanWrite))
       KERNEL_EXPORT("BlkDevReadBytes", reinterpret_cast<uintptr_t>(BlkDevReadBytes))

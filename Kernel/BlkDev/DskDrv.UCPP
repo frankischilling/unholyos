@@ -777,10 +777,10 @@ extern "C" void DrvDelCpp(CDrv *dv,CExeFrame frame)
 
 extern "C" void DrvDelHC();
 
-extern "C" void DrvBlkDevDelDetachedCpp(CDetachedDrives *list,CExeFrame frame)
+extern "C" void DrvBlkDevDelDetachedCpp(CDrv *drvs,size_t count,CExeFrame frame)
 {
-  for (size_t i=0;i<list->count;i++)
-    frame.Invoke(list->drvs+i,DrvDelHC);
+  for (size_t i=0;i<count;i++)
+    frame.Invoke(drvs+i,DrvDelHC);
 }
 
 extern "C" void DrvBlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
@@ -803,7 +803,7 @@ extern "C" void DrvBlkDevDelCpp(CBlkDev *bd,CExeFrame frame)
           DrvDelete(blkdev.drvs[i],true,list.drvs+list.count++);
   }
   if (!okay) RaiseHolyC(0x767244); // Drv
-  DrvBlkDevDelDetachedCpp(&list,frame);
+  DrvBlkDevDelDetachedCpp(list.drvs,list.count,frame);
 }
 
 extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
@@ -1051,6 +1051,13 @@ extern "C" CDrvLookup Let2DrvLookupCpp(uint8_t drv_let)
     if (drv_let<'A' || drv_let>'Z')
       return {nullptr,CDrvLookup::BadLetter};
     dv=blkdev.let_to_drv[drv_let-'A'];
+    // BlkDevInit can follow its own letter during RedSeaValidate.
+    // Other tasks see no drive until BlkDevAdd publishes the mount.
+    if (!dv && 'M'<=drv_let && drv_let<='P') {
+      auto *table=BlkDevTableState(blkdev);
+      if (table && table->opening[drv_let-'M']==CurrentTask())
+        dv=blkdev.drvs+drv_let-'A';
+    }
   }
   return {dv,DrvChkCpp(dv,false)?CDrvLookup::Okay:CDrvLookup::BadDrive};
 }

@@ -26,6 +26,7 @@ struct CBlkDevTableState
   CFATCacheState fat_cache[DRVS_NUM];
   CISONameMode iso_names[DRVS_NUM];
   char *dvd_boot[DRVS_NUM];
+  CTask *opening[4]; // M through P
 };
 
 extern CBlkDevTableState *blkdev_tables;
@@ -85,6 +86,21 @@ struct CATAPartitionTable
 
 bool ATAPartitions(CBlkDev &bd, CATAPartition (&parts)[DRVS_NUM],
                    size_t &count,int64_t prt_num=-1,CATAPartition *end_link=nullptr);
+// Reserve the device while FileFind and FOpen can yield. The drive
+// remains private until the backing chain and RedSea header check out.
+struct CImageRead
+{
+  CBlkDev *slot;
+  CBlkDev device;
+  CDrv drive;
+  CDrv *target,*alias;
+  CBlkDevTableState *table;
+  bool make_free;
+};
+
+bool DskCacheHasBlock(CDrv *dv,int64_t blk);
+bool RedSeaImageReady(const CDrv &dv,bool cached);
+
 bool BlkDevAddBootHD(CBlkDev *bd,int64_t prt_num);
 bool BlkDevInitATAPI(CBlkDev &bd,CDrv &dv);
 bool DskCacheInvalidate(CDrv *dv);
