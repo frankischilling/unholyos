@@ -111,7 +111,7 @@ extern "C" int64_t GetMsgGuestCpp(int64_t *arg1,int64_t *arg2,uint64_t mask,
   int64_t code;
   while (!(code=frame.Invoke(arg1,ScanMsgHC,arg2,mask,task))) {
     __atomic_fetch_or(&task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);
-    _YIELD();
+    frame.Invoke0(_YIELD);
   }
   __atomic_fetch_and(&task->task_flags,~TASKF_IDLE,__ATOMIC_RELAXED);
   return code;
@@ -183,7 +183,7 @@ extern "C" int64_t GetKeyGuestCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cu
         KbdMsService();
       // A key posted since ScanKey keeps this task runnable across Yield.
       TaskJobIdle(task,true);
-      _YIELD();
+      frame.Invoke0(_YIELD);
       SetRFlags(flags);
     }
     __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);

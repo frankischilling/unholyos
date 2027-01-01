@@ -392,9 +392,11 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   color("second\"; int",10,1);
   snapshot("doc-cpp");
 
+  // The keyboard echo can show a complete string literal before its
+  // closing quote. Spell the first character as an escape in the command.
   for (std::string ext : {"UCPP","uHpP","UCPP.Z","UHPP.Z"}) {
     cmd("DocClear(,1);StrCpy(DocPut->filename.name,\"Source."+ext+"\");"
-        R"(DocPrint(,"constexpr U64 count=42; // )"+ext+R"(\n");DocPut->line_start_col=0;0;)");
+        R"(DocPrint(,"\x63onstexpr U64 count=42; // )"+ext+R"(\n");DocPut->line_start_col=0;0;)");
     screen=wait([&](const Cells &cells) {
       const auto lines=visible(cells);
       return lines.find("constexpr U64 count=42; // "+ext)!=std::string::npos &&

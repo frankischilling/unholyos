@@ -255,7 +255,7 @@ static void KernelFrames(const std::string &path,CNames &names)
   std::ifstream in(path);
   const std::regex count(R"(^\s*%define\s+HC_KERNEL_ARGS\s+([0-9]+)\s*$)");
   const std::regex label(R"(^\s*(HC_ENTRY_|HC_RETURN_|HC_RETURN_U8_)%\+%%argc:)");
-  const std::regex invoke(R"(^\s*(?:HC_(?:INVOKE|COMMAND)_ENTRY\s+(HC_\w+)\s*,|(HC_INVOKE_LEAVE):))");
+  const std::regex invoke(R"(^\s*(?:HC_(?:INVOKE|COMMAND|PRINT)_ENTRY\s+(HC_\w+)\s*,|(HC_INVOKE_LEAVE|HC_JOIN_1):))");
   std::map<std::string,unsigned> labels;
   std::string row;
   unsigned long limit=0;

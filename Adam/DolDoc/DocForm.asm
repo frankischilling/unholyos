@@ -3,20 +3,29 @@
 BITS 64
 SECTION .text
 GLOBAL DocFormFwdHC,DocFormBwdHC,DocDataFmtHC,DocDataScanHC,DocFormHC
-GLOBAL DocMenuEndTaskCBHC,DocMenuTryHC,DocMenuHC,PopUpMenuHC,PopUpFormHC
-EXTERN DocFormFwdCpp,DocFormBwdCpp,DocDataFmtCpp,DocDataScanCpp,DocFormCpp
-EXTERN DocMenuEndTaskCBCpp,DocMenuTryCpp,DocMenuCpp,PopUpMenuCpp,PopUpFormCpp
+GLOBAL DocMenuEndTaskCBHC,DocMenuHC,PopUpMenuHC,PopUpFormHC
+EXTERN DocFormFwdCpp,DocFormBwdCpp,DocDataFmtGuestCpp,DocDataScanGuestCpp,DocFormGuestCpp
+EXTERN DocMenuGuestCpp,WinToTopHC,ThrowHC,SysTryHC,SysUntryHC
+EXTERN PopUpMenuGuestCpp,PopUpFormGuestCpp
 
 HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocFormFwdHC,DocFormFwdCpp,2
 HOLYC_CPP DocFormBwdHC,DocFormBwdCpp,2
-HOLYC_CPP DocDataFmtHC,DocDataFmtCpp,3
-HOLYC_CPP DocDataScanHC,DocDataScanCpp,2
-HOLYC_CPP DocFormHC,DocFormCpp,5
-HOLYC_CPP DocMenuEndTaskCBHC,DocMenuEndTaskCBCpp,0
-HOLYC_CPP DocMenuTryHC,DocMenuTryCpp,2
-HOLYC_CPP DocMenuHC,DocMenuCpp,2
-HOLYC_CPP PopUpMenuHC,PopUpMenuCpp,2
-HOLYC_CPP PopUpFormHC,PopUpFormCpp,5
+HOLYC_COMMAND DocDataFmtHC,DocDataFmtGuestCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DocDataScanHC,DocDataScanGuestCpp,2,1,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND DocFormHC,DocFormGuestCpp,5,1,HC_CALL_PRINT_HEAP
+DocMenuEndTaskCBHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	BYTE 1
+	PUSH	BYTE 0
+	CALL	WinToTopHC
+	PUSH	BYTE 0
+	PUSH	BYTE 0
+	CALL	ThrowHC
+	UD2
+HOLYC_COMMAND DocMenuHC,DocMenuGuestCpp,2,0,HC_CALL_USER|HC_CALL_GUARD
+HOLYC_COMMAND PopUpMenuHC,PopUpMenuGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND PopUpFormHC,PopUpFormGuestCpp,5,1,HC_CALL_PRINT_HEAP
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

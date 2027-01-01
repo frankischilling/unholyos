@@ -47,6 +47,30 @@ Bool NativeLinkPair(U8 *name,Bool assembly=FALSE)
   return ok;
 }
 
+U0 NativeEntryLink(U8 *name,U8 *callee)
+{
+  CHashFun *sym=HashFind(name,Fs->hash_table,HTT_FUN);
+  U8 *save,*body=NULL,*entry=NULL;
+  I64 row=0,other=0;
+  U8 *link,*target;
+  if (!sym) {
+    "%s entry 0\n",name;
+    return;
+  }
+  link=MStrPrint("MN:%s",name);
+  target=MStrPrint("MN:%s",callee);
+  save=sym->src_link;
+  sym->src_link=NULL;
+  EdLinkCvt(link,&body,,&row);
+  sym->src_link=save;
+  EdLinkCvt(target,&entry,,&other);
+  "%s entry %d\n",name,other>0 && row==other && body && entry && !StrCmp(body,entry);
+  Free(body);
+  Free(entry);
+  Free(link);
+  Free(target);
+}
+
 U0 DocBodyLinksProbe()
 {
   I64 n=0;
@@ -72,5 +96,7 @@ U0 DocBodyLinksProbe()
   n+=NativeLinkPair("QSort2b",TRUE);
   n+=NativeLinkPair("YearStartDate");
   "Native link pairs %d DONE\n",n;
+  "Doc body links %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+
+        NativeLinkPair("DocBottom")+NativeLinkPair("Doc2PlainText");
 }
 DocBodyLinksProbe;

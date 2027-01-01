@@ -205,6 +205,7 @@ Free(vm_adam_line);
   start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("LexHeap.HC");
   start+="\n"+Source("DocTermFrames.HC");
+  start+="\n"+Source("EditorFrames.HC");
   start+="\n"+Source("LinkNameFrames.HC");
   start+="\n"+Source("DocEntryLockProbe.HC");
   start+="\n"+Source("WinCastFrames.HC");
@@ -293,7 +294,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,28> samples{{
+  std::array<CSamples,32> samples{{
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -321,7 +322,11 @@ struct CTimings
     {"Sort clocks 6 ","8,192 sixteen-byte QSort records"},
     {"Compiler clocks ","96 HolyC functions"},
     {"Lex clocks ","4,096 numeric tokens"},
-    {"Line clocks ","512 DocPutLine calls"}
+    {"Line clocks ","512 DocPutLine calls"},
+    {"Editor clocks 0 ","512 numeric field updates"},
+    {"Editor clocks 1 ","256 list field updates"},
+    {"Editor clocks 2 ","8 editor open and cancel cycles"},
+    {"Editor clocks 3 ","16,384 dependent x87 multiply and add pairs"}
   }};
 
   void Read(std::string_view line,std::string_view startup)
@@ -625,6 +630,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Intrinsic bytes 1 ","1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Lex heap ","7F 3FF DONE"},{"Terminal frames ","FF FF DONE"},
+      {"Editor frames ","FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 DONE"},
       {"Link calls ","7FF DONE"},{"Entry locks ","7 DONE"},
       {"Win capture ","1FFF 1 DONE"},
       {"Init pointers ","F F DONE"},

@@ -301,7 +301,7 @@ EXTERN DirNewCpp
 EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateGuestCpp,StrScanCpp
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
-EXTERN DocEdCpp,ViewCpp,HomeSetGuestCpp,ToUpperCpp
+EXTERN DocEdGuestCpp,ViewGuestCpp,HomeSetGuestCpp,ToUpperCpp
 EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkGuestCpp
 EXTERN DocCenterCpp,DocCollapseCpp
 EXTERN GetI64GuestCpp,GetF64Cpp,GetDateCpp
@@ -858,12 +858,12 @@ HOLYC_PRINT StrScanHC,StrScanCpp,2,HC_PRINT_FRAME,HC_CALL_USER
 HOLYC_CPP HelpHC,HelpCpp,0
 HOLYC_COMMAND DocTopHC,DocTopCpp,1,0,HC_CALL_USER
 HOLYC_CPP DocMaxHC,DocMaxCpp,1
-HOLYC_CPP DocEdHC,DocEdCpp,2
+HOLYC_COMMAND DocEdHC,DocEdGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND EdHC,EdGuestCpp,2,1,HC_CALL_USER
 HOLYC_CPP PopUpEdHC,PopUpEdCpp,3
 HOLYC_COMMAND EdLeftClickLinkHC,EdLeftClickLinkCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND DocEntryLinkHC,DocEntryLinkGuestCpp,2,0,HC_CALL_USER
-HOLYC_CPP ViewHC,ViewCpp,0
+HOLYC_COMMAND ViewHC,ViewGuestCpp,0,0,HC_CALL_USER
 HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_COMMAND FileWriteHC,FileWriteGuestCpp,5,0,HC_CALL_PRINT_HEAP

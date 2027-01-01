@@ -68,7 +68,8 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   // Recreate the top-down layout from older PhotoBooth builds.
   test.enter_setup("photo->height=-MAC_FRAME_HEIGHT;MemCpy(pixels,frame,MAC_FRAME_BYTES);");
   test.enter_setup(R"(FileWrite("B:/Old.BMP",photo,photo->file_size);Free(photo);)");
-  test.enter_setup(R"(CDC *new_photo=BMPRead("B:/Test.BMP"),*old_photo=BMPRead("B:/Old.BMP");)");
+  test.enter_setup(R"(CDC *new_photo=BMPRead("B:/Test.BMP");)");
+  test.enter_setup(R"(CDC *old_photo=BMPRead("B:/Old.BMP");)");
   test.wait_text("Invalid BMP File");
   test.cmd(R"("BMP rows %d\n",new_photo && !old_photo && new_photo->body[0]==LTRED && new_photo->body[239*new_photo->width_internal]==LTBLUE;)");
   test.wait_text_at_column("BMP rows 1",1);
