@@ -1222,8 +1222,12 @@ private:
   {
     const auto pc=DefineAddress(link,define_print,define_print_end);
     if (!print_caller) {
-      // DefinePrintHC calls DefineLoad through the frame dispatcher.
-      Check((ReadPhysical<1>(vm,pc-2)[0]&0xFFFF)==0xD2FF,"Expected CALL RDX in DefinePrint");
+      // HC_INVOKE_USER moves this return address above DefineLoad's arguments.
+      const auto call=ReadPhysical<1>(vm,pc-5)[0];
+      const auto invoke=pc+int32_t(call>>8);
+      Check(uint8_t(call)==0xE8 && (ReadPhysical<1>(vm,invoke)[0]&0xFF)==0x58 &&
+                (ReadPhysical<1>(vm,invoke+32)[0]&0xFFFFFF)==0xE2FF50,
+            "Expected DefinePrint to call the POP RAX, PUSH RAX, JMP RDX dispatcher");
       print_caller=pc;
     }
     return pc==print_caller;
