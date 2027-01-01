@@ -545,7 +545,8 @@ ci-prepare: $(BOOT_TEST) $(ISO) $(TEST_ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
 BOOT_CASES := $(addprefix test-boot-case-,480 512 3072 4608 no-hpet secondary-slave q35)
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
 DEMO_BOOT_TESTS := test-demo-tic-tac-toe test-demo-screen-capture test-demo-spline test-demo-blot
-COMPILER_FAILURE_TESTS := $(addprefix test-compiler-failures-,module opcodes adam-core adam-graphics desktop)
+GRAPHICS_FAILURE_TESTS := $(addprefix test-compiler-failures-adam-graphics-,init sprites editor)
+COMPILER_FAILURE_TESTS := $(addprefix test-compiler-failures-,module opcodes adam-core desktop) $(GRAPHICS_FAILURE_TESTS)
 
 # Start the longest boot and desktop tests before the smaller probes.
 test: $(STARTUP_BOOT_TESTS) $(BOOT_CASES) test-boot-database test-boot-database-persistent \
@@ -1579,12 +1580,14 @@ test-dictionary-install: $(TEST_ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)
 
 test: test-dictionary-install
 
-.PHONY: test-dictionary-recovery
-test-dictionary-recovery: $(TEST_ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)
-	$(BOOT_TEST) --dictionary-retry "$(QEMU)" $(TEST_ISO) $(AC_INSTALL_DISK)
-	$(BOOT_TEST) --dictionary-write-failure "$(QEMU)" $(TEST_ISO) $(AC_INSTALL_DISK)
+DICTIONARY_RECOVERY_TESTS := test-dictionary-retry test-dictionary-write-failure
+.PHONY: test-dictionary-recovery $(DICTIONARY_RECOVERY_TESTS)
+test-dictionary-recovery: $(DICTIONARY_RECOVERY_TESTS)
 
-test: test-dictionary-recovery
+$(DICTIONARY_RECOVERY_TESTS): test-%: $(TEST_ISO) $(AC_INSTALL_DISK) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $(TEST_ISO) $(AC_INSTALL_DISK)
+
+test: $(DICTIONARY_RECOVERY_TESTS)
 
 .PHONY: test-dictionary-generator
 test-dictionary-generator: $(TEST_ISO) $(AC_GEN_DISK) $(BOOT_TEST)
@@ -1949,7 +1952,8 @@ test-boot: $(BOOT_CASES)
 $(BOOT_CASES): test-boot-case-%: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --boot-case "$(QEMU)" $< $(TEST_KERNEL) $*
 
-.PHONY: $(COMPILER_FAILURE_TESTS) test-compiler-failures-adam
+.PHONY: $(COMPILER_FAILURE_TESTS) test-compiler-failures-adam test-compiler-failures-adam-graphics
+test-compiler-failures-adam-graphics: $(GRAPHICS_FAILURE_TESTS)
 test-compiler-failures: $(COMPILER_FAILURE_TESTS)
 
 $(COMPILER_FAILURE_TESTS) test-compiler-failures-adam: test-compiler-failures-%: $(TEST_ISO) $(BOOT_TEST)

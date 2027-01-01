@@ -333,11 +333,9 @@ but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. The transform demo,
 task report, heap log and memory report each boot one CPU and then four.
 
-The 504 targets issue 568 TestBoot commands. The two longest installs
-and the two Adam groups each run apart from the 22 targets that can
-boot four CPUs alongside other guests. CPURep runs its four-CPU worker
-check after the other guests exit. The installer gets the first
-runner. The other 19 runners each get 405 to 410 seconds of estimated
+The 507 targets issue 572 TestBoot commands. CPURep runs its four-CPU
+worker check after the other guests exit. The installer gets the first
+runner. The other 19 runners each get 400 to 405 seconds of estimated
 work across four Make slots, excluding setup and queue time.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
@@ -368,9 +366,12 @@ The supplemental installation took up to 112 seconds on a runner that
 also booted the RAM disk on four CPUs. The Adam failure tests took up
 to 113 seconds together. `test-compiler-failures-adam-core` handles the
 three edited images and four failures before graphics initialization.
-`test-compiler-failures-adam-graphics` covers the other 15 cases.
-Each group has its own writable DVD. For a local run on a single image,
-`make test-compiler-failures-adam` still exercises all 22 cases.
+`test-compiler-failures-adam-graphics` covers the other 15 cases in
+three groups of five. The `-init`, `-sprites` and `-editor` targets each
+modify a private DVD. Make can run the groups in parallel. For a local
+run on one image, `make test-compiler-failures-adam` still exercises
+all 22 cases and `TestBoot --compiler-failures` still accepts
+`adam-graphics` for just the graphics cases.
 
 The first December 30 estimates came from 14 GCC and Clang runs.
 They covered the PRs for #1568 through #1572 and the main builds of #1569
@@ -473,6 +474,14 @@ seconds. The median time for both reboot checks fell from 66 to 46
 seconds. Home snippets and the program tour each took longer under
 KVM than in the preceding fourteen runs under TCG, so they use TCG
 again. Both tests still run on every shard plan.
+
+Eleven GCC and Clang runs for #1646 through #1648 supplied the next
+set of timings. The median for the two dictionary error cases together
+was 63 seconds. The planner now assigns 35 seconds to the retry and
+30 to the permanent error. The 15 graphics failures took 43 seconds
+on the median run. The planner allows 15 seconds for each group and
+updates 24 other estimates whose rounded medians moved by at least
+ten seconds. The installer keeps its own runner.
 
 The storage tests can use four Make slots. One recipe formats a
 disk while another checks valid and invalid FAT32 volumes and ATA
@@ -606,8 +615,8 @@ and Mount in parallel. Each recipe checks both 512 and 1024 MiB in
 separate directories. On one GCC build the six boots took 50 seconds
 in sequence and 21 in parallel with KVM, or 45 and 22 seconds with
 TCG. Running `--packed-kernel-sizes` without an image name still
-checks all six combinations. The 504 targets now run 570 TestBoot
-commands, up from 568 with the same number of guest boots.
+checks all six combinations. Splitting these boots and the graphics
+failures adds four TestBoot commands without changing the guest count.
 
 Nine desktop targets use the same accelerator selection. The clipboard
 test boots twice, for the editor and the original `Rev.HC`. The Once
@@ -8714,8 +8723,9 @@ build/Linux/TestBoot --dictionary-install-reference qemu-system-x86_64 \
   build/dictionary-install-reference
 ```
 
-`test-dictionary-recovery` runs the writable dictionary install twice in
-UnholyOS. Both runs inject an IDE write error about 8.9 MB into
+`test-dictionary-recovery` runs `test-dictionary-retry` and
+`test-dictionary-write-failure` on separate copies of the writable disk.
+Both runs inject an IDE write error about 8.9 MB into
 `ACDefs.DATA`. The one-time error run checks the complete dictionary and
 the loaded word count. The recurring error run checks that the compressed
 input remains, the incomplete output stays out of the directory, and both
