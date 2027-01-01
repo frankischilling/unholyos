@@ -467,6 +467,19 @@ rounded medians moved by ten seconds or more. Bling and CPURep still
 reserve all four Make slots while they run. The installer, startup and
 dictionary tests keep their allowances for slower runners.
 
+The GCC and Clang PR and merge runs for #1643 through #1645 supplied
+twelve timings per target. Fourteen estimates changed by at least ten
+seconds. The median time for both reboot checks fell from 66 to 46
+seconds. Home snippets and the program tour each took longer under
+KVM than in the preceding fourteen runs under TCG, so they use TCG
+again. Both tests still run on every shard plan.
+
+The storage tests can use four Make slots. One recipe formats a
+disk while another checks valid and invalid FAT32 volumes and ATA
+writes. The third tests streams and directory trees. The fourth checks
+file writes and attributes. Each writer makes its own disk copy.
+Reboot checks read the same copy that the first boot wrote.
+
 The graphics driver moves up to 120 pixels per axis between targets.
 It keeps 40-pixel steps during drags and waits for the mouse packet
 timestamp to advance. The sprite editor and DolDoc graphics tests
@@ -491,8 +504,8 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 166 targets.
-Five runners get eight accelerated targets each and fourteen get nine.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 164 targets.
+Seven runners get eight accelerated targets each and twelve get nine.
 The installer keeps its own runner. `TestPlan --kvm` tells the workflow
 when to allow access to `/dev/kvm`. The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -513,8 +526,8 @@ This keeps timer interrupts from switching tasks while the listing
 uses Adam's output document.
 
 The native BootRAM checks use the selected accelerator for both CPU
-counts on DVD and hard disk. The same setting covers Home snippets,
-the program tour, the sprite menu and both supplemental hymn tests.
+counts on DVD and hard disk. The same setting covers the sprite menu
+and both supplemental hymn tests.
 The stock BootRAM checks still use the original PC settings.
 
 The 64 targets in `CI_TEXT_TESTS` run 99 TestBoot commands per compiler.
@@ -586,12 +599,15 @@ The supplemental key help test waits for a result after `PressKeyHelp`
 returns. The source window can disappear while the editor still has
 keyboard focus.
 
-The native kernel image test requests acceleration when it packs and
-boots the DVD, checks account and configuration settings and opens
-the embedded debugger. Its RAM drive and memory size checks keep their
-usual settings. On one host with the GCC build, `--native-kernel-pack`
-took 57.1 seconds under TCG and 29.4 under KVM. The planner allows
-110 seconds for the target, including the subsequent boots.
+The native kernel image test requests acceleration for packing, account
+and configuration checks, debugging, RAM drives and memory sizes.
+Once the guest has written the images, Make can boot Distro, Numbers
+and Mount in parallel. Each recipe checks both 512 and 1024 MiB in
+separate directories. On one GCC build the six boots took 50 seconds
+in sequence and 21 in parallel with KVM, or 45 and 22 seconds with
+TCG. Running `--packed-kernel-sizes` without an image name still
+checks all six combinations. The 504 targets now run 570 TestBoot
+commands, up from 568 with the same number of guest boots.
 
 Nine desktop targets use the same accelerator selection. The clipboard
 test boots twice, for the editor and the original `Rev.HC`. The Once
