@@ -630,7 +630,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Intrinsic bytes 1 ","1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Lex heap ","7F 3FF DONE"},{"Terminal frames ","FF FF DONE"},
-      {"Editor frames ","FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 DONE"},
+      {"Editor frames ","FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 FFFFF 44 F DONE"},
       {"Link calls ","7FF DONE"},{"Entry locks ","7 DONE"},
       {"Win capture ","1FFF 1 DONE"},
       {"Init pointers ","F F DONE"},
