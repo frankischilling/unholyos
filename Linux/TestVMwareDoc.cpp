@@ -303,7 +303,7 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,37> samples{{
+  std::array<CSamples,38> samples{{
     {"Print path clocks 0 ","8,192 literal path appends"},
     {"Print path clocks 1 ","8,192 formatted path appends"},
     {"Print path clocks 2 ","256 absolute file names"},
@@ -340,7 +340,8 @@ struct CTimings
     {"Editor clocks 0 ","512 numeric field updates"},
     {"Editor clocks 1 ","256 list field updates"},
     {"Editor clocks 2 ","8 editor open and cancel cycles"},
-    {"Editor clocks 3 ","16,384 dependent x87 multiply and add pairs"}
+    {"Editor clocks 3 ","16,384 dependent x87 multiply and add pairs"},
+    {"Editor clocks 4 ","4,096 numeric field scans"}
   }};
 
   void Read(std::string_view line,std::string_view startup)
@@ -650,6 +651,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Intrinsic bytes 1 ","1218 66F3222DC8ED1514 4F50E5F1F77D9879 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF FFF DONE"},
       {"Lex heap ","7F 3FF DONE"},{"Terminal frames ","FF FF DONE"},
+      {"Form scan ","FFF DONE"},
       {"Editor frames ","FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 FFFFF 44 F DONE"},
       {"Link calls ","7FF DONE"},{"Entry locks ","7 DONE"},
       {"Win capture ","1FFF 1 DONE"},
