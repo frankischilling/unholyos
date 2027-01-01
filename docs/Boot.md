@@ -373,7 +373,7 @@ task report, heap log and memory report each boot one CPU and then four.
 
 The 509 targets issue 574 TestBoot commands. CPURep runs its four-CPU
 worker check after the other guests exit. The installer gets the first
-runner. The other 19 runners each get 282 to 286 seconds of estimated
+runner. The other 19 runners each get 276 to 281 seconds of estimated
 work across four Make slots, excluding setup and queue time.
 
 The planner uses timings from twelve GCC and Clang runs for #1675
@@ -384,6 +384,13 @@ For example, restoring the desktop let the sprite codec check finish in
 about three seconds. The old estimate allowed 15 seconds on every run.
 The new weights leave extra time for the installer, the 512 MiB startup
 check, the dictionary retry and the packed kernel tests.
+
+The IDE checks took 15 to 28 seconds on the PRs for #1683 and #1684.
+The planner now allows 20 seconds for the default IDE setup and 25 for
+explicit ports. It also accounts for desktop restores within a recipe.
+With four Make jobs, the twelve recipes below took 32 seconds locally
+on both compilers. Starting every guest from power on took 39 seconds
+on GCC and 47 on Clang. Each run made the same 41 TestBoot calls.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
 Five jobs failed across both compilers, including both keyboard shortcut
@@ -581,7 +588,7 @@ It groups guests that use the same DVD, accelerator and debug console.
 The first four Make slots start different desktops when possible. A
 cold boot adds ten seconds for software emulation or eight for KVM.
 The planner can split a software group if keeping it together would
-add 40 seconds of work across four slots. It moves desktop starts up
+add 80 seconds of work across four slots. It moves desktop starts up
 by eight seconds in the queue and uses short independent tests to
 fill the last slots.
 
@@ -594,7 +601,7 @@ as well as one.
 The terminal estimates use the main runs for #1666, the PR runs for
 #1667 and both sets for #1668. On 20 runners the planner groups 37 terminal
 targets around three software and two KVM boots. The distribution
-and probe DVDs have seven KVM groups between them. The installer
+and probe DVDs have eight KVM groups between them. The installer
 keeps its own runner.
 
 Each hosted shard gives `CI_DESKTOP_DIR` a new, empty directory in
@@ -604,6 +611,14 @@ input. The distribution DVD, the copy with extra probes
 (`unholyos-probes.iso`) and the terminal DVD (`unholyos-test.iso`)
 have separate saves. Only the default qemu64 CPU can share a terminal
 boot. Tests with extra drives or serial sockets start from power on.
+
+Twelve more Make recipes use a single read-only DVD for several
+terminal checks. In CI each recipe exports its first prerequisite as
+`CI_TERMINAL_DVD`. Only interactive tests on that image can share the
+saved desktop. For example, `test-backend` runs the two compiler
+checks from cold boots, then saves the source DVD desktop for the two
+`StreamDoc` runs. The separate AOT DVD cannot use that save.
+The startup probes that read the live serial log always boot afresh.
 
 Other tests that start during the save boot normally. Later tests start
 a new QEMU process and load a private copy of the saved desktop. Each
