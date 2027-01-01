@@ -610,12 +610,36 @@ struct CKeyboardBatch
       std::this_thread::sleep_for(delay);
     }
   }
+
+  unsigned Type(std::string_view label,auto type,bool consume=false)
+  {
+    // Leave room for a complete key in the PS/2 buffer.
+    unsigned pending=0,count=0;
+    std::string events;
+    auto drain=[&] {
+      Send(events,pending,label,consume);
+      pending=0;
+      events.clear();
+    };
+    type([&](std::string_view key) {
+      // KbdHndlr counts an E0 pair once. The raw FIFO sees both bytes.
+      const unsigned codes=key.starts_with("shift-") ? 4 : 2;
+      const bool extended=key=="left" || key=="right" || key=="delete";
+      const unsigned bytes=codes+(extended ? 2 : 0);
+      if (pending+bytes>14)
+        drain();
+      AppendTerminalKey(events,key);
+      count+=codes;
+      pending+=bytes;
+    });
+    if (pending)
+      drain();
+    return count;
+  }
 };
 
 static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
 {
-  // Send at most seven ordinary keys. A shifted key uses four scan codes.
-  constexpr unsigned limit=14;
   const auto kbd=vm.TerminalKeyboard();
   // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
   // Wait for KbdBuildSC to process the break code before sending text.
@@ -624,24 +648,7 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
     Check(Clock::now()<release,"Keyboard modifier stayed down before command");
     std::this_thread::sleep_for(5ms);
   }
-  CKeyboardBatch keys(vm,kbd);
-  unsigned pending=0;
-  std::string events;
-  auto drain=[&] {
-    keys.Send(events,pending,text);
-    events.clear();
-    pending=0;
-  };
-  GuestTextKeys(text,[&](std::string_view key) {
-    const auto count=key.starts_with("shift-") ? 4U : 2U;
-    // IRQKbd queues make and break codes, including both Shift events.
-    if (pending+count>limit)
-      drain();
-    AppendTerminalKey(events,key);
-    pending+=count;
-  });
-  if (pending)
-    drain();
+  CKeyboardBatch(vm,kbd).Type(text,[&](auto key) { GuestTextKeys(text,key); });
 }
 
 static void TerminalEnter(CMonitor &vm)
@@ -688,12 +695,21 @@ struct CCommandInput
 
   void Tap(std::string_view name)
   {
-    vm.Hmp(std::string("sendkey ").append(name)+" 5");
+    Check(vm.Hmp(std::string("sendkey ").append(name)+" 5").find(
+              R"("return": "")")!=std::string::npos,"QEMU rejected a keyboard event");
     count+=2*(1+std::count(name.begin(),name.end(),'-'));
-    uint64_t seen;
+    // Updating the Caps Lock LED produces two PS/2 acknowledgments.
+    if (name=="caps_lock")
+      count+=2;
     // The break code often arrives just after the first poll.
-    const auto until=Clock::now()+1600ms;
     std::this_thread::sleep_for(6ms);
+    WaitCount(name);
+  }
+
+  void WaitCount(std::string_view name)
+  {
+    uint64_t seen;
+    const auto until=Clock::now()+1600ms;
     for (auto delay=2ms;;delay=std::min(20ms,delay*2)) {
       seen=ReadPhysical<1>(vm,counter)[0];
       if (seen==count) return;
@@ -707,8 +723,16 @@ struct CCommandInput
   void Command(std::string_view text)
   {
     Wait(true);
-    GuestTextKeys(text,[&](std::string_view key) { Tap(key); });
-    Tap("ret");
+    Send(text,[&](auto key) {
+      GuestTextKeys(text,key);
+      key("ret"sv);
+    });
+  }
+
+  void Send(std::string_view label,auto type)
+  {
+    count+=CKeyboardBatch(vm,vm.TerminalKeyboard()).Type(label,type,true);
+    WaitCount(label);
   }
 };
 

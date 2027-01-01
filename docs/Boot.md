@@ -751,6 +751,15 @@ Before sending the next group, the driver checks that `IRQKbd` put the
 expected bytes in `kbd.fifo2`. The Digits test uses this helper for setup
 and launch commands. It keeps the original delays for the game's controls.
 
+The terminal editing tests also wait for the guest to drain the FIFO
+and check the change in `kbd.cnt`. For example, pressing and releasing
+Left sends four bytes. `KbdHndlr` consumes each `E0` prefix with its
+following byte and counts two events. The startup keyboard check waits
+for each key separately, including the two LED replies for Caps Lock.
+It still compares every message in the original loop. The serial reader
+checks the log length between reads so an early reply can wake the next
+step without copying an unchanged log on every poll.
+
 The editor probes check the command echo and read the document or
 prompt after an editor switch.
 The source checks fill each transfer to about 60 KiB and compare the

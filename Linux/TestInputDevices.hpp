@@ -2,25 +2,19 @@
 
 static void DriveKeyboard(CMonitor &vm, const fs::path &serial)
 {
-  auto key = [&](const char *name) {
-    Check(vm.Hmp(std::string("sendkey ") + name + " 60").find(
-              R"("return": "")") != std::string::npos,
-          "QEMU rejected a keyboard event");
-    std::this_thread::sleep_for(120ms);
-  };
-
   vm.WaitSerial(serial, "kbd wait key\n");
   StopAtIdle(vm);
   Check(ReadPhysical<1>(vm, 0x100318)[0] & 0x200,
         "GetKey did not block Adam on its message queue");
   vm.Command(R"({"execute":"cont"})");
-  key("up");
+  CCommandInput input(vm);
+  input.Tap("up");
   vm.WaitSerial(serial, "kbd wait char\n");
-  key("shift-a");
+  input.Tap("shift-a");
   vm.WaitSerial(serial, "<ESC> to Exit\n");
   for (const char *name : {"b", "shift-c", "right",
                            "caps_lock", "d", "caps_lock", "d", "esc"})
-    key(name);
+    input.Tap(name);
 }
 
 static void DriveMouse(CMonitor &vm, const fs::path &serial)

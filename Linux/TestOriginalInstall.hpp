@@ -38,6 +38,33 @@ static bool OriginalPartitionLoader(const fs::path &disk,
          ReadLE(pbr, hd_signature, 2) == 0xAA55;
 }
 
+// CopyTree can keep writing sectors for a long time on a software CPU.
+// Check the boot records without forcing a redraw on every poll.
+static void WaitInstallLoader(CMonitor &vm,const fs::path &disk,const fs::path &screen,
+                              unsigned partition)
+{
+  const auto stop=Clock::now()+60min;
+  auto last=Clock::now();
+  auto written=fs::last_write_time(disk);
+  while (!OriginalPartitionLoader(disk,MasterBootSector(disk),partition)) {
+    const auto now=Clock::now();
+    vm.CheckRunning("QEMU stopped during installation");
+    const auto current=fs::last_write_time(disk);
+    if (current!=written) {
+      written=current;
+      last=now;
+    }
+    if (now-last>=360s || now>=stop) {
+      vm.ResetDeadline(10s);
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
+                 screen.string()+R"("}})");
+      throw std::runtime_error(std::string("Timed out installing the ")+
+                               char('C'+partition)+" partition loader");
+    }
+    std::this_thread::sleep_for(250ms);
+  }
+}
+
 static void VerifyOriginalInstallRecords(const fs::path &disk)
 {
   const auto mbr = MasterBootSector(disk);
@@ -50,7 +77,7 @@ static void VerifyOriginalInstallRecords(const fs::path &disk)
 
 static void BootOriginalInstall(CMonitor &vm,const fs::path &dir,char letter)
 {
-  vm.Connect();
+  vm.Connect(std::getenv("FRAME_ACCEL"));
   vm.ResetDeadline(210s);
   const auto menu=WaitHDBootMenu(vm,dir);
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
@@ -95,8 +122,10 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
 
     const auto live=run/"live";
     fs::create_directories(live);
-    CMonitor vm(qemu,iso,live,"pc","512",false,disk,true);
-    vm.Connect();
+    const auto *accel=std::getenv("FRAME_ACCEL");
+    const auto *machine=FrameMachine(accel);
+    CMonitor vm(qemu,iso,live,machine,"512",false,disk,true);
+    vm.Connect(accel);
     vm.ResetDeadline(150s);
     const auto screen=live/"wizard.ppm";
     WaitOriginalInstall(vm,screen,"Install onto hard drive (y or n)?",90s);
@@ -111,19 +140,11 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     const auto start = Clock::now();
     vm.Hmp("sendkey spc 150");
     // VMInstallWiz runs CopyTree and BootHDIns once per partition.
-    // The first terminal closes before the reboot prompt appears.
+    WaitInstallLoader(vm,disk,screen,0);
+    const auto first=Clock::now();
+    WaitInstallLoader(vm,disk,screen,1);
     vm.ResetDeadline(420s);
-    while (!OriginalPartitionLoader(disk, MasterBootSector(disk), 0)) {
-      if (Clock::now() - start >= 360s) {
-        vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
-                   screen.string() + R"("}})");
-        throw std::runtime_error("Timed out installing the C partition loader");
-      }
-      std::this_thread::sleep_for(1s);
-    }
-    const auto first = Clock::now();
-    vm.ResetDeadline(420s);
-    WaitOriginalInstall(vm, screen, "Reboot Now (y or n)?", 360s, 1s);
+    WaitOriginalInstall(vm,screen,"Reboot Now (y or n)?",360s);
     const auto end = Clock::now();
     std::cout << "VMInstallWiz reached the first loader in "
               << std::chrono::duration<double>(first - start).count()
@@ -137,8 +158,8 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     const auto c=run/"boot-c",d=run/"boot-d";
     fs::create_directories(c);
     fs::create_directories(d);
-    CMonitor drive_c(qemu,{},c,"pc","512",false,disk);
-    CMonitor drive_d(qemu,{},d,"pc","512",false,disk);
+    CMonitor drive_c(qemu,{},c,machine,"512",false,disk);
+    CMonitor drive_d(qemu,{},d,machine,"512",false,disk);
     auto second=std::async(std::launch::async,[&] { BootOriginalInstall(drive_d,d,'D'); });
     BootOriginalInstall(drive_c,c,'C');
     second.get();
