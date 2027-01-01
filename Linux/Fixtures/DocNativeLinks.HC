@@ -165,8 +165,8 @@ Bool NativeAssemblyRows()
     NativeCodeRow(&LexExcept,142,0xC3,ex,"RET");
 }
 
-// KExcept records the jump after the C++ call. The whole E9 instruction
-// belongs to the adapter even though its return label is public.
+// Check both returns. The C++ body and the nested HolyC call both
+// return to a five-byte jump in the public adapter.
 Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature)
 {
   I64 i;
@@ -341,9 +341,11 @@ U0 DocNativeLinks()
   if (NativeTaskReturn(&Spawn,24,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,") &&
       NativeTaskReturn(&Spawn,36,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
     bits|=512;
-  if (NativeTaskReturn(&SpawnQue,15,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,"))
+  if (NativeTaskReturn(&SpawnQue,24,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,") &&
+      NativeTaskReturn(&SpawnQue,36,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,"))
     bits|=1024;
-  if (NativeTaskReturn(&JobQue,19,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
+  if (NativeTaskReturn(&JobQue,28,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,") &&
+      NativeTaskReturn(&JobQue,40,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
     bits|=2048;
   if (NativePartitionLink) bits|=4096;
   if (NativeTextLinks) bits|=8192;

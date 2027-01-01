@@ -5,6 +5,7 @@
 
 extern "C" void UserCmdLineHC(),UserTaskContHC(),ExitHC(),SpawnHC(),StrPrintJoinHC();
 extern "C" void _MALLOC(),_FREE(),CAllocHC(),MAllocAlignedHC(),HashTableNewHC(),StrNewHC();
+extern "C" void SpawnQueHC();
 extern "C" void TaskStkNewHC(),HeapCtrlInitHC(),TaskInitHC() asm("TaskInit");
 extern "C" void TaskDelHC(),HeapCtrlDelHC(),TaskWaitHC(),XTalkHC();
 
@@ -390,15 +391,6 @@ extern "C" CTaskStk *TaskStkNewGuest(size_t size,CTask *task,CExeFrame frame)
   return stk;
 }
 
-extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
-{
-  auto *stk=TaskStkNew(size,CurrentTask());
-  if (stk && argc<uint64_t(stk->stk_size)/sizeof(uint64_t))
-    return stk;
-  Free(stk);
-  RaiseHolyC(0x6D654D74754FULL); // OutMem
-}
-
 static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc,CExeFrame frame={})
 {
   auto *area = reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
@@ -651,8 +643,12 @@ CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
              int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,
              bool holyc,CExeFrame frame)
 {
-  if (target_cpu>=0)
+  if (target_cpu>=0) {
+    if (frame.execute)
+      return reinterpret_cast<CTask *>(frame.Invoke(reinterpret_cast<void *>(fp_start_addr),
+          SpawnQueHC,data,task_name,target_cpu,parent,stk_size,flags));
     return SpawnQue(fp_start_addr,data,task_name,target_cpu,parent,stk_size,flags,holyc);
+  }
   if (stk_size<0 || (!fp_start_addr && (flags&JOBF_ADD_TO_QUE)))
     return nullptr;
   auto *cpu=CurrentCPU();

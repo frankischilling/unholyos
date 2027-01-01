@@ -40,8 +40,8 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
     cmd(R"hc(ExeFile2("::/SpawnCallers.HC");0;)hc");
     wait_text_at_column("Spawn callers 7 1 DONE",1,"Task exception lost its mapped callers");
     open_body("spawn_job_pc","RaiseHolyCEntry(0x65726F43746C754DULL)");
-    open_body("spawn_que_pc","auto *job=JobQue(");
-    open_body("spawn_pc","return SpawnQue(");
+    open_body("spawn_que_pc","HOLYC_CPP SpawnQueHC,SpawnQue,");
+    open_body("spawn_pc","HOLYC_CPP SpawnHC,Spawn,");
     cmd(R"(CHashFun *bf=HashFind("GrBlot",Fs->hash_table,HTT_FUN);0;)");
     cmd(R"(I64 bp=bf->dbg_info(U32 *)[2];0;)");
     cmd(R"(U8 *bn=SrcFileName(bp,64);0;)");

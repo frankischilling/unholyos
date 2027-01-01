@@ -121,7 +121,7 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
 }
 
 extern "C" void WinMgrSleepHC(),WinKeyNavMenuHC(),CtrlInsideHC(),WinQueIPMsgsHC();
-extern "C" void GrUpdateScrnHC(),TaskDerivedValsUpdateHC(),WinCalcIdlesHC();
+extern "C" void GrUpdateScrnHC(),TaskDerivedValsUpdateHC(),WinCalcIdlesHC(),TaskKillDyingHC();
 
 static int64_t CallWinMgrSleep(CExeFrame frame,bool flush_msgs=false)
 {
@@ -797,7 +797,7 @@ extern "C" [[noreturn]] void WinMgrLoopCpp(CExeFrame frame)
 {
   for (;;) {
     if (SYS_RUN_LEVEL & RLF_ADAM_SERVER)
-      TaskKillDying();
+      frame.Invoke0(TaskKillDyingHC);
     CallWinMgrSleep(frame);
     if (!WinTaskDerivedValsUpdate(frame))
       continue;

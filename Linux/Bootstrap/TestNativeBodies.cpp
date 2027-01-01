@@ -333,14 +333,14 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     const uint32_t start=ReadLE(bytes,pos+8,4);
     const uint32_t limit=ReadLE(bytes,pos+classic-4,4);
     Check(start<limit,"Bad public function extent");
-    // KExcept sees the five-byte jump at .return. Spawn also has a
+    // KExcept sees the five-byte jump at .return. Each entry has a
     // twelve-byte .execute entry after that jump for nested HolyC calls.
     if (link.starts_with("$LK,\"Spawn\","))
       Check(limit-start==41,"Truncated Spawn adapter");
     if (link.starts_with("$LK,\"SpawnQue\","))
-      Check(limit-start==20,"Truncated SpawnQue adapter");
+      Check(limit-start==41,"Truncated SpawnQue adapter");
     if (link.starts_with("$LK,\"JobQue\","))
-      Check(limit-start==24,"Truncated JobQue adapter");
+      Check(limit-start==45,"Truncated JobQue adapter");
     exports.push_back(start);
     // DolDoc attachments can start at any byte. Use aligned storage as
     // MapFileLoad does when it reads each attachment into its own block.

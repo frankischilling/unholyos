@@ -107,9 +107,9 @@ GLOBAL JobQueHC:function (JobQueHC.end-JobQueHC)
 GLOBAL SpawnQueHC:function (SpawnQueHC.end-SpawnQueHC)
 EXTERN CoreAPSethTaskCpp,JobQue,SpawnQue,CoreAPSethInitCpp,Core0StartMP
 HOLYC_COMMAND CoreAPSethTaskHC,CoreAPSethTaskCpp,0,0,HC_CALL_USER
-HOLYC_CPP JobQueHC,JobQue,8,0,HC_TASK_ARGS
+HOLYC_CPP JobQueHC,JobQue,8,0,HC_TASK_ARGS,HC_CALL_USER
 JobQueHC.end:
-HOLYC_CPP SpawnQueHC,SpawnQue,7,0,HC_TASK_ARGS
+HOLYC_CPP SpawnQueHC,SpawnQue,7,0,HC_TASK_ARGS,HC_CALL_USER
 SpawnQueHC.end:
 HOLYC_CPP CoreAPSethInitHC,CoreAPSethInitCpp,0
 HOLYC_CPP Core0StartMPHC,Core0StartMP,0

@@ -19,6 +19,7 @@ uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
 uint32_t mp_admission_closed;
 CCPU *mp_start_limit;
 void CoreAPSethInitHC(), CoreAPSethTaskHC();
+void ACAllocHC(),AStrNewHC(),JobQueHC(),TaskKillDyingHC();
 void CAllocHC(),_MALLOC(),SpawnHC(),TSSNewHC();
 [[noreturn]] void SysHlt();
 }
@@ -211,7 +212,7 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp(CExeFrame frame)
     asm volatile("sti" : : : "memory");
     auto &ctrl=task->srv_ctrl;
     for (;;) {
-      TaskKillDying();
+      frame.Invoke0(TaskKillDyingHC);
       JobCtrlAcquire(ctrl,false);
       if (ctrl.next_waiting==reinterpret_cast<CJob *>(&ctrl) ||
           !frame.Invoke(reinterpret_cast<void *>(GetRFlags()),JobRunOneHC,&ctrl))
@@ -228,7 +229,7 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp(CExeFrame frame)
 
 CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
              int64_t job_code,const char *aux_str,int64_t aux1,int64_t aux2,
-             bool holyc)
+             bool holyc,CExeFrame frame)
 {
   if (target_cpu<0 || target_cpu>=__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE)) {
     // Keep this return PC in JobQue. Both compilers can otherwise merge
@@ -238,14 +239,17 @@ CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
     __builtin_unreachable();
   }
   auto *hc = adam_task->data_heap;
-  auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), hc));
+  auto *job=frame.execute ? reinterpret_cast<CJob *>(frame.Invoke(
+      reinterpret_cast<void *>(sizeof(CJob)),ACAllocHC)) :
+      reinterpret_cast<CJob *>(CAlloc(sizeof(CJob),hc));
   if (!job) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL); // OutMem
     return nullptr;
   }
   if (aux_str) {
-    job->aux_str=reinterpret_cast<uint8_t *>(StrNew(aux_str,hc));
+    job->aux_str=frame.execute ? reinterpret_cast<uint8_t *>(frame.Invoke(aux_str,AStrNewHC)) :
+        reinterpret_cast<uint8_t *>(StrNew(aux_str,hc));
     if (!job->aux_str) {
       if (holyc)
         RaiseHolyC(0x6D654D74754FULL);
@@ -273,10 +277,16 @@ CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
 }
 
 CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
-                int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc)
+                int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc,
+                CExeFrame frame)
 {
-  auto *job=JobQue(fp_start_addr,data,target_cpu,flags&~JOBF_FREE_ON_COMPLETE,
-                   JOBT_SPAWN_TASK,name,reinterpret_cast<intptr_t>(parent),stk_size,holyc);
+  // Seth must leave the request on the done queue until we read spawned_task.
+  flags&=~JOBF_FREE_ON_COMPLETE;
+  auto *job=frame.execute ? reinterpret_cast<CJob *>(frame.Invoke(
+      reinterpret_cast<void *>(fp_start_addr),JobQueHC,data,target_cpu,flags,
+      JOBT_SPAWN_TASK,name,parent,stk_size)) :
+      JobQue(fp_start_addr,data,target_cpu,flags,JOBT_SPAWN_TASK,name,
+             reinterpret_cast<intptr_t>(parent),stk_size,holyc);
   if (!job)
     return nullptr;
   auto *caller = CurrentTask();
@@ -295,7 +305,10 @@ CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
   QueRem(*job);
   JobCtrlUnlock(*ctrl);
   SetRFlags(rflags);
-  JobDelCpp(job);
+  if (frame.execute)
+    frame.Invoke(job,JobDelHC);
+  else
+    JobDelCpp(job);
   return task;
 }
 
