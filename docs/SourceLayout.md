@@ -634,8 +634,9 @@ are internal linker symbols. The guest sees the original HolyC names.
 
 For a variadic call, `HOLYC_PRINT` loads the fixed arguments and the
 count through the same entry sequence. The next register points to the
-first extra word on the original HolyC stack. `KeyDescSet` also receives
-the frame pointer so it can identify the caller. The adapter returns
+first extra word on the original HolyC stack. `KeyDescSet` passes those
+words to `StrPrintJoin` and uses its own frame to identify the caller.
+The adapter returns
 without popping arguments. [TaskFrameProbe.HC](../Linux/Fixtures/TaskFrameProbe.HC)
 checks the formatted strings, scan results, key description and stack
 pointer across repeated calls. `make test-task-output` runs this probe.
@@ -12906,6 +12907,17 @@ bitmaps on press and release.
 output chain and the `KeyDescSet` and `CtrlAltCBSet` tables. A hook can
 replace itself at the same priority. `KeyDevRem` unlinks the supplied
 entry through its neighbors, including entries in a private queue.
+`KeyDevAdd` allocates in Adam's heap through `ACAlloc`. When it replaces
+another hook at the same priority, `Free` sees `KeyDevRem` followed by
+`KeyDevAdd` on the stack.
+
+`KeyDescSet` copies the formatted string and saves the caller's address
+before freeing the buffer. `CtrlAltCBSet` installs the new handler first.
+It frees and replaces the unshifted description, then the shifted one,
+and updates the interrupt bit last. The heap hooks in
+[KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC) see both
+calls to `Free` even when the old descriptions are null.
+
 `PutKey` and `PutS` save the next pointer before calling a hook. If
 `KeyDevAdd` or `KeyDevRem` changes the chain, they resume at the first
 priority above the one just visited. The input-filter and raw hooks

@@ -4,14 +4,14 @@ BITS 64
 GLOBAL PutKeyHC,PutCharsHC
 EXTERN PutKey
 GLOBAL PutSHC,KeyDescSetHC,KeyDevRemHC,KeyDevAddHC
-EXTERN PutSGuestCpp,KeyDescSetCpp,KeyDevRemCpp,KeyDevAddCpp
+EXTERN PutSGuestCpp,KeyDescSetCpp,KeyDevRemGuestCpp,KeyDevAddGuestCpp,StrPrintJoinHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC
 GLOBAL CtrlAltDelHC,KeyDevInitHC
 EXTERN CtrlAltDelCpp,KeyDevInit
-EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
+EXTERN CtrlAltCBSetGuestCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp
 
 SECTION .text
@@ -47,9 +47,9 @@ PutCharsHC:
 
 HC_KERNEL_FRAMES EXTERN
 HOLYC_COMMAND PutSHC,PutSGuestCpp,1,0,HC_CALL_USER
-HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,1
-HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
-HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4
+HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,HC_JOIN,HC_CALL_USER
+HOLYC_COMMAND KeyDevRemHC,KeyDevRemGuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND KeyDevAddHC,KeyDevAddGuestCpp,4,0,HC_CALL_USER
 HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
 HOLYC_CPP KDRawPutSHC,KDRawPutSCpp,1,1
 HOLYC_COMMAND KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1,HC_CALL_USER
@@ -63,7 +63,7 @@ HOLYC_CPP CtrlAltNHC,CtrlAltNCpp,1
 HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
-HOLYC_CPP CtrlAltCBSetHC,CtrlAltCBSetCpp,5
+HOLYC_COMMAND CtrlAltCBSetHC,CtrlAltCBSetGuestCpp,5,0,HC_CALL_USER
 HOLYC_CPP KeyDevInitHC,KeyDevInit,0,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

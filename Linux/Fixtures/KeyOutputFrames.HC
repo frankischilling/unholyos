@@ -285,7 +285,159 @@ U0 KhLength()
   Free(s);
 }
 
+// Observe the registration calls in Terry A. Davis's Kernel/KeyDev.HC.
+CTask *kd_owner;
+I64 kd_bits,kd_cnt,kd_op[32],kd_size[32],kd_irq[32],kd_idx;
+U8 *kd_pc[32][7],*kd_ptr[32],*kd_fn[32],*kd_n[32],*kd_s[32];
+
+U0 KdLog(U8 *p,I64 op)
+{
+  I64 i,j;
+  if (Fs==kd_owner) {
+    i=kd_cnt++;
+    if (i<32) {
+      kd_op[i]=op;
+      kd_ptr[i]=p;
+      kd_fn[i]=keydev.fp_ctrl_alt_cbs[kd_idx];
+      kd_n[i]=keydev.ctrl_alt_no_shift_descs[kd_idx];
+      kd_s[i]=keydev.ctrl_alt_shift_descs[kd_idx];
+      kd_irq[i]=Bt(&keydev.ctrl_alt_in_irq_flags,kd_idx);
+      if (p)
+        kd_size[i]=MSize(p);
+      else
+        kd_size[i]=0;
+      for (j=0;j<7;j++) kd_pc[i][j]=Caller(j);
+    }
+  }
+}
+
+U0 KdAlloc(U8 *p) { KdLog(p,1); }
+U0 KdFree(U8 *p) { KdLog(p,2); }
+U0 KdFirst(I64) {}
+U0 KdNext(I64) {}
+Bool KdKey(I64,I64) { return FALSE; }
+
+U0 KdCheck()
+{
+  U8 *m,*f,*stk=GetRSP,*a,*b,*c,*d;
+  CKeyDevEntry *e1,*e2;
+  static I64 ops[16]={1,2,1,1,2,2,2,1,2,1,2,1,2,1,2,2};
+  static I64 sizes[10]={0,8,0,16,8,16,16,8,16,8};
+  I64 ch,i,j,old_pc=keydev.hndlr;
+  U8 old[STR_LEN];
+  kd_bits=kd_cnt=0;
+  StrCpy(old,keydev.desc);
+  for (kd_idx=0;kd_idx<26;kd_idx++)
+    if (!keydev.fp_ctrl_alt_cbs[kd_idx] && !keydev.ctrl_alt_no_shift_descs[kd_idx] &&
+        !keydev.ctrl_alt_shift_descs[kd_idx] && !Bt(&keydev.ctrl_alt_in_irq_flags,kd_idx))
+      break;
+  if (kd_idx>=26) return;
+  ch=kd_idx+'a';
+  kd_owner=Fs;
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    m=ext[EXT_HEAPLOG_MALLOC];
+    f=ext[EXT_HEAPLOG_FREE];
+    ext[EXT_HEAPLOG_MALLOC]=&KdAlloc;
+    ext[EXT_HEAPLOG_FREE]=&KdFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    KeyDescSet("Cmd /Test%d",34);
+    e1=KeyDevAdd(&KdKey,NULL,0x1321);
+    e2=KeyDevAdd(&KdKey,NULL,0x1321,TRUE);
+    KeyDevRem(e2);
+    CtrlAltCBSet(ch,&KdFirst,"one","shift one",TRUE);
+    a=keydev.ctrl_alt_no_shift_descs[kd_idx];
+    b=keydev.ctrl_alt_shift_descs[kd_idx];
+    CtrlAltCBSet(ch-32,&KdNext,"two normal","two");
+    c=keydev.ctrl_alt_no_shift_descs[kd_idx];
+    d=keydev.ctrl_alt_shift_descs[kd_idx];
+    CtrlAltCBSet('!',&KdFirst,"invalid");
+    if (keydev.fp_ctrl_alt_cbs[kd_idx]==&KdNext && c && d &&
+        !StrCmp(c,"two normal") && !StrCmp(d,"two"))
+      kd_bits|=32768;
+    CtrlAltCBSet(ch,NULL);
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+  }
+  POPFD
+  kd_owner=NULL;
+  if (stk==GetRSP && !StrCmp(keydev.desc,"Cmd /Test34") &&
+      KfSite(keydev.hndlr,"KdCheck"))
+    kd_bits|=1;
+  StrCpy(keydev.desc,old);
+  keydev.hndlr=old_pc;
+  if (kd_cnt!=16) return;
+
+  // One pair for KeyDescSet, then two allocations and two frees for the hooks.
+  if (kd_ptr[0] && kd_ptr[0]==kd_ptr[1] && kd_size[0]==STR_LEN && kd_size[1]==STR_LEN)
+    kd_bits|=2;
+  if (e1 && e2 && e1!=e2 && kd_ptr[2]==e1 && kd_ptr[3]==e2 && kd_ptr[4]==e1 && kd_ptr[5]==e2)
+    kd_bits|=4;
+  for (i=2;i<6 && kd_size[i]==sizeof(CKeyDevEntry);i++);
+  if (i==6) kd_bits|=8;
+
+  // The new handler comes first. Each Free runs before its own AStrNew.
+  if (!kd_ptr[6] && kd_ptr[7]==a && !kd_ptr[8] && kd_ptr[9]==b &&
+      kd_ptr[10]==a && kd_ptr[11]==c && kd_ptr[12]==b && kd_ptr[13]==d &&
+      kd_ptr[14]==c && kd_ptr[15]==d)
+    kd_bits|=16;
+  for (i=6;i<16 && kd_size[i]==sizes[i-6];i++);
+  if (i==16) kd_bits|=32;
+  for (i=6;i<16;i++) {
+    if (i<10 && kd_fn[i]!=&KdFirst || i>=10 && i<14 && kd_fn[i]!=&KdNext ||
+        i>=14 && kd_fn[i] || kd_irq[i]!=(i>=10 && i<14))
+      break;
+  }
+  if (i==16) kd_bits|=64;
+  for (i=6;i<16;i++) {
+    if (i<8 && kd_n[i] || i>=8 && i<12 && kd_n[i]!=a ||
+        i>=12 && i<15 && kd_n[i]!=c || i==15 && kd_n[i])
+      break;
+  }
+  if (i==16) kd_bits|=128;
+  for (i=6;i<16;i++)
+    if (i<10 && kd_s[i] || i>=10 && i<14 && kd_s[i]!=b || i>=14 && kd_s[i]!=d)
+      break;
+  if (i==16) kd_bits|=256;
+  if (!keydev.fp_ctrl_alt_cbs[kd_idx] && !keydev.ctrl_alt_no_shift_descs[kd_idx] &&
+      !keydev.ctrl_alt_shift_descs[kd_idx] && !Bt(&keydev.ctrl_alt_in_irq_flags,kd_idx))
+    kd_bits|=512;
+
+  // Walk the captured return sites after removing both heap hooks.
+  for (i=0;i<16;i++) {
+    if (kd_op[i]!=ops[i] || !KfSite(kd_pc[i][0],"KdLog")) break;
+    if (ops[i]==1) {
+      if (!KfSite(kd_pc[i][1],"KdAlloc") || !KfSite(kd_pc[i][2],"MAlloc")) break;
+    } else if (!KfSite(kd_pc[i][1],"KdFree") || !KfSite(kd_pc[i][2],"Free")) break;
+  }
+  if (i==16) kd_bits|=1024;
+  if (KfSite(kd_pc[0][3],"StrPrintJoin") && KfSite(kd_pc[0][4],"KeyDescSet") &&
+      KfSite(kd_pc[0][5],"KdCheck") && KfSite(kd_pc[1][3],"KeyDescSet") &&
+      KfSite(kd_pc[1][4],"KdCheck"))
+    kd_bits|=2048;
+  for (i=2;i<4;i++)
+    if (!KfSite(kd_pc[i][3],"CAlloc") || !KfSite(kd_pc[i][4],"ACAlloc") ||
+        !KfSite(kd_pc[i][5],"KeyDevAdd") || !KfSite(kd_pc[i][6],"KdCheck"))
+      break;
+  if (i==4) kd_bits|=4096;
+  if (KfSite(kd_pc[4][3],"KeyDevRem") && KfSite(kd_pc[4][4],"KeyDevAdd") &&
+      KfSite(kd_pc[4][5],"KdCheck") && KfSite(kd_pc[5][3],"KeyDevRem") &&
+      KfSite(kd_pc[5][4],"KdCheck"))
+    kd_bits|=8192;
+  for (i=6;i<16;i++) {
+    j=3;
+    if (ops[i]==1) {
+      if (!KfSite(kd_pc[i][j++],"StrNew") || !KfSite(kd_pc[i][j++],"AStrNew")) break;
+    }
+    if (!KfSite(kd_pc[i][j++],"CtrlAltCBSet") || !KfSite(kd_pc[i][j],"KdCheck")) break;
+  }
+  if (i==16) kd_bits|=16384;
+}
+
 KfCheck;
 KhCheck;
 KhLength;
-"Key device frames %X DONE\n",kf_bits;
+KdCheck;
+"Key device frames %X %X DONE\n",kf_bits,kd_bits;

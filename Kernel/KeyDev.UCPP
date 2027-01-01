@@ -34,34 +34,46 @@ extern "C" void CtrlAltCHC(), CtrlAltDHC(), CtrlAltFHC(), CtrlAltMHC(),
 
 static uint64_t keydev_changes;
 
-extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
+extern "C" void KeyDevRemHC(),KeyDevAddHC(),CtrlAltCBSetHC(),ACAllocHC(),AStrNewHC(),_FREE();
+
+extern "C" void KeyDevRemGuestCpp(CKeyDevEntry *entry,CExeFrame frame)
 {
   QueRem(*entry);
   __atomic_add_fetch(&keydev_changes,1,__ATOMIC_RELEASE);
-  Free(entry);
+  frame.Invoke(entry,_FREE);
 }
 
-extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
-                                     int64_t priority, uint8_t key_descs)
+extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
 {
-  auto &head = keydev.put_key_head;
-  auto *entry = reinterpret_cast<CKeyDevEntry *>(
-      CAlloc(sizeof(CKeyDevEntry), adam_task->data_heap));
-  if (!entry)
-    return nullptr;
+  CallHolyC1(uintptr_t(KeyDevRemHC),uintptr_t(entry));
+}
+
+extern "C" CKeyDevEntry *KeyDevAddGuestCpp(uintptr_t put_key,uintptr_t put_s,
+                                          int64_t priority,uint8_t key_descs,CExeFrame frame)
+{
+  auto &head=keydev.put_key_head;
+  auto *previous=head.last;
+  auto *entry=reinterpret_cast<CKeyDevEntry *>(
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CKeyDevEntry)),ACAllocHC));
   entry->put_key = put_key;
   entry->put_s = put_s;
   entry->priority = priority;
   entry->flags = key_descs ? KDF_HAS_DESCS : 0;
-  auto *previous = head.last;
   while (previous != &head && previous->priority > priority)
     previous = previous->last;
   QueIns(*entry, *previous);
   if (previous != &head && previous->priority == priority)
-    KeyDevRemCpp(previous);
+    frame.Invoke(previous,KeyDevRemHC);
   else
     __atomic_add_fetch(&keydev_changes,1,__ATOMIC_RELEASE);
   return entry;
+}
+
+extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key,uintptr_t put_s,
+                                     int64_t priority,uint8_t key_descs)
+{
+  return reinterpret_cast<CKeyDevEntry *>(
+      CallHolyC4(uintptr_t(KeyDevAddHC),put_key,put_s,priority,key_descs));
 }
 
 void SetKeyDescription(const char *desc, uintptr_t hndlr)
@@ -74,45 +86,36 @@ void SetKeyDescription(const char *desc, uintptr_t hndlr)
   keydev.hndlr = hndlr;
 }
 
-extern "C" void KeyDescSetCpp(const char *fmt, int64_t argc,
-                              const uint64_t *argv, const uintptr_t *frame)
+extern "C" void KeyDescSetCpp(char *desc,CExeFrame frame)
 {
-  char buf[sizeof(keydev.desc)];
-  // In raw mode a %P field in a heap string omits the editor link.
-  auto *desc=StrPrintBuf(IsRawCpp() ? nullptr : buf,sizeof(buf),fmt,argc,argv);
-  SetKeyDescription(desc,reinterpret_cast<uintptr_t>(Caller(frame,0,*CurrentTask())));
-  if (desc!=buf)
-    Free(desc);
+  SetKeyDescription(desc,uintptr_t(Caller(frame.rbp,0,*CurrentTask())));
+  frame.Invoke(desc,_FREE);
 }
 
-extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shift,
-                                const char *shift, uint8_t in_irq)
+extern "C" void CtrlAltCBSetGuestCpp(uint8_t ch,uintptr_t hndlr,const char *no_shift,
+                                     const char *shift,uint8_t in_irq,CExeFrame frame)
 {
   ch = (ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch) - 'A';
   if (ch >= 26)
     return;
-  auto *heap = adam_task->data_heap;
-  auto *normal = no_shift ? StrNew(no_shift, heap) : nullptr;
-  auto *shifted = shift ? StrNew(shift, heap) : nullptr;
-  if ((no_shift && !normal) || (shift && !shifted)) {
-    Free(normal);
-    Free(shifted);
-    return;
-  }
-  const auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  auto *old_normal = keydev.ctrl_alt_no_shift_descs[ch];
-  auto *old_shift = keydev.ctrl_alt_shift_descs[ch];
-  keydev.fp_ctrl_alt_cbs[ch] = hndlr;
-  keydev.ctrl_alt_no_shift_descs[ch] = normal;
-  keydev.ctrl_alt_shift_descs[ch] = shifted;
+  // Heap callbacks see the new handler before either description changes.
+  keydev.fp_ctrl_alt_cbs[ch]=hndlr;
+  frame.Invoke(keydev.ctrl_alt_no_shift_descs[ch],_FREE);
+  keydev.ctrl_alt_no_shift_descs[ch]=no_shift?
+      reinterpret_cast<char *>(frame.Invoke(no_shift,AStrNewHC)):nullptr;
+  frame.Invoke(keydev.ctrl_alt_shift_descs[ch],_FREE);
+  keydev.ctrl_alt_shift_descs[ch]=shift?
+      reinterpret_cast<char *>(frame.Invoke(shift,AStrNewHC)):nullptr;
   if (in_irq)
     keydev.ctrl_alt_in_irq_flags |= uint64_t{1} << ch;
   else
     keydev.ctrl_alt_in_irq_flags &= ~(uint64_t{1} << ch);
-  SetRFlags(flags);
-  Free(old_normal);
-  Free(old_shift);
+}
+
+extern "C" void CtrlAltCBSetCpp(uint8_t ch,uintptr_t hndlr,const char *no_shift,
+                                const char *shift,uint8_t in_irq)
+{
+  CallHolyC5(uintptr_t(CtrlAltCBSetHC),ch,hndlr,uintptr_t(no_shift),uintptr_t(shift),in_irq);
 }
 
 extern "C" bool KeyDevInit()

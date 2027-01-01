@@ -616,8 +616,7 @@ extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t code,
 
 extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shift,
                                 const char *shift, uint8_t in_irq);
-extern "C" void KeyDescSetCpp(const char *fmt, int64_t argc,
-                              const uint64_t *argv, const uintptr_t *frame);
+extern "C" void KeyDescSetCpp(char *desc,CExeFrame frame);
 extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
                                      int64_t priority, uint8_t key_descs);
 extern "C" void KeyDevRemCpp(CKeyDevEntry *entry);

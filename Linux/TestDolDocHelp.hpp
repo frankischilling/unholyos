@@ -1072,7 +1072,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   editors.push_back({"FF:::/Kernel/KUtils.asm,FifoI64InsHC:2","HOLYC_CPP FifoI64InsHC,FifoI64InsCpp,2,1"});
   editors.push_back({"MN:KeyDevRem","U0 KeyDevRem(CKeyDevEntry *tmpk)"});
   editors.push_back({"FF:::/Kernel/KeyDev.UCPP,KeyDevRemCpp","void KeyDevRemCpp(CKeyDevEntry *entry)"});
-  editors.push_back({"FF:::/Kernel/KeyDev.asm,KeyDevRemHC:2","HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1"});
+  editors.push_back({"FF:::/Kernel/KeyDev.asm,KeyDevRemHC:2","HOLYC_COMMAND KeyDevRemHC,KeyDevRemGuestCpp,1"});
   verify_source("MN:Char2ScanCode","Kernel/SerialDev/Keyboard.HC.Z");
   verify_source("MN:MsSet","Kernel/SerialDev/Mouse.HC.Z");
   for (const auto &entry:GlobalHeaders::bitmaps)
