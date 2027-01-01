@@ -76,7 +76,6 @@ extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
 
 extern "C" char *ExtChgCpp(const char *name, const char *ext);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" int64_t LastFunCpp(int64_t argc, const uint64_t *argv);
 
 // The indexed expression compiler keeps symbol references by segment.
 struct CAOTReloc
@@ -1265,28 +1264,34 @@ extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags
   return ExeSource(src,filename,flags,htc,false,frame);
 }
 
-// ExeFile and ExeFile2 hold both strings until the nested call returns.
-struct CExeInclude
-{
-  char *buf,*path;
-};
-static_assert(sizeof(CExeInclude)==16 && offsetof(CExeInclude,path)==8);
+extern "C" void ExtDftHC(),MStrPrintHC(),ExePutS2HC();
 
-extern "C" CExeInclude ExeFileCpp(const char *name)
+// CMain.HC keeps both strings until the nested call returns. An exception
+// that propagates through ExePutS2 leaves them with the calling task.
+static int64_t ExeInclude(const char *name,int64_t flags,CExeFrame frame,bool propagate)
 {
-  auto *path=ExtDftCpp(name,"HC.Z");
-  if (!path)
-    return {};
-  auto arg=reinterpret_cast<uintptr_t>(path);
-  auto *buf=MStrPrintCpp("#include \"%s\";",1,&arg);
-  if (!buf)
-    RaiseHolyC(0x6D654D74754FULL);
-  return {buf,path};
+  auto *name2=reinterpret_cast<char *>(frame.Invoke(name,ExtDftHC,"HC.Z"));
+  auto *st=reinterpret_cast<char *>(frame.Invoke("#include \"%s\";",MStrPrintHC,1,name2));
+  auto res=propagate ? frame.Invoke(st,ExePutS2HC,name,flags) :
+                       frame.Invoke(st,ExePutSHC,name,flags,nullptr);
+  frame.Invoke(st,_FREE);
+  frame.Invoke(name2,_FREE);
+  return res;
+}
+
+extern "C" int64_t ExeFileCpp(const char *name,int64_t flags,CExeFrame frame)
+{
+  return ExeInclude(name,flags,frame,false);
 }
 
 extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags,CExeFrame frame)
 {
   return ExeSource(src,filename,flags,nullptr,true,frame);
+}
+
+extern "C" int64_t ExeFile2Cpp(const char *name,int64_t flags,CExeFrame frame)
+{
+  return ExeInclude(name,flags,frame,true);
 }
 
 extern "C" CLexHashTableContext *StreamExePrintCpp(char *source,const uintptr_t *frame)

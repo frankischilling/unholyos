@@ -429,6 +429,15 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:NativeKernelLinkFilesHC","Compiler/Native/NativeLink.asm");
   verify_source("MN:NativeKernelImageHC","Compiler/Native/NativeKernelImage.asm");
   verify_source("MN:CmpBufBinCpp","Compiler/CMain.UCPP");
+  verify_source("MN:ExeFileCpp","Compiler/CMain.UCPP");
+  verify_source("MN:ExeFile2Cpp","Compiler/CMain.UCPP");
+  verify_source("MN:ExeFileHC","Compiler/CMain.asm");
+  verify_source("MN:ExeFile2HC","Compiler/CMain.asm");
+  verify_source("MN:RunFileHC","Compiler/CMain.asm");
+  verify_source("MN:RunFile2HC","Compiler/CMain.asm");
+  verify_source("MN:StreamPrintHC","Compiler/CMisc.asm");
+  verify_source("MN:StreamDirHC","Compiler/CMisc.asm");
+  verify_source("MN:LastFunHC","Compiler/CMisc.asm");
   for (const char *name:{"NativeKernelImageFileCpp","KernelImageSize","SizeExpression",
                          "BootCode","BootImport","KernelImageMount"})
     verify_source(std::string("MN:")+name,"Compiler/Native/NativeKernelImageIO.UCPP");
@@ -682,6 +691,17 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   sources.push_back({"MN:CGodGlbls","Adam/God/GodExt.HC.Z",6});
   sources.push_back({"MN:god","Adam/God/GodExt.HC.Z",17});
   sources.push_back({"MN:CmpBuf","Compiler/CMain.HC.Z",157});
+  sources.push_back({"MN:ExeFile","Compiler/CMain.HC.Z",614});
+  sources.push_back({"MN:RunFile","Compiler/CMain.HC.Z",625});
+  sources.push_back({"MN:ExeFile2","Compiler/CMain.HC.Z",657});
+  sources.push_back({"MN:RunFile2","Compiler/CMain.HC.Z",667});
+  sources.push_back({"MN:LastFun","Compiler/CMisc.HC.Z",48});
+  sources.push_back({"MN:_LAST_FUN","Compiler/CMisc.asm",34});
+  sources.push_back({"MN:StreamPrint","Compiler/CMisc.HC.Z",68});
+  sources.push_back({"MN:StreamDir","Compiler/CMisc.HC.Z",82});
+  editors.push_back({"MN:_LAST_FUN","_LAST_FUN:"});
+  editors.push_back({"MN:ExeFile2Cpp","int64_t ExeFile2Cpp("});
+  editors.push_back({"MN:RunFile2","I64 RunFile2("});
   sources.push_back({"MN:DVDImageRead","Kernel/BlkDev/DskCDDVD.HC.Z",65});
   sources.push_back({"MN:GrPlot1","Adam/Gr/GrPrimatives.HC",81});
   sources.push_back({"MN:GrPlot1HC","Adam/Gr/GrPrimatives.asm",41});

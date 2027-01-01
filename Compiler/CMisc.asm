@@ -11,8 +11,8 @@ GLOBAL TraceHC,EchoHC,PassTraceHC
 EXTERN TraceCpp,EchoCpp,PassTraceCpp
 GLOBAL LexD2I32HC,LexD3I32HC
 EXTERN LexD2I32Cpp,LexD3I32Cpp
-GLOBAL _LAST_FUN,LastFunHC
-GLOBAL LastFunCpp:function (LastFunCpp.end-LastFunCpp)
+GLOBAL LastFunHC:function (_LAST_FUN.end-LastFunHC)
+GLOBAL _LAST_FUN:function (_LAST_FUN.end-_LAST_FUN)
 
 GLOBAL CmdLinePmtHC
 EXTERN CmdLinePmtGuestCpp,_MALLOC,_FREE
@@ -22,38 +22,48 @@ HOLYC_COMMAND LexD2I32HC,LexD2I32Cpp,2
 HOLYC_COMMAND LexD3I32HC,LexD3I32Cpp,2
 HOLYC_CPP OptionHC,OptionCpp,2
 HOLYC_CPP GetOptionHC,GetOptionCpp,1
-LastFunHC:
-HOLYC_CPP _LAST_FUN,LastFunCpp,2
 HOLYC_CPP PassTraceHC,PassTraceCpp,1
 HOLYC_CPP TraceHC,TraceCpp,1
 HOLYC_CPP EchoHC,EchoCpp,1
-HOLYC_PRINT StreamPrintHC,StreamPrint,1,HC_JOIN,HC_CALL_PRINT
-HOLYC_COMMAND StreamDirHC,StreamDirCpp,0,0,HC_CALL_PRINT
+HOLYC_PRINT StreamPrintHC,StreamPrint,1,HC_JOIN,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND StreamDirHC,StreamDirCpp,0,0,HC_CALL_PRINT_HEAP
 
-; _LAST_FUN in CMisc.HC, with SysV arguments for RunFile and RunFile2.
-LastFunCpp:
+; Keep argc and argv on the caller's stack. The selected HolyC function
+; pops its copied arguments. A declaration without code cannot pop them.
+LastFunHC: ; Compiler/CMisc.HC
+_LAST_FUN:
 	PUSH	RBP
 	MOV	RBP,RSP
-	MOV	RAX,[FS:CTask_LAST_FUN]
+	PUSH	RSI
+	PUSH	RDI
+	XOR	RAX,RAX
+	MOV	RAX,[FS:RAX+CTask_LAST_FUN]
 	TEST	RAX,RAX
-	JZ	.empty
+	JZ	.done
 	MOV	RDX,[RAX+CHashFun_EXE_ADDR]
-	TEST	RDX,RDX
-	JZ	.empty
-	MOV	RCX,RDI
+	MOV	RCX,[RBP+16]
+	MOV	RSI,[RBP+24]
 	SHL	RCX,3
-	LEA	RAX,[RCX+15]
-	AND	RAX,-16
-	SUB	RSP,RAX
+	SUB	RSP,RCX
 	MOV	RDI,RSP
 	REP MOVSB
+	TEST	RDX,RDX
+	JZ	.empty
 	CALL	RDX
-	LEAVE
-	RET
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET	16
 .empty:
-	XOR	EAX,EAX
-	LEAVE
-	RET
+	MOV	RCX,[RBP+16]
+	SHL	RCX,3
+	ADD	RSP,RCX
+	XOR	RAX,RAX
+.done:
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET	16
 .end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

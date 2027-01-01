@@ -136,7 +136,6 @@ static auto ExpectedAssembly(bool kernel)
     group("Adam/Gr/SpriteCode.asm",{"Code2SpritePartHC"});
     group("Compiler/CExcept.asm",{"LexBootDbg"});
     group("Compiler/CMain.asm",{"CmpJoinTry","ExePutSTry"});
-    group("Compiler/CMisc.asm",{"LastFunCpp"});
     group("HomeSys.asm",{"HomeOnceJobHC"});
     group("Adam/ABlkDev/ADskA.asm",{"FileUtilityGuard"});
     group("Adam/God/MakeGod.asm",{"GodCallHolyC1","GodCallHolyC2"});
@@ -297,6 +296,10 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
       document_entries.emplace(name,"Adam/Gr/GrTextBase.asm");
   } else {
     document_entries.emplace("LexExcept","Compiler/CExcept.asm");
+    for (auto name:{"LastFun","_LAST_FUN"})
+      document_entries.emplace(name,"Compiler/CMisc.asm");
+    for (auto name:{"ExeFile","ExeFile2","RunFile","RunFile2"})
+      document_entries.emplace(name,"Compiler/CMain.asm");
     document_entries.emplace("__unholyos_sysv.ScrnCastCDateDelta","Adam/Gr/ScrnCast.asm");
     for (auto name:{"DocHighlight","DocWordWrapDel","DocRecalcXY","DocSplitTag",
                     "DocWordWrapAdd","DocTmpAttr","DocRecalc","DocEntryRun"})
@@ -416,6 +419,9 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     auto [start,end]=public_ranges.at("ClusBlkWrite");
     Check(end-start==250,"Truncated ClusBlkWrite adapter");
   } else {
+    const auto last=public_ranges.at("_LAST_FUN");
+    Check(last==public_ranges.at("LastFun") && last.second-last.first==82,
+          "LastFun and _LAST_FUN must cover both return paths");
     CNativeBodyMatch body{};
     constexpr uintptr_t load=0x23456000;
     Check(NativeSourceBodyFind(module,load+anchor,load+public_ranges.at("LexExcept").second,body) &&

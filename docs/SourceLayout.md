@@ -743,6 +743,23 @@ borrowed context chain before disposal so the caller can keep using it.
 `PrsEvalProbe.HC` checks the visibility of a local define during two
 stream evaluations and the queue left by an exception.
 
+In `Compiler/CMisc.asm`, `LastFunHC` and `_LAST_FUN` share the body from
+`Compiler/CMisc.HC::_LAST_FUN`. Both `RunFile` entries in `Compiler/CMain.asm`
+pass the address of their first optional argument. `_LAST_FUN` saves RSI
+and RDI, then copies the arguments below those saves. The called function
+pops the copies. If a declaration has no code, `_LAST_FUN` drops the
+copies itself and returns zero.
+
+`ExeFile` and `ExeFile2` call `ExtDft`, `MStrPrint` and the corresponding
+`ExePutS` entry through their HolyC frame. A heap hook sees the file
+command when it frees the include text and then the name. If an exception
+escapes, both strings survive and the child compiler stays on the task
+queue. `StreamDir` passes the directory to `StreamPrint` in its own frame.
+`StreamPrint` builds the new body before freeing the old one and then
+the formatted text, as in `Compiler/CMisc.HC`. The
+[command test](../Linux/Fixtures/CommandTargets.HC) reads the copied
+arguments in a loaded function and traces the allocations and releases.
+
 When a statement in `#exe` throws, `Kernel/KTask.HC::ExeCmdLine` never
 reaches the instructions that free the code and the saved task title.
 The linked compiler follows that order. In
