@@ -589,7 +589,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},
       {"Help frames ","7F DONE"},
-      {"Sort frames ","1FFFFF 3 1FFFF 1FFFF DONE"},
+      {"Sort frames ","7FFFFFFF 3 1FFFF 1FFFF DONE"},
       {"Sort timing ","DONE"},
       {"Scan flag frames ","3FF DONE"},
       {"Control bytes ","FF DONE"},

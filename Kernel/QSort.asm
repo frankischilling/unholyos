@@ -16,10 +16,9 @@ BITS 64
 	PUSH	R11
 	PUSH	R14
 	PUSH	R15
-	MOV	R10,[RBP+16]	; left
+	MOV	R10,[RBP+16]	; base
 	MOV	RAX,[RBP+24]	; num
-	MOV	R11,RAX
-	DEC	R11
+	MOV	R11,RAX		; use num to form the end pointer
 	SHR	RAX,1
 %endmacro
 
@@ -81,7 +80,7 @@ BITS 64
 %else
 	SORT_ENTER 40
 %endif
-	LEA	R11,[R10+R11*8]	; right
+	LEA	R11,[R10+R11*8]	; one past right
 	MOV	R14,[RBP+32]
 %ifidni %1,value
 	MOV	R15,[R10+RAX*8]
@@ -91,24 +90,24 @@ BITS 64
 	MOV	[R15],RDX
 %endif
 	SUB	RSP,8			; callback target
-	JMP	.left
-.next:	ADD	R10,8
-.left:	SORT_COMPARE %1,R10
-	JS	.next
-	JMP	.right
-.prev:	SUB	R11,8
-.right:	SORT_COMPARE %1,R11
-	JG	.prev
+	SUB	R10,8			; advance before comparing
+.left:	ADD	R10,8
+	SORT_COMPARE %1,R10
+	JS	.left
+.right:	SUB	R11,8
+	SORT_COMPARE %1,R11
+	JG	.right
 	CMP	R10,R11
 	JA	.done
 	MOV	RAX,[R10]
 	MOV	RDX,[R11]
 	MOV	[R10],RDX
 	MOV	[R11],RAX
-	ADD	R10,8
+	LEA	RAX,[R10+8]
+	CMP	RAX,R11
+	JB	.left
+	MOV	R10,RAX
 	SUB	R11,8
-	CMP	R10,R11
-	JBE	.left
 .done:
 	ADD	RSP,8
 	LEA	RAX,[R11+8]
@@ -130,9 +129,8 @@ QSortI64HC:
 QSort2aHC:
 	SORT_WORDS reference,QSort2aHC
 
-; Reuse both halves of tmp across the recursive calls. For widths 5 to 8
-; use the first and last dwords. For 9 to 16 use the first and last qwords.
-; Load both ends before storing so overlapping bytes agree.
+; Above this width use the same string move as MemCpy.
+%define SORT_BLOCK_LIMIT 192
 %macro SORT_COPY 2
 	MOV	RDI,%1
 	MOV	RSI,%2
@@ -140,6 +138,8 @@ QSort2aHC:
 	REP MOVSB
 %endmacro
 
+; Keep both halves of tmp live across recursive calls. The first holds
+; the saved right record, the second holds the pivot.
 QSort2bHC:
 	CMP	QWORD [RSP+16],0
 	JLE	.empty
@@ -159,12 +159,20 @@ QSort2bHC:
 	ADD	R11,R10
 	IMUL	RAX,R12
 	ADD	RAX,R10
+	SUB	R10,R12			; advance both pointers before comparing
 	CLD
 	CMP	R12,4
 	JA	.wide
-	JB	.copy
+	JB	.small
 	MOV	EAX,[RAX]
 	MOV	[R15],EAX
+	JMP	.left
+.small:	MOV	DL,[RAX]
+	MOV	[R15],DL
+	CMP	R12,1
+	JE	.left
+	MOV	DX,[RAX+R12-2]
+	MOV	[R15+R12-2],DX
 	JMP	.left
 .wide:	CMP	R12,8
 	JA	.wider
@@ -180,27 +188,55 @@ QSort2bHC:
 	MOV	[R15],RDX
 	MOV	[R15+R12-8],RAX
 	JMP	.left
-.copy:	SORT_COPY R15,RAX
+.copy:	CMP	R12,SORT_BLOCK_LIMIT
+	JA	.large
+	LEA	RDX,[R12-16]
+	XOR	ECX,ECX
+.copy_next:
+	MOV	RSI,[RAX+RCX]
+	MOV	RDI,[RAX+RCX+8]
+	MOV	[R15+RCX],RSI
+	MOV	[R15+RCX+8],RDI
+	ADD	RCX,16
+	CMP	RCX,RDX
+	JB	.copy_next
+	MOV	RSI,[RAX+RDX]
+	MOV	RDI,[RAX+RDX+8]
+	MOV	[R15+RDX],RSI
+	MOV	[R15+RDX+8],RDI
 	JMP	.left
-.next:	ADD	R10,R12
-.left:	SORT_COMPARE record,R10
-	JS	.next
-	JMP	.right
-.prev:	SUB	R11,R12
-.right:	SORT_COMPARE record,R11
-	JG	.prev
+.large:	SORT_COPY R15,RAX
+.left:	ADD	R10,R12
+	SORT_COMPARE record,R10
+	JS	.left
+.right:	SUB	R11,R12
+	SORT_COMPARE record,R11
+	JG	.right
 	CMP	R10,R11
 	JA	.done
 	JE	.step
 	CLD				; first MemCpy of the swap
 	CMP	R12,4
 	JA	.pair
-	JB	.swap
+	JB	.bytes
 	MOV	EAX,[R11]
 	MOV	[R13],EAX
 	MOV	EDX,[R10]
 	MOV	[R11],EDX
 	MOV	[R10],EAX
+	JMP	.step
+.bytes:	MOV	AL,[R11]
+	MOV	[R13],AL
+	MOV	DL,[R10]
+	CMP	R12,1
+	JE	.first
+	MOV	CX,[R11+R12-2]
+	MOV	[R13+R12-2],CX
+	MOV	R8W,[R10+R12-2]
+	MOV	[R11+R12-2],R8W
+	MOV	[R10+R12-2],CX
+.first:	MOV	[R11],DL
+	MOV	[R10],AL
 	JMP	.step
 .pair:	CMP	R12,8
 	JA	.qwords
@@ -229,13 +265,38 @@ QSort2bHC:
 	MOV	[R10],RAX
 	MOV	[R10+R12-8],RDX
 	JMP	.step
-.swap:	SORT_COPY R13,R11
-	SORT_COPY R11,R10
-	SORT_COPY R10,R13
-.step:	ADD	R10,R12
+; Save the last sixteen bytes before swapping. They can overlap the
+; last full group. Both copies still end at the record boundary.
+.swap:	CMP	R12,SORT_BLOCK_LIMIT
+	JA	.large_swap
+	MOV	RAX,[R11+R12-16]
+	MOV	RDX,[R11+R12-8]
+	MOV	R8,[R10+R12-16]
+	MOV	R9,[R10+R12-8]
+	XOR	ECX,ECX
+.swap_next:
+%rep 2
+	MOV	RSI,[R11+RCX]
+	MOV	RDI,[R10+RCX]
+	MOV	[R13+RCX],RSI
+	MOV	[R11+RCX],RDI
+	MOV	[R10+RCX],RSI
+	ADD	RCX,8
+%endrep
+	LEA	RSI,[RCX+16]
+	CMP	RSI,R12
+	JB	.swap_next
+	MOV	[R13+R12-16],RAX
+	MOV	[R13+R12-8],RDX
+	MOV	[R11+R12-16],R8
+	MOV	[R11+R12-8],R9
+	MOV	[R10+R12-16],RAX
+	MOV	[R10+R12-8],RDX
+.step:	LEA	RAX,[R10+R12]
+	CMP	RAX,R11
+	JB	.left
+	MOV	R10,RAX
 	SUB	R11,R12
-	CMP	R10,R11
-	JBE	.left
 .done:	ADD	RSP,8
 	MOV	RAX,R11
 	SUB	RAX,[RBP+16]
@@ -255,6 +316,11 @@ QSort2bHC:
 	POP	RSI
 	SORT_LEAVE 5
 .empty:	RET	40
+.large_swap:
+	SORT_COPY R13,R11
+	SORT_COPY R11,R10
+	SORT_COPY R10,R13
+	JMP	.step
 
 ; Keep the 48-byte local area of Kernel/QSort.HC between the public
 ; frame and both partitions. The scalar word path leaves DF alone.
