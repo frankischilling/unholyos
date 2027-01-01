@@ -23,12 +23,9 @@ test-startos-exceptions: $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(STARTOS
 	$(BOOT_TEST) --startup-exceptions "$(QEMU)" $(STARTOS_EXCEPT_ISOS) $(BUILD)/startup-exceptions
 	$(BOOT_TEST) --startup-spawn "$(QEMU)" $(STARTOS_SPAWN_ISO) $(BUILD)/startup-spawn
 
-test: test-startos-exceptions
+.PHONY: test-startos-dvd test-startos-hd
+test test-original-startup: test-startos-exceptions test-startos-dvd test-startos-hd
 
-ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
-original-startup-iso original-startup-hd test-original-startup test-original-kernel-project test-original-ram-drives original-install-iso test-original-install-wizard test-account-deferred-install:
-	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
-else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
 ORIGINAL_INSTALL_ISO := $(BUILD)/unholyos-original-install.iso
 ORIGINAL_STARTUP_HDD := $(BUILD)/unholyos-original-startup-hd.img
@@ -41,49 +38,97 @@ ACCOUNT_DEFERRED_ELF := $(BUILD)/Kernel/AccountDeferredHD.elf
 ACCOUNT_DEFERRED_KERNEL := $(BUILD)/Kernel/AccountDeferredHD.BIN.C
 ACCOUNT_DEFERRED_MAP := $(BUILD)/Kernel/AccountDeferredHD.MAP
 ACCOUNT_DEFERRED_HDD := $(BUILD)/account-deferred-install.img
-
+ORIGINAL_STARTUP_SOURCES := StartOS.HC Kernel/KernelA.HH Compiler/CompilerA.HH \
+	Kernel/KernelB.HH Kernel/KernelC.HH Compiler/CompilerB.HH
+ORIGINAL_HOME_SOURCES := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeKeyPlugIns.HC HomeWrappers.HC
+# Adam sources installed in place already come from the working tree.
+# The rest, the headers and the Home scripts live in the source archive.
+ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
+ORIGINAL_EXTRA_ROOT := $(DOC_LINK_ROOT)
+ORIGINAL_ADAM_SOURCES := $(ADAM_PROJECTS)
+ORIGINAL_ADAM_EXTRA := $(ADAM_PROJECTS)
+else
+ORIGINAL_EXTRA_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
 OriginalHolyCSources = $(wildcard $(1)*.HC $(1)*.HH) \
 	$(foreach dir,$(wildcard $(1)*/),$(call OriginalHolyCSources,$(dir)))
 ORIGINAL_ADAM_SOURCES := $(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/Adam/))
 ORIGINAL_ADAM_EXTRA := $(filter-out $(ADAM_STARTUP_SOURCES) $(DVD_INSTALLER_HC) $(HOME_BOOT_HC) $(HOME_UTILS_HC) \
 	$(DSK_PRT_HC) $(DSK_CHK_HC) $(HEAP_LOG_HC) $(MEM_REP_HC) Adam/DevInfo.HC,$(ORIGINAL_ADAM_SOURCES))
-ORIGINAL_STARTUP_SOURCES := StartOS.HC Kernel/KernelA.HH Compiler/CompilerA.HH \
-	Kernel/KernelB.HH Kernel/KernelC.HH Compiler/CompilerB.HH
-ORIGINAL_HOME_SOURCES := MakeHome.HC HomeSys.HC HomeLocalize.HC HomeKeyPlugIns.HC HomeWrappers.HC
-ORIGINAL_MEDIA_SOURCES := $(ORIGINAL_ADAM_SOURCES) $(ORIGINAL_STARTUP_SOURCES) $(ORIGINAL_HOME_SOURCES)
 ORIGINAL_PROJECT_FILES := Compiler/Compiler.PRJ Kernel/Kernel.PRJ \
 	$(patsubst $(TEMPLEOS_STARTUP_ROOT)/%,%,$(foreach dir,Compiler Kernel,\
 		$(call OriginalHolyCSources,$(TEMPLEOS_STARTUP_ROOT)/$(dir)/)))
 ORIGINAL_INSTALL_PROJECTS := $(filter-out $(ORIGINAL_STARTUP_SOURCES),$(ORIGINAL_PROJECT_FILES))
+endif
+ORIGINAL_MEDIA_SOURCES := $(ORIGINAL_ADAM_SOURCES) $(ORIGINAL_STARTUP_SOURCES) $(ORIGINAL_HOME_SOURCES)
+
+# Keep the archived header intact. The debug kernel needs the same
+# CMemUsed and CMemUnused declarations in the original include chain.
+ifeq ($(HEAP_DEBUG),1)
+STARTOS_HEAP_HEADER := $(BUILD)/Kernel/StartOS/KernelA.HH
+$(STARTOS_HEAP_HEADER): $(ORIGINAL_EXTRA_ROOT)Kernel/KernelA.HH \
+		$(BUILD)/Linux/StartOS.root $(BUILD)/Linux/Bootstrap/MakeHeapHeader
+	mkdir -p $(@D)
+	$(BUILD)/Linux/Bootstrap/MakeHeapHeader $< $@
+endif
+startos_source = $(if $(and $(STARTOS_HEAP_HEADER),$(filter Kernel/KernelA.HH,$(1))),$(STARTOS_HEAP_HEADER),$(ORIGINAL_EXTRA_ROOT)$(1))
 ORIGINAL_MEDIA_ARGS = $(DISTRO_ARGS) $(subst $(KERNEL_MAP),$(ORIGINAL_MEDIA_MAP),$(NATIVE_MAP_ARGS)) \
-	$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_STARTUP_SOURCES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
-	$(foreach path,$(ORIGINAL_HOME_SOURCES),--file-at Home/$(path) "$(ADAM_STARTUP_ROOT)$(path)")
+	$(foreach path,$(sort $(ORIGINAL_ADAM_EXTRA)) $(ORIGINAL_STARTUP_SOURCES),--file-at $(path) "$(call startos_source,$(path))") \
+	$(foreach path,$(ORIGINAL_HOME_SOURCES),--file-at Home/$(path) "$(ORIGINAL_EXTRA_ROOT)$(path)")
 
 # Keep the two supplemental layouts out of the shell's single -c argument.
 # These paths are already separate make words and need no shell quoting.
 ORIGINAL_IMAGES := $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO) $(ACCOUNT_DEFERRED_HDD)
-$(ORIGINAL_IMAGES): Linux/MakeDistro.mk
-# These profiles take their headers from TEMPLEOS_STARTUP_ROOT.
+$(ORIGINAL_IMAGES): Linux/MakeDistro.mk $(BUILD)/Linux/StartOS.root
+
+# A different checkout can have older files than the last DVD or disk.
+STARTOS_ROOT := $(abspath $(ORIGINAL_EXTRA_ROOT))
+ifneq ($(file <$(BUILD)/Linux/StartOS.root),$(STARTOS_ROOT))
+.PHONY: force-startos-root
+$(BUILD)/Linux/StartOS.root: force-startos-root
+endif
+$(BUILD)/Linux/StartOS.root:
+	mkdir -p $(@D)
+	printf '%s\n' "$(STARTOS_ROOT)" > $@
+
+# The startup media include uncompressed headers from the selected tree.
 $(ORIGINAL_IMAGES): private DISTRO_HEADER_ARGS :=
 # The installer and deferred account already supply the complete source tree.
 $(ORIGINAL_INSTALL_ISO) $(ACCOUNT_DEFERRED_HDD): private DISTRO_PROJECT_ARGS :=
 $(ORIGINAL_IMAGES): private export ORIGINAL_SUPPLEMENTAL := $(SUPPLEMENTAL_ARGS)
 $(ORIGINAL_IMAGES): private SUPPLEMENTAL_ARGS := $$ORIGINAL_SUPPLEMENTAL
 
+ifneq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private ADAM_STARTUP_ROOT := $(TEMPLEOS_STARTUP_ROOT)/
+endif
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO): $(DISTRO_MEDIA) $(AC_STANDBY) \
 		$(filter-out $(KERNEL_MAP),$(NATIVE_MAP_FILES)) \
-		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_MEDIA_SOURCES)) Linux/MakeOriginalStartup.mk
+		$(addprefix $(ORIGINAL_EXTRA_ROOT),$(ORIGINAL_MEDIA_SOURCES)) $(STARTOS_HEAP_HEADER) Linux/MakeOriginalStartup.mk
 
+# HomeSys.HC asks the first terminal to run Once after opening Home.
+$(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD): Once.HC Misc/OSInstall.HC
+STARTOS_ONCE_ARGS := --compress-at Once.HC.Z Once.HC --compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC
 $(ORIGINAL_STARTUP_ISO): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_MAP)
 $(ORIGINAL_STARTUP_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LOADER) $(ISO_TOOL)
-	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ $(ORIGINAL_MEDIA_ARGS) --dir Tmp/ScrnShots
+	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ $(ORIGINAL_MEDIA_ARGS) $(STARTOS_ONCE_ARGS) --dir Tmp/ScrnShots
 
 $(ORIGINAL_STARTUP_HDD): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_HDD_MAP)
 $(ORIGINAL_STARTUP_HDD): $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_STARTUP_HDD_MAP) $(FAT_TOOL) $(HDD_LOADERS)
-	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_MEDIA_ARGS)
+	$(FAT_TOOL) $@ boot $(HDD_BOOT_LETTER) $(HDD_LOADERS) $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_MEDIA_ARGS) $(STARTOS_ONCE_ARGS)
 
+original-startup-iso: $(ORIGINAL_STARTUP_ISO)
+original-startup-hd: $(ORIGINAL_STARTUP_HDD)
+
+test-startos-dvd: $(ORIGINAL_STARTUP_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
+
+test-startos-hd: $(ORIGINAL_STARTUP_HDD) $(BOOT_TEST)
+	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
+
+ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
+test-original-kernel-project test-original-ram-drives original-install-iso test-original-install-wizard test-account-deferred-install:
+	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
+else
 $(ORIGINAL_INSTALL_ISO): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_MAP)
 $(ORIGINAL_INSTALL_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LOADER) $(ISO_TOOL) \
 		Once.HC Misc/OSInstall.HC \
@@ -127,8 +172,6 @@ test-account-deferred-install: $(ACCOUNT_DEFERRED_HDD) $(BOOT_TEST) $(SUPPLEMENT
 	$(BOOT_TEST) --account-deferred-install "$(QEMU)" $< $(BUILD)/account-deferred-install
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/account-deferred-install/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 
-original-startup-iso: $(ORIGINAL_STARTUP_ISO)
-original-startup-hd: $(ORIGINAL_STARTUP_HDD)
 original-install-iso: $(ORIGINAL_INSTALL_ISO)
 
 test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
@@ -136,10 +179,6 @@ test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTA
 	$(SUPPLEMENTAL_TOOL) verify-install $< "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)"
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 1 $(SUPPLEMENTAL_ARGS)
-
-test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) test-startos-exceptions $(BOOT_TEST)
-	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
-	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
 
 ifeq ($(strip $(TEMPLEOS_REFERENCE_ISO)),)
 test-original-kernel-project test-original-ram-drives:

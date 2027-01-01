@@ -445,8 +445,15 @@ Adam shares the two linked images. `StartOS.UCPP` calls `MakeAdam` in
 `StartOS.HC` through the guest compiler. `make test-original-startup`
 exercises the original include sequence.
 
-`MakeDoc` calls `DocImportsBind` before `DocInit`. It checks all 24
-addresses before publishing the table. The kernel calls the module's
+`DocImportsBind` checks all 26 addresses before publishing the table.
+The native `MakeDoc` calls it before `DocInit`. When the boot volume
+contains `StartOS.HC`, `KMain` binds the same table before `StartOSFile`.
+The original `Adam/DolDoc/MakeDoc.HC` sets up the editor and keyboard
+hooks itself. Its window manager can call the native `DocUpdateTaskDocs`
+while `StartOS.HC` is still running. That call needs `DocRecalc` to draw
+the first terminal.
+
+On the native path the kernel calls the module's
 `DocInit` to load the three definition lists and initialize the editor.
 It registers `KDDocPutKey` after the clipboard is ready. AutoComplete
 uses the native bridge to enter the same `DocPutKey` frame.

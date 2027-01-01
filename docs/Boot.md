@@ -130,9 +130,11 @@ leave a 128-byte message on Adam's heap during that measurement.
 
 ### Original Adam startup
 
-Set `TEMPLEOS_STARTUP_ROOT` to an unpacked source archive of Terry A. Davis's
-TempleOS at `c26482bb6ad3f80106d28504ec5db3c6a360732c`. Keep the source
-separate from UnholyOS. Both boot images include the original `StartOS.HC`,
+`make -j4 test-original-startup` uses the original Adam sources in the
+distribution and the source archive. To build from a separate checkout,
+set `TEMPLEOS_STARTUP_ROOT` to Terry A. Davis's TempleOS at
+`c26482bb6ad3f80106d28504ec5db3c6a360732c`. Changing the source directory
+rebuilds the startup images. Both include the original `StartOS.HC`,
 its headers, the Adam sources, and the Home startup files. The kernel loads
 the UnholyOS compiler, then executes `StartOS.HC` in Adam's task. This
 follows the source handoff in `Kernel/KMain.HC`. [Pinned TempleOS source](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c) · [TempleOS boot guide](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/Boot.DD)
@@ -153,6 +155,18 @@ both extern bits clear. The global records for `gr` and `doldoc` must
 point to the variables in the guest and report sizes of 10,507 and
 588 bytes. The UnholyOS runs also compare those addresses against the
 kernel exports and check that `StartOS.HC` returned to the kernel.
+`HomeSys.HC` sends the first terminal a command to include `Once`.
+`test-startos-dvd` declines installation. `test-startos-hd` checks for
+Tip of the Day. Both decline the tour and save `once.txt` in the test
+directory. A missing `Once.HC.Z` used to leave a working prompt after
+a file error. The prompt alone could hide that failure.
+
+The terminal also allocates 24 bytes and compares `MSize2` with `MSize`.
+The difference must equal `sizeof(CMemUsed)`, 16 on a normal boot and
+48 with `HEAP_DEBUG=1`. The unused header is 16 and 40 bytes respectively.
+For debug builds, `MakeHeapHeader` sets `_CFG_HEAP_DBG` in a build copy
+of the selected `Kernel/KernelA.HH`. The stock DVD uses the normal layout.
+
 On all three boots the test looks up the window manager's
 terminal button and checks its bounds from (599, 455) to (639, 479).
 `Adam/WallPaper.HC` uses the same 55-byte embedded sprite in
@@ -336,9 +350,9 @@ but missed the 30-second kernel deadline. The two RAM boot targets and
 the packed kernel drive check also boot four CPUs. The transform demo,
 task report, heap log and memory report each boot one CPU and then four.
 
-The 507 targets issue 572 TestBoot commands. CPURep runs its four-CPU
+The 509 targets issue 574 TestBoot commands. CPURep runs its four-CPU
 worker check after the other guests exit. The installer gets the first
-runner. The other 19 runners each get 356 to 365 seconds of estimated
+runner. The other 19 runners each get 323 to 330 seconds of estimated
 work across four Make slots, excluding setup and queue time.
 
 Runs 52921737763 and 52921737772 tried six Make jobs per runner.
@@ -574,8 +588,9 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 165 targets.
-Six runners get eight accelerated targets each and thirteen get nine.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 167 targets, including
+the two original Adam startup tests. Four runners get eight accelerated
+targets each and fifteen get nine.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,

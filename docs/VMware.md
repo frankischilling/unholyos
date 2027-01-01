@@ -288,6 +288,29 @@ Repeat in a fresh directory with `VMWARE_MEMORY=480` on the first
 command for the low memory warning. The guest may pause there while
 `RawPrint` waits.
 
+### Boot the original Adam sources
+
+To run Terry A. Davis's `StartOS.HC` and `Adam/MakeAdam.HC` with the
+native kernel and compiler, prepare a separate DVD pair on a Windows
+volume. Choose a new directory for each pair.
+
+```sh
+make -j6 vmware vmware-reference VMWARE_DIR=VMs/startos VMWARE_MEMORY=512 \
+  RUN_ISO=build/unholyos-original-startup.iso TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Start both machines. Leave them at the installation question.
+
+```sh
+make test-vmware-live test-vmware-boot-text VMWARE_DIR=VMs/startos
+grep -F 'UnholyOS: Original StartOS.HC returned' VMs/startos/UnholyOS-DVD/serial.log
+```
+
+The serial line confirms that the source file returned. The live check
+also requires the window manager, AutoComplete and both Once flags.
+See [Original Adam startup](Boot.md#original-adam-startup) for the
+corresponding hard-drive and terminal checks.
+
 ### Compare storage, document, configuration and graphics behavior
 
 Use a new VM directory for each pair. With the V5.03 DVD identified

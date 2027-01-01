@@ -514,7 +514,7 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
-                test-boot-ram-dvd test-boot-ram-hd \
+                test-boot-ram-dvd test-boot-ram-hd test-startos-dvd test-startos-hd \
                 test-supplemental-hymns test-supplemental-hymns-hd test-doldoc-sprite-menu \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \

@@ -1778,38 +1778,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--original-startup")) {
-      Check(reference || boot.find("UnholyOS: Original StartOS.HC returned")!=std::string::npos,
-            "Original StartOS.HC did not return to the kernel");
-      vm.ResetDeadline(120s);
-      test.wait_text("AutoComplete is in StandBy");
-      test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
-      test.wait_text("Adam startup 42 1");
-      if (hard_drive) {
-        test.cmd(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
-        test.wait_text("Adam Tmp 1");
-      }
-      test.cmd(R"(CHashFun *opt=HashFind("Option",Fs->hash_table,HTT_FUN);)");
-      test.cmd(R"("Option %d %d %d\n",opt->arg_cnt,Bt(&opt->flags,Cf_EXTERN),)"
-               R"(Bt(&opt->flags,Ff__EXTERN);)");
-      test.wait_text("Option 2 0 0");
-      test.cmd(R"(CHashGlblVar *gg=HashFind("gr",Fs->hash_table,HTT_GLBL_VAR);)");
-      test.cmd(R"(CHashGlblVar *dd=HashFind("doldoc",Fs->hash_table,HTT_GLBL_VAR);)");
-      test.cmd(R"("Adam globals %d %d %d %d %d\n",gg->data_addr==&gr,dd->data_addr==&doldoc,)"
-               R"(gg->size,dd->size,!gg->flags&&!dd->flags&&!gg->import_name&&!dd->import_name;)");
-      test.wait_text("Adam globals 1 1 10507 588 1");
-      if (!reference) {
-        test.cmd(R"("Shared %d %d\n",&gr==)"+std::to_string(ReadBootExport(vm,"gr"))+
-                 ",&doldoc=="+std::to_string(ReadBootExport(vm,"doldoc"))+";");
-        test.wait_text("Shared 1 1");
-      }
-      // TermBttnNew gets these bounds from the sprite in WallPaper.HC.
-      test.cmd(
-          "CCtrl *term_ctrl=CtrlFindUnique(sys_winmgr_task,CTRLT_GENERIC);");
-      test.cmd(R"("Term %d %d %d %d\n",term_ctrl->left,term_ctrl->top,)"
-               "term_ctrl->right,term_ctrl->bottom;");
-      const auto cells = test.wait_text("Term 599 455 639 479");
-      std::ofstream(dir/"original-startup.txt") << test.visible(cells);
-      test.snapshot("original-startup");
+      VerifyOriginalStartup(test,hard_drive);
       vm.Quit();
       std::cout << "Original Adam startup reached Home and evaluated 40+2 to 42\n";
       return 0;
