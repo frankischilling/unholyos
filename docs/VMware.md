@@ -447,6 +447,15 @@ the last successful sector count, both locks, the selected drive and every
 byte of the protected volume. The expected line is
 `Format progress FFFFFF DONE`. No physical disk is used.
 
+[DVDReaderProbe.HC](../Linux/Fixtures/DVDReaderProbe.HC) runs the original
+two-slot reader on RAM files. [DVDHeapProbe.HC](../Linux/Fixtures/DVDHeapProbe.HC)
+checks the order of opens and drive errors, heap usage, the Burn ISO
+callers and a device limit that changes while the reader waits. The worker
+runs on the current CPU as in `DskCDDVD.HC`. The expected lines are
+`DVD reader F F 3 DONE`, `DVD transfers 3FFFF 1FFF DONE` and
+`DVD heap 3FFF DONE`. These cases use virtual media and issue no burn
+commands.
+
 [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC) writes to the
 bitmap on a fresh RedSea RAM disk and the FAT and FSInfo on a second
 RAM disk. It compares the media, block cache and working sectors before

@@ -22,13 +22,13 @@ constexpr int64_t COPY_BUF_BLKS=0x80;
 
 // Both producers publish a slot only after the read has finished.
 template <class Limit,class Wait,class Read>
-void DVDImageReadBlocks(CDualBuf &d,Limit limit,Wait wait,Read read)
+void DVDImageReadBlocks(CDualBuf &d,Limit limit,Wait wait,Read read,bool publish_empty=false)
 {
   int64_t blk=0,cnt=d.cnt;
   while (cnt>0) {
     int64_t n=cnt>COPY_BUF_BLKS?COPY_BUF_BLKS:cnt,max_writes=limit();
     if (n>max_writes) n=max_writes;
-    if (n<=0) return;
+    if (n<0 || (!n && !publish_empty)) return;
     auto *buf=d.in_buf&1?d.buf1:d.buf0;
     while (d.in_buf>d.out_buf+1)
       if (!wait()) return;
@@ -85,5 +85,3 @@ bool ATAPICloseDisc(Packet send,int64_t media_type,TrackClosed track_closed)
   return sync() && !close(0x200,0) && sync() &&
          (media_type!=MT_DVD || (!close(0x300,0) && sync()));
 }
-
-uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_type);

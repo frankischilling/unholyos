@@ -9879,11 +9879,16 @@ closes the tracks and disc with the reference's CD and DVD packet sequences.
 `Adam/ABlkDev/FileMgr.UCPP::FMBurnISO` calls this writer.
 
 Both commands look up the drive before opening the image and check the
-ATAPI device type after the open. A missing input file ends a write.
-An unassigned input drive raises `Drv`. A read from a RAM drive can
-delete a previous output file before raising `BlkDev`. The HolyC entry
-raises the error after releasing the buffers and file handle. TempleOS
-can leave those allocations behind on an exception.
+ATAPI device type after the open. The HolyC calls preserve the order in
+`DskCDDVD.HC`. An unassigned drive raises `Drv`. A read from a RAM
+drive can delete a previous output file before raising `BlkDev`. The
+exception leaves the transfer buffer, file and names on the task heap.
+The writer allocates its 56-byte descriptor before the drive lookup.
+If the input is missing, it frees the descriptor and returns with both
+names still allocated. `DVDHeapProbe.HC` also checks the extra free-list
+record when the deleted file leaves a hole between two allocations.
+For a null output argument, UnholyOS uses the default image name before
+`ExtDft`. The original reader tests for null only after opening the file.
 
 Each read attempt takes the controller lock through `ATAPIReadBlks2`.
 FAT32 allocates the file as the copy progresses. For a nonempty RedSea
@@ -9901,8 +9906,13 @@ are full. The record and the shared producer loop live in
 [`DskCDDVDImage.UHPP`](../Kernel/BlkDev/DskCDDVDImage.UHPP).
 Both producers limit a read to 128 blocks and the device limit. The
 HolyC entry leaves bytes past the last requested block untouched and
-advances the slot even when `FBlkRead` returns zero. A missing file or
-a zero write limit stops the reader. The native packet writer keeps
+advances the slot even when a read runs past EOF. With a missing file,
+the original `DskCFile.HC::FBlkRead` loads the drive before its null
+check. The VMware test stopped in the reader on that input. UnholyOS
+checks for a null handle first and treats it as a failed read.
+The reader chooses the size before waiting for a slot. A zero limit publishes
+empty slots until the consumer changes the limit and releases enough
+space for another read. The native packet writer keeps
 its file handle and cancellation flags in `CDiscPackets`. It stops on a
 failed read and clears the rest of the last optical sector before
 publishing the buffer.
@@ -13512,7 +13522,11 @@ from `FileMgr.HC::FileMgr`, `FMDrop` requires a source with a parent, rejects
 moves into descendants, and removes a source directory only after `CopyTree`
 reports a complete copy of its listed contents.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
-and `Doc/FileMgrPullDown.DD`. The Burn ISO action calls `DVDImageWrite`.
+and `Doc/FileMgrPullDown.DD`. Keyboard actions enter the same HolyC
+functions as direct calls. The Burn ISO action walks up to the root
+entry and calls `DVDImageWrite`. When that call raises `BlkDev`,
+the caller list includes `FMBurnISO` and the task stays silent because
+the exception skips `Silent(OFF)` in `FileMgr.HC`.
 
 `Ctrl+L` opens `DocWidgetWiz.UCPP::PopUpWidgetTypeCpp`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.

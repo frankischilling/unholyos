@@ -1583,11 +1583,22 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   test.cmd("saved_link=link_def->src_link;link_def->src_link=NULL;");
   test.cmd(R"(EdLinkCvt("MN:FMR_HELP",&link_word,,&link_num);)");
   test.enter_setup(R"(Ed("MN:FMR_HELP");)");
-  test.wait_text("FMR_MAKE_REDSEA_ISO_C,FMR_BURN_ISO,FMR_HELP");
+  constexpr auto menu="FMR_MAKE_REDSEA_ISO_C,FMR_BURN_ISO,FMR_HELP"sv;
+  test.wait_text(menu);
   test.key("shift-esc");
   test.cmd("link_def->src_link=saved_link;");
   test.cmd(R"("Menu define %s %d\n",link_word+1,link_num;)");
-  test.wait_text("Menu define :/Adam/ABlkDev/FileMgr.UCPP 422");
+  std::ifstream source("Adam/ABlkDev/FileMgr.UCPP");
+  unsigned row=0,definition=0;
+  for (std::string line;std::getline(source,line);) {
+    ++row;
+    if (line.find(menu)!=line.npos) {
+      Check(!definition,"Duplicate File Manager menu definition");
+      definition=row;
+    }
+  }
+  Check(definition,"Missing File Manager menu definition");
+  test.wait_text("Menu define :/Adam/ABlkDev/FileMgr.UCPP "+std::to_string(definition));
   test.cmd("Free(link_word);");
   test.enter_setup(R"(Ed("MN:FMR_HELP");)");
   test.wait_text("#define FMR_HELP");

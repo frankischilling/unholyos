@@ -38,6 +38,7 @@ ISOInitProbe
 FormatEntryProbe
 DVDReaderProbe
 DVDTransferErrors
+DVDHeapProbe
 DriveTableProbe
 DskChkProbe
 DskChkListProbe

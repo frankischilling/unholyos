@@ -16,7 +16,7 @@ extern "C" void DocKeyCommandCpp(int64_t ch, int64_t sc, uint64_t flags)
 {
   if (!(sc&SCF_KEY_DESC)) {
     if (ch==CH_CTRLD)
-      FileMgrCpp(FM_NORMAL,nullptr);
+      CallHolyC2(uintptr_t(FileMgrHC),FM_NORMAL,0);
     else if (ch==CH_CTRLF)
       FindWizCpp();
     return;

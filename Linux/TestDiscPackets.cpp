@@ -105,6 +105,24 @@ static void TestDVDReader()
   assert(reads==4 && waits==3 && d.in_buf==4);
   DVDImageReadBlocks(d,[] {return 0;},cancel,fail);
   assert(reads==4 && waits==3 && d.in_buf==4);
+
+  // The HolyC producer keeps the zero limit it read before yielding.
+  d.in_buf=d.out_buf=0;
+  d.cnt=1;
+  limit=0;
+  reads=waits=0;
+  DVDImageReadBlocks(d,[&] {return limit;},[&] {
+    assert(!waits && d.in_buf==2 && !d.out_buf);
+    ++waits;
+    d.out_buf=2;
+    limit=1;
+    return true;
+  },[&](uint8_t *buf,int64_t blk,int64_t n) {
+    assert(buf==(reads&1?&b:&a) && !blk && n==(reads==3));
+    ++reads;
+    return true;
+  },true);
+  assert(reads==4 && waits==1 && d.in_buf==4 && d.out_buf==2);
 }
 
 int main()
