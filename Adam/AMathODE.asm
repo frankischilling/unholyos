@@ -15,7 +15,7 @@ EXTERN SYS_POW
 EXTERN ODENewCpp, ODEPauseCpp, ODEDelCpp, ODESizeCpp, ODERenumCpp
 EXTERN MassFindCpp, SpringFindCpp, MassOrSpringFindCpp, MassFindNumCpp, ODERstInactiveCpp
 EXTERN ODEMPTaskCpp, ODEsUpdateCpp
-EXTERN ODECallDerivativeCpp, ODERK5OneStepCpp
+EXTERN ODECallDerivativeCpp, ClampCpp, ODERK5Shrink, ODESafety, ODEPgrow, ODEErrCon
 EXTERN ODERstPtrs, ODESetMassesPtrs, ODEState2InternalCpp, ODEInternal2State
 EXTERN ODECalcSprings, ODECalcDrag, ODEApplyAccelerationLimit
 EXTERN ODEMPWakeCpp, ODEMPSleep, ODECallMPDerivative
@@ -444,7 +444,7 @@ GLOBAL ODEKarp6:function (ODEKarp6.end-ODEKarp6)
 GLOBAL ODEKarpErr:function (ODEKarpErr.end-ODEKarpErr)
 GLOBAL ODEStageTime:function (ODEStageTime.end-ODEStageTime)
 GLOBAL ODEKarp5:function (ODEKarp5.end-ODEKarp5)
-GLOBAL ODEKarpOut:function (ODEKarp5.end-ODEKarpOut)
+GLOBAL ODEKarpOut:function (ODEKarpOut.end-ODEKarpOut)
 ODEStageTime:
   PUSH RDI
   PUSH RSI
@@ -461,7 +461,8 @@ ODEStageTime:
 ; n, destination, state, h, slopes, coefficients. Each partial sum in
 ; ODECashKarp rounds to F64 except the last, which continues through
 ; multiplication by h and (except for the error estimate) addition of state.
-%macro ODE_KARP 3
+; Arguments after the state flag select the original slopes in sum order.
+%macro ODE_KARP 4-7
 %1:
   TEST RDI,RDI
   JLE %%done
@@ -469,23 +470,23 @@ ODEStageTime:
   PUSH RBP
   PUSH RCX
   PUSH RAX
-  MOV R10,[R8]
-  MOV R11,[R8+8]
-%if %2 >= 3
-  MOV RCX,[R8+16]
+  MOV R10,[R8+%3*8]
+  MOV R11,[R8+%4*8]
+%if %0 >= 5
+  MOV RCX,[R8+%5*8]
 %endif
-%if %2 >= 4
-  MOV RBX,[R8+24]
+%if %0 >= 6
+  MOV RBX,[R8+%6*8]
 %endif
-%if %2 >= 5
-  MOV RBP,[R8+32]
+%if %0 >= 7
+  MOV RBP,[R8+%7*8]
 %endif
   XOR EAX,EAX
 %%next:
   FLD QWORD [R9]
   FMUL QWORD [R10+RAX*8]
 %assign i 1
-%rep %2-1
+%rep %0-3
   FSTP QWORD [RSP]
   FLD QWORD [R9+i*8]
 %if i == 1
@@ -502,7 +503,7 @@ ODEStageTime:
 %endrep
 %undef i
   FMUL QWORD [RSP+8]
-%if %3
+%if %2
   FADD QWORD [RDX+RAX*8]
 %endif
   FSTP QWORD [RSI+RAX*8]
@@ -516,40 +517,41 @@ ODEStageTime:
   RET
 .end:
 %endmacro
-ODE_KARP ODEKarp3,2,1
-ODE_KARP ODEKarp4,3,1
-ODEKarpOut:
-ODE_KARP ODEKarp5,4,1
-ODE_KARP ODEKarp6,5,1
-ODE_KARP ODEKarpErr,5,0
+ODE_KARP ODEKarp3,1,0,1
+ODE_KARP ODEKarp4,1,0,1,2
+ODE_KARP ODEKarp5,1,0,1,2,3
+ODE_KARP ODEKarp6,1,0,1,2,3,4
+ODE_KARP ODEKarpOut,1,0,2,3,5
+ODE_KARP ODEKarpErr,0,0,2,3,4,5
 
 GLOBAL ODEMaxError:function (ODEMaxError.end-ODEMaxError)
 GLOBAL ODEGrow:function (ODEGrow.end-ODEGrow)
 ODEMaxError:
+  PUSH RCX
+  PUSH RAX
+  FLDZ
   XOR EAX,EAX
   TEST RDI,RDI
   JLE .done
-  PUSH RAX
-  PUSH RAX
 .next:
   FLD QWORD [RSI+RAX*8]
   FDIV QWORD [RDX+RAX*8]
   FABS
+  ; Round tmp to F64 before comparing. Keep errmax on the x87 stack.
   FSTP QWORD [RSP]
   FLD QWORD [RSP]
-  FLD QWORD [RSP+8]
-  FCOMIP ST0,ST1
-  FSTP ST0
-  JAE .skip
-  MOV RCX,[RSP]
-  MOV [RSP+8],RCX
-.skip:
+  FXCH ST1
+  FCOMI ST0,ST1
+  FCMOVB ST0,ST1
+  FSTP ST1
   INC RAX
   CMP RAX,RDI
   JL .next
-  POP RCX
-  POP RAX
 .done:
+  FDIV QWORD [RSP+8]
+  FSTP QWORD [RSP]
+  POP RAX
+  POP RCX
   RET
 .end:
 
@@ -628,7 +630,96 @@ ODEKarpStages.execute:
   POP RBP
   RET
 
-HOLYC_COMMAND ODERK5OneStepHC,ODERK5OneStepCpp,1,0,HC_CALL_USER
+%define CMathODE_h_min              136
+%define CMathODE_h_max              144
+%define CMathODE_tolerance_internal  168
+%define CMathODE_state_scale         208
+%define CMathODE_tmp6                272
+%define CMathODE_tmp7                280
+%define RK5_OUT     RBP-48
+%define RK5_ERR     RBP-56
+%define RK5_MAX     RBP-64
+
+; Keep tmpstate and stateerr across retries. The derivative may replace
+; the other fields, including the limits for the next step.
+ODERK5OneStepHC:
+  HC_FRAME_ENTER
+  MOV RAX,[RBP+16]
+  PUSH QWORD [RAX+CMathODE_tmp6]
+  PUSH QWORD [RAX+CMathODE_tmp7]
+  PUSH RAX
+  AND RSP,-16
+.retry:
+  MOV RDI,[RAX+CMathODE_h]
+  MOV RSI,[RAX+CMathODE_h_min]
+  MOV RDX,[RAX+CMathODE_h_max]
+  CALL ClampCpp
+  MOV RCX,[RBP+16]
+  MOV [RCX+CMathODE_h],RAX
+  PUSH RCX
+  CALL ODECashKarpHC
+
+  MOV RAX,[RBP+16]
+  MOV RDI,[RAX+CMathODE_n_internal]
+  MOV RSI,[RK5_ERR]
+  MOV RDX,[RAX+CMathODE_state_scale]
+  MOV RCX,[RAX+CMathODE_tolerance_internal]
+  CALL ODEMaxError
+  MOV [RK5_MAX],RAX
+  MOV RAX,[RBP+16]
+  FLD QWORD [RK5_MAX]
+  FLD1
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JAE .accept
+  MOV RDX,[RAX+CMathODE_h]
+  CMP RDX,[RAX+CMathODE_h_min]
+  JE .accept
+  MOV RDI,RAX
+  MOV RSI,[RK5_MAX]
+  CALL ODERK5Shrink
+  MOV RAX,[RBP+16]
+  JMP .retry
+
+.accept:
+  FLD QWORD [RAX+CMathODE_t]
+  FADD QWORD [RAX+CMathODE_h]
+  FSTP QWORD [RAX+CMathODE_t]
+  FLD QWORD [REL ODEErrCon]
+  FLD QWORD [RK5_MAX]
+  FCOMIP ST0,ST1
+  FSTP ST0
+  JA .grow
+  FLD QWORD [RAX+CMathODE_h]
+  FMUL QWORD [REL .five]
+  FSTP QWORD [RK5_MAX]
+  MOV RDI,[RK5_MAX]
+  JMP .limit
+.grow:
+  MOV RDI,[RK5_MAX]
+  MOV RSI,[REL ODEPgrow]
+  CALL ODEPower
+  MOV RDX,RAX
+  MOV RSI,[REL ODESafety]
+  MOV RAX,[RBP+16]
+  MOV RDI,[RAX+CMathODE_h]
+  CALL ODEGrow
+  MOV RDI,RAX
+  MOV RAX,[RBP+16]
+.limit:
+  MOV RSI,[RAX+CMathODE_h_min]
+  MOV RDX,[RAX+CMathODE_h_max]
+  CALL ClampCpp
+  MOV RDX,[RBP+16]
+  MOV [RDX+CMathODE_h],RAX
+  MOV RDI,[RDX+CMathODE_state_internal]
+  MOV RSI,[RK5_OUT]
+  MOV RCX,[RDX+CMathODE_n_internal]
+  SHL RCX,3
+  REP MOVSB
+  HC_FRAME_LEAVE
+  RET 8
+.five: DQ 5.0
 
 ; ODEsUpdate rounds Abs(state)+Abs(DstateDt*h) before adding tolerance.
 GLOBAL ODEStateScale:function (ODEStateScale.end-ODEStateScale)

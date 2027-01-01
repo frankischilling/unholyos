@@ -588,7 +588,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"DC frames ","3FF DONE"},{"DC copy frames ","3F DONE"},
-      {"Draw controls ","7FF DONE"},{"ODE frames ","7FFF DONE"},
+      {"Draw controls ","7FF DONE"},{"ODE frames ","1FFFF DONE"},
       {"Screen frames ","7F DONE"},{"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
       {"Home frames ","33F 3FF DONE"},

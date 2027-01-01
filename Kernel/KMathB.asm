@@ -7,9 +7,17 @@ GLOBAL SeedHC
 SECTION .text
 BITS 64
 
-GLOBAL ClampHC,MinHC,MaxHC,Pow10I64HC,FloorU64HC,CeilU64HC
+GLOBAL ClampCpp,ClampHC,MinHC,MaxHC,Pow10I64HC,FloorU64HC,CeilU64HC
 GLOBAL RoundI64HC,FloorI64HC,CeilI64HC
 EXTERN pow10_I64
+
+; The native callers pass the same three binary64 values in registers.
+ClampCpp:
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	CALL	ClampHC
+	RET
 
 ; Compare the bound against d. Return the original slot so a selected
 ; NaN keeps its payload and equal zeros keep the first operand's sign.

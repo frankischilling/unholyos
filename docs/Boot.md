@@ -8038,9 +8038,16 @@ for Euler, RK4, Cash–Karp and RK5. It follows a nested slope back to
 eight allocation and release calls. The worker case calls `ODEMPTask`
 inside a local handler so a throw cannot strand a remote CPU.
 A separate Euler case replaces the buffers and changes the step size
-and count inside the callback. The expected line is `ODE frames 7FFF DONE`
-in `test-adam-startup` and on both VMware DVDs. The multiprocessor tests
-also check each live worker's caller and the high bit of `ode->flags`.
+and count inside the callback. A Cash–Karp slope changes those fields
+on its first call. All five calls still use the saved buffers and step
+size, and each reads the new time.
+
+The same probe compares the callback times and twelve arrays for 480
+RK5 steps across six vector lengths and five tolerances. On the stock
+DVD, 294 steps needed another trial. The 5,265 derivative calls gave
+a combined checksum of `3BAB4C66CCB0608C`. The expected line is
+`ODE frames 1FFFF DONE` in `test-adam-startup` and on both VMware DVDs.
+The multiprocessor tests also check each live worker's caller and the high bit of `ode->flags`.
 
 `AdamGraphicsStartupProbe.HC` checks the source links of `GrInit1` and
 `CSprite`, the packed layout, and the two 30-entry sprite lists. The

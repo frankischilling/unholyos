@@ -7851,6 +7851,8 @@ The HolyC entries for the first nine functions in Terry A. Davis's
 `Kernel/KMathB.HC` read the argument slots directly in `Kernel/KMathB.asm`.
 The native sound, ODE, formatting and directory routines still call
 `ClampCpp`, `Pow10I64Cpp` and `CeilU64Cpp` with register arguments.
+`ClampCpp` puts those bits on the stack and calls `ClampHC` so both
+entry points use the same comparisons.
 The x87 comparisons use `FCOMIP` as in `Compiler/BackFB.HC`. For unordered
 inputs, `Min` selects the second operand and `Max` selects the first.
 `Clamp` selects the upper bound when the upper comparison is unordered.
@@ -11762,7 +11764,9 @@ nine ordinary function declarations. The boot check reads their flags,
 argument counts, visibility, help indexes, source lines and opcodes or
 addresses. `Linux/Fixtures/MathEntryProbe.HC` calls `_SQR` directly and
 through a pointer, checks stack balance over 1,024 calls and checks the
-registers after raising -2 to the third power. The pointer case uses the
+registers after raising -2 to the third power. It compares all 1,728
+combinations of 12 inputs to `Clamp` with the register entry. These
+include reversed bounds, negative zero and NaNs. The pointer case uses the
 binary64 result observed for the HolyC decimal literal `0.25`.
 `Compiler/KernelRecords.UCPP` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
@@ -11857,6 +11861,14 @@ Only a normal return clears that CPU's bit in `mp_not_done_flags`.
 `ODEMPSleep` waits for every bit to clear before suspending the workers.
 An uncaught exception on a worker can therefore leave its caller waiting.
 Bit 63 in `ode->flags` passes through unchanged.
+
+The Cash–Karp output and error loops read the six saved slope pointers
+directly. The output uses slopes 1, 3, 4 and 6. The error estimate also
+uses slope 5. `ODERK5OneStep` saves the output and error buffers before
+its retry loop. It reads the count, scale and tolerance after the
+derivatives return. `ODEMaxError` rounds each absolute ratio to binary64
+before comparing it with the running maximum on the x87 stack.
+`ODERK5Shrink` computes the smaller step for a rejected trial.
 
 The Euler, RK4 and Cash–Karp entries call `ODECallDerivative` with the
 current HolyC frame. A slope can inspect the whole path back through

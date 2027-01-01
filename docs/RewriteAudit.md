@@ -93,12 +93,13 @@ argument. For example, `KeyMapFamily` opens the original HolyC body,
 `KeyMapFamilyHC` opens the command adapter and `KeyMapFamilyCpp` opens
 its C++ callee. The drawing routines follow the same rule.
 
-The Euler and RK4 steps now run in `Adam/AMathODE.asm`. Their earlier
+The Euler, RK4 and RK5 steps run in `Adam/AMathODE.asm`. Their earlier
 `Cpp` links follow the loops there. Cash–Karp still has a C++ body.
 Its assembly entry calls it with the HolyC frame and a routine for the
 five intermediate slopes. [ODEFrames.HC](../Linux/Fixtures/ODEFrames.HC)
 checks a six-level call chain from the slope to the task that requested
-a window update.
+a window update. It also checks the five intermediate callbacks after a
+buffer change and compares 480 adaptive steps against the stock DVD.
 
 | Manual name | File | Line |
 | --- | --- | ---: |
