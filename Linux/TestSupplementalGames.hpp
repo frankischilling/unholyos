@@ -311,8 +311,10 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
       if (pose)
         test.cmd("y=330;game_over=FALSE;DCFill(sgdc,WHITE);");
       test.cmd("DrawIt(Fs,sgdc);");
-      test.cmd(R"("        RASTER %X %X %X\n",sgdc->body,sgdc,&sgdc->collision_cnt;)");
-      const auto raster=test.addresses("RASTER ",{640*480,1,8});
+      // Both poses use the same DC. Wait for this draw to finish before reading it.
+      const auto marker="RASTER"+std::to_string(pose)+" ";
+      test.cmd("\"        "+marker+R"(%X %X %X\n",sgdc->body,sgdc,&sgdc->collision_cnt;)");
+      const auto raster=test.addresses(marker,{640*480,1,8});
       const auto image=CaptureCompilerMemory(test.vm,
           test.dir/(name+"-pose-"+std::to_string(pose)+".bin"),raster[0],640*480);
       uint64_t hash=14695981039346656037ULL;
