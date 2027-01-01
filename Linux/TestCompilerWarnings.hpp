@@ -1,7 +1,7 @@
 #pragma once
 
 // DocSave writes the named RED and LTRED colors as palette indexes.
-static void CheckCompilerDiagnostic(std::string_view &doc,std::string_view names,
+inline void CheckCompilerDiagnostic(std::string_view &doc,std::string_view names,
                                     std::string_view message,bool error=false)
 {
   const auto label=error ? " $FG,12$$BK,1$ERROR:$FG$$BK,0$ "sv
@@ -15,7 +15,7 @@ static void CheckCompilerDiagnostic(std::string_view &doc,std::string_view names
   doc.remove_prefix(pos+label.size()+message.size());
 }
 
-static void CheckParserCallers(std::string_view doc)
+inline void CheckParserCallers(std::string_view doc)
 {
   for (const auto *outer:{"&LexStmt2Bin","CmpJoin"}) {
     CheckCompilerDiagnostic(doc,"&LexWarn MemberAdd PrsVarLst PrsStmt","Duplicate type at ");
@@ -34,7 +34,7 @@ static void CheckParserCallers(std::string_view doc)
         "Unexpected parser diagnostic");
 }
 
-static void CheckDirectCallers(std::string_view doc)
+inline void CheckDirectCallers(std::string_view doc)
 {
   CheckCompilerDiagnostic(doc,"&LexWarn &ParenWarning &PCInner &PCOuter",
                           "Unnecessary parenthesis \"test\" ");
@@ -71,7 +71,7 @@ static void CheckDirectCallers(std::string_view doc)
         "Unexpected parser or external diagnostic");
 }
 
-static void CheckAssemblyCallers(std::string_view doc)
+inline void CheckAssemblyCallers(std::string_view doc)
 {
   auto error=[&](std::string_view names,std::string_view message) {
     CheckCompilerDiagnostic(doc,names,message,true);
@@ -137,7 +137,7 @@ static void CheckAssemblyCallers(std::string_view doc)
         "Unexpected assembler diagnostic");
 }
 
-static void CheckLabelCallers(std::string_view doc)
+inline void CheckLabelCallers(std::string_view doc)
 {
   constexpr auto direct="&COCDel &LCDelete &LCQueue &LabelCallerProbe"sv;
   CheckCompilerDiagnostic(doc,direct,"Unused label lc_asm\n");

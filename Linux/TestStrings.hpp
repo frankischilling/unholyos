@@ -2,10 +2,10 @@
 
 #include "TestProbeCatalog.hpp"
 
-constexpr std::string_view str_scan_exceptions[]{
+inline constexpr std::string_view str_scan_exceptions[]{
     "Scan", "Scan", "Scan", "Scan", "Scan", "Scan", "UndefDef", "Scan",
     "Scan", "Scan", "Scan", "Scan", "Scan", "Scan", "Scan",     "Scan"};
-constexpr auto scan_caller_exceptions=[] {
+inline constexpr auto scan_caller_exceptions=[] {
   std::array<std::string_view,42> tags;
   tags.fill("UndefDef");
   std::copy_n(str_scan_exceptions,16,tags.begin());
@@ -14,13 +14,13 @@ constexpr auto scan_caller_exceptions=[] {
   tags[40]="StrPrint";
   return tags;
 }();
-constexpr std::string_view sort_exceptions[]{
+inline constexpr std::string_view sort_exceptions[]{
     "SortStop","SortStop","SortStop","SortStop","SortStop",
     "SortStop","SortStop","SortStop","SortStop","SortStop"};
-constexpr std::string_view scan_flag_exceptions[]{"ScanFlag","ScanFlag","ScanFlag"};
-constexpr std::string_view doc_scan_exceptions[]{"Scan"};
+inline constexpr std::string_view scan_flag_exceptions[]{"ScanFlag","ScanFlag","ScanFlag"};
+inline constexpr std::string_view doc_scan_exceptions[]{"Scan"};
 
-constexpr std::string_view str_scan_output =
+inline constexpr std::string_view str_scan_output =
     "scan integers 12 42 11 18\n"
     "scan width xyz 7\n"
     "scan f 3FF4000000000001 C004000000000000 4072BFFFFFFFFFFE "
@@ -38,7 +38,7 @@ constexpr std::string_view str_scan_output =
     "scan indirect 100\n"
     "StrScan probe 7FFF\n";
 
-constexpr std::string_view string_utilities_output =
+inline constexpr std::string_view string_utilities_output =
     "SU trans 2E9A23E338C6D125 99E18322ABC1A045 A9D54056C2DF1575 "
     "50806DBE1A95A848\n"
     "SU allocated BE99495FCBE0B285\n"
@@ -46,7 +46,7 @@ constexpr std::string_view string_utilities_output =
     "SU empty 0 0 0 0 4 4 -1 -1\n"
     "String utilities 7FFF\n";
 
-constexpr std::string_view float_scan_output =
+inline constexpr std::string_view float_scan_output =
     "FS empty 0 0\n"
     "FS space 0 4\n"
     "FS zero 0 1\n"
@@ -93,7 +93,7 @@ constexpr std::string_view float_scan_output =
     "FS signspace 8000000000000000 1\n"
     "FS DONE\n";
 
-constexpr std::string_view date_scan_output =
+inline constexpr std::string_view date_scan_output =
     "DS boundary B47D400000000 B47EC00000000 B47D100000000 B491D00000000\n"
     "DS space B47D400000000 B47EC00000000 B47D100000000 B491D00000000\n"
     "DS suffix B47F000000000 B47B100000000 B47B100000000 B492000000000\n"
@@ -102,7 +102,7 @@ constexpr std::string_view date_scan_output =
     "DS zero month 4 338 40000000 40000000 4 338\n"
     "Date scan 7F\n";
 
-constexpr std::string_view string_compare_output =
+inline constexpr std::string_view string_compare_output =
     "SC empty 0 0 0 1\n"
     "SC left -1 -1 -1 1\n"
     "SC right 1 1 1 1\n"
@@ -128,12 +128,12 @@ constexpr std::string_view string_compare_output =
     "SC upper ED25B86AE3E78265 0\n"
     "SC DONE\n";
 
-constexpr std::string_view segment_print_exceptions[]{"OutMem","OutMem"};
-constexpr CTextProbe segment_print_probe{
+inline constexpr std::string_view segment_print_exceptions[]{"OutMem","OutMem"};
+inline constexpr CTextProbe segment_print_probe{
     "segment-print","/SegPrintProbe.HC","/SegPrintProbe.BIN.Z",
     "Segment print ","DONE","Segment print 3FFFF DONE\n",segment_print_exceptions,true};
 
-constexpr CTextProbe string_probes[]{
+inline constexpr CTextProbe string_probes[]{
     segment_print_probe,
     {"scan-callers","/ScanCallers.HC","/ScanCallers.BIN.Z","Scan callers ","DONE",
      "Scan callers 3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE\n",scan_caller_exceptions,true},
@@ -167,7 +167,7 @@ constexpr CTextProbe string_probes[]{
     {"segment-fields", "/SegFields.HC", "/SegFields.BIN.Z",
      "Segment fields ", "DONE", "Segment fields 3FF DONE\n", {}, true}};
 
-static std::string TextProbeOutput(std::string_view serial,
+inline std::string TextProbeOutput(std::string_view serial,
                                    const CTextProbe &probe, const char *path)
 {
   auto output=ProgramTextOutput(serial, path, '1');
@@ -211,7 +211,7 @@ static std::string TextProbeOutput(std::string_view serial,
   return output;
 }
 
-static void CheckTextProbes(std::string_view serial,
+inline void CheckTextProbes(std::string_view serial,
                             std::span<const CTextProbe> probes)
 {
   for (const auto &probe : probes)
@@ -227,7 +227,7 @@ static void CheckTextProbes(std::string_view serial,
     }
 }
 
-static void RecordTextProbes(std::string_view serial,
+inline void RecordTextProbes(std::string_view serial,
                              std::span<const CTextProbe> probes,
                              const fs::path &dir)
 {

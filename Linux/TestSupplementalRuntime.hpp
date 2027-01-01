@@ -1,8 +1,6 @@
 #pragma once
 #include "TestBitmapMovie.hpp"
 
-static void ChangeDVD(CMonitor &vm,const fs::path &media);
-
 static void UploadSupplementalSource(CCharacterGraphicsTest &test,
                                      const fs::path &source,std::string path={})
 {

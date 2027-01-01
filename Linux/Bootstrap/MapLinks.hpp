@@ -5,7 +5,7 @@
 
 // Consume the plain DolDoc links after the numbered debugger attachments.
 template<typename Visit>
-static void MapLabels(std::string_view text,Visit visit)
+inline void MapLabels(std::string_view text,Visit visit)
 {
   constexpr std::string_view prefix="$LK,\"",middle="\",A=\"FL:::/",suffix="\"$";
   while (!text.empty()) {

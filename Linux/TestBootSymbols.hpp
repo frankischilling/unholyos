@@ -20,7 +20,7 @@ struct CBootSymbols
   }
 };
 
-static std::string ReadGuestName(CMonitor &vm, uint64_t address, size_t limit = 256)
+inline std::string ReadGuestName(CMonitor &vm, uint64_t address, size_t limit = 256)
 {
   Check(address >= 16, "Missing boot symbol name");
   std::string name;
@@ -41,7 +41,7 @@ using CBootBindings=std::set<std::pair<std::string,uint64_t>>;
 // StartOS removes an older export when a typed definition takes its
 // name. The loader still used the original address to relocate imports.
 // Read those addresses from the kernel in RAM and the compiler on disc.
-static void BootPublishedSymbols(CMonitor &vm,CBootSymbols &symbols,const Bytes *compiler,
+inline void BootPublishedSymbols(CMonitor &vm,CBootSymbols &symbols,const Bytes *compiler,
                                  const CBootBindings &bindings,const std::set<std::string> &rebuilt)
 {
   auto loaded=[&](const std::string &name,uint64_t value) {
@@ -114,7 +114,7 @@ static void BootPublishedSymbols(CMonitor &vm,CBootSymbols &symbols,const Bytes 
       symbols.kernel_names.insert(key);
 }
 
-static CBootSymbols ReadBootSymbols(CMonitor &vm,const Bytes *compiler=nullptr,
+inline CBootSymbols ReadBootSymbols(CMonitor &vm,const Bytes *compiler=nullptr,
                                     const std::set<std::string> &edits={})
 {
   CBootSymbols symbols;
@@ -186,7 +186,7 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm,const Bytes *compiler=nullptr,
 
 // Match SYS_HASH_STR in Kernel/KHashA.HC without modifying the guest's
 // use counts. StartOS replaces matching exports with the typed headers.
-static constexpr uint64_t BootSymbolHash(std::string_view name)
+inline constexpr uint64_t BootSymbolHash(std::string_view name)
 {
   uint64_t hash=0;
   for (unsigned char ch:name)
@@ -196,7 +196,7 @@ static constexpr uint64_t BootSymbolHash(std::string_view name)
 
 static_assert(BootSymbolHash("TempleOS")==0x5DC5);
 
-static uint64_t ReadBootExport(CMonitor &vm,std::string_view name)
+inline uint64_t ReadBootExport(CMonitor &vm,std::string_view name)
 {
   std::set<uint64_t> seen,tables;
   auto table=ReadPhysical<1>(vm,0x100300+0x3D0)[0];

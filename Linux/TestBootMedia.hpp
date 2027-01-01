@@ -37,17 +37,17 @@ using namespace std::chrono_literals;
 using Clock = std::chrono::steady_clock;
 using namespace std::string_view_literals;
 
-constexpr auto DVD_PORT_PROMPT="CD/DVD I/O Port Base0: 0x";
-constexpr auto DVD_UNIT_PROMPT="Unit (0 or 1): ";
-constexpr std::string_view BOOT_MARKER =
+inline constexpr auto DVD_PORT_PROMPT="CD/DVD I/O Port Base0: 0x";
+inline constexpr auto DVD_UNIT_PROMPT="Unit (0 or 1): ";
+inline constexpr std::string_view BOOT_MARKER =
     "UnholyOS: kernel entered in 64-bit mode";
-constexpr std::string_view COMPILER_FAILURE_MARKER =
+inline constexpr std::string_view COMPILER_FAILURE_MARKER =
     "UnholyOS: Could not load compiler module\r\n";
-constexpr std::string_view COMPILER_BIND_FAILURE_MARKER =
+inline constexpr std::string_view COMPILER_BIND_FAILURE_MARKER =
     "UnholyOS: Could not bind compiler imports\r\n";
-constexpr std::string_view COMPILER_INIT_FAILURE_MARKER =
+inline constexpr std::string_view COMPILER_INIT_FAILURE_MARKER =
     "UnholyOS: Could not initialize compiler module\r\n";
-constexpr std::string_view ADAM_SOURCE_FAILURE_MARKER =
+inline constexpr std::string_view ADAM_SOURCE_FAILURE_MARKER =
     "UnholyOS: Could not load Adam sources\r\n";
 
 enum class CBootPhase
@@ -69,24 +69,24 @@ enum class CBootPhase
   AdamSourceFailed
 };
 
-static bool CompilerLoaded(CBootPhase phase)
+inline bool CompilerLoaded(CBootPhase phase)
 {
   return phase != CBootPhase::CompilerUnavailable &&
          phase != CBootPhase::CompilerInvalid;
 }
 
-static bool CompilerBound(CBootPhase phase)
+inline bool CompilerBound(CBootPhase phase)
 {
   return phase == CBootPhase::Desktop || phase == CBootPhase::OpcodeUnavailable ||
          phase == CBootPhase::OpcodeInvalid || phase == CBootPhase::AdamSourceFailed;
 }
 
-static bool CompilerInitialized(CBootPhase phase)
+inline bool CompilerInitialized(CBootPhase phase)
 {
   return phase == CBootPhase::Desktop || phase == CBootPhase::AdamSourceFailed;
 }
 
-static std::string_view CompilerFailureMarker(CBootPhase phase)
+inline std::string_view CompilerFailureMarker(CBootPhase phase)
 {
   if (phase == CBootPhase::AdamSourceFailed)
     return ADAM_SOURCE_FAILURE_MARKER;
@@ -96,13 +96,13 @@ static std::string_view CompilerFailureMarker(CBootPhase phase)
                               : COMPILER_BIND_FAILURE_MARKER;
 }
 
-static void Check(bool ok, const char *msg)
+inline void Check(bool ok, const char *msg)
 {
   if (!ok)
     throw std::runtime_error(msg);
 }
 
-static std::string ReadText(const fs::path &path)
+inline std::string ReadText(const fs::path &path)
 {
   std::ifstream file(path);
   std::ostringstream out;
@@ -110,13 +110,13 @@ static std::string ReadText(const fs::path &path)
   return out.str();
 }
 
-static std::string ProgramFinish(const char *path, char checks)
+inline std::string ProgramFinish(const char *path, char checks)
 {
   return std::string("UnholyOS: finished ") + path +
          ", checks 0x000000000000000" + checks + "\r\n";
 }
 
-static std::string_view ProgramOutput(std::string_view serial, const char *path,
+inline std::string_view ProgramOutput(std::string_view serial, const char *path,
                                      char checks = '3')
 {
   auto start = std::string("UnholyOS: executing ") + path + "\r\n";
@@ -133,7 +133,7 @@ static std::string_view ProgramOutput(std::string_view serial, const char *path,
 
 // The serial port carries the DolDoc colors that the screen consumes.
 // DiagOutputProbe checks both labels byte for byte at the output hook.
-static std::string DiagnosticText(std::string_view serial)
+inline std::string DiagnosticText(std::string_view serial)
 {
   std::string text(serial);
   auto label=[&](std::string_view marked,std::string_view visible) {
@@ -148,7 +148,7 @@ static std::string DiagnosticText(std::string_view serial)
   return text;
 }
 
-static std::string ProgramTextOutput(std::string_view serial, const char *path,
+inline std::string ProgramTextOutput(std::string_view serial, const char *path,
                                      char checks)
 {
   static const std::regex local_warning(
@@ -159,7 +159,7 @@ static std::string ProgramTextOutput(std::string_view serial, const char *path,
                             local_warning, "");
 }
 
-static void CheckProgramOutput(std::string_view serial, const char *path,
+inline void CheckProgramOutput(std::string_view serial, const char *path,
                                std::string_view expected, char checks = '3')
 {
   const auto actual=ProgramTextOutput(serial,path,checks);
@@ -188,7 +188,7 @@ struct CBootMedia
   CBootHelpFiles help_files;
 };
 
-constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
+inline constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexStmt2Bin",
                                                    "ExePutS",
                                                    "ClassMemberLstDel",
@@ -205,9 +205,9 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
                                                    "LexExpression2Bin",
                                                    "ExeFile",
                                                    "LexExceptReport"};
-constexpr std::string_view compiler_ctrl_names[]{
+inline constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseSrc"};
-constexpr std::string_view compiler_public_names[]{
+inline constexpr std::string_view compiler_public_names[]{
     "KeyMapKeyMStrPrint", "KeyMapKeyPrint", "KeyMapCtrlAltFamily",
     "KMComparePrepare", "KMCompare", "KeyMapFamily2", "KeyMapFamily", "KeyMap",
     "TipOfDay", "SettingsPush", "SettingsPop2", "SettingsPop",
@@ -363,15 +363,15 @@ constexpr std::string_view compiler_public_names[]{
     "CursorRem", "Collapse", "DocOpt",
     "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite",
     "ProfTimerInt", "Prof", "ProfCompare", "ProfRep"};
-constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
-constexpr std::string_view compiler_sprite_resource_name =
+inline constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
+inline constexpr std::string_view compiler_sprite_resource_name =
     "__unholyos_sysv.DocSpriteResourceCpp";
-constexpr std::string_view compiler_adam_startup_name = "__unholyos_sysv.MakeAdam";
-constexpr std::string_view compiler_home_startup_name = "__unholyos_sysv.MakeHome";
-constexpr const char *adam_math_names[]{
+inline constexpr std::string_view compiler_adam_startup_name = "__unholyos_sysv.MakeAdam";
+inline constexpr std::string_view compiler_home_startup_name = "__unholyos_sysv.MakeHome";
+inline constexpr const char *adam_math_names[]{
     "R2P","P2R","Wrap","DistSqrI64","ASin","ACos","Sinh","Cosh",
     "CAdd","CSub","CMul","CDiv","CScale","CCopy","CEqu","CPoly"};
-constexpr const char *adam_ode_names[]{
+inline constexpr const char *adam_ode_names[]{
     "ODERstPtrs", "ODENew", "ODEPause", "ODEDel",
     "ODESize", "ODESetMassesPtrs", "ODEState2Internal", "ODEInternal2State",
     "ODERenum", "MassFind", "SpringFind", "MassOrSpringFind",
@@ -379,13 +379,13 @@ constexpr const char *adam_ode_names[]{
     "ODEApplyAccelerationLimit", "ODEMPTask", "ODEMPWake", "ODEMPSleep",
     "ODECallMPDerivative", "ODECallDerivative", "ODEOneStep", "ODERK4OneStep",
     "ODECashKarp", "ODERK5OneStep", "ODEsUpdate"};
-constexpr const char *adam_task_names[]{
+inline constexpr const char *adam_task_names[]{
     "TaskMemAlloced", "TaskMemUsed", "HeapRep", "IsInHeapCtrl",
     "HeapCtrlWalk", "IsInHeap", "HeapWalk", "TaskRepTask", "TaskRep",
     "HeapLogMAlloc", "HeapLogFree", "HeapLog", "HeapLogAddrRep", "HeapLogSizeRep",
     "TSSSize", "PenBrushesSize", "ScrnZoomTablesSize", "TaskStkSize",
     "TaskQueSize", "BlkDevsSize", "DrvsSize", "MemRepTask", "MemRep"};
-constexpr const char *adam_mesh_names[]{
+inline constexpr const char *adam_mesh_names[]{
     "MeshVertexNew", "MeshTriNew", "MeshVertexFindScrPt", "MeshVertexFindNum",
     "MeshTriDel", "MeshVertexDel", "MeshFence", "MeshPolygon",
     "MeshPrism", "MeshVertexSelAll", "MeshTriSelAll", "MeshVertexIgnoreSet",
@@ -397,7 +397,7 @@ constexpr const char *adam_mesh_names[]{
     "MeshClipCopy", "MeshClipCut", "MeshClipDel", "MeshClipPaste",
     "DrawIt", "MeshInit", "MeshLoad", "MeshSize",
     "MeshSave", "MeshCleanUp", "MeshUpdateMenu", "SpriteMeshEd"};
-constexpr const char *adam_sprite_edit_names[]{
+inline constexpr const char *adam_sprite_edit_names[]{
     "SpriteSideBar2SpriteQue", "SpriteSideBarPickNew", "SpriteSideBarTask2",
     "SpriteTransformCircle", "SpriteTransformEllipse", "SpriteTransformRect",
     "SpriteTransformBitMap", "SpriteTransformQue",
@@ -409,15 +409,15 @@ constexpr const char *adam_sprite_edit_names[]{
     "SMPolygon", "SMPolyLineFamily", "SMPolyPoint", "SMTextFamily", "SMBitMap",
     "SMMesh", "SMShiftableMesh", "SMTaskTitleSet", "SpriteMainEd",
     "EdSpriteIns", "EdSpriteEd"};
-constexpr const char *adam_gr_init_names[]{
+inline constexpr const char *adam_gr_init_names[]{
     "GrInit1", "GrSetUpTables", "WinZBufFill", "WinZBufUpdate", "GrInit2"};
-constexpr const char *adam_bitmap_editor_names[]{
+inline constexpr const char *adam_bitmap_editor_names[]{
     "GrInit4", "PopUpSpriteBitMap", "GrBitMapEdPrepPersistentDC",
     "GrBitMapEdTrimToExtents", "GrBitMapEdAddOutline", "GrBitMapEdEtch",
     "SpriteBitMapEd"};
 // Measured on the pinned TempleOS DVD after MakeAdam. These routines
 // leave R9 free for a live value across the call.
-constexpr bool AdamEntryMasks(std::string_view name,uint64_t masks)
+inline constexpr bool AdamEntryMasks(std::string_view name,uint64_t masks)
 {
   constexpr std::string_view saves_r9[]{
       "ACos","ASin","CAdd","CCopy","CEqu","CScale","CSub",
@@ -435,10 +435,10 @@ constexpr bool AdamEntryMasks(std::string_view name,uint64_t masks)
   return (masks>>32)==expected && (masks&0x33F)==expected;
 }
 
-constexpr std::string_view compiler_status_name =
+inline constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
-constexpr std::string_view compiler_types_name = "internal_types_table";
-constexpr std::string_view compiler_glbls_name = "cmp";
+inline constexpr std::string_view compiler_types_name = "internal_types_table";
+inline constexpr std::string_view compiler_glbls_name = "cmp";
 
 // TempleOS Compiler/CInit.HC fields and names, Terry A. Davis.
 // C++ initializes the unused name bytes to zero.
@@ -447,7 +447,7 @@ struct CExpectedInternalType
   uint8_t type, size;
   char name[8];
 };
-constexpr CExpectedInternalType compiler_internal_types[]{
+inline constexpr CExpectedInternalType compiler_internal_types[]{
     {2, 0, "I0i"},  {2, 0, "I0"},    {3, 0, "U0i"},   {3, 0, "U0"},
     {4, 1, "I8i"},  {4, 1, "I8"},    {4, 1, "Bool"},  {5, 1, "U8i"},
     {5, 1, "U8"},   {6, 2, "I16i"},  {7, 2, "U16i"},  {8, 4, "I32i"},
@@ -455,7 +455,7 @@ constexpr CExpectedInternalType compiler_internal_types[]{
     {14, 8, "F64"}};
 static_assert(sizeof(CExpectedInternalType) == 10 &&
               sizeof(compiler_internal_types) == 170);
-constexpr auto compiler_internal_type_bytes =
+inline constexpr auto compiler_internal_type_bytes =
     std::bit_cast<std::array<uint8_t, 170>>(compiler_internal_types);
 
 struct CCompilerRecord
@@ -467,7 +467,7 @@ struct CCompilerRecord
   std::vector<uint32_t> offsets;
 };
 
-static std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
+inline std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
 {
   Check(image.size() >= 33 && HasBytes(image, 4, "TOSB") &&
             ReadLE(image, 8, 8) == INT64_MAX &&
@@ -528,7 +528,7 @@ static std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
   return records;
 }
 
-static void CheckCompilerTemplates(const Bytes &image,
+inline void CheckCompilerTemplates(const Bytes &image,
                                    const std::vector<CCompilerRecord> &records)
 {
   std::set<uint32_t> patches;
@@ -566,7 +566,7 @@ static void CheckCompilerTemplates(const Bytes &image,
   }
 }
 
-static size_t
+inline size_t
 CompilerInternalTypesOffset(const Bytes &image,
                             const std::vector<CCompilerRecord> &records)
 {
@@ -588,7 +588,7 @@ CompilerInternalTypesOffset(const Bytes &image,
   return offset;
 }
 
-static Bytes CompilerVariant(Bytes image, CBootPhase phase)
+inline Bytes CompilerVariant(Bytes image, CBootPhase phase)
 {
   if (phase == CBootPhase::CompilerInvalid) {
     Check(HasBytes(image, 4, "TOSB"), "Missing compiler signature to corrupt");
@@ -650,10 +650,10 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
   return image;
 }
 
-static std::string_view RedSeaName(const Bytes &image, size_t entry);
-static size_t RedSeaDirectory(const Bytes &image, uint64_t cluster);
+std::string_view RedSeaName(const Bytes &image, size_t entry);
+size_t RedSeaDirectory(const Bytes &image, uint64_t cluster);
 
-static size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
+inline size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
                                     std::string_view name)
 {
   constexpr size_t blk = 512;
@@ -668,7 +668,7 @@ static size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
   return 0;
 }
 
-static size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
+inline size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
                               std::string_view name)
 {
   if (auto entry = FindRedSeaEntryOrZero(disc, directory, name))
@@ -676,7 +676,7 @@ static size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
   throw std::runtime_error("Missing RedSea entry " + std::string(name));
 }
 
-static CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
+inline CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
 {
   CBootHelpFiles files;
   for (const auto part:{"Doc","Source"}) {
@@ -707,7 +707,7 @@ static CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
   return files;
 }
 
-static void VerifyStartDoc(const Bytes &disc, uint64_t root)
+inline void VerifyStartDoc(const Bytes &disc, uint64_t root)
 {
   constexpr size_t blk = 512;
   auto entry = FindRedSeaEntry(disc, root, "Doc");
@@ -727,7 +727,7 @@ static void VerifyStartDoc(const Bytes &disc, uint64_t root)
   Check(hash == 0x0C20EFB983195E6C0ULL, "Start.DD.Z differs from TempleOS");
 }
 
-static void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
+inline void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
                                   CBootPhase phase)
 {
   constexpr size_t blk = 512;
@@ -757,7 +757,7 @@ static void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
         "Packaged Compiler/OpCodes.DD differs from the reference source");
 }
 
-static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
+inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                   const fs::path &kernel_path, CBootPhase phase)
 {
   constexpr size_t blk = 512;
@@ -1235,7 +1235,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   return expected;
 }
 
-static void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
+inline void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
                                   const char *name = "HostModuleProbe.BIN",
                                   const char *directory = nullptr)
 {
@@ -1261,7 +1261,7 @@ static void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
   std::cout << "Verified " << size << " packaged host module bytes\n";
 }
 
-static uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
+inline uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
                                      std::string_view name)
 {
   constexpr size_t blk = 512;
@@ -1279,7 +1279,7 @@ static uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
   return clus;
 }
 
-static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
+inline void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
 {
   constexpr size_t blk = 512;
   const auto home = VerifyMediaDirectory(disc, root, "Home");
@@ -1316,7 +1316,7 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
   Check(expected.empty(), "Missing directory under RedSea Home");
 }
 
-static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
+inline CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
                               CBootPhase media_phase = CBootPhase::Desktop,
                               bool supplemental = false,
                               const Bytes *expected_disc = nullptr)

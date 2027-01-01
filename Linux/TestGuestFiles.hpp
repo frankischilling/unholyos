@@ -118,7 +118,7 @@ static void VerifyFAT32StreamOutput(std::string_view output,bool reboot)
   std::cout<<actual;
 }
 
-static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &image,
+fs::path CaptureGuestFile(CMonitor &vm, const fs::path &image,
                                  uint64_t addr, uint64_t size)
 {
   vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
@@ -128,7 +128,7 @@ static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &image,
   return image;
 }
 
-static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
+fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
                                  const std::string &output, const char *name)
 {
   auto prefix = std::string("UnholyOS: guest file /") + name + ", address ";
@@ -211,7 +211,7 @@ static void VerifyMusic(CMonitor &vm, const fs::path &dir,
         "Music notes did not advance in time");
 }
 
-static std::string_view RedSeaName(const Bytes &image, size_t entry)
+std::string_view RedSeaName(const Bytes &image, size_t entry)
 {
   const char *name = reinterpret_cast<const char *>(image.data() + entry + 2);
   auto *end = std::find(name, name + 38, '\0');
@@ -219,7 +219,7 @@ static std::string_view RedSeaName(const Bytes &image, size_t entry)
   return {name, static_cast<size_t>(end - name)};
 }
 
-static size_t RedSeaDirectory(const Bytes &image, uint64_t cluster)
+size_t RedSeaDirectory(const Bytes &image, uint64_t cluster)
 {
   Check(cluster < image.size() / 512, "RedSea directory starts outside the image");
   size_t pos = cluster * 512;

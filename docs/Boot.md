@@ -237,6 +237,13 @@ controller, the kernel cannot mount the DVD. Select Clang with
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
 To rebuild the boot test driver, run `make build/Linux/TestBoot`.
+Use `make -j4 build/Linux/TestBoot` to compile four parts at once.
+`TestBoot.cpp` handles the command line, desktop sessions and boot cases.
+`TestDistroBoot.cpp` drives the distribution tests. `TestBootChecks.cpp`
+checks the guest heap, help links, programs and graphics demos. The heap
+and help checks share the tables of kernel and Adam declarations.
+Changes to `TestBootDriver.hpp` rebuild all three parts.
+
 Make compiles the expected output in `Linux/TestProbeCatalog.cpp` separately
 from the driver. When adding a probe or a group that the driver calls by
 name, list it in `Linux/TestProbeDefinitions.inc`. Editing the strings in
@@ -387,7 +394,7 @@ jobs started in the first wave. GCC took 281 seconds and Clang took
 241 seconds, including the wait for the other 16 jobs. Keeping both
 workflows at 20 jobs lets them start together when 40 runners are free.
 
-Eight GCC and Clang runs for #1606 and #1607 supplied the latest timings.
+Eight GCC and Clang runs for #1606 and #1607 measured the Adam failure tests.
 The supplemental installation took up to 112 seconds on a runner that
 also booted the RAM disk on four CPUs. The Adam failure tests took up
 to 113 seconds together. `test-compiler-failures-adam-core` handles the

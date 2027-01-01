@@ -15,7 +15,7 @@ static bool DolDocHelpMode(std::string_view mode)
          mode=="--doldoc-guides" || mode=="--doldoc-guides-hd";
 }
 
-static bool DistroHardDrive(std::string_view mode)
+bool DistroHardDrive(std::string_view mode)
 {
   return mode=="--doldoc-guides-hd" || mode=="--distro-hd-startup" ||
          mode=="--doldoc-editor-hd" || mode=="--doldoc-sources-hd" ||
@@ -24,7 +24,7 @@ static bool DistroHardDrive(std::string_view mode)
          mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";
 }
 
-static bool IsDistroBootMode(std::string_view mode)
+bool IsDistroBootMode(std::string_view mode)
 {
   return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
       mode == "--multicore-load" || mode=="--ostest-disk" ||
@@ -247,7 +247,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--original-startup-hd" || mode == "--invalid-startup-global";
 }
 
-static bool IsDistroBootCpuMode(std::string_view mode)
+bool IsDistroBootCpuMode(std::string_view mode)
 {
   if (mode.ends_with("-reference"))
     mode.remove_suffix(sizeof("-reference")-1);

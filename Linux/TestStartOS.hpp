@@ -1,6 +1,6 @@
 #pragma once
 
-static size_t CheckStartupReport(std::string_view serial,std::string_view prefix,bool logged)
+inline size_t CheckStartupReport(std::string_view serial,std::string_view prefix,bool logged)
 {
   auto report=serial.find(prefix);
   Check(report!=serial.npos,"Missing startup exception");
@@ -18,7 +18,7 @@ static size_t CheckStartupReport(std::string_view serial,std::string_view prefix
   return report;
 }
 
-static void CheckStartupServer(CMonitor &vm)
+inline void CheckStartupServer(CMonitor &vm)
 {
   const auto level=ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_RUN_LEVEL"),'w')[0];
   constexpr auto mask=RLF_COMPILER|RLF_HOME|RLF_ADAM_SERVER;
@@ -26,7 +26,7 @@ static void CheckStartupServer(CMonitor &vm)
         "Expected Adam's server to start without Home");
 }
 
-static int TestStartupSpawn(char **argv)
+inline int TestStartupSpawn(char **argv)
 {
   auto dir=fs::absolute(argv[4]);
   try {
@@ -50,7 +50,7 @@ static int TestStartupSpawn(char **argv)
   }
 }
 
-static void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;",bool hold_enter=false)
+inline void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;",bool hold_enter=false)
 {
   const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
   Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
@@ -58,7 +58,7 @@ static void ResumeStartupDebugger(CMonitor &vm,std::string_view command="G;",boo
   TypeGuestLine(vm,command,hold_enter);
 }
 
-static int TestInvalidStartupGlobal(CMonitor &vm,const fs::path &serial)
+inline int TestInvalidStartupGlobal(CMonitor &vm,const fs::path &serial)
 {
   const auto prompt=vm.WaitSerial(serial,"T:/>");
   const auto invalid=prompt.find("Invalid bootstrap global alias");
@@ -79,7 +79,7 @@ static int TestInvalidStartupGlobal(CMonitor &vm,const fs::path &serial)
   return 0;
 }
 
-static int TestStartupExceptions(char **argv)
+inline int TestStartupExceptions(char **argv)
 {
   const auto dir=fs::absolute(argv[8]);
   try {

@@ -2,7 +2,7 @@
 
 #include "TestDontProbe.hpp"
 
-#include "TestDistroBoot.hpp"
+#include "TestStartOS.hpp"
 
 constexpr std::string_view capture_probe_output =
     "&FileRead &GRRead &GRScrnCaptureRead &CaptureProbe "

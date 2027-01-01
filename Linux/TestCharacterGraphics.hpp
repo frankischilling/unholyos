@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-constexpr std::string_view flood_fill_output =
+inline constexpr std::string_view flood_fill_output =
     "fill region 48 A1B582AFB5972DE5\n"
     "fill boundary 48 8421AE126C7CED25\n"
     "fill dither 128 B16124DE9090DEA5\n"
@@ -12,7 +12,7 @@ constexpr std::string_view flood_fill_output =
     "fill transform 12 DA390E6207FC8CB5 796135481584641D\n"
     "flood fill 1FF\n";
 
-constexpr std::string_view music_precision_output =
+inline constexpr std::string_view music_precision_output =
     "MP initial 3FF0000000000000 4004000000000000 3FECCCCCCCCCCCCD\n"
     "MP reset 3FF0000000000000 4004000000000000 3FECCCCCCCCCCCCD\n"
     "MP literal 3FD0000000000001 4004000000000000 3FECCCCCCCCCCCCD\n"
@@ -58,7 +58,7 @@ constexpr std::string_view music_precision_output =
     "MP time 3FEFFFFFFFFFFFFF 3FF8000000000001 4010624DD2F1A9FD\n"
     "MP DONE\n";
 
-constexpr std::string_view math_helpers_output =
+inline constexpr std::string_view math_helpers_output =
     "round -21 -20 -30 -20\n"
     "round -20 -20 -20 -20\n"
     "round -19 -10 -20 -20\n"
@@ -85,12 +85,18 @@ constexpr std::string_view math_helpers_output =
     "math indirect -10 20\n"
     "Math helpers done\n";
 
-constexpr std::string_view sprite_flood_output =
+inline constexpr std::string_view sprite_flood_output =
     "sprite flood stream 95BB364C84E33F56\n"
     "sprite flood single 026661834AEEFF05 66901F20C6B79EE1\n"
     "sprite flood F\n";
 
-constexpr CTextProbe blot_probes[]{
+inline constexpr std::string_view composite_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+inline constexpr CTextProbe composite_probe{
+    "gr-composite","/GrCompositeProbe.HC","/GrCompositeProbe.BIN.Z",
+    "Composite heap ","DONE","Composite heap FFF DONE\n",composite_exceptions,true};
+
+inline constexpr CTextProbe blot_probes[]{
     {"blot", "/BlotWordProbe.HC", "", "Transparent blot errors", "Opaque blot errors",
      "Transparent blot errors 0\nGlyph word errors 0\nFlood word errors 0\nOpaque blot errors 0\n",
      {}, true},
@@ -99,13 +105,13 @@ constexpr CTextProbe blot_probes[]{
     {"blot-corners", "/BlotCornersProbe.HC", "", "Blot corners ", "DONE",
      "Blot corners 0 DONE\n", {}, true}};
 
-constexpr CTextProbe math_probes[]{{"math-helpers", "/MathHelpersProbe.HC",
+inline constexpr CTextProbe math_probes[]{{"math-helpers", "/MathHelpersProbe.HC",
                                     "/MathHelpersProbe.BIN.Z", "round -21 ",
                                     "Math helpers done", math_helpers_output}};
-constexpr CTextProbe music_precision_probes[]{
+inline constexpr CTextProbe music_precision_probes[]{
     {"music-precision", "/MusicPrecision.HC", "/MusicPrecision.BIN.Z",
      "MP initial ", "MP DONE", music_precision_output}};
-constexpr std::string_view waveform_output =
+inline constexpr std::string_view waveform_output =
     "WSaw F6CA3FD7003C2305 B051024DD6A03093 16B9595DFE3B3F05 242941C922C21D8E\n"
     "ESaw 694225FA29725D4F D7E4FCFA299D713D E90225FA29725D4F 694225FA29725D4F\n"
     "WFullSaw 1F923FD7003C2305 3DF44450134EF049 A203941113C63005 D598BE45B782038D\n"
@@ -120,20 +126,20 @@ constexpr std::string_view waveform_output =
     "EFullTri 9DB225FA29725D4F D7E4FCFA299D713D E90225FA29725D4F 9DB225FA29725D4F\n"
     "Wave direct 3FD0000000000000\n"
     "Waveforms done\n";
-constexpr CTextProbe doc_song_probes[]{
+inline constexpr CTextProbe doc_song_probes[]{
     {"doc-song", "/DocSongProbe.HC", "", "Doc songs ", "Doc songs ",
      "Doc songs FF\n", {}, true}};
 
-constexpr CTextProbe sound_effects_probes[]{
+inline constexpr CTextProbe sound_effects_probes[]{
     {"scrncast-flags","/ScrnCastProbe.HC","/ScrnCastProbe.BIN.Z",
      "Capture flags "," DONE","Capture flags 1FF DONE\n"},
     {"sound-effects", "/SoundEffectsProbe.HC", "/SoundEffectsProbe.BIN.Z",
      "Sound effects ", "Sound effects 3F", "Sound effects 3F\n"}};
 
-constexpr CTextProbe waveform_probes[]{
+inline constexpr CTextProbe waveform_probes[]{
     {"waveform", "/WaveformProbe.HC", "/WaveformProbe.BIN.Z", "WSaw ",
      "Waveforms done", waveform_output}};
-constexpr std::string_view snd_wave_output =
+inline constexpr std::string_view snd_wave_output =
     "PCM 16 1 1 8B98B969C1221560 400F4518B3AA8678\n"
     "PCM 24 2 1 4614BD058BDEA899 400F4518B3AA8678\n"
     "PCM 32 2 1 390C2DEADB4378C9 400F4518B3AA8678\n"
@@ -176,7 +182,7 @@ constexpr std::string_view snd_wave_output =
     "PCM note 97 40AD229EC465C8A4 97\n"
     "PCM note hash AFDD2CA7CF90B33F\n"
     "PCM done 1F\n";
-constexpr CTextProbe snd_wave_probes[]{{
+inline constexpr CTextProbe snd_wave_probes[]{{
     "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
     "PCM 16 ", "PCM done 1F", snd_wave_output, {}, true},
     {"snd-mix","/SndMixTime.HC","","Mix result ","Mix DONE",
@@ -205,9 +211,9 @@ constexpr CTextProbe snd_wave_probes[]{{
      "Boundary 5 7AE7C866AFFD1904\n"
      "Noise 3 3 0000000000000000\n"
      "Round 1 1 DONE\n",{},true,"B:/SndRoundingProbe.HC"}};
-constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
-constexpr std::string_view snd_file_exceptions[]{"Drv","BlkDev"};
-constexpr CTextProbe snd_file_probes[]{{
+inline constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
+inline constexpr std::string_view snd_file_exceptions[]{"Drv","BlkDev"};
+inline constexpr CTextProbe snd_file_probes[]{{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",
     "SND empty ", "SND done",
     "SND empty 0 1\n"
@@ -224,53 +230,53 @@ constexpr CTextProbe snd_file_probes[]{{
      "Snd phase 3F DONE\n",snd_phase_exceptions,true,"B:/SndPhaseProbe.HC"},
     {"snd-file-errors","/SndFileErrors.HC","","SND errors ","DONE",
      "SND errors FF DONE\n",snd_file_exceptions,true,"B:/SndFileErrors.HC"}};
-constexpr CTextProbe training_input_probes[]{
+inline constexpr CTextProbe training_input_probes[]{
     {"training-input", "/InputTrainingProbe.HC", "",
      "Training result ", "Training result FF", "Training result FF\n", {}, true}};
-constexpr CTextProbe file_editor_probes[]{
+inline constexpr CTextProbe file_editor_probes[]{
     {"file-editor", "/FileEditorProbe.HC", "",
      "File editor ", "File editor 1FF", "File editor 1FF\n", {}, true}};
-constexpr CTextProbe key_map_probes[]{
+inline constexpr CTextProbe key_map_probes[]{
     {"key-map", "/KeyMapProbe.HC", "", "Key map probe ", "Key map probe FF",
      "Key map probe FF\n", {}, true}};
-constexpr CTextProbe god_input_probes[]{
+inline constexpr CTextProbe god_input_probes[]{
     {"god-input", "/GodInputProbe.HC", "", "God input ", "God input ",
      "God input 7F\n", {}, true}};
-constexpr CTextProbe god_vocabulary_probes[]{
+inline constexpr CTextProbe god_vocabulary_probes[]{
     {"god-vocabulary", "/GodVocabularyProbe.HC", "", "God vocabulary ",
      "God vocabulary checks ",
      "God vocabulary 7569 8FAEDDDD52AF79FD\nGod vocabulary checks FF\n",
      {}, true}};
-constexpr CTextProbe god_song_probes[]{
+inline constexpr CTextProbe god_song_probes[]{
     {"god-song", "/GodSongProbe.HC", "", "God song checks ",
      "God song checks ", "God song checks FF\n", {}, true}};
-constexpr CTextProbe god_bible_probes[]{
+inline constexpr CTextProbe god_bible_probes[]{
     {"god-bible", "/GodBibleProbe.HC", "", "Bible probe ", "Bible probe ",
      "Bible probe FFF 1252\n", {}, true}};
-constexpr CTextProbe god_doodle_probes[]{
+inline constexpr CTextProbe god_doodle_probes[]{
     {"god-doodle", "/GodDoodleProbe.HC", "", "Doodle bitmap ", "Doodle checks ",
      "Doodle bitmap 640 472 302098 C702EBD576E52EC0\nDoodle checks F 646\n", {}, true}};
-constexpr CTextProbe help_idx_probes[]{
+inline constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
-constexpr CTextProbe float_update_probe{
+inline constexpr CTextProbe float_update_probe{
     "float-update", "/FloatUpdateProbe.HC", "", "Float updates ",
     "DONE", "Float updates EEEEEEEEEEEEEEEE EEEEEEEEEEEEEEEE\n"
     "Float chains EEEEEEEE EEEEEEEE DONE\n", {}, true};
-constexpr CTextProbe extern_frame_probes[]{
+inline constexpr CTextProbe extern_frame_probes[]{
     {"extern-frame", "/ExternFrameProbe.HC", "", "Extern frames ",
      "DONE", "Extern frames 1F 1F 1F DONE\n", {}, true},
     {"forward-args", "/ForwardArgs.HC", "", "Forward arguments ",
      "Forward arguments ", "Forward arguments 7 3 1042\n", {}, true},
     {"pointer-sig", "/PointerSig.HC", "", "Pointer signatures ",
      "Pointer signatures ", "Pointer signatures FF\n", {}, true}};
-constexpr CTextProbe stack_frame_probes[]{
+inline constexpr CTextProbe stack_frame_probes[]{
     {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
      "Stack report checks ", "Stack report checks 7F\n", {}, true},
     {"stack-end", "/StackEndProbe.HC", "", "Stack end ",
      "DONE", "Stack end FF DONE\n", {}, true}};
-constexpr std::string_view map_writer_exceptions[]{"Drv"};
-constexpr CTextProbe source_map_probes[]{
+inline constexpr std::string_view map_writer_exceptions[]{"Drv"};
+inline constexpr CTextProbe source_map_probes[]{
     extern_frame_probes[0],extern_frame_probes[1],extern_frame_probes[2],
     {"rank", "/RankProbe.HC", "", "Rank ",
      "DONE", "Rank BEF67A EB0FADC76 BAFEC6D7 BE067A F F DONE\n", {}, true},
@@ -352,7 +358,7 @@ constexpr CTextProbe source_map_probes[]{
      "Function segment cache ", "Function segment cache 3F\n", {}, true},
     stack_frame_probes[0],stack_frame_probes[1]};
 
-static std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
+inline std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
 {
   if (mode.starts_with("--source-map"))
     return source_map_probes;
@@ -365,7 +371,7 @@ static std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
   return {};
 }
 
-constexpr CTextProbe raw_vga_probes[]{
+inline constexpr CTextProbe raw_vga_probes[]{
     {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
      "Raw VGA checks ", "Raw VGA checks FF\n", {}, true},
     {"vga-planes", "/VGAPlanes.HC", "", "VGA planes ", "VGA planes ",
@@ -378,14 +384,14 @@ constexpr CTextProbe raw_vga_probes[]{
      "VGA aperture F DONE\n", {}, true},
     {"vga-runs", "/VGARunsProbe.HC", "", "VGA runs ", "DONE",
      "VGA runs 7 DONE\n", {}, true}};
-constexpr CTextProbe raw_report_probes[]{
+inline constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
      "Raw report checks ", "Raw report checks 3F\n", {}, true},
     {"prompt-input", "/PromptInputProbe.HC", "", "Prompt input ", "DONE",
      "Prompt input 7F DONE\n", {}, true},
     {"debug-records", "/DebugRecordsProbe.HC", "", "Debug records ", "DONE",
      "Debug records FF DONE\n", {}, true}};
-constexpr CTextProbe dictionary_probes[]{
+inline constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};
 
@@ -395,7 +401,7 @@ struct CModuleFile
   const char *guest_name, *evidence_name;
 };
 
-static auto SndFileSources(const fs::path &source)
+inline auto SndFileSources(const fs::path &source)
 {
   const auto fixtures=fs::absolute("Linux/Fixtures");
   return std::to_array<CModuleFile>({
@@ -431,7 +437,7 @@ enum class CDesktopTest {
   NativeSourceMap, FileDiff, PersonalMenu
 };
 
-static void CheckAOTDataHeapImage(const Bytes &bin)
+inline void CheckAOTDataHeapImage(const Bytes &bin)
 {
   Check(bin.size() > BIN_HEADER_SIZE && bin.size() < 8192 &&
             ReadLE(bin, offsetof(CBinFile, bin_signature), 4) == BIN_SIGNATURE_VAL &&
@@ -476,7 +482,7 @@ static void CheckAOTDataHeapImage(const Bytes &bin)
         "TOSB heap records have the wrong names or allocation sizes");
 }
 
-static void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
+inline void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
                               std::span<const uint32_t> expected)
 {
   Check(bytes.size() == expected.size() * frame_size,
@@ -489,7 +495,7 @@ static void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
   }
 }
 
-static void TapGuestKey(CMonitor &vm, std::string_view name,
+inline void TapGuestKey(CMonitor &vm, std::string_view name,
                         std::chrono::milliseconds hold,
                         std::chrono::milliseconds interval)
 {
@@ -497,7 +503,7 @@ static void TapGuestKey(CMonitor &vm, std::string_view name,
   std::this_thread::sleep_for(interval);
 }
 
-static void GuestTextKeys(std::string_view text, auto tap)
+inline void GuestTextKeys(std::string_view text, auto tap)
 {
   for (char ch : text) {
     if (ch >= 'A' && ch <= 'Z')
@@ -541,7 +547,7 @@ static void GuestTextKeys(std::string_view text, auto tap)
   }
 }
 
-static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
+inline void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 {
   const auto hold = quick ? 4ms : 35ms;
   const auto interval = quick ? 12ms : 65ms;
@@ -551,7 +557,7 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 }
 
 // Emit a complete press and release, including Shift, in the same QMP request.
-static void AppendTerminalKey(std::string &events,std::string_view key)
+inline void AppendTerminalKey(std::string &events,std::string_view key)
 {
   const bool shift=key.starts_with("shift-");
   auto event=[&](std::string_view name,bool down) {
@@ -569,7 +575,7 @@ static void AppendTerminalKey(std::string &events,std::string_view key)
     event("shift",false);
 }
 
-constexpr uint64_t KEYBOARD_MODIFIERS=(1U<<9)|(1U<<10)|(1U<<11);
+inline constexpr uint64_t KEYBOARD_MODIFIERS=(1U<<9)|(1U<<10)|(1U<<11);
 
 inline uint64_t CMonitor::TerminalKeyboard()
 {
@@ -638,7 +644,7 @@ struct CKeyboardBatch
   }
 };
 
-static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
+inline void TypeTerminalCommand(CMonitor &vm,std::string_view text)
 {
   const auto kbd=vm.TerminalKeyboard();
   // HMP can leave Ctrl, Alt or Shift down until its release timer runs.
@@ -651,12 +657,12 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text)
   CKeyboardBatch(vm,kbd).Type(text,[&](auto key) { GuestTextKeys(text,key); });
 }
 
-static void TerminalEnter(CMonitor &vm)
+inline void TerminalEnter(CMonitor &vm)
 {
   KeyboardEvents(vm,KeyboardEvent("ret",true)+","+KeyboardEvent("ret",false));
 }
 
-static void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=false)
+inline void TypeGuestLine(CMonitor &vm,std::string_view text,bool hold_enter=false)
 {
   TypeTerminalCommand(vm,text);
   if (hold_enter)
@@ -1625,7 +1631,7 @@ struct CCharacterGraphicsTest
   void RunGames();
 };
 
-static void DriveCharacterGraphics(
+inline void DriveCharacterGraphics(
     CMonitor &vm, const fs::path &dir, const std::string &boot, bool reference,
     bool tic = false, bool breaks = false, bool screen_capture = false,
     bool spline = false, bool flood_fill = false, bool blot = false,

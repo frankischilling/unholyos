@@ -2,7 +2,7 @@
 
 #include "TestReferenceBoot.hpp"
 
-inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ram_boot,
+void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ram_boot,
                                                bool optional_tour)
 {
   vm.ResetDeadline(150s);
@@ -104,7 +104,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
   }
 }
 
-inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
+void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
 {
   WaitDesktop(initial_prompt);
   if (desktop == CDesktopTest::TourHelp) {
@@ -1248,7 +1248,7 @@ inline void CCharacterGraphicsTest::RunTourHelp()
   std::cout << "Completed the first tour chapter and returned to the prompt\n";
 }
 
-inline void CCharacterGraphicsTest::RunTourBasics(bool hard_drive)
+void CCharacterGraphicsTest::RunTourBasics(bool hard_drive)
 {
   const std::string home=hard_drive ? "D:/Home" : "T:/Home";
   if (reference) {

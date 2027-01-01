@@ -1,7 +1,7 @@
 #pragma once
 
-static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
-                             bool optional_tour=false)
+void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
+                             bool optional_tour)
 {
   if (test.reference) {
     test.WaitDesktop(prompt,false,optional_tour);
@@ -19,7 +19,7 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
 
 // The instrumented and account fixtures have their own startup jobs. Read
 // just the RedSea root so a renamed distribution still gets the DVD prompts.
-static bool DistroOnce(const fs::path &media)
+bool DistroOnce(const fs::path &media)
 {
   std::ifstream file(media,std::ios::binary|std::ios::ate);
   file.exceptions(std::ios::badbit|std::ios::failbit);
@@ -40,7 +40,7 @@ static bool DistroOnce(const fs::path &media)
   return FindRedSeaEntryOrZero(entries,0,"Once.HC.Z");
 }
 
-static void AnswerDistroOnce(CCharacterGraphicsTest &test,bool hard_drive,bool capture)
+void AnswerDistroOnce(CCharacterGraphicsTest &test,bool hard_drive,bool capture)
 {
   if (!hard_drive) {
     test.wait_text("Install onto hard drive (y or n)?");

@@ -4,7 +4,7 @@
 #include "TestBootHomeHeaders.hpp"
 #include <iomanip>
 
-static void VerifyAdamHelp(CCharacterGraphicsTest &test)
+void VerifyAdamHelp(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
   test.enter_setup(R"(Ed("HI:Ctrls");)");
@@ -1637,7 +1637,7 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
 
 #include "TestUnholyHelp.hpp"
 
-static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive,std::string_view mode)
+void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive,std::string_view mode)
 {
   test.vm.ResetDeadline(90s);
   // The old prompt can still be visible while WinMax redraws. Wait for

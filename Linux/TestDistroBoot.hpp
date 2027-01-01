@@ -122,7 +122,6 @@
 #include "TestTaskCleanup.hpp"
 #include "TestDistroModes.hpp"
 #include "TestDocList.hpp"
-#include "TestDolDocHelp.hpp"
 #include "TestDocSearchLinks.hpp"
 #include "TestLife.hpp"
 #include "TestClickCallBack.hpp"
@@ -490,10 +489,10 @@ static void VerifyRing3Demo(CCharacterGraphicsTest &test)
 #include "TestDistroStorage.hpp"
 #include "TestCatalog.hpp"
 
-static int TestDistroBoot(const char *qemu, const fs::path &media,
+int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
-                          std::string_view mode, const char *cpus="1",
-                          const char *catalog=nullptr,bool first_boot=true)
+                          std::string_view mode, const char *cpus,
+                          const char *catalog,bool first_boot)
 {
   try {
     const int chapter=TourChapter(mode);

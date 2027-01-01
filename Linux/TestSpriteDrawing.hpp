@@ -1,11 +1,5 @@
 #pragma once
 
-constexpr std::string_view composite_exceptions[]{
-    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
-constexpr CTextProbe composite_probe{
-    "gr-composite","/GrCompositeProbe.HC","/GrCompositeProbe.BIN.Z",
-    "Composite heap ","DONE","Composite heap FFF DONE\n",composite_exceptions,true};
-
 inline void CCharacterGraphicsTest::RunSpriteDrawing()
 {
   cmd("WinMax;AutoComplete(0);DocClear(,1);gr.fp_draw_ms=NULL;");
@@ -283,14 +277,14 @@ inline void CCharacterGraphicsTest::RunSpriteDrawing()
                "through the main menu\n";
 }
 
-static bool IsSpriteDrawingMode(std::string_view mode)
+bool IsSpriteDrawingMode(std::string_view mode)
 {
   return mode == "--sprite-drawing" || mode == "--sprite-drawing-reference" ||
          mode == "--sprite-bitmap" || mode == "--sprite-bitmap-reference" ||
          mode == "--sprite-mesh-editor" || mode == "--sprite-mesh-editor-reference";
 }
 
-static int TestSpriteDrawing(int argc, char **argv, bool reference)
+int TestSpriteDrawing(int argc, char **argv, bool reference)
 {
   const auto mode = std::string_view(argv[1]);
   const bool mesh = mode.starts_with("--sprite-mesh-editor");

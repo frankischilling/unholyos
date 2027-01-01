@@ -10,7 +10,7 @@
 namespace RedSeaMedia {
 using CFiles=std::map<std::string,Bytes>;
 
-static bool SupplementalRoot(std::string_view name)
+inline bool SupplementalRoot(std::string_view name)
 {
   return name.starts_with("Sup1") || name.starts_with("Sup2") ||
          name.starts_with("Sup3");
@@ -18,7 +18,7 @@ static bool SupplementalRoot(std::string_view name)
 
 enum class CTree { SupplementalDisc, InstalledSupplementals, Distribution };
 
-static bool IncludePath(std::string_view parent,std::string_view name,CTree tree)
+inline bool IncludePath(std::string_view parent,std::string_view name,CTree tree)
 {
   if (tree==CTree::Distribution) return true;
   if (tree==CTree::SupplementalDisc) return !parent.empty() || SupplementalRoot(name);
@@ -28,13 +28,13 @@ static bool IncludePath(std::string_view parent,std::string_view name,CTree tree
   return true;
 }
 
-static void Require(bool ok,std::string_view why)
+inline void Require(bool ok,std::string_view why)
 {
   if (!ok)
     throw std::runtime_error(std::string(why));
 }
 
-static std::span<const uint8_t> Extent(std::span<const uint8_t> image,
+inline std::span<const uint8_t> Extent(std::span<const uint8_t> image,
                                        uint64_t offset,uint64_t size)
 {
   Require(offset<=image.size() && size<=image.size()-offset,
@@ -42,14 +42,14 @@ static std::span<const uint8_t> Extent(std::span<const uint8_t> image,
   return image.subspan(offset,size);
 }
 
-static void AddFile(CFiles &files,const std::string &path,
+inline void AddFile(CFiles &files,const std::string &path,
                     std::span<const uint8_t> data)
 {
   Require(files.emplace(path,Bytes(data.begin(),data.end())).second,
           "Duplicate path: "+path);
 }
 
-static bool ValidName(std::string_view name)
+inline bool ValidName(std::string_view name)
 {
   return !name.empty() && name!="." && name!=".." &&
          std::all_of(name.begin(),name.end(),[](char ch) {
@@ -59,7 +59,7 @@ static bool ValidName(std::string_view name)
 }
 
 // RedSea directory entries are 64 bytes (CDirEntry.start in KernelA.HH).
-static void RedSeaFiles(const Bytes &image,uint64_t clus,
+inline void RedSeaFiles(const Bytes &image,uint64_t clus,
                         const std::string &parent,CFiles &files,
                         std::set<uint64_t> &dirs,CTree tree)
 {
@@ -103,7 +103,7 @@ inline CFiles ReadRedSea(const Bytes &image,CTree tree)
   return files;
 }
 
-static Bytes Expand(const std::string &name,const Bytes &packed)
+inline Bytes Expand(const std::string &name,const Bytes &packed)
 {
   if (!name.ends_with(".Z")) return packed;
   CArcCompress header{};
@@ -118,7 +118,7 @@ static Bytes Expand(const std::string &name,const Bytes &packed)
   return expanded;
 }
 
-static std::string SourceName(std::string name)
+inline std::string SourceName(std::string name)
 {
   if (name.ends_with(".Z")) name.resize(name.size()-2);
   return name;

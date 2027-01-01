@@ -54,7 +54,7 @@ static std::string WaitHDBootMenu(CMonitor &vm,const fs::path &dir)
   return menu;
 }
 
-static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
+void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive)
 {
   const auto menu=WaitHDBootMenu(vm,dir);
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&

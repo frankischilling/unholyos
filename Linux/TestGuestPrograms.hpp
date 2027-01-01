@@ -11,7 +11,7 @@
 
 #include <tuple>
 
-inline void CCharacterGraphicsTest::RunPrograms()
+void CCharacterGraphicsTest::RunPrograms()
 {
   if (music_demo) {
     vm.ResetDeadline(180s);

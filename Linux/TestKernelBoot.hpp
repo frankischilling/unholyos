@@ -4,7 +4,7 @@
 #include "../Kernel/KMisc.UHPP"
 
 // Advance one tick per MMIO transaction, including the high-word reads.
-static constexpr uint64_t TestHPETRead(uint64_t start)
+inline constexpr uint64_t TestHPETRead(uint64_t start)
 {
   struct CCounter {
     uint64_t ticks;
@@ -21,7 +21,7 @@ static_assert(TestHPETRead(0x2FFFFFFFE)==0x300000001);
 static_assert(TestHPETRead(0x2FFFFFFFF)==0x300000002);
 static_assert(TestHPETRead(UINT64_MAX)==2);
 
-static uint64_t VerifyNativeBootStorage(const std::string &output)
+inline uint64_t VerifyNativeBootStorage(const std::string &output)
 {
   const std::regex storage(
       R"(native BSS start (0x[0-9a-f]+), end (0x[0-9a-f]+), PML2 (0x[0-9a-f]+), checks (0x[0-9a-f]+))");
@@ -37,13 +37,13 @@ static uint64_t VerifyNativeBootStorage(const std::string &output)
   return pml2;
 }
 
-static uint64_t BootCPU(CMonitor &vm)
+inline uint64_t BootCPU(CMonitor &vm)
 {
   constexpr auto adam = SYS_FIXED_AREA + offsetof(CSysFixedArea, adam);
   return ReadPhysical<1>(vm, adam + offsetof(CTask, gs))[0];
 }
 
-static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
+inline uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
                               const CBootMedia &media,
                               const std::string &registers, bool desktop,
                               uint64_t pml2)
@@ -97,21 +97,21 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
 
 // Compiler/CExts.HC imports used by the native module. DocWrite has
 // separate C++ and HolyC call sites.
-static constexpr std::string_view compiler_doc_imports[]{
+inline constexpr std::string_view compiler_doc_imports[]{
     "__unholyos_sysv.Doc2PlainTextCpp","__unholyos_sysv.DocBinsValidateCpp",
     "__unholyos_sysv.DocDelCpp","__unholyos_sysv.DocLoadCpp",
     "__unholyos_sysv.DocNewCpp","__unholyos_sysv.DocPrintCpp",
     "__unholyos_sysv.DocPutLineCpp","__unholyos_sysv.DocSizeCpp",
     "__unholyos_sysv.DocWriteCpp","__unholyos_sysv.DocWriteChecked","DocWrite"};
 
-static bool CompilerDocImport(std::string_view name)
+inline bool CompilerDocImport(std::string_view name)
 {
   return std::ranges::find(compiler_doc_imports,name)!=std::end(compiler_doc_imports);
 }
 
 #include "TestBootSymbols.hpp"
 
-static Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
+inline Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
                                     uint64_t address, size_t bytes)
 {
   Check(bytes && bytes < 16 * 1024 * 1024 && address &&
@@ -128,7 +128,7 @@ static Bytes CaptureCompilerMemory(CMonitor &vm, const fs::path &path,
 // Callers inspect the owner, allocation size and any requested payload.
 // The debug header keeps the call sites and live-list links between them.
 template<size_t Body=0>
-static std::array<uint64_t,Body+2> ReadAllocation(CMonitor &vm,uint64_t ptr)
+inline std::array<uint64_t,Body+2> ReadAllocation(CMonitor &vm,uint64_t ptr)
 {
   constexpr size_t words=sizeof(CMemUsed)/sizeof(uint64_t);
   Check(ptr>=sizeof(CMemUsed),"Missing heap allocation");
@@ -139,7 +139,7 @@ static std::array<uint64_t,Body+2> ReadAllocation(CMonitor &vm,uint64_t ptr)
   return result;
 }
 
-static uint64_t BootAllocationSize(uint64_t bytes,size_t header=sizeof(CMemUsed))
+inline uint64_t BootAllocationSize(uint64_t bytes,size_t header=sizeof(CMemUsed))
 {
   Check(bytes <= 0x8000000, "Boot allocation is too large");
   bytes = (bytes+header+7) & ~uint64_t{7};
@@ -153,13 +153,13 @@ static uint64_t BootAllocationSize(uint64_t bytes,size_t header=sizeof(CMemUsed)
   return pages * 512 - 24;
 }
 
-static uint64_t CompilerAllocationSize(uint64_t bytes)
+inline uint64_t CompilerAllocationSize(uint64_t bytes)
 {
   Check(bytes < 16 * 1024 * 1024, "Compiler allocation is too large");
   return BootAllocationSize(bytes);
 }
 
-static uint64_t VerifyCompilerAllocation(CMonitor &vm, uint64_t pointer,
+inline uint64_t VerifyCompilerAllocation(CMonitor &vm, uint64_t pointer,
                                          uint64_t owner, uint64_t bytes,
                                          bool aligned = false)
 {
@@ -194,7 +194,7 @@ struct CCompilerState
 
 // AsmHashLoad keeps the names and variable-length opcode records.
 // The internal classes have separate code and name allocations below.
-static uint64_t VerifyAsmDictionary(CMonitor &vm,uint64_t address,uint64_t owner)
+inline uint64_t VerifyAsmDictionary(CMonitor &vm,uint64_t address,uint64_t owner)
 {
   auto used=VerifyCompilerAllocation(vm,address,owner,sizeof(CHashTable));
   const auto table=ReadPhysical<4>(vm,address);
@@ -226,7 +226,7 @@ static uint64_t VerifyAsmDictionary(CMonitor &vm,uint64_t address,uint64_t owner
   return used;
 }
 
-static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
+inline void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
                                  const CBootSymbols &symbols, uint64_t owner,
                                  CBootPhase phase)
 {
@@ -273,7 +273,7 @@ static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
   }
 }
 
-static size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
+inline size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
                                  const std::vector<CCompilerRecord> &records,
                                  uint64_t image,const Bytes &prepared,const Bytes &actual,
                                  CBootPhase phase)
@@ -327,7 +327,7 @@ static size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
   return initialized ? 0 : names.size();
 }
 
-static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
+inline CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const std::string &output,
                                       const CBootMedia &media, CBootPhase phase,
                                       const CBootSymbols &symbols, uint64_t pml2)
@@ -608,7 +608,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   return result;
 }
 
-static void VerifyUncachedAlias(CMonitor &vm, const std::string &output,
+inline void VerifyUncachedAlias(CMonitor &vm, const std::string &output,
                                 uint64_t pml2)
 {
   constexpr uint64_t four_gib = 1ULL << 32, page = 1ULL << 21;
@@ -640,7 +640,7 @@ struct CTestE820
   uint64_t base, size, type;
 };
 
-static std::vector<CTestE820> ReadE820(CMonitor &vm)
+inline std::vector<CTestE820> ReadE820(CMonitor &vm)
 {
   std::vector<CTestE820> entries;
   for (uint64_t i = 0; i < 48; i++) {
@@ -654,7 +654,7 @@ static std::vector<CTestE820> ReadE820(CMonitor &vm)
   return entries;
 }
 
-static uint64_t VerifyDeviceRanges(CMonitor &vm, const std::string &output,
+inline uint64_t VerifyDeviceRanges(CMonitor &vm, const std::string &output,
                                    const std::vector<CTestE820> &e820)
 {
   struct Range
@@ -699,7 +699,7 @@ static uint64_t VerifyDeviceRanges(CMonitor &vm, const std::string &output,
   return expected.size() * BootAllocationSize(sizeof(CMemRange));
 }
 
-static void VerifyKernelGlobals(CMonitor &vm, const std::string &output)
+inline void VerifyKernelGlobals(CMonitor &vm, const std::string &output)
 {
   const std::regex globals(
       R"(device ranges (0x[0-9a-f]+), cache line (0x[0-9a-f]+), focus (0x[0-9a-f]+), macro queue (0x[0-9a-f]+), reverse bits (0x[0-9a-f]+), set bits (0x[0-9a-f]+), ext slots (0x[0-9a-f]+), pow10 (0x[0-9a-f]+))");
@@ -745,7 +745,7 @@ static void VerifyKernelGlobals(CMonitor &vm, const std::string &output)
         "Decimal power table differs from TempleOS");
 }
 
-static void WaitForOnceStartup(CMonitor &vm)
+inline void WaitForOnceStartup(CMonitor &vm)
 {
   constexpr auto once = RLF_ONCE_ADAM | RLF_ONCE_USER;
   constexpr auto idle = TASKF_IDLE | TASKF_AWAITING_MSG;
@@ -762,7 +762,7 @@ static void WaitForOnceStartup(CMonitor &vm)
   throw std::runtime_error("First terminal did not finish Once startup");
 }
 
-static std::string StopAtIdle(CMonitor &vm,bool check_mouse=false)
+inline std::string StopAtIdle(CMonitor &vm,bool check_mouse=false)
 {
   const auto attempts=check_mouse ? ReadBootExport(vm,"ms_hard")+
       offsetof(CMsHardStateGlbls,install_attempts) : 0;
@@ -786,7 +786,7 @@ static std::string StopAtIdle(CMonitor &vm,bool check_mouse=false)
                            "Kernel did not halt between timer interrupts");
 }
 
-static void VerifyInterrupts(CMonitor &vm, const std::string &output,
+inline void VerifyInterrupts(CMonitor &vm, const std::string &output,
                              const std::string &registers, bool startup,
                              bool desktop)
 {
@@ -881,7 +881,7 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
           "PIT did not restore Adam and the mouse installer");
 }
 
-static void VerifyClock(CMonitor &vm, const std::string &output,
+inline void VerifyClock(CMonitor &vm, const std::string &output,
                         uint32_t host_bridge, bool hpet_enabled,
                         bool compiler_ready)
 {
@@ -932,7 +932,7 @@ static void VerifyClock(CMonitor &vm, const std::string &output,
   }
 }
 
-static void VerifyBootDrive(CMonitor &vm, const std::string &output,
+inline void VerifyBootDrive(CMonitor &vm, const std::string &output,
                             const CBootMedia &media, bool mounted, bool slave)
 {
   uint64_t drive = ReadPhysical<1>(vm, 0x100368)[0];
