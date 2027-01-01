@@ -2,9 +2,8 @@
 #include "../Compiler/CompilerB.UHPP"
 #include "Gr/GrExt.UHPP"
 
-extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
-extern "C" int64_t GrPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
-                              int64_t argc, const uint64_t *argv);
+extern "C" void Char2ScanCodeHC(),ScanCode2KeyNameHC(),GrPrintHC(),GrRectHC();
+extern "C" void MenuTaskHC(),TaskValidateHC(),MenuEntryWidthHC(),TaskMsgHC();
 
 extern "C" CTask *MenuTask()
 {
@@ -179,22 +178,22 @@ extern "C" int64_t MenuEntryWidth(const CMenuEntry *entry)
   return width + 1;
 }
 
-bool MenuKeyStart()
+bool MenuKeyStart(CExeFrame frame)
 {
   CMemLock lock(menu_flags);
-  auto *task=MenuTask();
+  auto *task=reinterpret_cast<CTask *>(frame.Invoke0(MenuTaskHC));
   key_menu=task ? task->cur_menu : nullptr;
   return key_menu!=nullptr;
 }
 
-int64_t MenuKeyMove(int64_t x,uint8_t key)
+int64_t MenuKeyMove(int64_t x,uint8_t key,CExeFrame frame)
 {
   if (!x && key==SC_CURSOR_LEFT)
     return x;
   CMemLock lock(menu_flags);
   int64_t left=0;
   for (auto *entry=key_menu ? key_menu->sub : nullptr;entry;entry=entry->next) {
-    const auto right=left+FONT_WIDTH*MenuEntryWidth(entry);
+    const auto right=left+FONT_WIDTH*int64_t(frame.Invoke(entry,MenuEntryWidthHC));
     if (key==SC_CURSOR_LEFT && right==x)
       return left;
     if (key==SC_CURSOR_RIGHT && left==x)
@@ -236,67 +235,76 @@ extern "C" void MenuPopCpp(CExeFrame frame)
   }
 }
 
-static void MenuPrint(CDC *dc, int64_t x, int64_t y, const char *s)
-{
-  uint64_t arg = reinterpret_cast<uintptr_t>(s);
-  GrPrintCpp(dc, x, y, "%s", 1, &arg);
-}
-
-extern "C" void DrawMenu(CDC *dc)
+extern "C" void DrawMenu(CDC *dc,CExeFrame frame)
 {
   CMemLock lock(menu_flags);
-  auto *task = MenuTask();
-  drawn_menu = task ? task->cur_menu : nullptr;
-  MenuSelect(nullptr);
-  auto *m = drawn_menu;
-  if (!m)
+  auto *task=reinterpret_cast<CTask *>(frame.Invoke0(MenuTaskHC));
+  auto x1=ms.pos.x,y1=ms.pos.y;
+  CMenu *m;
+  if (!frame.Invoke(task,TaskValidateHC) || !(m=task->cur_menu)) {
+    drawn_menu=nullptr;
+    MenuSelect(nullptr);
     return;
-
-  auto x1 = ms.pos.x, y1 = ms.pos.y;
-  auto color = [dc](uint8_t index) { dc->color = {{index, 0}, {0, 0}}; };
-  color(m->attr >> 4);
-  GrRectCpp(dc, 0, 0, GR_WIDTH, FONT_HEIGHT);
-  int64_t x0 = 0;
-  for (auto *entry = m->sub; entry; entry = entry->next) {
-    auto w = MenuEntryWidth(entry) * FONT_WIDTH;
-    color(m->attr & 15);
-    if (x0 <= x1 && x1 < x0 + w) {
-      if (0 <= y1 && y1 < FONT_HEIGHT) {
-        GrRectCpp(dc, x0, 0, w, FONT_HEIGHT);
-        color(m->attr >> 4);
-      }
-      MenuPrint(dc, x0, 0, entry->name);
-      int64_t y0 = FONT_HEIGHT;
-      for (auto *sub = entry->sub; sub; sub = sub->next) {
-        auto attr = sub->checked ? m->attr ^ 0xFF : m->attr;
-        bool selected = y0 <= y1 && y1 < y0 + FONT_HEIGHT;
-        color(selected ? attr & 15 : attr >> 4);
-        GrRectCpp(dc, x0, y0, w, FONT_HEIGHT);
-        color(selected ? attr >> 4 : attr & 15);
-        MenuPrint(dc, x0, y0, sub->name);
-        if (selected) {
-          MenuSelect(sub);
-          if (sub->msg_code == MSG_KEY_DOWN || sub->msg_code == -MSG_KEY_DOWN) {
-            if (!sub->arg2)
-              sub->arg2 = Char2ScanCodeCpp(sub->arg1, 0);
-            if (auto *st = ScanCode2KeyNameCpp(sub->arg2)) {
-              auto width = (StrLen(st) + 1) * FONT_WIDTH;
-              GrRectCpp(dc, x0 + w, y0 - FONT_HEIGHT, width, FONT_HEIGHT * 3);
-              color(attr & 15);
-              MenuPrint(dc, x0 + w, y0, st);
-              Free(st);
-            }
-          }
-        }
-        y0 += FONT_HEIGHT;
-      }
-    } else
-      MenuPrint(dc, x0, 0, entry->name);
-    x0 += w;
   }
+
+  // A throw from a guest heap hook bypasses C++ destructors.
+  FileCleanupCall(&menu_flags,[](void *flags) {
+    __atomic_fetch_and(static_cast<uint64_t *>(flags),~uint64_t{1},__ATOMIC_RELEASE);
+  },[&] {
+    CMenuEntry *cur_submenu=nullptr;
+    auto color=[dc](uint8_t i) { dc->color={{i,0},{0,0}}; };
+    color(m->attr>>4);
+    frame.Invoke(dc,GrRectHC,0,0,GR_WIDTH,FONT_HEIGHT);
+    int64_t x0=0;
+    for (auto *tmpme=m->sub;tmpme;tmpme=tmpme->next) {
+      auto w=int64_t(frame.Invoke(tmpme,MenuEntryWidthHC))*FONT_WIDTH;
+      color(m->attr&15);
+      if (x0<=x1 && x1<x0+w) {
+        if (0<=y1 && y1<FONT_HEIGHT) {
+          frame.Invoke(dc,GrRectHC,x0,0,w,FONT_HEIGHT);
+          color(m->attr>>4);
+        }
+        frame.Invoke(dc,GrPrintHC,x0,0,"%s",1,tmpme->name);
+        int64_t y0=FONT_HEIGHT;
+        for (auto *tmpse=tmpme->sub;tmpse;tmpse=tmpse->next) {
+          auto i=tmpse->checked ? m->attr^0xFF : m->attr;
+          bool selected=y0<=y1 && y1<y0+FONT_HEIGHT;
+          char *st=nullptr;
+          if (selected) {
+            if (tmpse->msg_code==MSG_KEY_DOWN || tmpse->msg_code==MSG_KEY_DOWN_UP) {
+              if (!tmpse->arg2)
+                tmpse->arg2=frame.Invoke(reinterpret_cast<void *>(tmpse->arg1),Char2ScanCodeHC,0);
+              st=reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(tmpse->arg2),
+                                                         ScanCode2KeyNameHC));
+            }
+            drawn_menu=m;
+            MenuSelect(cur_submenu=tmpse);
+          }
+          color(selected ? i&15 : i>>4);
+          frame.Invoke(dc,GrRectHC,x0,y0,w,FONT_HEIGHT);
+          color(selected ? i>>4 : i&15);
+          frame.Invoke(dc,GrPrintHC,x0,y0,"%s",1,tmpse->name);
+          if (st) {
+            color(i>>4);
+            frame.Invoke(dc,GrRectHC,x0+w,y0-FONT_HEIGHT,(StrLen(st)+1)*FONT_WIDTH,
+                         FONT_HEIGHT*3);
+            color(i&15);
+            frame.Invoke(dc,GrPrintHC,x0+w,y0,"%s",1,st);
+            frame.Invoke(st,_FREE);
+          }
+          y0+=FONT_HEIGHT;
+        }
+      } else
+        frame.Invoke(dc,GrPrintHC,x0,0,"%s",1,tmpme->name);
+      x0+=w;
+    }
+    drawn_menu=m;
+    MenuSelect(cur_submenu);
+    return 0;
+  });
 }
 
-void MenuSend(CTask *focus)
+void MenuSend(CTask *focus,CExeFrame frame)
 {
   int64_t msg_code,arg1,arg2;
   {
@@ -309,5 +317,5 @@ void MenuSend(CTask *focus)
     arg1=entry->arg1;
     arg2=entry->arg2;
   }
-  TaskMsgCpp(focus,nullptr,msg_code,arg1,arg2,0);
+  frame.Invoke(focus,TaskMsgHC,0,msg_code,arg1,arg2,0);
 }

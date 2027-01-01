@@ -8120,6 +8120,18 @@ names. The probe checks the window bounds, scroll, update owner and stack,
 then restores the saved state and releases any retained alias. The expected
 result is `Draw controls 7FF DONE`.
 
+[MenuDrawCalls.HC](../Linux/Fixtures/MenuDrawCalls.HC) records 65 callbacks
+while the pointer crosses a menu, leaves a row and returns. It checks the
+selection and scan code at each call, follows the progress bar and pointer
+callbacks through `WinFinalUpdate`, and interrupts a label draw. The next
+draw must select the other row. The expected result is `Menu draw 1FFF DONE`.
+
+[InputFrames.HC](../Linux/Fixtures/InputFrames.HC) changes the mouse buttons
+and keyboard focus while `TaskMsg` allocates each message. It checks the
+order and coordinates of the events, the target of both key messages and
+the callers of all seven allocations. The expected result is
+`Input frames 3FF DONE`.
+
 `AdamAutoCompleteProbe.HC` calls the four autocomplete actions through the
 Adam declarations. It checks the suffixes sent through the input filter,
 index and prefix bounds, the dictionary popup heading, and the source

@@ -62,15 +62,17 @@ extern "C" void RefreshCpp(int64_t cnt,uint8_t force,uint64_t old_full_refresh)
     __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
 }
 
+extern "C" void TaskMsgHC(),KbdMsgsQueHC(),WinMsUpdateHC(),WinRefocusHC();
+
 struct CWinMsgPos
 {
   int64_t x, y, single_x, single_y;
 };
 
 static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
-                            const CWinMsgPos &pos, CD3I64 &single_ms)
+                            const CWinMsgPos &pos,CD3I64 &single_ms,CExeFrame frame)
 {
-  bool down = left ? ms.lb : ms.rb;
+  const auto &down=left ? ms.lb : ms.rb;
   bool was_down = left ? ms_last.lb : ms_last.rb;
   auto &deadline = left ? ms.left_dbl_time : ms.right_dbl_time;
   auto &dbl = left ? ms.left_dbl : ms.right_dbl;
@@ -78,20 +80,26 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
   auto code = left ? MSG_MS_L_DOWN : MSG_MS_R_DOWN;
   int64_t msg_code = MSG_NULL;
   auto post = [&](int64_t msg, int64_t px, int64_t py) {
-    if (que)
-      TaskMsgCpp(task, nullptr, msg, px, py, 0);
+    if (que) {
+      if (frame.execute)
+        frame.Invoke(task,TaskMsgHC,0,msg,px,py,0);
+      else
+        TaskMsgCpp(task,nullptr,msg,px,py,0);
+    }
     msg_code = msg;
   };
   if (deadline) {
     // The HolyC comparison takes the expired branch for unordered operands.
     if (F64CompareBits(time,deadline)>0) {
+      // TaskMsg can change the button state within the chosen click branch.
+      const bool twice=dbl;
       if (!sent) {
-        post(code + (dbl ? 2 : 0), dbl ? pos.x : pos.single_x,
-             dbl ? pos.y : pos.single_y);
-        sent = true;
+        post(code+(twice ? 2 : 0),twice ? pos.x : pos.single_x,
+             twice ? pos.y : pos.single_y);
+        sent=true;
       }
       if (!down) {
-        post(code + (dbl ? 3 : 1), pos.x, pos.y);
+        post(code+(twice ? 3 : 1),pos.x,pos.y);
         deadline = 0;
       }
     } else if (down && !was_down) {
@@ -129,33 +137,32 @@ static CCtrl *WinCtrlAt(CTask *task,int64_t x,int64_t y,CExeFrame frame)
   return nullptr;
 }
 
-static int64_t WinQueIPMsgs(CTask *task, bool que)
+extern "C" int64_t WinQueIPMsgsCpp(uint8_t que,CExeFrame frame)
 {
   static CD3I64 single_ms;
+  auto time=tSCpp();
+  auto *task=sys_focus_task;
+  if (!task || winmgr.grab_scroll)
+    return MSG_NULL;
   bool moved =
       old_ms.presnap.x != ms.presnap.x || old_ms.presnap.y != ms.presnap.y;
-  auto time = tSCpp();
   const auto pix_left = uint64_t(task->pix_left) + task->scroll_x;
   const auto pix_top = uint64_t(task->pix_top) + task->scroll_y;
   const CWinMsgPos pos{int64_t(uint64_t(ms.pos.x) - pix_left),
                        int64_t(uint64_t(ms.pos.y) - pix_top),
                        int64_t(uint64_t(single_ms.x) - pix_left),
                        int64_t(uint64_t(single_ms.y) - pix_top)};
-  if (moved && que)
-    TaskMsgCpp(task, nullptr, MSG_MS_MOVE, pos.x, pos.y, 0);
-  auto left = WinQueButton(task, que, true, time, pos, single_ms);
-  auto right = WinQueButton(task, que, false, time, pos, single_ms);
+  if (moved && que) {
+    if (frame.execute)
+      frame.Invoke(task,TaskMsgHC,0,MSG_MS_MOVE,pos.x,pos.y,0);
+    else
+      TaskMsgCpp(task,nullptr,MSG_MS_MOVE,pos.x,pos.y,0);
+  }
+  auto left = WinQueButton(task,que,true,time,pos,single_ms,frame);
+  auto right = WinQueButton(task,que,false,time,pos,single_ms,frame);
   MemCpy(&ms_last, &ms, sizeof(ms));
   MemCpy(&old_ms, &ms, sizeof(ms));
   return right ? right : left ? left : moved ? MSG_MS_MOVE : MSG_NULL;
-}
-
-extern "C" int64_t WinQueIPMsgsCpp(uint8_t que)
-{
-  auto *task = sys_focus_task;
-  if (!task || winmgr.grab_scroll)
-    return MSG_NULL;
-  return WinQueIPMsgs(task, que);
 }
 
 int64_t WinQueueMouseMsgs(CExeFrame frame)
@@ -167,7 +174,7 @@ int64_t WinQueueMouseMsgs(CExeFrame frame)
   // CtrlInside can change focus. WinQueIPMsgs samples it after the callback.
   if (frame.execute)
     return frame.Invoke(reinterpret_cast<void *>(uintptr_t(que)),WinQueIPMsgsHC);
-  return WinQueIPMsgsCpp(que);
+  return WinQueIPMsgsCpp(que,{});
 }
 
 static CTask *WinTaskAt(int64_t x, int64_t y)
@@ -229,7 +236,7 @@ static uint8_t WinMenuArrow()
 
 extern "C" bool WinKeyNavMenu(CExeFrame frame)
 {
-  if (!WinMenuKey(SC_GUI) || !MenuKeyStart())
+  if (!WinMenuKey(SC_GUI) || !MenuKeyStart(frame))
     return false;
 
   const auto old_x=ms.pos.x,old_y=ms.pos.y;
@@ -243,7 +250,7 @@ extern "C" bool WinKeyNavMenu(CExeFrame frame)
     while (key && WinMenuKey(key) && kbd.cnt==key_cnt)
       CallWinMgrSleep(frame,true);
     if (key==SC_CURSOR_LEFT || key==SC_CURSOR_RIGHT) {
-      x=MenuKeyMove(x,key);
+      x=MenuKeyMove(x,key,frame);
       y=0;
     } else if (key==SC_CURSOR_UP)
       y-=FONT_HEIGHT;
@@ -255,7 +262,7 @@ extern "C" bool WinKeyNavMenu(CExeFrame frame)
     if (!MenuSelection())
       ms.pos.y=y=0;
   }
-  MenuSend(sys_focus_task);
+  MenuSend(sys_focus_task,frame);
   winmgr.show_menu=false;
   ms.pos.x=old_x;
   ms.pos.y=old_y;
@@ -266,7 +273,7 @@ static void WinMouseNavMenu(CExeFrame frame)
 {
   while (ms.lb)
     CallWinMgrSleep(frame,true);
-  MenuSend(sys_focus_task);
+  MenuSend(sys_focus_task,frame);
   winmgr.show_menu = false;
   old_ms.lb = false;
 }
@@ -432,7 +439,7 @@ static bool WinDocRelease(CTask *task,bool left,CExeFrame frame)
     if (msg_code == (left ? MSG_MS_L_D_UP : MSG_MS_R_D_UP))
       key = left ? CH_ESC : CH_SHIFT_ESC;
     if (key)
-      TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, key, 0, 0);
+      frame.Invoke(task,TaskMsgHC,0,MSG_KEY_DOWN,key,0,0);
   }
   old = false;
   return true;
@@ -515,17 +522,17 @@ static bool WinCtrlMouse(CTask *task,CExeFrame frame)
   return false;
 }
 
-static bool WinBorderButton(CTask *task)
+static bool WinBorderButton(CTask *task,CExeFrame frame)
 {
   if (!old_ms.lb || ms.lb || ms.pos_text.y != task->win_top - 1 ||
       !WinInputAllowed(task, WIF_SELF_BORDER, WIF_FOCUS_TASK_BORDER))
     return false;
   const auto x = ms.pos_text.x;
   if (uint64_t(x) - task->win_left < 4)
-    TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, CH_CTRLM, 0x43200000432, 0);
+    frame.Invoke(task,TaskMsgHC,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
   else if (uint64_t(task->win_right) - x < 3) {
     if (!IsWebCamWindow(task) && DocPutCpp(task))
-      TaskMsgCpp(task, nullptr, MSG_KEY_DOWN, CH_SHIFT_ESC, 0, 0);
+      frame.Invoke(task,TaskMsgHC,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);
     else
       KillTask(task, false);
   } else
@@ -685,7 +692,7 @@ static void WinMgrInput(CTask *task,CExeFrame frame)
     return;
   if (WinDocPress(task, true) || WinDocPress(task, false))
     return;
-  if (has_border && WinBorderButton(task))
+  if (has_border && WinBorderButton(task,frame))
     return;
   if (WinDocRelease(task,true,frame) || WinDocRelease(task,false,frame))
     return;
@@ -717,17 +724,17 @@ extern "C" int64_t WinMgrSleepCpp(uint8_t flush_msgs,CExeFrame frame)
   if (flush_msgs)
     FifoFlush(*kbd.scan_code_fifo);
   else if (TaskValidateCpp(sys_focus_task)) {
-    KbdMsgsQue();
+    frame.Invoke0(KbdMsgsQueHC);
     msg_code=WinQueueMouseMsgs(frame);
   } else {
-    WinRefocusCpp(sys_focus_task);
+    frame.Invoke(sys_focus_task,WinRefocusHC);
     if (!TaskValidateCpp(sys_focus_task))
       FifoFlush(*kbd.scan_code_fifo);
   }
   if (auto *task = sys_focus_task)
     __atomic_fetch_and(&task->task_flags, ~uint32_t{TASKF_HAS_SONG},
                        __ATOMIC_RELAXED);
-  WinMsUpdate();
+  frame.Invoke0(WinMsUpdateHC);
   if (__atomic_fetch_and(&sys_semas[SEMA_JUST_PUMP_MSGS].flags, ~uint64_t{1},
                          __ATOMIC_RELAXED) &
       1)
