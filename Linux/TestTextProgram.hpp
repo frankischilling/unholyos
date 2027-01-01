@@ -1207,31 +1207,6 @@ static int TestUpdateReference(int argc,char **argv,const CTextProbe &probe)
 
 static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
 {
-  constexpr CTextProbe probes[]{
-    {"inline-asm-registers","/InlineAsmRegisterProbe.HC","","Inline asm registers ","DONE",
-     "Inline asm registers 3 DONE\n",{},true,"B:/InlineAsmRegisterProbe.HC"},
-    {"inline-asm-register-module","/InlineAsmRegisterModuleProbe.HC","","Inline asm compile ","DONE",
-     "Inline asm compile 0\nInline asm module 3 DONE\n",{},true,"B:/InlineAsmRegisterModuleProbe.HC"},
-    {"scratch-asm","/ScratchAsmProbe.HC","","Scratch locals ","DONE",
-     "Scratch locals 7F 7 DONE\n",{},true,"B:/ScratchAsmProbe.HC"},
-    {"asm-frame","/AsmFrameProbe.HC","","Frame moves ","DONE",
-     "Frame moves 7F 3F DONE\n",{},true,"B:/AsmFrameProbe.HC"},
-    {"asm-math","/AsmMathProbe.HC","","Frame arithmetic ","DONE",
-     "Frame arithmetic FFF FFF DONE\n",{},true,"B:/AsmMathProbe.HC"},
-    {"asm-bits","/AsmBitsProbe.HC","","Bit flags ","DONE",
-     "Bit flags 7FFF 7FFF DONE\n",{},true,"B:/AsmBitsProbe.HC"},
-    {"product","/ProductProbe.HC","","Product halves ","DONE",
-     "Product halves 3FF 3FF DONE\n",{},true,"B:/ProductProbe.HC"},
-    {"divide-store","/DivideStoreProbe.HC","","Divide stores ","DONE",
-     "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"},
-    immediate_update_probe,
-    operand_update_probe,
-    indexed_update_probe,
-    move_update_probe,
-    {"locked-store","/LockedStoreProbe.HC","","Locked stores ","DONE",
-     "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"},
-    {"flag-local","/FlagLocalProbe.HC","","Flag locals ","DONE",
-     "Flag locals FF FF F DONE\n",{},true,"B:/FlagLocalProbe.HC"}};
   const CModuleFile sources[]{
     {fs::absolute("Linux/Fixtures/InlineAsmRegisterProbe.HC"),
      "InlineAsmRegisterProbe.HC","inline-asm-register-source"},
@@ -1261,7 +1236,7 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
      "LockedStoreProbe.HC","locked-store-source"},
     {fs::absolute("Linux/Fixtures/FlagLocalProbe.HC"),
      "FlagLocalProbe.HC","flag-local-source"}};
-  return TestTextProgram(argc,argv,reference,probes,
+  return TestTextProgram(argc,argv,reference,inline_asm_register_probes,
                          reference ? std::span<const CModuleFile>(sources) :
                                      std::span<const CModuleFile>{});
 }

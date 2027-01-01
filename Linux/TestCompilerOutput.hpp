@@ -241,9 +241,7 @@ constexpr std::string_view var_init_runtime_output =
     "Runtime initializers 3F DONE\n";
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
-constexpr std::string_view compiler_exception[]{"Compiler"};
 constexpr std::string_view direct_cast_exceptions[]{"Compiler","Compiler"};
-constexpr std::string_view four_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
 constexpr auto parse_abort_exceptions=[] {
   // Calls unwind one 'Compiler' per argument level before CmpBuf returns.
   std::array<std::string_view,2+3+2+1+3+5+2+3> exceptions;
@@ -252,7 +250,6 @@ constexpr auto parse_abort_exceptions=[] {
 }();
 constexpr std::string_view eight_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler",
                                                  "Compiler","Compiler","Compiler","Compiler"};
-constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
     "DONE", "Direct cast rejected 1 DONE\n", direct_cast_exceptions, true};
@@ -981,6 +978,31 @@ constexpr CTextProbe indexed_update_probe{
 constexpr CTextProbe move_update_probe{
     "move-update","/MovePairProbe.HC","","Move updates ","DONE",
     "Move updates FFFFF FFFFF DONE\n",{},true,"B:/MovePairProbe.HC"};
+constexpr CTextProbe inline_asm_register_probes[]{
+    {"inline-asm-registers","/InlineAsmRegisterProbe.HC","","Inline asm registers ","DONE",
+     "Inline asm registers 3 DONE\n",{},true,"B:/InlineAsmRegisterProbe.HC"},
+    {"inline-asm-register-module","/InlineAsmRegisterModuleProbe.HC","","Inline asm compile ","DONE",
+     "Inline asm compile 0\nInline asm module 3 DONE\n",{},true,"B:/InlineAsmRegisterModuleProbe.HC"},
+    {"scratch-asm","/ScratchAsmProbe.HC","","Scratch locals ","DONE",
+     "Scratch locals 7F 7 DONE\n",{},true,"B:/ScratchAsmProbe.HC"},
+    {"asm-frame","/AsmFrameProbe.HC","","Frame moves ","DONE",
+     "Frame moves 7F 3F DONE\n",{},true,"B:/AsmFrameProbe.HC"},
+    {"asm-math","/AsmMathProbe.HC","","Frame arithmetic ","DONE",
+     "Frame arithmetic FFF FFF DONE\n",{},true,"B:/AsmMathProbe.HC"},
+    {"asm-bits","/AsmBitsProbe.HC","","Bit flags ","DONE",
+     "Bit flags 7FFF 7FFF DONE\n",{},true,"B:/AsmBitsProbe.HC"},
+    {"product","/ProductProbe.HC","","Product halves ","DONE",
+     "Product halves 3FF 3FF DONE\n",{},true,"B:/ProductProbe.HC"},
+    {"divide-store","/DivideStoreProbe.HC","","Divide stores ","DONE",
+     "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"},
+    immediate_update_probe,
+    operand_update_probe,
+    indexed_update_probe,
+    move_update_probe,
+    {"locked-store","/LockedStoreProbe.HC","","Locked stores ","DONE",
+     "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"},
+    {"flag-local","/FlagLocalProbe.HC","","Flag locals ","DONE",
+     "Flag locals FF FF F DONE\n",{},true,"B:/FlagLocalProbe.HC"}};
 constexpr CTextProbe register_allocation_probes[]{
     {"register-allocation", "/RegisterAllocationProbe.HC", "",
      "Register allocation ", "Register allocation ",
@@ -1697,7 +1719,6 @@ constexpr std::string_view make_dir_protect_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_release_errors[]{"Drv","Drv","Drv"};
-constexpr size_t fat_sector_native_count=1;
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1728,195 +1749,3 @@ constexpr CTextProbe fat_sector_cache_probes[]{
     fat_sector_working_probe,
     {"fat-release-guard", "/Fat32FreeGuardProbe.HC", "", "FAT release guard ",
      "DONE", "FAT release guard F DONE\n", fat_release_errors, true}};
-
-static void CheckBootProbeOrder(const std::string &serial,
-                                std::span<const char *const> paths)
-{
-  const auto module = serial.find("UnholyOS: compiler module ");
-  const auto boot = serial.find(BOOT_MARKER);
-  std::smatch initialized;
-  Check(
-      std::regex_search(
-          serial, initialized,
-          std::regex(
-              R"(UnholyOS: text base 0x[0-9a-f]+, compiler run level (0x[0-9a-f]+)\r\n)")) &&
-          std::stoull(initialized[1].str(), nullptr, 16) == 0x7FFF &&
-          module != std::string::npos &&
-          module < size_t(initialized.position()) && boot != std::string::npos,
-      "Missing text probe initialization or startup report");
-  size_t previous = initialized.position() + initialized.length();
-  for (const auto *path : paths) {
-    const auto start = std::string("UnholyOS: executing ") + path + "\r\n";
-    const auto finish = std::string("UnholyOS: finished ") + path +
-                        ", checks 0x0000000000000001\r\n";
-    const auto begin = serial.find(start), end = serial.find(finish, begin);
-    Check(begin != std::string::npos && end != std::string::npos &&
-              previous <= begin && begin < end && end + finish.size() <= boot &&
-              serial.find(start, begin + start.size()) == std::string::npos &&
-              serial.find(finish, end + finish.size()) == std::string::npos,
-          "Text probe did not run once in order between initialization and "
-          "startup");
-    previous = end + finish.size();
-  }
-}
-
-static void CheckBootSourceProbe(const std::string &serial,
-                                 const CTextProbe &probe, const fs::path &dir)
-{
-  const auto output = TextProbeOutput(serial, probe, probe.source);
-  const char *paths[]{probe.source};
-  CheckBootProbeOrder(serial, paths);
-  std::ofstream file(dir / (std::string(probe.name) + "-native.txt"));
-  file << output;
-  file.close();
-  Check(bool(file), "Could not record source probe output");
-  if (output != probe.expected)
-    std::cerr << probe.source << " expected " << probe.expected << "observed " << output;
-  Check(output == probe.expected, "Source probe output differs from TempleOS");
-  std::cout << output;
-}
-
-static void CheckClassRecordRecovery(std::string_view serial)
-{
-  constexpr std::string_view prefix = "UnholyOS: class record recovery checks ";
-  constexpr std::string_view expected =
-      "UnholyOS: class record recovery checks 0x00000000000000ff\r\n";
-  constexpr std::string_view source_finished =
-      "UnholyOS: finished /ClassRecordsProbe.HC, checks 0x0000000000000001\r\n";
-  const auto source = serial.find(source_finished);
-  const auto recovery = serial.find(prefix), boot = serial.find(BOOT_MARKER);
-  Check(source != std::string_view::npos &&
-            recovery != std::string_view::npos &&
-            boot != std::string_view::npos &&
-            source + source_finished.size() <= recovery &&
-            serial[recovery - 1] == '\n' &&
-            serial.substr(recovery, expected.size()) == expected &&
-            recovery + expected.size() <= boot &&
-            serial.find(prefix, recovery + prefix.size()) ==
-                std::string_view::npos,
-        "Class record recovery did not complete once between the source probe "
-        "and startup");
-}
-
-constexpr std::string_view assert_warning_output = "AW result 42\nAW DONE\n";
-constexpr CTextProbe assert_warning_probes[]{
-    {"assert-warning", "/AssertWarningProbe.HC", "/AssertWarningProbe.BIN.Z",
-     "AW result ", "AW DONE", assert_warning_output}};
-
-static void CheckAssertWarning(std::string_view serial)
-{
-  constexpr std::string_view warning =
-      "&LexWarn &Lex &ExePutS &ExeFile WARNING: Assert Failed \"I64\" T:/AssertWarningProbe.HC,4 "
-      "I64 AssertWarningValue(I64 value)\n";
-  CheckProgramOutput(serial, "/AssertWarningProbe.HC",
-                     std::string(warning) + std::string(assert_warning_output),
-                     '1');
-  CheckProgramOutput(serial, "/AssertWarningProbe.BIN.Z", assert_warning_output,
-                     '1');
-  constexpr std::string_view source_end =
-      "UnholyOS: finished /AssertWarningProbe.HC, checks "
-      "0x0000000000000001\r\n";
-  constexpr std::string_view module_start =
-      "UnholyOS: executing /AssertWarningProbe.BIN.Z\r\n";
-  auto begin = serial.find(source_end);
-  Check(begin != std::string_view::npos,
-        "Missing assert warning source completion");
-  begin += source_end.size();
-  const auto end = serial.find(module_start, begin);
-  Check(end != std::string_view::npos,
-        "Missing assert warning module execution");
-  const auto compiled=DiagnosticText(serial.substr(begin,end-begin));
-  // The final #exe in ProbeHeaders.HH calls Lex again before PrsStreamBlk
-  // returns. That call reads the first assertion in the next include.
-  const std::regex expected(
-      R"(&LexWarn &Lex PrsStreamBlk &Lex WARNING: Assert Failed "I64" T:/AssertWarningProbe\.HC,4 )"
-      R"(I64 AssertWarningValue\(I64 value\)\nErrs:0 Warns:1 Code:[0-9A-F]+ Size:[0-9A-F]+\n)");
-  Check(std::regex_match(compiled.begin(), compiled.end(), expected),
-        "Assert warning AOT diagnostic or warning count differs");
-}
-
-static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
-{
-  const bool reference = mode.ends_with("-reference");
-  auto diagnostic = CDesktopTest::CompilerDiagnostic;
-  if (mode.starts_with("--menu-diagnostic"))
-    diagnostic = CDesktopTest::MenuDiagnostic;
-  else if (mode.starts_with("--extern-import-option"))
-    diagnostic = CDesktopTest::ExternImportOption;
-  else if (mode.starts_with("--aot-data-heap"))
-    diagnostic = CDesktopTest::AOTDataHeap;
-  else if (mode.starts_with("--aot-heap-static-init"))
-    diagnostic = CDesktopTest::AOTHeapStaticInit;
-  else if (mode.starts_with("--array-cast"))
-    diagnostic = CDesktopTest::ArrayCast;
-  else if (mode.starts_with("--top-statements"))
-    diagnostic = CDesktopTest::TopStatements;
-  else if (mode.starts_with("--mixed-chain"))
-    diagnostic = CDesktopTest::MixedChain;
-  else if (mode.starts_with("--compiler-warning"))
-    diagnostic = CDesktopTest::CompilerWarning;
-  else if (mode.starts_with("--compiler-parser-warning"))
-    diagnostic = CDesktopTest::CompilerParserWarning;
-  char path[] = "/tmp/unholyos-diagnostic-XXXXXX";
-  if (argc == 4 && !mkdtemp(path))
-    return 1;
-  const auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
-  try {
-    if (diagnostic == CDesktopTest::MenuDiagnostic && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTermProbe.HC", "DocTermProbe.HC");
-    if (diagnostic == CDesktopTest::ExternImportOption && !reference)
-      for (const auto *source : {"ExternImportOption.PRJ", "ExternImportOptionInvalid.HC"})
-        VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);
-    if (diagnostic == CDesktopTest::AOTDataHeap && !reference)
-      for (const auto *source : {"HeapGlobals.PRJ", "HeapGlobalsInvalid.PRJ"})
-        VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);
-    if (diagnostic == CDesktopTest::AOTHeapStaticInit && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/HeapStaticInit.PRJ",
-                            "HeapStaticInit.PRJ");
-    if (diagnostic == CDesktopTest::ArrayCast && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ArrayCastProbe.HC",
-                            "ArrayCastProbe.HC");
-    if (diagnostic == CDesktopTest::TopStatements && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/TopStmt.HC", "TopStmt.HC");
-    if (diagnostic == CDesktopTest::MixedChain && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MixedChainProbe.HC",
-                            "MixedChainProbe.HC");
-    if (diagnostic == CDesktopTest::CompilerWarning && !reference)
-      for (const auto *source : {"CompilerWarningProbe.HC", "ForwardTypeWarningProbe.HC",
-                                 "HeaderWarningProbe.HC", "LocalWarningProbe.HC"})
-        VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);
-    if (diagnostic == CDesktopTest::CompilerParserWarning && !reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ParserWarningProbe.HC",
-                            "ParserWarningProbe.HC");
-    auto run = [&](const fs::path &capture, CDesktopTest test) {
-      fs::create_directories(capture);
-      const auto *accel=reference ? nullptr : std::getenv("FRAME_ACCEL");
-      CMonitor vm(argv[2],argv[3],capture,FrameMachine(accel),"512",false,{},false,reference);
-      vm.Connect(accel);
-      DriveCharacterGraphics(vm, capture,
-                             reference ? "" : vm.Boot(capture / "serial.log"),
-                             reference, false, false, false, false, false,
-                             false, false, false, {}, {}, 0x20000000, {},
-                             CStockStartup::None, test);
-      vm.Quit();
-    };
-    run(dir, diagnostic);
-    if (diagnostic == CDesktopTest::CompilerDiagnostic)
-      run(dir / "partial-cmp", CDesktopTest::CompilerCmpDiagnostic);
-    else if (diagnostic == CDesktopTest::ExternImportOption)
-      run(dir / "jit", CDesktopTest::ExternImportOptionJIT);
-    else if (diagnostic == CDesktopTest::AOTDataHeap)
-      run(dir / "invalid", CDesktopTest::AOTDataHeapInvalid);
-    else if (diagnostic == CDesktopTest::CompilerWarning) {
-      run(dir / "forward-types", CDesktopTest::CompilerForwardWarning);
-      run(dir / "function-headers", CDesktopTest::CompilerHeaderWarning);
-      run(dir / "local-variables", CDesktopTest::CompilerLocalWarning);
-    }
-    if (argc == 4)
-      fs::remove_all(dir);
-    return 0;
-  } catch (const std::exception &error) {
-    std::cerr << error.what() << '\n' << "Evidence: " << dir << '\n';
-    return 1;
-  }
-}

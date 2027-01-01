@@ -322,13 +322,18 @@ Free(reg_target);
   // and require a separate check for any new address on the DVD.
   Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  test.wait_text("Native link rows 7FFF DONE",3000);
-  test.wait_text("External rows 3F DONE",3000);
-  test.wait_text("Kernel label rows FF DONE",3000);
-  test.wait_text("Training rows 7 DONE",3000);
-  test.wait_text("God entry rows F DONE",3000);
-  test.wait_text("Layout rows 1FF DONE",3000);
-  test.wait_text("Native source text 3FF DONE",3000);
+  // The last row ends the probe even if an earlier mask differs.
+  const auto report=test.visible(test.wait([&](const auto &cells) {
+    const auto text=test.visible(cells);
+    const auto last=text.rfind("Native source text ");
+    return last!=text.npos && text.find(" DONE",last)<text.find('\n',last);
+  },"Native source checks did not finish",3000));
+  for (const char *row:{"Native link rows 7FFF DONE","External rows 3F DONE",
+                        "Kernel label rows FF DONE","Training rows 7 DONE",
+                        "God entry rows F DONE","Layout rows 1FF DONE",
+                        "Native source text 3FF DONE"})
+    if (report.find(row)==report.npos)
+      throw std::runtime_error(std::string("Missing ")+row+"\n"+report);
   std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros, AD:0x11000, DskPrt and TextDemo\n";
 }
 

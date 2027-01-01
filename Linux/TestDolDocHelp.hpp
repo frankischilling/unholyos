@@ -303,8 +303,8 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   // Keep interactive navigation above and below. Run the path comparisons
   // inside the guest to avoid typing a command for every symbol.
   std::vector<CDocLinkTarget> sources;
-  auto verify_source=[&](const std::string &link,const std::string &path) {
-    sources.push_back({link,path});
+  auto verify_source=[&](std::string_view link,std::string_view path) {
+    sources.push_back({std::string(link),std::string(path)});
   };
   // Read the destinations in Terry A. Davis's boot article, including
   // repeated links to Kernel.PRJ and the glossary search for Adam Task.
