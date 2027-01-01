@@ -142,9 +142,13 @@ constexpr std::string_view format_missing_args_output = "FM errors FF\n"
                                                         "FM stack FF\n"
                                                         "FM queue FF\n"
                                                         "FM DONE\n";
+constexpr std::string_view print_path_exceptions[]{"StrPrint","StrPrint","StrPrint"};
 constexpr CTextProbe format_missing_args_probes[]{
     {"format-missing-args", "/FormatMissingArgsProbe.HC", "", "FM errors ",
-     "FM DONE", format_missing_args_output, format_missing_args_exceptions}};
+     "FM DONE", format_missing_args_output, format_missing_args_exceptions},
+    {"print-paths","/PrintPaths.HC","","Print paths ","DONE",
+     "Print paths FFFF DONE\n",print_path_exceptions,true},
+    {"define-heap","/DefineHeap.HC","","Define heap ","DONE","Define heap FF DONE\n"}};
 
 constexpr std::string_view internal_types_output =
     "IT table 1FFFF size 170 writable 1\n"

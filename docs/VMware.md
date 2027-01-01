@@ -557,6 +557,13 @@ graphics state before enabling interrupts. Each `Table clocks` line
 reports a sample in timestamp counter ticks. The comparator reports
 the median for each guest. Host load can affect these measurements.
 
+`PrintPaths.HC` must report `Print paths FFFF DONE` in both guests.
+`PrintPathTime.HC` times 8,192 calls to `CatPrint` with a literal path,
+then the same path with a string field. It also times 256 calls to
+`FileNameAbs`, including copying and freeing each result. All three
+loops must produce `T:/Home/Directory/STREAM.BIN`. The first pass
+warms up the guest and the remaining nine provide the samples.
+
 `MakeAdam ticks` reports one startup interval per boot. The comparison
 DVD reads the timestamp counter on either side of the stock
 `/Adam/MakeAdam` include. The UnholyOS test kernel times its native
