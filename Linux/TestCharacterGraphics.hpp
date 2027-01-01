@@ -806,10 +806,20 @@ struct CCharacterGraphicsTest
       key("ret");
   }
 
-  void cmd(std::string_view text)
+  void raw_cmd(std::string_view text)
   {
     type_command(text);
     command_enter();
+  }
+
+  void cmd(std::string_view text)
+  {
+    // Enter leaves the viewport at the end of a long line. Let WinMgr
+    // draw the newline before a terminal command prints its result.
+    if (!reference && text.size()+prompt.size()>=78 && text.ends_with(';'))
+      raw_cmd("Refresh(2);"+std::string(text));
+    else
+      raw_cmd(text);
   }
 
   void capture_cells(Cells &cells) {

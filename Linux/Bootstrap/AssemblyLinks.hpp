@@ -25,7 +25,7 @@ struct CAssemblyLinks
         "END_RSI_TASK","RESTORE_RSI_TASK","RESTORE_RSI_TASK2","AP_32BIT_INIT",
         "KCfgMain","KCfgState","COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
         "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
-        "DocLineReadHC","DocLineWriteHC","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
+        "HC_JOIN_1","DocLineReadHC","DocLineWriteHC","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
         "CompilerImport","CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
         "ScrnCastCDateDelta","half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
         "BHD_ERROR","BHD_GET_RIP","BHD_LOADING","BHD_PRINT","BMHD_GET_RIP",
@@ -92,7 +92,7 @@ struct CAssemblyLinks
         if (file=="Kernel/KernelA.inc") {
           std::istringstream command(row);
           std::string macro,name;
-          if (command>>macro && macro=="HC_COMMAND_ENTRY" &&
+          if (command>>macro && (macro=="HC_COMMAND_ENTRY" || macro=="HC_PRINT_ENTRY") &&
               std::getline(command>>std::ws,name,','))
             sites.emplace(name,CSite{file,line,row});
           for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
@@ -121,7 +121,10 @@ struct CAssemblyLinks
                          !bodies.contains("ClusWriteCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==190+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
+                         sites.contains("HC_COMMAND_5") && sites.contains("HC_COMMAND_6") &&
+                         sites.contains("HC_PRINT_1") && sites.contains("HC_PRINT_2") &&
+                         sites.contains("HC_JOIN_1") &&
                          !sites.contains("DumpView") && !sites.contains("DumpFileRead") &&
                          !sites.contains("DumpBlkRead") && !sites.contains("DumpBlkWrite") &&
                          !sites.contains("DocLineTop") &&

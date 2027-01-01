@@ -333,7 +333,8 @@ U0 DocNativeLinks()
   CDoc *doc;
   if (NativeLinkPair("DocRead","DocFile")) bits|=1;
   if (NativeLinkPair("DocBinPtrRst","DocBin")) bits|=2;
-  if (NativeLinkPair("DocDataScan","DocForm")) bits|=4;
+  if (NativeLinkPair("DocDataFmt","DocForm") &&
+      NativeLinkPair("DocDataScan","DocForm")) bits|=4;
   if (NativeLinkPair("DocFileEd","DocLink")) bits|=8;
   if (NativeLinkPair("PrsDollarCmd","DocPlain")) bits|=16;
   if (NativeLinkRow("MN:AMATH_INVERSE",":/Adam/AMath.inc","%macro AMATH_INVERSE 2"))

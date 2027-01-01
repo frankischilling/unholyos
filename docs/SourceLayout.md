@@ -5096,12 +5096,17 @@ frames. `DocRecalcLib.UCPP` supplies `DocBottom` and the hold-aware
 from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
 `DocGet.UCPP` follows `DocScanLine` to read text from the edited document.
 `DocGetKey` recalculates the current output document after echoing the
-key. Escape clears an active filter and waits for another key. A document
-that receives output off screen keeps its scroll positions. One difference
-from `Adam/DolDoc/DocGet.HC::DocGetKey` remains for the displayed document.
-The native terminal keeps its cursor in view between window manager
-refreshes. Without that adjustment, long commands can leave the start of
-the next output line outside the window.
+key. Escape clears an active filter and waits for another key.
+As in `Adam/DolDoc/DocGet.HC::DocGetKey`, recalculation here leaves the
+scroll position alone. The window manager requests cursor tracking on
+the screen pass. In a 78-column window, `EditorFrames.HC` checks that
+Enter on a 127-character line leaves the old origin in place. Drawing
+an eight-character prompt moves the origin to column eight. The terminal
+tests let `Refresh(2)` draw the newline before printing answers to long
+commands so the first columns of the result stay visible.
+
+`Message.UCPP` yields from the `GetKey` or `GetMsg`
+frame so a task-end callback can identify the interrupted caller.
 
 `DocGetStr.UCPP` follows `DocGetStr2` in `Adam/DolDoc/DocGet.HC`. On Escape,
 it copies the selected entry, moves to the end of the document, and runs
@@ -7581,8 +7586,15 @@ fields. `DocEd` saves the caller's documents through `DocPut`,
 As in `Adam/DolDoc/DocEd.HC`, showing the editor sets the show bit
 without switching raw mode. A tag callback can change raw mode and
 that change survives the editor's return. List selection opens the
-picker in a popup task. Full status bar, menu, undo and task-end
-handling still need verification.
+picker in a popup task.
+
+`Linux/Fixtures/EditorFrames.HC` checks the title, undo count, line
+and column bindings and all six status tags. It exercises both exits,
+a menu choice, a restart without an action, and a tag that throws.
+On a normal return the editor restores the previous documents, title
+and attributes. A throw from `View` skips that cleanup. The caller then
+sees the selected document and border, including any lock still held
+by `DocRecalc`. The fixture restores its own task before continuing.
 
 `Kernel/BlkDev/DskDirB.UCPP` exposes `HomeSet`, and the compiler headers expose
 the existing RAM-drive creation and lookup APIs so the database can write
@@ -7769,7 +7781,10 @@ grid, both live clocks, and removal of the border clock by `UndoIt`.
 `RT_I0` and `RT_U0` fields. `DocDataScan` still applies the data tag's
 terminator and length rules for these types. The field value occupies zero
 bytes and scanning skips the write. A null address on a dereferenced field
-causes both operations to return.
+causes both operations to return. For the six codes from `RT_I64`
+through `RT_UF64`, both routines use all eight bytes. This follows
+the switch and range check in `DocForm.HC`, even for codes that name
+unused floating-point types in `Kernel/KernelA.HH`.
 
 Terry A. Davis's `Apps/Psalmody` files retain the pinned Git blobs at
 their original paths. The DVD packages eight compressed files directly
@@ -8168,9 +8183,11 @@ reading the clock. Calendar boundaries retain the fractional day and
 `DocDataScan` in `Adam/DolDoc/DocForm.UCPP` uses an eight-byte temporary
 for small scalar fields and passes larger destinations directly to
 `StrScan`. It retains tag truncation, terminator restoration, and
-reallocated string ownership from `DocForm.HC`. Like the reference,
-this routine does not acquire an inner document lock; a `Scan`
-exception can propagate without leaving that extra lock held. A list
+reallocated string ownership from `DocForm.HC`. Neither field routine
+takes a second document lock. For a valid list value, `DocDataFmt`
+formats the label with `MStrPrint`, frees the old tag and copies the new
+one to the document heap. The paired editor probe checks the three
+allocation sites and the caller of each scan. A list
 with no tag stores zero, and a checkbox with no tag still stores its
 checked state. The
 compiler exposes the existing `CDocEntry.define_str` and `my_fmt_data`
@@ -12041,6 +12058,12 @@ five-byte call to C++ and a five-byte near jump to the shared return.
 NASM checks that distance at assembly time. Commands that borrow
 another callback still pass its address explicitly.
 
+With five or six fixed arguments, the shared entry puts both words of
+`CExeFrame` on the stack. The variadic entries pass the count and
+original argument vector before the frame. `HC_JOIN_1` prepares the
+four stack arguments for `StrPrintJoin`. The named formatter still owns
+the call and return site.
+
 For example, `FileReadHC` calls `HC_COMMAND_3`, which loads the three
 HolyC arguments, puts RBP in RCX and the callback address in R8.
 The call at offset five in `FileReadHC` reaches `FileReadGuestCpp`.
@@ -14622,10 +14645,13 @@ servant's viewport before the window manager draws it.
 `Adam/DolDoc/DocForm.UCPP` runs the document editor, returns the
 selected entry's action result, and restarts the menu when an accepted
 entry has no action. It follows `DocMenu`, `PopUpMenu` and `PopUpForm`
-in `DocForm.HC`. The popup restores the caller's document window
-association after the servant is reaped. `DocEd.UCPP` uses a checked
-HolyC call around `View` so it can restore the editor's state when a
-task-end callback unwinds the input loop.
+in `DocForm.HC`. Cancelling a menu preserves a lock already held by the
+caller. A task-end callback brings the window forward and throws zero.
+With `DOF_INTERCEPT_TASK_END` the menu catches it and restores the break
+flag, border source and previous callback. A named exception propagates
+before those assignments. After `PopUpMenu`, the document still names
+the popup task and its parent document. These addresses can outlive the
+servant. The test compares their values without following either pointer.
 
 `PrsDollarCmd` uses the HolyC lexer for each field. Button actions
 can use the calling task's defines.

@@ -1110,8 +1110,10 @@ static void VerifyRotateTank(CCharacterGraphicsTest &test)
     test.wait_text("TANKUNDEF 1");
     test.wait_text("TANKTIMEUNDEF 1");
   } else {
-    test.cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
-    test.cmd("if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
+    // Refresh still names the frame counter. Use the saved routine for
+    // the screen update until the original symbol is visible again.
+    test.raw_cmd(R"(CHash *tank_macro=HashSingleTableFind("Refresh",Fs->hash_table,HTT_DEFINE_STR);)");
+    test.raw_cmd("tank_refresh(2,FALSE);if(tank_macro)\"TANKUNDEF %d\\n\",HashRemDel(tank_macro,Fs->hash_table);");
     test.wait_text("TANKUNDEF 1");
   }
   test.cmd(R"("  TANKRESTORE %d\n",&Refresh==tank_refresh;)");

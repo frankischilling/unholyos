@@ -383,13 +383,51 @@ HC_ENTRY_%+%%argc:
 ; RAX points to the caller's five-byte CALL followed by a five-byte JMP.
 ; The next instruction starts the command's own .execute entry.
 %define HC_COMMAND_SITE_SIZE 10
-%macro HC_COMMAND_ENTRY 4
+%macro HC_COMMAND_ENTRY 2-4
 	HC_FRAME_RANGE %1
 %1:
 	POP	RAX
 	HC_FRAME_ARGS %2
+%if %2<=4
 	MOV	%3,RBP
 	LEA	%4,[RAX+HC_COMMAND_SITE_SIZE]
+%else
+	; With five or six fixed arguments SysV puts both frame words
+	; on the stack. The original R10 is already in the HolyC frame.
+	LEA	R10,[RAX+HC_COMMAND_SITE_SIZE]
+	PUSH	R10
+	PUSH	RBP
+%endif
+	PUSH	RAX
+	RET
+.end:
+%endmacro
+
+; argc follows the fixed arguments. Pass argv in the next register.
+%macro HC_PRINT_ENTRY 5
+	HC_FRAME_RANGE %1
+%1:
+	POP	RAX
+	HC_FRAME_ARGS %2+1
+	LEA	%3,[RBP+24+%2*8]
+	MOV	%4,RBP
+	LEA	%5,[RAX+HC_COMMAND_SITE_SIZE]
+	PUSH	RAX
+	RET
+.end:
+%endmacro
+
+; Leave the original format, count and vector for StrPrintJoin.
+%macro HC_JOIN_ENTRY 0
+	HC_FRAME_RANGE HC_JOIN_1
+HC_JOIN_1:
+	POP	RAX
+	HC_FRAME_ARGS 0
+	LEA	RDX,[RBP+32]
+	PUSH	RDX
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	PUSH	BYTE 0
 	PUSH	RAX
 	RET
 .end:
@@ -407,10 +445,16 @@ HC_ENTRY_%+%%argc:
 	HC_COMMAND_ENTRY HC_COMMAND_2,2,RDX,RCX
 	HC_COMMAND_ENTRY HC_COMMAND_3,3,RCX,R8
 	HC_COMMAND_ENTRY HC_COMMAND_4,4,R8,R9
+	HC_COMMAND_ENTRY HC_COMMAND_5,5
+	HC_COMMAND_ENTRY HC_COMMAND_6,6
+	HC_PRINT_ENTRY HC_PRINT_1,1,RDX,RCX,R8
+	HC_PRINT_ENTRY HC_PRINT_2,2,RCX,R8,R9
+	HC_JOIN_ENTRY
 	HC_RETURN_TABLE HC_KERNEL_ARGS
 	HC_INVOKE_TABLE
 %else
 	%1 HC_COMMAND_0,HC_COMMAND_1,HC_COMMAND_2,HC_COMMAND_3,HC_COMMAND_4
+	%1 HC_COMMAND_5,HC_COMMAND_6,HC_PRINT_1,HC_PRINT_2,HC_JOIN_1
 	%1 HC_INVOKE,HC_INVOKE_USER,HC_INVOKE_PRINT
 	%1 HC_INVOKE_HEAP,HC_INVOKE_GUARD,HC_INVOKE_LEAVE
 	%1 HC_INVOKE_GUARD.body,HC_INVOKE_GUARD.result
@@ -978,7 +1022,7 @@ HC_INVOKE_LEAVE:
 %endif
 %ifdef HC_SHARED_COMMANDS
 %ifdef HC_SHARED_RETURNS
-%if %3<=4 && (%0!=6 || ((%5) & HC_CALL_CHECK))
+%if %3<=6 && (%0!=6 || ((%5) & HC_CALL_CHECK))
 	CALL	HC_COMMAND_%3
 %%site:
 	CALL	%2
@@ -1041,14 +1085,40 @@ HC_INVOKE_LEAVE:
 ; The count follows the fixed arguments. Pass a pointer to the remaining
 ; words in the original HolyC frame and leave them for the caller to pop.
 %assign %%argc %3+1
+%ifdef HC_SHARED_COMMANDS
+%ifdef HC_SHARED_RETURNS
+%ifidni %4,HC_PRINT_FRAME
+%if %3=1 || %3=2
+	CALL	HC_PRINT_%3
+%%site:
+	CALL	%2
+	JMP	NEAR HC_RETURN_0
+%if $-%%site!=HC_COMMAND_SITE_SIZE
+	%error "Unexpected variadic callback offset"
+%endif
+	HC_COMMAND_EXECUTE %5
+%exitmacro
+%endif
+%endif
+%endif
+%endif
 %ifidni %4,HC_JOIN
 ; KExcept walks the return sites in StrPrintJoin, then the public
 ; formatter and its caller. Keep those calls on the HolyC stack.
+%ifdef HC_SHARED_COMMANDS
+%if %3=1
+%define %%join_one
+%endif
+%endif
+%ifdef %%join_one
+	CALL	HC_JOIN_1
+%else
 	HC_FRAME_SETUP 0
 	LEA	RAX,[RBP+16+%%argc*8]
 	PUSH	RAX
 	PUSH	QWORD [RBP+8+%%argc*8]
 	PUSH	QWORD [RBP+%%argc*8]
+%endif
 %if %3=2
 	MOV	RDI,[RBP+16]
 %ifidni %1,CatPrintHC
@@ -1064,7 +1134,9 @@ HC_INVOKE_LEAVE:
 	MOV	RAX,[RBP+16]
 %endif
 %else
+%ifndef %%join_one
 	PUSH	BYTE 0
+%endif
 	CALL	StrPrintJoinHC
 %ifidni %1,PrintHC
 	; Print in StrPrint.HC passes its buffer to PutS and then to Free.

@@ -249,11 +249,14 @@ static std::array<uint64_t,3> VerifyDolDocOverview(CCharacterGraphicsTest &test,
   test.wait_text("try ExeFile");
   test.snapshot("doldoc-original-source-link");
   test.key("shift-esc");
+  // Keep each command within the window. After a long line the prompt
+  // can leave the beginning of the previous result outside the viewport.
   test.cmd(R"(CDoc *link_doc=DocRead("::/Kernel/KLoad.HC.Z");)");
-  test.cmd(R"("Archived drive link %d\n",DocLinkChk(link_doc,"FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr");)");
+  test.cmd(R"(U8 *drive_link="FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr";)");
+  test.cmd(R"("Archived drive link %d\n",DocLinkChk(link_doc,drive_link);)");
   test.wait_text("Archived drive link 1");
   test.cmd(R"(DocDel(link_doc);link_doc=DocRead("::/Kernel/KLoad.HC.Z");)");
-  test.cmd(R"("Project drive link %d\n",DocLinkChk(link_doc,"FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr");)");
+  test.cmd(R"("Project drive link %d\n",DocLinkChk(link_doc,drive_link);)");
   test.wait_text("Project drive link 1");
   test.cmd("DocDel(link_doc);");
   test.enter_setup(R"(Ed("FF:::/Kernel/Kernel.PRJ,KStart16:1");)");
@@ -1749,7 +1752,6 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   if (pairs.find("Native link pairs 21 DONE")==pairs.npos)
     throw std::runtime_error("Wrong native source link\n"+pairs);
   std::cout<<"Verified 21 translated bodies, 18 C++ adapters and three assembly entries\n";
-  test.cmd(R"("Doc body links %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom")+NativeLinkPair("Doc2PlainText");)");
   test.wait_text("Doc body links 4");
   test.cmd(R"("Settings body %d\n",NativeLinkPair("SettingsPop");)");
   test.wait_text("Settings body 1");
@@ -1759,7 +1761,8 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
     throw std::runtime_error("Wrong sound declaration or source link\n"+sound);
   std::cout<<"Verified 16 sound declarations and source lines\n";
   test.cmd("U0 LinkTargetProbe() {}");
-  test.cmd(R"(CHashFun *link_sym=HashFind("LinkTargetProbe",Fs->hash_table,HTT_FUN);)");
+  test.cmd("CHashFun *link_sym;");
+  test.cmd(R"(link_sym=HashFind("LinkTargetProbe",Fs->hash_table,HTT_FUN);)");
   test.cmd(R"(U8 *saved_link=link_sym->src_link,*link_word=NULL; I64 link_num;)");
   test.cmd(R"(link_sym->src_link="DN:word,3";)");
   test.cmd(R"(EdLinkCvt("MN:LinkTargetProbe",&link_word,,&link_num);)");
@@ -1775,22 +1778,16 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   test.cmd(R"("Live demo %d DONE\n",!link_word;Free(link_word);)");
   test.wait_text("Live demo 1 DONE");
   // Temporarily clear each live source link to exercise the DVD index.
-  test.cmd(R"(U8 *guest_path;I64 guest_row;)");
   auto fallback=[&](std::string name,std::string callee) {
-    test.cmd("link_sym=HashFind(\""+name+"\",Fs->hash_table,HTT_FUN);");
-    test.cmd("saved_link=link_sym->src_link;link_sym->src_link=NULL;");
-    test.cmd("EdLinkCvt(\"MN:"+name+"\",&link_word,,&link_num);");
-    test.cmd("link_sym->src_link=saved_link;");
-    test.cmd("EdLinkCvt(\"MN:"+callee+"\",&guest_path,,&guest_row);");
-    test.cmd("\""+name+R"( entry %d\n",guest_row>0 && link_num==guest_row && !StrCmp(link_word,guest_path);)");
+    test.cmd("NativeEntryLink(\""+name+"\",\""+callee+"\");");
     test.wait_text(name+" entry 1");
-    test.cmd("Free(link_word);Free(guest_path);");
   };
   fallback("BlkRead","BlkReadGuestCpp");
   fallback("BlkWrite","BlkWriteGuestCpp");
   fallback("FBlkRead","FBlkReadGuestCpp");
   fallback("CAlloc","CAllocOrThrowCpp");
-  test.cmd(R"(CHashDefineStr *link_def=HashFind("FMR_HELP",Fs->hash_table,HTT_DEFINE_STR);)");
+  test.cmd("CHashDefineStr *link_def;");
+  test.cmd(R"(link_def=HashFind("FMR_HELP",Fs->hash_table,HTT_DEFINE_STR);)");
   test.cmd("saved_link=link_def->src_link;link_def->src_link=NULL;");
   test.cmd(R"(EdLinkCvt("MN:FMR_HELP",&link_word,,&link_num);)");
   test.enter_setup(R"(Ed("MN:FMR_HELP");)");
@@ -1812,7 +1809,8 @@ static void VerifyDolDocFallbacks(CCharacterGraphicsTest &test,const std::array<
   test.enter_setup(R"(Ed("MN:VGAP_ATTR_INDEX");)");
   test.wait_text("#define VGAP_ATTR_INDEX");
   test.key("shift-esc");
-  test.cmd(R"(CHashGlblVar *link_var=HashFind("winmgr",Fs->hash_table,HTT_GLBL_VAR);)");
+  test.cmd("CHashGlblVar *link_var;");
+  test.cmd(R"(link_var=HashFind("winmgr",Fs->hash_table,HTT_GLBL_VAR);)");
   test.cmd("saved_link=link_var->src_link;link_var->src_link=NULL;");
   test.cmd(R"(EdLinkCvt("MN:winmgr",&link_word,,&link_num);)");
   test.cmd("link_var->src_link=saved_link;");

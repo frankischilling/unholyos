@@ -1,6 +1,7 @@
 constexpr CTextProbe doc_live_links_probe{
     "doc-live-links", "/DocLiveLinksProbe.HC", "", "Live links ", "DONE",
     "Live links FF DONE\n", {}, true};
+constexpr std::string_view editor_errors[]{"EdTag","EdTag"};
 constexpr CTextProbe doc_callbacks_probes[]{
     {"link-exit", "/DocLinkExit.HC", "", "Link exit ", "DONE",
      "Link exit 3F 3F 3F DONE\n", {}, true},
@@ -10,6 +11,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Entry frames FF FF DONE\n", {}, true},
     {"doc-term-frames", "/DocTermFrames.HC", "", "Terminal frames ", "DONE",
      "Terminal frames FF FF DONE\n", {}, true},
+    {"editor-frames", "/EditorFrames.HC", "", "Editor frames ", "DONE",
+     "Editor frames FF FF FF 3FFF 7F 3F 3F 3F 3F 1F FF F 7FFF 7 DONE\n", editor_errors, true},
     {"doc-actions", "/DocActions.HC", "", "Doc actions ", "Tag callbacks F DONE",
      "Doc actions 7FF 7FF 7FF 7FF DONE\nTag callbacks F DONE\n", {}, true},
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",

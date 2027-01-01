@@ -125,7 +125,8 @@ static auto ExpectedAssembly(bool kernel)
     group("Adam/Gr/GrTextBase.asm",{"TextLenClip"});
     group("Kernel/KExts.asm",{"ExePutS","MakeAdam","MenuParseCpp","CompilerImportMissing"});
     group("Kernel/KernelA.inc",{"HC_COMMAND_0","HC_COMMAND_1","HC_COMMAND_2",
-        "HC_COMMAND_3","HC_COMMAND_4","HC_INVOKE","HC_INVOKE_USER","HC_INVOKE_PRINT",
+        "HC_COMMAND_3","HC_COMMAND_4","HC_COMMAND_5","HC_COMMAND_6",
+        "HC_PRINT_1","HC_PRINT_2","HC_JOIN_1","HC_INVOKE","HC_INVOKE_USER","HC_INVOKE_PRINT",
         "HC_INVOKE_HEAP","HC_INVOKE_GUARD","HC_INVOKE_LEAVE"});
     for (const char *prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
       for (int i=0;i<=12;i++)

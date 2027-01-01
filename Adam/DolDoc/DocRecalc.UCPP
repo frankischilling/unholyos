@@ -32,7 +32,7 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
 
 extern "C" void DocEntryDelHC(),DocWordWrapDelHC(),FilesFindMatchHC(),StrNewHC();
 extern "C" void DocSplitTagHC(),DocWordWrapAddHC(),MAllocIdentHC();
-extern "C" void DCAliasHC(),DCDelHC(),DocRecalcHC(),DocDelToEntryHC(),DocDelToNumHC();
+extern "C" void DocDataFmtHC(),DCAliasHC(),DCDelHC(),DocRecalcHC(),DocDelToEntryHC(),DocDelToNumHC();
 
 [[gnu::noinline]]
 static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
@@ -875,7 +875,7 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
     if ((entry->de_flags & DOCEF_REFRESH_DATA) &&
         (type == DOCT_DATA || type == DOCT_CHECK_BOX ||
          (entry->de_flags & DOCEF_LST))) {
-      DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
+      frame.Invoke(&doc,DocDataFmtHC,entry,DOCM_CANCEL);
       tag_len = DocTagLength(*entry);
     }
     const bool scrolling_x=entry->de_flags&DOCEF_SCROLLING_X;

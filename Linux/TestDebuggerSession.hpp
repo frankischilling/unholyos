@@ -201,12 +201,12 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     const auto rip=ReadPhysical<1>(vm,saved[1])[0];
     Check(rip>=code[0] && rip-code[0]<256,
           "Ctrl-Alt-D did not stop inside DbgDemo");
-    cmd("Dr;");
+    raw_cmd("Dr;");
     wait_raw("RAX:",3);
     cmd(R"(Uf("DbgDemo");)");
     wait_raw("Code Size:",3);
     snapshot("dbg-demo-disassembly");
-    cmd("G2;");
+    raw_cmd("G2;");
     wait([&](const Cells &) {
       return ReadPhysical<1>(vm,code[1])[0]==raw_flags;
     },"DbgDemo remained in the debugger");
@@ -230,7 +230,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
           "The debugger did not restore single-user mode after mouse setup");
     snapshot("debugger-mouse-startup");
     if (!reference) {
-      cmd("G;");
+      raw_cmd("G;");
       wait([&](const Cells &) {
         return ReadPhysical<1>(vm,code[1])[0]==raw_flags;
       },"The mouse startup probe did not leave the debugger");
@@ -321,7 +321,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     };
     spawn_fault();
     snapshot("exception-debugger");
-    cmd("G;");
+    raw_cmd("G;");
     wait_state(2, "The HolyC task did not continue after throw");
     snapshot("exception-resumed");
     std::cout
@@ -372,7 +372,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     cmd("S(," + std::to_string(next[0]) + "(CTask *));");
     fault_address = next[1];
     wait_raw("Fault:0x01", 1);
-    cmd("G2;");
+    raw_cmd("G2;");
     wait_state(17, "The stepped task did not resume");
     const auto signature = abandoned + offsetof(CTask, task_signature);
     Check(ReadPhysical<1>(vm, signature, 'w')[0] != TASK_SIGNATURE_VAL,
@@ -394,10 +394,10 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   wait_raw("TempleOS Debugger", 0x32);
   wait_raw("!!! Debugger context0000000000000007 !!!", 0x32);
   snapshot("debugger-entry");
-  cmd("Help;");
+  raw_cmd("Help;");
   wait_raw("//Resume execution.", 0x32);
   snapshot("debugger-help");
-  cmd("G;");
+  raw_cmd("G;");
   wait_state(1, "Debugger did not restore the console state");
 
   // Fault2 normally forces raw output. Call Dbg2 directly with a document.
@@ -428,11 +428,12 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   const auto break_rip = ReadPhysical<1>(vm, saved[1])[0];
   Check(in_memory(break_rip, 15), "Invalid saved breakpoint address");
   snapshot("debugger-breakpoint");
-  cmd(R"(_RAX=0x12345678;"DBGREG %d\n",_RAX==0x12345678 && _RIP==&DbgProbeLeaf;)");
+  // WinMgr cannot refresh the terminal while the debugger owns the screen.
+  raw_cmd(R"(_RAX=0x12345678;"DBGREG %d\n",_RAX==0x12345678 && _RIP==&DbgProbeLeaf;)");
   wait_raw("DBGREG 1", 3);
-  cmd("G;");
+  raw_cmd("G;");
   wait_raw("Do one of the following, first:", 3);
-  cmd("S;");
+  raw_cmd("S;");
   wait_raw("Fault:0x01", 1);
   const auto step_rip = ReadPhysical<1>(vm, saved[1])[0];
   Check(step_rip > break_rip && step_rip - break_rip <= 15,
@@ -441,7 +442,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   std::this_thread::sleep_for(650ms);
   wait_raw("Fault:0x01", 1);
   snapshot("debugger-step");
-  cmd("G2;");
+  raw_cmd("G2;");
   wait_state(7, "Debugger did not resume the function and clear its breakpoints");
   snapshot("debugger-resumed");
   std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
@@ -450,13 +451,13 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   cmd("(*bad_alloc)(0x1234);dr=8;");
   wait_raw("!!! Bad MAlloc:0000000000001234 !!!",0x32);
   snapshot("debugger-bad-alloc");
-  cmd("G;");
+  raw_cmd("G;");
   wait_state(8,"SysBadMAlloc did not return from Panic");
   cmd("U0 (*bad_free)(I64 *)=&SysBadFree;");
   cmd("(*bad_free)(0x5678);dr=9;");
   wait_raw("!!! Bad Free:0000000000005678 !!!",0x32);
   snapshot("debugger-bad-free");
-  cmd("G;");
+  raw_cmd("G;");
   wait_state(9,"SysBadFree did not return from Panic");
   std::cout<<"Heap diagnostics passed their addresses to Panic and resumed\n";
   vm.ResetDeadline(120s);
@@ -472,7 +473,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   Check(ReadPhysical<1>(vm, wp[1])[0]==UINT64_MAX,
         "The wallpaper ran another frame while the debugger was active");
   snapshot("debugger-wallpaper");
-  cmd("G;");
+  raw_cmd("G;");
   wait([&](const Cells &) {
     return ReadPhysical<1>(vm, wp[1])[0]!=UINT64_MAX;
   }, "The wallpaper did not resume after the debugger");

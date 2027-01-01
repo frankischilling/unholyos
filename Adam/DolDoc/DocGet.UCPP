@@ -1,5 +1,6 @@
 #include "DolDoc.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
 void EdUndoFilter(CDoc &doc)
 {
@@ -10,6 +11,7 @@ void EdUndoFilter(CDoc &doc)
 }
 
 extern "C" void GetKeyHC(),DocGetKeyHC(),_MALLOC();
+extern "C" void DocPutHC();
 
 extern "C" int64_t DocGetKeyGuestCpp(int64_t *sc,CExeFrame frame)
 {
@@ -27,21 +29,11 @@ extern "C" int64_t DocGetKeyGuestCpp(int64_t *sc,CExeFrame frame)
     else
       __atomic_fetch_and(&task->win_inhibit, ~WIF_SELF_KEY_DESC, __ATOMIC_RELAXED);
 
-    auto *doc = DocPut();
-    if (doc && DocRecalc(*doc) && doc == DocDisplayCpp(nullptr) && doc->win_task) {
-      auto *win_task = doc->win_task;
-      if (doc->y < doc->top_line_num)
-        doc->top_line_num = doc->y;
-      else if (win_task->win_height && doc->y >= doc->top_line_num + win_task->win_height)
-        doc->top_line_num = doc->y - win_task->win_height + 1;
-      if (doc->x < doc->line_start_col)
-        doc->line_start_col = doc->x;
-      else if (win_task->win_width && doc->x >= doc->line_start_col + win_task->win_width)
-        doc->line_start_col = doc->x - win_task->win_width + 1;
-    }
+    auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+    frame.Invoke(doc,doc_imports.DocRecalc,RECALCt_NORMAL);
     if (ch != CH_ESC && ch != CH_SHIFT_ESC)
       break;
-    doc = DocPut();
+    doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
     if (!doc || !doc->find_replace->filter_lines)
       break;
     EdUndoFilter(*doc);
