@@ -55,6 +55,7 @@ LinkUserStart
 LinkChkProbe
 LinkHeapProbe
 DocEntryLinkProbe
+LinkNameFrames
 DocEntryLockProbe
 SndPhaseProbe
 SndFileErrors

@@ -612,10 +612,9 @@ extern "C" char *DirNameAbsGuestCpp(const char *name,CExeFrame frame)
   return res;
 }
 
-extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags,CExeFrame frame)
+// The editor tries the source archive only if the installed path did not resolve.
+extern "C" char *FileNameAbsLinkCpp(const char *name,uint64_t flags,bool *found,CExeFrame frame)
 {
-  if (!frame.execute)
-    return reinterpret_cast<char *>(CallHolyC2(uintptr_t(FileNameAbsHC),uintptr_t(name),flags));
   auto *free_filename=reinterpret_cast<char *>(frame.Invoke(name,MStrUtilHC,PATH_TRIM,0));
   auto *filename=free_filename;
   auto *free_buf=reinterpret_cast<char *>(frame.Invoke(filename,StrNewHC,0));
@@ -640,11 +639,21 @@ extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags,CExeFrame f
   frame.Invoke(buf_dir,_FREE);
   frame.Invoke(free_filename,_FREE);
   CDirEntry de;
-  if (flags && frame.Invoke(res,FileFindHC,&de,flags|FUF_JUST_FILES)) {
+  const bool hit=flags && frame.Invoke(res,FileFindHC,&de,flags|FUF_JUST_FILES);
+  if (found)
+    *found=hit;
+  if (hit) {
     frame.Invoke(res,_FREE);
     res=de.full_name;
   }
   return res;
+}
+
+extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags,CExeFrame frame)
+{
+  if (!frame.execute)
+    return reinterpret_cast<char *>(CallHolyC2(uintptr_t(FileNameAbsHC),uintptr_t(name),flags));
+  return FileNameAbsLinkCpp(name,flags,nullptr,frame);
 }
 
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error)

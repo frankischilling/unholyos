@@ -241,28 +241,27 @@ static bool DocLinkFind(char *&path,bool home_file=false)
   return true;
 }
 
-extern "C" char *DocLinkPathsModule(const char *name,char **edit_name,uint64_t &error)
+// FileNameAbs has already searched this absolute path. Keep the same
+// allocation unless an inherited file or archived source takes its place.
+extern "C" char *DocLinkFallbackModule(char *path,char **edit_name)
 {
-  auto *path=FileNameAbsChecked(name,*CurrentTask(),0,error);
-  if (!path)
-    return nullptr;
   // DocFileEd and DocRead keep the account name when a parent supplies
   // the bytes. Only try the source archive after the installed default.
   constexpr char home_dir[]="/Home/";
   const bool home_file=path[0]==blkdev.boot_drv_let && path[1]==':' &&
       DocPathPrefix(path+2,home_dir) && DocLinkBaseName(path+2)==path+2+sizeof(home_dir)-1;
-  if (DocLinkFind(path,home_file) || !*path || path[1]!=':' || path[2]!='/')
+  if (!*path || path[1]!=':' || path[2]!='/' || (home_file && DocLinkFind(path,true)))
     return path;
 
   constexpr char root[]="/Doc/Source/";
   if (path[0]!=blkdev.boot_drv_let) {
     // Kernel/KLoad.HC links to D:/Kernel/KStart32.HC. Prefer a real
     // file on that drive, then try the project the reader has open.
-    auto *cwd=DirCurCpp(nullptr,nullptr);
-    const bool boot=cwd && cwd[0]==blkdev.boot_drv_let && cwd[1]==':';
-    const bool reading_source=boot && DocPathPrefix(cwd+2,root);
-    const bool project=boot && DocProjectPath(cwd+2) && DocProjectPath(path+2);
-    Free(cwd);
+    const auto *task=CurrentTask();
+    if (!task->cur_dv || task->cur_dv->drv_let!=blkdev.boot_drv_let || !task->cur_dir)
+      return path;
+    const bool reading_source=DocPathPrefix(task->cur_dir,root);
+    const bool project=DocProjectPath(task->cur_dir) && DocProjectPath(path+2);
     if (project) {
       const auto drive=path[0];
       path[0]=blkdev.boot_drv_let;

@@ -6,7 +6,9 @@
 
 extern "C" void TermRightClickLinkHC(),KCopyHC(),KMoveHC(),DelHC(),TypeHC();
 extern "C" void InFileHC();
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void PrintHC(),PutCharsHC(),DocUnlockHC(),DocBottomHC(),DocDelHC();
+extern "C" void PopUpMenuHC(),PopUpTermRightHC(),PopUpCancelOkHC(),DocFormHC();
+extern "C" void WinZBufUpdateHC(),AdamFileHC(),PlainHC();
 
 extern "C" void DocNewHC(),DocPrintHC(),DocDataFmtHC(),DocBorderNewHC();
 extern "C" void MenuFileHC(),WinScrollsInitHC(),RawHC();
@@ -123,30 +125,14 @@ enum : int64_t
   RIGHT_INFILE,
 };
 
-extern "C" int64_t PopUpTermRightCpp(const char *header)
+extern "C" int64_t PopUpTermRightCpp(const char *header,CExeFrame frame)
 {
-  auto *doc = DocNewCpp(nullptr, nullptr);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
   if (!doc)
     return DOCM_CANCEL;
   if (header)
-    DocPutS(*doc, header, StrLen(header));
-  const uint64_t args[]{
-      reinterpret_cast<uintptr_t>(UNHOLYCPP_MASK),
-      reinterpret_cast<uintptr_t>(FILEMASK_JIT),
-      reinterpret_cast<uintptr_t>(FILEMASK_GR),
-      RIGHT_INCLUDE,
-      RIGHT_AINCLUDE,
-      RIGHT_COPY,
-      RIGHT_MOVE,
-      RIGHT_DELETE,
-      RIGHT_TYPE,
-      RIGHT_ED,
-      RIGHT_MOUNT,
-      RIGHT_PLAIN,
-      RIGHT_INFILE,
-      uint64_t(DOCM_CANCEL),
-  };
-  DocPrintCpp(doc,
+    frame.Invoke(doc,DocPrintHC,"%s",1,header);
+  frame.Invoke(doc,DocPrintHC,
               "\n\nTXT=DD;*.TXT*\nDD =JIT;*.IN*;*.PRJ*;*.DD*;UnholyC++"
               "\nUnholyC++=%s\nJIT=%s  GR =%s"
               "$CM+LX,1,3 $$BT,\"Include           JIT\",LE=%d$"
@@ -160,72 +146,59 @@ extern "C" int64_t PopUpTermRightCpp(const char *header)
               "$CM+LX,1,3 $$BT,\"Plain Text Edit   TXT\",LE=%d$"
               "$CM+LX,25,0$$BT,\"Infile             IN\",LE=%d$"
               "$CM+LX,1,3 $$BT,\"Cancel               \",LE=%d$\n",
-              sizeof(args) / sizeof(*args), args);
-  const auto res = PopUpMenuCpp(doc, 0);
-  DocDelCpp(doc);
+              14,UNHOLYCPP_MASK,FILEMASK_JIT,FILEMASK_GR,RIGHT_INCLUDE,RIGHT_AINCLUDE,
+              RIGHT_COPY,RIGHT_MOVE,RIGHT_DELETE,RIGHT_TYPE,RIGHT_ED,RIGHT_MOUNT,
+              RIGHT_PLAIN,RIGHT_INFILE,DOCM_CANCEL);
+  const auto res=frame.Invoke(doc,PopUpMenuHC,0);
+  frame.Invoke(doc,DocDelHC);
   return res;
 }
 
-extern "C" int64_t EdLeftClickLinkCpp(CDoc *doc, CDocEntryBase *entry)
+extern "C" void DocEntryLinkHC(),DocLinkFileHC(),EdHC(),PopUpEdHC(),_FREE();
+
+extern "C" int64_t EdLeftClickLinkCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame)
 {
-  auto *st = DocEntryLinkCpp(doc, entry);
+  auto *st=reinterpret_cast<char *>(frame.Invoke(doc,DocEntryLinkHC,entry));
   if (!st)
     return 0;
-  const bool popup = entry->de_flags & DOCEF_POPUP;
-  DocUnlock(*doc);
-  const auto res = popup ? PopUpEdCpp(st, nullptr, nullptr) : EdCpp(st, 0);
-  Free(st);
+  frame.Invoke(doc,DocUnlockHC);
+  const bool res=entry->de_flags&DOCEF_POPUP ? frame.Invoke(st,PopUpEdHC,0,0) :
+                                               frame.Invoke(st,EdHC,0);
+  frame.Invoke(st,_FREE);
   return res;
 }
 
-static bool TermRightCheck(const char *file, const char *mask,
-                           const char *warning)
+static bool TermRightCheck(const char *file,const char *mask,const char *warning,CExeFrame frame)
 {
-  if (!FileExtDot(file) || FilesFindMatch(file, mask))
-    return true;
-  const uint64_t arg = reinterpret_cast<uintptr_t>(warning);
-  auto *header = MStrPrintCpp("$RED$$BK,1$WARNING:$FG$$BK,0$ %s\n\n", 1, &arg);
-  const bool res = header && PopUpCancelOkCpp(header, nullptr);
-  Free(header);
-  return res;
+  return !FileExtDot(file) || FilesFindMatch(file,mask) ||
+         frame.Invoke(warning,PopUpCancelOkHC,0);
 }
 
 extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFrame frame)
 {
   bool send_new_line = false, res = false;
-  uint64_t error=0;
-  auto *st2=DocEntryLinkCpp(doc,doc_e);
-  auto *st=st2 ? DocLinkFileChecked(st2,nullptr,error) : nullptr;
-  if (error) {
-    Free(st2);
-    RaiseHolyC(error);
-  }
+  auto *st2=reinterpret_cast<char *>(frame.Invoke(doc,DocEntryLinkHC,doc_e));
+  auto *st=st2 ? reinterpret_cast<char *>(frame.Invoke(st2,DocLinkFileHC,0)) : nullptr;
   if (st) {
-    DocUnlock(*doc);
-    const auto action = PopUpTermRightCpp(st);
-    const uint64_t arg = reinterpret_cast<uintptr_t>(st);
+    frame.Invoke(doc,DocUnlockHC);
+    const int64_t action=frame.Invoke(st,PopUpTermRightHC);
     if (action >= 0)
-      DocBottomCpp(doc);
+      frame.Invoke(doc,DocBottomHC);
     switch (action) {
     case RIGHT_INCLUDE:
     case RIGHT_AINCLUDE:
-      if (!TermRightCheck(st, FILEMASK_JIT, "Not .HC File")) {
+      if (!TermRightCheck(st, FILEMASK_JIT, "$RED$$BK,1$WARNING:$FG$$BK,0$ Not .HC File\n\n",frame)) {
         send_new_line = true;
         break;
       }
       if (action == RIGHT_INCLUDE) {
-        PrintCpp("#include \"%s\";\n$PT$$FG$$BG$", 1, &arg);
-        WinZBufUpdateCpp();
-        const auto run = ExeFile(st, CCF_CMD_LINE);
-        if (ExeRethrow(run)) {
-          Free(st);
-          Free(st2);
-          RethrowHolyC();
-        }
+        frame.Invoke("#include \"%s\";\n$PT$$FG$$BG$",PrintHC,1,st);
+        frame.Invoke0(WinZBufUpdateHC);
+        frame.Invoke(st,compiler_imports->ExeFileHC,CCF_CMD_LINE);
       } else {
-        PrintCpp("Adam(\"#include \\\"%s\\\"\" );\n$PT$$FG$$BG$", 1, &arg);
-        WinZBufUpdateCpp();
-        AdamFileCpp(st, false);
+        frame.Invoke("Adam(\"#include \\\"%s\\\"\" );\n$PT$$FG$$BG$",PrintHC,1,st);
+        frame.Invoke0(WinZBufUpdateHC);
+        frame.Invoke(st,AdamFileHC,0);
       }
       res = true;
       break;
@@ -234,7 +207,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFram
       CEdFileName fn{};
       if (StrLen(st) < sizeof(fn.name)) {
         StrCpyCpp(fn.name, st);
-        if (DocFileNameForm(fn)) {
+        if (frame.Invoke(&fn,DocFormHC,"CEdFileName",0,0,0)) {
           res=frame.Invoke(st,action==RIGHT_COPY?KCopyHC:KMoveHC,fn.name);
           break;
         }
@@ -249,45 +222,48 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFram
       res=frame.Invoke(st,TypeHC,1);
       break;
     case RIGHT_ED:
-      if (!DocNativeSource(st) && !TermRightCheck(st, FILEMASK_DD, "Not DolDoc File")) {
+      if (!DocNativeSource(st) && !TermRightCheck(st, FILEMASK_DD, "$RED$$BK,1$WARNING:$FG$$BK,0$ Not DolDoc File\n\n",frame)) {
         send_new_line = true;
         break;
       }
-      PrintCpp("Ed(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
-      res = EdCpp(st, 0);
+      frame.Invoke("Ed(\"%s\");\n$PT$$FG$$BG$",PrintHC,1,st);
+      res=frame.Invoke(st,EdHC,0);
       break;
     case RIGHT_MOUNT:
-      if (!TermRightCheck(st, "*.ISO.C", "Not .ISO.C File")) {
+      if (!TermRightCheck(st, "*.ISO.C", "$RED$$BK,1$WARNING:$FG$$BK,0$ Not .ISO.C File\n\n",frame)) {
         send_new_line = true;
         break;
       }
-      PrintCpp("MountFile(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
-      WinZBufUpdateCpp();
-      CallHolyC1(doc_imports.MountFile,arg);
+      frame.Invoke("MountFile(\"%s\");\n$PT$$FG$$BG$",PrintHC,1,st);
+      frame.Invoke0(WinZBufUpdateHC);
+      frame.Invoke(st,reinterpret_cast<void (*)()>(doc_imports.MountFile));
       res = true;
       break;
     case RIGHT_PLAIN:
-      PrintCpp("Plain(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
-      res = PlainCpp(st, 0);
+      frame.Invoke("Plain(\"%s\");\n$PT$$FG$$BG$",PrintHC,1,st);
+      res=frame.Invoke(st,PlainHC,0);
       break;
     case RIGHT_INFILE:
-      if (!TermRightCheck(st, "*.IN*", "Not .IN File")) {
+      if (!TermRightCheck(st, "*.IN*", "$RED$$BK,1$WARNING:$FG$$BK,0$ Not .IN File\n\n",frame)) {
         send_new_line = true;
         break;
       }
-      PrintCpp("InFile(\"%s\");\n$PT$$FG$$BG$", 1, &arg);
-      WinZBufUpdateCpp();
+      frame.Invoke("InFile(\"%s\");\n$PT$$FG$$BG$",PrintHC,1,st);
+      frame.Invoke0(WinZBufUpdateHC);
       frame.Invoke(st,InFileHC);
       res = true;
       break;
     default:
       send_new_line = true;
     }
-    Free(st);
+    frame.Invoke(st,_FREE);
   } else
     send_new_line = true;
-  Free(st2);
-  DocBottomCpp(doc);
-  PutS(send_new_line ? "$PT$$FG$$BG$\n" : "$PT$$FG$$BG$");
+  if (st2)
+    frame.Invoke(st2,_FREE);
+  frame.Invoke(doc,DocBottomHC);
+  frame.Invoke("$PT$$FG$$BG$",PrintHC,0);
+  if (send_new_line)
+    frame.Invoke(reinterpret_cast<void *>('\n'),PutCharsHC);
   return res;
 }

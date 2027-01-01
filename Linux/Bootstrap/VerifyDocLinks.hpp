@@ -376,7 +376,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("DocWriteHC"),"HOLYC_COMMAND DocWriteHC,DocWriteGuestCpp,");
   check(destination("DocFileEdHC"),"HOLYC_COMMAND DocFileEdHC,DocFileEdCpp,");
   check(destination("DocLinkChkHC"),"HOLYC_COMMAND DocLinkChkHC,DocLinkChkCpp,");
-  check(destination("EdLinkCvtHC"),"EdLinkCvtHC:");
+  check(destination("EdLinkCvtHC"),"HOLYC_COMMAND EdLinkCvtHC,EdLinkCvtCpp,");
+  check(destination("DocLinkFileHC"),"HOLYC_COMMAND DocLinkFileHC,DocLinkFileGuestCpp,");
+  check(destination("DocEntryLinkHC"),"HOLYC_COMMAND DocEntryLinkHC,DocEntryLinkGuestCpp,");
   check(destination("Ed"),"bool EdGuestCpp(");
   check(destination("Plain"),"bool PlainGuestCpp(");
   check(destination("Doc2PlainText"),"static char *Doc2PlainText(");
@@ -1457,10 +1459,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "Touch\tAdam/ABlkDev/ADskA.UCPP",
                            "FileUtilityFind\tAdam/ABlkDev/ADskA.UCPP",
                            "EdLinkCvtPaths\tAdam/DolDoc/DocLink.UCPP",
-                           "EdLinkCvtChecked\tAdam/DolDoc/DocLink.UCPP",
+                           "DocLinkChecked\tAdam/DolDoc/DocLink.UCPP",
                            "DocLinkFileChecked\tAdam/DolDoc/DocLink.UCPP",
                            "DocLinkFind\tAdam/DolDoc/MakeDocHelp.UCPP",
-                           "DocLinkPathsModule\tAdam/DolDoc/MakeDocHelp.UCPP",
+                           "DocLinkFallbackModule\tAdam/DolDoc/MakeDocHelp.UCPP",
                            "DirTreeSerializeSize\tAdam/ABlkDev/ADskB.UCPP",
                            "DirTreeSerializeFill\tAdam/ABlkDev/ADskB.UCPP",
                            "DirTreeSerialize\tAdam/ABlkDev/ADskB.UCPP",

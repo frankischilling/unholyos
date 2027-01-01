@@ -232,6 +232,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Link heap FFF DONE\n",link_heap_exceptions,true},
     {"entry-links","/DocEntryLinkProbe.HC","","Entry links ","DONE",
      "Entry links 1FF DONE\n",entry_link_exceptions,true},
+    {"link-calls","/LinkNameFrames.HC","","Link calls ","DONE",
+     "Link calls 7FF DONE\n",{},true},
     {"entry-locks","/DocEntryLockProbe.HC","","Entry locks ","DONE",
      "Entry locks 7 DONE\n",entry_link_exceptions,true,nullptr,true},
     {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",

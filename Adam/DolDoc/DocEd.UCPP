@@ -2,7 +2,7 @@
 #include "../../Kernel/KExts.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
 
-extern "C" void ViewHC();
+extern "C" void ViewHC(),EdLinkCvtHomeHC(),_FREE(),DocNewHC(),DocDelHC();
 extern "C" void EdHC(),PlainHC(),EdLiteHC(),DocFileEdHC(),DocFileEdHomeHC(),DocEdHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
@@ -193,13 +193,12 @@ extern "C" bool EdGuestCpp(const char *link_st,int64_t edf_dof_flags,CExeFrame f
   // EdLinkCvt leaves the outputs untouched on an empty EDF_BAIL link.
   char *filename=nullptr,*needle_str=nullptr,*edit_name=nullptr;
   int64_t num;
-  const int64_t type=EdLinkCvtPaths(link_st,&filename,&needle_str,&num,
-                                   edf_dof_flags,&edit_name);
+  CDocLinkPath path{&edit_name,false};
+  const int64_t type=frame.Invoke(link_st,EdLinkCvtHomeHC,&filename,&needle_str,&num,
+                                  edf_dof_flags,&path);
   bool res=false;
   if ((type == LK_DEF || type == LK_HELP_INDEX) && filename) {
-    auto *doc=DocNewCpp(nullptr,nullptr);
-    if (!doc)
-      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
     if (type==LK_DEF) {
       doc->desc=0x0066654474636944; // DictDef
       ACDDefsPutCpp(doc,filename,num);
@@ -210,7 +209,7 @@ extern "C" bool EdGuestCpp(const char *link_st,int64_t edf_dof_flags,CExeFrame f
     // DocEd.HC leaves the generated page on the caller's heap under EDF_BAIL.
     if (!(edf_dof_flags & EDF_BAIL)) {
       frame.Invoke(doc,DocEdHC,0);
-      DocDelCpp(doc);
+      frame.Invoke(doc,DocDelHC);
     }
     res=!(edf_dof_flags&EDF_WAS_WRITE);
   } else if (type >= 0 && filename && IsRawCpp()) {
@@ -229,9 +228,10 @@ extern "C" bool EdGuestCpp(const char *link_st,int64_t edf_dof_flags,CExeFrame f
         res=frame.Invoke(kind,DocFileEdHC,filename,needle_str,&num,edf_dof_flags);
     }
   }
-  Free(edit_name);
-  Free(filename);
-  Free(needle_str);
+  if (edit_name)
+    Free(edit_name);
+  frame.Invoke(filename,_FREE);
+  frame.Invoke(needle_str,_FREE);
   return res;
 }
 

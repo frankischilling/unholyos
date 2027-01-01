@@ -560,7 +560,7 @@ export DocPutLineHC DocPutLine
 export DocPrintPartialHC DocPrintPartial
 export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
-export DocLinkPathsModule __unholyos_sysv.DocLinkPathsChecked
+export DocLinkFallbackModule __unholyos_sysv.DocLinkFallback
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
 export DocDblBufStartHC DocDblBufStart
 export DocDblBufEndHC DocDblBufEnd
@@ -982,16 +982,13 @@ import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
 import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked
 import native CompressBufCpp __unholyos_sysv.CompressBufCpp
-import native DirEntryDelCpp __unholyos_sysv.DirEntryDelCpp
 import native DocCollapseCpp __unholyos_sysv.DocCollapseCpp
 import native DocInsDocCpp __unholyos_sysv.DocInsDocCpp
-import native DocLinkFileCpp __unholyos_sysv.DocLinkFileCpp
 import native EdCpp __unholyos_sysv.EdCpp
 import native IsDotZCpp __unholyos_sysv.IsDotZCpp
 import native IsSilentCpp __unholyos_sysv.IsSilentCpp
 import native LinkedLstCntCpp __unholyos_sysv.LinkedLstCntCpp
 import native MStrUtilCpp __unholyos_sysv.MStrUtilCpp
-import native ScanKeyCpp __unholyos_sysv.ScanKeyCpp
 import native StrFindCpp __unholyos_sysv.StrFindCpp
 import native StrMatchCpp __unholyos_sysv.StrMatchCpp
 import native CeilU64Cpp __unholyos_sysv.CeilU64Cpp
@@ -1251,18 +1248,13 @@ import native DocFormCpp __unholyos_sysv.DocFormCpp
 import native _Z10DocCanLockRK4CDoc __unholyos_sysv.DocCanLock
 import native DocBorderLstDraw __unholyos_sysv.DocBorderLstDraw
 import native _Z10DocFormBwdR4CDocb __unholyos_sysv.DocFormBwd
-import native AdamFileCpp __unholyos_sysv.AdamFileCpp
 import native ClipCopyCpp __unholyos_sysv.ClipCopyCpp
 import native ClipCutCpp __unholyos_sysv.ClipCutCpp
 import native ClipPasteCpp __unholyos_sysv.ClipPasteCpp
 import native DocMenuCpp __unholyos_sysv.DocMenuCpp
-import native PopUpFileCpp __unholyos_sysv.PopUpFileCpp
 import native _Z10DocFormFwdR4CDocb __unholyos_sysv.DocFormFwd
 import native _Z12DocFormEntryRK13CDocEntryBase __unholyos_sysv.DocFormEntry
-import native _Z14DirFileCheckedPKcS0_S0_Rm __unholyos_sysv.DirFileChecked
 import native _Z15DocPutPlainTextR4CDocPKcm __unholyos_sysv.DocPutPlainText
-import native _Z18DocLinkFileCheckedPKcP5CTaskRm __unholyos_sysv.DocLinkFileChecked
-import native _Z19DocEntryLinkCheckedP4CDocP13CDocEntryBaseRm __unholyos_sysv.DocEntryLinkChecked
 import native _Z20DirContextNewCheckedPKchhhPbPmPK17CDiagnosticCaller __unholyos_sysv.DirContextNewChecked
 import native _Z11DocDataScanR4CDocR9CDocEntry __unholyos_sysv.DocDataScan
 import native HashFindPrehashedCpp __unholyos_sysv.HashFindPrehashedCpp
@@ -1480,6 +1472,8 @@ import holyc DocDelToNumHC DocDelToNum
 import holyc SysTryHC SysTry
 import holyc SysUntryHC SysUntry
 import holyc DocEntryLinkHC DocEntryLink
+import holyc DocLinkFileHC DocLinkFile
+import holyc DirFileHC DirFile
 import holyc DocLinkChkHC DocLinkChk
 import holyc _CALL _CALL
 import holyc _MEMCMP _MEMCMP

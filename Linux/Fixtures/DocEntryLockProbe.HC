@@ -12,15 +12,19 @@ U0 DocEntryLockProbe()
   try {
     LinkChkDoc(doc,&flags);
   } catch {
-    if (Fs->except_ch=='OutMem' && !(doc->locked_flags&1)) bits|=1;
+    if (Fs->except_ch=='OutMem' && doc->locked_flags&1 && doc->owning_task==Fs)
+      bits|=1;
     Fs->catch_except=TRUE;
   }
+  DocUnlock(doc);
   try {
     DocPutKey(doc,0,SC_F5);
   } catch {
-    if (Fs->except_ch=='OutMem' && !(doc->locked_flags&1)) bits|=2;
+    if (Fs->except_ch=='OutMem' && doc->locked_flags&1 && doc->owning_task==Fs)
+      bits|=2;
     Fs->catch_except=TRUE;
   }
+  DocUnlock(doc);
   doc->mem_task=owner;
   if (!flags && DocLock(doc)) {
     DocUnlock(doc);
