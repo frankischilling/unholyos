@@ -489,11 +489,11 @@ static void CheckSpriteFrames(const Bytes &bytes, size_t frame_size,
   }
 }
 
-static void TapGuestKey(CMonitor &vm, const std::string &name,
+static void TapGuestKey(CMonitor &vm, std::string_view name,
                         std::chrono::milliseconds hold,
                         std::chrono::milliseconds interval)
 {
-  vm.Hmp("sendkey " + name + " " + std::to_string(hold.count()));
+  vm.Hmp(std::string("sendkey ").append(name)+" "+std::to_string(hold.count()));
   std::this_thread::sleep_for(interval);
 }
 
@@ -545,7 +545,7 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 {
   const auto hold = quick ? 4ms : 35ms;
   const auto interval = quick ? 12ms : 65ms;
-  GuestTextKeys(text, [&](const std::string &name) {
+  GuestTextKeys(text, [&](std::string_view name) {
     TapGuestKey(vm, name, hold, interval);
   });
 }
@@ -618,7 +618,7 @@ static void TypeTerminalCommand(CMonitor &vm,std::string_view text,bool batch)
       std::this_thread::sleep_for(delay);
     }
   };
-  GuestTextKeys(text,[&](const std::string &key) {
+  GuestTextKeys(text,[&](std::string_view key) {
     const auto count=key.starts_with("shift-") ? 4U : 2U;
     if (batch) {
       if (pending+count>8)
@@ -676,9 +676,9 @@ struct CCommandInput
                                       "GetStr did not start reading input");
   }
 
-  void Tap(const std::string &name)
+  void Tap(std::string_view name)
   {
-    vm.Hmp("sendkey "+name+" 5");
+    vm.Hmp(std::string("sendkey ").append(name)+" 5");
     count+=2*(1+std::count(name.begin(),name.end(),'-'));
     uint64_t seen;
     // The break code often arrives just after the first poll.
@@ -690,14 +690,14 @@ struct CCommandInput
       if (Clock::now()>=until) break;
       std::this_thread::sleep_for(delay);
     }
-    throw std::runtime_error("After "+name+" expected "+std::to_string(count)+
+    throw std::runtime_error(std::string("After ").append(name)+" expected "+std::to_string(count)+
                              " keyboard events, saw "+std::to_string(seen));
   }
 
   void Command(std::string_view text)
   {
     Wait(true);
-    GuestTextKeys(text,[&](const std::string &key) { Tap(key); });
+    GuestTextKeys(text,[&](std::string_view key) { Tap(key); });
     Tap("ret");
   }
 };
@@ -747,7 +747,7 @@ struct CCharacterGraphicsTest
     return desktop==CDesktopTest::DocWidgetContent || desktop==CDesktopTest::DocWidgetControls;
   }
 
-  void key(std::string name, std::chrono::milliseconds hold = 35ms,
+  void key(std::string_view name, std::chrono::milliseconds hold = 35ms,
            std::chrono::milliseconds interval = 65ms)
   {
     if (!reference && widget() && name=="ctrl-l" && hold==35ms && interval==65ms) {
@@ -800,19 +800,23 @@ struct CCharacterGraphicsTest
     command_enter();
   }
 
-  Cells capture() {
+  void capture_cells(Cells &cells) {
     constexpr size_t size = std::tuple_size_v<Cells> * sizeof(Cells::value_type);
     vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
                std::to_string(base) + R"(,"size":)" + std::to_string(size) + R"(,"filename":")" +
                path.string() + R"("}})");
     const auto bytes = FileRead(path);
     Check(bytes.size() == size, "Incomplete character graphics text layer");
-    Cells cells{};
     if constexpr (std::endian::native == std::endian::little)
       std::memcpy(cells.data(), bytes.data(), size);
     else
       for (size_t i = 0; i < cells.size(); i++)
         cells[i] = ReadLE(bytes, i * 4, 4);
+  }
+
+  Cells capture() {
+    Cells cells;
+    capture_cells(cells);
     return cells;
   }
 
@@ -841,15 +845,22 @@ struct CCharacterGraphicsTest
     return pos<text.size() && pos%81<80 && (cells[pos/81*80+pos%81]&DOCET_BLINK);
   }
 
+  void wait_capture(Cells &cells,const char *message,unsigned attempts,unsigned i)
+  {
+    if (i)
+      std::this_thread::sleep_for(30ms);
+    if (i==attempts)
+      throw std::runtime_error(std::string(message) + "\n" + visible(cells));
+    capture_cells(cells);
+  }
+
   Cells wait(auto predicate, const char *message, unsigned attempts = 180) {
     Cells cells{};
-    for (unsigned i = 0; i < attempts; i++) {
-      cells = capture();
+    for (unsigned i=0;;i++) {
+      wait_capture(cells,message,attempts,i);
       if (predicate(cells))
         return cells;
-      std::this_thread::sleep_for(30ms);
     }
-    throw std::runtime_error(std::string(message) + "\n" + visible(cells));
   }
 
   Cells wait_text(std::string_view wanted, unsigned attempts = 180) {
@@ -894,7 +905,7 @@ struct CCharacterGraphicsTest
 
   void enter_setup(std::string_view line) {
     if (verify_editor_input && line.starts_with("Ed(") && prompt.size()+line.size()<78) {
-      prompt_command(std::string(line));
+      prompt_command(line);
       return;
     }
     type_command(line);
@@ -914,7 +925,7 @@ struct CCharacterGraphicsTest
     wait_text(marker+"T",400);
   }
 
-  void prompt_command(const std::string &line,bool wait_return=false,size_t column=1)
+  void prompt_command(std::string_view line,bool wait_return=false,size_t column=1)
   {
     // A busy VM can miss a key. Only correct an unsubmitted command.
     auto input=[&](const Cells &cells) {
@@ -964,7 +975,8 @@ struct CCharacterGraphicsTest
            "Could not erase incomplete terminal command");
       type(line);
     }
-    throw std::runtime_error("Terminal command echo differs from "+line+"\n"+visible(capture()));
+    throw std::runtime_error(std::string("Terminal command echo differs from ").append(line)+
+                             "\n"+visible(capture()));
   }
 
   void setup_ram_disk(const std::string &name, char drive, unsigned max_blk,
