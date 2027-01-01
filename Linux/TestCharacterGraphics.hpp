@@ -1457,7 +1457,8 @@ struct CCharacterGraphicsTest
       cmd("DocClear(,1);");
     // The preceding frame can still show the address of an earlier, freed copy.
     const auto request=std::string(marker)+std::to_string(++diagnostics)+" ";
-    cmd(std::string("\"")+request+R"(%X %X %X\n",dout,&dsz,&dout;)");
+    // A compiler error link can scroll the first few columns off screen.
+    cmd(std::string("\"        ")+request+R"(%X %X %X\n",dout,&dsz,&dout;)");
     const auto fields=addresses(request,{1,8,8});
     Check(ReadPhysical<1>(vm,fields[2])[0]==fields[0],"Diagnostic document changed");
     const auto size = ReadPhysical<1>(vm, fields[1])[0];
