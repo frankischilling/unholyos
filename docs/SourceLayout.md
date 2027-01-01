@@ -8371,8 +8371,23 @@ missing argument leaves that allocation in place. Bulk copies and padding
 stop at each `MSize` boundary so the next allocation matches `SPutChar`,
 even when only the terminator needs more room.
 
-For a single `%s`, `StrPrintJoinGuest` copies a short string through
-its terminator in one pass. A null pointer yields the empty string.
+For a caller-owned buffer, `StrPrintJoinGuest` writes literal text and
+bare `%s` fields in order. Like `OutStr` in Terry A. Davis's
+`Kernel/StrPrint.HC`, it measures the field before copying forward.
+When the destination starts one byte into `abcd`, the four stores
+write `aaaa`. The next directive sees the remaining arguments. A throw
+leaves the bytes written so far and skips the final NUL.
+
+`StrPrintJoin` accumulates widths, precision and auxiliary digits in
+64-bit words. It starts a new auxiliary number at each percent sign.
+Within a directive, `%h1h2c` repeats the character twelve times and
+`%h*h2c` appends the digit 2 to the argument supplied by the star.
+`make test-format-missing-args` checks these cases, overlapping strings
+and buffer contents on error using `PrintPaths.HC`.
+
+For a single `%s` with a null destination, `StrPrintJoinGuest` copies
+a short string through its terminator in one pass. A null string
+argument yields the empty string.
 At 144 bytes the ordinary formatter handles growth. `Print` keeps
 the buffer on the stack across `PutS` and releases it through `_FREE`.
 This lets the allocation and free callbacks in `Adam/Opt/Utils/HeapLog.HC`
@@ -8510,10 +8525,26 @@ string. A single color leaves an empty string. Remaining text supplies
 the second color and enables dither; the second parser stops at its next
 delimiter. The reference never frees the segment buffer, including on
 failure, and the translation retains that allocation. A null input returns
-the invalid sentinel without allocating. This lifetime is intentional
-compatibility behavior, not ownership transferred to the caller.
-The allocation paths retain the reference's unchecked behavior; allocation
-exhaustion is outside the reproduced cases.
+the invalid sentinel without allocating. The split buffer stays on the
+task's heap. The allocation calls use the original HolyC frames.
+
+`ColorFrames.HC` records the five heap callbacks for `BLUE/RED`. The
+first allocation belongs to `Str2ColorU32`. Both token allocations and
+their frees pass through `Str2ColorU16` and then `Str2ColorU32`.
+The test frees the retained buffer after checking its address and contents.
+It also shadows `ST_COLORS` with a format that needs an argument. The
+throw passes through `StrPrintJoin`, `CatPrint` and `Color2Str`, leaving
+the literal prefix in the output. Allocation exhaustion needs a separate
+check.
+
+The original definition test reads the heap owner 16 bytes before each
+pointer. The original color test expects 24 bytes for a four-byte string
+and its allocation header. With `HEAP_DEBUG=1` the owner is 48 bytes
+before the pointer and that allocation takes 56 bytes. The boot driver
+checks the exact output in each mode. `DefineHeap.HC` also verifies
+the record, name, data and source link with `MHeapCtrl`, `MSize`,
+`MSize2` and `sizeof(CMemUsed)`. It requires the definition total
+to return to baseline and the color conversion to retain one allocation.
 
 The reference Sprite code uses these routines when formatting and parsing
 color elements and building its bitmap menu. Those callers still require

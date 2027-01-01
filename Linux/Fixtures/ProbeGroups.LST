@@ -1,5 +1,7 @@
 ColorConversionsProbe
 FormatMissingArgsProbe
+PrintPaths
+DefineHeap
 SystemDefinesProbe
 KernelHeaderProbe
 DocPlainNamesProbe

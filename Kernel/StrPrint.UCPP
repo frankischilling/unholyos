@@ -366,13 +366,12 @@ static void OutStr(CPrintOut &out, const char *text, CPrintFmt fmt)
     out.Fill(' ', pad);
 }
 
-static int64_t PrintNumber(const char *&fmt)
+// StrPrintJoin collects decimal digits in one machine word. Each h
+// continues the previous auxiliary number until a star replaces it.
+static uint64_t PrintNumber(const char *&fmt,uint64_t n=0)
 {
-  int64_t n = 0;
-  while (*fmt >= '0' && *fmt <= '9') {
-    int digit = *fmt++ - '0';
-    n = n > (INT64_MAX - digit) / 10 ? INT64_MAX : 10 * n + digit;
-  }
+  while (*fmt>='0' && *fmt<='9')
+    n=n*10+(*fmt++-'0');
   return n;
 }
 
@@ -438,8 +437,8 @@ static CPrintFmt PrintFlags(const char *&fmt, CPrintArgs &args)
           fmt++;
           spec.flags |= PRTF_NEG_AUX_FMT_NUM;
         }
-        int64_t n = PrintNumber(fmt);
-        spec.aux = spec.flags & PRTF_NEG_AUX_FMT_NUM ? -n : n;
+        auto n=PrintNumber(fmt,spec.aux);
+        spec.aux=int64_t(spec.flags&PRTF_NEG_AUX_FMT_NUM ? 0-n : n);
       }
       continue;
     }
@@ -1115,6 +1114,28 @@ extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,i
                                                      const uint64_t *argv,char *buf)
 {
   auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  // A caller-owned buffer never grows. Keep the forward copy when
+  // the format overlaps it and leave the prefix intact on a throw.
+  auto *start=dst;
+  while (dst && fmt) {
+    while (*fmt && *fmt!='%')
+      *dst++=*fmt++;
+    if (!*fmt) {
+      *dst=0;
+      return start;
+    }
+    if (fmt[1]!='s' || argc<=0 || !argv)
+      break;
+    fmt+=2;
+    auto *src=reinterpret_cast<const char *>(*argv++);
+    argc--;
+    if (src) {
+      // OutStr measures before writing, even if dst points into src.
+      auto len=StrLen(src);
+      MemCpy(dst,src,len);
+      dst+=len;
+    }
+  }
   if (buf && argc>0 && argv && fmt[0]=='%' && fmt[1]=='s' && !fmt[2]) {
     const auto *src=reinterpret_cast<const char *>(*argv);
     if (!src) {
@@ -1132,7 +1153,7 @@ extern "C" [[gnu::noinline]] char *StrPrintJoinGuest(char *dst,const char *fmt,i
   }
   auto *result=StrPrintBufFrame(dst,SIZE_MAX,fmt,argc,argv,frame,buf,true);
   asm volatile("" : "+r"(result));
-  return result;
+  return start?start:result;
 }
 
 // DskStrA.HC and DskDirB.HC pass path components to CatPrint without

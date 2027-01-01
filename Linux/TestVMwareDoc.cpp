@@ -61,6 +61,9 @@ Free(vm_adam_line);
   start+="\n"+Source("TryFrames.HC");
   start+="\n"+Source("StreamFrames.HC");
   start+="\n"+Source("PrintFrames.HC");
+  start+="\n"+Source("PrintPaths.HC");
+  start+="\n"+Source("PrintPathTime.HC");
+  start+="\n"+Source("DefineHeap.HC");
   start+="\n"+Source("ScanCallers.HC");
   start+="\n"+Source("StreamDocProbe.HC");
   start+="\n"+Source("DirectoryPathErrorProbe.HC");
@@ -107,6 +110,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DirectoryListing.HC");
   start+="\n"+Source("DirectoryCleanup.HC");
   start+="\n"+Source("PathFrames.HC");
+  start+="\n"+Source("ColorFrames.HC");
   start+="\n"+Source("PathLookup.HC");
   start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("WholeCalls.HC");
@@ -299,7 +303,10 @@ struct CTimings
   bool started=false;
   uint64_t adam=0;
   CClockCheck clock;
-  std::array<CSamples,34> samples{{
+  std::array<CSamples,37> samples{{
+    {"Print path clocks 0 ","8,192 literal path appends"},
+    {"Print path clocks 1 ","8,192 formatted path appends"},
+    {"Print path clocks 2 ","256 absolute file names"},
     {"Table clocks ","GrSetUpTables"},
     {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
     {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
@@ -512,6 +519,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Stream context ","3FFFFFFFFFF DONE"},
       {"Startup stream jobs ","6 DONE"},
       {"Print frames ","88 88 88 19 DONE"},
+      {"Print paths ","FFFF DONE"},
+      {"Define heap ","FF DONE"},
       {"Scan callers ","3FFFFFFFFFF 3FFFFFFFFFF 3FFFFFFFFFF 1F DONE"},
       {"StreamDoc ","42 1 DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
@@ -547,6 +556,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Directory listing ","7FFFF 7FFFF 7FFFF 7FFFF DONE"},
       {"Directory cleanup ","7F 7F DONE"},
       {"Path frames ","7FFFFF DONE"},
+      {"Color frames ","FF DONE"},
       {"Path lookup ","7FFF 7FFF 7FFF FFF FFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole calls ","7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF 7FFFFFFF DONE"},

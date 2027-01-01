@@ -216,12 +216,13 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TaskLinkProbe ControlFrames TSSAlloc FocusExit AdamOrder TaskTypes DocExecContext
 VMWARE_DOC_PROBES += CommandFrames CommandTargets ExeHeapFrames CmpHeapFrames OptionQueue FixHeapFrames StreamCallers InitCallers EmbeddedCallers LexThrowProbe AsmFrames AsmRelocations
-VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames ScanCallers StreamDocProbe
+VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames
+VMWARE_DOC_PROBES += PrintPaths PrintPathTime DefineHeap ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocEntryFrames DocActions DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors MountFrames HexCallers DriveMaps DiskFrames
 VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageReset ImageErrors ImageTransferTime DiskLockTime
 VMWARE_DOC_PROBES += SegEntryProbe SegFields SegTime UAsmSourceProbe UAsmAddressProbe OpticalImageProbe
-VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls StreamRecovery OpenCalls FatDriveCalls InitCalls DriveDelete DriveCommands DirectoryLookup LookupFrames WriteFrames DirectoryListing DirectoryCleanup PathFrames PathLookup
+VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer StreamCalls StreamRecovery OpenCalls FatDriveCalls InitCalls DriveDelete DriveCommands DirectoryLookup LookupFrames WriteFrames DirectoryListing DirectoryCleanup PathFrames ColorFrames PathLookup
 VMWARE_DOC_PROBES += WholeFileFull WholeCalls CopyCalls DeleteCalls CopyFailureProbe WholeReads DirectoryWalk MakeDirectories DocFileCalls DocFindStorage DocSkipRun SpanWindows BlotPacked LineStates RawSectorState FatPrivate RAMWriteRetry Fat32Time ACScanErrors
 VMWARE_DOC_PROBES += ACWordFrames ACScanTime ACLargeScan ACQueueProbe FrameDates SupplementalFrames MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers StmtHeapFrames
 VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout ISOCopyFrames FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDReaderProbe DVDTransferErrors DVDHeapProbe ATAPoll

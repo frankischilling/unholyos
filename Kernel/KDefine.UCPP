@@ -253,32 +253,36 @@ extern "C" bool SysDefinesLoad()
 }
 
 // TempleOS Kernel/KDefine.HC color conversions, Terry A. Davis.
-extern "C" char *Color2StrCpp(char *buf, uint32_t color)
+extern "C" void Color2StrHC(),Str2ColorU16HC(),Str2ColorU32HC();
+extern "C" void DefineSubHC(),CatPrintHC(),DefineMatchHC(),Str2I64HC(),StrFirstRemHC();
+
+extern "C" char *Color2StrCpp(char *buf,uint32_t color)
 {
-  const auto c = __builtin_bit_cast(CColorROPU32, color);
-  *buf = 0;
-  if (c.c0.rop & ROPBF_TWO_SIDED)
-    CatPrintCpp(buf, "TWO|", 0, nullptr);
-  if (c.c0.rop & ROPBF_HALF_RANGE_COLOR)
-    CatPrintCpp(buf, "HALF|", 0, nullptr);
-  if (c.c0.color < 16)
-    CatPrintCpp(buf, DefineSubCpp(c.c0.color, "ST_COLORS"), 0, nullptr);
-  else if (c.c0.color == TRANSPARENT)
-    CatPrintCpp(buf, "TRANSPARENT", 0, nullptr);
-  else
-    CatPrintCpp(buf, "INVALID", 0, nullptr);
-  if (color & ROPF_DITHER) {
-    CatPrintCpp(buf, "/", 0, nullptr);
-    if (c.c1.rop & ROPBF_TWO_SIDED)
-      CatPrintCpp(buf, "TWO|", 0, nullptr);
-    if (c.c1.rop & ROPBF_HALF_RANGE_COLOR)
-      CatPrintCpp(buf, "HALF|", 0, nullptr);
-    if (c.c1.color < 16)
-      CatPrintCpp(buf, DefineSubCpp(c.c1.color, "ST_COLORS"), 0, nullptr);
-    else if (c.c1.color == TRANSPARENT)
-      CatPrintCpp(buf, "TRANSPARENT", 0, nullptr);
+  return reinterpret_cast<char *>(CallHolyC2(uintptr_t(Color2StrHC),uintptr_t(buf),color));
+}
+
+extern "C" char *Color2StrGuestCpp(char *buf,uint32_t color,CExeFrame frame)
+{
+  const auto c=__builtin_bit_cast(CColorROPU32,color);
+  auto cat=[&](const char *fmt) {frame.Invoke(buf,CatPrintHC,fmt,0);};
+  auto part=[&](CColorROPU16 value) {
+    if (value.rop&ROPBF_TWO_SIDED)
+      cat("TWO|");
+    if (value.rop&ROPBF_HALF_RANGE_COLOR)
+      cat("HALF|");
+    if (value.color<16)
+      cat(reinterpret_cast<const char *>(frame.Invoke(
+          reinterpret_cast<void *>(uintptr_t(value.color)),DefineSubHC,"ST_COLORS")));
+    else if (value.color==TRANSPARENT)
+      cat("TRANSPARENT");
     else
-      CatPrintCpp(buf, "INVALID", 0, nullptr);
+      cat("INVALID");
+  };
+  *buf=0;
+  part(c.c0);
+  if (color&ROPF_DITHER) {
+    cat("/");
+    part(c.c1);
   }
   return buf;
 }
@@ -288,6 +292,11 @@ static char str2color_default[] = "/,)}>";
 char *str2color_lst = str2color_default;
 
 extern "C" uint64_t Str2ColorU16Cpp(const char *st)
+{
+  return CallHolyC1(uintptr_t(Str2ColorU16HC),uintptr_t(st));
+}
+
+extern "C" uint64_t Str2ColorU16GuestCpp(const char *st,CExeFrame frame)
 {
   constexpr uint64_t LMF_IGNORE_CASE = 1;
   CColorROPU16 res{COLOR_INVALID, 0};
@@ -307,7 +316,7 @@ extern "C" uint64_t Str2ColorU16Cpp(const char *st)
              (uint32_t{1} << (uint8_t(*ptr) % 32)))
         ptr++;
       st2 = ptr2 = reinterpret_cast<char *>(
-          MAlloc(ptr - st + 1, CurrentTask()->data_heap));
+          frame.Invoke(reinterpret_cast<void *>(ptr-st+1),_MALLOC,0));
       while (st < ptr)
         *ptr2++ = *st++;
       *ptr2++ = 0;
@@ -315,22 +324,21 @@ extern "C" uint64_t Str2ColorU16Cpp(const char *st)
         res.rop |= ROPBF_TWO_SIDED;
       else if (!StrICmpCpp(st2, "HALF"))
         res.rop |= ROPBF_HALF_RANGE_COLOR;
-      else if ((i = DefineMatchCpp(reinterpret_cast<const uint8_t *>(st2),
-                                   "ST_COLORS", LMF_IGNORE_CASE)) >= 0)
+      else if ((i=frame.Invoke(st2,DefineMatchHC,"ST_COLORS",LMF_IGNORE_CASE))>=0)
         res.color = static_cast<uint8_t>(i);
       else if (!StrICmpCpp(st2, "TRANSPARENT"))
         res.color = TRANSPARENT;
       else {
-        Free(st2);
+        frame.Invoke(st2,_FREE);
         return COLOR_INVALID;
       }
-      Free(st2);
+      frame.Invoke(st2,_FREE);
     } else if (*st == '+' || *st == '|' ||
                (char_bmp_white_space[uint8_t(*st) / 32] &
                 (uint32_t{1} << (uint8_t(*st) % 32))))
       st++;
     else if ('0' <= *st && *st <= '9') {
-      i = Str2I64Cpp(st, 10, &ptr);
+      i=frame.Invoke(st,Str2I64HC,10,&ptr);
       if (0 <= i && i <= 0xFF) {
         res.color = static_cast<uint8_t>(i);
         st = ptr;
@@ -343,19 +351,24 @@ extern "C" uint64_t Str2ColorU16Cpp(const char *st)
 
 extern "C" uint64_t Str2ColorU32Cpp(char *st)
 {
+  return CallHolyC1(uintptr_t(Str2ColorU32HC),uintptr_t(st));
+}
+
+extern "C" uint64_t Str2ColorU32GuestCpp(char *st,CExeFrame frame)
+{
   char *st2;
   CColorROPU32 res{};
   if (!st)
     return COLOR_INVALID;
   // The reference retains this temporary on every non-null input path.
   st2 = reinterpret_cast<char *>(
-      MAlloc(StrLen(st) + 1, CurrentTask()->data_heap));
-  StrFirstRemCpp(st, reinterpret_cast<const uint8_t *>(str2color_lst), st2);
+      frame.Invoke(reinterpret_cast<void *>(StrLen(st)+1),_MALLOC,0));
+  frame.Invoke(st,StrFirstRemHC,str2color_lst,st2);
   res.c0 = __builtin_bit_cast(CColorROPU16,
-                              static_cast<uint16_t>(Str2ColorU16Cpp(st2)));
+                              static_cast<uint16_t>(frame.Invoke(st2,Str2ColorU16HC)));
   if (*st) {
     res.c1 = __builtin_bit_cast(CColorROPU16,
-                                static_cast<uint16_t>(Str2ColorU16Cpp(st)));
+                                static_cast<uint16_t>(frame.Invoke(st,Str2ColorU16HC)));
     res.c1.rop |= ROPBF_DITHER;
   }
   if (res.c0.color == COLOR_INVALID || res.c1.color == COLOR_INVALID)

@@ -6,7 +6,7 @@ GLOBAL DefineCntHC,DefineMatchHC,DefinePrintHC,SysDefinesLoadHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
 EXTERN DefineLoadGuestCpp,DefineLstLoadGuestCpp,UndefinedDefineGuest,DefinePrintCpp
 EXTERN SYS_HASH_FIND1,LstMatchHC
-EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
+EXTERN Color2StrGuestCpp,Str2ColorU16GuestCpp,Str2ColorU32GuestCpp
 
 SECTION .text
 BITS 64
@@ -81,8 +81,8 @@ HOLYC_PRINT DefinePrintHC,DefinePrintCpp,2,HC_PRINT_FRAME,HC_CALL_USER
 SysDefinesLoadHC:
 	HC_DEFINE_LISTS sys_define_lists,10
 	RET
-HOLYC_CPP Color2StrHC,Color2StrCpp,2
-HOLYC_CPP Str2ColorU16HC,Str2ColorU16Cpp,1
-HOLYC_CPP Str2ColorU32HC,Str2ColorU32Cpp,1
+HOLYC_COMMAND Color2StrHC,Color2StrGuestCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND Str2ColorU16HC,Str2ColorU16GuestCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND Str2ColorU32HC,Str2ColorU32GuestCpp,1,0,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
