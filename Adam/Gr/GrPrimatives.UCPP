@@ -1492,8 +1492,11 @@ extern "C" int64_t GrFillTri0Cpp(CDC *dc, const CD3I32 *p1, const CD3I32 *p2,
     for (int64_t i = 0; i < count; i++) {
       int64_t v1 = int32_t(e1.across >> 32), v2 = int32_t(e2.across >> 32);
       int64_t z1 = int32_t(e1.z >> 32), z2 = int32_t(e2.z >> 32);
-      res += vertical ? GrVLineCpp(dc, scan, v1, v2, z1, z2)
-                      : GrHLineCpp(dc, v1, v2, scan, z1, z2);
+      if (dc->depth_buf)
+        res += GrSpan(*dc, v1, v2, scan, z1, z2, vertical, {});
+      else
+        res += vertical ? GrVLineCpp(dc, scan, v1, v2, z1, z2)
+                        : GrHLineCpp(dc, v1, v2, scan, z1, z2);
       advance(1, direction);
     }
   };

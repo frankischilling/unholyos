@@ -129,6 +129,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocFindStorage.HC");
   start+="\n"+Source("DocSkipRun.HC");
   start+="\n"+Source("SpanWindows.HC");
+  start+="\n"+Source("SpanDither.HC");
   start+="\n"+Source("BlotPacked.HC");
   start+="\n"+Source("LineStates.HC");
   start+="\n"+Source("RawSectorState.HC");
@@ -599,6 +600,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Find storage ","FFF FFF FFF DONE"},
       {"Doc skip run ","3F DONE"},
       {"Window spans ","FFFFF FFFFF FFFFF FFFFF 3FF DONE"},
+      {"Span dither ","FFFF DONE"},
       {"Packed bitmaps ","FFFF 1F DONE"},
       {"Line state ","FFFFFFFFFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},

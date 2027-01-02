@@ -3295,6 +3295,20 @@ window immediately below the manager draws through covered cells.
 Every position consumes a random value, including covered and rejected
 pixels. The final sample belongs to the whole span. `SpanWindows.HC`
 checks the counts, pixels, padding, depth, and final seed against the DVD.
+
+For ordinary two-color dithering, copy and mono spans use the low bits of
+the clipped screen coordinates to choose the first color of each visible
+run. Each pixel advances the pattern, including those hidden by depth.
+`SpanDither.HC` checks every byte and depth value for 512 horizontal and
+vertical spans. It covers both directions, scrolling, partially covered
+windows, the window below the manager and on-top draws. It also checks
+that drawing consumes no random values.
+
+With a depth buffer, `GrFillTri0` calls the common body of `GrHLine` and
+`GrVLine` directly. Each row still uses the two original edge values and
+the same clipping, coverage and depth checks. Without a depth buffer,
+both line functions keep the reference rectangle path.
+
 After compiling `GrPrimatives.HC`, Adam binds `GrFillCircle`, `GrLine3`
 and `GrFillTri0` before loading `GrComposites.HC`. It then binds
 `GrFillPoly3`, `GrRectB`, `GrRect3`, `GrBorder` and `Gr3Mesh` before
