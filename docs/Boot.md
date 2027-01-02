@@ -8432,7 +8432,9 @@ Task types 1FF FF 10 18 1F DONE
 Doc execution 7FFFF DONE
 Stream context 3FFFFFFFFFF DONE
 Print frames 96 96 96 19 8 DONE
-Key device frames FFFFFFFFFFF FFFF DONE
+Key device frames FFFFFFFFFFF FFFF 3F DONE
+Prompt input 3FFF FF 7F 3FF DONE
+Job frames FFFFFFFFFFFFFFF DONE
 ```
 
 The VMware run also checks `Startup stream jobs 6 DONE` and

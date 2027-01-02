@@ -64,7 +64,7 @@ extern "C" bool SysGlblsInit()
   if (!ext)
     return false;
   fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
-  if (!KeyDevInit())
+  if (!CallHolyC0(reinterpret_cast<const uint8_t *>(KeyDevInitHC)))
     return false;
 
   blkdev.boot_drv_let=kcfg_boot_drv_let;

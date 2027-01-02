@@ -1308,10 +1308,13 @@ after each failed reload and restores the original dictionary.
   follow the buffer from `MAlloc` through `Print` to `Free`. The probe
   checks ten inputs, including a null string and terminators on
   both sides of two allocation boundaries. Both targets above
-  expect `Key device frames FFFFFFFFFFF FFFF DONE`. The second mask
+  expect `Key device frames FFFFFFFFFFF FFFF 3F DONE`. The second mask
   covers 16 heap callbacks during description formatting, device
   replacement and changes to a Ctrl+Alt shortcut. The probe checks
   which handler, strings and interrupt bit each callback sees.
+  The third mask checks the three pointer tables, two output hooks
+  and eight BIOS shortcuts that `KeyDevInit` registers. The heap
+  callbacks see the caller of `KeyDevInit` in all 29 cases.
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline

@@ -34,7 +34,8 @@ extern "C" void CtrlAltCHC(), CtrlAltDHC(), CtrlAltFHC(), CtrlAltMHC(),
 
 static uint64_t keydev_changes;
 
-extern "C" void KeyDevRemHC(),KeyDevAddHC(),CtrlAltCBSetHC(),ACAllocHC(),AStrNewHC(),_FREE();
+extern "C" void KeyDevRemHC(),KeyDevAddHC(),CtrlAltCBSetHC();
+extern "C" void CAllocHC(),ACAllocHC(),AStrNewHC(),_FREE();
 
 extern "C" void KeyDevRemGuestCpp(CKeyDevEntry *entry,CExeFrame frame)
 {
@@ -118,12 +119,14 @@ extern "C" void CtrlAltCBSetCpp(uint8_t ch,uintptr_t hndlr,const char *no_shift,
   CallHolyC5(uintptr_t(CtrlAltCBSetHC),ch,hndlr,uintptr_t(no_shift),uintptr_t(shift),in_irq);
 }
 
-extern "C" bool KeyDevInit()
+extern "C" bool KeyDevInit(CExeFrame frame)
 {
-  auto *heap=CurrentTask()->data_heap;
-  keydev.fp_ctrl_alt_cbs = reinterpret_cast<uintptr_t *>(CAlloc(26 * sizeof(uintptr_t), heap));
-  keydev.ctrl_alt_no_shift_descs = reinterpret_cast<char **>(CAlloc(26 * sizeof(char *), heap));
-  keydev.ctrl_alt_shift_descs = reinterpret_cast<char **>(CAlloc(26 * sizeof(char *), heap));
+  auto table=[&] {
+    return frame.Invoke(reinterpret_cast<void *>(26*sizeof(char *)),CAllocHC,0);
+  };
+  keydev.fp_ctrl_alt_cbs=reinterpret_cast<uintptr_t *>(table());
+  keydev.ctrl_alt_no_shift_descs=reinterpret_cast<char **>(table());
+  keydev.ctrl_alt_shift_descs=reinterpret_cast<char **>(table());
   keydev.ctrl_alt_in_irq_flags=0;
   auto &head=keydev.put_key_head;
   head={};
@@ -131,33 +134,26 @@ extern "C" bool KeyDevInit()
   if (!keydev.fp_ctrl_alt_cbs || !keydev.ctrl_alt_no_shift_descs ||
       !keydev.ctrl_alt_shift_descs)
     return false;
-  if (!KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
-                    reinterpret_cast<uintptr_t>(KDInputFilterPutSHC),0x40000000,false) ||
-      !KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDRawPutKeyHC),
-                    reinterpret_cast<uintptr_t>(KDRawPutSHC),0x60000000,false))
+  if (!frame.Invoke(reinterpret_cast<void *>(KDInputFilterPutKeyHC),KeyDevAddHC,
+                    KDInputFilterPutSHC,0x40000000,false) ||
+      !frame.Invoke(reinterpret_cast<void *>(KDRawPutKeyHC),KeyDevAddHC,
+                    KDRawPutSHC,0x60000000,false))
     return false;
-  CtrlAltCBSetCpp('C', reinterpret_cast<uintptr_t>(CtrlAltCHC),
-                  "Cmd /Break Execution", nullptr, true);
-  CtrlAltCBSetCpp('D', reinterpret_cast<uintptr_t>(CtrlAltDHC),
-                  "Cmd /Enter Debugger", nullptr, true);
-  CtrlAltCBSetCpp('F', reinterpret_cast<uintptr_t>(CtrlAltFHC),
-                  "Cmd /Toggle Aux Font", nullptr, false);
-  CtrlAltCBSetCpp('M', reinterpret_cast<uintptr_t>(CtrlAltMHC),
-                  "Cmd /Toggle Mute", nullptr, false);
-  CtrlAltCBSetCpp('N', reinterpret_cast<uintptr_t>(CtrlAltNHC),
-                  "Cmd /Next Focus Task", nullptr, true);
-  CtrlAltCBSetCpp('T', reinterpret_cast<uintptr_t>(CtrlAltTHC),
-                  "Cmd /Terminal Window", nullptr, false);
-  CtrlAltCBSetCpp('V', reinterpret_cast<uintptr_t>(CtrlAltVHC),
-                  "Cmd /VGA Flush", nullptr, true);
+  auto shortcut=[&](uintptr_t ch,void (*handler)(),const char *desc,bool irq=false) {
+    frame.Invoke(reinterpret_cast<void *>(ch),CtrlAltCBSetHC,handler,desc,0,irq);
+  };
+  shortcut('C',CtrlAltCHC,"Cmd /Break Execution",true);
+  shortcut('D',CtrlAltDHC,"Cmd /Enter Debugger",true);
+  shortcut('F',CtrlAltFHC,"Cmd /Toggle Aux Font");
+  shortcut('M',CtrlAltMHC,"Cmd /Toggle Mute");
+  shortcut('N',CtrlAltNHC,"Cmd /Next Focus Task",true);
+  shortcut('T',CtrlAltTHC,"Cmd /Terminal Window");
+  shortcut('V',CtrlAltVHC,"Cmd /VGA Flush",true);
   if (sys_efi.frame && (sys_efi.width>GR_WIDTH || sys_efi.height>GR_HEIGHT))
-    CtrlAltCBSetCpp('W',reinterpret_cast<uintptr_t>(CtrlAltWHC),
-                    "Cmd /Stretch EFI display",nullptr,false);
-  CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
-                  "Cmd /Kill Focused Task", nullptr, true);
+    shortcut('W',CtrlAltWHC,"Cmd /Stretch EFI display");
+  shortcut('X',CtrlAltXHC,"Cmd /Kill Focused Task",true);
   if (sys_efi.frame)
-    CtrlAltCBSetCpp('Y',reinterpret_cast<uintptr_t>(CtrlAltYHC),
-                    "Cmd /Cycle EFI brightness",nullptr,false);
+    shortcut('Y',CtrlAltYHC,"Cmd /Cycle EFI brightness");
   return true;
 }
 

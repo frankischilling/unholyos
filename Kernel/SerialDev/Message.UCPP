@@ -28,7 +28,8 @@ extern "C" void InputFilterTaskCpp(CExeFrame frame)
   if (!old_filter)
     __atomic_fetch_and(&task->last_input_filter_task->task_flags,
                        ~TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
-  task->next_input_filter_task = task->last_input_filter_task = task;
+  // TaskEnd can call task_end_cb before it removes the task. The callback
+  // still sees the two neighbors that InputFilterTask just joined.
   SetRFlags(old_flags);
 }
 
@@ -250,10 +251,12 @@ extern "C" int64_t GetSGuestCpp(char *buf,int64_t size,uint8_t allow_ext,CExeFra
   if (allow_ext) {
     auto *st=reinterpret_cast<char *>(frame.Invoke(nullptr,GetStrHC,0,0));
     if (st) {
-      len = StrLen(st);
-      if (len >= size)
-        len = size - 1;
-      MemCpy(buf, st, len);
+      // Copy forward like StrCpy, stopping before the terminator slot.
+      // Free can call a heap hook that reads or edits the destination.
+      while (len<size-1 && st[len]) {
+        buf[len]=st[len];
+        len++;
+      }
       buf[len]=0;
       frame.Invoke(st,_FREE);
       return len;

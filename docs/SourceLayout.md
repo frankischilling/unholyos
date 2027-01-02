@@ -2485,9 +2485,14 @@ echo setting and silent input in `make test-task-output`.
 [`GetStr`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/SerialDev/Message.HC#L193-L207)
 calls the current `fp_getstr2` with the flags in its first argument.
 Only the variadic call to `Print` leaves its arguments on the stack.
-The input callback can change RBX. `GetS` writes the terminator before
-freeing the source string. Its unbuffered path echoes accepted characters,
-Backspace and Enter through `PutChars`.
+The input callback can change RBX. `Kernel/SerialDev/Message.HC::GetS`
+uses `StrCpy` when the reply fits and copies the prefix otherwise.
+The C++ loop copies forward and counts the bytes in one pass. It leaves
+room for the terminator and saves the length before freeing the reply.
+The free hook in [PromptInput.HC](../Linux/Fixtures/PromptInput.HC)
+sees `abc` and clears the buffer. Both the exact and truncated cases
+return three. The unbuffered path echoes accepted characters, Backspace
+and Enter through `PutChars`.
 
 ## PS/2 mouse
 
@@ -12793,6 +12798,10 @@ job through `JobDel`, including the call with a null string. Another
 case queues two requests for the same filter. The first throws. Both
 must see `ExeCmdLine`, `ExePutS`, `ExePrint` and `InputFilterTask` as
 callers, and the filter must unlink itself after the second job.
+The parent then points to itself in both directions. The filter's
+own two links still point at the parent when `Kernel/KTask.HC::TaskEnd`
+calls `task_end_cb`. The callback checks all four links and the filter
+flags before calling `Exit`.
 Eleven message cases check 32 releases, keyboard description filtering,
 parent lookup, zero-valued modifiers and empty output slots.
 Eight dispatch cases call and throw through both the handler and the
@@ -12932,8 +12941,15 @@ then pass four return addresses and the message to `Print`. The
 color and blink commands belong to the format string. This matches
 the slots a hook can read in Terry A. Davis's `Kernel/StrPrint.HC`.
 
+`Kernel/KMain.UCPP` calls the same `KeyDevInit` entry as HolyC.
+The heap logger sees three calls to `CAlloc` for 26 pointers each.
 `KeyDevInit` clears the list head and interrupt mask before registering
 the input filter at priority 0x40000000 and raw output at 0x60000000.
+Both registrations use `KeyDevAdd`, and each shortcut uses `CtrlAltCBSet`.
+On the BIOS path, [KeyOutputFrames.HC](../Linux/Fixtures/KeyOutputFrames.HC)
+checks the caller chain through `KeyDevInit` for 29 heap events, including
+the frees of empty shortcut slots. It restores the live keyboard before
+looking up the return addresses.
 The Ctrl-Alt table stores the same HolyC addresses that the kernel exports.
 `KDRawPutKey` and `KDRawPutS` decline non-raw output even when the task
 has no document. After all hooks decline, `PutKey` and `PutS` can still

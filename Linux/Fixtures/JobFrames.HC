@@ -285,6 +285,21 @@ Bool JtOne(I64 mode)
 I64 jt_bits,jt_queue[2][4];
 CTask *jt_filter;
 
+I64 jt_finished;
+U0 JtFinished()
+{
+  CTask *srv=Fs->parent_task;
+  jt_finished=1;
+  if (Fs==jt_filter && Bt(&Fs->task_flags,TASKf_INPUT_FILTER_TASK))
+    jt_finished|=2;
+  if (Fs->last_input_filter_task==srv) jt_finished|=4;
+  if (Fs->next_input_filter_task==srv) jt_finished|=8;
+  if (srv->next_input_filter_task==srv && srv->last_input_filter_task==srv &&
+      !Bt(&srv->task_flags,TASKf_FILTER_INPUT))
+    jt_finished|=16;
+  Exit;
+}
+
 U0 JtFilter(I64 n)
 {
   I64 i;
@@ -296,6 +311,7 @@ U0 JtFilter(I64 n)
   }
   if (jt_filter==Fs && Bt(&Fs->task_flags,TASKf_INPUT_FILTER_TASK))
     jt_bits|=2;
+  Fs->task_end_cb=&JtFinished;
 }
 
 Bool JtQueue()
@@ -308,7 +324,8 @@ Bool JtQueue()
   names[1]="ExePutS";
   names[2]="ExePrint";
   names[3]="InputFilterTask";
-  jt_bits=0;
+  jt_filter=NULL;
+  jt_finished=jt_bits=0;
   // Both requests must be on the queue before the filter starts.
   PUSHFD
   CLI
@@ -316,8 +333,10 @@ Bool JtQueue()
   b=TaskText(Fs,NULL,"JtFilter(1);",0);
   POPFD
   while (Fs->next_input_filter_task!=Fs) Yield;
-  if (!a || !b || jt_bits!=3 || Fs->last_input_filter_task!=Fs ||
-      Bt(&Fs->task_flags,TASKf_FILTER_INPUT)) return FALSE;
+  while (jt_filter && TaskValidate(jt_filter)) Yield;
+  if (!a || !b || jt_bits!=3 || jt_finished!=0x1F ||
+      Fs->last_input_filter_task!=Fs || Bt(&Fs->task_flags,TASKf_FILTER_INPUT))
+    return FALSE;
   for (j=0;j<2;j++)
     for (i=0;i<4;i++) {
       h=FunSegFind(jt_queue[j][i],&off);

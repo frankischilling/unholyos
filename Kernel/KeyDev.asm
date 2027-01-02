@@ -64,6 +64,6 @@ HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_COMMAND CtrlAltCBSetHC,CtrlAltCBSetGuestCpp,5,0,HC_CALL_USER
-HOLYC_CPP KeyDevInitHC,KeyDevInit,0,1
+HOLYC_COMMAND KeyDevInitHC,KeyDevInit,0,1,HC_CALL_USER
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
