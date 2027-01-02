@@ -46,9 +46,10 @@ inline bool HostedKvm()
 }
 
 inline std::pair<pid_t,int> StartMonitoredQemu(const char *machine,
-    const std::filesystem::path &log,auto launch,bool hosted=HostedKvm())
+    const std::filesystem::path &log,auto launch,bool hosted=HostedKvm(),
+    bool separate_tcg=false)
 {
-  bool try_kvm=hosted && std::string_view(machine)=="pc,accel=kvm:tcg";
+  bool try_kvm=(hosted || separate_tcg) && std::string_view(machine)=="pc,accel=kvm:tcg";
   for (;;) {
     int fd[2];
     // A second guest must not inherit the first guest's QMP connection.
@@ -82,7 +83,11 @@ inline std::pair<pid_t,int> StartMonitoredQemu(const char *machine,
     } while (done<0 && errno==EINTR);
     if (done!=pid || !WIFEXITED(status) || WEXITSTATUS(status)!=1)
       throw std::runtime_error("Unexpected QEMU exit before monitor greeting");
-    // RunQemu checks the ACL again. Let QEMU select TCG if KVM still fails.
+    // QEMU rejects -icount on KVM. Select TCG explicitly when the two
+    // accelerators need different arguments. Otherwise RunQemu checks
+    // the ACL again and QEMU can still use KVM if access has returned.
+    if (separate_tcg)
+      machine="pc,accel=tcg";
     try_kvm=false;
   }
 }

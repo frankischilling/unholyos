@@ -46,6 +46,7 @@ static void VerifyBling(CCharacterGraphicsTest &test,bool include)
   };
   auto snap = [&](const char *name, uint64_t expected) {
     uint64_t hash = 0;
+    const auto mismatch = std::string("Bling bitmap differs from TempleOS after ") + name;
     test.wait(
         [&](const auto &) {
           const auto buf = FileRead(CaptureGuestFile(
@@ -55,7 +56,7 @@ static void VerifyBling(CCharacterGraphicsTest &test,bool include)
             hash = hash * 31 + c;
           return hash == expected;
         },
-        "Bling bitmap differs from TempleOS", 200);
+        mismatch.c_str(), 200);
     test.snapshot(name);
     std::cout << name << " " << std::hex << hash << std::dec << " "
               << ReadPhysical<1>(vm, updates)[0] << std::endl;

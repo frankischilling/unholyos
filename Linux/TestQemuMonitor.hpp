@@ -30,9 +30,9 @@ inline void WriteQemuDiskFault(const fs::path &path, const char *event,
 struct CMonitorMachine
 {
   const char *name;
-  bool incoming;
-  CMonitorMachine(const char *machine,bool restore=false)
-    : name(machine),incoming(restore) {}
+  bool incoming,instruction_clock;
+  CMonitorMachine(const char *machine,bool restore=false,bool count=false)
+    : name(machine),incoming(restore),instruction_clock(count) {}
 };
 
 struct CMonitorCPU
@@ -179,12 +179,18 @@ public:
     std::string debug = "file:" + (dir / "debugcon.bin").string();
     std::string gdb_server = "unix:" + sockets.gdb + ",server=on,wait=off";
     std::string paste_server = "unix:" + sockets.paste + ",server=on,wait=off";
-    const char *incoming=requested.incoming?"-incoming":nullptr;
+    if (requested.instruction_clock)
+      Check(!requested.incoming && !iso.empty() && disk.empty() && !paste_socket &&
+            !empty_primary && !allow_reboot && std::string_view(cpu.count)=="1",
+            "Instruction clock requires a cold single-CPU DVD boot");
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     auto launch=[&](const char *machine) {
       // Keep the guest RTC running through host wall-clock corrections.
       constexpr auto rtc = "clock=rt";
+      const bool count=requested.instruction_clock && std::string_view(machine)!="pc,accel=kvm";
+      const char *option=requested.incoming?"-incoming":count?"-icount":nullptr;
+      const char *value=requested.incoming?"defer":"shift=2,sleep=off";
       if (iso.empty() && !disk.empty()) {
         if (!menu.empty()) {
           execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
@@ -222,7 +228,7 @@ public:
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-display", "none",
                "-monitor", "none", "-serial", serial.c_str(), "-qmp",
                "stdio", "-debugcon", debug.c_str(), "-gdb",
-               gdb_server.c_str(), no_reboot, incoming, "defer",
+               gdb_server.c_str(), no_reboot, option, value,
                static_cast<char *>(nullptr));
       if (!disk.empty()) {
         execlp(qemu,qemu,"-machine",machine,"-cpu",cpu.model,"-smp",cpu.count,"-m",memory,
@@ -242,10 +248,11 @@ public:
              "-rtc", rtc, "-boot", "d", secondary_slave ? "-drive" : optical_option,
              secondary_slave ? drive.c_str() : optical_value, "-display",
              "none", "-monitor", "none", "-serial", serial.c_str(), "-qmp",
-             "stdio", no_reboot, incoming, "defer", static_cast<char *>(nullptr));
+             "stdio", no_reboot, option, value, static_cast<char *>(nullptr));
       _exit(127);
     };
-    std::tie(pid,sock)=StartMonitoredQemu(requested.name,log,launch);
+    std::tie(pid,sock)=StartMonitoredQemu(requested.name,log,launch,HostedKvm(),
+                                         requested.instruction_clock);
   }
 
   CMonitor(const CMonitor &) = delete;
