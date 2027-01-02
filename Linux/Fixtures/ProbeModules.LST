@@ -9,6 +9,7 @@ ScrnCastProbe
 GrLayoutProbe
 SoundEffectsProbe
 SoundTaskFrames
+PlaybackFrames
 HashLookupProbe
 FramePtrProbe
 ProcessorIntrinsicProbe

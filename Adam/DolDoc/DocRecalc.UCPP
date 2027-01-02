@@ -31,6 +31,7 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
 }
 
 extern "C" void DocEntryDelHC(),DocWordWrapDelHC(),FilesFindMatchHC(),StrNewHC();
+extern "C" void MusicSettingsRstHC(),AStrNewHC();
 extern "C" void DocSplitTagHC(),DocWordWrapAddHC(),MAllocIdentHC();
 extern "C" void DocDataFmtHC(),DCAliasHC(),DCDelHC(),DocRecalcHC(),DocDelToEntryHC(),DocDelToNumHC();
 
@@ -1198,11 +1199,10 @@ static bool DocRecalc(CDoc &doc,uint64_t recalc_flags,CExeFrame frame)
           (!music.cur_song ||
            StrCmpCpp(reinterpret_cast<const uint8_t *>(music.cur_song),
                      reinterpret_cast<const uint8_t *>(full->aux_str)))) {
-        if (auto *song = StrNew(full->aux_str, adam_task->data_heap)) {
-          Free(music.cur_song);
-          MusicSettingsRstCpp();
-          music.cur_song = song;
-        }
+        frame.Invoke(music.cur_song,_FREE);
+        music.cur_song=nullptr;
+        frame.Invoke0(MusicSettingsRstHC);
+        music.cur_song=reinterpret_cast<char *>(frame.Invoke(full->aux_str,AStrNewHC));
       }
       doc.flags |= DOCF_HAS_SONG;
       x += len;

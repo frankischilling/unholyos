@@ -1696,8 +1696,9 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3],"Linux/Fixtures/CharPanObserver.HC",
                               "CharPanObserver.HC");
       if (doc_song && !reference)
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocSongProbe.HC",
-                              "DocSongProbe.HC");
+        for (const auto &probe:doc_song_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                probe.source+1);
       if (frame_ptr && !reference)
         for (const auto &probe:frame_ptr_probes)
           VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,

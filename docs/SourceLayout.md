@@ -8747,11 +8747,16 @@ task flags, while a drawable entry in the focused window can select
 a score. `Adam/WinMgr.UCPP` follows `WinMgrSleep` in `Adam/WinMgr.HC`
 and reconciles the `Song` task after the screen refresh.
 
-`CurSongTask` in `Adam/Snd/SndMusic.UCPP` loops through `Play` and uses the
-reference speaker exit callback. A task-owned copy keeps the score
-valid across sleeps while the renderer can replace or free the
-global copy. The task sleeps briefly when a score has no notes so
-the cooperative scheduler can continue refreshing the desktop.
+`CurSongTask` in `Adam/Snd/SndMusic.UCPP` passes `music.cur_song` to
+`Play` on each pass, as in `Adam/ASnd.HC`. Heap callbacks see the guest
+calls through `Print`, `Snd` and `SndRst`. Both waits use `SleepUntil`.
+The song task has no private score allocation.
+
+`DocRecalc` frees the old score, resets the music settings and calls
+`AStrNew` for Adam. The native renderer clears the pointer between the
+free and the new allocation. If the address changed while the song task
+slept, `Play` ends that pass before reading another byte. An empty score
+yields for one millisecond so the renderer can supply the next one.
 
 ## HolyC control arguments
 

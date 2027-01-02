@@ -35,7 +35,7 @@ extern "C" const char *MusicSetNoteLenCpp(const char *st);
 extern "C" int64_t Note2OnaCpp(int64_t note, int64_t octave);
 extern "C" int64_t Ona2NoteCpp(int8_t ona);
 extern "C" int64_t Ona2OctaveCpp(int8_t ona);
-extern "C" void PlayCpp(const char *st, const char *words);
+extern "C" void PlayCpp(const char *st,const char *words,CExeFrame frame);
 extern "C" void MusicSettingsRstCpp();
 
 enum : int32_t { SE_NOISE, SE_SWEEP };

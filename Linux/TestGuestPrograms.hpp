@@ -1450,7 +1450,12 @@ void CCharacterGraphicsTest::RunPrograms()
       // A map project builds multiple modules. DocFileCalls mounts a
       // fresh RAM disk for each of its 34 read and write failure cases.
       const bool disk_calls=probe_name=="doc-file-calls";
-      const unsigned attempts=map_project || disk_calls || (reference && long_probe) ? 1000 : 180;
+      // Repeated edits can span hundreds of refreshes. The sprite and
+      // settings workers allow 9 or 10 seconds for a guest menu to open.
+      const bool forms=probe_name.starts_with("widget-") || probe_name=="sprite-resource" ||
+                       probe_name=="prompt-input" || probe_name=="doc-page-rollover";
+      const unsigned attempts=map_project || disk_calls || forms ||
+                              (reference && long_probe) ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1628,7 +1633,7 @@ void CCharacterGraphicsTest::RunPrograms()
           },
           missing.c_str(),
           god_bible || god_doodle || help_idx ? 3000 : attempts);
-      if (map_project || disk_calls || probe_name=="blot-packed" || probe_name=="line-state")
+      if (map_project || disk_calls || forms || probe_name=="blot-packed" || probe_name=="line-state")
         std::cout<<probe.name<<" completed after "<<polls<<" polls\n";
       const auto screen = visible(cells);
       std::ofstream screen_file(
