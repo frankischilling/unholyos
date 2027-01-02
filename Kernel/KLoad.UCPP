@@ -149,16 +149,21 @@ static bool LoadPrepare(CLoadedModule &module, CTask &task)
   return true;
 }
 
-static void LoadImportField(uint8_t *base, uint8_t type, uint32_t offset,
-                            uint64_t address)
+// Patch sites need not be aligned. Each store touches only the selected field.
+[[gnu::always_inline]] static inline void LoadImportField(
+    uint8_t *base,uint8_t type,uint32_t offset,uint64_t address)
 {
-  const auto width = ImportWidth(type);
-  if (!width)
-    return;
-  auto *target = base + offset;
-  if (!(type & 1))
-    address -= reinterpret_cast<uintptr_t>(target) + width;
-  MemCpy(target, &address, width);
+  auto *target=base+offset;
+  switch (type) {
+    case IET_REL_I8: address-=reinterpret_cast<uintptr_t>(target)+1; [[fallthrough]];
+    case IET_IMM_U8: *target=address; break;
+    case IET_REL_I16: address-=reinterpret_cast<uintptr_t>(target)+2; [[fallthrough]];
+    case IET_IMM_U16: __builtin_memcpy(target,&address,2); break;
+    case IET_REL_I32: address-=reinterpret_cast<uintptr_t>(target)+4; [[fallthrough]];
+    case IET_IMM_U32: __builtin_memcpy(target,&address,4); break;
+    case IET_REL_I64: address-=reinterpret_cast<uintptr_t>(target)+8; [[fallthrough]];
+    case IET_IMM_I64: __builtin_memcpy(target,&address,8); break;
+  }
 }
 
 static CHash *FindLinkSymbol(const char *name, CHashTable *table)
@@ -182,40 +187,69 @@ static uint64_t LinkAddress(const CHash &symbol)
   return reinterpret_cast<const CHashExport *>(&symbol)->val;
 }
 
+// KLoad.HC needs both the symbol and the start of the next record. Accumulate
+// SYS_HASH_STR as we scan the name, including its two carry additions.
+static CHash *LoadImportFind(const uint8_t *&p,CHashTable *table)
+{
+  auto *name=reinterpret_cast<const char *>(p);
+  uint64_t hash=0;
+  while (*p)
+    hash=((hash<<1)|(hash>>63))+*p++;
+  p++;
+  hash+=(hash>>16)+((hash>>15)&1);
+  return table ? HashFindPrehashedCpp(table,name,~HTT_IMPORT_SYS_SYM,hash) : nullptr;
+}
+
 // Unnamed continuations share the first record's symbol. Leave the cursor
 // on the next named record or the terminator for the caller.
 static const uint8_t *LoadOneImport(const uint8_t *src,uint8_t *base,const CHash *symbol,
-                                    bool raw=false)
+                                    const uint8_t *next,bool raw)
 {
   const auto address=symbol ? LinkAddress(*symbol) : 0;
-  do {
-    if (symbol && IsImport(*src))
+  // Only the first record has a name. Every continuation is six bytes.
+  for (;;) {
+    if (symbol)
       LoadImportField(base,*src,ReadWidth(src+1,4),address);
-    src+=6+StrLen(reinterpret_cast<const char *>(src+5));
-  } while (*src && (raw || IsImport(*src)) && !src[5]);
-  return src;
+    src=next;
+    if ((!IsImport(*src) && !(raw && *src==IET_MAIN)) || src[5])
+      return src;
+    next+=6;
+  }
 }
 
-extern "C" void LoadOneImportCpp(const uint8_t **_src,uint8_t *base,int64_t flags)
+extern "C" {
+void LoadOneImportHC(),SysSymImportsResolveHC(),LoadPass1HC(),LoadPass2HC();
+void _MALLOC(),CAllocHC(),MAllocAlignedHC(),_FREE(),StrNewHC(),_CALL(),ThrowHC();
+void ExtDftHC(),FileReadHC(),FileNameAbsHC(),FileExtRemHC(),HashGenericAddHC(),PrintHC();
+}
+
+template<class T>
+static T *LoadSymbol(const char *name,uint32_t type,const CExeFrame &frame)
+{
+  auto *sym=reinterpret_cast<T *>(frame.Invoke(reinterpret_cast<void *>(sizeof(T)),CAllocHC,0));
+  sym->sym.hash.str=reinterpret_cast<char *>(frame.Invoke(name,StrNewHC,0));
+  sym->sym.hash.type=type;
+  return sym;
+}
+
+extern "C" void LoadOneImportCpp(const uint8_t **_src,uint8_t *base,int64_t flags,CExeFrame frame)
 {
   auto *src=*_src;
   while (*src && !src[5])
     src+=6;
   if (*src) {
-    auto *task=CurrentTask();
     auto *name=reinterpret_cast<const char *>(src+5);
-    auto *symbol=HashFind(name,task->hash_table,~HTT_IMPORT_SYS_SYM);
+    auto *next=src+5;
+    auto *symbol=LoadImportFind(next,CurrentTask()->hash_table);
     if (!symbol) {
-      if (!(flags&LDF_SILENT)) {
-        uint64_t arg=reinterpret_cast<uintptr_t>(name);
-        PrintCpp("Unresolved Reference:%s\n",1,&arg);
-      }
-      if (auto *entry=LoadImport(name,base,*task)) {
-        entry->module_header_entry=src;
-        HashAdd(&entry->sym.hash,task->hash_table);
-      }
+      if (!(flags&LDF_SILENT))
+        frame.Invoke("Unresolved Reference:%s\n",PrintHC,1,name);
+      auto *entry=LoadSymbol<CHashImport>(name,HTT_IMPORT_SYS_SYM,frame);
+      entry->module_header_entry=src;
+      entry->module_base=base;
+      HashAdd(&entry->sym.hash,CurrentTask()->hash_table);
     }
-    src=LoadOneImport(src,base,symbol,true);
+    src=LoadOneImport(src,base,symbol,next,true);
   }
   *_src=src;
 }
@@ -223,17 +257,23 @@ extern "C" void LoadOneImportCpp(const uint8_t **_src,uint8_t *base,int64_t flag
 static void SysSymImportsResolve(const char *name,CHashTable *table,bool raw=false,
                                  CLoadedModule *module=nullptr)
 {
-  while (auto *entry = HashSingleTableFind(name, table, HTT_IMPORT_SYS_SYM)) {
-    auto *symbol = FindLinkSymbol(name, table);
-    if (!symbol)
-      return;
+  while (auto *entry=HashSingleTableFind(name,table,HTT_IMPORT_SYS_SYM)) {
     auto *pending=reinterpret_cast<CHashImport *>(entry);
-    if (pending->module_header_entry && IsImport(*pending->module_header_entry)) {
-      LoadOneImport(pending->module_header_entry,pending->module_base,symbol,raw);
+    auto *src=pending->module_header_entry;
+    if (src && IsImport(*src)) {
+      // Looking up the definition twice changes CHash.use_cnt. An unresolved
+      // group must stay pending until the definition becomes visible.
+      auto *next=src+5;
+      auto *symbol=raw ? LoadImportFind(next,table) : FindLinkSymbol(name,table);
+      if (!symbol)
+        return;
+      if (!raw)
+        next+=StrLen(reinterpret_cast<const char *>(next))+1;
+      LoadOneImport(src,pending->module_base,symbol,next,raw);
       if (module && pending->module_base==ModuleBase(*module) && module->unresolved)
         --module->unresolved;
     }
-    entry->type = HTT_INVALID;
+    entry->type=HTT_INVALID;
   }
 }
 
@@ -317,35 +357,44 @@ bool LoadKernel(CTask &task)
   return LoadPublish(pending,task.hash_table,ok);
 }
 
-static void LoadApply(CLoadRecord &rec,uint8_t *base,CHashTable *table,unsigned flags,
-                      CLoadedModule *module)
+template<class T>
+static void LoadOffsetList(const CLoadRecord &rec,uint8_t *base,T addend)
 {
-  if (rec.exported) {
-    HashAdd(&rec.exported->sym.hash, table);
-    rec.exported = nullptr;
-    if (IsExport(rec.type))
-      SysSymImportsResolve(rec.name,table,!module,module);
-  }
-  if (rec.offsets && (rec.type != IET_ABS_ADDR || !(flags & LDF_NO_ABSS))) {
-    size_t width = rec.type >= IET_DATA_HEAP ? 8 : 4;
-    uint64_t addend = reinterpret_cast<uintptr_t>(
-        rec.type == IET_ABS_ADDR ? base : rec.storage);
-    for (uint32_t j = 0; j < rec.value; j++) {
-      auto *dest = base + ReadWidth(rec.offsets + size_t{j} * 4, 4);
-      uint64_t value = ReadWidth(dest, width) + addend;
-      MemCpy(dest, &value, width);
-    }
+  auto *src=rec.offsets;
+  for (uint32_t i=0;i<rec.value;i++,src+=4) {
+    auto *p=base+ReadWidth(src,4);
+    T value;
+    __builtin_memcpy(&value,p,sizeof(T));
+    value+=addend;
+    __builtin_memcpy(p,&value,sizeof(T));
   }
 }
 
-// HolyC supplies a patch cursor directly. File loads validate the complete
-// table and prepare all its allocations before applying the same records.
-extern "C" void LoadPass1Cpp(const uint8_t *src,uint8_t *base,int64_t flags)
+static void LoadOffsets(const CLoadRecord &rec,uint8_t *base,unsigned flags)
 {
-  auto *task=CurrentTask();
+  if (!rec.offsets || (rec.type==IET_ABS_ADDR && (flags&LDF_NO_ABSS)))
+    return;
+  auto addend=reinterpret_cast<uintptr_t>(rec.type==IET_ABS_ADDR ? base : rec.storage);
+  if (rec.type>=IET_DATA_HEAP)
+    LoadOffsetList(rec,base,addend);
+  else
+    LoadOffsetList(rec,base,static_cast<uint32_t>(addend));
+}
+
+// The guest sees each allocation and publication in patch table order.
+extern "C" void LoadPass1Cpp(const uint8_t *src,uint8_t *base,int64_t flags,CExeFrame frame)
+{
   while (*src) {
     if (IsImport(*src)) {
-      LoadOneImportCpp(&src,base,flags);
+      // Resolved groups only patch memory. A missing name can invoke the
+      // console and heap hooks, which must see the LoadOneImport frame.
+      auto *next=src+5;
+      if (*next)
+        if (auto *symbol=LoadImportFind(next,CurrentTask()->hash_table)) {
+          src=LoadOneImport(src,base,symbol,next,true);
+          continue;
+        }
+      frame.Invoke(&src,LoadOneImportHC,base,flags);
       continue;
     }
     CLoadRecord rec{};
@@ -354,19 +403,28 @@ extern "C" void LoadPass1Cpp(const uint8_t *src,uint8_t *base,int64_t flags)
     rec.name=reinterpret_cast<const char *>(src+4);
     src+=5+StrLen(rec.name);
     if (IsHeap(rec.type)) {
-      const auto width=rec.type>=IET_DATA_HEAP ? 8 : 4;
-      rec.bytes=ReadWidth(src,width);
+      const bool code=rec.type<IET_DATA_HEAP;
+      auto *heap=code ? CurrentTask()->code_heap : nullptr;
+      auto width=code ? 4 : 8;
+      auto bytes=ReadWidth(src,width);
       src+=width;
+      const bool zero=rec.type==IET_ZEROED_CODE_HEAP || rec.type==IET_ZEROED_DATA_HEAP;
+      rec.storage=reinterpret_cast<uint8_t *>(
+          frame.Invoke(reinterpret_cast<void *>(bytes),zero ? CAllocHC : _MALLOC,heap));
+    }
+    if (IsExport(rec.type) || (IsHeap(rec.type) && *rec.name)) {
+      auto *sym=LoadSymbol<CHashExport>(rec.name,HTT_EXPORT_SYS_SYM|HTF_IMM,frame);
+      sym->val=IsHeap(rec.type) ? reinterpret_cast<uintptr_t>(rec.storage) :
+          (rec.type&1) ? rec.value : reinterpret_cast<uintptr_t>(base+rec.value);
+      HashAdd(&sym->sym.hash,CurrentTask()->hash_table);
+      if (IsExport(rec.type))
+        frame.Invoke(rec.name,SysSymImportsResolveHC,flags);
     }
     if (IsHeap(rec.type) || rec.type==IET_ABS_ADDR) {
       rec.offsets=src;
       src+=size_t{rec.value}*4;
+      LoadOffsets(rec,base,flags);
     }
-    if (!LoadPrepareRecord(rec,base,*task)) {
-      Free(rec.storage);
-      return;
-    }
-    LoadApply(rec,base,task->hash_table,flags,nullptr);
   }
 }
 
@@ -375,8 +433,14 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
   auto *base = ModuleBase(module);
   for (size_t i = 0; i < module.count; i++) {
     auto &rec = module.records[i];
-    if (rec.exported || rec.offsets)
-      LoadApply(rec,base,table,flags,&module);
+    if (rec.exported) {
+      HashAdd(&rec.exported->sym.hash,table);
+      rec.exported=nullptr;
+      if (IsExport(rec.type))
+        SysSymImportsResolve(rec.name,table,false,&module);
+    }
+    if (rec.offsets)
+      LoadOffsets(rec,base,flags);
     if (rec.imported) {
       if (auto *entry = FindLinkSymbol(rec.name, table)) {
         const auto address=LinkAddress(*entry);
@@ -406,7 +470,7 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
   }
 }
 
-extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base, int64_t)
+extern "C" void LoadPass2Cpp(const uint8_t *src,uint8_t *module_base,int64_t,CExeFrame frame)
 {
   while (uint8_t etype = *src++) {
     uint64_t i = ReadWidth(src, sizeof(uint32_t));
@@ -415,8 +479,13 @@ extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base, int64_t)
     src += StrLen(st_ptr) + 1;
     switch (etype) {
     case IET_MAIN:
-      if (auto target = reinterpret_cast<uintptr_t>(module_base) + i)
-        CallModuleMain(reinterpret_cast<const uint8_t *>(target));
+      if (auto target=reinterpret_cast<uintptr_t>(module_base)+i) {
+        auto *entry=reinterpret_cast<const uint8_t *>(target);
+        if (frame.execute)
+          frame.Invoke(entry,_CALL);
+        else
+          CallModuleMain(entry);
+      }
       break;
     case IET_ABS_ADDR:
       src += sizeof(uint32_t) * i;
@@ -618,16 +687,12 @@ static char *LoadModuleName(const char *path, CHeapCtrl *hc)
   return name;
 }
 
-static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
-                                CTask &task, unsigned flags, uintptr_t bfh_addr,
-                                CLoadError &error)
+static bool LoadHeader(const uint8_t *input,size_t size,unsigned flags,uintptr_t &bfh_addr,
+                       CBinFile &header,size_t &count)
 {
-  error = LOAD_BAD_IMAGE;
-  CBinFile header;
   if (!input || size < sizeof(header) || size > PTRDIFF_MAX)
-    return nullptr;
+    return false;
   MemCpy(&header, input, sizeof(header));
-  size_t count;
   // Either skip the write or skip the second pass over the patched table.
   const bool allow_tail_abs = flags & (LDF_NO_ABSS | LDF_JUST_LOAD);
   if (header.bin_signature != BIN_SIGNATURE_VAL || header.file_size != size ||
@@ -635,11 +700,24 @@ static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
       header.patch_table_offset >= size || header.module_align_bits >= 63 ||
       !LoadRecords(input, header, nullptr, count, allow_tail_abs) ||
       count > SIZE_MAX / sizeof(CLoadRecord))
-    return nullptr;
+    return false;
   if (bfh_addr == INVALID_PTR)
     bfh_addr = header.org;
   if (bfh_addr != INVALID_PTR && size > UINTPTR_MAX - bfh_addr)
+    return false;
+  return true;
+}
+
+static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
+                                CTask &task, unsigned flags, uintptr_t bfh_addr,
+                                CLoadError &error)
+{
+  error = LOAD_BAD_IMAGE;
+  CBinFile header;
+  size_t count;
+  if (!LoadHeader(input,size,flags,bfh_addr,header,count))
     return nullptr;
+  const bool allow_tail_abs=flags&(LDF_NO_ABSS|LDF_JUST_LOAD);
 
   error = LOAD_NO_MEMORY;
   auto *module = reinterpret_cast<CLoadedModule *>(
@@ -763,42 +841,68 @@ CLoadedModule *Load(const CDrv &dv, const char *path, CTask &task,
   return module;
 }
 
-extern "C" CBinFile *LoadCpp(const char *filename, int64_t ld_flags,
-                             CBinFile *bfh_addr)
+extern "C" CBinFile *LoadCpp(const char *filename,int64_t flags,CBinFile *bfh_addr,
+                              CExeFrame frame)
 {
-  auto &task = *CurrentTask();
-  auto *fbuf = ExtDftCpp(filename, "BIN.Z");
+  auto *fbuf=reinterpret_cast<char *>(frame.Invoke(filename,ExtDftHC,"BIN.Z"));
   if (!fbuf)
     return nullptr;
-  size_t size;
-  auto *data = FileReadCpp(fbuf, &size, nullptr);
+  size_t size=0,count;
+  auto *data=reinterpret_cast<uint8_t *>(frame.Invoke(fbuf,FileReadHC,&size,0));
   if (!data) {
-    Free(fbuf);
+    frame.Invoke(fbuf,_FREE);
     return nullptr;
   }
-  auto *absname = FileNameAbs(fbuf, task);
-  Free(fbuf);
-  if (!absname) {
-    Free(data);
-    return nullptr;
+
+  // Validate disk input before touching a caller-supplied destination.
+  CBinFile header;
+  auto dest=reinterpret_cast<uintptr_t>(bfh_addr);
+  if (!LoadHeader(data,size,flags,dest,header,count)) {
+    frame.Invoke(data,_FREE);
+    frame.Invoke(fbuf,_FREE);
+    frame.Invoke(reinterpret_cast<void *>(0x6C75646F4D6E6942ULL),ThrowHC,0); // BinModul
+    __builtin_unreachable();
   }
-  const char *path =
-      *absname && absname[1] == ':' && absname[2] ? absname + 2 : nullptr;
-  CLoadError error;
-  auto *module =
-      LoadImage(data, size, path, task, static_cast<unsigned>(ld_flags),
-                reinterpret_cast<uintptr_t>(bfh_addr), error);
-  Free(data);
-  Free(absname);
-  if (error == LOAD_BAD_IMAGE)
-    RaiseHolyC(0x6C75646F4D6E6942ULL); // BinModul
-  return module ? reinterpret_cast<CBinFile *>(module->image) : nullptr;
+
+  auto *image=reinterpret_cast<uint8_t *>(dest);
+  if (dest==INVALID_PTR) {
+    auto align=uint64_t{1}<<header.module_align_bits;
+    auto *task=CurrentTask();
+    const bool split=task->code_heap!=task->data_heap;
+    if (split || align>8) {
+      auto misalignment=(0-sizeof(CBinFile))&(align-1);
+      if (split && align<16)
+        align=16;
+      image=reinterpret_cast<uint8_t *>(frame.Invoke(reinterpret_cast<void *>(size),
+          MAllocAlignedHC,align,split ? task->code_heap : nullptr,misalignment));
+    } else
+      image=data;
+  }
+  if (image!=data) {
+    MemCpy(image,data,size);
+    frame.Invoke(data,_FREE);
+  }
+
+  auto *base=image+sizeof(CBinFile);
+  auto *absname=reinterpret_cast<char *>(frame.Invoke(fbuf,FileNameAbsHC,0));
+  frame.Invoke(fbuf,_FREE);
+  fbuf=reinterpret_cast<char *>(frame.Invoke(absname,StrNewHC,0));
+  frame.Invoke(fbuf,FileExtRemHC,0);
+  if (*fbuf && fbuf[1]==':' && fbuf[2])
+    frame.Invoke(fbuf+2,HashGenericAddHC,HTT_MODULE|HTF_PUBLIC,image,0,0,0);
+  auto *bfh=reinterpret_cast<CBinFile *>(image);
+  frame.Invoke(image+bfh->patch_table_offset,LoadPass1HC,base,flags);
+  if (!(flags&LDF_JUST_LOAD))
+    frame.Invoke(image+bfh->patch_table_offset,LoadPass2HC,base,flags);
+  frame.Invoke(absname,_FREE);
+  frame.Invoke(fbuf,_FREE);
+  return bfh;
 }
 
-extern "C" void LoadKernelCpp()
+extern "C" void LoadKernelCpp(CExeFrame frame)
 {
-  HashGenericAddCpp("/Kernel/Kernel",HTT_MODULE|HTF_PUBLIC,
-                    MEM_BOOT_BASE-BIN_HEADER_SIZE,0,0,CurrentTask());
-  LoadPass1Cpp(reinterpret_cast<const uint8_t *>(SYS_BOOT_PATCH_TABLE_BASE),
-               reinterpret_cast<uint8_t *>(MEM_BOOT_BASE),LDF_NO_ABSS|LDF_SILENT);
+  frame.Invoke("/Kernel/Kernel",HashGenericAddHC,HTT_MODULE|HTF_PUBLIC,
+               MEM_BOOT_BASE-BIN_HEADER_SIZE,0,0,0);
+  frame.Invoke(reinterpret_cast<const uint8_t *>(SYS_BOOT_PATCH_TABLE_BASE),LoadPass1HC,
+               MEM_BOOT_BASE,LDF_NO_ABSS|LDF_SILENT);
 }

@@ -24,8 +24,16 @@ static inline unsigned ImportWidth(uint8_t type)
 
 static inline uint64_t ReadWidth(const uint8_t *ptr, size_t width)
 {
-  uint64_t value = 0;
-  MemCpy(&value, ptr, width);
+  if (width==sizeof(uint32_t)) {
+    uint32_t value;
+    __builtin_memcpy(&value,ptr,sizeof(value));
+    return value;
+  }
+  uint64_t value=0;
+  if (width==sizeof(value))
+    __builtin_memcpy(&value,ptr,sizeof(value));
+  else
+    MemCpy(&value,ptr,width);
   return value;
 }
 

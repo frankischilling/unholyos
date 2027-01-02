@@ -727,6 +727,15 @@ Linux/make_tosz
 
 ## Remaining kernel work
 
+- [LoadFrames.HC](../Linux/Fixtures/LoadFrames.HC) checks the guest
+  path through Terry A. Davis's `Kernel/KLoad.HC`. Public `Load` now
+  walks the serialized table in place. It leaves the module and its
+  symbols with the guest and retains no internal copy of the patch
+  records. The [VMware comparison](Boot.md#loader-callbacks) covers
+  deferred imports, heap exports, entry calls and rejected input.
+  The internal boot loader still needs its descriptor to bind reverse
+  imports and check module startup.
+
 - The [raw boot screen](VMware.md#compare-the-raw-boot-screen) matches
   the expected 38,400 bytes in both VMware guests at 480 and 1,024 MiB.
   The expected rows use each guest's own build time and disk ranges.

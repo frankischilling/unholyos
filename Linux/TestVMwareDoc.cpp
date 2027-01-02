@@ -146,6 +146,7 @@ Free(vm_adam_line);
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+Source("PCIReportErrors.HC");
   start+="\n"+Source("FileReadCallers.HC");
+  start+="\n"+Source("LoadFrames.HC");
   // Declaring PrsStmt changes its name in the BINFILE diagnostic above.
   start+="\n"+Source("StmtHeapFrames.HC");
   start+="\n#include \"::/Adam/Opt/Boot/MakeBoot\"\nCd(\"T:/\");;\n";
@@ -589,6 +590,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Supplemental frames ","3FFFFFFF DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
       {"Read callers ","FFFF DONE"},
+      {"Loader frames ","7F 7F 7 7 7 DONE"},
       {"Statement heap frames ","FF DONE"},
       {"Private images ","FFFFFFFFF FFFFFFFFF 2FF DONE"},
       {"ISO commands ","FFFFFF 1FFFF 1FFFF F DONE"},

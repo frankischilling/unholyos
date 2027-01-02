@@ -117,8 +117,8 @@ U64 LoadApiOverride(U8 *src,I64 size,U8 *name,U8 *key,I64 org,U64 target)
   if (LoadApiBytes(storage,35,0xA5) &&
       LoadApiBytes(destination+size,capacity-size-35,0xA5))
     checks|=4;
-  // Nondebug CMemUsed stores the owner and size immediately before storage.
-  if (storage(U64 *)[-2]==Fs->code_heap && MSize(storage)==capacity)
+  // The debug heap keeps caller and queue fields between the owner and size.
+  if (storage(CMemUsed *)[-1].hc==Fs->code_heap && MSize(storage)==capacity)
     checks|=8;
   // Keep caller storage alive while module and export records refer to it.
   return checks;
@@ -224,7 +224,7 @@ U0 LoadApiProbe()
       !HashFind("/LoadApi/Missing",Fs->hash_table,0x4000))
     failures|=1;
   if (LoadApiBytes(storage,capacity,0x5A) &&
-      storage(U64 *)[-2]==Fs->code_heap && MSize(storage)==capacity)
+      storage(CMemUsed *)[-1].hc==Fs->code_heap && MSize(storage)==capacity)
     failures|=2;
   src(CBinFile *)->bin_signature^=1;
   if (LoadApiWrite("Bad.BIN",src,size)) {
@@ -239,7 +239,7 @@ U0 LoadApiProbe()
   if (error=='BinModul' && !HashFind("/LoadApi/Bad",Fs->hash_table,0x4000))
     failures|=4;
   if (LoadApiBytes(storage,capacity,0x5A) &&
-      storage(U64 *)[-2]==Fs->code_heap && MSize(storage)==capacity)
+      storage(CMemUsed *)[-1].hc==Fs->code_heap && MSize(storage)==capacity)
     failures|=8;
 
   src(CBinFile *)->module_align_bits=3;
@@ -251,7 +251,7 @@ U0 LoadApiProbe()
       small|=1;
     if (Fs->code_heap==Fs->data_heap && header(I64 *)[-1]>0)
       small|=2;
-    if (header(I64 *)[-1]>0 && header(U64 *)[-2]==Fs->data_heap &&
+    if (header(I64 *)[-1]>0 && header(CMemUsed *)[-1].hc==Fs->data_heap &&
         MSize(header)>=size+1)
       small|=4;
   }

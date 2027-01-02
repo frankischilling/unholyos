@@ -29,7 +29,6 @@ extern CTask *ext_ASCII_task;
 extern uint8_t fat_long_name_map[13];
 
 extern "C" {
-CHash *HashFindPrehashedCpp(CHashTable *table,const char *name,uint32_t mask,uint64_t hash);
 void DCRstCpp(CDC *dc);
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern const uint8_t SYS_KERNEL_END[];

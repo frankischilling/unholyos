@@ -1,8 +1,5 @@
 #include "DocSource.UHPP"
 
-extern "C" CHash *HashFindPrehashedCpp(CHashTable *table,const char *name,
-                                       uint32_t mask,uint64_t hash);
-
 // DocHighlight.HC indexes this writable array as CColorROPU32 values.
 static_assert(sizeof(CColorROPU32)==sizeof(uint32_t));
 uint32_t highlight_hash_type_colors[]{
