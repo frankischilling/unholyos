@@ -137,7 +137,7 @@ extern "C" uint64_t F64ArgBits(uint64_t x, uint64_t y);
 extern "C" int64_t F64CompareBits(uint64_t n1, uint64_t n2);
 uint64_t GetTSC();
 extern CMsStateGlbls old_ms;
-extern "C" bool KeyDevInit();
+extern "C" void KeyDevInitHC();
 void GrEnd();
 void SetKeyDescription(const char *desc, uintptr_t hndlr = 0);
 void KbdCtrlAltKey(int64_t sc,bool in_irq,const CExeFrame *frame=nullptr);

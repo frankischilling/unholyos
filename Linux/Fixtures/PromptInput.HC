@@ -171,6 +171,71 @@ Bool PiReadLines(I64 k)
   return ok && sp==GetRSP;
 }
 
+// GetS in Kernel/SerialDev/Message.HC counts the final zero in the capacity.
+I64 pi_fixed_count;
+U8 *pi_fixed_reply,*pi_fixed_src,*pi_fixed_buf;
+CTask *pi_fixed_task;
+I64 pi_fixed_hits;
+
+U0 PiFixedFree(U8 *p)
+{
+  if (Fs==pi_fixed_task && p==pi_fixed_src && !StrCmp(pi_fixed_buf,"abc")) {
+    pi_fixed_hits++;
+    *pi_fixed_buf=0;
+  }
+}
+
+U8 *PiFixedReply(I64 flags)
+{
+  if (flags) pi_fixed_count=-100;
+  pi_fixed_count++;
+  pi_fixed_src=StrNew(pi_fixed_reply);
+  return pi_fixed_src;
+}
+
+I64 PiFixed()
+{
+  U8 area[10],*buf=area+1,*old_free;
+  I64 cb=fp_getstr2,sp=GetRSP,bits=0;
+  MemSet(area,0xA5,sizeof(area));
+  pi_fixed_count=0;
+  fp_getstr2=&PiFixedReply;
+  pi_fixed_reply="123456789";
+  if (!GetS(NULL,5) && !GetS(buf,0) && !pi_fixed_count && *buf==0xA5) bits|=1;
+  if (!GetS(buf,1) && !*buf && buf[1]==0xA5) bits|=2;
+  if (GetS(buf,6)==5 && !StrCmp(buf,"12345") && buf[6]==0xA5) bits|=4;
+  pi_fixed_reply="abcde";
+  if (GetS(buf,6)==5 && !StrCmp(buf,"abcde") && buf[6]==0xA5) bits|=8;
+  pi_fixed_reply="xy";
+  if (GetS(buf,6)==2 && !StrCmp(buf,"xy") && !StrCmp(buf+3,"de")) bits|=16;
+  pi_fixed_reply="";
+  if (!GetS(buf,6) && !*buf && buf[1]=='y') bits|=32;
+  if (sp==GetRSP && pi_fixed_count==5 && *area==0xA5 && buf[6]==0xA5) bits|=64;
+  // A hook sees the terminated text before it can change the buffer.
+  pi_fixed_buf=buf;
+  pi_fixed_task=Fs;
+  pi_fixed_hits=0;
+  PUSHFD
+  CLI
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    old_free=ext[EXT_HEAPLOG_FREE];
+    ext[EXT_HEAPLOG_FREE]=&PiFixedFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    pi_fixed_reply="abc";
+    if (GetS(buf,4)==3 && !*buf && pi_fixed_hits==1) bits|=128;
+    pi_fixed_reply="abcd";
+    if (GetS(buf,4)==3 && !*buf && pi_fixed_hits==2) bits|=256;
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_FREE]=old_free;
+  }
+  POPFD
+  pi_fixed_src=NULL;
+  pi_fixed_task=NULL;
+  fp_getstr2=cb;
+  if (sp==GetRSP && pi_fixed_count==7) bits|=512;
+  return bits;
+}
+
 U0 PromptInput()
 {
   I64 i,sc,ch,bits=0,lines=0,callers,stack=GetRSP,cb=fp_getstr2,saved=Fs->answer;
@@ -243,7 +308,7 @@ U0 PromptInput()
     if (pi_ch[i]==-1) Free(pi_text[i]);
   for (i=0;i<7;i++)
     if (PiReadLines(i)) Bts(&lines,i);
-  "Prompt input %X %X %X DONE\n",bits,callers,lines;
+  "Prompt input %X %X %X %X DONE\n",bits,callers,lines,PiFixed;
 }
 
 PromptInput;

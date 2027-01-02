@@ -288,7 +288,7 @@ U0 KhLength()
 // Observe the registration calls in Terry A. Davis's Kernel/KeyDev.HC.
 CTask *kd_owner;
 I64 kd_bits,kd_cnt,kd_op[32],kd_size[32],kd_irq[32],kd_idx;
-U8 *kd_pc[32][7],*kd_ptr[32],*kd_fn[32],*kd_n[32],*kd_s[32];
+U8 *kd_pc[32][8],*kd_ptr[32],*kd_fn[32],*kd_n[32],*kd_s[32];
 
 U0 KdLog(U8 *p,I64 op)
 {
@@ -306,7 +306,7 @@ U0 KdLog(U8 *p,I64 op)
         kd_size[i]=MSize(p);
       else
         kd_size[i]=0;
-      for (j=0;j<7;j++) kd_pc[i][j]=Caller(j);
+      for (j=0;j<8;j++) kd_pc[i][j]=Caller(j);
     }
   }
 }
@@ -436,8 +436,84 @@ U0 KdCheck()
   if (i==16) kd_bits|=16384;
 }
 
+// Restore the live keyboard before resolving any return address.
+I64 ki_bits;
+U0 KiInit()
+{
+  CKeyDevGlbls saved;
+  CKeyDevEntry *head=&keydev.put_key_head;
+  U8 *m,*f,*stk=GetRSP;
+  I64 i,j;
+  U0 (*init)();
+  init=&KeyDevInit;
+  ki_bits=kd_cnt=0;
+  kd_idx='C'-'A';
+  PUSHFD
+  CLI
+  MemCpy(&saved,&keydev,sizeof(CKeyDevGlbls));
+  if (!Bt(&sys_semas[SEMA_HEAPLOG_ACTIVE],0)) {
+    kd_owner=Fs;
+    m=ext[EXT_HEAPLOG_MALLOC];
+    f=ext[EXT_HEAPLOG_FREE];
+    ext[EXT_HEAPLOG_MALLOC]=&KdAlloc;
+    ext[EXT_HEAPLOG_FREE]=&KdFree;
+    LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    (*init)();
+    LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+    ext[EXT_HEAPLOG_MALLOC]=m;
+    ext[EXT_HEAPLOG_FREE]=f;
+    kd_owner=NULL;
+    if (kd_cnt==29 && kd_ptr[0]==keydev.fp_ctrl_alt_cbs &&
+        kd_ptr[1]==keydev.ctrl_alt_no_shift_descs &&
+        kd_ptr[2]==keydev.ctrl_alt_shift_descs &&
+        kd_ptr[3]==head->next && kd_ptr[4]==head->last)
+      ki_bits|=1;
+    KeyDevRem(head->next);
+    KeyDevRem(head->last);
+    for (i=0;i<26;i++) {
+      Free(keydev.ctrl_alt_no_shift_descs[i]);
+      Free(keydev.ctrl_alt_shift_descs[i]);
+    }
+    Free(keydev.fp_ctrl_alt_cbs);
+    Free(keydev.ctrl_alt_no_shift_descs);
+    Free(keydev.ctrl_alt_shift_descs);
+    MemCpy(&keydev,&saved,sizeof(CKeyDevGlbls));
+  }
+  POPFD
+
+  if (kd_cnt!=29) return;
+  if (GetRSP==stk) ki_bits|=2;
+  for (i=0;i<29;i++) {
+    if (!KfSite(kd_pc[i][0],"KdLog")) break;
+    if (i<5 || i%3==0) {
+      if (kd_op[i]!=1 || !kd_ptr[i] || !KfSite(kd_pc[i][1],"KdAlloc") ||
+          !KfSite(kd_pc[i][2],"MAlloc")) break;
+    } else if (kd_op[i]!=2 || kd_ptr[i] || !KfSite(kd_pc[i][1],"KdFree") ||
+               !KfSite(kd_pc[i][2],"Free")) break;
+  }
+  if (i==29) ki_bits|=4;
+  for (i=0;i<3;i++)
+    if (kd_size[i]!=26*sizeof(U8 *) || !KfSite(kd_pc[i][3],"CAlloc") ||
+        !KfSite(kd_pc[i][4],"KeyDevInit") || !KfSite(kd_pc[i][5],"KiInit")) break;
+  if (i==3) ki_bits|=8;
+  for (i=3;i<5;i++)
+    if (kd_size[i]!=sizeof(CKeyDevEntry) || !KfSite(kd_pc[i][3],"CAlloc") ||
+        !KfSite(kd_pc[i][4],"ACAlloc") || !KfSite(kd_pc[i][5],"KeyDevAdd") ||
+        !KfSite(kd_pc[i][6],"KeyDevInit") || !KfSite(kd_pc[i][7],"KiInit")) break;
+  if (i==5) ki_bits|=16;
+  for (i=5;i<29;i++) {
+    j=3;
+    if (kd_op[i]==1)
+      if (!KfSite(kd_pc[i][j++],"StrNew") || !KfSite(kd_pc[i][j++],"AStrNew")) break;
+    if (!KfSite(kd_pc[i][j++],"CtrlAltCBSet") ||
+        !KfSite(kd_pc[i][j++],"KeyDevInit") || !KfSite(kd_pc[i][j],"KiInit")) break;
+  }
+  if (i==29) ki_bits|=32;
+}
+
 KfCheck;
 KhCheck;
 KhLength;
 KdCheck;
-"Key device frames %X %X DONE\n",kf_bits,kd_bits;
+KiInit;
+"Key device frames %X %X %X DONE\n",kf_bits,kd_bits,ki_bits;
