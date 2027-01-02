@@ -951,6 +951,7 @@ HC_INVOKE_LEAVE:
 	; A null entry runs a protected native body.
 	TEST	RDX,RDX
 	JNZ	.dispatch
+%ifdef HC_SHARED_COMMANDS
 	CALL	HC_INVOKE_GUARD
 %%try:
 	CALL	SysTryHC
@@ -965,6 +966,37 @@ HC_INVOKE_LEAVE:
 .untry:
 	CALL	SysUntryHC
 	JMP	HC_INVOKE_GUARD.result
+%else
+	; Compiler.BIN has its own adapters. Keep the guard in the caller's
+	; frame so both exception record hooks return to the HolyC command.
+	PUSH	RDI
+	MOV	RSI,[RDI+8]
+	MOV	RDI,[RDI]
+	LEA	RAX,[REL .accepted]
+	PUSH	RAX
+	LEA	RAX,[REL .release]
+	PUSH	RAX
+	CALL	SysTryHC
+	MOV	RAX,[RSP]
+	MOV	RDI,[RAX+16]
+	CALL	[RAX+24]
+	MOV	RBX,RAX
+	JMP	SHORT .untry
+.release:
+	PUSH	RBP
+	MOV	RBP,RSP
+	AND	RSP,-16
+	CALL	RSI
+	LEAVE
+	RET
+.accepted:
+	XOR	EBX,EBX
+.untry:
+	CALL	SysUntryHC
+	MOV	RAX,RBX
+	ADD	RSP,8
+	HC_INVOKE_POP %%mode
+%endif
 .dispatch:
 %endif
 %ifdef HC_SHARED_COMMANDS

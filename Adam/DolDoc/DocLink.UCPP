@@ -1,9 +1,14 @@
 #include "DocSource.UHPP"
 #include "../God/GodBible.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
-#include "../../Kernel/KExts.UHPP"
+
+extern "C" char *DocLinkFallbackModule(char *path,char **edit_name);
+extern "C" char *DocLinkSymbolModule(const char *name,const char *filename);
+extern "C" void DocGoToLineHC(),DocAnchorFindHC(),DocFindHC(),DocEntryRunHC();
+extern "C" void StrLastRemHC(),ExePrintHC();
 
 extern "C" void DocEdHC(),DocWriteHC(),EdHC(),EdLinkCvtHC();
+extern "C" void DocCenterHC(),DocCollapseHC(),DocDelHC();
 extern "C" void DocReadHC(),DocReadHomeHC(),FileFindHC(),DirContextNewHC(),DirContextDelHC();
 
 extern "C" void StrNewHC(),_FREE(),FileNameAbsHC(),FileNameAbsLinkHC(),SrcEdLinkHC();
@@ -47,20 +52,6 @@ extern "C" char *DocEntryLinkCpp(CDoc *doc,CDocEntryBase *entry)
                                               uintptr_t(entry)));
 }
 
-[[gnu::noinline]] static const char *DocLinkBaseName(const char *filename)
-{
-  const char *base=filename;
-  for (; *filename; filename++)
-    if (*filename=='/')
-      base=filename+1;
-  return base;
-}
-
-bool DocNativeSource(const char *filename)
-{
-  return filename && DocSourceMode(filename)!=DocSource::Default;
-}
-
 static bool DocFileEd(int64_t type,const char *filename,const char *needle,
                       int64_t *num,int64_t edf_dof_flags,const char *edit_name,
                       bool old_silent,CExeFrame frame)
@@ -84,51 +75,58 @@ static bool DocFileEd(int64_t type,const char *filename,const char *needle,
     if (!ChkPtrRange(doc, sizeof(*doc)))
       return false;
   } else {
-    if (!FileNameChk(DocLinkBaseName(filename)))
-      return false;
-    if (DocNativeSource(filename))
-      flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
-    SilentCpp(true);
-    flags|=DOCF_ALLOW_UNDO;
-    const bool bail=edf_dof_flags&EDF_BAIL;
-    if (edit_name) {
-      // A parent hit counts as other_found except under EDF_BAIL.
-      res=bail;
-      other_found=!bail;
-      doc=reinterpret_cast<CDoc *>(frame.Invoke(edit_name,DocReadHomeHC,flags,filename));
-    } else {
-      constexpr auto parents=FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS;
-      res=frame.Invoke(filename,FileFindHC,0,bail ? parents : FUF_JUST_FILES);
-      if (!res && !bail)
-        other_found=frame.Invoke(filename,FileFindHC,0,parents);
-      doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,DocReadHC,flags));
+    auto *st1=DocLinkStr(filename,frame);
+    auto *st2=DocLinkStr(filename,frame);
+    frame.Invoke(st1,StrLastRemHC,"/",st2);
+    if (!FileNameChkCpp(st2))
+      doc=nullptr;
+    else {
+      if (DocNativeSource(filename))
+        flags|=DOCF_PLAIN_TEXT|DOCF_NO_CURSOR;
+      SilentCpp(true);
+      flags|=DOCF_ALLOW_UNDO;
+      const bool bail=edf_dof_flags&EDF_BAIL;
+      if (edit_name) {
+        // A parent hit counts as other_found except under EDF_BAIL.
+        res=bail;
+        other_found=!bail;
+        doc=reinterpret_cast<CDoc *>(frame.Invoke(edit_name,DocReadHomeHC,flags,filename));
+      } else {
+        constexpr auto parents=FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS;
+        res=frame.Invoke(filename,FileFindHC,0,bail ? parents : FUF_JUST_FILES);
+        if (!res && !bail)
+          other_found=frame.Invoke(filename,FileFindHC,0,parents);
+        doc=reinterpret_cast<CDoc *>(frame.Invoke(filename,DocReadHC,flags));
+      }
+      if (doc)
+        doc->desc=0x74696445; // Edit
+      SilentCpp(old_silent);
+      if (doc)
+        task->border_src=BDS_ED_FILENAME_DRV;
     }
-    SilentCpp(old_silent);
-    if (doc) {
-      doc->desc = 0x74696445; // Edit
-      task->border_src = BDS_ED_FILENAME_DRV;
-    }
+    // DocLink.HC frees these only after a normal return from DocRead.
+    DocEntryFree(st1,frame);
+    DocEntryFree(st2,frame);
   }
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return false;
-  if (edf_dof_flags & EDF_COLLAPSE)
-    DocCollapseCpp(true, doc);
-  else if (edf_dof_flags & EDF_UNCOLLAPSE)
-    DocCollapseCpp(false, doc);
+  if (edf_dof_flags&(EDF_COLLAPSE|EDF_UNCOLLAPSE))
+    frame.Invoke(reinterpret_cast<void *>((edf_dof_flags&EDF_COLLAPSE) ? 1 : 0),
+                 DocCollapseHC,doc);
   if (res || other_found)
     switch (type) {
     case LK_FILE_LINE:
-      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocGoToLine),*num);
+      res=frame.Invoke(doc,DocGoToLineHC,*num);
       break;
     case LK_FILE_ANCHOR:
-      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocAnchorFind),needle);
+      res=frame.Invoke(doc,DocAnchorFindHC,needle);
       break;
     case LK_FILE_FIND:
     case LK_BIBLE_FIND:
-      res=frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocFind),
+      res=frame.Invoke(doc,DocFindHC,
                        type==LK_FILE_FIND?INT64_MIN:*num,needle,type==LK_FILE_FIND?*num:1);
       break;
-    default:             DocCenterCpp(doc, RECALCt_NORMAL); break;
+    default: frame.Invoke(doc,DocCenterHC,RECALCt_NORMAL); break;
     }
   *num = doc->cur_entry->y + 1;
   if (edf_dof_flags & EDF_WAS_WRITE)
@@ -140,7 +138,7 @@ static bool DocFileEd(int64_t type,const char *filename,const char *needle,
     if (frame.Invoke(doc,DocEdHC,edf_dof_flags|DOF_DONT_HOME)) {
       DocLock(*doc);
       if (doc->cur_entry!=&doc->head)
-        frame.Invoke(doc,reinterpret_cast<void (*)()>(doc_imports.DocEntryRun),
+        frame.Invoke(doc,DocEntryRunHC,
                      doc->cur_entry,true,0);
       DocUnlock(*doc);
       if (!in_memory) {
@@ -153,7 +151,7 @@ static bool DocFileEd(int64_t type,const char *filename,const char *needle,
     frame.Invoke(doc->filename.dirc,DirContextDelHC,1);
   }
   if (!in_memory)
-    DocDelCpp(doc);
+    frame.Invoke(doc,DocDelHC);
   task->border_src = old_border_src;
   return res;
 }
@@ -165,7 +163,7 @@ extern "C" uint64_t DocFileEdHomeCpp(int64_t type,const char *filename,
   // DocLink.HC catches around the whole edit. Restore Silent on the
   // throw stack and let the original exception reach the outer handler.
   bool silent=CurrentTask()->display_flags&DISPLAYF_SILENT;
-  return FileGuardCall(&silent,[](void *old) { SilentCpp(*static_cast<bool *>(old)); },
+  return FileGuardCall(frame,&silent,[](void *old) { SilentCpp(*static_cast<bool *>(old)); },
                    [&] { return DocFileEd(type,filename,needle,num,flags,edit_name,silent,frame); });
 }
 
@@ -188,7 +186,7 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
   char *name=MStrPrintCpp("%sHC",1,&arg);
   if (!name)
     return false;
-  auto *link=doc_imports.DocLinkSymbol(name,nullptr);
+  auto *link=DocLinkSymbolModule(name,nullptr);
   Free(name);
   if (!link)
     return false;
@@ -232,7 +230,7 @@ static char *DocManualSource(const char *name,const char *file,const CHash *entr
   }
   if (found && file && !same_file)
     return nullptr;
-  auto *link=doc_imports.DocLinkSymbol(name,same_file?nullptr:file);
+  auto *link=DocLinkSymbolModule(name,same_file?nullptr:file);
   if (same_file && link) {
     const auto len=StrLen(file+1);
     if (StrNCmpCpp(link+4,file+1,len) || link[4+len]!=',') {
@@ -258,10 +256,10 @@ static char *DocManualSource(const char *name,const char *file,const CHash *entr
 char *DocDefineSource(const CHashSrcSym &sym)
 {
   const auto *link=sym.src_link;
-  if (doc_imports.DocLinkSymbol && DocPrintedDefine(sym))
+  if (DocPrintedDefine(sym))
     return DocManualSource(sym.hash.str,nullptr,&sym.hash);
   constexpr size_t len=sizeof(DFT_TMP_FILENAME)-1;
-  if (!doc_imports.DocLinkSymbol || !link || StrNCmpCpp(link,"FL:",3) ||
+  if (!link || StrNCmpCpp(link,"FL:",3) ||
       StrNCmpCpp(link+3,DFT_TMP_FILENAME,len) || link[3+len]!=',')
     return nullptr;
   return DocManualSource(sym.hash.str,DFT_TMP_FILENAME,&sym.hash);
@@ -348,14 +346,12 @@ extern "C" int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_n
         // name and keep the instruction map for direct assembly links.
         const bool adapter=sym &&
             (((sym->hash.type&HTT_EXPORT_SYS_SYM) && (entry->type&HTT_FUN)) ||
-             ((sym->hash.type&(HTT_EXPORT_SYS_SYM|HTT_FUN)) && doc_imports.DocLinkSymbol &&
-              DocExportAdapter(*sym)));
+             ((sym->hash.type&(HTT_EXPORT_SYS_SYM|HTT_FUN)) && DocExportAdapter(*sym)));
         // Follow the source link with both paths. An inherited Home file
         // reads from the archive but saves under the requested name.
         const bool live=sym && sym->src_link && *sym->src_link;
         res=live ? convert(sym->src_link) : -1;
-        if (doc_imports.DocLinkSymbol &&
-            (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
+        if (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE))
           if (auto *original=DocManualSource(filename2,adapter?nullptr:filename,entry,path->found)) {
             frame.Invoke(filename,_FREE);
             frame.Invoke(needle_str,_FREE);
@@ -382,7 +378,7 @@ extern "C" int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_n
           *ptr++ = 0;
           count = Str2I64Cpp(ptr, 10, nullptr);
         }
-        const auto addr=frame.Invoke("%s;",KExePrintHC,1,filename2);
+        const auto addr=frame.Invoke("%s;",ExePrintHC,1,filename2);
         res=-1;
         filename2=nullptr;
         if (auto *link=reinterpret_cast<char *>(frame.Invoke(
@@ -466,8 +462,8 @@ extern "C" int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_n
                                                         FUF_Z_OR_NOT_Z,&path->found));
         // MakeDocHelp looks up archived sources and inherited Home files
         // only when FileNameAbs could not find the requested file.
-        if (!path->found && doc_imports.DocLinkFallback)
-          filename=doc_imports.DocLinkFallback(filename,edit_name);
+        if (!path->found)
+          filename=DocLinkFallbackModule(filename,edit_name);
       }
     }
     frame.Invoke(st,_FREE);

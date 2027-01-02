@@ -8,7 +8,7 @@ $(BUILD)/Linux/KStart32Test.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel
 ifneq ($(findstring clang,$(CXX)),)
 # Keep boot configuration, debugger, parser and editor switches below the DVD loader.
 SMALL_SWITCH_OBJ := $(addprefix $(BUILD)/,Kernel/KMain.o Kernel/KDbg.o Kernel/EdLite.o \
-	Linux/KernelTest/Kernel/KMain.o Adam/DolDoc/DocPlain.o Adam/DolDoc/DocLink.o \
+	Linux/KernelTest/Kernel/KMain.o Adam/DolDoc/DocPlain.o \
 	Adam/Gr/SpriteNew.o Kernel/StrScan.o Kernel/StrPrint.o)
 $(SMALL_SWITCH_OBJ): private KERNEL_CXXFLAGS += -fno-jump-tables
 $(filter-out $(BUILD)/Linux/KernelTest/%,$(SMALL_SWITCH_OBJ)): $(BUILD)/%.o: %.UCPP Linux/MakeBootMedia.mk

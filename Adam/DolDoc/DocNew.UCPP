@@ -457,12 +457,7 @@ extern "C" CDoc *DocNewFrameCpp(const char *filename,CTask *task,CExeFrame frame
   auto *doc=reinterpret_cast<CDoc *>(alloc(sizeof(CDoc)));
   if (!doc)
     return nullptr;
-  if (!filename)
-    filename=blkdev.tmp_filename?blkdev.tmp_filename:DFT_TMP_FILENAME;
-  size_t len=StrLen(filename);
-  if (len>=sizeof(doc->filename.name))
-    len=sizeof(doc->filename.name)-1;
-  MemCpy(doc->filename.name,filename,len);
+  DocSetFilename(*doc,filename ? filename : blkdev.tmp_filename);
   doc->find_replace=reinterpret_cast<CEdFindText *>(alloc(sizeof(CEdFindText)));
   if (!doc->find_replace) {
     DocEntryFree(doc,frame);

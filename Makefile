@@ -38,7 +38,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) Adam/Menu.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrComposites.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
-	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocForm.asm Adam/DolDoc/DocPlain.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm
+	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocForm.asm Adam/DolDoc/DocPlain.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm
 CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
 	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
 	Kernel/KDataTypes.UCPP Kernel/KDate.UCPP Kernel/KExcept.UCPP Kernel/KExts.UCPP Kernel/QSort.UCPP \
@@ -51,7 +51,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Adam/DolDoc/DocNew.UCPP Adam/DolDoc/DocDblBuf.UCPP Adam/DolDoc/DocRecalcLib.UCPP \
 	Adam/DolDoc/DocPlain.UCPP Adam/DolDoc/DocBin.UCPP Adam/DolDoc/DocPutS.UCPP Adam/DolDoc/DocFile.UCPP Adam/DolDoc/DocClipBoard.UCPP Adam/DolDoc/DocTree.UCPP \
 	Adam/DolDoc/MakeDoc.UCPP \
-	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocTerm.UCPP \
+	Adam/DolDoc/DocGet.UCPP Adam/DolDoc/DocForm.UCPP Adam/DolDoc/DocEd.UCPP Adam/DolDoc/DocPopUp.UCPP Adam/DolDoc/DocTerm.UCPP \
 	$(KERNEL_BOOT_SRC) StartOS.UCPP
 CXX_SRC += Compiler/CHashSize.UCPP
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
@@ -67,12 +67,12 @@ COMPILER_ASM_SRC += Adam/CPURep.asm Adam/AutoComplete/ACDictGen.asm
 COMPILER_ASM_SRC += Adam/AHash.asm Adam/InFile.asm Adam/Ctrls/CtrlsBttn.asm Adam/ADbg.asm
 COMPILER_ASM_SRC += Adam/DevInfo.asm Adam/Snd/SndMath.asm Adam/Snd/SndFile.asm Adam/God/MakeGod.asm
 COMPILER_ASM_SRC += Adam/Host.asm
-COMPILER_ASM_SRC += Adam/DolDoc/DocGr.asm Adam/DolDoc/DocInit.asm Adam/DolDoc/DocChar.asm Adam/DolDoc/DocMacro.asm Adam/DolDoc/DocPutKey.asm
+COMPILER_ASM_SRC += Adam/DolDoc/DocGr.asm Adam/DolDoc/DocInit.asm Adam/DolDoc/DocChar.asm Adam/DolDoc/DocMacro.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPutKey.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
 	Compiler/PrsExp.UCPP Compiler/PrsExpNative.UCPP Compiler/PrsStmt.UCPP Compiler/PrsStmtNative.UCPP Compiler/PrsVar.UCPP Compiler/OptLib.UCPP Compiler/OptPass012.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptPass5.UCPP Compiler/OptPass6.UCPP Compiler/OptPass789A.UCPP Compiler/CExts.UCPP Compiler/BackLib.UCPP Compiler/BackA.UCPP Compiler/BackB.UCPP Compiler/BackFA.UCPP Compiler/BackFB.UCPP Compiler/BackC.UCPP Compiler/BackCNative.UCPP Compiler/UAsm.UCPP Compiler/ODERecords.UCPP \
 	Adam/DolDoc/DocCodeTools.UCPP Adam/DolDoc/DocCodeToolsLex.UCPP Adam/DolDoc/DocSource.UCPP Adam/DolDoc/DocPlainFlags.UCPP Adam/DolDoc/DocPutKeyDesc.UCPP Adam/Ctrls/CtrlsSlider.UCPP Adam/Ctrls/CtrlsSliderTemplate.UCPP Adam/Gr/SpriteCode.UCPP Adam/Gr/SpriteCodeParse.UCPP Adam/Gr/SpriteEd.UCPP \
 	Adam/Gr/SpriteMain.UCPP Adam/Gr/SpriteBitMap.UCPP Adam/Gr/SpriteMesh.UCPP Adam/Gr/SpriteSideBar.UCPP $(COMPILER_BLKDEV_SRC) Adam/DolDoc/DocGetStr.UCPP Adam/DolDoc/DocPopUpGet.UCPP Adam/DolDoc/DocWidgetWiz.UCPP Adam/MakeAdam.UCPP Adam/Gr/MakeGr.UCPP
-COMPILER_CXX_SRC += Adam/DolDoc/DocHighlight.UCPP Adam/DolDoc/DocRecalc.UCPP Adam/DolDoc/DocRun.UCPP
+COMPILER_CXX_SRC += Adam/DolDoc/DocLink.UCPP Adam/DolDoc/DocHighlight.UCPP Adam/DolDoc/DocRecalc.UCPP Adam/DolDoc/DocRun.UCPP
 COMPILER_CXX_SRC += Adam/MenuParse.UCPP Adam/ADefine.UCPP Adam/DolDoc/DocFind.UCPP Adam/DolDoc/DocHex.UCPP Adam/DolDoc/DocPutSExtras.UCPP Adam/DolDoc/DocFileStream.UCPP Adam/DolDoc/DocFileLines.UCPP Adam/DolDoc/DocDblBufOps.UCPP Adam/Gr/GrInitA.UCPP Kernel/BlkDev/DskCDDVDImage.UCPP MakeHome.UCPP HomeLocalize.UCPP HomeSys.UCPP
 COMPILER_CXX_SRC += Adam/DolDoc/MakeDocHelp.UCPP Adam/Ctrls/MakeCtrls.UCPP Adam/God/MakeGod.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP
 COMPILER_CXX_SRC += HomeWrappers.UCPP HomeKeyPlugIns.UCPP $(COMPILER_BOOT_SRC)
@@ -211,7 +211,7 @@ DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC Do
 DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/ICClassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/DocBinOrderProbe.HC Linux/Fixtures/DocFormBindProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,DocKeySwapProbe.HC DocCharProbe.HC DocLinkTypesProbe.HC DocLiveLinksProbe.HC DocAnswerProbe.HC)
-DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC)
+DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC DocFileFrames.HC)
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC TaskStackFrames.HC HomeFrames.HC RegistryFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC SpriteSyntaxProbe.HC ExpressionCallerProbe.HC OptimizerCallerProbe.HC \

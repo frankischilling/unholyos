@@ -339,6 +339,7 @@ inline constexpr std::string_view compiler_public_names[]{
     "EdCharDel", "ChkDollarBufSize", "EdCharIns", "EdLineDel", "DocPutKey", "KDDocPutKey",
     "SysMacroStripKey", "Cmd2MT", "SysMacro2Str", "PlaySysMacro", "EdInsCapturedMacro",
     "PopUpMacroMenu", "MacroTask", "EdMacroUtil", "captured_macro_name", "sys_macro_repeat_n",
+    "DocEntryLink", "DocFileEd", "EdLinkCvt", "DocLinkChk", "DocLinkFile",
     "DocGoToLine", "DocFind", "DocAnchorFind", "EdFindNext", "EdSelAll",
     "EdFindPaired", "EdGoToFun", "EdSelFun", "EdReplace",
     "PopUpReplaceSkipAllCancel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
@@ -822,7 +823,8 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Drv2Let", "DrvUnlock", "DrvTextAttrGet", "DocCursor", "DCFill", "WinMax",
       "ScanKey", "DocDelToEntry", "DocDelToNum",
       "MPHalt", "RegWrite", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEntryLink", "DocLinkChk", "DocLinkFile", "DirFile",
+      "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEd", "DocCollapse", "DirFile",
+      "__unholyos_holyc.DocReadHome", "__unholyos_holyc.FileNameAbsLink",
       "_CALL", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
@@ -937,7 +939,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view mount_imports[]{
       "ATARepartition", "Str2I64Cpp"};
   constexpr std::string_view report_imports[]{
-      "HashEntrySizeCpp", "HashTypeNumCpp", "DocDefineSource", "HashSourceSymbol", "NativeMapBase"};
+      "HashEntrySizeCpp", "HashTypeNumCpp", "FunSegFind", "HashSourceSymbol", "NativeMapBase"};
   constexpr std::string_view editor_imports[]{
       "sys_macro_lock", "MPrintQCpp", "StrPrintHexCpp",
       "RefreshCpp", "DocDataFmtCpp", "SpriteElem2SummaryCpp", "DocHighlightCursorCpp",
@@ -956,8 +958,10 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(utility_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            import_names.contains("DocEntryLink") && import_names.contains("DocLinkChk") &&
-            import_names.contains("DocLinkFile") && import_names.contains("DirFile") &&
+            import_names.contains("DocEd") && import_names.contains("DocCollapse") &&
+            import_names.contains("__unholyos_holyc.DocReadHome") &&
+            import_names.contains("__unholyos_holyc.FileNameAbsLink") &&
+            import_names.contains("DirFile") &&
             import_names.contains("_CALL") && import_names.contains("_MEMCMP") &&
             !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -1165,6 +1169,13 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
                                          "__unholyos_sysv.DocPrintPartialData",
                                          "__unholyos_sysv.DocLinkFallback",
                                          "__unholyos_sysv.DocLinkSymbol",
+                                         "__unholyos_holyc.DocFileEdHome",
+                                         "__unholyos_holyc.EdLinkCvtHome",
+                                         "__unholyos_sysv.DocDefineSource",
+                                         "__unholyos_sysv.DocEntryLinkCpp",
+                                         "__unholyos_sysv.DocLinkFileCpp",
+                                         "__unholyos_sysv.DocEntryLinkChecked",
+                                         "__unholyos_sysv.DocLinkFileChecked",
                                          "DocPrintPartial", "DocPrintAtomic",
                                          "DVDImageRead", "DVDImageWriteTask", "DVDImageWrite",
                                          "Mount2", "Mount", "Unmount", "MountFile", "DskPrt",

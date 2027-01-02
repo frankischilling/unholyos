@@ -26,9 +26,9 @@ bool DocImportsBind(CHashTable *table)
 {
   constexpr const char *names[]{
       "DocUnlock","DocBottom","DocGetStr2","DocEntryRun",
-      "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkFallback",
-      "__unholyos_sysv.DocLinkSymbol","DocHelpIdx","DocPrintPartial","MountFile",
-      "DocGoToLine","DocFind","DocAnchorFind","DocInit","KDDocPutKey",
+      "__unholyos_sysv.DocPrintPartialData","__unholyos_holyc.EdLinkCvtHome",
+      "__unholyos_holyc.DocFileEdHome","DocHelpIdx","DocPrintPartial","MountFile",
+      "DocFileEd","DocEntryLink","DocLinkFile","DocInit","KDDocPutKey",
       "__unholyos_sysv.DocPutKeyCpp","ClassMemberLstDel",
       "DocEntryDel","DocEntryCopy","DocUndoDel","DocBinDel","DocRecalc","DocInsEntry","DocDump",
       "DocUpdateTaskDocs","DrawCtrls"};
@@ -41,10 +41,13 @@ bool DocImportsBind(CHashTable *table)
   }
   doc_imports={entries[0],entries[1],entries[2],entries[3],
                reinterpret_cast<decltype(doc_imports.DocPrintPartialData)>(entries[4]),
-               reinterpret_cast<decltype(doc_imports.DocLinkFallback)>(entries[5]),
-               reinterpret_cast<decltype(doc_imports.DocLinkSymbol)>(entries[6]),
-               entries[7],entries[8],entries[9],entries[10],entries[11],
-               entries[12],entries[13],entries[14],
+               reinterpret_cast<decltype(doc_imports.EdLinkCvtHome)>(entries[5]),
+               reinterpret_cast<decltype(doc_imports.DocFileEdHome)>(entries[6]),
+               entries[7],entries[8],entries[9],
+               reinterpret_cast<decltype(doc_imports.DocFileEd)>(entries[10]),
+               reinterpret_cast<decltype(doc_imports.DocEntryLink)>(entries[11]),
+               reinterpret_cast<decltype(doc_imports.DocLinkFile)>(entries[12]),
+               entries[13],entries[14],
                reinterpret_cast<decltype(doc_imports.DocPutKey)>(entries[15]),
                entries[16],
                reinterpret_cast<decltype(doc_imports.DocEntryDel)>(entries[17]),

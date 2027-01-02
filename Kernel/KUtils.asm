@@ -23,7 +23,7 @@ GLOBAL Str2I64HC,Str2DateHC,StrScanHC
 GLOBAL Str2F64HC
 GLOBAL DocMaxHC
 GLOBAL DocEdHC,ViewHC,HomeSetHC,ToUpperHC
-GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC
+GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC
 GLOBAL DocCenterHC,DocCollapseHC
 GLOBAL GetI64HC,GetF64HC,GetDateHC
 EXTERN SYS_HASH_FIND,SYS_HASH_FIND1,_HASH_REM_DEL
@@ -301,7 +301,7 @@ EXTERN DirContextNewGuestCpp,DirContextDelGuestCpp,Str2I64Cpp,Str2DateGuestCpp,S
 EXTERN Str2F64Cpp,HelpCpp,DocTopCpp
 EXTERN DocMaxCpp
 EXTERN DocEdGuestCpp,ViewGuestCpp,HomeSetGuestCpp,ToUpperCpp
-EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkGuestCpp
+EXTERN EdGuestCpp,PopUpEdCpp,EdLeftClickLinkCpp
 EXTERN DocCenterCpp,DocCollapseCpp
 EXTERN GetI64GuestCpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddGuestCpp,Let2DrvLookupCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
@@ -862,7 +862,6 @@ HOLYC_COMMAND DocEdHC,DocEdGuestCpp,2,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND EdHC,EdGuestCpp,2,1,HC_CALL_USER
 HOLYC_CPP PopUpEdHC,PopUpEdCpp,3
 HOLYC_COMMAND EdLeftClickLinkHC,EdLeftClickLinkCpp,2,0,HC_CALL_USER
-HOLYC_COMMAND DocEntryLinkHC,DocEntryLinkGuestCpp,2,0,HC_CALL_USER
 HOLYC_COMMAND ViewHC,ViewGuestCpp,0,0,HC_CALL_USER
 HOLYC_COMMAND HomeSetHC,HomeSetGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP ToUpperHC,ToUpperCpp,1
@@ -1219,7 +1218,7 @@ HOLYC_COMMAND GetI64HC,GetI64GuestCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND GetF64HC,GetF64Cpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND GetDateHC,GetDateCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND DocCenterHC,DocCenterCpp,2
-HOLYC_CPP DocCollapseHC,DocCollapseCpp,2
+HOLYC_COMMAND DocCollapseHC,DocCollapseCpp,2
 HOLYC_COMMAND DocBottomHC,DocBottomGuestCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND DocClearHC,DocClearGuestCpp,2,0,HC_CALL_PRINT
 HOLYC_CPP DocCursorHC,DocCursorCpp,2,1

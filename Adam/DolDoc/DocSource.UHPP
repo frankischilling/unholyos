@@ -35,6 +35,11 @@ inline DocSource DocSourceMode(const char *name)
   return DocSource::Default;
 }
 
+inline bool DocNativeSource(const char *filename)
+{
+  return filename && DocSourceMode(filename)!=DocSource::Default;
+}
+
 // Pass nullptr during layout to advance the lexer without drawing a row.
 extern "C" void DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
                                    size_t len,uint32_t attr,uint32_t *res);

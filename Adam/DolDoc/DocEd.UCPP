@@ -1,9 +1,9 @@
-#include "DolDoc.UHPP"
+#include "DocSource.UHPP"
 #include "../../Kernel/KExts.UHPP"
 #include "../AutoComplete/AutoComplete.UHPP"
 
-extern "C" void ViewHC(),EdLinkCvtHomeHC(),_FREE(),DocNewHC(),DocDelHC();
-extern "C" void EdHC(),PlainHC(),EdLiteHC(),DocFileEdHC(),DocFileEdHomeHC(),DocEdHC();
+extern "C" void ViewHC(),_FREE(),DocNewHC(),DocDelHC();
+extern "C" void EdHC(),PlainHC(),EdLiteHC(),DocEdHC();
 extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 
 extern "C" void DocGetKeyHC(),DocPutHC(),DocDisplayHC(),DocBorderHC();
@@ -186,7 +186,7 @@ extern "C" bool EdGuestCpp(const char *link_st,int64_t edf_dof_flags,CExeFrame f
   char *filename=nullptr,*needle_str=nullptr,*edit_name=nullptr;
   int64_t num;
   CDocLinkPath path{&edit_name,false};
-  const int64_t type=frame.Invoke(link_st,EdLinkCvtHomeHC,&filename,&needle_str,&num,
+  const int64_t type=frame.Invoke(link_st,doc_imports.EdLinkCvtHome,&filename,&needle_str,&num,
                                   edf_dof_flags,&path);
   bool res=false;
   if ((type == LK_DEF || type == LK_HELP_INDEX) && filename) {
@@ -214,10 +214,10 @@ extern "C" bool EdGuestCpp(const char *link_st,int64_t edf_dof_flags,CExeFrame f
       auto *kind=reinterpret_cast<void *>(type);
       if (edit_name)
         res=FileGuardCall(edit_name,Free,[&] {
-          return frame.Invoke(kind,DocFileEdHomeHC,filename,needle_str,&num,edf_dof_flags,edit_name);
+          return frame.Invoke(kind,doc_imports.DocFileEdHome,filename,needle_str,&num,edf_dof_flags,edit_name);
         });
       else
-        res=frame.Invoke(kind,DocFileEdHC,filename,needle_str,&num,edf_dof_flags);
+        res=frame.Invoke(kind,doc_imports.DocFileEd,filename,needle_str,&num,edf_dof_flags);
     }
   }
   if (edit_name)
