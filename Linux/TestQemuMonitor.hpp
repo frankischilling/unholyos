@@ -31,8 +31,15 @@ struct CMonitorMachine
 {
   const char *name;
   bool incoming,instruction_clock;
+  bool install_io_uring=false;
   CMonitorMachine(const char *machine,bool restore=false,bool count=false)
     : name(machine),incoming(restore),instruction_clock(count) {}
+
+  void SelectInstallIO()
+  {
+    const auto *enabled=std::getenv("CI_INSTALL_IO_URING");
+    install_io_uring=enabled && std::string_view(enabled)=="1";
+  }
 };
 
 struct CMonitorCPU
@@ -151,6 +158,11 @@ public:
       }
       ata+=",if=ide,index=0,format=raw,snapshot=";
       ata+=persistent_disk?"off":"on";
+      if (requested.install_io_uring) {
+        Check(persistent_disk && disk_fault.empty(),"Expected a writable install disk");
+        ata+=",aio=io_uring";
+        std::cout<<"Installer disk uses io_uring\n";
+      }
       if (!disk_fault.empty())
         ata += ",rerror=report,werror=report";
     }

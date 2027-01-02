@@ -123,7 +123,8 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     const auto live=run/"live";
     fs::create_directories(live);
     const auto *accel=std::getenv("FRAME_ACCEL");
-    const auto *machine=FrameMachine(accel);
+    CMonitorMachine machine(FrameMachine(accel));
+    machine.SelectInstallIO();
     CMonitor vm(qemu,iso,live,machine,"512",false,disk,true);
     vm.Connect(accel);
     vm.ResetDeadline(150s);

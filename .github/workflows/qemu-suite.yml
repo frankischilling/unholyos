@@ -76,6 +76,19 @@ jobs:
           if [[ " $targets " == *" test-native-kernel-image "* ]]; then
             echo "save-compiler-cache=true" >> "$GITHUB_OUTPUT"
           fi
+          unset CI_INSTALL_IO_URING
+          if [[ " $targets " == *" test-native-install-wizard "* ||
+                " $targets " == *" test-supplemental-install "* ]]; then
+            # Check the runner and this QEMU build before starting an installer.
+            probe=$(mktemp "$RUNNER_TEMP/install-aio-XXXXXX")
+            if printf 'quit\n' | timeout 5 "$qemu" -machine none -nodefaults -S \
+                -display none -monitor stdio \
+                -drive "if=none,format=raw,file=$probe,aio=io_uring" > /dev/null; then
+              export CI_INSTALL_IO_URING=1
+            else
+              echo "Using QEMU's default disk backend for the installer"
+            fi
+          fi
           read -ra tests <<< "$targets"
           accelerated=$(build/Linux/TestPlan --kvm "${tests[@]}" < "$RUNNER_TEMP/make-db")
           if [[ -n "$accelerated" && -c /dev/kvm ]]; then
