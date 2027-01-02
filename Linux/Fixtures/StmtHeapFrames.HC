@@ -5,8 +5,12 @@ import U0 COCInit(CCmpCtrl *cc);
 import U0 COCDel(CCmpCtrl *cc,CCodeCtrl *coc);
 #else
 extern Bool PrsStmt(CCmpCtrl *cc,I64 tries=0,CCodeMisc *stop=NULL,I64 flags=8);
+#ifndef COCInit
 extern U0 COCInit(CCmpCtrl *cc);
+#endif
+#ifndef COCDel
 extern U0 COCDel(CCmpCtrl *cc,CCodeCtrl *coc);
+#endif
 #endif
 
 CTask *sh_owner;

@@ -971,7 +971,9 @@ int64_t OptPass789ALinked(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo
         OptMissingIC(cc,i,caller);
       if (copy==OptCopy::Assembly) {
         auto &a=*reinterpret_cast<CAOTABI *>(i.ic_data);
-        if (cc.flags&CCF_AOT_COMPILE)
+        if (frame && frame->execute)
+          frame->Call(cc,cc.flags&CCF_AOT_COMPILE?CmpFixUpAOTAsmHC:CmpFixUpJITAsmHC,&a);
+        else if (cc.flags&CCF_AOT_COMPILE)
           CmpFixUpAOTAsmLinked(cc,a,{CmpFixUpAOTAsmHC,&caller});
         else
           CmpFixUpJITAsmLinked(cc,a,{CmpFixUpJITAsmHC,&caller});

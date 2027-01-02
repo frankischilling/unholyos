@@ -1016,7 +1016,10 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CStmtCaller &caller,int64_t &flags,boo
         Free(code);
         RaiseHolyC(0x6D654D74754FULL);
       }
-      CmpFixUpJITAsmLinked(cc,*aot,{CmpFixUpJITAsmHC,&caller});
+      if (caller.frame.execute)
+        caller.frame.Call(cc,CmpFixUpJITAsmHC,aot);
+      else
+        CmpFixUpJITAsmLinked(cc,*aot,{CmpFixUpJITAsmHC,&caller});
     }
     if (!single)
       caller.Lex(cc);
