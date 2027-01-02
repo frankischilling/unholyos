@@ -56,9 +56,35 @@ extern "C" int64_t HashTableSize2Cpp(const CHashTable *table)
   if (!table)
     return 0;
   int64_t res=0;
-  for (int64_t i=0;i<=table->mask;i++)
-    for (auto *entry=table->body[i];entry;entry=entry->next)
-      res+=HashEntrySize2(*entry);
+  // The dictionary has long chains scattered across Adam's heap.
+  // Keep several independent reads in flight. HashEntrySize2 only reads
+  // the records, so each bucket can contribute to the same sum.
+  constexpr int batch=16;
+  if (table->mask<batch-1) {
+    for (int64_t i=0;i<=table->mask;i++)
+      for (auto *entry=table->body[i];entry;entry=entry->next)
+        res+=HashEntrySize2(*entry);
+  } else {
+    const CHash *heads[batch];
+    int64_t i=0;
+    int count=0;
+    while (count || i<=table->mask) {
+      while (count<batch && i<=table->mask)
+        if (auto *entry=table->body[i++]) {
+          __builtin_prefetch(entry);
+          heads[count++]=entry;
+        }
+      for (int j=0;j<count;) {
+        auto *entry=heads[j];
+        if (entry->next) {
+          __builtin_prefetch(entry->next);
+          heads[j++]=entry->next;
+        } else
+          heads[j]=heads[--count];
+        res+=HashEntrySize2(*entry);
+      }
+    }
+  }
   return res+MSize2(table->body)+MSize2(table);
 }
 

@@ -8170,7 +8170,16 @@ It checks the nine entry addresses from `Adam/Opt/Utils/MemRep.HC`.
 `Linux/Fixtures/MemRepNativeProbe.HC` runs 64 cases with different
 stack chains, TSS stacks, waiting and completed jobs, and auxiliary
 strings. It also checks invalid tasks and the interrupt and job lock
-flags. Compare the 2,048 bytes in `sizes.bin` with the same cases on
+flags. `MemoryFrames.HC` checks the full return register and the
+caller chain from a task's own `AutoCompleteSize`. It also raises an
+exception from that callback. The same fixture totals six tables with
+1 to 2,048 buckets, including empty buckets and repeated keys.
+The last test checks both genuine tasks and records with the wrong
+self pointer or signature, then verifies stack cleanup. The success
+lines are `Memory frames FF DONE`, `Hash buckets 3F DONE` and
+`Report validation 3F DONE`.
+
+Compare the 2,048 bytes in `sizes.bin` with the same cases on
 Terry A. Davis's original system.
 
 ```sh
