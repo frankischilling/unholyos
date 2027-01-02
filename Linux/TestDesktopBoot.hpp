@@ -77,7 +77,10 @@ struct CDesktopBoot
         }
       }
       auto status=vm.Command(R"({"execute":"query-status"})");
-      if (restore && status.find(R"("status": "inmigrate")")!=status.npos) {
+      // QEMU can report a completed stream before it switches the sender
+      // from finish-migrate to postmigrate.
+      const auto pending=restore?R"("status": "inmigrate")":R"("status": "finish-migrate")";
+      if (status.find(pending)!=status.npos) {
         std::this_thread::sleep_for(10ms);
         continue;
       }

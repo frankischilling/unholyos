@@ -636,6 +636,11 @@ a new QEMU process and load a private copy of the saved desktop. Each
 still checks the prompt and runs its own guest commands. The saved boot
 log supplies the startup messages. The new serial log begins at resume.
 
+When QEMU reports a completed migration, the sender can still be in
+`finish-migrate`. This happened in Boot run 53265028776. The driver
+waits for `postmigrate` on the sender and `paused` on the receiver
+before continuing either guest. The 15-second limit still applies.
+
 The snapshot key includes the DVD's file identity and timestamps, the
 machine setting and the presence of the debug console. Each KVM guest
 checks the active accelerator through the QEMU monitor. If `kvm:tcg`
@@ -652,17 +657,22 @@ The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
 had the last digit before the line ending arrived.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 167 targets, including
-the two original Adam startup tests. Four runners get eight accelerated
-targets each and fifteen get nine.
+The boot and module checks map each DVD read-only. A module check reads
+the directory entries and compares every byte of the requested file.
+The compiler failure tests still compare the entire edited image.
+
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 173 targets, including
+the two original Adam startup tests. Two runners get ten accelerated
+targets each and seventeen get nine. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
 tour macros, search and debugging, source maps, task reports, statement
 diagnostics and four OS suite tests. It also includes processor services,
 function records, Progress, the database, supplemental runtime and memory,
-the supplemental theme, GrModels and the one- and four-CPU runs of
-PredatorPrey and PoleZeros. The memory check runs all 900,000 allocation
+the supplemental theme, GrModels, the compiler lectures, TimeIns and
+the one- and four-CPU runs of the multicore and range demos, PredatorPrey
+and PoleZeros. The memory check runs all 900,000 allocation
 and free pairs on either accelerator.
 
 The two IDE configuration checks, twelve sprite and mouse tests and

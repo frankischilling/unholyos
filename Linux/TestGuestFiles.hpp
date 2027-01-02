@@ -211,7 +211,7 @@ static void VerifyMusic(CMonitor &vm, const fs::path &dir,
         "Music notes did not advance in time");
 }
 
-std::string_view RedSeaName(const Bytes &image, size_t entry)
+std::string_view RedSeaName(std::span<const uint8_t> image, size_t entry)
 {
   const char *name = reinterpret_cast<const char *>(image.data() + entry + 2);
   auto *end = std::find(name, name + 38, '\0');
@@ -219,7 +219,7 @@ std::string_view RedSeaName(const Bytes &image, size_t entry)
   return {name, static_cast<size_t>(end - name)};
 }
 
-size_t RedSeaDirectory(const Bytes &image, uint64_t cluster)
+size_t RedSeaDirectory(std::span<const uint8_t> image, uint64_t cluster)
 {
   Check(cluster < image.size() / 512, "RedSea directory starts outside the image");
   size_t pos = cluster * 512;
