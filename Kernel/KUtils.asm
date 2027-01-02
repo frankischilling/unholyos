@@ -369,7 +369,7 @@ EXTERN WinInside
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
 EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
 EXTERN SndTaskEndCBCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
-EXTERN Note2OnaCpp,Ona2NoteCpp,Ona2OctaveCpp,PlayCpp,MusicSettingsRstCpp
+EXTERN Note2OnaCpp,Ona2NoteCpp,Ona2OctaveCpp,PlayCpp,MusicSettingsRstGuestCpp
 EXTERN CurSongTaskCpp
 
 SECTION .text
@@ -1313,9 +1313,9 @@ HOLYC_CPP MusicSetNoteLenHC,MusicSetNoteLenCpp,1
 HOLYC_CPP Note2OnaHC,Note2OnaCpp,2
 HOLYC_CPP Ona2NoteHC,Ona2NoteCpp,1
 HOLYC_CPP Ona2OctaveHC,Ona2OctaveCpp,1
-HOLYC_CPP PlayHC,PlayCpp,2
-HOLYC_CPP MusicSettingsRstHC,MusicSettingsRstCpp,0
-HOLYC_CPP CurSongTaskHC,CurSongTaskCpp,0
+HOLYC_COMMAND PlayHC,PlayCpp,2,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND MusicSettingsRstHC,MusicSettingsRstGuestCpp,0,0,HC_CALL_USER
+HOLYC_COMMAND CurSongTaskHC,CurSongTaskCpp,0,0,HC_CALL_USER
 HOLYC_COMMAND SoundEffectEndTaskCBHC,SoundEffectEndTaskCBCpp,0,0,HC_CALL_USER
 HOLYC_COMMAND SoundEffectTaskHC,SoundEffectTaskCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND NoiseHC,NoiseCpp,3,0,HC_CALL_USER

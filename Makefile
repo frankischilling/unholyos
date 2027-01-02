@@ -438,11 +438,11 @@ DOC_RUN_KEY_PROBE := Linux/Fixtures/DocRunKeyProbe.HC
 DOC_SAVE_KEY_PROBE := Linux/Fixtures/DocSaveKeyProbe.HC
 DOC_RUN_KEY_TEST_ISO := $(BUILD)/doc-run-key-test.iso
 
-DOC_SONG_PROBE := Linux/Fixtures/DocSongProbe.HC
+DOC_SONG_PROBE := Linux/Fixtures/DocSongProbe.HC Linux/Fixtures/SongTaskFrames.HC
 DOC_SONG_TEST_ISO := $(BUILD)/doc-song-test.iso
 WAVEFORM_TEST_ISO := $(BUILD)/waveform-test.iso
 SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC Linux/Fixtures/ScrnCastProbe.HC
-SOUND_EFFECTS_PROBE += Linux/Fixtures/SoundTaskFrames.HC
+SOUND_EFFECTS_PROBE += Linux/Fixtures/SoundTaskFrames.HC Linux/Fixtures/PlaybackFrames.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBES := $(addprefix Linux/Fixtures/,MultiProcProbe.HC MultiProcIPIProbe.HC ProfilerMPProbe.HC PITTimerProbe.HC)
@@ -1130,7 +1130,7 @@ $(DOC_RUN_KEY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(C
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_RUN_KEY_PROBE) --file $(DOC_SAVE_KEY_PROBE)
 
 $(DOC_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) $(DOC_SONG_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_SONG_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(foreach probe,$(DOC_SONG_PROBE),--file $(probe))
 
 $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(foreach probe,$(SOUND_EFFECTS_PROBE),--file $(probe)) --file $(FILE_WRITE_PROBE)

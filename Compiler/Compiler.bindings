@@ -1278,7 +1278,7 @@ import native _Z20DirContextNewCheckedPKchhhPbPmPK17CDiagnosticCaller __unholyos
 import native _Z11DocDataScanR4CDocR9CDocEntry __unholyos_sysv.DocDataScan
 import native HashFindPrehashedCpp __unholyos_sysv.HashFindPrehashedCpp
 import native MAllocIdentCpp __unholyos_sysv.MAllocIdentCpp
-import native MusicSettingsRstCpp __unholyos_sysv.MusicSettingsRstCpp
+import holyc MusicSettingsRstHC MusicSettingsRst
 import native DCDepthBufAllocCpp __unholyos_sysv.DCDepthBufAllocCpp
 import native DCRstCpp __unholyos_sysv.DCRstCpp
 import native Mat4x4RotXCpp __unholyos_sysv.Mat4x4RotXCpp

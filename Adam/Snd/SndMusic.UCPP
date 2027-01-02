@@ -3,8 +3,8 @@
 
 #include <bit>
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void SndTaskEndCBHC();
+extern "C" void PrintHC(),PlayHC(),SndHC(),SndRstHC(),SndTaskEndCBHC();
+extern "C" void SleepUntilHC(),SleepHC(),MusicSettingsRstHC();
 
 static constexpr uint64_t F64(double value)
 {
@@ -141,11 +141,14 @@ static uint8_t MusicNote(int64_t note)
   return 0;
 }
 
-extern "C" void PlayCpp(const char *st, const char *words)
+extern "C" void PlayCpp(const char *st,const char *words,CExeFrame frame)
 {
-  int64_t i = 0;
-  music.play_note_num = 0;
-  while (*st) {
+  const char *score=st==music.cur_song && CurrentTask()->task_end_cb==SndTaskEndCBHC ?
+                    st:nullptr;
+  int64_t i=0;
+  music.play_note_num=0;
+  // DocRecalc can replace the active score while the task sleeps.
+  while ((!score || score==music.cur_song) && *st) {
     int64_t timeout_val = cnts.jiffies;
     bool tie = false;
     const char *last_st;
@@ -180,10 +183,8 @@ extern "C" void PlayCpp(const char *st, const char *words)
     if (words) {
       auto *word = LstSub(i++, words);
       if (word && StrCmpCpp(reinterpret_cast<const uint8_t *>(word),
-                           reinterpret_cast<const uint8_t *>(" "))) {
-        uint64_t arg = reinterpret_cast<uintptr_t>(word);
-        PrintCpp("%s", 1, &arg);
-      }
+                           reinterpret_cast<const uint8_t *>(" ")))
+        frame.Invoke("%s",PrintHC,1,word);
     }
     uint64_t ticks[2];
     MusicNoteTicks(music.note_len,music.tempo,music.stacatto_factor,JIFFY_FREQ,ticks);
@@ -191,18 +192,18 @@ extern "C" void PlayCpp(const char *st, const char *words)
     timeout_val = ToI64(F64AddBits(F64FromI64(timeout_val), on));
     auto timeout_val2=MusicNoteEnd(timeout_val,off);
     if (!music.mute)
-      SndCpp(ona);
-    SleepUntilCpp(timeout_val);
+      frame.Invoke(reinterpret_cast<void *>(ona),SndHC);
+    frame.Invoke(reinterpret_cast<void *>(timeout_val),SleepUntilHC);
     music.tM_correction=MusicAddCorrection(music.tM_correction,on);
     if (!music.mute && !tie)
-      SndCpp(0);
-    SleepUntilCpp(timeout_val2);
+      frame.Invoke(nullptr,SndHC);
+    frame.Invoke(reinterpret_cast<void *>(timeout_val2),SleepUntilHC);
     music.tM_correction=MusicAddCorrection(music.tM_correction,off);
     music.play_note_num++;
   }
 }
 
-extern "C" void MusicSettingsRstCpp()
+extern "C" void MusicSettingsRstGuestCpp(CExeFrame frame)
 {
   music.play_note_num = 0;
   music.stacatto_factor = F64(0.9);
@@ -210,27 +211,27 @@ extern "C" void MusicSettingsRstCpp()
   music.octave = 4;
   music.note_len = F64(1.0);
   music.meter_top = music.meter_bottom = 4;
-  SndRstCpp();
+  frame.Invoke0(SndRstHC);
   auto flags=MusicClockLock();
   music.last_tM = tMCpp();
   music.last_Beat = 0;
   MusicClockUnlock(flags);
 }
 
-extern "C" [[noreturn]] void CurSongTaskCpp()
+extern "C" void MusicSettingsRstCpp()
 {
-  auto *task = CurrentTask();
-  task->task_end_cb = SndTaskEndCBHC;
+  CallHolyC0(reinterpret_cast<const uint8_t *>(MusicSettingsRstHC));
+}
+
+extern "C" [[noreturn]] void CurSongTaskCpp(CExeFrame frame)
+{
+  CurrentTask()->task_end_cb=SndTaskEndCBHC;
   for (;;) {
-    // A refresh may replace the score while Play sleeps between notes.
-    auto *song =
-        music.cur_song ? StrNew(music.cur_song, task->data_heap) : nullptr;
-    if (song) {
-      PlayCpp(song, nullptr);
-      Free(song);
+    if (auto *song=music.cur_song) {
+      frame.Invoke(song,PlayHC,nullptr);
       if (music.play_note_num)
         continue;
     }
-    SleepCpp(1);
+    frame.Invoke(reinterpret_cast<void *>(1),SleepHC);
   }
 }

@@ -211,6 +211,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DitherFrames.HC");
   start+="\n"+Source("TaskExitProbe.HC");
   start+="\n"+Source("SoundTaskFrames.HC");
+  start+="\n"+Source("PlaybackFrames.HC");
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
@@ -662,6 +663,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Dither frames ","1FFF DONE"},
       {"Exit frames ","1FF DONE"},
       {"Sound frames ","F F 3F 3F DONE"},
+      {"Playback frames ","FF DONE"},
       {"Home frames ","33F 3FF DONE"},
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},

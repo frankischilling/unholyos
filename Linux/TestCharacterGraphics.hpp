@@ -128,7 +128,9 @@ inline constexpr std::string_view waveform_output =
     "Waveforms done\n";
 inline constexpr CTextProbe doc_song_probes[]{
     {"doc-song", "/DocSongProbe.HC", "", "Doc songs ", "Doc songs ",
-     "Doc songs FF\n", {}, true}};
+     "Doc songs FF\n", {}, true},
+    {"song-task-frames","/SongTaskFrames.HC","","Song task frames "," DONE",
+     "Song task frames 7F DONE\n",{},true}};
 
 inline constexpr CTextProbe sound_effects_probes[]{
     {"scrncast-flags","/ScrnCastProbe.HC","/ScrnCastProbe.BIN.Z",
@@ -136,7 +138,9 @@ inline constexpr CTextProbe sound_effects_probes[]{
     {"sound-effects", "/SoundEffectsProbe.HC", "/SoundEffectsProbe.BIN.Z",
      "Sound effects ", "Sound effects 3F", "Sound effects 3F\n"},
     {"sound-frames","/SoundTaskFrames.HC","/SoundTaskFrames.BIN.Z",
-     "Sound frames "," DONE","Sound frames F F 3F 3F DONE\n"}};
+     "Sound frames "," DONE","Sound frames F F 3F 3F DONE\n"},
+    {"playback-frames","/PlaybackFrames.HC","/PlaybackFrames.BIN.Z",
+     "Playback frames "," DONE","Playback frames FF DONE\n"}};
 
 inline constexpr CTextProbe waveform_probes[]{
     {"waveform", "/WaveformProbe.HC", "/WaveformProbe.BIN.Z", "WSaw ",
