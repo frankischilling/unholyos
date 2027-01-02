@@ -60,8 +60,6 @@ struct CSpriteEditorImports
   CSpriteEditorImport<uint64_t, uint8_t> AutoComplete;
   CSpriteEditorImport<void, int64_t, uint8_t> Refresh;
   CSpriteEditorImport<void, CDoc *, CDocEntry *, int64_t> DocDataFmt;
-  CSpriteEditorImport<CDocEntryBase *, CDoc *, const uint8_t *, const char *> DocSprite;
-  CSpriteEditorImport<void, CDoc *> DocBinsValidate;
   CSpriteEditorImport<uint8_t *, const void *, void *> MAllocIdent;
   CSpriteEditorImport<char *, const CSprite *> SpriteElem2Summary;
   CSpriteEditorImport<void, CDoc *, uint8_t> DocClear;
@@ -92,11 +90,11 @@ struct CSpriteEditorImports
   CSpriteEditorImport<int64_t, int64_t> SpriteElemQuedBaseSize;
 };
 
-static_assert(sizeof(CSpriteEditorImports) == 37 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, DocPut) == 13 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, DCAlias) == 14 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, ScanMsg) == 20 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, PopUpTransform) == 21 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, Line) == 34 * sizeof(uint32_t) &&
-              offsetof(CSpriteEditorImports, SpriteRecordStep) == 35 * sizeof(uint32_t));
+static_assert(sizeof(CSpriteEditorImports) == 35 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, DocPut) == 11 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, DCAlias) == 12 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, ScanMsg) == 18 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, PopUpTransform) == 19 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, Line) == 32 * sizeof(uint32_t) &&
+              offsetof(CSpriteEditorImports, SpriteRecordStep) == 33 * sizeof(uint32_t));
 extern "C" const CSpriteEditorImports *SpriteEditorImports();

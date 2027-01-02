@@ -98,8 +98,8 @@ EXTERN EdSpriteLinkCpp
 HOLYC_COMMAND EdSpriteLinkHC,EdSpriteLinkCpp,2,0,HC_CALL_PRINT_HEAP
 
 GLOBAL EdSpriteHC
-EXTERN EdSpriteFixedCpp
+EXTERN EdSpriteCpp
 
-HOLYC_CPP EdSpriteHC,EdSpriteFixedCpp,1
+HOLYC_COMMAND EdSpriteHC,EdSpriteCpp,1,0,HC_CALL_PRINT_HEAP
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -1,6 +1,7 @@
 BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
+EXTERN _MALLOC,_FREE
 
 GLOBAL PopUpSpriteMainHC,PopUpExtentsHC,SpriteScrnInitHC,SMLineHC,SMArrowHC
 GLOBAL SMPlanarSymmetryHC,SMRectHC,SMScrnBitMapHC,SMCircleHC,SMEllipseHC
@@ -32,8 +33,8 @@ HOLYC_CPP SMMeshHC,SMMeshCpp,4
 HOLYC_CPP SMShiftableMeshHC,SMShiftableMeshCpp,8
 HOLYC_CPP SMTaskTitleSetHC,SMTaskTitleSetCpp,1
 HOLYC_COMMAND SpriteMainEdHC,SpriteMainEdCpp,1
-HOLYC_COMMAND EdSpriteInsHC,EdSpriteInsCpp,1
-HOLYC_COMMAND EdSpriteEdHC,EdSpriteEdCpp,1
+HOLYC_COMMAND EdSpriteInsHC,EdSpriteInsCpp,1,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND EdSpriteEdHC,EdSpriteEdCpp,1,0,HC_CALL_PRINT_HEAP
 
 ; Native key dispatch can enter without a DocPutKey frame.
 GLOBAL SpriteResourceOpen:function (SpriteResourceOpen.end-SpriteResourceOpen)

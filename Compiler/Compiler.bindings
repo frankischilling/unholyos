@@ -1393,6 +1393,7 @@ import holyc GrTextBox3HC GrTextBox3
 import holyc GrTextDiamond3HC GrTextDiamond3
 import holyc GrPeekHC GrPeek
 import holyc Sprite3HC Sprite3
+import holyc SpriteSelAllHC SpriteSelAll
 import holyc SpriteExtentsHC SpriteExtents
 import holyc GrBlotHC GrBlot
 import holyc GrPlotHC GrPlot
@@ -1467,6 +1468,7 @@ import holyc DocReadHC DocRead
 import holyc DocDelHC DocDel
 import holyc FilesFindMatchHC FilesFindMatch
 import holyc DocPrintHC DocPrint
+import holyc DocBinsValidateHC DocBinsValidate
 import holyc DocEntryNewBaseHC DocEntryNewBase
 import holyc DocEntryNewTagHC DocEntryNewTag
 import holyc DocRemSoftNewLinesHC DocRemSoftNewLines

@@ -5510,8 +5510,15 @@ keeps the pinned Git bytes in `Linux/Fixtures/SpritePlot.HC`.
 DolDoc attachment. HolyC's `Sprite3` draws one element at a time. It
 reads the size from Adam's table after each drawing callback. With
 `just_one_elem` set, it stops before looking for a terminator, as
-required by the editor's queued records. `DocSprite` and `Sprite` copy
-the attachment to the document's heap before parsing the command.
+required by the editor's queued records. `Sprite` gets the current output
+document from `DocPut` and calls `DocSprite`. The latter locks the document,
+calls `SpriteSize`, copies the data to the document's heap and queues the
+attachment before calling `MStrPrint`. Only that call expands the binary
+number. `DocPrint` receives the result as a single string argument.
+The HolyC entries and C++ callers use the same guest call sequence.
+`GrSpritePlot.HC::DocSprite` writes `bin_data` before testing the entry.
+The rewrite rejects an invalid size or document and discards the attachment
+if the command produces no entry, a short entry or a conflicting binding.
 `CDocBin.num` and `CDoc.cur_bin_num` are unsigned 32-bit fields.
 `CDocEntry.bin_num` holds the same bits as a signed value.
 `Sprite3` draws points, packed point paths, lines and polylines with
@@ -5726,7 +5733,19 @@ It allocates the replacement before releasing the existing attachment.
 uses `DocWidgetWiz.HC::PopUpSpriteType` for a new resource and
 `SpriteMain.HC::EdSpriteEd` for an existing attachment. HolyC `EdSprite`
 returns the completed DolDoc command with the supplied resource number.
-The native insertion path assigns the number when it attaches the resource.
+`SpriteMain.UCPP::EdSpriteIns` allocates a one-element sprite on the
+document's heap, inserts the command and releases the lock before opening
+the editor. Canceling deletes the entry. `DocBinsValidate` then renumbers
+the remaining attachments. Unlike `SpriteMain.HC::EdSpriteIns`, this path
+checks for a null entry before writing `bin_data`.
+
+`EdSpriteEd` works on a copy. Canceling restores the original pointer and
+length. Saving clears the selection bits and frees the old data. If the
+caller already held the lock, both commands leave the document locked on
+cancel and unlocked on save. The rewrite returns early if the existing
+entry has no attachment or data. `Linux/Fixtures/SpriteResourceFrames.HC`
+checks these lock transitions, cursor placement, bin numbers and bytes
+with and without a new transform element.
 `SpriteMain.UCPP`,
 `SpriteEd.UCPP`, and `SpriteSideBar.UCPP` translate the paired menus and
 element list. The edit menu applies text changes to the working sprite.
@@ -13758,9 +13777,11 @@ removes the temporary entries.
 duplicates, and sizes. Local entries resolve the existing binary number
 through `DocBin.UCPP::DocBinFindNum`. A file reference can use either a
 binary number or a tag. Sprite macros, menu items, and links reuse the
-DolDoc form and link pickers before opening the sprite editor. The C++
-port escapes literal percent signs before passing the format to `DocSprite`,
-which supplies the new binary number when it inserts the sprite.
+DolDoc form and link pickers before opening the sprite editor. As in
+`DocWidgetWiz.HC::EdSprite`, the wizard allocates the macro record even
+for a plain sprite. It builds a complete command for `EdSpriteIns`, which
+uses `DocPrint(doc,"%s",st)` so percent signs in labels, expressions
+and URLs remain literal.
 
 `Ctrl+Shift+L` opens the Code Tools menu from Terry A. Davis's
 `Adam/DolDoc/DocCodeTools.HC`. The reindent command runs two HolyC lexer
