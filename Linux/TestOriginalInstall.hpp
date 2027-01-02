@@ -75,9 +75,9 @@ static void VerifyOriginalInstallRecords(const fs::path &disk)
           "Missing installed FAT32 partition loader");
 }
 
-static void BootOriginalInstall(CMonitor &vm,const fs::path &dir,char letter)
+static void BootOriginalInstall(CMonitor &vm,const fs::path &dir,char letter,const char *accel)
 {
-  vm.Connect(std::getenv("FRAME_ACCEL"));
+  vm.Connect(accel);
   vm.ResetDeadline(210s);
   const auto menu=WaitHDBootMenu(vm,dir);
   Check(menu.find("TempleOS Boot Loader")!=std::string::npos &&
@@ -158,11 +158,18 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     const auto c=run/"boot-c",d=run/"boot-d";
     fs::create_directories(c);
     fs::create_directories(d);
-    CMonitor drive_c(qemu,{},c,machine,"512",false,disk);
-    CMonitor drive_d(qemu,{},d,machine,"512",false,disk);
-    auto second=std::async(std::launch::async,[&] { BootOriginalInstall(drive_d,d,'D'); });
-    BootOriginalInstall(drive_c,c,'C');
+    const auto *boot_accel=std::getenv("INSTALL_BOOT_ACCEL");
+    if (!boot_accel)
+      boot_accel=accel;
+    const auto *boot_machine=FrameMachine(boot_accel);
+    const auto cold=Clock::now();
+    CMonitor drive_c(qemu,{},c,boot_machine,"512",false,disk);
+    CMonitor drive_d(qemu,{},d,boot_machine,"512",false,disk);
+    auto second=std::async(std::launch::async,[&] { BootOriginalInstall(drive_d,d,'D',boot_accel); });
+    BootOriginalInstall(drive_c,c,'C',boot_accel);
     second.get();
+    std::cout<<"Both installed drives booted in "
+             <<std::chrono::duration<double>(Clock::now()-cold).count()<<" s\n";
     std::ofstream(dir/"installed-disk.txt")<<fs::absolute(disk).string()<<'\n';
     return 0;
   } catch (const std::exception &error) {
