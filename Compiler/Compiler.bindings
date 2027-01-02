@@ -1440,6 +1440,7 @@ import holyc ViewAnglesNewHC ViewAnglesNew
 import holyc ViewAnglesDelHC ViewAnglesDel
 import holyc WinBorderHC WinBorder
 import holyc PopUp2HC PopUp2
+import holyc PopUpMenuHC PopUpMenu
 import holyc NoiseHC Noise
 import holyc BeepHC Beep
 import holyc Freq2OnaHC Freq2Ona

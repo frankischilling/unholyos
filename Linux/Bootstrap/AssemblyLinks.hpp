@@ -108,6 +108,13 @@ struct CAssemblyLinks
         if (!(fields>>macro) || (macro!="SPRITE_DRAW_IMPORT" && macro!="COMPILER_IMPORT"))
           continue;
         std::getline(fields>>std::ws,name,',');
+        // The popup adapters take native arguments. Their C++ bodies
+        // have a separate GuestCpp name and receive the HolyC frame.
+        if (name=="PopUpPickLstCpp" || name=="PopUpPickDefineSubCpp" ||
+            name=="PopUpGetStrCpp" || name=="PopUpGetI64Cpp") {
+          sites.emplace(name,CSite{file,line,row});
+          continue;
+        }
         // These imports share the exact spelling of a C++ definition.
         if (name.ends_with("Cpp") || name=="MakeAdam" || name=="MakeHome" ||
             name=="DocDump" || name=="ExeCmdLineRun" || name=="PrsDollarCmdLinked")
@@ -173,6 +180,11 @@ struct CAssemblyLinks
                                  "DocSplitTag","DocWordWrapAdd","DocUndoRestore",
                                  "DocGoToLine","DocCenter"})
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
+    for (const std::string name:{"PopUpPickLst","PopUpPickDefineSub","PopUpGetStr","PopUpGetI64"}) {
+      check(destination(name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
+      check(destination(name),name+"GuestCpp(");
+    }
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

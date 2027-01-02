@@ -124,6 +124,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DirectoryWalk.HC");
   start+="\n"+Source("MakeDirectories.HC");
   start+="\n"+Source("DocFileFrames.HC");
+  start+="\n"+Source("PopupFrames.HC");
   start+="\n"+Source("DocFileCalls.HC");
   start+="\n"+Source("DocFindStorage.HC");
   start+="\n"+Source("DocSkipRun.HC");
@@ -581,6 +582,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Short writes ","FF FF"},
       {"Large counts ","7 7 DONE"},
       {"File link frames ","FF DONE"},
+      {"Popup frames ","3FFF DONE"},
       {"Doc file calls ","3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE"},
       {"Find storage ","FFF FFF FFF DONE"},
       {"Doc skip run ","3F DONE"},

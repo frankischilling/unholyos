@@ -1151,7 +1151,8 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:PopUpRangeF64","Adam/DolDoc/DocPopUp.HC.Z");
   editors.push_back({"MN:PopUp2","public I64 PopUp2("});
   editors.push_back({"FF:::/Adam/DolDoc/DocPopUp.UCPP,PopUp2Cpp","int64_t PopUp2Cpp("});
-  editors.push_back({"FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2","HOLYC_CPP PopUp2HC,PopUp2Cpp,6"});
+  editors.push_back({"FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2",
+                     "HOLYC_COMMAND PopUp2HC,PopUp2Cpp,6,0,HC_CALL_PRINT_HEAP"});
   editors.push_back({"MN:RD","public I64 RD(U8 *needle_str"});
   editors.push_back({"MN:MyPutS","Bool MyPutS(U8 *)"});
   editors.push_back({"MN:StartUpTasks","U0 StartUpTasks()"});
