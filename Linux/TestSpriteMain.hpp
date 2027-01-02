@@ -71,7 +71,17 @@ static void VerifySpriteMain(CCharacterGraphicsTest &test)
       hash = hash * 31 + records[i * size + j];
     for (size_t j = 0; j < area; ++j)
       hash = hash * 31 + frames[i * area + j];
-    Check(hash == stock[i],
+    auto expected=stock[i];
+#ifdef UNHOLYOS_HEAP_DEBUG
+    // Only the two longest strokes use whole pages. For the same three
+    // and 25 pages, the debug header takes 48 bytes instead of 16.
+    // MSize changes from 1496 to 1464 and from 12760 to 12728.
+    if (!test.reference && i>=62) {
+      constexpr uint64_t debug[]{0x656fa7e8affc6c39ULL,0xaa509d8ecb31cac3ULL};
+      expected=debug[i-62];
+    }
+#endif
+    Check(hash == expected,
           ("SpriteMain differs at stroke " + std::to_string(i)).c_str());
   }
   test.cmd(R"hc("SMOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)hc");

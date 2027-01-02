@@ -1,0 +1,22 @@
+#pragma once
+
+#include "DolDoc.UHPP"
+
+extern "C" void DocNewHC(),DocPrintHC(),PopUpMenuHC(),DocDelHC();
+
+inline CDoc *PopUpMenuNew(const char *header,CExeFrame frame)
+{
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocNewHC,0));
+  if (doc && header)
+    frame.Invoke(doc,DocPrintHC,"%s",1,header);
+  return doc;
+}
+
+inline int64_t PopUpMenuRun(CDoc *doc,const char *footer,CExeFrame frame)
+{
+  if (footer)
+    frame.Invoke(doc,DocPrintHC,"%s",1,footer);
+  const int64_t result=frame.Invoke(doc,PopUpMenuHC,0);
+  frame.Invoke(doc,DocDelHC);
+  return result;
+}

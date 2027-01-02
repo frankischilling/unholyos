@@ -5193,6 +5193,19 @@ the selected values independently of the printed labels. With endpoints
 1 and 8 and four log steps, the second entry has bits `3FFFFFFFFFFFFFFF`
 on the original DVD.
 
+The button, list, and range functions build their documents with
+`DocNew`, `DocPrint`, `PopUpMenu`, and `DocDel`. Each call keeps the
+HolyC frame of the chooser. For example, a header containing a color
+command goes through `DocPrint(doc,"%s",header)` before `DocPutS`
+parses the command. The log range calls `PopUpRangeF64Exp` after
+computing the factor. The text and number prompts call `MStrPrint`,
+`PopUp`, and `Free` in the parent task. The child returns a copy of
+multiline input allocated for the parent.
+
+`PopupFrames.HC` checks the heap callers and stack balance for fourteen
+choices. It assigns the Boolean results to an `I64` so it can detect
+any bits left above the low byte when a user cancels a dialog.
+
 `Compiler/RuntimePopUp.inc` supplies the 25 declarations from
 `DocPopUp.HC`. `PopUpCd` and `PopUpGetStr2` stay private. The source
 links open the original declarations in `Adam/DolDoc/DocPopUp.HC.Z`.
