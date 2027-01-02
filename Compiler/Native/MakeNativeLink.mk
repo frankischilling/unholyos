@@ -17,8 +17,6 @@ NATIVE_COMDAT_ENTRY := $(NATIVE_COMDAT_DIR)/NativeComdatEntry.asm.o
 NATIVE_COMDAT_BINDINGS := Linux/Fixtures/NativeComdat.bindings
 NATIVE_COMDAT_JOINED := $(NATIVE_COMDAT_DIR)/ComdatJoinedA.o $(NATIVE_COMDAT_DIR)/ComdatJoinedB.o
 NATIVE_COMDAT_MODULES := $(NATIVE_COMDAT_JOINED:.o=.BIN)
-NATIVE_COMDAT_TEST := $(BUILD)/Linux/TestNativeComdat
-RAW_COMPILER_TEST := $(BUILD)/Linux/TestRawCompilerLink
 RAW_COMPILER_EXPECTED := $(BUILD)/RawExpected.BIN
 RAW_COMPILER_PATHS := $(BUILD)/RawPaths.HC
 RAW_COMPILER_ISO := $(BUILD)/native-raw-compiler-test.iso
@@ -75,10 +73,6 @@ $(NATIVE_COMDAT_DIR)/ComdatJoinedB.o: $(NATIVE_COMDAT_ENTRY) $(word 1,$(NATIVE_C
 $(NATIVE_COMDAT_MODULES): %.BIN: %.o $(NATIVE_COMDAT_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) $< $(NATIVE_COMDAT_BINDINGS) $@
 
-$(NATIVE_COMDAT_TEST): Linux/TestNativeComdat.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
-
 NATIVE_LINK_TEST_INPUTS := $(NATIVE_LINK_MODULE) $(COMPILER_MODULE) $(HOST_MODULE) \
 	$(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(HOST_MODULE_CPP) $(HOST_MODULE_ASM) \
 	$(NATIVE_WEAK_CPP) $(NATIVE_WEAK_ENTRY) $(NATIVE_WEAK_MODULES) $(NATIVE_WEAK_BINDINGS) Linux/Fixtures/NativeWeakProbe.HC \
@@ -109,10 +103,6 @@ test-native-link: $(NATIVE_LINK_TEST_ISO) $(BOOT_TEST) $(MAKE_BIN_TEST) $(NATIVE
 	$(BOOT_TEST) --native-link "$(QEMU)" $< $(BUILD)/native-link
 
 test: test-native-link
-
-$(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/Native/MakeNativeLink.mk
 	$(RAW_COMPILER_TEST) $(BUILD) $(COMPILER_BINDINGS) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) $(RAW_COMPILER_OBJECTS)
