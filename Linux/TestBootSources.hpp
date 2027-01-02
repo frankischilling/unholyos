@@ -26,8 +26,9 @@ static void BootSourceCase(const char *qemu,const fs::path &iso,const fs::path &
                            unsigned shift)
 {
   fs::create_directories(dir);
-  CMonitor vm(qemu,iso,dir,"pc","512",false,disk,false,reference);
-  vm.Connect();
+  const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+  CMonitor vm(qemu,iso,dir,FrameMachine(accel),"512",false,disk,false,reference);
+  vm.Connect(accel);
   vm.ResetDeadline(120s);
   const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,reference);

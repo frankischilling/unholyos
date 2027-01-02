@@ -9,11 +9,12 @@ static int TestNativeRawCompiler(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeRawExecution.HC","NativeRawExecution.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeRawKernelProbe.HC","NativeRawKernelProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/SpawnCallers.HC","SpawnCallers.HC");
+    const auto *accel=std::getenv("FRAME_ACCEL");
     for (unsigned generation=0;generation<2;generation++) {
       const auto capture=dir/(generation?"second":"first");
       fs::create_directories(capture);
-      CMonitor vm(argv[2],generation?image:fs::path(argv[3]),capture,"pc","512",false,{},false,true);
-      vm.Connect();
+      CMonitor vm(argv[2],generation?image:fs::path(argv[3]),capture,FrameMachine(accel),"512",false,{},false,true);
+      vm.Connect(accel);
       const auto boot=vm.Boot(capture/"serial.log");
       auto test=OriginalKernelTerminal(vm,capture,boot,false);
       test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+

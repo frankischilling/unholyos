@@ -95,9 +95,9 @@ public:
   }
 
   static CMonitor BootHD(const char *qemu,const fs::path &disk,const fs::path &dir,
-                         const fs::path &floppy)
+                         const fs::path &floppy,const char *machine)
   {
-    return CMonitor(qemu,{},dir,"pc","512",false,disk,false,false,false,{},"1",{},
+    return CMonitor(qemu,{},dir,machine,"512",false,disk,false,false,false,{},"1",{},
                     false,false,false,floppy);
   }
 

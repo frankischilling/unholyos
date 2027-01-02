@@ -26,8 +26,9 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
     std::fill_n(original.begin(),446,0);
 
     {
-      CMonitor vm(qemu,iso,install,"pc","512",false,disk,true);
-      vm.Connect();
+      const auto *accel=std::getenv("FRAME_ACCEL");
+      CMonitor vm(qemu,iso,install,FrameMachine(accel),"512",false,disk,true);
+      vm.Connect(accel);
       vm.ResetDeadline(180s);
       const auto boot=vm.Boot(install/"serial.log");
       std::smatch match;

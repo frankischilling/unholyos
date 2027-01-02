@@ -56,6 +56,7 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         Check(bool(out),"Could not clear partition boot code on the scratch disk");
       }
       {
+        // Only the cold boot below uses FRAME_ACCEL. CopyTree is slower under KVM.
         CMonitor vm(qemu,iso,install,"pc","512",false,disk,true);
         vm.Connect();
         vm.ResetDeadline(180s);

@@ -516,6 +516,11 @@ CI_TEXT_TESTS := test-task-output test-task-wait test-task-shortcuts \
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
+                test-host-modules test-native-imports test-late-imports test-load-api test-load-pass2 \
+                test-native-link test-native-raw-compiler test-dvd-supplementary \
+                test-boot-sources-rom-yes test-boot-sources-rom-no test-boot-sources-null \
+                test-hard-drive-boot test-master-boot-install test-partition-boot-install \
+                test-native-install-wizard test-post-install test-supplemental-boot \
                 test-staff-mode test-kernel-mp $(MULTIPROC_TESTS) \
                 $(TASK_CLEANUP_TESTS) test-heap-log-native test-debugger-demos \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
@@ -553,9 +558,12 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-asm-label-layout test-asm-label-products test-asm-label-sums
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
-$(CI_KVM_TESTS) test-native-kernel-pack $(PACKED_KERNEL_BOOTS) $(PACKED_SIZE_BOOTS) \
+$(filter-out test-native-install-wizard,$(CI_KVM_TESTS)) \
+  test-native-kernel-pack $(PACKED_KERNEL_BOOTS) $(PACKED_SIZE_BOOTS) \
   test-packed-drives test-packed-debug: \
   private export FRAME_ACCEL ?= kvm:tcg
+# Keep the wizard's two full copies on TCG. Accelerate the cold boots from C and D.
+test-native-install-wizard: private export INSTALL_BOOT_ACCEL ?= $(or $(FRAME_ACCEL),kvm:tcg)
 $(CI_TEXT_TESTS): private export TEXT_PROBE_ACCEL = $(FRAME_ACCEL)
 # These recipes start several terminal checks on the same read-only DVD.
 # Only the first prerequisite can share a boot within the recipe.

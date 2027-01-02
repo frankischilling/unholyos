@@ -883,9 +883,9 @@ int main(int argc, char **argv)
               argv[3], std::string("Linux/Fixtures") + probes[0].source,
               probes[0].source + 1);
       }
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                  reference);
-      vm.Connect();
+      const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
+      vm.Connect(accel);
       if (reference) {
         const CModuleFile modules[]{
             {fs::absolute(argv[4]), guest_name,

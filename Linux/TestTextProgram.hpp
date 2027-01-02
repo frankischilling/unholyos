@@ -165,9 +165,10 @@ static int TestNativeLink(int argc,char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeWeakProbe.HC","NativeWeakProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeComdatProbe.HC","NativeComdatProbe.HC");
+    const auto *accel=std::getenv("FRAME_ACCEL");
     {
-      CMonitor vm(argv[2],argv[3],first,"pc","512",false,{},false,true);
-      vm.Connect();
+      CMonitor vm(argv[2],argv[3],first,FrameMachine(accel),"512",false,{},false,true);
+      vm.Connect(accel);
       const auto boot=vm.Boot(first/"serial.log");
       auto test=OriginalKernelTerminal(vm,first,boot,false);
       test.WaitDesktop("T:/Home>");
@@ -207,8 +208,8 @@ static int TestNativeLink(int argc,char **argv)
       vm.Quit();
     }
     fs::create_directories(second);
-    CMonitor vm(argv[2],image,second,"pc","512",false,{},false,true);
-    vm.Connect();
+    CMonitor vm(argv[2],image,second,FrameMachine(accel),"512",false,{},false,true);
+    vm.Connect(accel);
     const auto boot=vm.Boot(second/"serial.log");
     auto test=OriginalKernelTerminal(vm,second,boot,false);
     test.WaitDesktop("T:/Home>");

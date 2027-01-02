@@ -429,8 +429,9 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     const auto image=dir/"supplementary.iso";
     WriteDVDImage(image,disc);
 
-    CMonitor vm(qemu,boot_media,dir,"pc","512",false,disk,false,true);
-    vm.Connect();
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+    CMonitor vm(qemu,boot_media,dir,FrameMachine(accel),"512",false,disk,false,true);
+    vm.Connect(accel);
     vm.ResetDeadline(90s);
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,boot,reference);

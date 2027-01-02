@@ -83,8 +83,9 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
     volume<<"IDE VOLUME "<<fs_type<<' '<<std::hex<<std::uppercase
           <<ReadLE(mbr,partition+offsetof(CMBRPrt,offset),4)<<' '
           <<ReadLE(mbr,partition+offsetof(CMBRPrt,size),4)<<' ';
-    auto vm=CMonitor::BootHD(qemu,disk,dir,floppy);
-    vm.Connect();
+    const auto *accel=floppy.empty()?std::getenv("FRAME_ACCEL"):nullptr;
+    auto vm=CMonitor::BootHD(qemu,disk,dir,floppy,FrameMachine(accel));
+    vm.Connect(accel);
     if (floppy.empty())
       ChooseHDBoot(vm,dir);
     else
