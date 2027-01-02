@@ -77,7 +77,7 @@ constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-file-frames", "/DocFileFrames.HC", "", "File link frames ", "DONE",
      "File link frames FF DONE\n", {}, true},
     {"popup-frames", "/PopupFrames.HC", "", "Popup frames ", "DONE",
-     "Popup frames 3FFF DONE\n", {}, true},
+     "Popup frames 3FFF 7F DONE\n", {}, true},
     {"doc-file-calls", "/DocFileCalls.HC", "", "Doc file calls ", "DONE",
      "Doc file calls 3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE\n", {}, true},
     {"doc-find-storage", "/DocFindStorage.HC", "", "Find storage ", "DONE",
