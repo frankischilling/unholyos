@@ -147,7 +147,7 @@ static void NativeMacro(CNames &macros,const std::string &path,unsigned line,
 
 // Keep the line with the name only after finding the opening brace.
 static void NativeTypes(const std::string &path,CDocConstants &constants,
-                        CNames &records,CNames &names)
+                        CNames &records,CNames &names,CNames &aliases)
 {
   std::ifstream in(path);
   if (!in)
@@ -156,6 +156,10 @@ static void NativeTypes(const std::string &path,CDocConstants &constants,
       R"(^(?:struct|union|class)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\)|)"
       R"(__attribute__\(\(packed\)\))\s+)*(C\w+)\s*)"
       R"((?::\s*(?:(?:public|protected|private)\s+)?C\w+\s*)?(\{.*)?$)");
+  static const std::regex using_type(R"(^using\s+([A-Za-z_]\w*)\s*=)");
+  static const std::regex typedef_type(
+      R"(^typedef\s+\w+\s+([A-Za-z_]\w*)\s*(?:__attribute__\s*\(.*\)\s*)?;\s*$)");
+  static const std::regex primitive(R"((?:[IU](?:0|8|16|32|64)|F64))");
   static const std::regex enumeration(
       R"(^enum\s+(?:(?:class|struct)\s+)?([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?(\{.*)?$)");
   unsigned block=0;
@@ -170,6 +174,14 @@ static void NativeTypes(const std::string &path,CDocConstants &constants,
     if (pos==row.npos)
       continue;
     std::smatch match;
+    if ((row.starts_with("using") && std::regex_search(row,match,using_type)) ||
+        (row.starts_with("typedef") && std::regex_match(row,match,typedef_type))) {
+      // Local spellings of HolyC primitives belong to the language.
+      if (!std::regex_match(match[1].str(),primitive))
+        AddSymbol(aliases,match[1].str(),path,line,0);
+      name.clear();
+      continue;
+    }
     const bool is_enum=row.starts_with("enum");
     if (std::regex_match(row,match,is_enum ? enumeration : record)) {
       is_record=!is_enum;
@@ -705,7 +717,7 @@ try {
   CNames symbols,native,names,imports,globals,variables,private_types,assembly,macros,programs;
   CGuestCalls forwarders;
   CAssemblyCalls calls;
-  CNames bodies;
+  CNames bodies,type_aliases;
   CDocConstants constants;
   CDefinitions definitions,private_records;
   std::set<std::string> records;
@@ -721,10 +733,10 @@ try {
   while (std::getline(inputs,path)) {
     if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
       if (path.ends_with(".UHPP"))
-        NativeTypes(path,constants,native,names);
+        NativeTypes(path,constants,native,names,type_aliases);
       else {
         CNames local;
-        NativeTypes(path,constants,local,private_types);
+        NativeTypes(path,constants,local,private_types,type_aliases);
         const auto original=OriginalSource(path);
         for (const auto &[name,record]:local)
           if (!record.ambiguous)
@@ -1013,6 +1025,8 @@ try {
   LoadAnchors(argv[2],root,symbols);
   // Keep every kernel, compiler and Adam entry ahead of optional code.
   symbols.merge(programs);
+  // CFifoU8 and CFifoI64 have their own HolyC declarations.
+  symbols.merge(type_aliases);
   // An installed HolyC function keeps its spelling. If its C++ body
   // has that same name, offer the usual Cpp lookup for the translation.
   // Existing exports, wrapper labels and program names take precedence.

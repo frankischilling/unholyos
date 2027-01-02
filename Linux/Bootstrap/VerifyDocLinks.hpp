@@ -129,6 +129,17 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"ICPointerImm","bool ICPointerImm("},{"ICStoreOperand","void ICStoreOperand("},
       {"CStoreOperand","struct CStoreOperand : CIntOperand"},
       {"CTraceImage","class CTraceImage"},{"CCodeOut","class CCodeOut"},
+      {"CMemUsed","struct CMemUsed"},{"CMemUnused","struct CMemUnused"},
+      {"CKCfgDev","using CKCfgDev="},{"CKCfgBoot1","using CKCfgBoot1="},
+      {"CKCfgBoot4","using CKCfgBoot4="},{"CKCfgBoot","using CKCfgBoot="},
+      {"CBlkExecute","using CBlkExecute="},{"CLexStmtRetained","using CLexStmtRetained="},
+      {"CExt","using CExt ="},{"CTemplateAddr","typedef uint32_t CTemplateAddr"},
+      {"CLexExecute","using CLexExecute="},{"CFileCleanup","using CFileCleanup="},
+      {"CDrvMapTry","using CDrvMapTry="},{"GrCurveDraw","using GrCurveDraw ="},
+      {"GrLinePlotFn","using GrLinePlotFn ="},{"COdeStage","using COdeStage ="},
+      {"COdeDerivatives","using COdeDerivatives="},{"CppWords","using CppWords="},
+      {"NasmWords","using NasmWords="},{"CACScanBody","using CACScanBody="},
+      {"CACScanTry","using CACScanTry="},
       {"CLexBuffer","class CLexBuffer"},{"CMemLock","class CMemLock"},
       {"CYieldLock","class CYieldLock"},{"CDiskLock","class CDiskLock"},
       {"CDocLock","class CDocLock"},{"CDocOut","class CDocOut"},
@@ -560,7 +571,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check(destination("DocLinkBaseName"),"static const char *DocLinkBaseName(const char *path)");
   Require(destination("CFG_HELP")=="Kernel/KCfg.HC,18",
           "CFG_HELP shares its value with CFG_OPTIONS_NUM but has its own source");
-  for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
+  for (const char *name:{"CFifoU8","CFifoI64"})
+    Require(destination(name).starts_with("Kernel/KernelA.HH,"),
+            std::string("Native alias hid HolyC class ")+name);
+  for (const char *miss:{"","namespace","U8","F64","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CP","Char2ScanCodeH","MsSetCPp",".resume",
                          "RAND_ENTRy","RandI16H","HEAP_QUER","HeapLogActive","Digit",
                          "CDC_WIDTH","MODULE_SIZE","HC_MAX_ENTRY_ARGS","HC_KERNEL_ARGS",

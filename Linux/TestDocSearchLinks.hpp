@@ -331,7 +331,7 @@ Free(reg_target);
   for (const char *row:{"Native link rows 7FFF DONE","External rows 3F DONE",
                         "Kernel label rows FF DONE","Training rows 7 DONE",
                         "God entry rows F DONE","Layout rows 1FF DONE",
-                        "Native source text 3FF DONE"})
+                        "Heap class rows 1 DONE","Native source text 3FF DONE"})
     if (report.find(row)==report.npos)
       throw std::runtime_error(std::string("Missing ")+row+"\n"+report);
   std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros, AD:0x11000, DskPrt and TextDemo\n";

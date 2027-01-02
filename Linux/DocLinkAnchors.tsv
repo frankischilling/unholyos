@@ -116,6 +116,7 @@ U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
 CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(
 Gs	Doc/Source/Kernel/KernelB.HH	IC_GS CCPU *Gs(
+CMemUnused	Kernel/KernelA.UHPP	struct CMemUnused
 CMemUsed	Kernel/KernelA.UHPP	struct CMemUsed
 GetTSC	Doc/Source/Kernel/KernelB.HH	IC_RDTSC I64 GetTSC(
 ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
