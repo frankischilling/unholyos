@@ -232,6 +232,7 @@ _HASH_REM_DEL:
 
 	POPFQ
 
+.release:
 	PUSH	RAX
 	PUSH	RCX
 	PUSH	RDX
@@ -259,6 +260,17 @@ _HASH_REM_DEL:
 	XOR	RAX,RAX
 	POP	RBP
 	RET	24
+
+; FileWrite has already unlinked the entry under the resident file lock.
+; Keep the three HashRemDel arguments visible while HashDel frees it.
+GLOBAL HashRemDelFileHC
+HashRemDelFileHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RAX,[RBP+16]
+	JMP	_HASH_REM_DEL.release
 
 ; The SysV adapters preserve RBX across HolyC calls. The fixed-arity entries
 ; above remove the arguments these adapters place on the stack.

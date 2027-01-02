@@ -9,6 +9,7 @@ DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
 ResidentFallback
+ResidentFrames
 RamDiskLifetime
 RamDiskReset
 RamDiskResetNative
