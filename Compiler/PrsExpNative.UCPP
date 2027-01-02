@@ -215,7 +215,7 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
 static uint32_t PrsTypeCast(CCodeCtrl &coc, uint32_t value, CHashClass &cls,
                             const CHashFun *fun_ptr = nullptr)
 {
-  auto type = ClassRawType(cls);
+  auto type = ClassValueType(cls);
   if (value == NO_IC || (!TypeSize(type) && !IsVoid(type)) ||
       (!TypeSize(coc.code[value].type) && !IsVoid(coc.code[value].type)))
     return NO_IC;
@@ -243,8 +243,7 @@ uint32_t PrsCastValue(CCmpState &state, CCodeCtrl &coc, uint32_t value,
     cls = decl.cls;
     fun_ptr = coc.TakeCastFun(decl);
   }
-  if (!cls->size && !IsVoid(ClassRawType(*cls)))
-    return NO_IC;
+  // PrsUnaryModifier casts the operand without allocating a class instance.
   CArrayDim *dim = nullptr;
   if (cc.token == '[') {
     dim = coc.ArrayDimNew();

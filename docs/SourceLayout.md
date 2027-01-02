@@ -1198,9 +1198,19 @@ Their base records retain raw type `RT_PTR`, as in `PrsClassNew`; a
 the complete forwarding chain, matching `OptLib.HC::OptClassFwd`.
 Each primitive uses `PrsClassNew`'s existing allocation for one base
 record and four pointer records. `PrsClass` accepts both zero-width
-raw types, and the explicit cast path in `PrsExpNative.UCPP` accepts them as
-source or destination types. It still rejects unsupported aggregate
-casts. The declaration paths follow `Compiler/PrsStmt.HC::PrsClass`
+raw types. The indexed parser accepts them on either side of a cast.
+
+`Compiler/PrsExp.HC::PrsUnaryModifier` applies the class to an operand
+without allocating an instance. The linked parser already follows that
+path. In `PrsExpNative.UCPP`, `PrsCastValue` accepts empty and forward
+classes, and `PrsTypeCast` uses the same raw value type as a class load.
+Member selection still uses the class record. A plain class with a single
+byte field can therefore take a full word increment through a cast.
+`RecordCastProbe.HC` checks the carry into the next byte, the neighboring
+word, writes through a member and casts of computed values. The indexed
+test and both guests' public compilers print `Record casts 1FF 1F DONE`.
+
+The declaration paths follow `Compiler/PrsStmt.HC::PrsClass`
 and `Compiler/PrsVar.HC::PrsVarLst` for complete classes and declarations
 with zero storage width. They distinguish them from incomplete
 external classes, preserve their member offsets, and allow address
@@ -1216,7 +1226,7 @@ and the increment/decrement emitter preserve the pointer value without
 writing it back. `ZeroWidthDeclProbe.HC` exercises prefix and postfix
 updates on local pointers, empty classes, indirect lvalues, and AOT code.
 
-`PrsExpNative.UCPP::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
+`PrsExpNative.UCPP::PrsCastValue` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
 postfix array casts. It reads the dimensions through `PrsArrayDims` and
 keeps them with the intermediate code until code generation finishes.
 An unparenthesized lvalue supplies its storage address. A parenthesized
