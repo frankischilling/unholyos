@@ -329,9 +329,10 @@ int main(int argc, char **argv)
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }
-      CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                  reference, false, {}, count.c_str());
-      vm.Connect();
+      const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+      CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,
+                  reference,false,{},count.c_str());
+      vm.Connect(accel);
       DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
                              reference, false, false, false, false, false,
                              false, false, false, {}, {}, 0x20000000, {},

@@ -492,7 +492,8 @@ $(PREDATOR_PREY_TESTS): test-predator-prey-%: $(ISO) $(BOOT_TEST)
 test: $(PREDATOR_PREY_TESTS)
 
 DOLDOC_HD_TESTS := test-doldoc-editor-hd test-doldoc-sources-hd test-doldoc-guides-hd
-CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
+CI_TEXT_TESTS := test-task-output test-task-wait test-task-shortcuts \
+                 test-compiler-defines test-string-defines test-system-defines \
                  test-internal-types test-class-records test-bit-field test-frame-ptr \
                  test-address-fold test-register-allocation test-backend test-uasm-aot \
                  test-adam-math test-adam-mem test-hash-lookup test-strings \
@@ -515,6 +516,8 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
+                test-staff-mode test-kernel-mp $(MULTIPROC_TESTS) \
+                $(TASK_CLEANUP_TESTS) test-heap-log-native test-debugger-demos \
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
                 test-boot-ram-dvd test-boot-ram-hd test-startos-dvd test-startos-hd \
                 test-supplemental-hymns test-supplemental-hymns-hd test-doldoc-sprite-menu \

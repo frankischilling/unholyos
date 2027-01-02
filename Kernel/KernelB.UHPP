@@ -3,7 +3,6 @@
 #include "KernelA.UHPP"
 #include "KernelC.UHPP"
 #include "KCfg.UHPP"
-#include "../Adam/ASnd.UHPP"
 
 inline bool LBtr(void *bit_field,int64_t bit)
 {

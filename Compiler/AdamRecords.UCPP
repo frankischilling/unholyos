@@ -2,6 +2,7 @@
 #include "../Adam/ABlkDev/DskPrt.UHPP"
 #include "../Adam/ABlkDev/FileMgr.UHPP"
 #include "../Adam/AHash.UHPP"
+#include "../Adam/ASnd.UHPP"
 #include "../Adam/CPURep.UHPP"
 #include "../Adam/DolDoc/DocCodeTools.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
