@@ -55,7 +55,7 @@ constexpr CTextProbe doc_tree_probes[]{
     {"training-frames","/TrainingFrames.HC","","Training frames "," DONE",
      "Training frames 7F 0 DONE\n",{},true},
     {"prompt-input","/PromptInput.HC","","Prompt input "," DONE",
-     "Prompt input 3FFF FF 7F 3FF DONE\n",{},true},
+     "Prompt input 3FFF FF 7FFF 3FF DONE\n",{},true},
     {"define-links","/DefineLinks.HC","","Define links "," DONE",
      "Define links 3FF 5 3F DONE\n",{},true},
     {"hash-frames","/HashFrames.HC","","Hash frames "," DONE",

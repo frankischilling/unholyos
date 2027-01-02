@@ -229,8 +229,8 @@ extern "C" char *GetStrGuestCpp(const char *msg,const char *dft,int64_t flags,CE
   if (msg)
     frame.Invoke(msg,PrintHC,1,dft);
   const auto getstr2=reinterpret_cast<void (*)()>(fp_getstr2);
-  auto *st=getstr2 ? reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(flags),getstr2))
-                   : SysGetStr2Cpp(flags);
+  auto *st=reinterpret_cast<char *>(
+      frame.Invoke(reinterpret_cast<void *>(flags),getstr2 ? getstr2 : SysGetStr2HC));
   if (st && !*st) {
     frame.Invoke(st,_FREE);
     st=reinterpret_cast<char *>(frame.Invoke(dft?dft:"",StrNewHC,0));

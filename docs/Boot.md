@@ -8509,7 +8509,7 @@ Doc execution 7FFFF DONE
 Stream context 3FFFFFFFFFF DONE
 Print frames 96 96 96 19 8 DONE
 Key device frames FFFFFFFFFFF FFFF 3F DONE
-Prompt input 3FFF FF 7F 3FF DONE
+Prompt input 3FFF FF 7FFF 3FF DONE
 Job frames FFFFFFFFFFFFFFF DONE
 ```
 

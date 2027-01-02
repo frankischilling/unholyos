@@ -5,8 +5,8 @@ extern "C" void DocEntryRunHC(),ExitHC(),PrintHC(),MStrPrintHC(),StrNewHC(),_FRE
 
 extern "C" char *DocGetStr2Cpp(int64_t flags,CExeFrame frame)
 {
-  if (IsRawCpp() || !DocPut())
-    return SysGetStr2Cpp(flags);
+  if (!DocPut())
+    return reinterpret_cast<char *>(frame.Invoke(reinterpret_cast<void *>(flags),SysGetStr2HC));
   frame.Invoke("$PT$",PrintHC,0);
   int64_t ch,sc=0;
   do {

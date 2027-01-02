@@ -15720,8 +15720,19 @@ in `CTask`. It restores them before the prompt so register edits and
 
 The slots contain HolyC stack-call addresses. The compiler's aliases
 retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.
-The Adam input adapter keeps the existing raw fallback when a task is
-in raw mode or has no valid output document.
+Raw mode changes where the echo goes. With a valid document,
+`Adam/DolDoc/DocGet.HC::DocGetStr2` still scans the line in that
+document. For example, typing `xy` and Enter over an empty document
+returns the prompt default. A line that already contains `pinned`
+returns `pinned`. Enter releases a lock held on entry. Shift+Esc leaves
+that lock with the caller. The native adapter still uses `SysGetStr2`
+when the task has no valid document. The original assumes it has one
+when it scans the line.
+
+The debugger's `SysGetStr2` calls `GetS` with a 512-byte buffer and
+extensions off, then copies the line with `StrNew`. Both calls share
+its HolyC frame. [PromptInput.HC](../Linux/Fixtures/PromptInput.HC)
+checks the key and allocation callers both directly and through `GetStr`.
 
 `Kernel/Job.UCPP` follows `Kernel/Job.HC::AdamLog` and `AdamErr`. Both
 format their output in the caller and dispatch it through Adam's own

@@ -521,11 +521,14 @@ extern "C" void DrCpp(CTask *task)
 }
 
 
-extern "C" char *SysGetStr2Cpp(int64_t)
+extern "C" void GetSHC(),StrNewHC();
+
+extern "C" char *SysGetStr2Cpp(int64_t,CExeFrame frame)
 {
   char buf[512];
-  GetSCpp(buf, sizeof(buf), false);
-  return StrNew(buf, CurrentTask()->data_heap);
+  buf[0]=0;
+  frame.Invoke(buf,GetSHC,sizeof(buf),0);
+  return reinterpret_cast<char *>(frame.Invoke(buf,StrNewHC,0));
 }
 
 constexpr uint8_t OC_BPT = 0xCC;

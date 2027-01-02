@@ -33,6 +33,7 @@ U0 KCfgChoices()
   CKCfg *c;
   I64 bits=0,i;
   U8 *text;
+  Bool raw=Raw(FALSE);
   Fs->put_doc=doc;
   cfg_probe_task=Fs;
   cfg_prompts=0;
@@ -87,6 +88,7 @@ U0 KCfgChoices()
   KCfgDel(c);
   KeyDevRem(hook);
   Fs->put_doc=saved;
+  Raw(raw);
   DocDel(doc);
   cfg_probe_task=NULL;
   if ((cfg_prompts&15)==15) bits|=8192;
