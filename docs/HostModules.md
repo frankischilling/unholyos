@@ -140,11 +140,11 @@ accepts the three HolyC stack arguments, calls `LoadCpp`, returns the
 header address in `RAX`, and removes 24 argument bytes. The internal C++
 loader still returns its own `CLoadedModule` descriptor.
 
-`LoadCpp` and that internal loader share image validation, placement,
-patch preparation, symbol registration, and entry execution in
-`Kernel/KLoad.UCPP`. Public `Load` follows `Kernel/KLoad.HC::Load` through
-`ExtDft(filename,"BIN.Z")`, task-relative file lookup, and the existing
-compressed-file fallback. An omitted extension prefers `Name.BIN.Z` and
+`LoadCpp` and the boot loader share the header and patch table checks in
+`Kernel/KLoad.UCPP`. Public `Load` calls `ExtDft(filename,"BIN.Z")` and
+`FileRead` through the HolyC stack, as in `Kernel/KLoad.HC::Load`. This
+keeps task-relative file lookup, heap hooks and error handlers visible
+to the caller. An omitted extension prefers `Name.BIN.Z` and
 can fall back to `Name.BIN`; an explicit `Name.BIN` selects that file.
 The module hash entry has `HTT_MODULE | HTF_PUBLIC` and stores the header
 address in `user_data0`. Its name follows `FileExtDot`, including the
@@ -166,12 +166,20 @@ and data heaps are the same and the requested alignment is at most eight
 bytes, the loader retains the file-read buffer. Other automatic loads
 allocate from the code heap with the header offset accounted for.
 
-The loader prepares its metadata before replacing caller-owned bytes.
-A missing file returns `NULL`; a rejected binary raises `BinModul`.
-The native parser retains its bounded record and extent validation, which
-rejects malformed inputs beyond the reference's checks. Allocation
-failure returns `NULL`. Invalid destination addresses, extreme alignment,
-and allocation-failure behavior have not been compared with TempleOS.
+The loader checks record and file bounds before replacing caller-owned
+bytes. These checks reject more malformed inputs than the original.
+A missing file returns `NULL`. A rejected binary releases the file and
+name in that order, then throws `BinModul`. Invalid destination addresses,
+extreme alignment and allocation failure still need comparison.
+
+Only the boot loader builds a `CLoadedModule` and an array of decoded
+records. Public `Load` publishes the module and runs the two passes on the
+image itself. `LoadPass1` publishes each export as it reaches it. It
+resolves a group of imports with one lookup, so `CHash.use_cnt` also
+counts a deferred resolution once. An unresolved name goes through
+`LoadOneImport`, where `Print` and the allocation hooks see the guest
+call chain. A direct request to resolve a name with no definition leaves
+it pending. The original would keep adding pending records in this case.
 
 `make test-load-api` executes the same `LoadApiProbe.HC` source and NASM
 consumer/provider bytes used by the pinned guest. GCC and Clang native
@@ -213,11 +221,11 @@ surrounding handler and prevents later entries from running. The null
 target check preserves `Kernel/KUtils.HC::Call`.
 
 `Kernel/KLoad.asm::LoadPass2HC` adapts the three HolyC stack arguments
-and removes 24 argument bytes. The shared C++ scanner uses the existing
-unchecked `CallModuleMain` entry so exceptions keep their guest behavior.
-The internal descriptor overload marks its module started, invokes this
-scanner, and returns true after normal completion. The raw interface
-does not search for or update native descriptors.
+and removes 24 argument bytes. Guest entries see `Call` and `LoadPass2`
+as their callers. The internal descriptor overload marks its module
+started and invokes the same scanner with `CallModuleMain` as its entry
+point. It returns true after normal completion. The raw interface leaves
+native descriptors alone.
 
 The raw API trusts its table, as the reference does: it has no length
 argument or bounded-image validation. Normal `Load` still validates

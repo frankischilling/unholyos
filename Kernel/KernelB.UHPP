@@ -1132,8 +1132,8 @@ extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
 void ClassMemberLstDel(CHashClass *cls);
 
 constexpr unsigned LDF_NO_ABSS = 1, LDF_JUST_LOAD = 2, LDF_SILENT = 4;
-extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base,
-                             int64_t ld_flags);
+extern "C" void LoadPass2Cpp(const uint8_t *src,uint8_t *module_base,int64_t ld_flags,
+                             CExeFrame frame={});
 bool LoadKernel(CTask &task);
 bool LoadPass2(CLoadedModule &module);
 extern uintptr_t compiler_code_base,compiler_code_limit;

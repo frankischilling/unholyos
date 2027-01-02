@@ -5683,7 +5683,8 @@ observe that intermediate pointer. The relevant reference paths are
 | --- | ---: | --- |
 | `LoadApiConsumer.BIN` | 208 | `0ab6c5e92f72dc64ddca376a75d27063be8e7b63d8791073afbcaca7db6e2b55` |
 | `LateImportProvider.BIN` | 80 | `bf3116c370a8a8ec1e200068b7f829cc75447b2c80e779f6b645423c484f4e24` |
-| Common `LoadApiProbe.HC` | 9,113 | `f27b3d351e988c659e7cc3ab131a117b755361e917dcd2d0c4a82cc088931a99` |
+| Initial `LoadApiProbe.HC` | 9,113 | `f27b3d351e988c659e7cc3ab131a117b755361e917dcd2d0c4a82cc088931a99` |
+| Heap-aware `LoadApiProbe.HC` | 9,146 | `3e8b15af0b0fe12d408358f04b50b8c5168e0961178dc545e0220ba8bcff809c` |
 | Normalized trace | 104 | `3524cc30c398264f08e29dc34d621f47a3b6c63dc31a05d2cd475d62ab52864f` |
 
 The native driver compares all three packaged files with the host inputs.
@@ -5728,6 +5729,61 @@ patch tables, or higher-memory configurations. Only `I64_MAX` is the
 automatic destination sentinel; null and `-1` are not tested destinations.
 `make test` includes this fixture in the complete regression gate. The pull
 request records the exact tested commit and the GCC and Clang CI results.
+
+## Loader callbacks
+
+[LoadFrames.HC](../Linux/Fixtures/LoadFrames.HC) printed
+`Loader frames 7F 7F 7 7 7 DONE` on Terry A. Davis's TempleOS V5.03
+and on UnholyOS built with GCC 13.3 and Clang 20.1. Both Workstation
+pairs used one CPU and 1,024 MiB. The input DVD had SHA-256
+`5d0fc944e5d89c155c0fc17c148646715bc1db6fa5750c0b913772cfec19ba26`.
+Each run built `build/vmware-doc.iso` and booted the private `stock.iso`
+and `rewrite.iso` under a fresh `VMWARE_DIR`.
+
+```sh
+make -j6 run-vmware-doc VMWARE_CPUS=1 VMWARE_MEMORY=1024 \
+  VMWARE_UI=nogui VMWARE_DIR="$VMWARE_DIR"
+make -j5 test-load-api test-load-pass2 test-late-imports test-doc-tree
+make -j3 HEAP_DEBUG=1 test-load-api test-load-pass2 test-late-imports test-doc-tree
+```
+
+The first two masks cover the same records through `LoadPass1` and a
+RAM drive file passed to `Load`. A console hook sees one unresolved
+reference. Heap hooks check twelve events, including their caller chains,
+and the probe checks the two heap exports, patch values, use count and
+module registration. The other three masks cover the caller of an
+`IET_MAIN` entry, the order of the two frees before `BinModul`, and an
+89-byte name with the high bit set in each byte. Both entry points for
+that name patch eight unaligned fields. The test compares all 80 bytes
+of the destination and checks that the two lookups recorded two uses.
+
+The revised `LoadApiProbe.HC` reads the heap owner through `CMemUsed.hc`
+so it works with both header layouts. The reference command above ran
+with the V5.03 DVD and QEMU 8.2.2. Its two BIN inputs retained the
+published hashes. The reference, both native builds and their debug
+heap builds all produced the same 104 normalized bytes.
+
+A separate Workstation check alternated the native first pass with a
+renamed copy of the three routines in `Kernel/KLoad.HC` in each guest.
+Each trial applied 32,768 relocations to unaligned fields. All 184
+destination comparisons passed on each build, including padding. The
+table gives median cycle counts from 23 pairs per row.
+
+| Relocations | GCC guest, HolyC | GCC native | Clang guest, HolyC | Clang native |
+| --- | ---: | ---: | ---: | ---: |
+| Grouped 64-bit | 275,386 | 155,018 | 282,026 | 217,308 |
+| All eight widths and modes | 287,548 | 258,124 | 654,056 | 617,146 |
+| Separate names | 3,615,874 | 2,509,126 | 4,725,562 | 3,714,226 |
+| Absolute 32-bit | 92,024 | 63,130 | 92,136 | 62,558 |
+
+Whole-file loads also pay for path resolution and the disk callbacks.
+With 96 imports, the median for 64 RAM drive loads was 7.44 million
+ticks on GCC against 6.97 million on the original, and 7.30 million on
+Clang against 6.89 million. The earlier shortcut for small files skipped
+the guest callbacks during startup. After the test removed each module
+entry and freed its image, 64 loads with zero, 16 and 96 imports used
+to retain 4,608, 100,352 and 428,032 bytes respectively. Both guests now
+return to their initial heap usage in all three cases.
 
 ## Raw HolyC LoadPass2
 

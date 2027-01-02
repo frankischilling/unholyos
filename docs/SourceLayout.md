@@ -515,14 +515,24 @@ cursor. `LoadOneImportCpp` leaves it on the next named record or the
 terminator. An unnamed `IET_MAIN` between two patch sites consumes a
 record without ending the group. The direct HolyC calls trust the
 supplied table, as in the original. The disk loader checks the file
-extent and each target before applying its decoded records.
+extent and each target before applying the records in place. An
+unnamed heap or absolute record has a variable-length tail. The native
+scanner leaves it to the enclosing pass so the first offset cannot be
+misread as a record type.
 
 `LoadPass1Cpp` registers relative and immediate exports, resolves
 pending imports and applies absolute and heap relocations. It uses
-the current task's heaps. `LoadKernelCpp` registers the kernel module
+the current task's heaps. It scans each import name once to find both
+its end and the bucket selected by `Kernel/KHashA.HC::SYS_HASH_STR`.
+One successful lookup increments the definition's use count once, even
+when the export appears later. The HolyC frame stays visible to the
+heap and console hooks on a miss. The [loader tests](Boot.md#loader-callbacks)
+cover raw records, disk input and a rejected file.
+
+`LoadKernelCpp` registers the kernel module
 in the caller's table and runs the first pass with `LDF_NO_ABSS` and
-`LDF_SILENT`. Early boot retains the image checks and prepares all
-exports before publishing any of them.
+`LDF_SILENT`. The internal boot loader still checks the image and
+prepares all exports before publishing any of them.
 
 `Kernel/KLoadExports.inc` records both spellings of the data exported by
 `_extern` declarations in the kernel. For example, `c32_eax` and

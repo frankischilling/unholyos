@@ -192,8 +192,8 @@ extern CTextGlbls text;
 extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
                                   int64_t line_offset);
 
-extern "C" CBinFile *LoadCpp(const char *filename, int64_t ld_flags,
-                             CBinFile *bfh_addr);
+extern "C" CBinFile *LoadCpp(const char *filename,int64_t ld_flags,CBinFile *bfh_addr,
+                            CExeFrame frame);
 CLoadedModule *Load(const CDrv &dv, const char *path, CTask &task,
                     unsigned flags = 0);
 
@@ -513,6 +513,8 @@ CHash *HashFind(const char *name, CHashTable *table, uint32_t mask,
                 uint64_t instance = 1);
 extern "C" CHash *HashFindCpp(const char *name,CHashTable *table,
                               uint32_t mask,uint64_t instance);
+extern "C" CHash *HashFindPrehashedCpp(CHashTable *table,const char *name,
+                                       uint32_t mask,uint64_t hash);
 CHash *HashSingleTableFind(const char *name, CHashTable *table, uint32_t mask,
                            uint64_t instance = 1);
 extern "C" CHash *HashSingleTableFindCpp(const char *name,CHashTable *table,
