@@ -269,7 +269,7 @@ test-dictionary-marker: test-ac-word
 # prerequisite can leave a long scan waiting behind the rest of the shard.
 $(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-ostest-games-fresh: test-%: $(ISO) $(BOOT_TEST)
 	$(filter $(BUILD)/Linux/TestDocSourceState $(BUILD)/Linux/TestSpriteBounds,$^)
-	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
+	$(DISTRO_TEST_ENV) $(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: test-debug-distro test-digital-logic $(DISTRO_APP_TESTS)
 
@@ -563,10 +563,16 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-asm-label-layout test-asm-label-products test-asm-label-sums
 ifeq ($(CI_SHARD),1)
 # The native image target delegates these boots to its prerequisites.
-$(filter-out test-native-install-wizard,$(CI_KVM_TESTS)) \
+$(filter-out test-native-install-wizard test-bling test-bling-include,$(CI_KVM_TESTS)) \
   test-native-kernel-pack $(PACKED_KERNEL_BOOTS) $(PACKED_SIZE_BOOTS) \
   test-packed-drives test-packed-debug: \
   private export FRAME_ACCEL ?= kvm:tcg
+# GNU Make 4.3 passes a private export to order-only prerequisites.
+# Bling waits for the rest of the shard, so set its accelerator only
+# on the actual TestBoot command. Keep explicit overrides intact.
+ifeq ($(origin FRAME_ACCEL),undefined)
+test-bling test-bling-include: private DISTRO_TEST_ENV := FRAME_ACCEL=kvm:tcg
+endif
 # Keep the wizard's two full copies on TCG. Accelerate the cold boots from C and D.
 test-native-install-wizard: private export INSTALL_BOOT_ACCEL ?= $(or $(FRAME_ACCEL),kvm:tcg)
 $(CI_TEXT_TESTS): private export TEXT_PROBE_ACCEL = $(FRAME_ACCEL)
