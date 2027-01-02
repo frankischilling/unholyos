@@ -11,9 +11,10 @@ static int TestKernelMP(const char *qemu,const fs::path &image,
     const bool one_cpu=profile=="one-cpu";
     Check(no_mp || one_cpu || profile=="smp","Unknown multiprocessing profile");
     fs::create_directories(dir);
-    CMonitor vm(qemu,image,dir,"pc","512",false,{},false,reference,false,{},
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+    CMonitor vm(qemu,image,dir,FrameMachine(accel),"512",false,{},false,reference,false,{},
                 one_cpu?"1":"4");
-    vm.Connect();
+    vm.Connect(accel);
     const auto boot=reference?std::string{}:vm.Boot(dir/"serial.log");
     CCharacterGraphicsTest test{.vm=vm,.dir=dir,.boot=boot,.reference=reference,
         .tic=false,.breaks=false,.screen_capture=false,.spline=false,

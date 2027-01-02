@@ -1,5 +1,5 @@
 #include "Kernel/KernelB.UHPP"
-
+#include "Adam/ASnd.UHPP"
 #include "Adam/DolDoc/DolDoc.UHPP"
 #ifndef UNHOLYOS_BOOT_TESTS
 #include "Adam/Gr/GrGlbls.UHPP"

@@ -35,11 +35,11 @@ _extern _BLOCK_JUMP I64 AOTBlockJump();
 
 U0 AOTBlocksProbe()
 {
-  // The boot probe shares Adam's heap. Keep other tasks out of the
-  // allocation count while the listing owns the output document.
+  // Adam shares its heap with other tasks. CLI prevents preemption.
   PUSHFD
   CLI
   I64 res=0,used=Fs->data_heap->used_u8s,n=AOT_BIN_BLK_SIZE;
+  I64 swaps=Fs->swap_cnter;
   U8 *src="Alpha\nBeta\n",*text;
   CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
   CAOTCtrl *ctrl=CAlloc(sizeof(CAOTCtrl));
@@ -94,6 +94,8 @@ U0 AOTBlocksProbe()
   if (ctrl->rip==2*n+7 && ctrl->num_bin_U8s==5*n+10 && !third->next->next->next)
     res|=512;
   doc=DocNew;
+  // DocPrintPartial can yield even with interrupts disabled.
+  doc->flags|=DOCF_DONT_SWAP_OUT;
   saved=Fs->put_doc;
   raw=Raw(OFF);
   Fs->put_doc=doc;
@@ -142,7 +144,7 @@ U0 AOTBlocksProbe()
   LinkedLstDel(ctrl->bin);
   Free(ctrl);
   CmpCtrlDel(cc);
-  if (Fs->data_heap->used_u8s==used)
+  if (Fs->data_heap->used_u8s==used && Fs->swap_cnter==swaps)
     res|=524288;
   POPFD
   "Assembler blocks %X DONE\n",res;

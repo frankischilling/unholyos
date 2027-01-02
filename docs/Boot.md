@@ -295,6 +295,10 @@ The workflows reuse C++ compilation results with ccache. On the main
 branch the shard that runs `test-native-kernel-image` saves the cache
 for its toolchain after a successful run. This keeps the DVD tools in
 the cache when the test moves to another shard.
+The sound declarations live in `Adam/ASnd.UHPP`. Including them from
+their callers instead of `Kernel/KernelB.UHPP` reduced the number of
+guest objects that depend on that file from 271 to 11 in a build of
+276 objects with each compiler.
 Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
@@ -663,9 +667,9 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 194 targets, including
-the two original Adam startup tests. Four runners get eleven accelerated
-targets each and fifteen get ten. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 206 targets, including
+the two original Adam startup tests. Sixteen runners get eleven accelerated
+targets each and three get ten. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -681,10 +685,13 @@ The two IDE configuration checks, twelve sprite and mouse tests and
 desktop fallbacks can use KVM. So can the Adam source edits and the window
 setup failure. Early compiler failures, q35, secondary-slave and no-HPET
 cases keep their machine settings.
+
 `AOTBlocksProbe.HC` saves the flags and disables interrupts for its
-single-CPU heap check. It restores the flags before printing the mask.
-This keeps timer interrupts from switching tasks while the listing
-uses Adam's output document.
+single-CPU heap check. The assembler prints into a private document.
+`DocPrintPartial` can yield even with interrupts disabled, so the probe
+sets `DOCF_DONT_SWAP_OUT` on that document. The final check requires
+both Adam's heap use and the task's swap counter to stay unchanged.
+The probe restores the flags before printing the mask.
 
 The native BootRAM checks use the selected accelerator for both CPU
 counts on DVD and hard disk. They maximize each new terminal before
@@ -693,8 +700,14 @@ The same accelerator setting covers the eight window input and depth
 checks, the sprite menu and both supplemental hymn tests.
 The stock BootRAM checks still use the original PC settings.
 
-The 75 targets in `CI_TEXT_TESTS` run 112 TestBoot commands per compiler.
-They include the user terminal, both reboot checks, the debugger,
+The kernel multiprocessing, staff-mode and processor startup checks use
+the selected accelerator on the native DVD. They start a new VM for
+each boot configuration and verify the active accelerator with QEMU.
+The task cleanup, heap log and debugger demos can also use KVM.
+
+The 78 targets in `CI_TEXT_TESTS` run 117 TestBoot commands per compiler.
+They include task output, task waits and shortcuts, the user terminal,
+both reboot checks, the debugger,
 unhandled exceptions, both dictionary generators, native source maps,
 popup menus, document borders, Bible searches, sound effects and waveform
 checks. The planner includes those tests in `CI_KVM_TESTS` and spreads

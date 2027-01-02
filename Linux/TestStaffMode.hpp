@@ -15,8 +15,9 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
 {
   try {
     fs::create_directories(dir);
-    CMonitor vm(qemu,image,dir,"pc","512",false,{},false,true);
-    vm.Connect();
+    const auto *accel=reference?nullptr:std::getenv("FRAME_ACCEL");
+    CMonitor vm(qemu,image,dir,FrameMachine(accel),"512",false,{},false,true);
+    vm.Connect(accel);
     const auto boot=reference?std::string{}:vm.Boot(dir/"serial.log");
     CCharacterGraphicsTest test{.vm=vm,.dir=dir,.boot=boot,.reference=reference,
         .tic=false,.breaks=false,.screen_capture=false,.spline=false,
