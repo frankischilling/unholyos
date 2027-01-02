@@ -263,14 +263,25 @@ down from 25.4 and 25.7. Under TCG the same tests took 22.3 and 22.4
 seconds, down from 31.5 and 31.3. Each pair printed the same program
 names and completion flags, including `/Linux/ProbeProject.HC`.
 
-The GCC and Clang workflows each request 20 parallel jobs. Each shard
-asks `TestPlan --inputs` for the build prerequisites of its first eight
-tests. One Make invocation queues those files and all the tests. A test
-can start as soon as its prerequisites are ready and a slot opens,
-even if Make is still building another test's inputs. In runs 52836475276
-and 52836475230, the partition installer and FAT32 tests finished last on
-their runners. The storage target now lists the FAT32 reader as a direct
-input and runs its checks before starting the guests. On a cache miss,
+The GCC and Clang workflows each request 20 parallel jobs. A shard
+runs `TestPlan --queue 4` on the Make database. It queues the files for
+the first eight tests and groups the inputs for the first four under
+`ci-first`. Tests that share those files wait until the group is ready.
+Sharing the TestBoot executable alone doesn't count. Independent disk
+and host checks can still run while Make builds the DVDs.
+
+In nine of the ten PR runs for #1686, #1690, #1691, #1694 and #1695,
+the Titanium prefix test finished last on shard 15. It took about
+40 seconds, but often started over 50 seconds after the first guest.
+A few milliseconds between the two DVD builds let a queue of shorter
+tests take the four Make slots. The same runs supplied 21 updated
+time estimates. The planner still charges for the first boot of each
+desktop separately.
+
+In runs 52836475276 and 52836475230, the partition installer and FAT32
+tests finished last on their runners. The storage target now lists the
+FAT32 reader as a direct input and runs its checks before starting the
+guests. On a cache miss,
 APT downloads the packages missing from the runner image. Each job
 unpacks them under `$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
 and a hash of the package inventory. Runners with the same image version
