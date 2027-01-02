@@ -56,6 +56,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KeyOutputFrames.HC");
   start+="\n"+Source("TrainingFrames.HC");
   start+="\n"+Source("PromptInput.HC");
+  start+="\n"+Source("WidgetLinks.HC");
   start+="\n"+Source("DefineLinks.HC");
   start+="\n"+Source("HashFrames.HC");
   start+="\n"+Source("TryFrames.HC");
@@ -201,6 +202,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HeapFrames.HC");
   start+="\n"+JobFrames();
   start+="\n"+Source("PopupFrames.HC");
+  start+="\n"+Source("WidgetMenus.HC");
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
@@ -520,6 +522,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF FFFF 3F DONE"},{"Training frames ","7F 0 DONE"},
       {"Prompt input ","3FFF FF 7FFF 3FF DONE"},
+      {"Widget links ","FFFFFF DONE"},
       {"Define links ","2FF 0 3F DONE"},
       {"Hash frames ","1FFF DONE"},
       {"Try frames ","3 FFF FFF FF DONE"},
@@ -642,6 +645,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Screen frames ","7F DONE"},{"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
       {"Popup frames ","3FFF 7F DONE"},
+      {"Widget menus ","1FFFFF DONE"},
       {"Home frames ","33F 3FF DONE"},
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},

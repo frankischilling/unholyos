@@ -305,7 +305,7 @@ extern "C" void EdRenumAsmCpp(CDoc *doc);
 extern "C" void DocSpriteResourceCpp(CDoc *doc,CExeFrame frame);
 extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
 extern "C" void EdCodeToolsCpp(CDoc *doc);
-extern "C" void EdInsWidgetWizCpp(CDoc *doc);
+extern "C" void EdInsWidgetWizHC();
 extern "C" void TemplateCtrlSliderCpp(CDoc *doc);
 extern "C" int64_t PopUpReplaceSkipAllCancelCpp(const char *header,const char *footer);
 extern "C" int64_t EdFindReplace(CDoc &doc);

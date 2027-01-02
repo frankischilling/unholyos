@@ -212,6 +212,7 @@ DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/ICClassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/DocBinOrderProbe.HC Linux/Fixtures/DocFormBindProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,DocKeySwapProbe.HC DocCharProbe.HC DocLinkTypesProbe.HC DocLiveLinksProbe.HC DocAnswerProbe.HC)
 DOC_CALLBACKS_PROBE += $(addprefix Linux/Fixtures/,LinkTargets.HC DocLinkExit.HC DocFileFrames.HC PopupFrames.HC)
+DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetMenus.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC JobFrames.HC TaskStackFrames.HC HomeFrames.HC RegistryFrames.HC MacroInputFrames.HC HelpFrames.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC SpriteSyntaxProbe.HC ExpressionCallerProbe.HC OptimizerCallerProbe.HC \
@@ -296,6 +297,7 @@ ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
 DOC_TREE_PROBE := $(addprefix Linux/Fixtures/,DocTreeProbe.HC DocTreeStateProbe.HC DocTreeLockProbe.HC DocTreeErrors.HC TaskTypes.HC DocExecContext.HC StreamFrames.HC PrintFrames.HC)
 DOC_TREE_PROBE += $(addprefix Linux/Fixtures/,CommandFrames.HC CommandTargets.HC ExeHeapFrames.HC CmpHeapFrames.HC LoadFrames.HC OptionQueue.HC FixHeapFrames.HC StmtHeapFrames.HC StreamCallers.HC InitCallers.HC EmbeddedCallers.HC AsmFrames.HC AsmRelocations.HC DocOutputFrames.HC SpriteWriteFrames.HC KeyOutputFrames.HC TrainingFrames.HC TryFrames.HC ControlBytes.HC)
 DOC_TREE_PROBE += Linux/Fixtures/LexHeap.HC Linux/Fixtures/InitPointers.HC Linux/Fixtures/PromptInput.HC Linux/Fixtures/DefineLinks.HC Linux/Fixtures/HashFrames.HC
+DOC_TREE_PROBE += Linux/Fixtures/WidgetLinks.HC
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
 GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC Linux/Fixtures/TimerCallbacks.HC
