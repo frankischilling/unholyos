@@ -42,7 +42,7 @@ U8 *PiReply(I64 flags)
   return StrNew(pi_reply);
 }
 
-Bool PiTrail(I64 j,I64 ch,I64 sc,U8 *path,Bool pmt=FALSE)
+Bool PiTrail(I64 j,I64 ch,I64 sc,U8 *path,Bool pmt=FALSE,U8 *caller=NULL)
 {
   CHash *h;
   I64 i=0,off;
@@ -51,7 +51,9 @@ Bool PiTrail(I64 j,I64 ch,I64 sc,U8 *path,Bool pmt=FALSE)
   if (ch!=-1 && pi_sc[j]!=sc) return FALSE;
   if (ch==-2 && pi_flags[j]!=pmt) return FALSE;
   StrCpy(line,path);
-  if (pi_pass)
+  if (caller)
+    CatPrint(line," %s",caller);
+  else if (pi_pass)
     CatPrint(line," PiReadLines");
   else
     CatPrint(line," PromptInput");
@@ -236,6 +238,105 @@ I64 PiFixed()
   return bits;
 }
 
+// Raw output goes to the screen. The line reader still scans the document.
+Bool PiRaw(I64 m)
+{
+  CDoc *doc=DocNew,*saved=Fs->put_doc;
+  U8 *s,*expected="default";
+  I64 col=text.raw_col,attr=text.raw_flags,sp=GetRSP,flags=0;
+  Bool locked,raw,ok;
+  Fs->put_doc=doc;
+  if (m==4) {
+    flags=GSF_WITH_NEW_LINE;
+    DocPrint(doc,"$$PT$$first\nsecond");
+    expected="first\nsecond";
+  } else if (m&1) {
+    DocPrint(doc,"$$PT$$pinned");
+    if (m!=5) expected="pinned";
+  }
+  DocBottom(doc);
+  if (m>=2) DocLock(doc);
+  raw=Raw(TRUE);
+  if (m==5)
+    Msg(MSG_KEY_DOWN,CH_SHIFT_ESC,SC_ESC|SCF_SHIFT);
+  else {
+    Msg(MSG_KEY_DOWN,'x',0x2D);
+    Msg(MSG_KEY_DOWN,'y',0x15);
+    if (m==4) Msg(MSG_KEY_DOWN,CH_ESC,SC_ESC);
+    else Msg(MSG_KEY_DOWN,'\n',0x1C);
+  }
+  s=GetStr(,"default",flags);
+  locked=doc->owning_task==Fs;
+  DocUnlock(doc);
+  Fs->put_doc=saved;
+  Raw(raw);
+  text.raw_col=col;
+  text.raw_flags=attr;
+  ok=locked==(m==5) && !StrCmp(s,expected);
+  Free(s);
+  DocDel(doc);
+  return ok && sp==GetRSP;
+}
+
+U8 *pi_read_pc[5],*pi_read_alloc;
+
+U0 PiReadAlloc(U8 *p)
+{
+  I64 i;
+  if (Fs==pi_owner) {
+    pi_read_alloc=p;
+    for (i=0;i<5;i++) pi_read_pc[i]=Caller(i+1);
+  }
+}
+
+Bool PiReadSite(I64 i,U8 *name)
+{
+  I64 off;
+  CHash *h=FunSegFind(pi_read_pc[i],&off);
+  return h && off>0 && h->str && !StrCmp(h->str,name);
+}
+
+// The debugger installs SysGetStr2. Both GetS and StrNew must see it.
+Bool PiDebugger(Bool direct)
+{
+  U8 *(*read)(I64),*s,*a=ext[EXT_HEAPLOG_MALLOC];
+  CKeyDevEntry *hook;
+  I64 i,sp=GetRSP,fp=fp_getstr2;
+  Bool raw=Raw(FALSE),ok;
+  U8 path[128],*keys="ab\n";
+  read=&SysGetStr2;
+  hook=KeyDevAdd(&PiKey,NULL,0x20000000);
+  for (i=0;i<3;i++)
+    Msg(MSG_KEY_DOWN,keys[i],0);
+  pi_owner=Fs;
+  pi_pass=FALSE;
+  pi_n=0;
+  pi_read_alloc=NULL;
+  fp_getstr2=&SysGetStr2;
+  ext[EXT_HEAPLOG_MALLOC]=&PiReadAlloc;
+  LBts(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  if (direct) s=(*read)(0);
+  else s=GetStr;
+  LBtr(&sys_semas[SEMA_HEAPLOG_ACTIVE],0);
+  ext[EXT_HEAPLOG_MALLOC]=a;
+  fp_getstr2=fp;
+  pi_owner=NULL;
+  KeyDevRem(hook);
+  Raw(raw);
+  StrCpy(path,"PiKey PutKey PutChars GetS SysGetStr2");
+  if (!direct) CatPrint(path," GetStr");
+  ok=pi_n==3 && !StrCmp(s,"ab") && s==pi_read_alloc &&
+     PiReadSite(0,"MAlloc") && PiReadSite(1,"StrNew") &&
+     PiReadSite(2,"SysGetStr2");
+  if (direct) {
+    if (!PiReadSite(3,"PiDebugger")) ok=FALSE;
+  } else if (!PiReadSite(3,"GetStr") || !PiReadSite(4,"PiDebugger")) ok=FALSE;
+  for (i=0;i<3;i++)
+    if (!PiTrail(i,keys[i],0,path,FALSE,"PiDebugger")) ok=FALSE;
+  Free(s);
+  return ok && sp==GetRSP;
+}
+
 U0 PromptInput()
 {
   I64 i,sc,ch,bits=0,lines=0,callers,stack=GetRSP,cb=fp_getstr2,saved=Fs->answer;
@@ -308,7 +409,11 @@ U0 PromptInput()
     if (pi_ch[i]==-1) Free(pi_text[i]);
   for (i=0;i<7;i++)
     if (PiReadLines(i)) Bts(&lines,i);
-  "Prompt input %X %X %X %X DONE\n",bits,callers,lines,PiFixed;
+  for (i=0;i<6;i++)
+    if (PiRaw(i)) Bts(&lines,i+7);
+  if (PiDebugger(FALSE)) Bts(&lines,13);
+  if (PiDebugger(TRUE)) Bts(&lines,14);
+  "\nPrompt input %X %X %X %X DONE\n",bits,callers,lines,PiFixed;
 }
 
 PromptInput;

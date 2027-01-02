@@ -1350,7 +1350,6 @@ import native ACFillIn __unholyos_sysv.ACFillIn
 import native ACMan __unholyos_sysv.ACMan
 import native _Z10SerialPutSPKc __unholyos_sysv.SerialPutS
 import native _Z12SerialPutHexm __unholyos_sysv.SerialPutHex
-import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z14DocCaptureUndoR4CDocb9CExeFrame __unholyos_sysv.DocCaptureUndo
 import native _Z14DocUndoRestoreR4CDoc9CExeFrame __unholyos_sysv.DocUndoRestore
@@ -1512,6 +1511,7 @@ import holyc LowPass1HC LowPass1
 import holyc SYS_POW SYS_POW
 import holyc _ARG Arg
 import holyc GetStrHC GetStr
+import holyc SysGetStr2HC SysGetStr2
 import holyc PutKeyHC PutKey
 import holyc PutCharsHC PutChars
 import holyc PrintHC Print

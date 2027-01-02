@@ -519,7 +519,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc output frames ","7FFFFFFFFFFFFFFF FF FF FFFFFF DONE"},
       {"Sprite writer ","1FF DONE"},
       {"Key device frames ","FFFFFFFFFFF FFFF 3F DONE"},{"Training frames ","7F 0 DONE"},
-      {"Prompt input ","3FFF FF 7F 3FF DONE"},
+      {"Prompt input ","3FFF FF 7FFF 3FF DONE"},
       {"Define links ","2FF 0 3F DONE"},
       {"Hash frames ","1FFF DONE"},
       {"Try frames ","3 FFF FFF FF DONE"},

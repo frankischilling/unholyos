@@ -264,7 +264,6 @@
       KERNEL_EXPORT("ACMan", reinterpret_cast<uintptr_t>(ACMan))
       KERNEL_EXPORT("SerialPutS", reinterpret_cast<uintptr_t>(SerialPutS))
       KERNEL_EXPORT("SerialPutHex", reinterpret_cast<uintptr_t>(SerialPutHex))
-      KERNEL_EXPORT("SysGetStr2Cpp", reinterpret_cast<uintptr_t>(SysGetStr2Cpp))
       KERNEL_EXPORT("MemTaskHeap", reinterpret_cast<uintptr_t>(MemTaskHeap))
       KERNEL_EXPORT("DocCaptureUndo", reinterpret_cast<uintptr_t>(DocCaptureUndo))
       KERNEL_EXPORT("DocUndoRestore", reinterpret_cast<uintptr_t>(DocUndoRestore))

@@ -796,7 +796,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
       "PopUp2", "PopUpMenu", "Noise", "Beep", "Freq2Ona",
       "MAlloc", "CAlloc", "MAllocIdent", "Free", "LinkedLstDel", "QueDel", "DirEntryDel",
-      "GetStr", "PutKey", "RawDr", "DirCur",
+      "GetStr", "SysGetStr2", "PutKey", "RawDr", "DirCur",
       "MStrPrint", "PutFileLink", "FixSet", "AdamErr", "StrNew", "StrLastRem",
       "FilesFind", "DirTreeDel", "DocTop", "DocCenter", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocEntryNewBase", "DocEntryNewTag", "DocDel", "Print",
@@ -947,7 +947,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
       "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
       "FramePtrDelCpp", "MAllocCpp"};
-  Check(native_imports == 143 + std::size(editor_imports) +
+  Check(native_imports == 142 + std::size(editor_imports) +
             std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
             std::size(home_imports) + std::size(doc_output_imports) +
@@ -1080,7 +1080,8 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.ACMan") &&
             import_names.contains("__unholyos_sysv.SerialPutS") &&
             import_names.contains("__unholyos_sysv.SerialPutHex") &&
-            import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
+            import_names.contains("SysGetStr2") &&
+            !import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
             !import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
