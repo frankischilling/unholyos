@@ -92,12 +92,12 @@ DISTRO_APP_TESTS += test-halogen test-the-dead
 DISTRO_APP_TESTS += test-big-guns test-tree-checkers test-flap-bat
 DISTRO_APP_TESTS += test-dun-gen test-castle-frankenstein test-black-diamond
 DISTRO_APP_TESTS += test-strut test-zing test-elephant-walk
-DISTRO_APP_TESTS += test-sup1-b17 test-sup1-coach test-sup1-flappy
-DISTRO_APP_TESTS += test-sup1-missile-defense test-sup1-rocks test-sup1-chess
-DISTRO_APP_TESTS += test-sup1-dining-stars test-sup1-pilgrims
-DISTRO_APP_TESTS += test-sup1-after-egypt
-DISTRO_APP_TESTS += test-sup1-chess-include test-sup1-missile-defense-include
-DISTRO_APP_TESTS += test-sup1-rocks-include test-sup1-pilgrims-include test-bling-include
+SUP1_GAME_TESTS := test-sup1-b17 test-sup1-coach test-sup1-flappy \
+                   test-sup1-missile-defense test-sup1-rocks test-sup1-chess \
+                   test-sup1-dining-stars test-sup1-pilgrims test-sup1-after-egypt \
+                   test-sup1-chess-include test-sup1-missile-defense-include \
+                   test-sup1-rocks-include test-sup1-pilgrims-include
+DISTRO_APP_TESTS += $(SUP1_GAME_TESTS) test-bling-include
 DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-supplemental-words
 DISTRO_APP_TESTS += test-compiler-headers
@@ -543,7 +543,7 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
                 test-supplemental-memory test-storage-iso test-boot-database test-tour-search \
                 test-tour-debugging test-task-report test-statement-diagnostics $(CI_TEXT_TESTS) \
-                test-ostest-multicore test-memory-report test-sup1-after-egypt test-search-demos \
+                test-ostest-multicore test-memory-report $(SUP1_GAME_TESTS) test-account-home test-search-demos \
                 test-infile-demos test-rotate-tank test-doc-list test-assignment-address \
                 test-compiler-headers test-register-arithmetic test-array-cast \
                 test-compiler-diagnostic test-compiler-warning test-top-statements \

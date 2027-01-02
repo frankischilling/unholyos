@@ -238,13 +238,21 @@ any repeated keys and a `RegCnt` of six on that branch after exit. The native
 guest must finish with the original keys. Both guests then check the
 same three compiler errors from [disc 1](Supplemental.md).
 
-The last check runs Terry A. Davis's account tools after `MakeTOS`.
+The next check runs Terry A. Davis's account tools after `MakeTOS`.
 The native guest copies the account files from `::/Demo/AcctExample` to
 its RAM disk. The stock DVD lacks the optional tools, so the harness
 supplies those same sources and disc 1's `FileBMP.HC` on the RAM disk.
 Both serial logs must report `Fresh account 7FF DONE`. This includes
 the original rounding in `TOSNIST.HC`. Converting February 12, 2017
 to Unix time and back loses 39,424 units of `CDate` on both systems.
+
+Both guests must also report `Fresh programs FFF DONE`. They run the
+original Span and ToTheFront installers twice and use the account's
+[LightTable](../Demo/AcctExample/LightTable.HC) to draw a line and a
+spline. The stock DVD lacks this program, so the test writes the pinned
+copy to `B:/LightTable.HC`. UnholyOS opens the file from the DVD. The
+probe checks the pixels in the live screen buffer before Escape and the
+restored menu and settings after exit.
 
 ### Compare the raw boot screen
 

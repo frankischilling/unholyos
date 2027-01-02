@@ -667,9 +667,10 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 209 targets, including
-the two original Adam startup tests. Each of the 19 shared runners gets
-eleven accelerated targets. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 222 targets, including
+the two original Adam startup tests, the account example and all thirteen
+disc 1 game checks. Thirteen runners get twelve accelerated targets each
+and six get eleven. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -3262,6 +3263,16 @@ filenames, BMP pixels, index sorting and HTML links. It reads no network
 data and leaves boot and regeneration commands uninvoked. Use the
 [paired VMware test](VMware.md#check-the-first-x-caliber-tip-and-supplemental-drafts)
 to run the same checks on the stock DVD.
+
+[AccountPrograms.HC](../Linux/Fixtures/AccountPrograms.HC) runs the
+Span and ToTheFront installers twice in an empty RAM disk home.
+Each creates its directory on the first call and returns zero on the
+second. The test then opens `Demo/AcctExample/LightTable.HC`. It draws
+a red line, checks that the temporary line disappeared, presses Enter
+to clear the canvas and draws a three-point spline. Escape clears
+the drawing and restores the task settings and menu. The expected
+result is `Account programs FFF DONE`. The separate `test-light-table`
+target opens the ray-tracing example in `Demo/Graphics`.
 
 `make test-home-default-tools` boots the distribution kernel and uses a RAM
 disk to check `F`, `R`, `FD` and `RD`, including the default replacement flags

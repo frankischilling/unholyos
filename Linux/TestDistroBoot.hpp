@@ -636,6 +636,7 @@ int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--account-home") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/AccountHomeProbe.HC","AccountHomeProbe.HC");
       VerifyHostModuleMedia(media,"Linux/Fixtures/AccountTools.HC","AccountTools.HC");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/AccountPrograms.HC","AccountPrograms.HC");
     }
     if (mode == "--pan-text")
       VerifyHostModuleMedia(media,"Demo/Graphics/PanText.HC","PanText.HC",
