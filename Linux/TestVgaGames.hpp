@@ -162,21 +162,21 @@ inline void DriveSymmetry(CMonitor &vm, const fs::path &screen,
     }, axis ? "Symmetry.HC did not mark the axis start" :
               "Symmetry.HC did not mark the stroke start");
   };
-  auto wait_input = [&](auto ready, const char *error) {
+  auto wait_input = [&](auto ready, const std::string &error) {
     for (unsigned i = 0; i < 80; ++i) {
       if (ready())
         return;
       std::this_thread::sleep_for(15ms);
     }
     const auto pos = ReadPhysical<2>(vm, mouse + offsetof(CMsStateGlbls, pos));
-    throw std::runtime_error(std::string(error) + " at mouse " +
+    throw std::runtime_error(error + " at mouse " +
                              std::to_string(pos[0]) + "," + std::to_string(pos[1]));
   };
   auto wait_position = [&](uint64_t x, uint64_t y) {
     wait_input([&] {
       return ReadPhysical<2>(vm, mouse + offsetof(CMsStateGlbls, pos)) ==
              std::array<uint64_t, 2>{x, y};
-    }, "Symmetry.HC did not receive the expected pointer position");
+    }, "Symmetry.HC expected pointer at " + std::to_string(x) + "," + std::to_string(y));
   };
   int mouse_x = 180, mouse_y = 152;
   auto move = [&](int x, int y) {

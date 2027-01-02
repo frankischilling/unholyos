@@ -26,7 +26,9 @@
 #include <span>
 #include <sstream>
 #include <string>
+#include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
@@ -651,10 +653,10 @@ inline Bytes CompilerVariant(Bytes image, CBootPhase phase)
   return image;
 }
 
-std::string_view RedSeaName(const Bytes &image, size_t entry);
-size_t RedSeaDirectory(const Bytes &image, uint64_t cluster);
+std::string_view RedSeaName(std::span<const uint8_t> image, size_t entry);
+size_t RedSeaDirectory(std::span<const uint8_t> image, uint64_t cluster);
 
-inline size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
+inline size_t FindRedSeaEntryOrZero(std::span<const uint8_t> disc, uint64_t directory,
                                     std::string_view name)
 {
   constexpr size_t blk = 512;
@@ -669,7 +671,7 @@ inline size_t FindRedSeaEntryOrZero(const Bytes &disc, uint64_t directory,
   return 0;
 }
 
-inline size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
+inline size_t FindRedSeaEntry(std::span<const uint8_t> disc, uint64_t directory,
                               std::string_view name)
 {
   if (auto entry = FindRedSeaEntryOrZero(disc, directory, name))
@@ -677,7 +679,7 @@ inline size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
   throw std::runtime_error("Missing RedSea entry " + std::string(name));
 }
 
-inline CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
+inline CBootHelpFiles BootHelpFiles(std::span<const uint8_t> disc,uint64_t root)
 {
   CBootHelpFiles files;
   for (const auto part:{"Doc","Source"}) {
@@ -708,7 +710,7 @@ inline CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
   return files;
 }
 
-inline void VerifyStartDoc(const Bytes &disc, uint64_t root)
+inline void VerifyStartDoc(std::span<const uint8_t> disc, uint64_t root)
 {
   constexpr size_t blk = 512;
   auto entry = FindRedSeaEntry(disc, root, "Doc");
@@ -728,7 +730,7 @@ inline void VerifyStartDoc(const Bytes &disc, uint64_t root)
   Check(hash == 0x0C20EFB983195E6C0ULL, "Start.DD.Z differs from TempleOS");
 }
 
-inline void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
+inline void VerifyOpcodeResource(std::span<const uint8_t> disc, uint64_t root,
                                   CBootPhase phase)
 {
   constexpr size_t blk = 512;
@@ -758,7 +760,7 @@ inline void VerifyOpcodeResource(const Bytes &disc, uint64_t root,
         "Packaged Compiler/OpCodes.DD differs from the reference source");
 }
 
-inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
+inline Bytes VerifyCompilerMedia(std::span<const uint8_t> disc, uint64_t root,
                                   const fs::path &kernel_path, CBootPhase phase)
 {
   constexpr size_t blk = 512;
@@ -1250,12 +1252,49 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   return expected;
 }
 
+// Each call checks one file. Let the host page in just the directory
+// entries and file contents it uses, even on the full distribution DVD.
+class CTestDisc
+{
+  void *data;
+  size_t size;
+
+public:
+  explicit CTestDisc(const fs::path &iso)
+  {
+    const int fd=open(iso.c_str(),O_RDONLY|O_CLOEXEC);
+    if (fd<0)
+      throw std::runtime_error("Cannot open "+iso.string());
+    struct stat st{};
+    if (fstat(fd,&st) || !S_ISREG(st.st_mode) || st.st_size<=0) {
+      close(fd);
+      throw std::runtime_error("Invalid DVD image "+iso.string());
+    }
+    size=st.st_size;
+    data=mmap(nullptr,size,PROT_READ,MAP_PRIVATE,fd,0);
+    close(fd);
+    if (data==MAP_FAILED)
+      throw std::runtime_error("Cannot map "+iso.string());
+  }
+
+  CTestDisc(const CTestDisc &)=delete;
+  CTestDisc &operator=(const CTestDisc &)=delete;
+  ~CTestDisc() { munmap(data,size); }
+
+  std::span<const uint8_t> BytesView() const
+  {
+    return {static_cast<const uint8_t *>(data),size};
+  }
+};
+
 inline void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
                                   const char *name = "HostModuleProbe.BIN",
                                   const char *directory = nullptr)
 {
   constexpr size_t blk = 512, redsea = 88 * blk;
-  const auto disc = FileRead(iso), expected = FileRead(module);
+  const CTestDisc image(iso);
+  const auto disc=image.BytesView();
+  const auto expected=FileRead(module);
   auto root = ReadLE(disc, redsea + 24, 8);
   if (directory)
     for (const auto &part : fs::path(directory)) {
@@ -1276,7 +1315,7 @@ inline void VerifyHostModuleMedia(const fs::path &iso, const fs::path &module,
   std::cout << "Verified " << size << " packaged host module bytes\n";
 }
 
-inline uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
+inline uint64_t VerifyMediaDirectory(std::span<const uint8_t> disc, uint64_t parent,
                                      std::string_view name)
 {
   constexpr size_t blk = 512;
@@ -1294,7 +1333,7 @@ inline uint64_t VerifyMediaDirectory(const Bytes &disc, uint64_t parent,
   return clus;
 }
 
-inline void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
+inline void VerifyHome(std::span<const uint8_t> disc, uint64_t root, bool supplemental)
 {
   constexpr size_t blk = 512;
   const auto home = VerifyMediaDirectory(disc, root, "Home");
@@ -1338,9 +1377,11 @@ inline CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
 {
   constexpr size_t blk = 512, dvd = 4 * blk, primary = 16 * dvd,
                    catalog = 20 * dvd, loader = 21 * dvd, redsea = 88 * blk;
-  Bytes disc = FileRead(iso);
+  const CTestDisc image(iso);
+  const auto disc=image.BytesView();
   if (expected_disc)
-    Check(disc == *expected_disc,
+    Check(disc.size()==expected_disc->size() &&
+          std::equal(disc.data(),disc.data()+disc.size(),expected_disc->data()),
           "Compiler test DVD differs from the requested case");
   Check(disc.size() % dvd == 0, "CD ends on a partial sector");
   Check(HasBytes(disc, primary,
