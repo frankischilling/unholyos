@@ -1228,9 +1228,6 @@ import native Line __unholyos_sysv.Line
 import native SpriteRecordStep __unholyos_sysv.SpriteRecordStep
 import native SpriteElemQuedBaseSize __unholyos_sysv.SpriteElemQuedBaseSize
 import native FramePtrCpp __unholyos_sysv.FramePtrCpp
-import native FramePtrAddCpp __unholyos_sysv.FramePtrAddCpp
-import native FramePtrDelCpp __unholyos_sysv.FramePtrDelCpp
-import native MAllocCpp __unholyos_sysv.MAllocCpp
 import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
 import native StrPrintBuf __unholyos_sysv.StrPrintBuf
 import native _Z14StrPrintFunSegmlj __unholyos_sysv.StrPrintFunSeg
@@ -1438,8 +1435,12 @@ import holyc MenuEntryFindHC MenuEntryFind
 import holyc ViewAnglesNewHC ViewAnglesNew
 import holyc ViewAnglesDelHC ViewAnglesDel
 import holyc WinBorderHC WinBorder
+import holyc WinHorzHC WinHorz
+import holyc WinVertHC WinVert
+import holyc GetMsgHC GetMsg
 import holyc PopUp2HC PopUp2
 import holyc PopUpMenuHC PopUpMenu
+import holyc PopUpFormHC PopUpForm
 import holyc NoiseHC Noise
 import holyc BeepHC Beep
 import holyc Freq2OnaHC Freq2Ona

@@ -30,6 +30,12 @@ static bool GrClipArea(CDC *dc, int64_t x, int64_t y, int64_t w, int64_t h,
   auto bottom = static_cast<int64_t>(dc->height);
   const bool screen = dc->flags & DCF_SCRN_BITMAP;
   auto *win_task = dc->win_task;
+  if (!(dc->flags&(DCF_SCRN_BITMAP|DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
+      x>=0 && x<right && w>0 && w<=right-x &&
+      y>=0 && y<bottom && h>0 && h<=bottom-y) {
+    out={x,y,0,0,w,h};
+    return true;
+  }
   if (screen) {
     x = static_cast<uint64_t>(x) + win_task->scroll_x;
     y = static_cast<uint64_t>(y) + win_task->scroll_y;
@@ -828,6 +834,39 @@ static int64_t GrRectWords(uint8_t *dst, int64_t count, uint64_t ink,
   return (count - hidden) * 8;
 }
 
+// One or two words cover the entire row. Keep the untouched bytes of
+// each edge and reuse both masks for all rows of the rectangle.
+static void GrRectShort(const CDC *dc,int64_t left,int64_t top,int64_t height,
+                        const CGrWordSpan &span,const uint64_t *colors,bool xor_pixels)
+{
+  const auto words=!!span.leading+span.whole+!!span.trailing;
+  const uint64_t first=span.leading?span.first_keep:span.whole?0:span.last_keep;
+  const uint64_t last=span.trailing?span.last_keep:0;
+  const int64_t stride=dc->width_internal;
+  const auto offset=top*stride+(left&~7LL);
+  const auto preserve=xor_pixels?~0ULL:0;
+  const uint64_t keep1=first|preserve,keep2=last|preserve;
+  const uint64_t left_ink[]{colors[0]&~first,colors[1]&~first};
+  const uint64_t right_ink[]{colors[0]&~last,colors[1]&~last};
+  auto paint=[](uint8_t *dst,uint64_t keep,uint64_t ink) {
+    uint64_t old;
+    __builtin_memcpy(&old,dst,8);
+    const uint64_t pixel=(old&keep)^ink;
+    __builtin_memcpy(dst,&pixel,8);
+  };
+  if (words==2) {
+    for (int64_t j=0;j<height;j++) {
+      auto *dst=dc->body+offset+j*stride;
+      const int row=(top+j)&1;
+      paint(dst,keep1,left_ink[row]);
+      paint(dst+8,keep2,right_ink[row]);
+    }
+  } else {
+    for (int64_t j=0;j<height;j++)
+      paint(dc->body+offset+j*stride,keep1,left_ink[(top+j)&1]);
+  }
+}
+
 extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
                              int64_t h)
 {
@@ -856,8 +895,8 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
     return 0;
 
   const int64_t left = c.x + c.w1;
-  const auto [leading, whole, trailing, leading_mask, trailing_mask] =
-      GrWordSpan(left, c.x + c.w2);
+  const auto span=GrWordSpan(left,c.x+c.w2);
+  const auto &[leading,whole,trailing,leading_mask,trailing_mask]=span;
   const bool check_depth =
       (dc->flags & (DCF_SCRN_BITMAP | DCF_ON_TOP)) == DCF_SCRN_BITMAP;
   const int win_z = check_depth ? dc->win_task->win_z_num : -1;
@@ -871,6 +910,11 @@ extern "C" int64_t GrRectCpp(CDC *dc, int64_t x, int64_t y, int64_t w,
     const uint64_t other = gr.to_8_colors[color.c1.color];
     row_colors[0] = (gr.to_8_bits[0x55] & first) | (gr.to_8_bits[0xAA] & other);
     row_colors[1] = (gr.to_8_bits[0x55] & other) | (gr.to_8_bits[0xAA] & first);
+  }
+  if (!check_depth && !probability && !(dc->width_internal&7) &&
+      (left&7)+(c.w2-c.w1)<=16) {
+    GrRectShort(dc,left,c.y+c.h1,c.h2-c.h1,span,row_colors,xor_pixels);
+    return (c.h2-c.h1)*(c.w2-c.w1);
   }
   auto random_ink = [&]() {
     return gr.to_8_colors[RandU16Cpp() < dc->dither_probability_u16

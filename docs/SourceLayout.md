@@ -3066,7 +3066,10 @@ colors and covered cells in both guests.
 
 `GrRect` uses the eight-pixel color and mask tables from
 `Adam/Gr/GrGlbls.HC`. It checks window depth once per cell and masks
-partial words at either edge. Collision counting reads individual pixels
+partial words at either edge. For rows that fit in one or two aligned
+words, the fill reuses the edge masks and the two alternating colors.
+The depth and probability paths still check each cell or choose a
+random color for each row. Collision counting reads individual pixels
 and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
 test. Probability dithering uses the task RNG from `Kernel/KMathB.asm`.
@@ -13339,7 +13342,7 @@ and dither dialogs from `Adam/DolDoc/DocGr.HC`. The implementation and six
 HolyC adapters in `DocGr.asm` load with the compiler module. The sprite
 editor's System V service table and accessor live in `Adam/Gr/SpriteEd.asm`.
 Its 37 four-byte entries retain their field order and offsets, including
-the module's `PopUpTransformCpp` entry. Kernel function pointers use
+the `SpritePopUpTransform` adapter for `PopUpTransform`. Kernel pointers use
 `IET_IMM_U32` imports. The palette reads the low byte of each optional
 `Bool`, so 256 hides a choice and 258 shows it. The palettes keep their
 DolDoc options, return values, and lighting flags. Adam reads the
@@ -13359,12 +13362,21 @@ entry points before freeing the compiled code.
 
 `PopUpTransform` applies scale, Z/Y/X rotations, and translation to the
 32.32 matrix. Cancel leaves the caller's matrix intact. As in the reference,
-the form allocation stays on the caller's heap.
+the form allocation stays on the caller's heap. The form, allocation
+and rotation calls use the dialog's HolyC frame. The sprite and
+mesh editors enter the same adapter as a HolyC caller.
 
-The dither dialog draws the 17-by-17 grid in a popup task. It uses
-`DitherFrame` to place the swatches after the header, returns the two palette
-indices on mouse release, and restores the task settings on selection or
-escape. `make test-doc-graphics` drives the dialogs and checks their results
+The dither dialog draws a 17-by-17 grid in a popup task. `DrawIt` reads
+`DitherFrame` for each swatch. This reads the current header offset and
+increments the frame entry's use count 289 times. `DitherColor2` uses the
+mouse release position to choose the two palette indices. On Escape it
+waits for a nonzero key release before restoring the task settings and
+removing the frame.
+
+`DitherFrames.HC` checks both header offsets, all the pixels around and
+inside the grid, and the calls that allocate the frame and form. It
+exercises the dither and transform dialogs in `make test-doc-tree` and
+`make run-vmware-doc`. `make test-doc-graphics` drives the dialogs
 under QEMU. It also runs Terry A. Davis's original `Demo/Graphics/Doodle.HC`
 from the pinned tree and draws with a color chosen through the palette.
 

@@ -208,6 +208,7 @@ Free(vm_adam_line);
   start+="\n"+Source("WidgetSprites.HC");
   start+="\n"+Source("SpriteDocFrames.HC");
   start+="\n"+Source("SpriteResourceFrames.HC");
+  start+="\n"+Source("DitherFrames.HC");
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
@@ -656,6 +657,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Widget sprites ","7FFF DONE"},
       {"Sprite document ","FF DONE"},
       {"Edit sprites ","FFFF DONE"},
+      {"Dither frames ","1FFF DONE"},
       {"Home frames ","33F 3FF DONE"},
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},

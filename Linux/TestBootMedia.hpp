@@ -785,7 +785,7 @@ inline Bytes VerifyCompilerMedia(std::span<const uint8_t> disc, uint64_t root,
       "JobDel", "TaskValidate", "WinRefocus", "XTalkStrWait", "PostMsgWait",
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine", "UserTaskCont", "ExeDoc", "StrPrintJoin",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
-      "GrEllipse3", "GrRegPoly3",
+      "GrEllipse3", "GrRegPoly3", "WinHorz", "WinVert", "GetMsg", "PopUpForm",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",
       "GrTextBox3", "GrTextDiamond3", "GrPeek", "Sprite3", "SpriteSelAll", "SpriteExtents",
       "GrBlot", "GrPlot", "GrPlot3B", "GrPlot3", "GrFloodFill", "DCCopy", "Color2Str",
@@ -947,8 +947,7 @@ inline Bytes VerifyCompilerMedia(std::span<const uint8_t> disc, uint64_t root,
       "RefreshCpp", "DocDataFmtCpp", "SpriteElem2SummaryCpp", "DocHighlightCursorCpp",
       "DocPutCpp", "BlinkCpp", "ScanMsgCpp", "Mat4x4MulXYZCpp", "Mat4x4NormSqr65536Cpp",
       "DCMat4x4SetCpp", "GrBlot3Cpp", "F64SqrtBits", "F64ArgBits", "Line",
-      "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp", "FramePtrAddCpp",
-      "FramePtrDelCpp", "MAllocCpp"};
+      "SpriteRecordStep", "SpriteElemQuedBaseSize", "FramePtrCpp"};
   Check(native_imports == 142 + std::size(editor_imports) +
             std::size(span_imports) + std::size(mount_imports) +
             std::size(report_imports) + std::size(god_imports) +
