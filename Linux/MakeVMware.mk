@@ -216,7 +216,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers TaskLinkProbe ControlFrames TSSAlloc FocusExit AdamOrder TaskTypes DocExecContext
 VMWARE_DOC_PROBES += CommandFrames CommandTargets ExeHeapFrames CmpHeapFrames OptionQueue FixHeapFrames StreamCallers InitCallers EmbeddedCallers LexThrowProbe AsmFrames AsmRelocations
-VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput DefineLinks HashFrames TryFrames StreamFrames PrintFrames
+VMWARE_DOC_PROBES += DocOutputFrames SpriteWriteFrames KeyOutputFrames TrainingFrames PromptInput WidgetLinks DefineLinks HashFrames TryFrames StreamFrames PrintFrames
 VMWARE_DOC_PROBES += PrintPaths PrintPathTime DefineHeap ScanCallers StreamDocProbe
 VMWARE_DOC_PROBES += DirectoryPathErrorProbe DocEmptyMacroProbe DocEntryFrames DocActions DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback ResidentFrames CacheFrames RamDiskLifetime RamDiskReset FormatFrames ImageMountErrors MountFrames HexCallers DriveMaps DiskFrames
@@ -227,7 +227,7 @@ VMWARE_DOC_PROBES += WholeFileFull WholeCalls CopyCalls DeleteCalls CopyFailureP
 VMWARE_DOC_PROBES += ACWordFrames ACScanTime ACLargeScan ACQueueProbe FrameDates SupplementalFrames MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers LoadFrames StmtHeapFrames
 VMWARE_DOC_PROBES += PrivateImages ISOCommands ISOLayout ISOCopyFrames FormatProgress BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDReaderProbe DVDTransferErrors DVDHeapProbe ATAPoll
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles HomeWrappers FlagCallers DocTreeErrors DirectoryCallers DirTreeFrames DirCommandFrames FileMgrChain DiskCallers
-VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames DrawCtrlFrames MenuDrawCalls InputFrames ODEFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames PopupFrames HomeFrames RegistryFrames MacroInputFrames MacroTime HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
+VMWARE_DOC_PROBES += GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus DCFrames DrawCtrlFrames MenuDrawCalls InputFrames ODEFrames ScreenFrames PrivateMapProbe HeapReuse HeapFrames JobFrames PopupFrames WidgetMenus HomeFrames RegistryFrames MacroInputFrames MacroTime HelpFrames SortFrames SortTime ScanFlagFrames ControlBytes HeaderLayout
 VMWARE_DOC_PROBES += NativeR9Probe GlobalStorage CompilerOperands CompilerBuiltins LexNumbers
 VMWARE_DOC_PROBES += LexHeap DocTermFrames EditorFrames LinkNameFrames DocEntryLockProbe
 VMWARE_DOC_PROBES += WinCastFrames InitPointers DocIndexChanges

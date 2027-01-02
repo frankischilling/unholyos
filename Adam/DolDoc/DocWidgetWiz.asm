@@ -1,6 +1,7 @@
 BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
+EXTERN _FREE,_MALLOC
 
 SPRITE_DRAW_IMPORT WizDocForm,DocFormHC,5
 SPRITE_DRAW_IMPORT WizPopUpColor,PopUpColorHC,3
@@ -8,23 +9,23 @@ SPRITE_DRAW_IMPORT WizPopUpOk,PopUpOkHC,2
 
 GLOBAL PopUpLinkTypeHC
 EXTERN PopUpLinkTypeCpp
-HOLYC_CPP PopUpLinkTypeHC,PopUpLinkTypeCpp,1
+HOLYC_COMMAND PopUpLinkTypeHC,PopUpLinkTypeCpp,1,0,HC_CALL_PRINT_HEAP
 
 GLOBAL GetLinkHC
 EXTERN GetLinkCpp
-HOLYC_CPP GetLinkHC,GetLinkCpp,6,1
+HOLYC_COMMAND GetLinkHC,GetLinkCpp,6,1,HC_CALL_PRINT_HEAP
 
 GLOBAL EdInsLinkHC
-EXTERN EdInsLinkCmd
-HOLYC_CPP EdInsLinkHC,EdInsLinkCmd,0
+EXTERN EdInsLinkCpp
+HOLYC_COMMAND EdInsLinkHC,EdInsLinkCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PopUpColorTypeHC
 EXTERN PopUpColorTypeCpp
-HOLYC_CPP PopUpColorTypeHC,PopUpColorTypeCpp,0
+HOLYC_COMMAND PopUpColorTypeHC,PopUpColorTypeCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PopUpPageSettingTypeHC
 EXTERN PopUpPageSettingTypeCpp
-HOLYC_CPP PopUpPageSettingTypeHC,PopUpPageSettingTypeCpp,0
+HOLYC_COMMAND PopUpPageSettingTypeHC,PopUpPageSettingTypeCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL EdInsColorHC
 EXTERN EdInsColorCmd
@@ -36,7 +37,7 @@ HOLYC_CPP EdInsPageSettingHC,EdInsPageSettingCmd,0
 
 GLOBAL PopUpWidgetTypeHC
 EXTERN PopUpWidgetTypeCpp
-HOLYC_CPP PopUpWidgetTypeHC,PopUpWidgetTypeCpp,0
+HOLYC_COMMAND PopUpWidgetTypeHC,PopUpWidgetTypeCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL EdInsTextHC
 EXTERN EdInsTextCmd
@@ -87,16 +88,16 @@ EXTERN EdInsTreeCmd
 HOLYC_CPP EdInsTreeHC,EdInsTreeCmd,0
 
 GLOBAL EdInsWidgetWizHC
-EXTERN EdInsWidgetWizCmd
-HOLYC_CPP EdInsWidgetWizHC,EdInsWidgetWizCmd,0
+EXTERN EdInsWidgetWizCpp
+HOLYC_COMMAND EdInsWidgetWizHC,EdInsWidgetWizCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL PopUpSpriteTypeHC
 EXTERN PopUpSpriteTypeCpp
-HOLYC_CPP PopUpSpriteTypeHC,PopUpSpriteTypeCpp,0
+HOLYC_COMMAND PopUpSpriteTypeHC,PopUpSpriteTypeCpp,0,0,HC_CALL_PRINT_HEAP
 
 GLOBAL EdSpriteLinkHC
 EXTERN EdSpriteLinkCpp
-HOLYC_CPP EdSpriteLinkHC,EdSpriteLinkCpp,2
+HOLYC_COMMAND EdSpriteLinkHC,EdSpriteLinkCpp,2,0,HC_CALL_PRINT_HEAP
 
 GLOBAL EdSpriteHC
 EXTERN EdSpriteFixedCpp

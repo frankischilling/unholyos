@@ -41,7 +41,7 @@ struct CCompilerImports
   void (*DocKeyCommandCpp)(int64_t ch, int64_t sc, uint64_t flags);
   void (*DocPlainToggleCpp)(CDoc *doc, bool entry);
   char *(*DocPickNameCpp)(bool directory);
-  void (*EdInsWidgetWizCpp)(CDoc *doc);
+  void (*EdInsWidgetWizCpp)(CExeFrame frame);
   decltype(&::MakeAdam) MakeAdam;
   bool (*DocRecalc)(CDoc &,uint64_t);
   int64_t (*DocEntryRunCpp)(CDoc *,CDocEntryBase *,uint8_t,int64_t *);

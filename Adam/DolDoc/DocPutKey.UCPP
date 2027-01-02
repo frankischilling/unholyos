@@ -280,7 +280,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error,CExeF
     if (sc & SCF_SHIFT)
       EdCodeToolsCpp(doc);
     else
-      EdInsWidgetWizCpp(doc);
+      frame.Invoke0(EdInsWidgetWizHC);
     DocLock(*doc);
     return;
   }
