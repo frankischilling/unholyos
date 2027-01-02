@@ -1930,8 +1930,7 @@ int TestDistroBoot(const char *qemu, const fs::path &media,
     if (distro_boot || mode == "--distro-boot-reference")
       VerifyDistroStorage(test);
     if (!reference && distro_boot) {
-      VerifySupplementalGuest(test);
-      VerifyNativeBuildTools(test,media);
+      VerifyBootFiles(test,media);
       if (mode=="--distro-boot")
         VerifyInstalledConfig(test);
     }
