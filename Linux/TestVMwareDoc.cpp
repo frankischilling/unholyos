@@ -203,6 +203,8 @@ Free(vm_adam_line);
   start+="\n"+JobFrames();
   start+="\n"+Source("PopupFrames.HC");
   start+="\n"+Source("WidgetMenus.HC");
+  start+="\n"+Source("WidgetFields.HC");
+  start+="\n"+Source("WidgetSettings.HC");
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
@@ -646,6 +648,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
       {"Popup frames ","3FFF 7F DONE"},
       {"Widget menus ","1FFFFF DONE"},
+      {"Widget fields ","7FFFFF DONE"},
+      {"Widget settings ","FFFFFF DONE"},
       {"Home frames ","33F 3FF DONE"},
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},

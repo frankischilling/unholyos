@@ -1,6 +1,6 @@
 #include "DocGr.UHPP"
 #include "../Gr/GrExt.UHPP"
-#include "DolDoc.UHPP"
+#include "DocPopUp.UHPP"
 
 #include <bit>
 
@@ -15,73 +15,52 @@ extern "C" int64_t DocGrCall1(uintptr_t entry,uintptr_t arg);
 
 CDocGrEdits doc_gr_edits;
 
-static void DocGrHeader(CDoc *doc, const char *header)
-{
-  if (header) {
-    const uint64_t arg = reinterpret_cast<uintptr_t>(header);
-    DocPrintCpp(doc, "%s", 1, &arg);
-  }
-}
-
-extern "C" int64_t PopUpColorCpp(const char *header, uint64_t allow_transparent,
-                                 uint64_t allow_dft)
+extern "C" int64_t PopUpColorCpp(const char *header,uint64_t allow_transparent,
+                                  uint64_t allow_dft,CExeFrame frame)
 {
   if (auto entry=__atomic_load_n(&doc_gr_edits.color,__ATOMIC_ACQUIRE))
-    return CallHolyC3(entry,uintptr_t(header),allow_transparent,allow_dft);
-  CDoc *doc = DocNewCpp(nullptr, nullptr);
+    return frame.Invoke(header,reinterpret_cast<void (*)()>(entry),allow_transparent,allow_dft);
+  auto *doc=PopUpMenuNew(header,frame);
   if (!doc)
     return DOCM_CANCEL;
-  DocGrHeader(doc, header);
   if (uint8_t(allow_transparent))
-    DocPrintCpp(doc, "$MU,\"TRANSPARENT\",LE=TRANSPARENT$\n", 0, nullptr);
-  for (uint64_t i = 0; i < COLORS_NUM; i++) {
-    const uint64_t args[]{i, i, reinterpret_cast<uintptr_t>("ST_COLORS"), i};
-    DocPrintCpp(doc, "$BG,%d$$MU,\"__%-8Z__\",LE=%d$$BG$\n", 4, args);
-  }
+    frame.Invoke(doc,DocPrintHC,"$MU,\"TRANSPARENT\",LE=TRANSPARENT$\n",0);
+  for (uint64_t i=0;i<COLORS_NUM;i++)
+    frame.Invoke(doc,DocPrintHC,"$BG,%d$$MU,\"__%-8Z__\",LE=%d$$BG$\n",
+                 4,i,i,"ST_COLORS",i);
   if (uint8_t(allow_dft))
-    DocPrintCpp(doc, "$BG,WHITE$$MU,\"DEFAULT\",LE=DOC_DFT$$BG$", 0, nullptr);
-  int64_t i = PopUpMenuCpp(doc, 0);
-  DocDelCpp(doc);
-  return i;
+    frame.Invoke(doc,DocPrintHC,"$BG,WHITE$$MU,\"DEFAULT\",LE=DOC_DFT$$BG$",0);
+  return PopUpMenuRun(doc,nullptr,frame);
 }
 
-extern "C" int64_t PopUpColorLightingCpp(const char *header)
+extern "C" int64_t PopUpColorLightingCpp(const char *header,CExeFrame frame)
 {
   if (auto entry=__atomic_load_n(&doc_gr_edits.lighting,__ATOMIC_ACQUIRE))
-    return DocGrCall1(entry,uintptr_t(header));
-  CDoc *doc = DocNewCpp(nullptr, nullptr);
+    return frame.Invoke(header,reinterpret_cast<void (*)()>(entry));
+  auto *doc=PopUpMenuNew(header,frame);
   if (!doc)
     return DOCM_CANCEL;
-  DocGrHeader(doc, header);
-  DocPrintCpp(doc,
-              "\nSingle-Sided means front and back different."
-              "\nDouble-Sided means front and back same."
-              "\n"
-              "\nHalf-Range means 0 to [0,7]"
-              "\n                 [8,15]-8 to [8,15]"
-              "\nFull-Range means 0 to [0,7] to [0,7]+8\n",
-              0, nullptr);
-
-  constexpr uint64_t ranges[]{0, ROPF_HALF_RANGE_COLOR};
-  for (uint64_t flags : ranges) {
-    DocPrintCpp(doc,
-                flags ? "\n$LTPURPLE$Single-Sided Half-Range Double-Sided "
-                        "Half-Range\n$BLACK$"
-                      : "\n$LTPURPLE$Single-Sided Full-Range Double-Sided "
-                        "Full-Range\n$BLACK$",
-                0, nullptr);
-    const uint64_t colors = flags ? COLORS_NUM : COLORS_NUM / 2;
-    for (uint64_t i = 0; i < colors; i++) {
-      uint64_t args[]{i, i, reinterpret_cast<uintptr_t>("ST_COLORS"),
-                      flags + i};
-      DocPrintCpp(doc, "$BG,%d$$MU,\"__%-19Z__\",LE=%d$$BG$ ", 4, args);
-      args[3] += ROPF_TWO_SIDED;
-      DocPrintCpp(doc, "$BG,%d$$MU,\"__%-19Z__\",LE=%d$$BG$\n", 4, args);
+  frame.Invoke(doc,DocPrintHC,
+      "\nSingle-Sided means front and back different."
+      "\nDouble-Sided means front and back same."
+      "\n"
+      "\nHalf-Range means 0 to [0,7]"
+      "\n                 [8,15]-8 to [8,15]"
+      "\nFull-Range means 0 to [0,7] to [0,7]+8\n",0);
+  constexpr uint64_t ranges[]{0,ROPF_HALF_RANGE_COLOR};
+  for (uint64_t flags:ranges) {
+    frame.Invoke(doc,DocPrintHC,
+        flags?"\n$LTPURPLE$Single-Sided Half-Range Double-Sided Half-Range\n$BLACK$":
+              "\n$LTPURPLE$Single-Sided Full-Range Double-Sided Full-Range\n$BLACK$",0);
+    const uint64_t colors=flags?COLORS_NUM:COLORS_NUM/2;
+    for (uint64_t i=0;i<colors;i++) {
+      frame.Invoke(doc,DocPrintHC,"$BG,%d$$MU,\"__%-19Z__\",LE=%d$$BG$ ",
+                   4,i,i,"ST_COLORS",flags+i);
+      frame.Invoke(doc,DocPrintHC,"$BG,%d$$MU,\"__%-19Z__\",LE=%d$$BG$\n",
+                   4,i,i,"ST_COLORS",ROPF_TWO_SIDED+flags+i);
     }
   }
-  int64_t i = PopUpMenuCpp(doc, 0);
-  DocDelCpp(doc);
-  return i;
+  return PopUpMenuRun(doc,nullptr,frame);
 }
 
 static int64_t TransformScale(uint64_t d)

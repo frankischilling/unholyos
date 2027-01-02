@@ -128,7 +128,9 @@ struct CAssemblyLinks
                          !bodies.contains("ClusWriteCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==192+labels.size()+3 && !sites.contains("DocGetExit") &&
+                         sites.contains("WizDocForm") && !sites.contains("WizPopUpColor") &&
+                         !sites.contains("WizPopUpOk") &&
                          sites.contains("HC_COMMAND_5") && sites.contains("HC_COMMAND_6") &&
                          sites.contains("HC_PRINT_1") && sites.contains("HC_PRINT_2") &&
                          sites.contains("HC_JOIN_1") &&
@@ -180,6 +182,13 @@ struct CAssemblyLinks
                                  "DocSplitTag","DocWordWrapAdd","DocUndoRestore",
                                  "DocGoToLine","DocCenter"})
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,");
+    for (const std::string name:{"EdInsLink","EdInsColor","EdInsPageSetting","EdInsText",
+                                 "EdInsSong","EdInsHtml","EdInsMacroMenu","EdInsBttn",
+                                 "EdInsCursorMovement","EdInsData","EdInsCheckBox","EdInsLst",
+                                 "EdInsHexEd","EdInsBin","EdInsTree","EdInsWidgetWiz"}) {
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
+      check(destination(name),name+"Cpp(");
+    }
     for (const std::string name:{"PopUpPickLst","PopUpPickDefineSub","PopUpGetStr","PopUpGetI64"}) {
       check(destination(name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");

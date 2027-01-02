@@ -1552,6 +1552,7 @@ import holyc ATARepFindHC ATARepFind
 import holyc Str2I64HC Str2I64
 import holyc _STRCPY StrCpy
 import holyc StrPrintHC StrPrint
+import holyc CatPrintHC CatPrint
 import holyc DrvRepHC DrvRep
 import holyc Let2LetHC Let2Let
 import holyc AStrNewHC AStrNew
