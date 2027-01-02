@@ -227,6 +227,7 @@ EXTERN ext
 EXTERN HashValCpp,HashDelCpp,HashTableDelGuestCpp,HashSrcFileSetGuestCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
 EXTERN HashGenericAddGuestCpp,FramePtrCpp,FramePtrSetCpp
+EXTERN HashGenericAddFileCpp
 EXTERN HashLstAddCpp,HashDefineLstAddHolyC
 EXTERN HashTablePurgeCpp
 EXTERN HashTableNewGuestCpp,HashTypeNumCpp
@@ -495,6 +496,9 @@ HOLYC_COMMAND HashTablePurgeHC,HashTablePurgeCpp,1,0,HC_CALL_USER
 HOLYC_COMMAND HashSrcFileSetHC,HashSrcFileSetGuestCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND HashPublicHC,HashPublicCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND HashGenericAddHC,HashGenericAddGuestCpp,6,0,HC_CALL_USER
+; FileRead and FileWrite publish the completed entry after the heap callbacks.
+GLOBAL HashGenericAddFileHC
+HOLYC_COMMAND HashGenericAddFileHC,HashGenericAddFileCpp,6,0,HC_CALL_USER
 HOLYC_COMMAND HashLstAddHC,HashLstAddCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND HashDefineLstAddHC,HashDefineLstAddHolyC,3,0,HC_CALL_USER
 HOLYC_CPP FramePtrHC,FramePtrCpp,2

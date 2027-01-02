@@ -808,6 +808,10 @@ Linux/make_tosz
   [FileReadCallers.HC](../Linux/Fixtures/FileReadCallers.HC) checks
   missing files in the compiler, DolDoc and graphics routines, including
   the `OutMem` exception when `DC2Sprite` receives a null context.
+  [ResidentFrames.HC](../Linux/Fixtures/ResidentFrames.HC) checks the
+  five resident file paths in `Kernel/BlkDev/DskFile.HC`. The allocation
+  hook reads the same file again and checks the returned bytes. A
+  separate writer test checks concurrent plain and compressed reads.
   [BootRead.HC](../Linux/Fixtures/BootRead.HC) checks the caller names
   from `Cd` through `FileRead`, the errors from two boot image readers
   and the heap space retained by a successful DVD probe.

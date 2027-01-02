@@ -636,6 +636,44 @@ The last probe runs the original `Sup1CodeScraps/Rezip.HC` on three
 [legacy archives](Supplemental.md). The converter replaces the task's
 file routines. Boot a fresh machine before running other file tests.
 
+### Resident file callbacks
+
+`make -j6 run-vmware-doc VMWARE_CPUS=1 VMWARE_MEMORY=1024 VMWARE_UI=nogui`
+ran [ResidentFrames.HC](../Linux/Fixtures/ResidentFrames.HC) on the V5.03
+DVD and on the GCC and Clang builds. Both pairs produced
+`Resident frames FFFFF DONE` and `Resident spellings FF DONE`. Each digit
+checks the stack, the operation's result, the table entry and the heap
+callbacks for one operation. From right to left the cases are creation,
+a cached read, a read from disk, replacement and removal. The allocation
+hook can read the same file before the outer read returns.
+
+A separate run recorded 492 allocation and free events. Both builds
+matched the original caller names, sizes and order. With four CPUs and
+1,024 MiB, both native builds also returned `Resident file native F` in
+three runs each of [ResidentFileNativeProbe.HC](../Linux/Fixtures/ResidentFileNativeProbe.HC).
+Each run checks two failed writes and races 32 plain and compressed
+updates against 256 pairs of reads.
+
+For a separate timing check, each guest read the same file 512 times
+per trial and compared the contents and trailing zero. The table gives
+median ticks over 21 trials with one CPU and 1,024 MiB. Each build has
+its own reference run.
+
+| Cached read | V5.03 | GCC | V5.03 | Clang |
+| --- | ---: | ---: | ---: | ---: |
+| 53 bytes | 3,442,843 | 3,083,756 | 3,400,532 | 3,257,306 |
+| 53 bytes via the alternate name | 3,122,606 | 2,923,366 | 3,168,096 | 3,562,888 |
+| Compressed | 3,367,138 | 3,083,256 | 3,322,590 | 3,356,822 |
+| Compressed via the alternate name | 3,720,262 | 3,522,114 | 3,645,556 | 3,567,222 |
+| 4,096 bytes | 4,925,517 | 3,816,039 | 4,771,156 | 3,349,070 |
+
+These totals include filename handling, lookup, copying and freeing.
+To isolate the read routine, a second check alternated the native entry
+and Terry A. Davis's `Kernel/BlkDev/DskFile.HC::FileRead` in the same
+guest. They shared the filename and heap routines. The native entry
+took 9.9–12.9% longer on GCC. On Clang the paired medians ranged from
+5.6% faster to 29.4% slower. The workload and VM clock both matter.
+
 ### Compare direct IDE writes
 
 Use a fresh directory on a drive Workstation can read. From WSL, choose

@@ -9332,12 +9332,25 @@ The C++ callers that report HolyC exceptions use `FileWriteChecked`.
 They release paths and temporary archives before raising. Private
 image restoration keeps its own allocation and rollback path.
 
-Reads, writes and drive cache removal serialize access to resident
-entries in Adam's hash table. A reader checks the cache again after
-acquiring the drive. The HolyC writers follow the lock boundaries of
-`FilesDel`, `ClusAlloc`, the data transfer and `DirNew`. The cache changes
-after the filesystem call returns. Direct HolyC edits to the hash table
-bypass the resident lock.
+The resident lock covers Adam's table links and the copy of the payload.
+Heap hooks can read another file or throw. `ReadResidentFile` drops the
+lock to call `MAlloc`, then checks the name and size again before copying
+the bytes. It reuses the hash and leaves the use count alone on that
+second check. A change in size requires a fresh allocation.
+
+`FileWrite` follows the lock boundaries of `FilesDel`, `ClusAlloc`, the
+data transfer and `DirNew`. After the filesystem call returns, the writer
+unlinks an existing entry before freeing its payload. During replacement
+a reader can fall back to disk. The writer publishes the original entry
+with its new payload and retires any intervening copy. Removing a drive
+cancels pending publications for that letter. Direct HolyC edits to the
+table still bypass the resident lock.
+
+This split keeps guest calls out of the lock. The private entry next to
+`HashGenericAddHC` prepares the record and its name before publication.
+The private entry in `Kernel/KHashA.asm` rejoins `_HASH_REM_DEL` after
+unlinking so the three frees see `HashDel`, `HashRemDel` and `FileWrite`.
+The [VMware tests](VMware.md#resident-file-callbacks) cover both paths.
 
 [WholeCalls.HC](../Linux/Fixtures/WholeCalls.HC) runs 31 cases on each
 filesystem. It checks the exception, directory, lock owners and saved

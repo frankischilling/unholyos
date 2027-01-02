@@ -247,11 +247,10 @@ extern "C" int64_t HashTablePurgeCpp(CHashTable *table,CExeFrame frame)
   return count;
 }
 
-CHashGeneric *HashGenericAdd(const char *name,int64_t type,
-                             int64_t u0,int64_t u1,int64_t u2,
-                             CTask *task,bool holyc,CExeFrame frame)
+static CHashGeneric *HashGenericRecord(const char *name,int64_t type,
+                                       int64_t u0,int64_t u1,int64_t u2,
+                                       CTask *task,bool holyc,CExeFrame frame)
 {
-  if (!task) task=CurrentTask();
   auto *res=frame.execute ? reinterpret_cast<CHashGeneric *>(frame.Invoke(
       reinterpret_cast<void *>(sizeof(CHashGeneric)),CAllocHC,task)) :
       reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),task->data_heap));
@@ -272,7 +271,17 @@ CHashGeneric *HashGenericAdd(const char *name,int64_t type,
     Free(res);
     return nullptr;
   }
-  HashAdd(&res->hash,task->hash_table);
+  return res;
+}
+
+CHashGeneric *HashGenericAdd(const char *name,int64_t type,
+                             int64_t u0,int64_t u1,int64_t u2,
+                             CTask *task,bool holyc,CExeFrame frame)
+{
+  if (!task) task=CurrentTask();
+  auto *res=HashGenericRecord(name,type,u0,u1,u2,task,holyc,frame);
+  if (res)
+    HashAdd(&res->hash,task->hash_table);
   return res;
 }
 
@@ -288,6 +297,14 @@ extern "C" CHashGeneric *HashGenericAddGuestCpp(const char *name,int64_t type,
                                                 CTask *task,CExeFrame frame)
 {
   return HashGenericAdd(name,type,u0,u1,u2,task,true,frame);
+}
+
+// DskFile publishes the finished record under its resident file lock.
+extern "C" CHashGeneric *HashGenericAddFileCpp(const char *name,int64_t type,
+                                               int64_t u0,int64_t u1,int64_t u2,
+                                               CTask *task,CExeFrame frame)
+{
+  return HashGenericRecord(name,type,u0,u1,u2,task,frame.execute,frame);
 }
 
 static void HashSrcFileSet(const CCmpCtrl *cc,CHashSrcSym *h,
