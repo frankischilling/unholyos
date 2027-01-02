@@ -7686,7 +7686,13 @@ all reference register and memory operand selections.
 
 ### HolyC operands and number scanning
 
-`test-backend` and `--backend-reference` share 21 source tests.
+`test-backend` and `--backend-reference` share 23 source tests.
+[RecordCastProbe.HC](../Linux/Fixtures/RecordCastProbe.HC) runs through
+the indexed parser in the test kernel. The same source prints
+`Record casts 1FF 1F DONE` through the public compiler on both DVDs.
+The first mask covers nine casts and member accesses. The second covers
+five checks on a two-word record, including a carry across a byte boundary.
+
 [CompilerOperands.HC](../Linux/Fixtures/CompilerOperands.HC) uses
 `ExePrint` to compile twelve functions for each of the eight signed
 and unsigned integer types. It reads the length from `HashEntrySize`,

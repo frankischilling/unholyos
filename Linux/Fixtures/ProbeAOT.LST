@@ -73,6 +73,7 @@ LogicalValueProbe
 CompareValueProbe
 DivideValueProbe
 PointerStoreProbe
+indexed RecordCastProbe
 BackendNativeProbe
 indexed FloatOrderIndexedProbe
 DivFaultProbe

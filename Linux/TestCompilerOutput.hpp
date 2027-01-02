@@ -1147,6 +1147,8 @@ constexpr CTextProbe backend_probes[]{
     {"pointer-store","/PointerStoreProbe.HC","","Pointer stores ","Post stores ",
      "Pointer stores 7FFF DONE\nExpression stores 7FFF DONE\n"
      "Redirect stores 1FFF DONE\nPost stores FF DONE\n",{},true},
+    {"record-cast","/RecordCastProbe.HC","","Record casts ","DONE",
+     "Record casts 1FF 1F DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
     {"float-order-indexed","/FloatOrderIndexedProbe.HC","","FP indexed minus ","DONE",
