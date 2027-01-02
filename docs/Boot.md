@@ -577,6 +577,17 @@ took 26.0 seconds with individual keys and 18.0 seconds with grouped
 input. Clipboard selection, File Manager shortcuts and the stock DVD
 keep their existing key timing.
 
+The remaining text fields use the command driver's PS/2 batches. The local
+comparison ran Budget, FontEd, PanText and the window pump together
+twice per configuration. Each run started four new VMs from the same
+DVD for that compiler, with one CPU and 512 MiB per VM. The table gives
+the average elapsed seconds for the whole group, including the boots.
+
+| Build | Individual keys on TCG | Batches on TCG | Batches on KVM |
+| --- | ---: | ---: | ---: |
+| GCC | 20.0 | 16.2 | 13.2 |
+| Clang | 19.6 | 16.3 | 13.7 |
+
 The terminal driver sends the Enter press and release together after
 a native command. Held keys and reference DVD input keep their own timing.
 The monitor remembers the address of the kernel's `kbd` global until reset.
@@ -667,10 +678,12 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 222 targets, including
-the two original Adam startup tests, the account example and all thirteen
-disc 1 game checks. Thirteen runners get twelve accelerated targets each
-and six get eleven. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 243 targets. These
+include both Adam startup tests, the account example, all thirteen disc 1
+game checks, module loads, disk boots, Budget, FontEd, PanText and the
+window pump. With twenty runners, fourteen get thirteen accelerated targets
+each and five get twelve. The installer runs alone. Its two full disk copies
+use TCG. The cold boots from C and D can use KVM.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -4784,8 +4797,13 @@ reference file-error diagnostics remain pending.
 from the standard DVD with a fresh RedSea RAM home. The driver waits for
 `BlkDevAdd` to return success before typing the address query. It checks
 the echoed command before pressing Enter. QEMU enters a
-dated transfer from BANK to CASH through the original forms. It
-uses Ctrl+Left, Ctrl+Right, and Tab in the amount form, saves with
+dated transfer from BANK to CASH through the original forms. The driver
+looks for the blinking edit cursor on the date, amount, credit, debit
+and description rows before typing into each field. It checks the date
+and amount on screen before leaving those fields. An earlier run sent
+BANK while the cursor was still on the amount row.
+
+The test uses Ctrl+Left, Ctrl+Right and Tab in the amount form, saves with
 Escape, and reopens the ledger. GCC, Clang, and pinned TempleOS
 produced the same 48-byte record from `Bgt.DATA.Z` and showed the
 saved description after reopening.

@@ -915,7 +915,7 @@ void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     bool named = false, rendered = false;
     uint64_t written = 0, observed_max = 0;
     constexpr auto start=R"(ACInit;"DIC ready %X\n",acd.num_words;)";
-    if (reference) type(start); else type_command(start);
+    type(start);
     vm.Hmp("sendkey ret 35");
     const std::regex ready_count(R"((^|\n) {0,4}DIC ready [0-9a-fA-F]+\b)");
     const auto ready = wait(

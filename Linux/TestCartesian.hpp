@@ -30,7 +30,7 @@ static void VerifyCartesian(CCharacterGraphicsTest &test)
                        ? R"(ExeFile("Cartesian.HC.Z");)"
                        : R"(ExeFile("Cartesian.HC");)");
   test.wait_text("Enter algebraic equation to graph.");
-  test.type("x*0.5",true);
+  test.type("x*0.5");
   const auto start=Clock::now();
   vm.Hmp("sendkey ret 35");
   const auto end_pixel=canvas+(y+21)*screen_width+x+398;

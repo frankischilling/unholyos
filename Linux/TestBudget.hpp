@@ -30,21 +30,42 @@ static void VerifyBudget(CCharacterGraphicsTest &test)
   test.snapshot("budget-empty");
 
   test.key("n");
-  test.wait_text("Credit (from) Acct");
+  // A Tab can still be in the input queue when the next batch arrives.
+  // Check which field owns the edit cursor before typing into it.
+  const auto field=[&](std::string_view label) {
+    const auto error="Budget did not select "+std::string(label);
+    test.wait([&](const auto &cells) {
+      const auto text=test.visible(cells);
+      const auto pos=text.find(label);
+      if (pos==text.npos)
+        return false;
+      for (auto x=pos%81+label.size();x<80;x++)
+        if (cells[pos/81*80+x]&CCharacterGraphicsTest::DOCET_BLINK)
+          return true;
+      return false;
+    },error.c_str());
+  };
+  field("Date              :");
   test.key("delete");
   test.type("02/26/24");
+  test.wait_text("02/26/24");
   test.key("tab");
   test.key("ctrl-left");
   test.key("tab");
+  field("Amount            $");
   for (int col=0;col<10;col++)
     test.key("delete");
   test.type("12.50");
+  test.wait_text("12.50");
   test.key("ctrl-right");
   test.key("tab");
+  field("Credit (from) Acct:");
   test.type("BANK");
   test.key("tab");
+  field("Debit  (to)   Acct:");
   test.type("CASH");
   test.key("tab");
+  field("Desc              :");
   test.type("Qemu ledger");
   test.wait_text("Qemu ledger");
   test.snapshot("budget-entry-form");
