@@ -663,9 +663,9 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 182 targets, including
-the two original Adam startup tests. Eleven runners get ten accelerated
-targets each and eight get nine. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 194 targets, including
+the two original Adam startup tests. Four runners get eleven accelerated
+targets each and fifteen get ten. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -693,14 +693,20 @@ The same accelerator setting covers the eight window input and depth
 checks, the sprite menu and both supplemental hymn tests.
 The stock BootRAM checks still use the original PC settings.
 
-The 65 targets in `CI_TEXT_TESTS` run 100 TestBoot commands per compiler.
+The 75 targets in `CI_TEXT_TESTS` run 112 TestBoot commands per compiler.
 They include the user terminal, both reboot checks, the debugger,
-unhandled exceptions, both dictionary generators and the DolDoc macro
-test. The planner includes those tests in `CI_KVM_TESTS` and spreads
+unhandled exceptions, both dictionary generators, native source maps,
+popup menus, document borders, Bible searches, sound effects and waveform
+checks. The planner includes those tests in `CI_KVM_TESTS` and spreads
 them across the same runners. The test driver reads
 `TEXT_PROBE_ACCEL` only for native test programs. The Make recipe passes
 through `FRAME_ACCEL` for these targets on CI. Reference boots keep the
 original machine settings.
+
+The editor, save and file comparison checks pass `FRAME_ACCEL` directly
+to their own VMs. Each save check still starts with a fresh writable
+disk. The mixer check keeps software emulation because its timing
+samples can change under KVM.
 
 The assembly label and module checks wait for each command to appear
 on the terminal. Then the driver sends the Enter press and release

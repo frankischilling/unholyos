@@ -8,8 +8,9 @@ static int TestEditorSave(int argc, char **argv)
   const fs::path dir = argc == 6 ? fs::absolute(argv[5]) : fs::path(path);
   try {
     fs::create_directories(dir);
-    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, argv[4]);
-    vm.Connect();
+    const auto *accel=std::getenv("FRAME_ACCEL");
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,argv[4]);
+    vm.Connect(accel);
     const auto boot = vm.Boot(dir / "serial.log");
     CCharacterGraphicsTest test{vm, dir, boot, false, false, false, false,
         false, false, false, false, false, {}, {}, 0x20000000, {},
@@ -61,8 +62,9 @@ static int TestDocRunKey(int argc, char **argv, bool reference)
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocSaveKeyProbe.HC",
                             "DocSaveKeyProbe.HC");
     }
-    CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
-    vm.Connect();
+    const auto *accel=reference ? nullptr : std::getenv("FRAME_ACCEL");
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
+    vm.Connect(accel);
     DriveCharacterGraphics(
         vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference,
         false, false, false, false, false, false, false, false, {}, {},
