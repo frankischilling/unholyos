@@ -1,5 +1,5 @@
 // Keep the live HolyC source link and exercise the native DVD fallback.
-Bool NativeLinkRow(U8 *link,U8 *path,U8 *signature,CHashFun *f=NULL)
+Bool NativeLinkRow(U8 *link,U8 *path,U8 *signature,CHashSrcSym *f=NULL)
 {
   U8 *saved,*file=NULL,*text;
   I64 kind=-1,line=0;
@@ -397,6 +397,19 @@ U0 DocNativeLinks()
 }
 
 DocNativeLinks;
+
+Bool HeapClassRow(U8 *name)
+{
+  CHashSrcSym *sym=HashFind(name,Fs->hash_table,HTT_CLASS);
+  U8 *link=MStrPrint("MN:%s",name),*sig=MStrPrint("struct %s",name);
+  Bool ok=sym && sym->src_link && NativeLinkRow(link,":/Kernel/KernelA.UHPP",sig,sym) &&
+          sym->src_link;
+  Free(link);
+  Free(sig);
+  return ok;
+}
+
+"Heap class rows %d DONE\n",HeapClassRow("CMemUnused") && HeapClassRow("CMemUsed");
 
 // The dollar command must stay literal when DocType inserts a source file.
 U0 NativeSourceType()

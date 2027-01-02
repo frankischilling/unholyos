@@ -1744,7 +1744,12 @@ base address at byte 6. The boot test checks the source line, help topic
 and visibility of all 164 classes and unions in `KernelA.HH` and both
 classes in `CompilerA.HH`. The normal heap configuration selects the
 declarations of `CMemUnused` and `CMemUsed` after `#else`. The test
-checks selected layouts separately. In DolDoc, `MN:COptReg` opens
+checks selected layouts separately. DolDoc follows the active HolyC
+declaration for both heap records. If the live link is absent, the
+index points to the corresponding struct in `Kernel/KernelA.UHPP`.
+Unique native type aliases such as `CTemplateAddr` and `GrCurveDraw`
+open their declarations. An alias leaves an existing HolyC entry such
+as `CFifoU8` intact. In DolDoc, `MN:COptReg` opens
 `Compiler/CompilerA.HH` and `FF:::/Compiler/CompilerA.UHPP,struct COptReg`
 opens its native counterpart.
 
