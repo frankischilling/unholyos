@@ -3,6 +3,7 @@
 
 // Based on Terry A. Davis's public-domain Compiler/UAsm.HC.
 CUAsmGlbls uasm;
+extern "C" void _MALLOC(),PrintHC();
 constexpr uint64_t INS64_ARG_MASK =
     0x0880888880ULL | (1ULL << ARGT_ST0) | (1ULL << ARGT_STI);
 
@@ -64,13 +65,16 @@ extern "C" int64_t InstEntriesCompareCpp(const CInst *tmpins1,const CInst *tmpin
   return InstEntriesCompare(*tmpins1,*tmpins2,uasm.ins64_arg_mask);
 }
 
+template<bool live>
 static int64_t InstPtrCompare(const void *a,const void *b)
 {
   return InstEntriesCompare(**static_cast<const CInst *const *>(a),
-                            **static_cast<const CInst *const *>(b),INS64_ARG_MASK);
+                            **static_cast<const CInst *const *>(b),
+                            live ? uasm.ins64_arg_mask : INS64_ARG_MASK);
 }
 
-static bool UAsmHashLoad(CUAsmGlbls &dst,const CHashTable &hash,CHeapCtrl *heap)
+static bool UAsmHashLoad(CUAsmGlbls &dst,const CHashTable &hash,CHeapCtrl *heap,
+                         CExeFrame frame={})
 {
   dst.ins64_arg_mask=INS64_ARG_MASK;
   dst.signed_arg_mask=0xFE;
@@ -90,13 +94,18 @@ static bool UAsmHashLoad(CUAsmGlbls &dst,const CHashTable &hash,CHeapCtrl *heap)
       }
   // A dictionary can contain only legacy instructions. UAsmHashLoad
   // still allocates both tables and publishes the zero count.
-  auto **legacy=reinterpret_cast<const CInst **>(
-      MAlloc(dst.table_16_32_entries*sizeof(CInst *),heap));
+  const auto table=[&](int64_t count) {
+    const auto size=count*sizeof(CInst *);
+    if (frame.execute)
+      return reinterpret_cast<const CInst **>(
+          frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,0));
+    return reinterpret_cast<const CInst **>(MAlloc(size,heap));
+  };
+  auto **legacy=table(dst.table_16_32_entries);
   if (!legacy)
     return false;
   dst.table_16_32=legacy;
-  auto **wide=reinterpret_cast<const CInst **>(
-      MAlloc(dst.table_64_entries*sizeof(CInst *),heap));
+  auto **wide=table(dst.table_64_entries);
   if (!wide)
     return false;
   dst.table_64=wide;
@@ -113,8 +122,10 @@ static bool UAsmHashLoad(CUAsmGlbls &dst,const CHashTable &hash,CHeapCtrl *heap)
             dst.table_64[b++]=&ins[j];
         }
       }
-  QSortNative(dst.table_16_32,a,sizeof(CInst *),InstPtrCompare);
-  QSortNative(dst.table_64,b,sizeof(CInst *),InstPtrCompare);
+  // A heap callback can edit the public mask before either sort.
+  const auto compare=frame.execute ? InstPtrCompare<true> : InstPtrCompare<false>;
+  QSortNative(dst.table_16_32,a,sizeof(CInst *),compare);
+  QSortNative(dst.table_64,b,sizeof(CInst *),compare);
   return true;
 }
 
@@ -130,12 +141,17 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
   return true;
 }
 
-extern "C" void UAsmHashLoadCpp()
+extern "C" void UAsmHashLoadFrameCpp(CExeFrame frame)
 {
   // Compiler/UAsm.HC publishes the counts before either allocation and
   // stores the legacy table before requesting the 64-bit table.
-  if (cmp.asm_hash && !UAsmHashLoad(uasm,*cmp.asm_hash,CurrentTask()->data_heap))
+  if (cmp.asm_hash && !UAsmHashLoad(uasm,*cmp.asm_hash,CurrentTask()->data_heap,frame))
     RaiseHolyC(0x6D654D74754FULL);
+}
+
+extern "C" void UAsmHashLoadCpp()
+{
+  UAsmHashLoadFrameCpp({});
 }
 
 struct CUiOut
@@ -696,29 +712,35 @@ extern "C" void UiCpp(char *buf,const uint8_t **rip,int64_t seg_size,
   *rip=start+n;
 }
 
-extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size,
+                               CExeFrame frame)
 {
   char buf[1024];
-  if (!rip) return rip;
-  PutS("$HL,1$");
-  while (cnt>0) {
+  frame.Invoke("$HL,1$",PrintHC,0);
+  while (rip && cnt>0) {
     --cnt;
     UiCpp(buf,&rip,seg_size,nullptr,false);
-    PutS(buf);
+    frame.Invoke("%s",PrintHC,1,buf);
   }
-  PutS("$HL,0$");
+  frame.Invoke("$HL,0$",PrintHC,0);
   return rip;
 }
 
-static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
+static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded,
+                  CExeFrame frame={})
 {
-  if (!rip) return 0;
   int64_t i = 0;
   char buf[1024];
-  PutS("$HL,1$");
-  while (cnt > 0) {
+  if (frame.execute)
+    frame.Invoke("$HL,1$",PrintHC,0);
+  else
+    PutS("$HL,1$");
+  while (rip && cnt > 0) {
     auto size=UiListing(buf,rip,bounded ? size_t(cnt) : SIZE_MAX,seg_size,nullptr);
-    PutS(buf);
+    if (frame.execute)
+      frame.Invoke("%s",PrintHC,1,buf);
+    else
+      PutS(buf);
     ++i;
     // A live table may select the empty REP_OUTSB record. Ui leaves
     // RIP unchanged, so a byte-count listing cannot advance past it.
@@ -727,20 +749,25 @@ static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
     rip+=size;
     cnt-=size;
   }
-  PutS("$HL,0$");
+  if (frame.execute)
+    frame.Invoke("$HL,0$",PrintHC,0);
+  else
+    PutS("$HL,0$");
   return i;
 }
 
-extern "C" int64_t UnBodyCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+extern "C" int64_t UnBodyCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size,
+                             CExeFrame frame)
 {
-  return Un(rip,cnt,seg_size,false);
+  return Un(rip,cnt,seg_size,false,frame);
 }
 
 extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
 {
-  if (rip && seg_size==16)
+  if (!rip) return 0;
+  if (seg_size==16)
     PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
-  return UnBodyCpp(rip,cnt,seg_size);
+  return Un(rip,cnt,seg_size,false);
 }
 
 void TraceCode(const uint8_t *code,size_t bytes)

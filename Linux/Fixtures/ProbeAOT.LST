@@ -108,6 +108,7 @@ AsmMemberOffsetProbe
 UAsmNativeProbe
 UAsmOrderProbe
 UAsmListingProbe
+UAsmFrames
 UAsmOperandProbe
 FunRepProbe
 RegVarImgProbe

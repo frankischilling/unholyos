@@ -1,15 +1,16 @@
 %include "Kernel/KernelA.inc"
 
 BITS 64
+EXTERN _FREE,_MALLOC
 SECTION .text
 GLOBAL InstEntriesCompareHC,InstEntryFindHC,UAsmHashLoadHC
-EXTERN InstEntriesCompareCpp,InstEntryFindCpp,UAsmHashLoadCpp
+EXTERN InstEntriesCompareCpp,InstEntryFindCpp,UAsmHashLoadFrameCpp
 GLOBAL UiHC,UHC,UnHC
 EXTERN UiCpp,UCpp,UnBodyCpp,PrintWarnHC
 
 HOLYC_CPP InstEntriesCompareHC,InstEntriesCompareCpp,2
 HOLYC_CPP InstEntryFindHC,InstEntryFindCpp,3
-HOLYC_CPP UAsmHashLoadHC,UAsmHashLoadCpp,0
+HOLYC_COMMAND UAsmHashLoadHC,UAsmHashLoadFrameCpp,0,0,HC_CALL_PRINT_HEAP
 HOLYC_CPP UiHC,UiCpp,5
 
 ; Keep the PrintWarn return address inside U or Un for Caller.
@@ -26,8 +27,11 @@ HOLYC_CPP UiHC,UiCpp,5
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]
 	MOV	RDX,[RBP+32]
+	MOV	RCX,RBP
+	LEA	R8,[REL .execute]
 	HC_FRAME_CALL %1
 	RET	24
+	HC_COMMAND_EXECUTE HC_CALL_PRINT_HEAP
 %endmacro
 
 UHC:
