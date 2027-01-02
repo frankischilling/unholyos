@@ -38,7 +38,7 @@ static void DriveDataBase(CMonitor &vm, const fs::path &dir,
 {
   auto test=TerminalProbe(vm,dir,boot,"database-text.bin",reference);
   auto key=[&](const std::string &name) { TapGuestKey(vm,name,35ms,65ms); };
-  auto type=[&](std::string_view text) { test.type_command(text); };
+  auto type=[&](std::string_view text) { test.type(text); };
   auto cmd=[&](const std::string &text) {
     if (reference)
       test.cmd(text);

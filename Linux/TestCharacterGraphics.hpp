@@ -817,22 +817,12 @@ struct CCharacterGraphicsTest
       TapGuestKey(vm,name,hold,interval);
   }
 
-  void type(std::string_view text, bool command = false)
+  void type(std::string_view text)
   {
-    if (!reference && (widget() || desktop==CDesktopTest::SpriteCode ||
-                       desktop==CDesktopTest::DocGraphics ||
-                       desktop==CDesktopTest::SpriteResourceActions))
-      TypeTerminalCommand(vm,text);
-    else
-      TypeGuestText(vm, text, command && !reference);
-  }
-
-  void type_command(std::string_view text)
-  {
-    // Only the command line uses grouped key events. Held keys and
-    // shortcuts still go through the normal keyboard path.
+    // Batch text through the same PS/2 FIFO as terminal commands. The
+    // original DVD uses timed keys because it lacks the kernel export.
     if (reference)
-      type(text);
+      TypeGuestText(vm,text,false);
     else
       TypeTerminalCommand(vm,text);
   }
@@ -847,7 +837,7 @@ struct CCharacterGraphicsTest
 
   void raw_cmd(std::string_view text)
   {
-    type_command(text);
+    type(text);
     command_enter();
   }
 
@@ -895,10 +885,11 @@ struct CCharacterGraphicsTest
 
   // DocRecalc marks the cursor in gr.text_base after drawing the text.
   // visible() adds a newline after each row of 80 cells.
+  static constexpr uint32_t DOCET_BLINK=0x10000000;
+
   static bool cursor_after_prompt(const Cells &cells,std::string_view text,
                                   std::string_view result,std::string_view prompt)
   {
-    constexpr uint32_t DOCET_BLINK=0x10000000;
     auto pos=text.rfind(result);
     if (pos==text.npos || (pos=text.find(prompt,pos+result.size()))==text.npos)
       return false;
@@ -968,7 +959,7 @@ struct CCharacterGraphicsTest
       prompt_command(line);
       return;
     }
-    type_command(line);
+    type(line);
     wait_text(line);
     command_enter();
   }
@@ -997,7 +988,7 @@ struct CCharacterGraphicsTest
     };
     wait([&](const Cells &cells) {return input(cells).empty();},
          "Missing prompt before terminal command");
-    type_command(line);
+    type(line);
     for (unsigned attempt=0;attempt<2;++attempt) {
       std::string echo;
       // The keyboard FIFO can drain before the terminal redraws. Never

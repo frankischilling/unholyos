@@ -110,7 +110,7 @@ inline void VerifyCommExample(CCharacterGraphicsTest &test)
     test.upload("Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC",true);
   else {
     constexpr std::string_view line=R"hc(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");)hc";
-    test.type_command(line);
+    test.type(line);
     test.wait_text(line);
     // Start reading as soon as Enter goes down. The example sends a
     // character every 10 ms and the normal key delay spans six bytes.

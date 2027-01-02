@@ -816,10 +816,25 @@ inline void CCharacterGraphicsTest::RunMouseMenuFocus()
       R"({"execute":"input-send-event","arguments":{"events":[)"
       R"({"type":"rel","data":{"axis":"y","value":20}},)"
       R"({"type":"btn","data":{"button":"left","down":false}}]}})");
-  wait([&](const Cells &) {
-    return !ReadPhysical<1>(vm, fields[2], 'b')[0] &&
-          ReadPhysical<4>(vm, fields[1])==std::array<uint64_t,4>{0,22,0,202};
-  }, "The mouse menu did not send the release position's command to the new focus");
+  for (unsigned attempt=0;;attempt++) {
+    const auto menu=ReadPhysical<1>(vm,fields[2],'b')[0];
+    const auto result=ReadPhysical<4>(vm,fields[1]);
+    if (!menu && result==std::array<uint64_t,4>{0,22,0,202})
+      break;
+    if (attempt==180) {
+      const auto xy=ReadPhysical<2>(vm,mouse[0]);
+      const auto active=focus();
+      std::ostringstream error;
+      error<<"The mouse menu did not send the release position's command to the new focus\n"
+           <<"Pointer "<<xy[0]<<','<<xy[1]<<", left "<<ReadPhysical<1>(vm,buttons[1],'b')[0]
+           <<", menu "<<menu<<", focus "
+           <<(active==tasks[0]?"first":active==tasks[1]?"second":"other")
+           <<", commands "<<result[0]<<'/'<<result[2]<<" and "<<result[1]<<'/'<<result[3]
+           <<'\n'<<visible(capture());
+      throw std::runtime_error(error.str());
+    }
+    std::this_thread::sleep_for(30ms);
+  }
   Check(ReadPhysical<2>(vm, mouse[0])==std::array<uint64_t,2>{40,18},
         "The mouse menu did not process movement in the release packet");
   key("q");

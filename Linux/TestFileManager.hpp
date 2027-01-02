@@ -73,7 +73,7 @@ inline void CCharacterGraphicsTest::RunFileManager()
            text.find("B:/Pick>\"Cancel") != std::string::npos &&
            input_ready(tasks,false,TASKF_IDLE);
   }, "Cancelling the picker did not restore the terminal input");
-  type_command("OK\\n\";");
+  type("OK\\n\";");
   wait_text("B:/Pick>\"CancelOK\\n\";");
   key("ret");
   wait_text("CancelOK ");

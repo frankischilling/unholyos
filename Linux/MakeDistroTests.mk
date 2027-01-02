@@ -529,6 +529,7 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-window-pointer test-webcam-window test-window-border-unwind \
                 test-window-pixel-bounds test-window-doc-release-unwind test-window-grab-unwind \
                 test-window-grab test-window-zbuf test-tour-type \
+                test-budget test-window-pump test-pan-text test-font-editor \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
                 test-sprite-code test-sprite-text test-sprite-geometry test-sprite-curves \
