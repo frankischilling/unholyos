@@ -83,6 +83,9 @@ static void VerifyWindowPointer(CCharacterGraphicsTest &t,
          "The desktop grab did not release");
   std::cout << "The desktop scrolled 48,24 and reset over the terminal\n";
 
+  // Desktop grabs bypass WinQueIPMsgs. Only the border drags below
+  // can wait for the sampled mouse state.
+  t.border_input=!t.reference;
   t.cmd("WinBorder(ON);WinHorz(3,52);WinVert(8,42);WinToTop;0;");
   t.wait(
       [&](const auto &) {

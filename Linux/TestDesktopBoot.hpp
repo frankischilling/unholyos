@@ -17,7 +17,8 @@ struct CDesktopBoot
     const auto *batch=std::getenv("CI_TERMINAL_DVD");
     kvm=machine=="pc,accel=kvm" || machine=="pc,accel=kvm:tcg";
     if (!root || !*root || !plain_dvd ||
-        (terminal ? media.filename()!="unholyos-test.iso" && (!batch || media!=batch) :
+        (terminal ? media.filename()!="unholyos-test.iso" && media.filename()!="unholyos.iso" &&
+                    (!batch || media!=batch) :
          media.filename()!="unholyos.iso" && media.filename()!="unholyos-probes.iso") ||
         (!kvm && machine!="pc" && machine!="pc,accel=tcg"))
       return;

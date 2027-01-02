@@ -151,7 +151,9 @@ static int TestBootRAM(char **argv,std::string_view mode)
       wait_desktop();
       if (hd)
         test.wait_text("RAM Once passed");
-      test.cmd(R"("RAM complete %d %d %d\n",sys_boot_src.u16[0],mp_cnt,6*7;)");
+      // BootRAM starts a new terminal. Keep the file checks below within
+      // its viewport, just as on the first boot.
+      test.cmd(R"(WinMax;"RAM complete %d %d %d\n",sys_boot_src.u16[0],mp_cnt,6*7;)");
       test.wait_text(std::string("RAM complete 2 ")+cpus+" 42");
       verify_ram();
       test.snapshot("after");
@@ -168,7 +170,7 @@ static int TestBootRAM(char **argv,std::string_view mode)
         const auto traps=ReadPhysical<2>(vm,old_entry);
         Check(traps[0]==0xCCCCCCCCCCCCCCCC && traps[1]==traps[0],
               "Replacement kernel did not trap the old entry address");
-        test.cmd(R"("RAM again %d %d\n",sys_boot_src.u16[0],Bt(&sys_run_level,RLf_VGA);)");
+        test.cmd(R"(WinMax;"RAM again %d %d\n",sys_boot_src.u16[0],Bt(&sys_run_level,RLf_VGA);)");
         test.wait_text("RAM again 2 1");
         verify_ram();
       }

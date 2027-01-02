@@ -516,6 +516,9 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-compiler-failures-desktop test-compiler-failures-adam-core \
                 test-boot-ram-dvd test-boot-ram-hd test-startos-dvd test-startos-hd \
                 test-supplemental-hymns test-supplemental-hymns-hd test-doldoc-sprite-menu \
+                test-window-pointer test-webcam-window test-window-border-unwind \
+                test-window-pixel-bounds test-window-doc-release-unwind test-window-grab-unwind \
+                test-window-grab test-window-zbuf test-tour-type \
                 test-kernel-cfg-ide test-kernel-cfg-explicit-ide \
                 test-sprite-drawing test-sprite-bitmap test-sprite-mesh-editor \
                 test-sprite-code test-sprite-text test-sprite-geometry test-sprite-curves \
