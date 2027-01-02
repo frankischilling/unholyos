@@ -124,7 +124,6 @@ Free(vm_adam_line);
   start+="\n"+Source("DirectoryWalk.HC");
   start+="\n"+Source("MakeDirectories.HC");
   start+="\n"+Source("DocFileFrames.HC");
-  start+="\n"+Source("PopupFrames.HC");
   start+="\n"+Source("DocFileCalls.HC");
   start+="\n"+Source("DocFindStorage.HC");
   start+="\n"+Source("DocSkipRun.HC");
@@ -201,6 +200,7 @@ Free(vm_adam_line);
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeapFrames.HC");
   start+="\n"+JobFrames();
+  start+="\n"+Source("PopupFrames.HC");
   start+="\n"+Source("HomeFrames.HC");
   start+="\n"+Source("RegistryFrames.HC");
   start+="\n"+Source("MacroInputFrames.HC");
@@ -582,7 +582,6 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Short writes ","FF FF"},
       {"Large counts ","7 7 DONE"},
       {"File link frames ","FF DONE"},
-      {"Popup frames ","3FFF DONE"},
       {"Doc file calls ","3FFFFFFFF 3FFFFFFFF 3FFFFFFFF DONE"},
       {"Find storage ","FFF FFF FFF DONE"},
       {"Doc skip run ","3F DONE"},
@@ -642,6 +641,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Input frames ","3FF 3FFF DONE"},{"ODE frames ","1FFFF DONE"},
       {"Screen frames ","7F DONE"},{"Heap reuse ","7F FF DONE"},
       {"Heap frames ","7FFF DONE"},{"Job frames ","FFFFFFFFFFFFFFF DONE"},
+      {"Popup frames ","3FFF 7F DONE"},
       {"Home frames ","33F 3FF DONE"},
       {"Registry frames ","1FFFFF DONE"},
       {"Macro input frames ","1F DONE"},
