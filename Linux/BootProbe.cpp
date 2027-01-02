@@ -1892,8 +1892,13 @@ void BootProbe()
     }
     BootSoundReport(dvd, task);
     BootFileOkay(dvd, inputs.path_date_offset_probe);
+    // The serial prompts read keystrokes. Raw echo never edits a DolDoc line.
+    const auto saved_getstr2=fp_getstr2;
+    if (IsRawCpp())
+      fp_getstr2=reinterpret_cast<uintptr_t>(SysGetStr2HC);
     if (BootFileOkay(dvd,inputs.path_prompt_probe))
       BootFileOkay(dvd,inputs.path_prompt);
+    fp_getstr2=saved_getstr2;
     BootFileOkay(dvd, inputs.path_asm_listing_scope);
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
