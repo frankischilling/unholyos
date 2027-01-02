@@ -219,7 +219,7 @@ extern "C" bool DocScrollCpp(uint8_t val, CDoc *doc)
   return DocShowFlag<DOCF_NO_SCROLL_BARS>(val,doc);
 }
 
-extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc)
+extern "C" void DocCollapseCpp(uint8_t collapse,CDoc *doc,CExeFrame frame)
 {
   if (!(doc=DocRecalcTarget(doc)))
     return;
@@ -231,7 +231,10 @@ extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc)
       else
         entry->de_flags &= ~DOCEF_CHECKED_COLLAPSED;
     }
-  DocRecalc(*doc);
+  if (frame.execute && doc_imports.DocRecalc)
+    frame.Invoke(doc,doc_imports.DocRecalc,RECALCt_NORMAL);
+  else
+    DocRecalc(*doc);
 }
 
 extern "C" int64_t DocMaxCpp(int64_t entries)

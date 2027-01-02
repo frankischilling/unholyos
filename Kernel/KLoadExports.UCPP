@@ -412,9 +412,9 @@ void MenuPushHC();
 void MenuFilePushHC();
 void MenuPopHC();
 void Char2KeyNameHC(), ScanCode2KeyNameHC(), PopUp1HC(), PopUpOkHC();
-void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFileEdHC(),
-     PlainHC(), DocLinkChkHC(), DocLinkFileHC(), AdamFileHC(), PopUpFileHC(),
-     PopUpRunFileHC(), EdLinkCvtHC(), DocCenterHC(), DocCollapseHC();
+void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), PlainHC(),
+     AdamFileHC(), PopUpFileHC(), PopUpRunFileHC(), DocCenterHC(), DocCollapseHC();
+void DocReadHomeHC(),FileNameAbsLinkHC();
 void WinBorderHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();

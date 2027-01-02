@@ -188,6 +188,10 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   key("ret");
   wait_text("The code is no longer managed.");
   choose("OKAY");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("The code is no longer managed.")==std::string::npos &&
+           input_ready(tasks,false);
+  }, "The editor did not regain focus after inserting the slider");
   key("shift-esc");
   wait_text(prompt);
   const auto slider = save("CTS", "code-slider.HC");

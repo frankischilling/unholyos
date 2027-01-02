@@ -120,13 +120,9 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
   if (!doc)
     doc=DocNewCpp(path,task);
   if (doc) {
-    if (frame.execute && path) {
-      size_t n=StrLen(path);
-      if (n>=sizeof(doc->filename.name))
-        n=sizeof(doc->filename.name)-1;
-      MemCpy(doc->filename.name,path,n);
-      doc->filename.name[n]=0;
-    } else
+    if (frame.execute)
+      DocSetFilename(*doc,path);
+    else
       doc->flags|=flags;
     // Source dollars (including NASM $ and $$) are literal text.
     const bool source=DocSourceMode(doc->filename.name)!=DocSource::Default;

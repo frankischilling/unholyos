@@ -5259,6 +5259,23 @@ and saves. Both adapters share the public routine's return sites. The
 public HolyC entries keep their original arguments. Explicit source
 links still open the archive.
 
+The five HolyC commands from `Adam/DolDoc/DocLink.HC` load from
+`Compiler.BIN` with the search commands and source lookup code. The
+editor and terminal get their entry points from `DocImportsBind`.
+The private Home entries still share the public return sites. The
+module keeps its own exception guard so `SysTry` and `SysUntry` return
+to `DocFileEd`. This keeps the heap-debug kernel below the DVD loader
+at `0x96600`.
+
+For a file on disk, `DocFileEd` copies the path twice. `StrLastRem` leaves
+the directory in the first buffer and the basename in the second. The
+editor frees both in that order after rejecting a bad name or returning
+from `DocRead`. A throw during the read leaves both buffers in the task
+heap. [DocFileFrames.HC](../Linux/Fixtures/DocFileFrames.HC) checks this
+sequence and follows the calls through `DocCenter`, `DocCollapse` and
+`DocDel`. A document with no explicit name uses `blkdev.tmp_filename`.
+When that pointer is null, `DocNew` leaves the name empty.
+
 On a read error, `DocFileEd` restores `Silent` and leaves the requested
 line alone. The catch in `Adam/DolDoc/DocLink.HC` leaves
 `Fs->catch_except` clear, so the caller of `DocFileEd`, `Ed` or `Plain`

@@ -1,4 +1,4 @@
-#include "DolDoc.UHPP"
+#include "DocSource.UHPP"
 #include "../../Kernel/KExts.UHPP"
 #include "../Menu.UHPP"
 #include "../Ctrls/CtrlsA.UHPP"
@@ -154,11 +154,11 @@ extern "C" int64_t PopUpTermRightCpp(const char *header,CExeFrame frame)
   return res;
 }
 
-extern "C" void DocEntryLinkHC(),DocLinkFileHC(),EdHC(),PopUpEdHC(),_FREE();
+extern "C" void EdHC(),PopUpEdHC(),_FREE();
 
 extern "C" int64_t EdLeftClickLinkCpp(CDoc *doc,CDocEntryBase *entry,CExeFrame frame)
 {
-  auto *st=reinterpret_cast<char *>(frame.Invoke(doc,DocEntryLinkHC,entry));
+  auto *st=reinterpret_cast<char *>(frame.Invoke(doc,doc_imports.DocEntryLink,entry));
   if (!st)
     return 0;
   frame.Invoke(doc,DocUnlockHC);
@@ -177,8 +177,8 @@ static bool TermRightCheck(const char *file,const char *mask,const char *warning
 extern "C" int64_t TermRightClickLinkCpp(CDoc *doc,CDocEntryBase *doc_e,CExeFrame frame)
 {
   bool send_new_line = false, res = false;
-  auto *st2=reinterpret_cast<char *>(frame.Invoke(doc,DocEntryLinkHC,doc_e));
-  auto *st=st2 ? reinterpret_cast<char *>(frame.Invoke(st2,DocLinkFileHC,0)) : nullptr;
+  auto *st2=reinterpret_cast<char *>(frame.Invoke(doc,doc_imports.DocEntryLink,doc_e));
+  auto *st=st2 ? reinterpret_cast<char *>(frame.Invoke(st2,doc_imports.DocLinkFile,0)) : nullptr;
   if (st) {
     frame.Invoke(doc,DocUnlockHC);
     const int64_t action=frame.Invoke(st,PopUpTermRightHC);

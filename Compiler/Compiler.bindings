@@ -562,6 +562,11 @@ export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
 export DocLinkFallbackModule __unholyos_sysv.DocLinkFallback
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
+export _Z15DocDefineSourceRK11CHashSrcSym __unholyos_sysv.DocDefineSource
+export DocEntryLinkCpp __unholyos_sysv.DocEntryLinkCpp
+export DocLinkFileCpp __unholyos_sysv.DocLinkFileCpp
+export _Z19DocEntryLinkCheckedP4CDocP13CDocEntryBaseRm __unholyos_sysv.DocEntryLinkChecked
+export _Z18DocLinkFileCheckedPKcP5CTaskRm __unholyos_sysv.DocLinkFileChecked
 export DocDblBufStartHC DocDblBufStart
 export DocDblBufEndHC DocDblBufEnd
 export DocDblBufSwapHC DocDblBufSwap
@@ -883,6 +888,13 @@ export PopUpRangeI64HC PopUpRangeI64
 export PopUpRangeF64HC PopUpRangeF64
 export PopUpRangeF64ExpHC PopUpRangeF64Exp
 export PopUpRangeF64LogHC PopUpRangeF64Log
+export DocEntryLinkHC DocEntryLink
+export DocFileEdHC DocFileEd
+export EdLinkCvtHC EdLinkCvt
+export DocLinkChkHC DocLinkChk
+export DocLinkFileHC DocLinkFile
+export EdLinkCvtHomeHC __unholyos_holyc.EdLinkCvtHome
+export DocFileEdHomeHC __unholyos_holyc.DocFileEdHome
 export DocGoToLineHC DocGoToLine
 export DocFindHC DocFind
 export DocAnchorFindHC DocAnchorFind
@@ -1010,7 +1022,7 @@ import native KbdTypeMaticCpp __unholyos_sysv.KbdTypeMaticCpp
 import native KeyDevAddCpp __unholyos_sysv.KeyDevAddCpp
 import native HashEntrySizeCpp __unholyos_sysv.HashEntrySizeCpp
 import native HashTypeNumCpp __unholyos_sysv.HashTypeNumCpp
-import native _Z15DocDefineSourceRK11CHashSrcSym __unholyos_sysv.DocDefineSource
+import native _Z10FunSegFindmRm __unholyos_sysv.FunSegFind
 import native _Z16HashSourceSymbolPK5CHash __unholyos_sysv.HashSourceSymbol
 import native NativeMapBase __unholyos_sysv.NativeMapBase
 import native _Z9PathDriveRK5CTaskc __unholyos_sysv.PathDrive
@@ -1483,10 +1495,11 @@ import holyc DocDelToNumHC DocDelToNum
 import holyc SysSymImportsResolveHC SysSymImportsResolve
 import holyc SysTryHC SysTry
 import holyc SysUntryHC SysUntry
-import holyc DocEntryLinkHC DocEntryLink
-import holyc DocLinkFileHC DocLinkFile
+import holyc DocEdHC DocEd
+import holyc DocCollapseHC DocCollapse
+import holyc DocReadHomeHC __unholyos_holyc.DocReadHome
+import holyc FileNameAbsLinkHC __unholyos_holyc.FileNameAbsLink
 import holyc DirFileHC DirFile
-import holyc DocLinkChkHC DocLinkChk
 import holyc _CALL _CALL
 import holyc _MEMCMP _MEMCMP
 import holyc DocLockHC DocLock

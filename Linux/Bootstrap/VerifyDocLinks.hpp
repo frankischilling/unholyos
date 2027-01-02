@@ -556,11 +556,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Kernel/BlkDev/DskDirA","SK_","Kernel/BlkDev/DskDirA.UCPP",2);
   constants("Kernel/KMathB","LIN_CONGRUE_","Kernel/KernelA.inc",2);
   constants("Kernel/KCfg","CFG_","Kernel/KCfgImage.UHPP",11,"CFG_HELP");
+  check(destination("DocLinkBaseName"),"static const char *DocLinkBaseName(const char *path)");
   Require(destination("CFG_HELP")=="Kernel/KCfg.HC,18",
           "CFG_HELP shares its value with CFG_OPTIONS_NUM but has its own source");
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CP","Char2ScanCodeH","MsSetCPp",".resume",
-                         "RAND_ENTRy","RandI16H","HEAP_QUER","HeapLogActive","DocLinkBaseName",
+                         "RAND_ENTRy","RandI16H","HEAP_QUER","HeapLogActive","Digit",
                          "CDC_WIDTH","MODULE_SIZE","HC_MAX_ENTRY_ARGS","HC_KERNEL_ARGS",
                          "HC_SHARED_RETURNS","MEMSET_U8_BYTES","VGA_RUN_BYTES","sample_bits"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);

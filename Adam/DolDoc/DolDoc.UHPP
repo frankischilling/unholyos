@@ -192,6 +192,18 @@ inline CDocEntry *CPlainParse::NewEntry()
   return entry;
 }
 
+inline void DocSetFilename(CDoc &doc,const char *src)
+{
+  auto &name=doc.filename.name;
+  size_t i=0;
+  if (src)
+    while (i+1<sizeof(name) && src[i]) {
+      name[i]=src[i];
+      ++i;
+    }
+  name[i]=0;
+}
+
 inline void DocEntryFree(void *p,CExeFrame frame)
 {
   if (frame.execute)
@@ -277,7 +289,7 @@ extern "C" void DocTopCpp(CDoc *doc,CExeFrame frame={});
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
 extern "C" void DocCenterCpp(CDoc *doc,int64_t recalc_flags,CExeFrame frame={});
-extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
+extern "C" void DocCollapseCpp(uint8_t collapse,CDoc *doc,CExeFrame frame={});
 extern "C" bool DocCursorCpp(uint8_t show, CDoc *doc);
 extern "C" bool DocHighlightCursorCpp(uint8_t show, CDoc *doc);
 extern "C" bool DocScrollCpp(uint8_t val, CDoc *doc);
@@ -338,7 +350,6 @@ extern "C" int64_t EdLinkCvtPaths(const char *link_st,char **filename,char **nee
 char *DocDefineSource(const CHashSrcSym &sym);
 char *DocLinkFileChecked(const char *link_st,CTask *mem_task,uint64_t &error);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
-bool DocNativeSource(const char *filename);
 
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" int64_t PopUpPickDefineSubCpp(const char *name);

@@ -119,10 +119,9 @@ struct CDocImports
 {
   uintptr_t DocUnlock, DocBottom, DocGetStr2, DocEntryRun;
   void (*DocPrintPartialData)(CDoc *doc,const char *text);
-  char *(*DocLinkFallback)(char *path,char **edit_name);
-  char *(*DocLinkSymbol)(const char *name,const char *filename);
+  void (*EdLinkCvtHome)(),(*DocFileEdHome)();
   uintptr_t DocHelpIdx,DocPrintPartial,MountFile;
-  uintptr_t DocGoToLine,DocFind,DocAnchorFind;
+  void (*DocFileEd)(),(*DocEntryLink)(),(*DocLinkFile)();
   uintptr_t DocInit,KDDocPutKey;
   void (*DocPutKey)(CDoc *doc,int64_t ch,int64_t sc);
   uintptr_t ClassMemberLstDel;
