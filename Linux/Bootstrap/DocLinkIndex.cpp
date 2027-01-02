@@ -983,8 +983,10 @@ try {
   // Index module exports before merging in HolyC declarations. In
   // particular, LexStmt2Bin has different native and HolyC entry points.
   for (const auto &[label,definition]:bindings.modules) {
+    // A native export can be an assembly adapter for a HolyC command.
     const auto &table=bodies.contains(definition) ? bodies :
-                      names.contains(definition) ? names : globals;
+                      names.contains(definition) ? names :
+                      globals.contains(definition) ? globals : imports;
     auto it=table.find(definition);
     if (it==table.end() || it->second.ambiguous)
       throw std::runtime_error("No unique native definition for "+label+" ("+definition+")");

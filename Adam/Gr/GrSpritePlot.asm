@@ -7,7 +7,7 @@ GLOBAL Sprite3HC,Sprite3BHC,DocSpriteHC,SpriteHC
 GLOBAL Sprite3Mat4x4BHC,Sprite3XBHC,Sprite3YBHC,Sprite3ZBHC
 GLOBAL SpriteExtentsHC,Sprite2DCHC,SpriteInterpolateHC
 GLOBAL SpriteAngleBlend:function (SpriteAngleBlend.end-SpriteAngleBlend)
-EXTERN Sprite3Cpp,Sprite3BCpp,DocSpriteCpp,SpriteCpp
+EXTERN Sprite3Cpp,Sprite3BCpp,DocSpriteGuestCpp,SpriteGuestCpp
 EXTERN Sprite3Mat4x4BCpp,Sprite3XBCpp,Sprite3YBCpp,Sprite3ZBCpp
 EXTERN SpriteExtentsCpp,Sprite2DCCpp,SpriteInterpolateCpp
 
@@ -40,5 +40,8 @@ SpriteAngleBlend:
 .end:
 .scale: DD 4294967296.0
 
-HOLYC_CPP DocSpriteHC,DocSpriteCpp,3
-HOLYC_CPP SpriteHC,SpriteCpp,2
+HOLYC_COMMAND DocSpriteHC,DocSpriteGuestCpp,3,0,HC_CALL_PRINT_HEAP
+HOLYC_COMMAND SpriteHC,SpriteGuestCpp,2,0,HC_CALL_PRINT_HEAP
+
+SPRITE_DRAW_IMPORT DocSpriteCpp,DocSpriteHC,3
+SPRITE_DRAW_IMPORT SpriteCpp,SpriteHC,2

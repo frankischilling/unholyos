@@ -60,7 +60,7 @@ HOLYC_CPP SpriteTransformHC,SpriteTransformCpp,2
 
 GLOBAL SpriteEditorImports:function (SpriteEditorImports.end-SpriteEditorImports)
 EXTERN SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
-EXTERN DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
+EXTERN MAllocIdentCpp,SpriteElem2SummaryCpp
 EXTERN DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp.kernel
 EXTERN DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
 EXTERN PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp
@@ -76,7 +76,7 @@ SpriteEditorImports:
 SECTION .rodata ALIGN=4
 SpriteEditorServiceTable:
 		DD	SettingsPushCpp,SettingsPopCpp,AutoCompleteCpp,RefreshCpp,DocDataFmtCpp
-		DD	DocSpriteCpp,DocBinsValidateCpp,MAllocIdentCpp,SpriteElem2SummaryCpp
+		DD	MAllocIdentCpp,SpriteElem2SummaryCpp
 		DD	DocClearCpp,DocHighlightCursorCpp,TaskValidateCpp,ViewCpp,DocPutCpp.kernel
 		DD	DCAliasCpp,DCDelCpp,DCFillCpp,GrRectCpp,GrBorderCpp,BlinkCpp,ScanMsgCpp
 		DD	PopUpTransformCpp,Mat4x4MulXYZCpp,Mat4x4NormSqr65536Cpp,DCNewCpp

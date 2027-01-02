@@ -326,7 +326,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
            "DocRst","DocSave","DocTop","DocBottom","DocType","DocUnlock","DrvsRelease",
            "EdLineDown","EdLineUp","FAT32Cd","ISO1Cd","RedSeaCd",
-           "EdLite","EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
+           "EdLite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
            "FileExtDot","FirstDayOfMon","FirstDayOfYear","FramePtrAdd","FramePtrDel","FunSegCacheFind","FunSegFind",
            "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
            "HashGenericAdd","HashLstAdd","HashSrcFileSet","HashTableDel","ISO1FromName","InstEntriesCompare","KbdHndlr",
@@ -341,6 +341,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(body,name+"(");
     check(adapter,name+"Cpp(");
   }
+  Require(destination("EdSprite")==destination("EdSpriteCpp"),"Wrong sprite editor callback");
   // Both startup and HolyC call the same implementation through different adapters.
   check(destination("MapFileLoad"),"static void MapFileLoad(");
   for (const std::string name:{"KCfgAddDev","KCfgOptions","KCfgNew","KCfgDel"}) {

@@ -108,10 +108,11 @@ struct CAssemblyLinks
         if (!(fields>>macro) || (macro!="SPRITE_DRAW_IMPORT" && macro!="COMPILER_IMPORT"))
           continue;
         std::getline(fields>>std::ws,name,',');
-        // The popup adapters take native arguments. Their C++ bodies
+        // These adapters take native arguments. Their C++ bodies
         // have a separate GuestCpp name and receive the HolyC frame.
         if (name=="PopUpPickLstCpp" || name=="PopUpPickDefineSubCpp" ||
-            name=="PopUpGetStrCpp" || name=="PopUpGetI64Cpp") {
+            name=="PopUpGetStrCpp" || name=="PopUpGetI64Cpp" ||
+            name=="DocSpriteCpp" || name=="SpriteCpp") {
           sites.emplace(name,CSite{file,line,row});
           continue;
         }
@@ -128,7 +129,7 @@ struct CAssemblyLinks
                          !bodies.contains("ClusWriteCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==192+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("WizDocForm") && !sites.contains("WizPopUpColor") &&
                          !sites.contains("WizPopUpOk") &&
                          sites.contains("HC_COMMAND_5") && sites.contains("HC_COMMAND_6") &&
@@ -185,7 +186,7 @@ struct CAssemblyLinks
     for (const std::string name:{"EdInsLink","EdInsColor","EdInsPageSetting","EdInsText",
                                  "EdInsSong","EdInsHtml","EdInsMacroMenu","EdInsBttn",
                                  "EdInsCursorMovement","EdInsData","EdInsCheckBox","EdInsLst",
-                                 "EdInsHexEd","EdInsBin","EdInsTree","EdInsWidgetWiz"}) {
+                                 "EdInsHexEd","EdInsBin","EdInsTree","EdInsWidgetWiz","EdSprite"}) {
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"Cpp,");
       check(destination(name),name+"Cpp(");
     }
@@ -193,6 +194,13 @@ struct CAssemblyLinks
       check(destination(name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
       check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
       check(destination(name),name+"GuestCpp(");
+    }
+    for (const std::string name:{"DocSprite","Sprite"}) {
+      check(destination(name),"CDocEntry *"+name+"(");
+      check(destination(name+"GuestCpp"),name+"GuestCpp(");
+      check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+name+"GuestCpp,");
+      check(destination(name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
+      check(destination("__unholyos_sysv."+name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
     }
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");

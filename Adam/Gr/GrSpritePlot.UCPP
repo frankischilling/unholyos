@@ -641,50 +641,58 @@ extern "C" uint8_t *SpriteInterpolateCpp(uint64_t t, const uint8_t *elems0,
   return res;
 }
 
-extern "C" CDocEntryBase *DocSpriteCpp(CDoc *doc, const uint8_t *elems,
-                                       const char *fmt)
+extern "C" void DocPutHC(),DocLockHC(),DocUnlockHC(),SpriteSizeHC(),MStrPrintHC();
+extern "C" void DocPrintHC(),StrNewHC(),DocSpriteHC();
+
+extern "C" CDocEntryBase *DocSpriteGuestCpp(CDoc *doc,const uint8_t *elems,
+                                            const char *fmt,CExeFrame frame)
 {
   if (!doc)
-    doc = DocPut();
-  if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
+    doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return nullptr;
-  CDocLock lock(*doc);
-  const auto size = SpriteSizeCpp(elems);
-  if (size <= 0 || size > UINT32_MAX)
-    return nullptr;
-  auto *heap = MemTaskHeap(doc->mem_task);
-  auto *bin = reinterpret_cast<CDocBin *>(CAlloc(sizeof(CDocBin), heap));
-  if (!bin)
-    return nullptr;
-  bin->data = MAlloc(size, heap);
-  if (!bin->data) {
-    Free(bin);
+  const bool unlock=frame.Invoke(doc,DocLockHC);
+  const int64_t size=frame.Invoke(elems,SpriteSizeHC);
+  if (size<=0 || size>UINT32_MAX) {
+    if (unlock)
+      frame.Invoke(doc,DocUnlockHC);
     return nullptr;
   }
-  bin->size = size;
-  MemCpy(bin->data, elems, size);
-  bin->num = doc->cur_bin_num++;
-  bin->use_cnt = 1;
-  QueIns(*bin, *doc->bin_head.last);
-  const uint64_t arg = bin->num;
-  auto *text = StrPrintJoin(nullptr, fmt ? fmt : "$SP,\"\",BI=%d$", 1, &arg);
-  auto *base = text ? DocPutS(*doc, text, StrLen(text)) : nullptr;
-  Free(text);
-  auto *entry = reinterpret_cast<CDocEntry *>(base);
-  if (!base || !(base->de_flags & DOCEF_HAS_BIN) || entry->bin_data ||
-      uint32_t(entry->bin_num) != bin->num) {
-    QueRem(*bin);
-    Free(bin->data);
-    Free(bin);
-    return nullptr;
+  auto *tmpb=reinterpret_cast<CDocBin *>(
+      frame.Invoke(reinterpret_cast<void *>(sizeof(CDocBin)),CAllocHC,doc->mem_task));
+  tmpb->size=size;
+  tmpb->data=reinterpret_cast<uint8_t *>(
+      frame.Invoke(reinterpret_cast<void *>(size),_MALLOC,doc->mem_task));
+  MemCpy(tmpb->data,elems,size);
+  tmpb->num=doc->cur_bin_num;
+  tmpb->use_cnt=1;
+  QueIns(*tmpb,*doc->bin_head.last);
+  auto *st=reinterpret_cast<char *>(frame.Invoke(fmt?fmt:"$SP,\"\",BI=%d$",MStrPrintHC,1,
+                                                 doc->cur_bin_num++));
+  auto *doc_e=reinterpret_cast<CDocEntry *>(frame.Invoke(doc,DocPrintHC,"%s",1,st));
+  frame.Invoke(st,_FREE);
+  // A malformed format can produce a short entry with no bin_data field.
+  if (!doc_e || !(doc_e->base.de_flags&DOCEF_HAS_BIN) || doc_e->bin_data ||
+      uint32_t(doc_e->bin_num)!=tmpb->num) {
+    QueRem(*tmpb);
+    frame.Invoke(tmpb->data,_FREE);
+    frame.Invoke(tmpb,_FREE);
+    doc_e=nullptr;
+  } else {
+    doc_e->bin_data=tmpb;
+    const auto &base=doc_e->base;
+    if (base.de_flags&DOCEF_TAG && base.tag && *base.tag)
+      tmpb->tag=reinterpret_cast<char *>(frame.Invoke(base.tag,StrNewHC,doc->mem_task));
   }
-  entry->bin_data = bin;
-  if (base->tag && *base->tag && (base->de_flags & DOCEF_TAG))
-    bin->tag = StrNew(base->tag, heap);
-  return base;
+  if (unlock)
+    frame.Invoke(doc,DocUnlockHC);
+  return doc_e?&doc_e->base:nullptr;
 }
 
-extern "C" CDocEntryBase *SpriteCpp(const uint8_t *elems, const char *fmt)
+extern "C" CDocEntryBase *SpriteGuestCpp(const uint8_t *elems,const char *fmt,CExeFrame frame)
 {
-  return DocSpriteCpp(nullptr, elems, fmt);
+  auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+  if (doc)
+    return reinterpret_cast<CDocEntryBase *>(frame.Invoke(doc,DocSpriteHC,elems,fmt));
+  return nullptr;
 }
