@@ -273,8 +273,11 @@ device and an empty batch limit. `DVDWindowErrors.HC` requests a
 window larger than the 512 MiB guest and checks the exception, read
 counter, destination and lock for counts of -1, 0 and 1.
 
-`DiskCacheKeys.HC` drops the test cache. The DVD window probes leave
-it off. After both finish, `DiskCacheRestore.HC` checks this state and
+`DiskCacheKeys.HC` tests recovery from a failed reset with the cache
+disabled and enabled, then drops the test cache. `CacheFrames.HC` checks
+heap callbacks and compares large cache fills with individual inserts.
+It restores the disabled state. The DVD window probes leave the cache
+off. After both finish, `DiskCacheRestore.HC` checks this state and
 calls `DskCacheInit` with 8 MiB, enough to hold the fixture DVD. It
 checks the block count and semaphore, then reads the same sector twice.
 The second read must return the same bytes without another device read.

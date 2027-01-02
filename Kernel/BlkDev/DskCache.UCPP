@@ -68,21 +68,50 @@ static void DskCacheFree()
   blkdev.cache_hash_table=nullptr;
 }
 
-static bool DskCacheAlloc(int64_t size_in_U8s)
+extern "C" void _FREE(),ACAllocHC(),AMAllocHC();
+
+// DskCacheInit leaves each old pointer visible to heap callbacks until
+// the assignment that replaces it. A throw must not leave a freed block
+// for the next reset to free again.
+struct CCacheReset
+{
+  CExeFrame frame;
+  bool ctrl=false,base=false,table=false;
+
+  static void Forget(void *owner)
+  {
+    auto &old=*static_cast<CCacheReset *>(owner);
+    if (old.ctrl) blkdev.cache_ctrl=nullptr;
+    if (old.base) __atomic_store_n(&blkdev.cache_base,nullptr,__ATOMIC_RELEASE);
+    if (old.table) blkdev.cache_hash_table=nullptr;
+  }
+
+  void *Alloc(size_t size,bool clear=false)
+  {
+    if (frame.execute)
+      return reinterpret_cast<void *>(frame.Invoke(reinterpret_cast<void *>(size),
+                                                   clear?ACAllocHC:AMAllocHC));
+    auto *hc=adam_task->data_heap;
+    return clear?CAlloc(size,hc):MAlloc(size,hc);
+  }
+};
+
+static bool DskCacheAlloc(int64_t size_in_U8s,CCacheReset &old)
 {
   if (size_in_U8s<0x2000)
     return true;
   if (!adam_task)
     return false;
-  auto *hc=adam_task->data_heap;
-  auto *ctrl=reinterpret_cast<CCacheBlk *>(CAlloc(offsetof(CCacheBlk,body),hc));
+  auto *ctrl=static_cast<CCacheBlk *>(old.Alloc(offsetof(CCacheBlk,body),true));
   if (!ctrl)
     return false;
   blkdev.cache_ctrl=ctrl;
-  auto *base=reinterpret_cast<CCacheBlk *>(MAlloc(size_in_U8s,hc));
+  old.ctrl=false;
+  auto *base=static_cast<CCacheBlk *>(old.Alloc(size_in_U8s));
   if (!base)
     return false;
   __atomic_store_n(&blkdev.cache_base,base,__ATOMIC_RELEASE);
+  old.base=false;
   NextLRU(ctrl)=LastLRU(ctrl)=ctrl;
   size_t cnt=MSize(base)/sizeof(CCacheBlk);
   blkdev.cache_size=cnt*BLK_SIZE;
@@ -93,11 +122,11 @@ static bool DskCacheAlloc(int64_t size_in_U8s)
     tmpc->dv=nullptr;
     tmpc->blk=0;
   }
-  auto **table=reinterpret_cast<CCacheBlk **>(
-      MAlloc(DSK_CACHE_HASH_SIZE*2*sizeof(CCacheBlk *),hc));
+  auto **table=static_cast<CCacheBlk **>(old.Alloc(DSK_CACHE_HASH_SIZE*2*sizeof(CCacheBlk *)));
   if (!table)
     return false;
   blkdev.cache_hash_table=table;
+  old.table=false;
   for (size_t i=0;i<DSK_CACHE_HASH_SIZE;i++) {
     auto *tmpc=CacheHashHead(table,i);
     NextHash(tmpc)=LastHash(tmpc)=tmpc;
@@ -110,20 +139,33 @@ extern "C" void DskCacheInitCpp(int64_t size_in_U8s)
 {
   CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   DskCacheFree();
-  if (!DskCacheAlloc(size_in_U8s))
+  CCacheReset old{};
+  if (!DskCacheAlloc(size_in_U8s,old))
     DskCacheFree();
 }
 
-extern "C" void DskCacheInitGuestCpp(int64_t size_in_U8s)
+extern "C" void DskCacheInitGuestCpp(int64_t size_in_U8s,CExeFrame frame)
 {
   auto &flags=sys_semas[SEMA_DSK_CACHE].flags;
   while (__atomic_fetch_or(&flags,uint64_t{1},__ATOMIC_ACQUIRE)&1)
     _YIELD();
-  DskCacheFree();
-  // In DskCache.HC, ACAlloc and AMAlloc throw before the final LBtr.
-  // The handler can inspect the completed allocations and release the lock.
-  if (!DskCacheAlloc(size_in_U8s))
-    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
+  cache_unused_tail=nullptr;
+  CCacheReset old{frame};
+  FileCleanupCall(&old,CCacheReset::Forget,[&]() -> uintptr_t {
+    frame.Invoke(blkdev.cache_ctrl,_FREE);
+    old.ctrl=true;
+    frame.Invoke(blkdev.cache_base,_FREE);
+    old.base=true;
+    frame.Invoke(blkdev.cache_hash_table,_FREE);
+    old.table=true;
+    // ACAlloc and AMAlloc throw before LBtr. The handler owns the lock
+    // and can inspect any allocations that already completed.
+    if (!DskCacheAlloc(size_in_U8s,old))
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    CCacheReset::Forget(&old);
+    return 0;
+  });
   __atomic_fetch_and(&flags,~uint64_t{1},__ATOMIC_RELEASE);
 }
 
@@ -172,6 +214,49 @@ static bool CacheCount(int64_t cnt)
   return cnt>0 && cnt<=INT64_MAX/int64_t(BLK_SIZE);
 }
 
+static CCacheBlk *DskCachePut(CDrv *dv,const uint8_t *buf,int64_t blk)
+{
+  auto *tmpc=DskCacheFind(dv,blk);
+  if (!tmpc)
+    tmpc=NextLRU(blkdev.cache_ctrl);
+  DskCacheQueRem(tmpc);
+  BlkCopy(tmpc->body,buf,BLK_SIZE);
+  tmpc->dv=dv;
+  tmpc->blk=blk;
+  DskCacheQueIns(tmpc);
+  return tmpc;
+}
+
+static bool DskCacheSeparate(const uint8_t *buf,size_t bytes,size_t blocks)
+{
+  const auto src=uintptr_t(buf);
+  auto outside=[&](const void *p,size_t n) {
+    const auto dst=uintptr_t(p);
+    return src<dst ? dst-src>=bytes : src-dst>=n;
+  };
+  return outside(blkdev.cache_base,blocks*sizeof(CCacheBlk)) &&
+         outside(blkdev.cache_ctrl,offsetof(CCacheBlk,body)) &&
+         outside(blkdev.cache_hash_table,2*DSK_CACHE_HASH_SIZE*sizeof(CCacheBlk *));
+}
+
+// A DVD read can span several turns of a small cache. Insert the first
+// turn normally to keep hits in their original slots. If the first entry
+// is back at the front, all later keys miss. Each whole turn preserves
+// slot order and the final turn replaces every body and hash link.
+[[gnu::noinline]] static uint64_t DskCacheFirstTurn(CDrv *dv,const uint8_t *buf,
+                                                   uint64_t start,uint64_t count,
+                                                   uint64_t blocks)
+{
+  if (!blocks || !DskCacheSeparate(buf,count*BLK_SIZE,blocks))
+    return 0;
+  auto *first=DskCachePut(dv,buf,int64_t(start));
+  for (uint64_t i=1;i<blocks;i++)
+    DskCachePut(dv,buf+i*BLK_SIZE,int64_t(start+i));
+  if (NextLRU(blkdev.cache_ctrl)!=first)
+    return blocks;
+  return count-blocks-count%blocks;
+}
+
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
                                 int64_t cnt)
 {
@@ -180,18 +265,10 @@ extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
   CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_hash_table)
     return;
-  while (cnt-->0) {
-    auto *tmpc=DskCacheFind(dv,blk);
-    if (!tmpc)
-      tmpc=NextLRU(blkdev.cache_ctrl);
-    DskCacheQueRem(tmpc);
-    BlkCopy(tmpc->body,buf,BLK_SIZE);
-    tmpc->dv=dv;
-    tmpc->blk=blk;
-    DskCacheQueIns(tmpc);
-    blk=int64_t(uint64_t(blk)+1);
-    buf+=BLK_SIZE;
-  }
+  const auto blocks=uint64_t(blkdev.cache_size)/BLK_SIZE;
+  uint64_t i=uint64_t(cnt)>=3*blocks?DskCacheFirstTurn(dv,buf,blk,cnt,blocks):0;
+  for (;i<uint64_t(cnt);i++)
+    DskCachePut(dv,buf+i*BLK_SIZE,int64_t(uint64_t(blk)+i));
 }
 
 static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd,bool discard)

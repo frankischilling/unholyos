@@ -738,7 +738,7 @@ HOLYC_COMMAND BlkDevInitHC,BlkDevInitGuestCpp,1,0,HC_CALL_DISK
 ; BlkDevAdd passes a private drive until the backing file is ready.
 HOLYC_COMMAND BlkDevInitReadHC,BlkDevInitReadCpp,1,0,HC_CALL_DISK,BlkDevInitHC
 DISK_RELEASE BlkDevsReleaseHC,BlkDevsReleaseNext,BlkDevUnlockHC
-HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
+HOLYC_COMMAND DskCacheInitHC,DskCacheInitGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
 HOLYC_CPP DskCacheQueRemHC,DskCacheQueRem,1
 HOLYC_CPP DskCacheQueInsHC,DskCacheQueIns,1

@@ -98,6 +98,23 @@ U0 DiskCacheKeys()
   (*init)(0x4000);
   if (blkdev.cache_base && blkdev.cache_ctrl->next_lru==blkdev.cache_base &&
       !Bt(&sys_semas[SEMA_DSK_CACHE],0)) bits|=8;
+  // A live reset frees three blocks before allocating the new ones.
+  // The native failure path keeps the new controller for the retry.
+  size=blkdev.cache_size;
+  try {
+    (*init)(0x40000000);
+  } catch {
+    if (Fs->except_ch=='OutMem' && blkdev.cache_ctrl && !blkdev.cache_base &&
+        !blkdev.cache_hash_table && blkdev.cache_size==size &&
+        !blkdev.cache_ctrl->next_lru && !blkdev.cache_ctrl->last_lru)
+      bits|=0x1000;
+    if (LBtr(&sys_semas[SEMA_DSK_CACHE],0)) bits|=0x2000;
+    Fs->catch_except=TRUE;
+  }
+  (*init)(0x4000);
+  if (blkdev.cache_base && blkdev.cache_hash_table && blkdev.cache_size==size &&
+      blkdev.cache_ctrl->next_lru==blkdev.cache_base &&
+      !Bt(&sys_semas[SEMA_DSK_CACHE],0)) bits|=0x4000;
   for (i=0;i<3;i++) MemSet(buf+i*BLK_SIZE,0x35+i,BLK_SIZE);
   (*add)(dv,buf,I64_MAX-1,3);
   tail=blkdev.cache_ctrl->last_lru;

@@ -74,6 +74,7 @@ Free(vm_adam_line);
   start+="\n"+Source("FileErrorStateProbe.HC");
   start+="\n"+Source("ResidentFallback.HC");
   start+="\n"+Source("ResidentFrames.HC");
+  start+="\n"+Source("CacheFrames.HC");
   start+="\n"+Source("RamDiskLifetime.HC");
   start+="\n"+Source("RamDiskReset.HC");
   start+="\n"+Source("FormatFrames.HC");
@@ -531,6 +532,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"Resident spellings ","FF DONE"},
       {"Resident frames ","FFFFF DONE"},
+      {"Cache frames ","7F DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Format frames ","7F 7F DONE"},
       {"Image mount errors ","FFFF DONE"},
