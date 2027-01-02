@@ -635,8 +635,12 @@ loads the first six arguments into registers. It pushes the rest in
 reverse order, padding above them when the count is odd. The seventh
 word therefore sits next to the C++ return address. The fixed returns
 discard 72, 80, 88 and 96 bytes for those four routines.
-`TaskValidate` and the common print calls from `StrPrint` through
-`PrintWarn` keep inline frames.
+The common print calls from `StrPrint` through `PrintWarn` keep
+inline frames. `Kernel/KTask.asm` implements the three checks in
+`Kernel/KTask.HC::TaskValidate` with one macro. The HolyC entry
+preserves RBP and RDI and removes its stack argument. The C++ entry
+takes the task in RDI. Both return zero or one in the full register.
+The signature read uses an aligned load for x86 acquire ordering.
 The entry helper removes its own return address
 before saving RBP. The C++ call stays in the named adapter so that
 `Caller` and the native source map still see the call site. The helpers
@@ -3689,6 +3693,13 @@ accounting in `Compiler/CHash.HC`. It counts the table and its buckets,
 source-symbol records, and owned data. It skips shared dictionary strings
 and alias data. Before counting JIT code from a debug record, it checks
 that the record's line table fits its allocation.
+
+On tables with at least 16 buckets, the read-only size calculation
+visits up to 16 chains at a time. This lets the processor fetch the
+next entry in one chain while counting another. Each entry still goes
+through `HashEntrySize2`. The order within each chain is unchanged.
+The scan stops at the end of this table, even when `table->next` points
+to another namespace.
 
 `Kernel/QSort.asm` implements the HolyC partitions from Terry A. Davis's
 `Kernel/QSort.HC`. Each recursive call leaves its arguments on the
@@ -15177,6 +15188,10 @@ previous flags. `MemRepTask` counts a shared output and display document
 once. It follows the reference's separate-heap branch, which counts the
 code heap control twice. The report reads the live drive, cache and
 task allocations, so their totals depend on the boot configuration.
+As in `Adam/Opt/Utils/MemRep.HC`, a task can supply its own
+`AutoCompleteSize`. The lookup goes through `CallExtStr` with no
+arguments. The callback sees `MemRepTask` as the caller of
+`CallExtStr`, including when `MemRep` started the report.
 HolyC reads `CTask.fpu_mmx` at byte `0x1B0` to count the task's live FPU
 save area. The compiler also declares the native `DocSize` and
 `DocEntrySize` entries. The latter counts the entry allocation and

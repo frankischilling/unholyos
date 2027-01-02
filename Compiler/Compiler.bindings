@@ -1085,7 +1085,6 @@ import native MPrintQCpp __unholyos_sysv.MPrintQCpp
 import native StrPrintHexCpp __unholyos_sysv.StrPrintHexCpp
 import native DocSaveCpp __unholyos_sysv.DocSaveCpp
 import native DocSizeCpp __unholyos_sysv.DocSizeCpp
-import native CallExtStr0 __unholyos_sysv.CallExtStr0
 import native DCSizeCpp __unholyos_sysv.DCSizeCpp
 import native DocBorderCpp __unholyos_sysv.DocBorderCpp
 import native BlkReadCpp __unholyos_sysv.BlkReadCpp
@@ -1502,6 +1501,7 @@ import holyc DocReadHomeHC __unholyos_holyc.DocReadHome
 import holyc FileNameAbsLinkHC __unholyos_holyc.FileNameAbsLink
 import holyc DirFileHC DirFile
 import holyc _CALL _CALL
+import holyc _CALLEXTSTR _CALLEXTSTR
 import holyc _MEMCMP _MEMCMP
 import holyc DocLockHC DocLock
 import holyc DocUnlockHC DocUnlock

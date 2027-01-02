@@ -83,6 +83,10 @@ static void VerifyMemoryReport(CCharacterGraphicsTest &test, unsigned cpus)
   test.cmd("DefineLoad(\"DISK_TRACE_MEM\",\"1\");");
   test.upload(fs::absolute("Linux/Fixtures/DiskCallers.HC"),true,true,true);
   test.wait_text("Disk callers F F 1 0 41 BB320CA0FC2A5C7E DONE",450);
+  test.upload(fs::absolute("Linux/Fixtures/MemoryFrames.HC"),true,true,true);
+  test.wait_text("Memory frames FF DONE",450);
+  test.wait_text("Hash buckets 3F DONE",450);
+  test.wait_text("Report validation 3F DONE",450);
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }

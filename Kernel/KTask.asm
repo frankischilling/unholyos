@@ -157,9 +157,32 @@ CallStkGrowHC:
 	CALL	ThrowHC
 	UD2
 
-GLOBAL TaskValidateHC
-EXTERN TaskValidateCpp
-HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
+GLOBAL TaskValidateHC,TaskValidateCpp
+; KTask.HC checks 0 < task <= I32_MAX before the first load.
+; Subtracting one puts NULL and all out-of-range pointers above the limit.
+%macro TASK_VALIDATE 1
+	XOR	EAX,EAX
+	LEA	RCX,[%1-1]
+	CMP	RCX,0x7FFFFFFE
+	JA	%%done
+	CMP	[%1],%1
+	JNE	%%done
+	CMP	DWORD [%1+CTask_SIGNATURE],'TskS'
+	SETE	AL
+%%done:
+%endmacro
+
+TaskValidateHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RDX,[RBP+16]
+	TASK_VALIDATE RDX
+	POP	RBP
+	RET	8
+
+TaskValidateCpp:
+	TASK_VALIDATE RDI
+	RET
 HC_KERNEL_FRAMES EXTERN
 GLOBAL BirthWaitHC
 EXTERN BirthWaitCpp

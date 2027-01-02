@@ -825,7 +825,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "MPHalt", "RegWrite", "OnceExe", "DocClear", "InsRereg", "PressAKey",
       "Once", "YorN", "Reboot", "PrintErr", "PrintWarn", "Dbg", "DocEd", "DocCollapse", "DirFile",
       "__unholyos_holyc.DocReadHome", "__unholyos_holyc.FileNameAbsLink",
-      "_CALL", "_MEMCMP"};
+      "_CALL", "_CALLEXTSTR", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 9 || record.type == 11) && !record.name.empty()) {
@@ -848,7 +848,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "KeyDevAddCpp", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinZBufUpdateCpp",
-      "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
+      "JobPost", "DCSizeCpp", "DocBorderCpp",
       "UnusedStkCpp"};
   constexpr std::string_view god_imports[]{
       "CtrlAltCBSetCpp", "DCExtCpp",
@@ -962,7 +962,8 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_holyc.DocReadHome") &&
             import_names.contains("__unholyos_holyc.FileNameAbsLink") &&
             import_names.contains("DirFile") &&
-            import_names.contains("_CALL") && import_names.contains("_MEMCMP") &&
+            import_names.contains("_CALL") && import_names.contains("_CALLEXTSTR") &&
+            import_names.contains("_MEMCMP") &&
             !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));

@@ -10,6 +10,8 @@ void PrintHC();
 int64_t DCSizeCpp(CDC *dc);
 void BlkDevsSizeGuestHC();
 void MemRepTaskGuestHC();
+int64_t MemRepAutoComplete(const char *name,const uintptr_t *rbp)
+    asm("MemRepTaskGuestHC.auto_complete");
 int64_t UnusedStkCpp(const CTask *task, uintptr_t rsp);
 int64_t HashTableSize2Cpp(const CHashTable *table);
 int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc);
@@ -100,8 +102,6 @@ extern "C" int64_t DrvsSizeCpp()
 
 extern "C" bool MemRepTaskCpp(CTask *task,uint8_t override_validate,CExeFrame frame)
 {
-  if (!override_validate && !TaskValidateCpp(task))
-    return false;
   if (task == CurrentTask())
     asm volatile("movq %%rsp,%0" : "=r"(task->rsp));
   RepPrint(frame,"$BLACK$%-27t$Q#%08X$FG$\n", task->task_title, task);
@@ -182,7 +182,7 @@ extern "C" bool MemRepTaskCpp(CTask *task,uint8_t override_validate,CExeFrame fr
         RepPrint(frame,"DskCache\t:%010X\n",size);
     }
     RepPrint(frame,"Clip\t:%010X\n", DocSizeCpp(sys_clip_doc));
-    RepPrint(frame,"AutoComplete:%010X\n", CallExtStr0("AutoCompleteSize"));
+    RepPrint(frame,"AutoComplete:%010X\n",MemRepAutoComplete("AutoCompleteSize",frame.rbp));
     RepPrint(frame,"gr.to_8_bits\t:%010X\n", MSize2(gr.to_8_bits));
     RepPrint(frame,"gr.to_8_colors\t:%010X\n", MSize2(gr.to_8_colors));
     RepPrint(frame,"gr.text_base\t:%010X\n", MSize2(gr.text_base));
