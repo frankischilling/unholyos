@@ -1631,6 +1631,14 @@ appends remaining imports and exports to the parent queue in order.
 Both functions count a goto use on the original label before following
 `CCodeMisc.fwd` through `Compiler/OptLib.UCPP::OptLabelFwd`.
 
+In `Compiler/PrsStmt.HC` a top-level assembly block calls the JIT
+fixup directly. For an inline block `Compiler/OptPass789A.HC` chooses
+the fixup when it reaches `IC_ASM`. Both guest paths keep the HolyC
+call frame for heap hooks, unresolved names and disassembly. An export
+uses the task's hash table after `CAlloc` returns. A heap hook can
+change that table before `HashAdd`, and the next import must see
+the new definition.
+
 The guest calls use the packed `CAOT` records from `Kernel/KernelA.HH`.
 The native parser still builds its own segment and expression records.
 Both paths share signed range checks and unaligned operand stores.

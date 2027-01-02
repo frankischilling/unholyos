@@ -1389,7 +1389,11 @@ after each failed reload and restores the original dictionary.
   of the first 12 allocations remain after a failed compile and a
   successful retry. The failure throws `Compiler` directly because
   `LexExcept` enters the debugger before Adam starts serving jobs.
-  Both guests printed `Cmp heap frames 1FF 1FF DONE` in VMware.
+  The next four masks cover successful JIT and AOT assembly fixups,
+  a missing import and two missing goto labels. The test moves the
+  export into a fresh hash table from a heap hook. It checks all 28
+  heap calls and the three messages sent to the key device. Both guests
+  printed `Cmp heap frames 1FF 1FF 1F 1F 1F 1F DONE` in VMware.
 - The parser, switch and assembly abort probes reject eight buffers
   each. On both guests, all 24 cases retained data and restored the
   calling compiler. With separate code and data heaps the three masks

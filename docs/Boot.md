@@ -9464,6 +9464,17 @@ and [optimizer](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f801
   detached the site at that point. JIT leaves it linked. Both paths
   accept the limits, including both 64-bit extremes.
 
+`make test-doc-tree` also checks the fixups that return to their caller.
+On VMware Workstation with one CPU and 1,024 MiB, `make run-vmware-doc`
+reported `Cmp heap frames 1FF 1FF 1F 1F 1F 1F DONE` on both guests.
+[CmpHeapFrames.HC](../Linux/Fixtures/CmpHeapFrames.HC) checks 22 JIT
+and six AOT heap events. The export allocation passes through `MAlloc`
+and `CAlloc` before the hook finds `CmpFixUpJITAsm` and `JhFix`.
+For an unresolved name the key device sees `PutS`, `Print`, the fixup
+and `JhFix`. The unresolved AOT branch starts at zero. Subtracting
+the block offset 257 leaves 255 in the byte and moves the site from
+50 to 307 in the parent queue.
+
 In `make test-sprite-code` the editor displays
 `&LexExcept &Code2Sprite &SpriteEdText &SpriteTextEditProbe ERROR: Expecting`.
 The next row starts with `sprite element type name at "Bogus"` in the same

@@ -838,52 +838,58 @@ static void CmpFixSite(CCmpCtrl &cc,uint8_t *ptr,uint8_t type,uint64_t value,
   AsmWriteField(ptr,value,width);
 }
 
-static void CmpUnresolved(const char *name)
+extern "C" void PrintHC(),UnHC(),SysSymImportsResolveHC();
+
+static void CmpUnresolved(const char *name,const CExeFrame *frame)
 {
+  if (frame) {
+    frame->Invoke("Unresolved Reference:%s\n",PrintHC,1,name);
+    return;
+  }
   auto arg=reinterpret_cast<uintptr_t>(name);
   PrintCpp("Unresolved Reference:%s\n",1,&arg);
 }
 
-static CCodeMisc *CmpGoToLabel(CCmpCtrl &cc,const char *name)
+static CCodeMisc *CmpGoToLabel(CCmpCtrl &cc,const char *name,const CExeFrame *frame)
 {
   auto *lb=COCGoToLabelFindCpp(cc,name);
   if (!lb) {
-    CmpUnresolved(name);
+    CmpUnresolved(name,frame);
     return nullptr;
   }
   ++lb->use_cnt;
   return OptLabelFwdCpp(lb);
 }
 
-extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame)
 {
-  CmpFixUpJITAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  CmpFixUpJITAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
+void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller,
+                          const CExeFrame *frame)
 {
+  const CCmpHeap heap(frame);
   auto *buf=aot.buf+aot.rip;
   auto rip2=reinterpret_cast<uintptr_t>(buf);
   for (auto *a=aot.abss;a;) {
     auto *next=a->next;
     CmpFixAbs(buf,*a,rip2);
-    Free(a);
+    heap.Release(a);
     a=next;
   }
   auto *head=reinterpret_cast<CAOTImportExport *>(&aot.next_ie);
-  auto *table=CurrentTask()->hash_table;
   char *str=nullptr;
   uint64_t value=0;
   bool resolved=false;
   for (auto *ie=aot.next_ie;ie!=head;) {
     auto *next=ie->next;
     if (ie->str) {
-      Free(str);
+      heap.Release(str);
       str=ie->str;
     }
     if (IsExport(ie->type)) {
-      auto *sym=reinterpret_cast<CHashExport *>(
-          CAlloc(sizeof(CHashExport),CurrentTask()->data_heap));
+      auto *sym=heap.Zero<CHashExport>();
       if (!sym)
         RaiseHolyC(0x6D654D74754FULL);
       sym->sym.hash.str=str;
@@ -892,21 +898,24 @@ void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
       sym->val=ie->rip+(ie->type&1 ? 0 : rip2);
       sym->sym.src_link=ie->src_link;
       ie->src_link=nullptr;
-      HashAdd(&sym->sym.hash,table);
-      SysSymImportsResolveCpp(sym->sym.hash.str,0);
+      HashAdd(&sym->sym.hash,CurrentTask()->hash_table);
+      if (frame)
+        frame->Invoke(sym->sym.hash.str,SysSymImportsResolveHC,0);
+      else
+        SysSymImportsResolveCpp(sym->sym.hash.str,0);
     } else if (IsImport(ie->type)) {
       // Only the first record of a group carries a name.
       if (ie->str) {
         if (ie->flags&IEF_GOTO_LABEL) {
-          auto *lb=CmpGoToLabel(cc,str);
+          auto *lb=CmpGoToLabel(cc,str,frame);
           resolved=lb!=nullptr;
           if (lb)
             value=reinterpret_cast<uintptr_t>(aot.buf)+reinterpret_cast<uintptr_t>(lb->addr);
         } else {
-          auto *h=HashFind(str,table,~HTT_IMPORT_SYS_SYM);
+          auto *h=HashFind(str,CurrentTask()->hash_table,~HTT_IMPORT_SYS_SYM);
           resolved=h!=nullptr;
           if (!h)
-            CmpUnresolved(str);
+            CmpUnresolved(str,frame);
           else if (h->type&HTT_FUN)
             value=reinterpret_cast<uintptr_t>(reinterpret_cast<CHashFun *>(h)->exe_addr);
           else if (h->type&HTT_GLBL_VAR)
@@ -918,24 +927,30 @@ void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
       if (resolved)
         CmpFixSite(cc,buf+ie->rip,ie->type,value,caller);
     }
-    Free(ie->src_link);
-    Free(ie);
+    heap.Release(ie->src_link);
+    heap.Release(ie);
     ie=next;
   }
-  Free(str);
-  if (!cc.aot_depth && (cc.opts&OPTF_TRACE))
-    UnCpp(buf,aot.aot_U8s,64);
+  heap.Release(str);
+  if (!cc.aot_depth && (cc.opts&OPTF_TRACE)) {
+    if (frame)
+      frame->Invoke(buf,UnHC,aot.aot_U8s,64);
+    else
+      UnCpp(buf,aot.aot_U8s,64);
+  }
   QueRem(aot);
-  Free(&aot);
+  heap.Release(&aot);
 }
 
-extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame)
 {
-  CmpFixUpAOTAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  CmpFixUpAOTAsmLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)),&frame);
 }
 
-void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
+void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller,
+                          const CExeFrame *frame)
 {
+  const CCmpHeap heap(frame);
   auto &ctrl=*cc.aotc;
   auto rip2=aot.rip+ctrl.rip;
   auto *buf=aot.buf+aot.rip;
@@ -955,12 +970,12 @@ void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
     if (!IsImport(ie->type))
       lb=nullptr;
     else if (ie->str)
-      lb=ie->flags&IEF_GOTO_LABEL ? CmpGoToLabel(cc,ie->str) : nullptr;
+      lb=ie->flags&IEF_GOTO_LABEL ? CmpGoToLabel(cc,ie->str,frame) : nullptr;
     if (lb) {
       auto value=reinterpret_cast<uintptr_t>(aot.buf)+reinterpret_cast<uintptr_t>(lb->addr);
       CmpFixSite(cc,buf+ie->rip,ie->type,value,caller);
-      Free(ie->src_link);
-      Free(ie);
+      heap.Release(ie->src_link);
+      heap.Release(ie);
     } else {
       if (IsImport(ie->type) || IsExport(ie->type)) {
         if (IsImport(ie->type) && !(ie->type&1) && ie->type!=IET_REL_I0)

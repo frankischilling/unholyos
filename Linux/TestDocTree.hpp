@@ -23,7 +23,7 @@ constexpr CTextProbe doc_tree_probes[]{
     {"exe-heap-frames","/ExeHeapFrames.HC","","Command heap frames "," DONE",
      "Command heap frames 7F 7F DONE\n",{},true},
     {"cmp-heap-frames","/CmpHeapFrames.HC","","Cmp heap frames "," DONE",
-     "Cmp heap frames 1FF 1FF DONE\n",compiler_exception,true},
+     "Cmp heap frames 1FF 1FF 1F 1F 1F 1F DONE\n",compiler_exception,true},
     {"option-queue","/OptionQueue.HC","","Option queue "," DONE",
      "Option queue FFF 7F 3F DONE\n",{},true},
     {"fix-heap-frames","/FixHeapFrames.HC","","Fix heap frames "," DONE",

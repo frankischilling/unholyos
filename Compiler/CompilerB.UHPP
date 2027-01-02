@@ -667,10 +667,12 @@ extern "C" void OptPass6Cpp(CCmpCtrl &cc,CExeFrame frame={});
 void OptPass6Linked(CCmpCtrl &cc,const CCmpCaller &caller,const CExeFrame *frame=nullptr);
 extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 void AOTDiscardAsm(const CIntermediateCodeABI &i);
-extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
-void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
-extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
-void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
+extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame);
+void CmpFixUpJITAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller,
+                          const CExeFrame *frame=nullptr);
+extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot,CExeFrame frame);
+void CmpFixUpAOTAsmLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller,
+                          const CExeFrame *frame=nullptr);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc,CExeFrame frame={});
 void COCAbortParse(CCmpCtrl &cc,CCodeCtrlABI *stop);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
