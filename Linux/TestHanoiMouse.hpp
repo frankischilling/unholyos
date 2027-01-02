@@ -47,9 +47,12 @@ static void VerifyMouseDemo(CCharacterGraphicsTest &test)
   const auto [x,y]=ReadPhysical<2>(test.vm,mouse[0]);
   Check(x<640 && y<480,"MouseDemo pointer is outside VGA");
   const auto pos=3*(y*640+x);
-  const auto drawn=CaptureDemoVGA(test,"mouse-plot");
-  Check(!std::equal(before.begin()+pos,before.begin()+pos+3,drawn.begin()+pos),
-        "MouseDemo did not plot at the pointer");
+  // Mouse samples ms.pos between calls to Refresh. The new position can
+  // reach the input queue before the dot reaches the display.
+  test.wait([&](const auto &) {
+    const auto drawn=CaptureDemoVGA(test,"mouse-plot");
+    return !std::equal(before.begin()+pos,before.begin()+pos+3,drawn.begin()+pos);
+  },"MouseDemo did not plot at the pointer");
   test.pointer_button(true,mouse);
   test.pointer_button(false,mouse);
   test.wait_text("Mouse returned 42");

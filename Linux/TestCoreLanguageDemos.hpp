@@ -229,12 +229,8 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
     return false;
   },"ScrnCodes did not draw the complete white-on-black grid");
   Check(ReadPhysical<1>(test.vm,draw)[0]!=original_draw,"ScrnCodes did not install its callback");
-  const auto before=ReadPhysical<1>(test.vm,updates)[0];
-  const auto start=Clock::now();
-  std::this_thread::sleep_for(2s);
-  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
-  const std::chrono::duration<double> elapsed=Clock::now()-start;
-  std::cout<<"ScrnCodes "<<sampled/elapsed.count()<<" window updates/s\n";
+  const auto [sampled,elapsed]=test.sample_updates(updates);
+  std::cout<<"ScrnCodes "<<sampled/elapsed<<" window updates/s\n";
   test.key("spc");
   done();
   Check(ReadPhysical<1>(test.vm,draw)[0]==original_draw,"ScrnCodes did not restore its callback");
