@@ -134,7 +134,9 @@ inline constexpr CTextProbe sound_effects_probes[]{
     {"scrncast-flags","/ScrnCastProbe.HC","/ScrnCastProbe.BIN.Z",
      "Capture flags "," DONE","Capture flags 1FF DONE\n"},
     {"sound-effects", "/SoundEffectsProbe.HC", "/SoundEffectsProbe.BIN.Z",
-     "Sound effects ", "Sound effects 3F", "Sound effects 3F\n"}};
+     "Sound effects ", "Sound effects 3F", "Sound effects 3F\n"},
+    {"sound-frames","/SoundTaskFrames.HC","/SoundTaskFrames.BIN.Z",
+     "Sound frames "," DONE","Sound frames F F 3F 3F DONE\n"}};
 
 inline constexpr CTextProbe waveform_probes[]{
     {"waveform", "/WaveformProbe.HC", "/WaveformProbe.BIN.Z", "WSaw ",

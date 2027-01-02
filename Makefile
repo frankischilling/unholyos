@@ -442,6 +442,7 @@ DOC_SONG_PROBE := Linux/Fixtures/DocSongProbe.HC
 DOC_SONG_TEST_ISO := $(BUILD)/doc-song-test.iso
 WAVEFORM_TEST_ISO := $(BUILD)/waveform-test.iso
 SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC Linux/Fixtures/ScrnCastProbe.HC
+SOUND_EFFECTS_PROBE += Linux/Fixtures/SoundTaskFrames.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBES := $(addprefix Linux/Fixtures/,MultiProcProbe.HC MultiProcIPIProbe.HC ProfilerMPProbe.HC PITTimerProbe.HC)

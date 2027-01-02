@@ -1299,7 +1299,7 @@ HOLYC_CPP WinInsideHC,WinInside,4,1
 GLOBAL HDMicReadHC
 EXTERN HDMicReadCpp
 HOLYC_CPP HDMicReadHC,HDMicReadCpp,2
-HOLYC_CPP SndTaskEndCBHC,SndTaskEndCBCpp,0
+HOLYC_COMMAND SndTaskEndCBHC,SndTaskEndCBCpp,0,0,HC_CALL_USER
 HOLYC_CPP SawHC,SawCpp,2
 HOLYC_CPP FullSawHC,FullSawCpp,2
 HOLYC_CPP CawHC,CawCpp,2
@@ -1316,10 +1316,10 @@ HOLYC_CPP Ona2OctaveHC,Ona2OctaveCpp,1
 HOLYC_CPP PlayHC,PlayCpp,2
 HOLYC_CPP MusicSettingsRstHC,MusicSettingsRstCpp,0
 HOLYC_CPP CurSongTaskHC,CurSongTaskCpp,0
-HOLYC_CPP SoundEffectEndTaskCBHC,SoundEffectEndTaskCBCpp,0
-HOLYC_CPP SoundEffectTaskHC,SoundEffectTaskCpp,1
-HOLYC_CPP NoiseHC,NoiseCpp,3
-HOLYC_CPP SweepHC,SweepCpp,3
+HOLYC_COMMAND SoundEffectEndTaskCBHC,SoundEffectEndTaskCBCpp,0,0,HC_CALL_USER
+HOLYC_COMMAND SoundEffectTaskHC,SoundEffectTaskCpp,1,0,HC_CALL_USER
+HOLYC_COMMAND NoiseHC,NoiseCpp,3,0,HC_CALL_USER
+HOLYC_COMMAND SweepHC,SweepCpp,3,0,HC_CALL_USER
 HOLYC_COMMAND PutFileLinkHC,PutFileLinkGuestCpp,4,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND OneTimePopUpHC,OneTimePopUpCpp,3,0,HC_CALL_PRINT_HEAP
 HOLYC_COMMAND RegOneTimePopUpHC,RegOneTimePopUpGuestCpp,2,0,HC_CALL_PRINT_HEAP

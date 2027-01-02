@@ -361,7 +361,7 @@ static constexpr CDocSymbolCheck doc_destinations[]{
   {"TakeExcept","Kernel/KExcept.asm,21"},
   {"SaveExceptRegs","Kernel/KExcept.asm,27"},
   {"CMP_TEMPLATES","Compiler/Templates.asm,6"},
-  {"CallStkGrow","Kernel/KTask.asm,57"},
+  {"CallStkGrow","Kernel/KTask.asm,53"},
   {"ClampCpp","Kernel/KMathB.asm,15"},
   {"RandI16","Kernel/KMathB.asm,130"},
   {"RandU16","Kernel/KMathB.asm,134"},

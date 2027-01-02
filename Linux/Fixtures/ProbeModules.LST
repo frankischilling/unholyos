@@ -8,6 +8,7 @@ SndFileProbe
 ScrnCastProbe
 GrLayoutProbe
 SoundEffectsProbe
+SoundTaskFrames
 HashLookupProbe
 FramePtrProbe
 ProcessorIntrinsicProbe

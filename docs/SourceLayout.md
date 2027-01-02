@@ -2051,7 +2051,12 @@ uses those interfaces to enter ring 3 and return through the fault handler.
 `Spawn` and the task exit path in `Kernel/KTask.UCPP` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
 its return address to `Exit`. Both a return and an explicit call enter
-`ExitHC` in `Kernel/KTask.asm`. Outside the debugger, `TaskExit` in
+`ExitHC` in `Kernel/KTask.asm`. The saved stack pointer and base
+pointer both point to the frame that `Exit` left for the task-end
+callback. When another task kills a sleeping child, the callback
+instead sees the interrupted `SleepUntil` and `Sleep` frames.
+`TaskExitProbe.HC` checks the callback after a return, an explicit
+exit and a kill. Outside the debugger, `TaskExit` in
 `Kernel/Sched.asm` clears single-user mode only on the boot CPU.
 `_TASK_END_NOW` sets the FS base to the task returned by `TaskEnd`
 before dispatch, as in `Kernel/Sched.HC`.
@@ -9046,9 +9051,16 @@ truncates it to an integer.
 C++ representation uses a byte so overlapping effects can increment
 and decrement the stored count. The task-end callback stops the
 speaker after freeing the frame, including when a started task is
-killed. UnholyOS frees the frame and reverses the counter increment
-if `SpawnCpp` fails. A failed frame-table allocation stops the
-task before playback.
+killed. As in `Adam/ASnd.HC`, the parent allocates the frame on its
+own heap and increments the counter before calling `Spawn`. A throw
+from `Spawn` leaves both changes in place.
+
+`SoundTaskFrames.HC` checks which task allocates and frees the frame.
+It reads the call stacks during `FramePtrAdd` and the two `Snd` calls
+that start and stop a recorded effect. The final event sees the mute
+count after the decrement. Run `make test-sound-effects` for the
+effect probes or `make run-vmware-doc` to include the exit checks on
+both systems.
 
 ## Task frame pointers
 

@@ -8,10 +8,12 @@ static constexpr uint64_t F64(double value)
   return std::bit_cast<uint64_t>(value);
 }
 
-extern "C" [[noreturn]] void SndTaskEndCBCpp()
+extern "C" void SndHC(),ExitHC();
+
+extern "C" void SndTaskEndCBCpp(CExeFrame frame)
 {
-  SndCpp(0);
-  Exit();
+  frame.Invoke(nullptr,SndHC);
+  frame.Invoke0(ExitHC);
 }
 
 extern "C" uint64_t SndPhaseAddOne(uint64_t rem,uint64_t period);

@@ -25,7 +25,7 @@ static_assert(sizeof(CMusicGlbls) == 104 &&
 
 extern CMusicGlbls music;
 extern "C" void CurSongTaskHC();
-extern "C" [[noreturn]] void SndTaskEndCBCpp();
+extern "C" void SndTaskEndCBCpp(CExeFrame frame);
 extern "C" uint64_t SndMulDiv(uint64_t value,uint64_t scale,uint64_t divisor);
 extern "C" uint64_t tMCpp();
 extern "C" uint64_t BeatCpp();
