@@ -808,6 +808,21 @@ The disk formatter and dictionary installer keep software emulation.
 In a local Clang trial the FAT32 format reached its 180-second limit
 under KVM. The dictionary retry took 118 seconds under KVM.
 
+Before either installer runs, the workflow asks QEMU to open an empty
+scratch file with `aio=io_uring`. If QEMU accepts it, the workflow sets
+`CI_INSTALL_IO_URING=1` for that shard. Only the native and supplemental
+installers use this setting, and only for the writable IDE disk. The
+DVD, snapshot boots and disk error tests keep their usual settings.
+If the probe fails or times out, QEMU selects its default backend.
+Once the installer starts, any disk error still fails the test.
+
+On a local Linux host with QEMU 8.2.2, the native installer and its two
+cold boots averaged 142.6 seconds with `io_uring` and 168.7 seconds with
+the default backend. The supplemental installer averaged 48.8 and
+52.1 seconds respectively. Each average covers two TestBoot runs on
+the same DVD image with fresh disks. The host checked the copied files
+and all 692 supplemental paths on each partition after each run.
+
 The supplemental installer and the floating-point branch tests keep
 software emulation. In two local KVM trials the installer ran out of
 time before the copy finished. Both TCG runs copied all 692 files.

@@ -954,8 +954,11 @@ int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool bling=mode.starts_with("--bling");
     CDesktopBoot start(media,mode,machine,debugcon,plain_dvd);
     auto launch=[&](bool resume) {
+      CMonitorMachine profile(machine,resume,bling);
+      if (supplemental_install)
+        profile.SelectInstallIO();
       return std::make_unique<CMonitor>(qemu,hard_drive?fs::path{}:media,dir,
-          CMonitorMachine{machine,resume,bling},suite_disk?"1024":"512",false,
+          profile,suite_disk?"1024":"512",false,
           hard_drive?media:(supplemental_install || supplemental_raw)?dir/"owned.img":fs::path{},
           supplemental_install,debugcon,false,fs::path{},cpus,optical_fault,CommMode(mode));
     };
