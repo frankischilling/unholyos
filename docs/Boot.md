@@ -667,9 +667,9 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 206 targets, including
-the two original Adam startup tests. Sixteen runners get eleven accelerated
-targets each and three get ten. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 209 targets, including
+the two original Adam startup tests. Each of the 19 shared runners gets
+eleven accelerated targets. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
@@ -692,6 +692,16 @@ single-CPU heap check. The assembler prints into a private document.
 sets `DOCF_DONT_SWAP_OUT` on that document. The final check requires
 both Adam's heap use and the task's swap counter to stay unchanged.
 The probe restores the flags before printing the mask.
+
+The distribution tests boot the live DVD and installed disk once for
+startup and once for the tour. On each startup, a short HolyC command
+reads each of eight supplemental files and three build tools. The host
+checks the pointer and length, then copies and compares every byte
+before the guest frees the buffer. On DVD the test also runs both
+versions of `KCfgNew` with `STD_DISTRO_DVD_CFG`. A long drive prompt can
+scroll the start of the result out of view. The test returns the
+document to column zero, checks the boot letter and compares the two
+packed kernels byte for byte.
 
 The native BootRAM checks use the selected accelerator for both CPU
 counts on DVD and hard disk. They maximize each new terminal before

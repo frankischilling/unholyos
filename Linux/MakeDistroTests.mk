@@ -532,6 +532,7 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 test-gr-models test-supplemental-theme \
                 $(MULTICORE_DEMO_TESTS) $(RANGE_DEMO_TESTS) test-time-ins test-compiler-lectures \
                 $(DOLDOC_DVD_TESTS) $(DOLDOC_HD_TESTS) \
+                test-distro-dvd-boot test-distro-hd-startup test-distro-tour \
                 test-fixed-point-lecture test-ostest-apps test-tour-macros \
                 test-ostest-prefix-titanium test-source-map test-processor-services \
                 test-function-records-source test-progress test-supplemental-runtime \

@@ -10,8 +10,11 @@ static void VerifyInstalledConfig(CCharacterGraphicsTest &test)
   test.cmd(R"("Packer entry %d DONE\n",!!&NativeKernelConfigFile;)");
   test.wait_text("Packer entry 1 DONE");
   test.cmd("CKCfg *dvd_cfg;CKCfg *(*dvd_new)();U0 (*dvd_del)(CKCfg *);");
+  // A long drive prompt can pan the document past the first letters of
+  // the result. Reset the view after KCfgNew has consumed every answer.
   test.cmd("U0 DvdAnswers(){U8 *p=STD_DISTRO_DVD_CFG;"
-           "while (*p) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);dvd_cfg=(*dvd_new)();}");
+           "while (*p) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);dvd_cfg=(*dvd_new)();"
+           "DocPut->line_start_col=0;}");
   test.cmd("dvd_new=&KCfgNew;dvd_del=&KCfgDel;");
   auto configure=[&](const std::string &tag) {
     test.cmd("DvdAnswers;\""+tag+R"( prompts %d DONE\n",dvd_cfg->boot_drv_let=='T';)");
@@ -41,28 +44,35 @@ static void VerifyInstalledConfig(CCharacterGraphicsTest &test)
   std::cout<<"Native and HolyC KCfgNew produced identical DVD kernels with STD_DISTRO_DVD_CFG\n";
 }
 
-static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
-                                   const fs::path &media)
+static void VerifyBootFiles(CCharacterGraphicsTest &test,const fs::path &media)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;DocClear(,1);");
-  test.cmd("I64 native_len;U8 *native_data;");
-  constexpr const char *names[]{"Compiler/Native/NativeLink.BIN","Compiler/Native/NativeKernelImage.BIN",
-                                "Kernel/KCfg.BIN"};
-  for (size_t i=0;i<std::size(names);i++) {
-    const auto expected=FileRead(media.parent_path()/names[i]);
-    const auto marker="NATIVETOOL"+std::to_string(i)+" ";
-    test.cmd((i?std::string("Free(native_data);"):std::string{})+
-             "native_data=FileRead(\"::/"+names[i]+"\",&native_len);\""+
-             marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
-    const auto fields=test.addresses(marker,{1,8,8});
+  // Keep each path on one command line. The guest owns the buffer until
+  // the host has captured it, even when a read takes several transfers.
+  test.cmd("I64 native_len;U8 *native_data=NULL;");
+  test.cmd("U0 ReadBoot(I64 i,U8 *name){Free(native_data);"
+           "native_data=FileRead(name,&native_len);DocPut->line_start_col=0;"
+           R"("BootFile%d %X %X %X\n",i,native_data,&native_len,&native_data;})");
+  unsigned next=0;
+  auto verify=[&](const std::string &name,const fs::path &source,const fs::path &output) {
+    const auto expected=FileRead(source);
+    const auto id=std::to_string(next++);
+    test.cmd("ReadBoot("+id+",\"::/"+name+"\");");
+    const auto fields=test.addresses("BootFile"+id+" ",{1,8,8},600);
     const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
-    Check(!expected.empty() && size==expected.size() && test.in_memory(fields[0],size),
-          "Invalid native build tool extent");
-    const auto captured=CaptureGuestFile(test.vm,test.dir/fs::path(names[i]).filename(),fields[0],size);
-    Check(FileRead(captured)==expected,"Packaged native build tool differs from host image");
-  }
-  test.cmd("Free(native_data);");
+    Check(size && size==expected.size() && test.in_memory(fields[0],size) &&
+          ReadPhysical<1>(test.vm,fields[2])[0]==fields[0],
+          ("Invalid guest buffer for "+name).c_str());
+    auto captured=CaptureGuestFile(test.vm,test.dir/output,fields[0],size);
+    Check(FileRead(captured)==expected,("Guest file differs: "+name).c_str());
+  };
+
+  VerifySupplementalGuest(verify);
+  for (const char *name:{"Compiler/Native/NativeLink.BIN","Compiler/Native/NativeKernelImage.BIN",
+                         "Kernel/KCfg.BIN"})
+    verify(name,media.parent_path()/name,fs::path(name).filename());
+  test.cmd("Free(native_data);native_data=NULL;");
   std::cout<<"Guest read the native build tools and kernel configuration module\n";
 }
 
