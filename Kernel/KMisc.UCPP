@@ -163,13 +163,28 @@ extern "C" void BusyCpp(int64_t microseconds)
       PortNop();
 }
 
+extern "C" void SleepUntilHC();
+
+static int64_t SleepDeadline(int64_t ms)
+{
+  auto delta=int64_t(uint64_t(ms)*JIFFY_FREQ)/1000;
+  return __atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)+uint64_t(delta);
+}
+
 extern "C" void SleepCpp(int64_t ms)
 {
-  if (ms) {
-    auto delta = int64_t(uint64_t(ms) * JIFFY_FREQ) / 1000;
-    SleepUntilCpp(__atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) + delta);
-  } else
+  if (ms)
+    SleepUntilCpp(SleepDeadline(ms));
+  else
     _YIELD();
+}
+
+extern "C" void SleepGuestCpp(int64_t ms,CExeFrame frame)
+{
+  if (ms)
+    frame.Invoke(reinterpret_cast<void *>(SleepDeadline(ms)),SleepUntilHC);
+  else
+    frame.Invoke0(_YIELD);
 }
 
 extern "C" uint64_t Ona2FreqCpp(int8_t ona)

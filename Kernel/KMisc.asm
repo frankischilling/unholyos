@@ -3,7 +3,7 @@
 GLOBAL PortNopHC,EndianU16HC,EndianU32HC,EndianI64HC,BCntHC
 EXTERN PortNopCpp,EndianU16Cpp,EndianU32Cpp,EndianI64Cpp,BCntCpp
 GLOBAL SysTimerReadHC,HPETHC,TimeCalHC,tSHC,BlinkHC,BusyHC,SleepHC
-EXTERN SysTimerRead,HPET,TimeCal,tSCpp,BlinkCpp,BusyCpp,SleepCpp
+EXTERN SysTimerRead,HPET,TimeCal,tSCpp,BlinkCpp,BusyCpp,SleepGuestCpp
 GLOBAL SleepUntilHC
 GLOBAL SleepUntilCpp:function (SleepUntilCpp.end-SleepUntilCpp)
 GLOBAL IntCore0TimerHndlrHC
@@ -75,7 +75,7 @@ SleepUntilHC:
 	POP	RBP
 	RET	8
 
-HOLYC_CPP SleepHC,SleepCpp,1
+HOLYC_COMMAND SleepHC,SleepGuestCpp,1,0,HC_CALL_USER
 HOLYC_CPP Ona2FreqHC,Ona2FreqCpp,1
 HOLYC_CPP Freq2OnaHC,Freq2OnaCpp,1
 HOLYC_COMMAND SndHC,SndGuestCpp,1,0,HC_CALL_USER

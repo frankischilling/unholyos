@@ -4,7 +4,16 @@ CTask *te_child;
 
 U0 TEFinish()
 {
-  if (Fs==te_child && !Fs->task_end_cb && !Fs->wake_jiffy &&
+  I64 *bp=GetRBP,*saved=Fs->rbp;
+  Bool ok=TRUE;
+  if (te_mode<2) {
+    ok=saved && saved==Fs->rsp && *bp==saved && ChkOnStk(saved,Fs);
+    if (ok && !te_mode)
+      ok=!*saved && !Caller(1) && saved+1==(&Fs->stk->stk_base)(U8 *)+Fs->stk->stk_size;
+    else if (ok)
+      ok=*saved && Caller(1)==*saved && Caller(2)==saved[1] && Caller(3)==&Exit;
+  }
+  if (ok && Fs==te_child && !Fs->task_end_cb && !Fs->wake_jiffy &&
       !Bt(&Fs->task_flags,TASKf_KILL_TASK) &&
       !Bt(&Fs->task_flags,TASKf_AWAITING_MSG) && !IsSuspended)
     te_callback++;
@@ -39,7 +48,7 @@ I64 TEFrame(CTask *task,CTask *parent)
   return bits;
 }
 
-U0 TaskExitProbe()
+U0 TECheck(I64 *result)
 {
   I64 bits=0,deadline,i;
   U0 (*drop)(CTask *task);
@@ -78,6 +87,25 @@ U0 TaskExitProbe()
     if (te_body==1 && te_callback==1)
       bits|=64<<i;
   }
+  *result=bits;
+}
+
+U0 TaskExitProbe()
+{
+  I64 bits=0;
+  CTask *w;
+  if (Fs==adam_task) {
+    // During StartOS, Adam must service the SpawnQue request itself.
+    w=Spawn(&TECheck,&bits,"Exit checks",-1,Fs);
+    while (TaskValidate(w)) {
+      LBts(&Fs->task_flags,TASKf_IDLE);
+      Yield;
+      LBtr(&Fs->task_flags,TASKf_IDLE);
+      FlushMsgs;
+      JobsHndlr(GetRFlags);
+    }
+  } else
+    TECheck(&bits);
   "Exit frames %X DONE\n",bits;
 }
 

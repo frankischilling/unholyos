@@ -23,34 +23,30 @@ ExitHC:
 	PUSHFQ
 	MOV	RAX,[FS:0]
 	CMP	RAX,[REL sys_focus_task]
-	JNE	Exit.log
+	JNE	.exit
 	MOV	RAX,[REL sys_semas]
 	TEST	BYTE [RAX+SEMA_DBG_MODE*DFT_CACHE_LINE_WIDTH],1
-	JZ	Exit.log
+	JZ	.exit
 	POPFQ
 	HC_FRAME_ENTER
 	HC_FRAME_CALL ExitCpp
 	RET
 
-Exit:
-	PUSHFQ
-.log:
-	CMP	BYTE [REL SYS_STAFF_MODE_FLAG],0
-	JE	TaskExit
-
-	; Form the Exit frame before the C++ call aligns the stack.
+.exit:
 	POPFQ
+Exit:
+	; KTask.HC saves both RSP and RBP in the Exit frame. A task-end
+	; callback resumes on this stack, even when staff logging is off.
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSHFQ
+	CMP	BYTE [REL SYS_STAFF_MODE_FLAG],0
+	JE	TaskExit
 	CLD
 	MOV	RDI,RBP
 	AND	RSP,-16
 	CALL	ExitLogCpp
 	LEA	RSP,[RBP-8]
-	POPFQ
-	POP	RBP
-	PUSHFQ
 	JMP	TaskExit
 .end:
 
