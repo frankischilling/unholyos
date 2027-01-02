@@ -9607,15 +9607,28 @@ Terry A. Davis's `DskCacheInit` allocates the controller first, builds
 the LRU queue in the block array and then allocates the hash table.
 If an allocation fails, HolyC catches `OutMem` with the semaphore still
 held. The handler can inspect the completed allocations and release
-the semaphore before calling `DskCacheInit` again. The rewrite clears
-freed pointers during teardown so a retry cannot free them twice.
-Early native boot has no HolyC handler and frees a partial cache.
+the semaphore before calling `DskCacheInit` again. The heap callbacks see
+the old pointers until each assignment, including all three calls to
+`Free` when the cache was off. On a throw the rewrite clears any freed
+pointers that still await replacement so a retry cannot free them twice.
+Early native boot has no HolyC handler and frees a partial cache itself.
 
 [`DiskCacheKeys.HC`](../Linux/Fixtures/DiskCacheKeys.HC) requests 1 GiB
-in a 512 MiB VM, checks the handler state and rebuilds a small cache.
+in a 512 MiB VM, first with the cache off and again with a live cache.
+It checks the handler state and rebuilds a small cache after each error.
 It also checks that the cache accepts a null drive key and advances
 from `I64_MAX` to `I64_MIN` on both insertion and lookup. These calls
 use memory only. Drive I/O still checks the device bounds.
+
+`Kernel/BlkDev/DskATA.HC::ATAPIReadBlks` can submit 264 blocks to a
+30-block cache. After one full pass through the queue, each entry holds
+a distinct block from that pass. All later lookups in the same run miss.
+`DskCacheAdd` can skip whole turns at that point because each turn uses
+the same slots in the same order. It always writes the last full turn
+and any remainder. Input that overlaps cache storage takes the original
+block-by-block path. [CacheFrames.HC](../Linux/Fixtures/CacheFrames.HC)
+checks each slot, both queues and the stored bytes against single-block
+insertion, including a run that crosses `I64_MAX`.
 
 HolyC callers of `DskCacheHash`, `DskCacheFind`, `DskCacheQueRem` and
 `DskCacheQueIns` manage the semaphore themselves. `DskCacheHash` returns

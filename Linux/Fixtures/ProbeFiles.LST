@@ -114,6 +114,7 @@ DVDReadAheadProbe
 RedSeaCacheProbe
 DiskUnlockProbe
 DiskCacheKeys
+CacheFrames
 DVDWindow
 DVDWindowErrors
 DiskCacheRestore

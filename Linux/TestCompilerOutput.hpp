@@ -1608,13 +1608,16 @@ constexpr std::string_view disk_unlock_exceptions[]{
     "BlkDev","BlkDev","Drv","Drv","BlkDev","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev",
     "BlkDev","BlkDev"};
-constexpr std::string_view disk_cache_alloc_exceptions[]{"OutMem"};
+constexpr std::string_view disk_cache_alloc_exceptions[]{"OutMem","OutMem"};
 constexpr CTextProbe disk_cache_restore{
     "disk-cache-restore", "/DiskCacheRestore.HC", "", "Cache restored ", "DONE",
     "Cache restored 3F DONE\n", {}, true};
 constexpr CTextProbe disk_cache_keys{
     "disk-cache-keys", "/DiskCacheKeys.HC", "", "Cache keys ", "DONE",
-    "Cache keys FFF DONE\n",disk_cache_alloc_exceptions,true};
+    "Cache keys 7FFF DONE\n",disk_cache_alloc_exceptions,true};
+constexpr CTextProbe cache_frames{
+    "cache-frames", "/CacheFrames.HC", "", "Cache frames ", "DONE",
+    "Cache frames 7F DONE\n", {}, true};
 constexpr CTextProbe dvd_window{
     "dvd-window", "/DVDWindow.HC", "", "DVD window ", "DONE",
     "DVD window FFFFF DONE\n", {}, true};
@@ -1639,13 +1642,13 @@ constexpr CTextProbe disk_cache_probes[]{
      "RedSea cache FFF DONE\n", {}, true},
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 0/1 blocks FFF mirror 1F reset 7 forward 3FF checks 3FFFF DONE\n",disk_unlock_exceptions,true},
-    disk_cache_keys,dvd_window,dvd_window_errors,disk_cache_restore};
+    disk_cache_keys,cache_frames,dvd_window,dvd_window_errors,disk_cache_restore};
 constexpr CTextProbe disk_cache_smp_probes[]{
     disk_cache_probes[0],disk_cache_probes[1],disk_cache_probes[2],disk_cache_probes[3],
     disk_cache_probes[4],disk_cache_probes[5],disk_cache_probes[6],
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 1/4 blocks FFF mirror 1F reset 7 forward 3FF checks 3FFFF DONE\n",disk_unlock_exceptions,true},
-    disk_cache_keys,dvd_window,dvd_window_errors,disk_cache_restore};
+    disk_cache_keys,cache_frames,dvd_window,dvd_window_errors,disk_cache_restore};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv"};
 constexpr std::string_view resident_full_exceptions[]{"Drv","Drv"};
 constexpr std::string_view drive_pair_exceptions[]{"Drv","Drv"};

@@ -874,9 +874,12 @@ Linux/make_tosz
   leaves a different FAT link in RAM and in the cache, then checks the
   directory update with caching enabled, disabled and after invalidation.
   The expected result is `Tree calls FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF FFF DONE`.
-  `DskCache.UCPP` now supplies the block cache and drive and device
-  locking use task ownership. The two VMware guests matched all 48
-  checks in [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC).
+  `DskCache.UCPP` supplies the block cache. Tasks own drive and device
+  locks. [CacheFrames.HC](../Linux/Fixtures/CacheFrames.HC) checks
+  reset callbacks and the physical slots, links and data after DVD-sized
+  reads. [Workstation results](VMware.md#disk-cache-resets-and-read-ahead)
+  include the measurements for a 30-block cache. The two VMware guests
+  matched all 48 checks in [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC).
   Direct block writes, pending FAT edits and the read cache each
   retain their own bytes. Reloading a mounted drive uses the cache
   for the boot record, bitmap or FAT and any FSInfo sector.

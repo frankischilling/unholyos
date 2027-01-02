@@ -674,6 +674,34 @@ guest. They shared the filename and heap routines. The native entry
 took 9.9–12.9% longer on GCC. On Clang the paired medians ranged from
 5.6% faster to 29.4% slower. The workload and VM clock both matter.
 
+### Disk cache resets and read-ahead
+
+Run `make -j6 run-vmware-doc VMWARE_CPUS=1 VMWARE_MEMORY=1024 VMWARE_UI=nogui`.
+[CacheFrames.HC](../Linux/Fixtures/CacheFrames.HC) checks the callers,
+sizes, addresses and visible cache fields when a task enables, replaces
+and disables the cache. It compares 89, 90, 91 and 264 blocks inserted
+in one call with the same blocks inserted one at a time. The expected
+result on both DVDs is `Cache frames 7F DONE`.
+
+A separate Workstation run used a 16 KiB allocation with 30 cache
+slots. It alternated the native entry and Terry A. Davis's
+`Kernel/BlkDev/DskCache.HC::DskCacheAdd` in each guest. Both used the
+same lookup and queue functions. These are median ticks over
+15 pairs with one CPU and 1,024 MiB. The final slots and bytes matched
+the V5.03 run in all 180 batches per build.
+
+| Blocks per call | Calls | HolyC on GCC | Native GCC | HolyC on Clang | Native Clang |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 16,384 | 3,526,352 | 2,713,410 | 2,812,816 | 2,324,525 |
+| 30 | 1,024 | 3,379,072 | 2,628,788 | 3,142,020 | 2,372,504 |
+| 60 | 512 | 4,505,095 | 3,326,710 | 3,051,660 | 2,341,222 |
+| 90 | 384 | 3,791,222 | 2,033,398 | 6,716,806 | 3,504,052 |
+| 264 | 128 | 3,639,128 | 906,954 | 3,452,650 | 907,446 |
+| 1,024 | 64 | 7,263,664 | 337,922 | 6,578,548 | 311,476 |
+
+These timings cover insertion only. The DVD still transfers the full
+read-ahead window and updates the device counters.
+
 ### Compare direct IDE writes
 
 Use a fresh directory on a drive Workstation can read. From WSL, choose

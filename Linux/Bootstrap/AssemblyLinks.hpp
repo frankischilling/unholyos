@@ -224,8 +224,6 @@ struct CAssemblyLinks
       check(native,name+"Cpp(");
       if (name=="BlkRead" || name=="BlkWrite")
         check(destination(name+"HC"),"BLK_TRANSFER "+name+"HC,"+name+"GuestCpp");
-      else if (name=="DskCacheInit")
-        check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+callee+",");
       else
         check(destination(name+"HC"),"HOLYC_COMMAND "+name+"HC,"+callee+",");
       if (name=="FilesFind")
