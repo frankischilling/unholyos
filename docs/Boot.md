@@ -611,7 +611,7 @@ as well as one.
 
 The terminal estimates use the main runs for #1666, the PR runs for
 #1667 and both sets for #1668. On 20 runners the planner groups 37 terminal
-targets around three software and two KVM boots. The distribution
+targets around one software boot and three KVM boots. The distribution
 and probe DVDs have eight KVM groups between them. The installer
 keeps its own runner.
 
@@ -620,8 +620,10 @@ the runner's temporary storage. With one CPU and 512 MiB, the first
 eligible test saves its VM at the kernel marker before sending any
 input. The distribution DVD, the copy with extra probes
 (`unholyos-probes.iso`) and the terminal DVD (`unholyos-test.iso`)
-have separate saves. Only the default qemu64 CPU can share a terminal
-boot. Tests with extra drives or serial sockets start from power on.
+have separate saves. The window grab and depth checks use the distribution
+DVD, so they can restore the same desktop as the tour. Only the default
+qemu64 CPU can share a terminal boot. Tests with extra drives or serial
+sockets start from power on.
 
 Twelve more Make recipes use a single read-only DVD for several
 terminal checks. In CI each recipe exports its first prerequisite as
@@ -661,13 +663,13 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 173 targets, including
-the two original Adam startup tests. Two runners get ten accelerated
-targets each and seventeen get nine. The installer runs alone.
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 182 targets, including
+the two original Adam startup tests. Eleven runners get ten accelerated
+targets each and eight get nine. The installer runs alone.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,
 fixed-point lecture, startup and desktop checks at three memory sizes,
-tour macros, search and debugging, source maps, task reports, statement
+tour macros, search, Type and debugging, source maps, task reports, statement
 diagnostics and four OS suite tests. It also includes processor services,
 function records, Progress, the database, supplemental runtime and memory,
 the supplemental theme, GrModels, the compiler lectures, TimeIns and
@@ -685,8 +687,10 @@ This keeps timer interrupts from switching tasks while the listing
 uses Adam's output document.
 
 The native BootRAM checks use the selected accelerator for both CPU
-counts on DVD and hard disk. The same setting covers the sprite menu
-and both supplemental hymn tests.
+counts on DVD and hard disk. They maximize each new terminal before
+reading back the files so the left edge of the result stays visible.
+The same accelerator setting covers the eight window input and depth
+checks, the sprite menu and both supplemental hymn tests.
 The stock BootRAM checks still use the original PC settings.
 
 The 65 targets in `CI_TEXT_TESTS` run 100 TestBoot commands per compiler.
@@ -2810,6 +2814,12 @@ snapshots. Without Ctrl, the next window manager pass clears a synthetic
 grab and draws the normal 5 by 4 cursor. The open grab draws a 3 by 3
 box. The held grab draws a 3 by 4 box at (396,52) because the desktop
 scroll offsets apply to the drawing context at (348,28).
+
+During a native border drag, the driver waits for `WinQueIPMsgs` to copy
+the pointer position and button into `ms_last` before moving or releasing
+the mouse. A desktop grab skips this copy, so the grab tests still wait
+for the visible cursor and scroll offset. `make test-webcam-window` waits
+for the new border to show `[X]` and clicks its center on each close.
 
 For the same input on the stock DVD, run
 

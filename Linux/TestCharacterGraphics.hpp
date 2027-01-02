@@ -777,6 +777,7 @@ struct CCharacterGraphicsTest
                              desktop == CDesktopTest::ExternImportOptionJIT;
   unsigned disc_changes=0,diagnostics=0;
   uint64_t pointer_updates=0,last_pointer=0;
+  bool border_input=false;
 
   bool in_memory(uint64_t addr, uint64_t size) {
     return addr && size <= memory_limit && addr <= memory_limit - size;
@@ -1179,7 +1180,7 @@ struct CCharacterGraphicsTest
 
   bool quick_pointer() const {
     // Only the measured graphics and file tests use shorter mouse waits.
-    return !reference && (tic || spline || desktop == CDesktopTest::SpriteCode ||
+    return !reference && (border_input || tic || spline || desktop == CDesktopTest::SpriteCode ||
                           desktop == CDesktopTest::SpriteResourceActions ||
                           desktop == CDesktopTest::DocGraphics ||
                           desktop == CDesktopTest::FileManager ||
@@ -1291,6 +1292,22 @@ struct CCharacterGraphicsTest
         }
       }
       throw std::runtime_error(error.str());
+    }
+    if (border_input) {
+      // WinMsUpdate publishes the button before WinMgrInput handles it.
+      // WinQueIPMsgs copies the state on the next trip through WinMgrSleep.
+      const auto last=sampled_pointer();
+      const auto at=ReadPhysical<2>(vm,mouse[0]);
+      constexpr auto buttons=offsetof(CMsStateGlbls,lb)/sizeof(uint64_t);
+      const auto mask=right?0xff00U:0xffU;
+      const auto until=Clock::now()+2500ms;
+      do {
+        const auto point=ReadPhysical<buttons+1>(vm,last);
+        if (point[0]==at[0] && point[1]==at[1] && bool(point[buttons]&mask)==down)
+          return;
+        std::this_thread::sleep_for(5ms);
+      } while (Clock::now()<until);
+      throw std::runtime_error(down?"WinMgr missed the border press":"WinMgr missed the border release");
     }
     if (down || !quick_pointer()) {
       settle_pointer(down ? 180ms : 400ms);

@@ -84,9 +84,18 @@ static void VerifyWebCamWindow(CCharacterGraphicsTest &t,
           "The webcam window took keyboard focus from the terminal");
   };
   const auto close=[&] {
-    const auto x=8*field(camera,offsetof(CTask,win_right))+4;
-    const auto y=8*(field(camera,offsetof(CTask,win_top))-1)+4;
-    t.click_pixel(x,y,mouse);
+    // WinBorder changes the flag before updating the bounds. Wait for
+    // the new title bar and aim at the center of the close button.
+    uint64_t right=0,top=0;
+    t.wait([&](const auto &cells) {
+      right=field(camera,offsetof(CTask,win_right));
+      top=field(camera,offsetof(CTask,win_top));
+      if (right<2 || right>=80 || !top || top>=60)
+        return false;
+      const auto x=(top-1)*80+right-1;
+      return (cells[x-1]&255)=='[' && (cells[x]&255)=='X' && (cells[x+1]&255)==']';
+    },"The webcam close button did not appear");
+    t.click_pixel(8*(right-1)+4,8*(top-1)+4,mouse);
     t.wait([&](const auto &) {
       return field(camera,task_signature,'w')!=TASK_SIGNATURE_VAL;
     },"Clicking the webcam border X did not close the task");
@@ -135,7 +144,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     if (grab_unwind && !reference)
       VerifyHostModuleMedia(iso,"Linux/Fixtures/WindowGrabUnwindProbe.HC","WindowGrabUnwindProbe.HC");
     fs::create_directories(dir);
-    CTerminalBoot guest(qemu,iso,dir,nullptr,reference);
+    CTerminalBoot guest(qemu,iso,dir,reference?nullptr:std::getenv("FRAME_ACCEL"),reference);
     auto &vm=*guest.monitor;
     // The full distribution can take longer to boot alongside other QEMU tests.
     vm.ResetDeadline(90s);
@@ -181,6 +190,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       return 0;
     }
     if (mode=="--webcam-window") {
+      t.border_input=true;
       VerifyWebCamWindow(t,mouse);
       vm.Quit();
       return 0;
@@ -201,6 +211,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
       return 0;
     }
     if (border_unwind) {
+      t.border_input=!reference;
       VerifyWindowBorderUnwind(t,mouse);
       vm.Quit();
       return 0;
