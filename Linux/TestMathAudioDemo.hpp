@@ -57,13 +57,8 @@ static void VerifyKeyboardSoundDemos(CCharacterGraphicsTest &test)
            ReadPhysical<1>(test.vm,song)[0]!=old_song;
   },"WaterFowl did not install its drawing callback and song task");
   wait_note(67);
-  const auto before=ReadPhysical<1>(test.vm,updates)[0];
-  const auto start=Clock::now();
-  std::this_thread::sleep_for(2s);
-  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
-  const std::chrono::duration<double> elapsed=Clock::now()-start;
-  Check(sampled>0,"WaterFowl did not update the screen");
-  std::cout<<"WaterFowl "<<sampled/elapsed.count()<<" window updates/s\n";
+  const auto [sampled,elapsed]=test.sample_updates(updates);
+  std::cout<<"WaterFowl "<<sampled/elapsed<<" window updates/s\n";
   test.snapshot("waterfowl");
   test.key("spc");
   test.wait([&](const auto &) {

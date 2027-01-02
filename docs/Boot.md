@@ -559,11 +559,24 @@ file writes and attributes. Each writer makes its own disk copy.
 Reboot checks read the same copy that the first boot wrote.
 
 The test driver moves the pointer up to 120 pixels per axis between
-targets on the native desktop. It keeps 40-pixel steps during drags
+targets on the native desktop. It normally uses 40-pixel steps for drags
 and waits for the packet timestamp from `WinMsUpdate`. Before a click,
 it checks the position that `WinQueIPMsgs` copied to `ms_last`. On
 release it checks the double-click timer and waits up to two refreshes.
 The stock DVD keeps its original timing.
+
+MouseDemo plots once per refresh. The test waits for the exact pixel
+under the pointer to change, then checks that the click clears it.
+Life can swap cell buffers while the button is down. The test draws
+back and forth along a 68-pixel row until a frame shows at least 35
+green pixels. It waits for the release, checks that cells disappear
+and verifies that Escape restores the previous task and draw callback.
+
+Standalone runs count window updates for two seconds in ScrnCodes,
+Elephant, Collision, Lattice, Life, WaterFowl and BMPView. MassSpring
+uses three seconds. In a native `CI_SHARD=1` run, those samples end
+early after six updates. A stalled counter fails the test. The
+screen, input and task checks still run in full.
 
 A local comparison ran twelve mouse tests with four Make jobs and
 the same DVD and saved desktops for each pair. LightTable booted a
@@ -798,8 +811,11 @@ under KVM. The dictionary retry took 118 seconds under KVM.
 The supplemental installer and the floating-point branch tests keep
 software emulation. In two local KVM trials the installer ran out of
 time before the copy finished. Both TCG runs copied all 692 files.
-The Clang KVM run of `--float-branches` differed at expression index 12.
-The TCG run matched the expected bits for all 16 results.
+On one x86 host both guests agreed on expressions 12 and 15 in VMware
+and KVM. TCG rounded those two results differently. The
+[floating-point test](SourceLayout.md#backend-instruction-selection-and-templates)
+checks the last four expressions against a separate sequence of x87
+instructions. TCG must also match all 16 recorded DVD results.
 
 On four cores with QEMU 8.2.2, 17 groups ran 35 boots per compiler.
 After building their inputs, `make -rR -j4 CI_SHARD=1` took 55 seconds
@@ -1012,8 +1028,8 @@ the reference calling convention and return value.
 Lattice demo. It compares the preview, drawn trail, mouse placement and
 mouse aiming with stock TempleOS. Before the demo starts, a callback checks
 the context size, owner, heap, bitmap alias and the five callers between
-the callback and `WinMgrTask`. The test counts window updates for two
-seconds with the trail and preview visible.
+the callback and `WinMgrTask`. The standalone test counts window updates
+for two seconds with the trail and preview visible.
 
 ```sh
 build/Linux/TestBoot --lattice-reference qemu-system-x86_64 \

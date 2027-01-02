@@ -70,13 +70,7 @@ static void VerifyMassSpring(CCharacterGraphicsTest &test)
       std::this_thread::sleep_for(30ms);
   }
   Check(drew, "The connecting spring did not reach the VGA frame");
-  const auto start = Clock::now();
-  const auto first = read(updates);
-  std::this_thread::sleep_for(3s);
-  const auto frames = read(updates) - first;
-  const auto seconds =
-      std::chrono::duration<double>(Clock::now() - start).count();
-  Check(frames > 0, "Window updates stopped while simulating the spring");
+  const auto [frames, seconds] = test.sample_updates(updates, 3s);
   test.key("ret");
   test.wait(
       [&](const auto &) {

@@ -4887,8 +4887,8 @@ trailer contains all six sprite records at their recorded lengths.
 
 `make test-vga-sprite-animations` captures Balloon's moving bitmap,
 checks Elephant's animated sprite, and verifies that Escape restores
-the prior draw callback and song task. The test reports window update
-cadence during a two-second Elephant sample.
+the prior draw callback and song task. The standalone test measures
+the window update rate during a two-second Elephant sample.
 
 The DVD includes Terry A. Davis's original `Demo/DateTime.HC`,
 Define.HC, Exceptions.HC, NullCase.HC, ParenWarn.HC, RandDemo.HC, and SubSwitch.HC.
@@ -11725,6 +11725,19 @@ intermediate precision of the nested squares in
 `Sup1HDAudio/HDCfg.HC::MyDerivative`. An explicit F64 store still rounds.
 
 ## Backend instruction selection and templates
+
+`test-float-branches` sends the branch, step, expression and x87
+fixtures together. It runs the same file through `ExeFile` and `Cmp`,
+checks the hashes of 12 function bodies against the DVD and compares
+both sets of 16 expression results bit for bit.
+`Linux/Fixtures/FloatChainX87.HC` evaluates expressions 12 through 15
+in assembly. It uses the argument layout in `Kernel/KMathA.HC` and
+keeps intermediate values on the x87 stack as in
+`Compiler/Templates.HC`. These four expressions use transcendental
+instructions whose rounding can vary between processors. KVM uses
+the guest's x87 results for those four comparisons. The other twelve
+results must match the recorded DVD bits on both accelerators. TCG
+must also match the recorded bits for the last four.
 
 Integer unit increments and decrements follow
 `BackB.HC::ICPreIncDec` and `ICPostIncDec`. A register operand updates

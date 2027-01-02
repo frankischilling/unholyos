@@ -90,12 +90,7 @@ static void VerifySupplementalBMPView(CCharacterGraphicsTest &test,
       Check(data.size() == stride * h && hash == images[view][i],
             "Dithered bitmap differs from stock BMPView");
     }
-    const auto first = read(updates);
-    const auto start = Clock::now();
-    std::this_thread::sleep_for(2s);
-    const auto frames = read(updates) - first;
-    const double seconds =
-        std::chrono::duration<double>(Clock::now() - start).count();
+    const auto [frames, seconds] = test.sample_updates(updates);
     std::cout << name << " " << frames << " window updates in " << seconds
               << " s" << std::endl;
     // A live VGA read can span two refreshes. Wait for each complete phase

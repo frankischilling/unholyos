@@ -27,11 +27,7 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
     return worker && worker!=old_animation && callback && callback!=old_draw;
   },"Life did not start its animation task and draw callback",350);
 
-  const auto start=Clock::now();
-  const auto first=ReadPhysical<1>(vm,updates)[0];
-  std::this_thread::sleep_for(2s);
-  const double seconds=std::chrono::duration<double>(Clock::now()-start).count();
-  const auto frames=ReadPhysical<1>(vm,updates)[0]-first;
+  const auto [frames,seconds]=test.sample_updates(updates);
   std::cout<<"Life window updates "<<frames<<" in "<<seconds<<" s\n";
 
   const auto green_pixels=[&](const char *name) {
@@ -46,15 +42,28 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
       }
     return pixels;
   };
-  test.move_pointer(120,120,mouse);
+  test.move_pointer(120,120,mouse,0);
   test.pointer_button(true,mouse);
-  test.move_pointer(188,120,mouse);
+  // AnimateTask can swap buffers while the button is down. Keep drawing
+  // across the same row until a frame shows the stroke. Send each segment
+  // in one packet and wait for its endpoint before changing direction.
+  int64_t target=188;
+  MouseMove(vm,2*(target-120),0);
   std::vector<size_t> stroke;
   test.wait([&](const auto &) {
+    const auto [x,y]=ReadPhysical<2>(vm,mouse[0]);
+    if (int64_t(x)!=target || y!=120)
+      return false;
     stroke=green_pixels("life-stroke");
-    return stroke.size()>=35;
+    if (stroke.size()>=35)
+      return true;
+    target=target==188 ? 120 : 188;
+    MouseMove(vm,2*(target-int64_t(x)),0);
+    return false;
   },"Life did not draw a green stroke while dragging",150);
-  MouseButton(vm,"left",false);
+  // Life reads only mouse messages during a drag. Let WinQueIPMsgs
+  // deliver the release before sending Escape to the outer loop.
+  test.pointer_button(false,mouse);
   test.wait([&](const auto &) {
     if (ReadPhysical<1>(vm,mouse[1],'b')[0])
       return false;

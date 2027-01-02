@@ -81,12 +81,8 @@ static void VerifyVGASpriteAnimations(CCharacterGraphicsTest &test)
       changes+=initial[i]!=frame[i];
     return changes>=12;
   },"Elephant did not animate its sprite");
-  const auto before=ReadPhysical<1>(test.vm,updates)[0];
-  const auto start=Clock::now();
-  std::this_thread::sleep_for(2s);
-  const auto sampled=ReadPhysical<1>(test.vm,updates)[0]-before;
-  const std::chrono::duration<double> elapsed=Clock::now()-start;
-  std::cout<<"Elephant "<<sampled/elapsed.count()<<" window updates/s\n";
+  const auto [sampled,elapsed]=test.sample_updates(updates);
+  std::cout<<"Elephant "<<sampled/elapsed<<" window updates/s\n";
   test.key("esc");
   test.wait_text_at_column("Animation done 42",1);
   Check(ReadPhysical<1>(test.vm,draw)[0]==old_draw &&
@@ -786,12 +782,7 @@ static void VerifySpriteCollision(CCharacterGraphicsTest &test)
                             R"(ExeFile("Collision.HC");)");
   test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]!=original; },
             "Collision.HC did not install its draw callback");
-  const auto before=ReadPhysical<1>(vm,updates)[0];
-  const auto start=Clock::now();
-  std::this_thread::sleep_for(2s);
-  const auto frames=ReadPhysical<1>(vm,updates)[0]-before;
-  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
-  Check(frames!=0,"The window manager did not redraw Collision.HC");
+  const auto [frames,elapsed]=test.sample_updates(updates);
   test.snapshot("collision-live");
   test.key("esc");
   test.wait([&](const auto &) { return ReadPhysical<1>(vm,draw)[0]==original; },
@@ -918,12 +909,7 @@ static void VerifyLattice(CCharacterGraphicsTest &test)
   test.wait([&](const auto &) {
     return trail_hash(CaptureDemoVGA(test,"lattice-step"))!=preview;
   },"Lattice.HC did not draw a trail after Space");
-  const auto before=ReadPhysical<1>(vm,updates)[0];
-  const auto start=Clock::now();
-  std::this_thread::sleep_for(2s);
-  const auto frames=ReadPhysical<1>(vm,updates)[0]-before;
-  const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
-  Check(frames!=0,"The window manager did not redraw Lattice.HC");
+  const auto [frames,elapsed]=test.sample_updates(updates);
   const auto trail=trail_hash(CaptureDemoVGA(test,"lattice-trail"));
 
   test.move_pointer(270,200,mouse,0);
