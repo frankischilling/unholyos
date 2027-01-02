@@ -51,6 +51,7 @@ SPRITE_DRAW_IMPORT SpriteGrEllipse3,GrEllipse3HC,10
 SPRITE_DRAW_IMPORT SpriteGrRegPoly3,GrRegPoly3HC,11
 SPRITE_DRAW_IMPORT SpritePopUpColor,PopUpColorHC,3
 SPRITE_DRAW_IMPORT SpritePopUpColorDither,PopUpColorDitherHC,1
+SPRITE_DRAW_IMPORT SpritePopUpTransform,PopUpTransformHC,1
 SPRITE_DRAW_IMPORT SpriteDCScrnCapture,DCScrnCaptureHC,2
 SPRITE_DRAW_IMPORT SpriteDCExt,DCExtHC,6
 SPRITE_DRAW_IMPORT SpriteDCColorChg,DCColorChgHC,3

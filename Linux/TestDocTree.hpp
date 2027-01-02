@@ -68,6 +68,8 @@ constexpr CTextProbe doc_tree_probes[]{
      "Sprite document FF DONE\n",{},true},
     {"sprite-resource","/SpriteResourceFrames.HC","","Edit sprites "," DONE",
      "Edit sprites FFFF DONE\n",{},true},
+    {"dither-frames","/DitherFrames.HC","","Dither frames "," DONE",
+     "Dither frames 1FFF DONE\n",{},true},
     {"define-links","/DefineLinks.HC","","Define links "," DONE",
      "Define links 3FF 5 3F DONE\n",{},true},
     {"hash-frames","/HashFrames.HC","","Hash frames "," DONE",

@@ -129,7 +129,7 @@ struct CAssemblyLinks
                          !bodies.contains("ClusWriteCpp") &&
                          bodies.contains("DocBottomCpp") && !bodies.contains("DocGetKeyCpp"),
                          "Unexpected C++ import set with "+std::to_string(bodies.size())+" bodies");
-    RedSeaMedia::Require(sites.size()==194+labels.size()+3 && !sites.contains("DocGetExit") &&
+    RedSeaMedia::Require(sites.size()==195+labels.size()+3 && !sites.contains("DocGetExit") &&
                          sites.contains("WizDocForm") && !sites.contains("WizPopUpColor") &&
                          !sites.contains("WizPopUpOk") &&
                          sites.contains("HC_COMMAND_5") && sites.contains("HC_COMMAND_6") &&
@@ -202,6 +202,7 @@ struct CAssemblyLinks
       check(destination(name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
       check(destination("__unholyos_sysv."+name+"Cpp"),"SPRITE_DRAW_IMPORT "+name+"Cpp,"+name+"HC,");
     }
+    check(destination("SpritePopUpTransform"),"SPRITE_DRAW_IMPORT SpritePopUpTransform,PopUpTransformHC,1");
     check(destination("DocGetKeyCpp"),"DocGetKeyCpp(");
     check(destination("GetStrHC"),"GetStrHC:");
     for (const std::string name:{"ScanKey","GetKey","GetChar","GetS","DocGetKey",

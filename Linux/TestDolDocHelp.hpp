@@ -732,7 +732,7 @@ static void VerifyDolDocSources(CCharacterGraphicsTest &test)
   verify_source("MN:DrawIt","Adam/DolDoc/DocGr.HC");
   editors.push_back({"MN:DrawIt","U0 DrawIt(CTask *task,CDC *dc)"});
   editors.push_back({"FF:::/Adam/DolDoc/DocGr.UCPP,DitherColorDrawItCpp",
-                     "void DitherColorDrawItCpp(CTask *task, CDC *dc)"});
+                     "void DitherColorDrawItCpp(CTask *task,CDC *dc,CExeFrame frame)"});
   editors.push_back({"MN:ACMan","U0 ACMan(I64 n,CTask *parent_task=NULL)"});
   editors.push_back({"FF:::/Adam/AutoComplete/ACFill.UCPP,void ACMan(","void ACMan("});
   auto widget_source=[&](const char *name) {
