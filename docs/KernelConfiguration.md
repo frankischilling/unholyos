@@ -291,10 +291,12 @@ in `Kernel/KCfg.HC` and `SYS_STAFF_MODE_FLAG` in `Kernel/KStart32.HC`.
 HolyC can also change the `U8 sys_staff_mode_flag` at runtime.
 
 `Kernel/KTask.HC::Exit` writes a six-field `%p` trace through `AdamLog`
-before ending the task. UnholyOS captures the guest return frame at the
-assembly entry, before switching stacks. The HolyC entry preserves the
+before ending the task. The assembly entry calls `Caller` eight times
+from the exit frame and passes the results to the HolyC entry for
+`AdamLog`. The HolyC entry for `Exit` preserves the
 focused debugger path. The native and HolyC exits and the task return
-trampoline share the same logging path. Native code addresses and
+trampoline share the same logging path. The formatter resolves callers
+inside the native exit body to `&Exit`. Native code addresses and
 offsets reflect the UnholyOS call adapter and linker layout. As in
 `Exit`, the logger passes eight caller addresses to a format with six
 fields. When a task returns, the second field reads the word at the
@@ -303,8 +305,11 @@ stack limit. Its value depends on the allocation.
 Run `make test-staff-mode` to check the default flag, explicit `Exit`,
 task return and disabling logging again. The test reads Adam's DolDoc
 log and compares the second field with the word the worker saved
-just before returning. It also checks the configured boot flag with
-`--staff-mode-boot`.
+just before returning. `StaffFrames.HC` checks both paths with single-user
+mode on and off. It checks the allocation and release of the message and
+the job that delivers it to Adam. On the distribution DVD,
+`--staff-mode-boot` declines installation and the tour before checking
+the configured boot flag.
 
 ```sh
 build/Linux/TestBoot --staff-mode-reference qemu-system-x86_64 \

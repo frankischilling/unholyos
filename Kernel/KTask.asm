@@ -1,9 +1,9 @@
 %include "Kernel/KernelA.inc"
 
 ; Based on Terry A. Davis's public-domain Kernel/KTask.HC.
-GLOBAL ExitHC,CallStkGrowHC
+GLOBAL ExitHC,__exit_asm_end,CallStkGrowHC
 GLOBAL Exit:function (Exit.end-Exit)
-EXTERN ExitCpp,ExitLogCpp,TaskExit,sys_focus_task,sys_semas,SYS_STAFF_MODE_FLAG
+EXTERN ExitCpp,CallerHC,AdamLogHC,TaskExit,sys_focus_task,sys_semas,SYS_STAFF_MODE_FLAG
 EXTERN _FREE,ThrowHC
 
 SECTION .text
@@ -43,13 +43,25 @@ Exit:
 	CMP	BYTE [REL SYS_STAFF_MODE_FLAG],0
 	JE	TaskExit
 	CLD
-	MOV	RDI,RBP
-	AND	RSP,-16
-	CALL	ExitLogCpp
-	LEA	RSP,[RBP-8]
+	; Exit passes eight addresses to AdamLog's six-field format.
+%assign exit_depth 7
+%rep 8
+	PUSH	QWORD exit_depth
+	CALL	CallerHC
+	PUSH	RAX
+%assign exit_depth exit_depth-1
+%endrep
+%undef exit_depth
+	PUSH	QWORD 8
+	LEA	RAX,[REL .format]
+	PUSH	RAX
+	CALL	AdamLogHC
+	ADD	RSP,10*8
 	JMP	TaskExit
+.format:
+	DB	"%p:%p:%p:%p:%p:%p",10,0
 .end:
-
+__exit_asm_end:
 CallStkGrowHC:
 	PUSH	RBP
 	MOV	RBP,RSP

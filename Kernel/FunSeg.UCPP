@@ -186,7 +186,8 @@ static void FunSegScan(CFunSegMatch (&matches)[N])
 }
 
 extern "C" void JobQueHC(),SpawnQueHC(),SpawnHC(),ExeCmdLineHC();
-extern "C" const uint8_t __exe_cmd_line_asm_end[];
+extern "C" void ExitHC();
+extern "C" const uint8_t __exe_cmd_line_asm_end[],__exit_asm_end[];
 extern "C" const uint8_t __job_que_end[],__spawn_que_end[],__spawn_end[],__exe_cmd_line_end[];
 
 // JobQue can throw before the maps load. Keep the body offset for %p
@@ -199,6 +200,11 @@ struct CTaskBody
 
 static const CTaskBody *TaskBody(uintptr_t addr)
 {
+  // The native entry follows the focused-debugger check in ExitHC.
+  static const CTaskBody exit{uintptr_t(Exit),uintptr_t(__exit_asm_end),
+                              uintptr_t(ExitHC),"Exit"};
+  if (exit.first<=addr && addr<exit.limit)
+    return &exit;
   // The late-bound call and its return PC belong to the HolyC command loop.
   static const CTaskBody cmd{uintptr_t(ExeCmdLineHC),uintptr_t(__exe_cmd_line_asm_end),
                              uintptr_t(ExeCmdLineHC),"ExeCmdLine"};

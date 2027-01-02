@@ -214,6 +214,7 @@ Linux/Fixtures/DocSongProbe.HC text eol=lf
 Linux/Fixtures/SoundEffectsProbe.HC text eol=lf
 Linux/Fixtures/SoundTaskFrames.HC text eol=lf
 Linux/Fixtures/PlaybackFrames.HC text eol=lf
+Linux/Fixtures/StaffFrames.HC text eol=lf
 Linux/Fixtures/SongTaskFrames.HC text eol=lf
 Linux/Fixtures/FramePtrProbe.HC text eol=lf
 Linux/Fixtures/AdamMathProbe.HC text eol=lf
