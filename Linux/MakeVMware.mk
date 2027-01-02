@@ -50,7 +50,8 @@ vmware: $(VMWARE_TOOL) $(RUN_ISO)
 vmware-reference: $(VMWARE_TOOL)
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
-VMWARE_DRAFTS := Linux/Fixtures/SupplementalScraps.HC
+VMWARE_DRAFTS := Linux/Fixtures/SupplementalScraps.HC Linux/Fixtures/AccountPrograms.HC \
+	Demo/AcctExample/LightTable.HC
 VMWARE_DRAFTS += Linux/Fixtures/AccountTools.HC Demo/AcctExample/HomeWrappers.HC \
 	$(wildcard Demo/AcctExample/TOS/*.HC) Home/Supplemental/Sup1Utils/FileBMP.HC
 VMWARE_DRAFTS += $(addprefix Home/Supplemental/Sup1CodeScraps/,KUSB.HC USB.HC DocIDE.HC)

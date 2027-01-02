@@ -222,7 +222,7 @@ include Linux/MakeOriginalStartup.mk
 HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso
 ACCOUNT_HOME_ISO := $(BUILD)/account-home.iso
 ACCOUNT_HOME_FILES := $(ACCOUNT_EXAMPLE) $(filter Demo/AcctExample/%,$(REFERENCE_DOCS))
-ACCOUNT_HOME_PROBES := Linux/Fixtures/AccountHomeProbe.HC Linux/Fixtures/AccountTools.HC
+ACCOUNT_HOME_PROBES := $(addprefix Linux/Fixtures/,AccountHomeProbe.HC AccountTools.HC AccountPrograms.HC)
 HOME_DEFAULT_TOOLS_PROBES := Linux/Fixtures/HomeDefaultToolsProbe.HC Linux/Fixtures/FlagCallers.HC
 POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso

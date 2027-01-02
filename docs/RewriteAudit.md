@@ -217,7 +217,11 @@ the numeric values on their lines. The two targets lie at offsets
 `0x87` and `0xAD` in `Directives`. The [account test](Boot.md)
 loads `TOSNIST`, `TOSToHtml`, `TOSBlog`, `TOSHolySpirit` and `TOSIns`
 from the original account example. Its [VMware comparison](VMware.md#check-the-first-x-caliber-tip-and-supplemental-drafts)
-checks eleven results on the two live DVDs.
+checks eleven results on the two live DVDs. The same run tests the
+two `Install.HC` files that Span and ToTheFront leave out of `Run.HC`.
+The suite opens `Demo/Graphics/LightTable.HC`. The account test opens
+the separate `Demo/AcctExample/LightTable.HC` and checks the line,
+spline, canvas reset and restored task settings.
 
 ## DolDoc
 

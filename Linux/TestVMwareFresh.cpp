@@ -11,6 +11,7 @@ static std::string AccountTools(bool stock)
       script+=StockFile(("Demo/AcctExample/TOS/"+file).c_str(),("B:/TOS/"+file).c_str());
     }
     script+=StockFile("Demo/AcctExample/HomeWrappers.HC","B:/HomeWrappers.HC");
+    script+=StockFile("Demo/AcctExample/LightTable.HC","B:/LightTable.HC");
     script+=StockFile("Home/Supplemental/Sup1Utils/FileBMP.HC","B:/FileBMP.HC");
     script+="\nExeFile2(\"B:/FileBMP\");\n";
   } else {
@@ -25,7 +26,14 @@ ExeFile2("~/HomeWrappers");
 ExeFile2("~/TOS/MakeTOS");
 )";
   script+=StockFile("Linux/Fixtures/AccountTools.HC","B:/AccountTools.HC");
-  return script+"\nExeFile2(\"B:/AccountTools.HC\");\n";
+  script+=StockFile("Linux/Fixtures/AccountPrograms.HC","B:/AccountPrograms.HC");
+  script+=R"(
+ExeFile2("B:/AccountTools.HC");
+FreshNote(MStrPrint("Fresh account %X DONE\n",account_mask));
+ExeFile2("B:/AccountPrograms.HC");
+)";
+  return script+(stock ? "I64 fresh_programs=AccountPrograms(\"B:/LightTable.HC\");\n" :
+                         "I64 fresh_programs=AccountPrograms;\n");
 }
 
 static std::string FirstRun(bool stock)
@@ -43,7 +51,7 @@ FreshNote(MStrPrint("Fresh drafts %X DONE\n",drafts_mask));
 )";
   script+=AccountTools(stock);
   script+=R"(
-FreshNote(MStrPrint("Fresh account %X DONE\n",account_mask));
+FreshNote(MStrPrint("Fresh programs %X DONE\n",fresh_programs));
 FreshNote(MStrPrint("Fresh XCaliber end %d %d %d %d\n",
     fresh_popup,fresh_help,fresh_registry,6*7));
 )";
@@ -61,7 +69,7 @@ static CFreshRun ReadFresh(std::istream &in)
 {
   CFreshRun run;
   std::string line,extra;
-  bool began=false,drafts=false,account=false,ended=false;
+  bool began=false,drafts=false,account=false,programs=false,ended=false;
   while (std::getline(in,line)) {
     if (!line.empty() && line.back()=='\r')
       line.pop_back();
@@ -77,13 +85,19 @@ static CFreshRun ReadFresh(std::istream &in)
       account=true;
       continue;
     }
+    if (line.starts_with("Fresh programs ")) {
+      Check(account && !programs && !ended && line=="Fresh programs FFF DONE",
+            "Unexpected installer or account LightTable result");
+      programs=true;
+      continue;
+    }
     if (!line.starts_with("Fresh XCaliber "))
       continue;
     if (line=="Fresh XCaliber start 0") {
       Check(!began,"Duplicate X-Caliber start");
       began=true;
     } else {
-      Check(account && !ended && line.starts_with("Fresh XCaliber end "),
+      Check(programs && !ended && line.starts_with("Fresh XCaliber end "),
             "Unexpected X-Caliber record");
       std::istringstream fields(line.substr(sizeof("Fresh XCaliber end ")-1));
       int64_t entries,answer;
@@ -102,7 +116,7 @@ static CFreshRun ReadFresh(std::istream &in)
 static void TestFresh()
 {
   constexpr auto start="Fresh XCaliber start 0\r\nFresh drafts 3FFFFFF DONE\n";
-  constexpr auto account="Fresh account 7FF DONE\n";
+  constexpr auto account="Fresh account 7FF DONE\nFresh programs FFF DONE\n";
   constexpr auto end="Fresh XCaliber end 24100 -1 6 42\r\n";
   auto read=[&](std::string tail) {
     std::istringstream in("Boot\n"+std::string(start)+tail);
@@ -113,7 +127,12 @@ static void TestFresh()
         "X-Caliber samples were misclassified");
   for (auto bad:{"",start,"Fresh drafts BAD DONE","Fresh XCaliber start 1",
                  "Fresh account 7FF DONE\nFresh account 7FF DONE",
-                 "Fresh account 7FE DONE","Fresh account 7FF DONE extra"}) {
+                 "Fresh account 7FE DONE\nFresh programs FFF DONE",
+                 "Fresh account 7FF DONE extra\nFresh programs FFF DONE",
+                 "Fresh account 7FF DONE","Fresh programs FFF DONE",
+                 "Fresh account 7FF DONE\nFresh programs FFE DONE",
+                 "Fresh account 7FF DONE\nFresh programs FFF DONE extra",
+                 "Fresh account 7FF DONE\nFresh programs FFF DONE\nFresh programs FFF DONE"}) {
     try {
       read(std::string(bad)+"\n"+end);
     } catch (const std::runtime_error &) {
@@ -132,7 +151,7 @@ static void TestFresh()
     }
     throw std::runtime_error("Accepted an invalid X-Caliber sample");
   }
-  std::cout<<"Verified fresh registry, supplemental diagnostics, account tools and first-run tip checks\n";
+  std::cout<<"Verified fresh registry, supplemental diagnostics, account programs and first-run tip checks\n";
 }
 
 int main(int argc,char **argv)
