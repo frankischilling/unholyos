@@ -73,7 +73,10 @@ void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,bool ra
     }
     cmd("I64 cgtext=gr.text_base;");
     cmd("I64 cgi;for(cgi=0;cgi<8;cgi++)OutU8(0xE9,cgtext.u8[cgi]);");
-    for (unsigned i = 0; i < 100; i++) {
+    // The stock terminal can still be running ACInit as the first
+    // commands arrive. With -icount, the reply can take over five seconds.
+    const auto attempts = stock_terminal ? 1200U : 100U;
+    for (unsigned i = 0; i < attempts; i++) {
       if (fs::exists(debug) && fs::file_size(debug) >= old_size + 8) {
         const auto bytes = FileRead(debug);
         base = ReadLE(bytes, bytes.size() - 8, 8);

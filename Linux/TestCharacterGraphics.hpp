@@ -947,13 +947,6 @@ struct CCharacterGraphicsTest
 
   bool verify_editor_input=false;
 
-  bool quick_setup() const
-  {
-    return !reference && (widget() || desktop==CDesktopTest::TerminalFileMenu ||
-                          desktop==CDesktopTest::DocFind || desktop==CDesktopTest::DocRenumAsm ||
-                          desktop==CDesktopTest::DocRunKey || desktop==CDesktopTest::UserTerminal);
-  }
-
   void enter_setup(std::string_view line) {
     if (verify_editor_input && line.starts_with("Ed(") && prompt.size()+line.size()<78) {
       prompt_command(line);
@@ -1175,18 +1168,9 @@ struct CCharacterGraphicsTest
     return result;
   }
 
-  bool quick_pointer() const {
-    // Only the measured graphics and file tests use shorter mouse waits.
-    return !reference && (border_input || tic || spline || desktop == CDesktopTest::SpriteCode ||
-                          desktop == CDesktopTest::SpriteResourceActions ||
-                          desktop == CDesktopTest::DocGraphics ||
-                          desktop == CDesktopTest::FileManager ||
-                          quick_setup());
-  }
-
   void settle_pointer(std::chrono::milliseconds limit)
   {
-    if (!quick_pointer()) {
+    if (reference) {
       std::this_thread::sleep_for(limit);
       return;
     }
@@ -1222,7 +1206,7 @@ struct CCharacterGraphicsTest
     for (unsigned i=0;i<90 && Clock::now()<deadline;i++) {
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
-        if (quick_pointer() && !(coords[buttons]&0xFFFF)) {
+        if (!reference && !(coords[buttons]&0xFFFF)) {
           const auto last=sampled_pointer();
           const auto until=Clock::now()+100ms;
           do {
@@ -1241,13 +1225,13 @@ struct CCharacterGraphicsTest
       }
       // Two PS/2 counts move one pixel. Keep each axis within the
       // signed nine-bit range and preserve the finer steps during drags.
-      const int64_t step=quick_pointer() && !(coords[buttons]&0xFFFF) ? 120 : 40;
+      const int64_t step=!reference && !(coords[buttons]&0xFFFF) ? 120 : 40;
       MouseMove(vm,std::clamp(dx,-step,step)*2,std::clamp(dy,-step,step)*2);
       // WinMsUpdate publishes the packet timestamp even when the grid
       // snaps back to the same pixel. Avoid sending the same delta twice
       // while a slow window manager still has a relative move pending.
       const auto previous=coords[stamp];
-      const auto interval=quick_pointer() ? 15ms : 75ms;
+      const auto interval=reference ? 75ms : 15ms;
       for (auto elapsed=0ms;elapsed<450ms;elapsed+=interval) {
         std::this_thread::sleep_for(interval);
         coords=ReadPhysical<buttons+1>(vm,mouse[0]);
@@ -1263,7 +1247,7 @@ struct CCharacterGraphicsTest
   void pointer_button(bool down, const std::array<uint64_t, 3> &mouse,
                       bool right = false) {
     MouseButton(vm, right ? "right" : "left", down);
-    const auto interval=quick_pointer()?5ms:25ms;
+    const auto interval=reference?25ms:5ms;
     auto attempts=2500ms/interval;
     while (bool(ReadPhysical<1>(vm, mouse[right ? 2 : 1], 'b')[0]) != down && --attempts)
       std::this_thread::sleep_for(interval);
@@ -1306,7 +1290,7 @@ struct CCharacterGraphicsTest
       } while (Clock::now()<until);
       throw std::runtime_error(down?"WinMgr missed the border press":"WinMgr missed the border release");
     }
-    if (down || !quick_pointer()) {
+    if (down || reference) {
       settle_pointer(down ? 180ms : 400ms);
       return;
     }

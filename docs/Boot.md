@@ -558,10 +558,27 @@ writes. The third tests streams and directory trees. The fourth checks
 file writes and attributes. Each writer makes its own disk copy.
 Reboot checks read the same copy that the first boot wrote.
 
-The graphics driver moves up to 120 pixels per axis between targets.
-It keeps 40-pixel steps during drags and waits for the mouse packet
-timestamp to advance. The sprite editor and DolDoc graphics tests
-also send text in batches. On one host, `test-sprite-code` took 57
+The test driver moves the pointer up to 120 pixels per axis between
+targets on the native desktop. It keeps 40-pixel steps during drags
+and waits for the packet timestamp from `WinMsUpdate`. Before a click,
+it checks the position that `WinQueIPMsgs` copied to `ms_last`. On
+release it checks the double-click timer and waits up to two refreshes.
+The stock DVD keeps its original timing.
+
+A local comparison ran twelve mouse tests with four Make jobs and
+the same DVD and saved desktops for each pair. LightTable booted a
+fresh two-CPU guest each time. The tests covered CircleTrace, LightTable,
+MassSpring, Span, ToTheFront, SpriteMain, FillTri, WaitCursor, SpeedLine,
+both picking demos and the scroll bars. Times in seconds cover the
+whole group.
+
+| Build | TCG before | TCG after | KVM before | KVM after |
+| --- | ---: | ---: | ---: | ---: |
+| GCC | 23.5 | 17.6 | 22.8 | 17.2 |
+| Clang | 23.1 | 17.7 | 23.7 | 16.8 |
+
+The sprite editor and DolDoc graphics tests also send text in batches.
+On one host, `test-sprite-code` took 57
 seconds with both compilers, `test-sprite-drawing` took 43 seconds
 and `test-doc-graphics` took 45 to 48 seconds. Each Elephant Walk
 pose prints a distinct marker after drawing. The previous pose can
@@ -667,8 +684,17 @@ alone. A failed restore fails the test.
 Startup, disk fault, installation, OS suite, reference and multiprocessor
 checks keep their own boots. So do both Bling checks. The original
 program skips a frame if it spends more than 100 ms on the first
-20 rows. To run any check from power on, leave
-`CI_DESKTOP_DIR` unset.
+20 rows. On TCG the slider release sometimes produced the next frame
+instead, even with the original input timing. Both DVDs now use
+`-icount shift=2,sleep=off` for Bling under TCG. The guest clock
+advances four nanoseconds per instruction while the CPU runs. This
+keeps a pause on the host from using up the drawing time. Both entry
+points check all three bitmaps.
+
+KVM uses its usual clock. For Bling, the launcher tries KVM separately
+when asked for `kvm:tcg`. Only a KVM startup failure before the monitor
+greeting allows another launch with TCG. A bitmap mismatch fails the
+test. To run any check from power on, leave `CI_DESKTOP_DIR` unset.
 
 The Lines and Exceptions checks wait for the full result
 line, including its CR and LF. In Clang run 52863802270 the reader
@@ -678,11 +704,12 @@ The boot and module checks map each DVD read-only. A module check reads
 the directory entries and compares every byte of the requested file.
 The compiler failure tests still compare the entire edited image.
 
-`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 243 targets. These
+`CI_KVM_TESTS` in `Linux/MakeDistroTests.mk` lists 259 targets. These
 include both Adam startup tests, the account example, all thirteen disc 1
-game checks, module loads, disk boots, Budget, FontEd, PanText and the
-window pump. With twenty runners, fourteen get thirteen accelerated targets
-each and five get twelve. The installer runs alone. Its two full disk copies
+game checks, module loads, disk boots, Budget, FontEd, PanText, the
+window pump, both Bling checks and the drawing demos. With twenty runners,
+eleven get fourteen accelerated targets each and eight get thirteen.
+The installer runs alone. Its two full disk copies
 use TCG. The cold boots from C and D can use KVM.
 `TestPlan --kvm` tells the workflow when to allow access to `/dev/kvm`.
 The list includes the DolDoc links,

@@ -948,10 +948,14 @@ int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool plain_dvd=!reference && !catalog && !hard_drive && !suite_disk &&
                          !supplemental_install && !supplemental_raw &&
                          optical_fault.empty() && !CommMode(mode) && std::string_view(cpus)=="1";
+    // Bling abandons a random frame after 100 ms in the first 20 rows.
+    // In TCG advance its clock with guest instructions, so host scheduling
+    // cannot consume the drawing budget. Use the same clock on both DVDs.
+    const bool bling=mode.starts_with("--bling");
     CDesktopBoot start(media,mode,machine,debugcon,plain_dvd);
     auto launch=[&](bool resume) {
       return std::make_unique<CMonitor>(qemu,hard_drive?fs::path{}:media,dir,
-          CMonitorMachine{machine,resume},suite_disk?"1024":"512",false,
+          CMonitorMachine{machine,resume,bling},suite_disk?"1024":"512",false,
           hard_drive?media:(supplemental_install || supplemental_raw)?dir/"owned.img":fs::path{},
           supplemental_install,debugcon,false,fs::path{},cpus,optical_fault,CommMode(mode));
     };
