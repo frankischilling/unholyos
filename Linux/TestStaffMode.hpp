@@ -3,7 +3,7 @@
 static std::vector<std::string> StaffExitLines(const std::string &doc)
 {
   const std::regex trace(
-      R"((?:^|\n)((?:&?Exit)\+0x[0-9a-fA-F]{4}(?::[^:\r\n]+){5})\r?(?=\n|$))");
+      R"((?:^|\n)((?:&Exit)\+0x[0-9a-fA-F]{4}(?::[^:\r\n]+){5})\r?(?=\n|$))");
   std::vector<std::string> lines;
   for (std::sregex_iterator it(doc.begin(),doc.end(),trace),end;it!=end;++it)
     lines.push_back((*it)[1].str());
@@ -15,7 +15,7 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
 {
   try {
     fs::create_directories(dir);
-    CMonitor vm(qemu,image,dir,"pc","512",false,{},false,reference);
+    CMonitor vm(qemu,image,dir,"pc","512",false,{},false,true);
     vm.Connect();
     const auto boot=reference?std::string{}:vm.Boot(dir/"serial.log");
     CCharacterGraphicsTest test{.vm=vm,.dir=dir,.boot=boot,.reference=reference,
@@ -26,13 +26,21 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
     if (reference || boot.find("text base ")!=std::string::npos)
       test.WaitDesktop("T:/Home>");
     else {
+      // The distribution DVD runs Once before the terminal accepts commands.
+      vm.ResetDeadline(150s);
       test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+
                                offsetof(CGrGlbls,text_base))[0];
       Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid text buffer");
+      test.wait_text("Install onto hard drive (y or n)?");
+      test.key("n");
+      test.wait_text("Take Tour(y or n)?");
+      test.key("n");
+      test.wait_text("Take Tour(y or n)? NO");
       test.wait_text("T:/Home>");
     }
 
+    test.prepare_graphics_upload();
     test.cmd("I64 staff_n;U8 *staff_doc;CTask *staff_worker;");
     test.cmd(R"("STAFF %s %X %X %X\n","slots",&staff_doc,&staff_n,&sys_staff_mode_flag;)");
     const auto slots=test.addresses("STAFF slots ",{8,8,1});
@@ -76,7 +84,7 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
           std::equal(initial.begin(),initial.end(),explicit_trace.begin()),
           "Explicit Exit did not add one StaffMode trace");
     const std::regex nested(
-        R"(^&?Exit\+0x[0-9a-fA-F]{4}:([^:]+):([^:]+):&?Exit\+0x[0-9a-fA-F]{4}:0:0$)");
+        R"(^&Exit\+0x[0-9a-fA-F]{4}:([^:]+):([^:]+):&Exit\+0x[0-9a-fA-F]{4}:0:0$)");
     std::smatch frames;
     Check(std::regex_match(explicit_trace.back(),frames,nested) &&
           frames[1]!="0" && frames[2]!="0","Missing nested caller frames");
@@ -97,6 +105,9 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
     test.wait_text("Staff workers 4");
     std::cout<<explicit_trace.back()<<'\n'<<return_trace.back()<<'\n';
     std::cout<<"StaffMode logged explicit Exit and task return\n";
+    test.upload(fs::absolute("Linux/Fixtures/StaffFrames.HC"),true,true,true);
+    test.wait_text("Staff frames FF DONE");
+    std::cout<<"Staff frames FF DONE\n";
     vm.Quit();
     return 0;
   } catch (const std::exception &error) {

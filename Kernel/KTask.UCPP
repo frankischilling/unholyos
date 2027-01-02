@@ -9,17 +9,6 @@ extern "C" void SpawnQueHC();
 extern "C" void TaskStkNewHC(),HeapCtrlInitHC(),TaskInitHC() asm("TaskInit");
 extern "C" void TaskDelHC(),HeapCtrlDelHC(),TaskWaitHC(),XTalkHC();
 
-extern "C" void ExitLogCpp(const uintptr_t *frame)
-{
-  const auto &task=*CurrentTask();
-  constexpr size_t count=8;
-  uint64_t callers[count];
-  callers[0]=reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-  for (size_t i=1;i<count;i++)
-    callers[i]=reinterpret_cast<uintptr_t>(Caller(frame,i-1,task));
-  AdamLogCpp("%p:%p:%p:%p:%p:%p\n",count,callers);
-}
-
 extern "C" void ExitCpp()
 {
   auto *task = CurrentTask();

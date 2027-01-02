@@ -1065,8 +1065,8 @@ leave RBX alone and return directly to C++.
 
 `Kernel/KStart32.asm` supplies the heap debug and staff-mode bytes from
 `Kernel/KStart32.HC`. Both have the pinned image's default value.
-`Kernel/KTask.asm` captures the exit frame for [staff-mode logging](KernelConfiguration.md)
-before aligning the stack for `ExitLogCpp`. The exported memory
+`Kernel/KTask.asm` calls `Caller` and `AdamLog` in the exit frame for
+[staff-mode logging](KernelConfiguration.md). The exported memory
 fields reflect the running page tables and allocator bounds. The page
 table setup writes the reference 2 MiB page size, and the heap base uses
 an eight-byte field so HolyC can read it as a pointer.
