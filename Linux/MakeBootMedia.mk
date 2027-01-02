@@ -91,10 +91,6 @@ $(PROCESSOR_TEST_ISO): private PROBE_HEADER = Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): private COMPILER_ISO_ARGS += --file-at Linux/ProbeBase.HH Linux/Fixtures/ProbeHeaders.HH
 PROBE_PROJECT_TOOL := $(BUILD)/Linux/Bootstrap/MakeProbeProject
-$(PROBE_PROJECT_TOOL): Linux/Bootstrap/MakeProbeProject.cpp Linux/Fixtures/ProbeSources.inc
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
-
 define probe_project
 $(BUILD)/Linux/$(1).HC.PRJ: Linux/Fixtures/$(1).HC $(PROBE_PROJECT_TOOL)
 	$(PROBE_PROJECT_TOOL) $$< $$@ $(2)

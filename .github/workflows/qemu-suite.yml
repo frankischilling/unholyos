@@ -89,20 +89,23 @@ jobs:
           CI_DESKTOP_DIR=$(mktemp -d "$RUNNER_TEMP/desktop-XXXXXX")
           export CI_DESKTOP_DIR
           "${build[@]}" CI_SHARD=1 "${files[@]}" "${tests[@]}"
+          echo "cache-age=$((SECONDS + 120))s" >> "$GITHUB_OUTPUT"
       - name: Report compiler cache use
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache
         if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
         run: ccache --show-stats
-      # Keep the full cache during the build. Only the writer needs to
-      # discard old objects before every shard downloads the next archive.
+      # Hits refresh the timestamps. Drop unused entries before applying
+      # the size cap so older builds don't displace the large test drivers.
       - name: Trim compiler cache
         id: trim-cache
         if: success() && github.event_name == 'push' && steps.suite.outputs.save-compiler-cache == 'true' && steps.compiler-cache.outputs.cache-hit != 'true'
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache
-          CCACHE_MAXSIZE: 64M
-        run: ccache --cleanup
+          CACHE_AGE: ${{ steps.suite.outputs.cache-age }}
+        run: |
+          ccache --evict-older-than "$CACHE_AGE"
+          CCACHE_MAXSIZE=64M ccache --cleanup
       - name: Save compiler cache
         if: steps.trim-cache.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830

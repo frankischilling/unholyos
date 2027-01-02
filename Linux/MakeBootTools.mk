@@ -2,23 +2,31 @@ COMPRESS_TEST := $(BUILD)/Linux/TestCompress
 STR_COMPARE_TEST := $(BUILD)/Linux/TestStrCompare
 DATE_TEST := $(BUILD)/Linux/TestKDate
 CMOS_TEST := $(BUILD)/Linux/TestCMOS
-TOSZ_COMMON := Linux/TOSZCommon.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP
-TOSZ_HEADERS := Linux/TOSZ.hpp Linux/TOSZNotes.inc Linux/BootMedia.hpp Kernel/Compress.UHPP
 TOSZ_TOOL := $(BUILD)/Linux/TOSZ
 TOSZ_DOWNLOAD_TOOL := $(BUILD)/Downloads/Linux/TOSZ
 TOSZ_TEST := $(BUILD)/Linux/TestTOSZ
+TOSZ_PROGRAMS := $(TOSZ_TOOL) $(TOSZ_DOWNLOAD_TOOL) $(TOSZ_TEST)
+TOSZ_COMMON := $(BUILD)/Linux/TOSZCommon.o
+TOSZ_MEDIA := $(BUILD)/Linux/TOSZMedia.o $(BUILD)/Linux/TOSZCompress.o
+TOSZ_OBJECTS := $(addsuffix .o,$(TOSZ_PROGRAMS)) $(TOSZ_COMMON) $(TOSZ_MEDIA)
 
-$(TOSZ_TOOL): Linux/TOSZ.CPP $(TOSZ_COMMON) $(TOSZ_HEADERS)
+$(TOSZ_TOOL).o: Linux/TOSZ.CPP
+$(TOSZ_DOWNLOAD_TOOL).o: Downloads/Linux/TOSZ.CPP
+$(TOSZ_TEST).o: Linux/TestTOSZ.cpp
+$(TOSZ_COMMON): Linux/TOSZCommon.cpp
+$(BUILD)/Linux/TOSZMedia.o: Linux/TOSZMedia.cpp
+$(BUILD)/Linux/TOSZCompress.o: Kernel/Compress.UCPP
+$(TOSZ_OBJECTS):
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -o $@ -x c++ $< $(TOSZ_COMMON)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -MMD -MP -x c++ -c -o $@ $<
+$(TOSZ_OBJECTS): Linux/MakeBootTools.mk
 
-$(TOSZ_DOWNLOAD_TOOL): Downloads/Linux/TOSZ.CPP $(TOSZ_COMMON) $(TOSZ_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -o $@ -x c++ $< $(TOSZ_COMMON)
+$(TOSZ_PROGRAMS): %: %.o
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -o $@ $^
+$(TOSZ_TOOL) $(TOSZ_DOWNLOAD_TOOL): $(TOSZ_COMMON)
+$(TOSZ_PROGRAMS): $(TOSZ_MEDIA)
 
-$(TOSZ_TEST): Linux/TestTOSZ.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP $(TOSZ_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -o $@ -x c++ Linux/TestTOSZ.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP
+-include $(TOSZ_OBJECTS:.o=.d)
 
 .PHONY: host-tools test-tosz Linux/make_tosz Downloads/Linux/make_tosz
 Linux/make_tosz: $(TOSZ_TOOL)

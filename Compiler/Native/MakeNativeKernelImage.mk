@@ -4,8 +4,6 @@ NATIVE_KERNEL_IMAGE_OBJECT := $(BUILD)/Compiler/Native/NativeKernelImage.o
 NATIVE_KERNEL_IMAGE_MODULE := $(BUILD)/Compiler/Native/NativeKernelImage.BIN
 NATIVE_KERNEL_IMAGE_ISO := $(BUILD)/native-kernel-image-test.iso
 NATIVE_KERNEL_ELF := $(BUILD)/Kernel/Kernel.elf
-NATIVE_KERNEL_IMAGE_TEST := $(BUILD)/Linux/TestNativeKernelImage
-RAW_KERNEL_TEST := $(BUILD)/Linux/TestRawKernelLink
 RAW_KERNEL_OBJECTS := $(ASM_OBJ) $(CXX_OBJ)
 RAW_KERNEL_ELF := $(BUILD)/RawKernelExpected.elf
 RAW_KERNEL_IMAGE := $(BUILD)/RawKernelExpected.BIN.C
@@ -13,7 +11,7 @@ RAW_KERNEL_PATHS := $(BUILD)/RawKernelPaths.HC
 NATIVE_KCFG := Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC
 NATIVE_KCFG_HEADERS := Kernel/KCfgImage.UHPP Kernel/KCfgBoot.UHPP Kernel/KCfg.UHPP Kernel/KStart16.UHPP
 NATIVE_KCFG_HEADERS += Kernel/BlkDev/DskAddDev.UHPP Kernel/KCfgMembers.inc Kernel/KCfgExpr.UHPP
-$(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
+$(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST).o $(RAW_KERNEL_TEST).o: $(NATIVE_KCFG_HEADERS)
 $(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC Demo/AcctExample/TOS/TOSCfg.HC
 $(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC Linux/Fixtures/NativeDistroProbe.HC Linux/Fixtures/ConfigPorts.HC
 $(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KCfgLayouts.HC Linux/Fixtures/KCfgLayoutPack.HC Linux/Fixtures/KCfgNumbers.HC
@@ -52,10 +50,6 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 		--file $(NATIVE_KERNEL_ELF) --file-at ExpectedKernel.BIN.C $(KERNEL) \
 		$(NATIVE_LINK_TEST_MEDIA)
 
-$(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/NativeKernelImage.o Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/NativeKernelImage.o
-
 # Pack the images once per run. Each boot reads a finished image and
 # writes to its own directory, so Make can use any free job slots.
 PACKED_KERNEL_DIR := $(BUILD)/native-kernel-image
@@ -88,10 +82,6 @@ test-native-kernel-image: $(PACKED_KERNEL_INPUTS) $(PACKED_KERNEL_BOOTS) test-pa
                           test-packed-drives test-packed-debug
 
 test: test-native-kernel-image
-
-$(RAW_KERNEL_TEST): Linux/TestRawKernelLink.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeKernelImage.UCPP Compiler/Native/NativeLink.UHPP Compiler/Native/NativeKernelImage.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) &: $(RAW_KERNEL_TEST) $(RAW_KERNEL_OBJECTS) $(NATIVE_KERNEL_ELF) $(BIN_TOOL)
 	$(RAW_KERNEL_TEST) $(BUILD) $(NATIVE_KERNEL_ELF) $(RAW_KERNEL_ELF) $(RAW_KERNEL_IMAGE) $(RAW_KERNEL_PATHS) $(RAW_KERNEL_OBJECTS)
