@@ -1312,6 +1312,15 @@ highlight commands around the listing. For an empty opcode record,
 The C++ byte-count loop in `Un` stops after printing such a record
 to avoid repeating the same address forever.
 
+HolyC callers of `U` and `Un` see `Print` for both highlight commands and
+each instruction. Even an empty listing sends the two commands. The bounded
+C++ trace still writes directly to `PutS`. `UAsmHashLoad` publishes the first
+table before it asks for space for the second. Both sorts use the operand
+mask that the last heap callback left in `uasm.ins64_arg_mask`.
+[UAsmFrames.HC](../Linux/Fixtures/UAsmFrames.HC) records the buffers and
+callers, changes the mask during the second allocation and checks the order
+of both tables before restoring the original dictionary.
+
 `UAsmRowsProbe.HC` selects each nonempty dictionary record in isolation.
 It checks the instruction text and length in 16-, 32- and 64-bit modes.
 For branch operands it checks the displacement in place of the printed

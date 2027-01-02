@@ -1455,6 +1455,8 @@ constexpr CTextProbe uasm_probes[]{
     {"asm-member-offset","/AsmMemberOffsetProbe.HC","","Asm member offsets ","DONE",
      "Asm member offsets 7F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,
+    {"uasm-frames","/UAsmFrames.HC","","UAsm frames ","DONE",
+     "UAsm frames 7F DONE\n",{},true},
     uasm_funrep_probes[0],uasm_funrep_probes[1]};
 constexpr CTextProbe uasm_aot_probes[]{
     {"compiler-tables-aot","/CompilerTablesAOT.HC","","Tables compile ","Tables load ",
