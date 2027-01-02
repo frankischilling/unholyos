@@ -509,7 +509,9 @@ CI_TEXT_TESTS := test-compiler-defines test-string-defines test-system-defines \
                  test-uasm-funrep test-format-missing-args test-compiler-parser-warning \
                  test-extern-import-option test-aot-data-heap test-menu-diagnostic \
                  test-demo-tic-tac-toe test-reboot test-debugger test-dictionary-generator \
-                 test-doc-macro
+                 test-doc-macro test-native-source-map test-doc-border-title test-popup-menus \
+                 test-waveform test-sound-effects test-doc-song test-god-input test-god-bible \
+                 test-god-song test-god-vocabulary
 
 # TestPlan reads this same list from the Make database for shard placement.
 CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 test-boot-case-4608 \
@@ -533,6 +535,7 @@ CI_KVM_TESTS := $(STARTUP_BOOT_TESTS) test-boot-case-512 test-boot-case-3072 tes
                 $(PREDATOR_PREY_TESTS) $(POLE_ZEROS_TESTS) \
                 test-doc-clipboard $(STOCK_ONCE_TESTS) test-tour-basics test-tour-links \
                 test-file-manager test-personal-menu test-sprite-resource-actions \
+                test-doc-run-key test-file-diff \
                 test-doc-widget-content test-doc-widget-controls test-native-kernel-image \
                 test-supplemental-memory test-storage-iso test-boot-database test-tour-search \
                 test-tour-debugging test-task-report test-statement-diagnostics $(CI_TEXT_TESTS) \

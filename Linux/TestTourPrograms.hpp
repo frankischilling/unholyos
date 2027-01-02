@@ -469,14 +469,27 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     snapshot("tour-opcodes");
     key("shift-esc");
   } else {
-    // TourB.IN starts the directory listing 1.5 seconds after Enter.
-    // Start watching for the menu as soon as we submit the command.
     wait([&](const Cells &cells) {
       const auto text=visible(cells);
       return text.find("Type(\"~/PersonalMenu.DD\");")!=text.npos &&
              text.find("Press <ENTER>")!=text.npos;
     },"TourB did not prompt for the Type command");
     command_enter();
+    wait_text("Directory of T:/Misc/Tour");
+    wait_text("TourB.IN");
+    snapshot("tour-listing");
+    TourOkay(focus,"can also be used");
+  }
+  wait_text(menu);
+  key("shift-esc");
+  wait_text("Directory of T:/Home");
+  if (chapter==11) {
+    // TourB.IN starts Dir 1.5 seconds after Enter. Inspect the same
+    // menu at the top of the terminal after the tour stops typing.
+    wait([&](const Cells &cells) {
+      return cursor_after_prompt(cells,visible(cells),"Directory of T:/Home","T:/Home>");
+    },"The Type tour did not return to the home prompt");
+    key("ctrl-up");
     wait([&](const Cells &cells) {
       const auto text=visible(cells);
       auto attr=[&](const char *word) {
@@ -488,14 +501,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
              attr("TOSStdIns")==0x80000400U && attr("BootHDIns")==0x80000400U;
     },"Type did not retain the personal menu macros and links",450);
     snapshot("tour-type");
-    wait_text("Directory of T:/Misc/Tour");
-    wait_text("TourB.IN");
-    snapshot("tour-listing");
-    TourOkay(focus,"can also be used");
   }
-  wait_text(menu);
-  key("shift-esc");
-  wait_text("Directory of T:/Home");
   if (chapter==7) {
     setup_ram_disk("tour_disk",'A',511);
     enter_setup(R"(DirMk("A:/Home");HomeSet("A:/Home");)");

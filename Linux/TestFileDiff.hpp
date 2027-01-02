@@ -102,8 +102,9 @@ static int TestFileDiff(int argc,char **argv,bool reference)
       VerifyHostModuleMedia(argv[3],"Linux/Fixtures/UnholyCPPSource.HC",
                             "UnholyCPPSource.HC");
     }
-    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,reference);
-    vm.Connect();
+    const auto *accel=reference ? nullptr : std::getenv("FRAME_ACCEL");
+    CMonitor vm(argv[2],argv[3],dir,FrameMachine(accel),"512",false,{},false,reference);
+    vm.Connect(accel);
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     DriveCharacterGraphics(vm,dir,boot,reference,false,false,false,false,
                            false,false,false,false,{},{},0x20000000,{},
