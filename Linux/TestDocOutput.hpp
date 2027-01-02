@@ -88,6 +88,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Doc skip run 3F DONE\n", {}, true},
     {"span-windows", "/SpanWindows.HC", "", "Window spans ", "DONE",
      "Window spans FFFFF FFFFF FFFFF FFFFF 3FF DONE\n", {}, true},
+    {"span-dither", "/SpanDither.HC", "", "Span dither ", "DONE",
+     "Span dither FFFF DONE\n", {}, true},
     {"blot-packed", "/BlotPacked.HC", "", "Packed bitmaps ", "DONE",
      "Packed bitmaps FFFF 1F DONE\n", {}, true},
     {"line-state", "/LineStates.HC", "", "Line state ", "DONE",
