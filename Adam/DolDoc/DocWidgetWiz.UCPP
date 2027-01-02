@@ -4,8 +4,6 @@
 
 extern "C" uint64_t WizDocForm(uint8_t *data, const char *name, int64_t flags,
                                const char *header, const char *footer);
-extern "C" int64_t WizPopUpColor(const char *header,uint8_t allow_transparent,uint8_t allow_dft);
-extern "C" uint64_t WizPopUpOk(const char *header,const char *footer);
 
 static char default_footer[]=
     "\n$MU-X+Q,\"Abort\",LE=DOCM_CANCEL$\n"
@@ -16,6 +14,8 @@ char *ctrl_L_footer=default_footer;
 }
 
 extern "C" {
+void StrPrintHC(),CatPrintHC(),PopUpColorHC(),PopUpPickDefineSubHC(),PopUpOkHC();
+void EdInsBinHC(),DocPutHC(),DocBinFindNumHC(),DocPrintAtomicHC();
 void DocFormHC(),StrNewHC(),MStrPrintHC(),PrintHC();
 void PopUpLinkTypeHC(),GetLinkHC(),EdSpriteLinkHC(),PopUpSpriteTypeHC();
 void PopUpColorTypeHC(),PopUpPageSettingTypeHC(),PopUpWidgetTypeHC();
@@ -193,40 +193,49 @@ extern "C" int64_t PopUpPageSettingTypeCpp(CExeFrame frame)
       "%s");
 }
 
-static void EdInsColor(CDoc *doc)
+template<class T>
+static T *WidgetRecord(CExeFrame frame)
 {
-  const auto type=int64_t(CallHolyC0(reinterpret_cast<const uint8_t *>(PopUpColorTypeHC)));
-  if (type<0)
-    return;
-  const auto col=WizPopUpColor(nullptr,false,true);
-  const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),uint64_t(col)};
-  if (col==DOC_DFT)
-    DocPrintCpp(doc,"$%Z$",2,args);
-  else if (col>=0)
-    DocPrintCpp(doc,"$%Z,%d$",3,args);
+  return reinterpret_cast<T *>(frame.Invoke(reinterpret_cast<void *>(sizeof(T)),CAllocHC,0));
 }
 
-static void EdInsPageSetting(CDoc *doc)
+static bool WidgetForm(CExeFrame frame,void *data,const char *name)
 {
-  const auto type=int64_t(CallHolyC0(reinterpret_cast<const uint8_t *>(PopUpPageSettingTypeHC)));
-  if (type<0)
-    return;
-  auto *e=reinterpret_cast<CEdPageSetting1 *>(CAlloc(sizeof(CEdPageSetting1),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  const char *form=type==DOCT_RIGHT_MARGIN || type==DOCT_PAGE_LEN ? "CEdPageSetting2" : "CEdPageSetting1";
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),form,0,nullptr,nullptr)) {
-    const char *value=*e->val ? e->val : "0";
-    const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),
-                         reinterpret_cast<uintptr_t>(value)};
-    if (e->winrel)
-      DocPrintCpp(doc,"$%Z+WR,%s$",3,args);
-    else if (*e->val)
-      DocPrintCpp(doc,"$%Z,%s$",3,args);
-    else
-      DocPrintCpp(doc,"$%Z$",2,args);
+  return frame.Invoke(data,DocFormHC,name,0,nullptr,ctrl_L_footer);
+}
+
+extern "C" void EdInsColorCpp(CExeFrame frame)
+{
+  const int64_t type=frame.Invoke0(PopUpColorTypeHC);
+  if (type>=0) {
+    const int64_t col=frame.Invoke(nullptr,PopUpColorHC,false,true);
+    if (col==DOC_DFT)
+      frame.Invoke("$%Z$",PrintHC,2,type,"ST_DOC_CMDS");
+    else if (col>=0)
+      frame.Invoke("$%Z,%d$",PrintHC,3,type,"ST_DOC_CMDS",col);
   }
-  Free(e);
+}
+
+extern "C" void EdInsPageSettingCpp(CExeFrame frame)
+{
+  const int64_t type=frame.Invoke0(PopUpPageSettingTypeHC);
+  auto *e=WidgetRecord<CEdPageSetting1>(frame);
+  if (type>=0) {
+    const bool relative=type==DOCT_RIGHT_MARGIN || type==DOCT_PAGE_LEN;
+    const auto *form=relative?"CEdPageSetting2":"CEdPageSetting1";
+    if (frame.Invoke(e,DocFormHC,form,0,nullptr,nullptr)) {
+      if (relative && e->winrel) {
+        if (*e->val)
+          frame.Invoke("$%Z+WR,%s$",PrintHC,3,type,"ST_DOC_CMDS",e->val);
+        else
+          frame.Invoke("$%Z+WR,0$",PrintHC,2,type,"ST_DOC_CMDS");
+      } else if (*e->val)
+        frame.Invoke("$%Z,%s$",PrintHC,3,type,"ST_DOC_CMDS",e->val);
+      else
+        frame.Invoke("$%Z$",PrintHC,2,type,"ST_DOC_CMDS");
+    }
+  }
+  frame.Invoke(e,_FREE);
 }
 
 constexpr int64_t WIZ_HIGHLIGHT_ON=DOCT_ERROR+1,WIZ_HIGHLIGHT_OFF=DOCT_ERROR+2;
@@ -268,359 +277,315 @@ static void WidgetOptions(char *end,const CWidgetOption (&options)[N])
   *end=0;
 }
 
-static void EdInsText(CDoc *doc)
+template<size_t N>
+static void WidgetFlags(CExeFrame frame,char *buf,const CWidgetOption (&options)[N])
 {
-  auto *e=reinterpret_cast<CEdText *>(CAlloc(sizeof(CEdText),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdText",0,nullptr,ctrl_L_footer)) {
-    const CWidgetOption options[]{
-      {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
-      {e->margin_rel,"+MRX"}, {e->blink,"+BK"}, {e->invert,"+IV"},
-      {e->underline,"+UL"},
-      {e->tree,"+TR"}, {e->collapsed,"+C"},
-    };
-    char flags[32];
-    WidgetOptions(flags,options);
-    const uint64_t tag=reinterpret_cast<uintptr_t>(e->tag);
-    const uint64_t define=reinterpret_cast<uintptr_t>(e->define_str);
-    const uint64_t html=reinterpret_cast<uintptr_t>(e->html_link);
-    auto *tag_text=MStrPrintCpp("%q",1,&tag);
-    auto *define_text=*e->define_str?MStrPrintCpp("%q",1,&define):nullptr;
-    auto *html_text=*e->html_link?MStrPrintCpp("%q",1,&html):nullptr;
-    if (tag_text && (!*e->define_str || define_text) && (!*e->html_link || html_text)) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(flags),
-        reinterpret_cast<uintptr_t>(tag_text),
-        reinterpret_cast<uintptr_t>(*e->shift_x?",SX=":""),reinterpret_cast<uintptr_t>(e->shift_x),
-        reinterpret_cast<uintptr_t>(*e->shift_y?",SY=":""),reinterpret_cast<uintptr_t>(e->shift_y),
-        reinterpret_cast<uintptr_t>(*e->scroll_x?",SCX=":""),reinterpret_cast<uintptr_t>(e->scroll_x),
-        reinterpret_cast<uintptr_t>(define_text?",D=\"":""),
-        reinterpret_cast<uintptr_t>(define_text?define_text:""),
-        reinterpret_cast<uintptr_t>(define_text?"\"":""),
-        reinterpret_cast<uintptr_t>(html_text?",HTML=\"":""),
-        reinterpret_cast<uintptr_t>(html_text?html_text:""),
-        reinterpret_cast<uintptr_t>(html_text?"\"":"")};
-      DocPrintCpp(doc,"$TX%s,\"%$Q\"%s%s%s%s%s%s%s%$Q%s%s%$Q%s$",14,args);
+  *buf=0;
+  for (const auto &opt:options)
+    if (opt.enabled)
+      frame.Invoke(buf,CatPrintHC,opt.text,0);
+}
+
+static char *WidgetQuote(CExeFrame frame,const char *text)
+{
+  return reinterpret_cast<char *>(frame.Invoke("%q",MStrPrintHC,1,text));
+}
+
+template<class T>
+static void WidgetShift(CExeFrame frame,const T &e)
+{
+  if (*e.shift_x)
+    frame.Invoke(",SX=%s",PrintHC,1,e.shift_x);
+  if (*e.shift_y)
+    frame.Invoke(",SY=%s",PrintHC,1,e.shift_y);
+  if (*e.scroll_x)
+    frame.Invoke(",SCX=%s",PrintHC,1,e.scroll_x);
+}
+
+extern "C" void EdInsTextCpp(CExeFrame frame)
+{
+  char buf[512];
+  auto *e=WidgetRecord<CEdText>(frame);
+  if (WidgetForm(frame,e,"CEdText")) {
+    WidgetFlags(frame,buf,{
+      {e->left_x,"+LX"},{e->center_x,"+CX"},{e->right_x,"+RX"},
+      {e->margin_rel,"+MRX"},{e->blink,"+BK"},{e->invert,"+IV"},
+      {e->underline,"+UL"},{e->tree,"+TR"},{e->collapsed,"+C"},
+    });
+    auto *st=WidgetQuote(frame,e->tag);
+    frame.Invoke("$TX%s,\"%$Q\"",PrintHC,2,buf,st);
+    frame.Invoke(st,_FREE);
+    WidgetShift(frame,*e);
+    if (*e->define_str) {
+      st=WidgetQuote(frame,e->define_str);
+      frame.Invoke(",D=\"%$Q\"",PrintHC,1,st);
+      frame.Invoke(st,_FREE);
     }
-    Free(tag_text);
-    Free(define_text);
-    Free(html_text);
+    if (*e->html_link) {
+      st=WidgetQuote(frame,e->html_link);
+      frame.Invoke(",HTML=\"%$Q\"",PrintHC,1,st);
+      frame.Invoke(st,_FREE);
+    }
+    frame.Invoke("$",PrintHC,0);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsSong(CDoc *doc)
+extern "C" void EdInsSongCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdSong *>(CAlloc(sizeof(CEdSong),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdSong",0,nullptr,ctrl_L_footer)) {
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(e->tag),reinterpret_cast<uintptr_t>(e->song)};
-    DocPrintCpp(doc,"$SO,\"%$Q\",A=\"%s\"$",2,args);
+  auto *e=WidgetRecord<CEdSong>(frame);
+  if (WidgetForm(frame,e,"CEdSong"))
+    frame.Invoke("$SO,\"%$Q\",A=\"%s\"$",PrintHC,2,e->tag,e->song);
+  frame.Invoke(e,_FREE);
+}
+
+extern "C" void EdInsHtmlCpp(CExeFrame frame)
+{
+  auto *e=WidgetRecord<CEdHtmlCode>(frame);
+  if (WidgetForm(frame,e,"CEdHtmlCode"))
+    frame.Invoke("$HC,\"%$Q\"$",PrintHC,1,e->tag);
+  frame.Invoke(e,_FREE);
+}
+
+template<class T>
+static void WidgetAction(CExeFrame frame,const T &e,bool quote)
+{
+  if (*e.left_exp)
+    frame.Invoke(",LE=%s",PrintHC,1,e.left_exp);
+  if (*e.left_macro) {
+    auto *st=WidgetQuote(frame,e.left_macro);
+    frame.Invoke(quote?",LM=\\\"%$Q\\\"":",LM=\"%$Q\"",PrintHC,1,st);
+    frame.Invoke(st,_FREE);
   }
-  Free(e);
 }
 
-static void EdInsHtml(CDoc *doc)
+extern "C" void EdInsMacroMenuCpp(uint8_t is_macro,CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdHtmlCode *>(CAlloc(sizeof(CEdHtmlCode),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdHtmlCode",0,nullptr,ctrl_L_footer)) {
-    const uint64_t arg=reinterpret_cast<uintptr_t>(e->tag);
-    DocPrintCpp(doc,"$HC,\"%$Q\"$",1,&arg);
-  }
-  Free(e);
-}
-
-static char *WidgetQuotedField(const char *prefix,const char *text,bool quote)
-{
-  const uint64_t arg=reinterpret_cast<uintptr_t>(text);
-  auto *encoded=MStrPrintCpp("%q",1,&arg);
-  if (!encoded)
-    return nullptr;
-  const auto mark=reinterpret_cast<uintptr_t>(quote?"\\\"":"\"");
-  const uint64_t args[]{reinterpret_cast<uintptr_t>(prefix),mark,
-    reinterpret_cast<uintptr_t>(encoded),mark};
-  auto *field=MStrPrintCpp("%s%s%$Q%s",4,args);
-  Free(encoded);
-  return field;
-}
-
-static void EdInsAction(CDoc *doc,const char *command,const char *flags,
-                        const char *tag,const char *left_macro,const char *left_exp,
-                        const char *shift_x,const char *shift_y,const char *scroll_x,bool quote)
-{
-  auto *label=*tag?WidgetQuotedField(",",tag,quote):nullptr;
-  auto *macro=*left_macro?WidgetQuotedField(",LM=",left_macro,quote):nullptr;
-  if ((!*tag || label) && (!*left_macro || macro)) {
-    const auto mark=reinterpret_cast<uintptr_t>(quote?"$$":"$");
-    const uint64_t args[]{mark,reinterpret_cast<uintptr_t>(command),
-      reinterpret_cast<uintptr_t>(flags),reinterpret_cast<uintptr_t>(label?label:""),
-      reinterpret_cast<uintptr_t>(*left_exp?",LE=":""),reinterpret_cast<uintptr_t>(left_exp),
-      reinterpret_cast<uintptr_t>(macro?macro:""),
-      reinterpret_cast<uintptr_t>(*shift_x?",SX=":""),reinterpret_cast<uintptr_t>(shift_x),
-      reinterpret_cast<uintptr_t>(*shift_y?",SY=":""),reinterpret_cast<uintptr_t>(shift_y),
-      reinterpret_cast<uintptr_t>(*scroll_x?",SCX=":""),reinterpret_cast<uintptr_t>(scroll_x),mark};
-    DocPrintCpp(doc,"%s%s%s%s%s%s%s%s%s%s%s%s%s%s",14,args);
-  }
-  Free(label);
-  Free(macro);
-}
-
-static void EdInsMacroMenu(CDoc *doc,bool is_macro)
-{
-  auto *e=reinterpret_cast<CEdMacroMenu *>(CAlloc(sizeof(CEdMacroMenu),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512];
+  auto *e=WidgetRecord<CEdMacroMenu>(frame);
   e->underline=e->escape=true;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdMacroMenu",0,nullptr,ctrl_L_footer) &&
-      (*e->tag || is_macro)) {
-    const CWidgetOption options[]{
-      {e->popup,"+PU-X"}, {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
-      {e->margin_rel,"+MRX"}, {e->blink,"+BK"}, {e->invert,"+IV"}, {!e->underline,"-UL"},
-      {!e->escape,"-X"}, {e->left_is_in_str,"+LIS"},
-    };
-    char flags[40];
-    WidgetOptions(flags,options);
-    EdInsAction(doc,is_macro?"MA":"MU",flags,e->tag,e->left_macro,e->left_exp,
-                e->shift_x,e->shift_y,e->scroll_x,false);
+  if (WidgetForm(frame,e,"CEdMacroMenu")) {
+    WidgetFlags(frame,buf,{
+      {e->popup,"+PU-X"},{e->left_x,"+LX"},{e->center_x,"+CX"},
+      {e->right_x,"+RX"},{e->margin_rel,"+MRX"},{e->blink,"+BK"},
+      {e->invert,"+IV"},{!e->underline,"-UL"},{!e->escape,"-X"},
+      {e->left_is_in_str,"+LIS"},
+    });
+    if (*e->tag || is_macro) {
+      if (*e->tag) {
+        auto *st=WidgetQuote(frame,e->tag);
+        frame.Invoke(is_macro?"$MA%s,\"%$Q\"":"$MU%s,\"%$Q\"",PrintHC,2,buf,st);
+        frame.Invoke(st,_FREE);
+      } else
+        frame.Invoke("$MA%s",PrintHC,1,buf);
+      WidgetAction(frame,*e,false);
+      WidgetShift(frame,*e);
+      frame.Invoke("$",PrintHC,0);
+    }
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsBttn(CDoc *doc)
+extern "C" void EdInsBttnCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdBttn *>(CAlloc(sizeof(CEdBttn),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512];
+  auto *e=WidgetRecord<CEdBttn>(frame);
   e->escape=true;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdBttn",0,nullptr,ctrl_L_footer) && *e->tag) {
-    const CWidgetOption options[]{
-      {e->popup,"+PU-X"}, {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"},
-      {e->margin_rel,"+MRX"}, {!e->escape,"-X"}, {e->left_is_in_str,"+LIS"},
-    };
-    char flags[32];
-    WidgetOptions(flags,options);
-    EdInsAction(doc,"BT",flags,e->tag,e->left_macro,e->left_exp,"","","",e->quote);
+  if (WidgetForm(frame,e,"CEdBttn")) {
+    WidgetFlags(frame,buf,{
+      {e->popup,"+PU-X"},{e->left_x,"+LX"},{e->center_x,"+CX"},
+      {e->right_x,"+RX"},{e->margin_rel,"+MRX"},{!e->escape,"-X"},
+      {e->left_is_in_str,"+LIS"},
+    });
+    if (*e->tag) {
+      auto *st=WidgetQuote(frame,e->tag);
+      frame.Invoke(e->quote?"$$BT%s,\\\"%$Q\\\"":"$BT%s,\"%$Q\"",PrintHC,2,buf,st);
+      frame.Invoke(st,_FREE);
+      WidgetAction(frame,*e,e->quote);
+      frame.Invoke(e->quote?"$$":"$",PrintHC,0);
+    }
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsCursorMovement(CDoc *doc)
+extern "C" void EdInsCursorMovementCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdCursorMovement *>(CAlloc(sizeof(CEdCursorMovement),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdCursorMovement",0,nullptr,ctrl_L_footer)) {
-    const CWidgetOption options[]{
-      {e->left_x,"+LX"}, {e->center_x,"+CX"}, {e->right_x,"+RX"}, {e->margin_rel,"+MRX"},
-      {e->top_y,"+TY"}, {e->center_y,"+CY"}, {e->bottom_y,"+BY"}, {e->page_rel,"+PRY"},
-      {!*e->left_exp,"-LE"}, {!*e->right_exp,"-RE"},
-    };
-    char flags[40];
-    WidgetOptions(flags,options);
-    const auto quote=reinterpret_cast<uintptr_t>(e->quote?"$":"");
-    const uint64_t args[]{quote,reinterpret_cast<uintptr_t>(flags),
-      reinterpret_cast<uintptr_t>(*e->left_exp?",LE=":""),reinterpret_cast<uintptr_t>(e->left_exp),
-      reinterpret_cast<uintptr_t>(*e->right_exp?",RE=":""),reinterpret_cast<uintptr_t>(e->right_exp),quote};
-    DocPrintCpp(doc,"%s$CM%s%s%s%s%s$%s",7,args);
+  char buf[512];
+  auto *e=WidgetRecord<CEdCursorMovement>(frame);
+  if (WidgetForm(frame,e,"CEdCursorMovement")) {
+    WidgetFlags(frame,buf,{
+      {e->left_x,"+LX"},{e->center_x,"+CX"},{e->right_x,"+RX"},
+      {e->margin_rel,"+MRX"},{e->top_y,"+TY"},{e->center_y,"+CY"},
+      {e->bottom_y,"+BY"},{e->page_rel,"+PRY"},
+      {!*e->left_exp,"-LE"},{!*e->right_exp,"-RE"},
+    });
+    if (e->quote)
+      frame.Invoke("$",PrintHC,0);
+    frame.Invoke("$CM%s",PrintHC,1,buf);
+    if (*e->left_exp)
+      frame.Invoke(",LE=%s",PrintHC,1,e->left_exp);
+    if (*e->right_exp)
+      frame.Invoke(",RE=%s",PrintHC,1,e->right_exp);
+    frame.Invoke("$",PrintHC,0);
+    if (e->quote)
+      frame.Invoke("$",PrintHC,0);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsQuoted(CDoc *doc,const char *fmt,int64_t argc,const uint64_t *argv)
+static void WidgetRawType(CExeFrame frame,char *raw_type,int64_t type,int64_t dft)
 {
-  const bool unlock=DocLock(*doc);
-  auto *anchor=doc->cur_entry;
-  auto *before=anchor->last;
-  DocPrintCpp(doc,fmt,argc,argv);
-  auto *last=doc->cur_entry->last;
-  // The reference types quoted widget markup and leaves the caret after it.
-  if (last!=anchor && last!=before && last->Type()==DOCT_TEXT) {
-    doc->cur_entry=last;
-    doc->cur_col=last->max_col;
-  }
-  if (unlock)
-    DocUnlock(*doc);
+  if (type==dft)
+    *raw_type=0;
+  else
+    frame.Invoke(raw_type,StrPrintHC,",RT=%Z",2,type,"ST_RAW_TYPES");
 }
 
-static void EdInsData(CDoc *doc)
+extern "C" void EdInsDataCpp(CExeFrame frame)
 {
   constexpr int64_t DOCE_LEN_DFT=64,RT_F32=12,RT_UF32=13;
-  const auto selected=PopUpPickDefineSubCpp("ST_NATURAL_TYPES");
-  if (selected<0)
-    return;
-  auto *e=reinterpret_cast<CEdDataNum *>(CAlloc(sizeof(CEdDataNum),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512],raw_type[16];
+  auto *e=WidgetRecord<CEdDataNum>(frame);
   e->term=true;
   e->len=DOCE_LEN_DFT;
-  auto type=selected+RT_I8;
-  const bool string=type==RT_UF32;
-  if (string)
-    type=RT_I64;
-  else if (type==RT_F32)
-    type=RT_F64;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),string?"CEdDataStr":"CEdDataNum",0,nullptr,
-                 ctrl_L_footer)) {
-    const CWidgetOption options[]{
-      {string && e->remalloc,"+M"}, {string && !e->remalloc,"-P"},
-      {!e->term && !e->remalloc,"-TRM"}, {e->refresh,"+RD"}, {e->update,"+UD"},
-    };
-    char flags[24];
-    WidgetOptions(flags,options);
-    const char *name=type==RT_I64?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
-    auto *text=WidgetQuotedField(",A=",e->fmt_str,true);
-    if (text) {
-      const uint64_t head=reinterpret_cast<uintptr_t>(flags);
-      const uint64_t payload=reinterpret_cast<uintptr_t>(text);
+  int64_t i=frame.Invoke("ST_NATURAL_TYPES",PopUpPickDefineSubHC);
+  if (i>=0) {
+    *buf=0;
+    i+=RT_I8;
+    if (i==RT_F32)
+      i=RT_F64;
+    int64_t type=RT_I64;
+    bool accepted;
+    if (i==RT_UF32) {
+      accepted=WidgetForm(frame,e,"CEdDataStr");
       if (e->remalloc) {
-        const uint64_t args[]{head,payload};
-        EdInsQuoted(doc,"$$DA%s%s$$",2,args);
-      } else {
-        const uint64_t rt=reinterpret_cast<uintptr_t>(name?",RT=":"");
-        const uint64_t raw=reinterpret_cast<uintptr_t>(name?name:"");
-        if (e->len==DOCE_LEN_DFT) {
-          const uint64_t args[]{head,rt,raw,payload};
-          EdInsQuoted(doc,"$$DA%s%s%s%s$$",4,args);
-        } else {
-          const uint64_t args[]{head,uint64_t(e->len),rt,raw,payload};
-          EdInsQuoted(doc,"$$DA%s,LEN=%d%s%s%s$$",5,args);
-        }
-      }
+        frame.Invoke(buf,CatPrintHC,"+M",0);
+        e->term=true;
+      } else
+        frame.Invoke(buf,CatPrintHC,"-P",0);
+    } else {
+      type=i;
+      accepted=WidgetForm(frame,e,"CEdDataNum");
     }
-    Free(text);
+    if (accepted) {
+      WidgetRawType(frame,raw_type,type,RT_I64);
+      if (!e->term)
+        frame.Invoke(buf,CatPrintHC,"-TRM",0);
+      if (e->refresh)
+        frame.Invoke(buf,CatPrintHC,"+RD",0);
+      if (e->update)
+        frame.Invoke(buf,CatPrintHC,"+UD",0);
+      auto *st=WidgetQuote(frame,e->fmt_str);
+      if (e->remalloc)
+        frame.Invoke("$$DA%s,A=\\\"%$Q\\\"$$",PrintHC,2,buf,st);
+      else if (e->len==DOCE_LEN_DFT)
+        frame.Invoke("$$DA%s%s,A=\\\"%$Q\\\"$$",PrintHC,3,buf,raw_type,st);
+      else
+        frame.Invoke("$$DA%s,LEN=%d%s,A=\\\"%$Q\\\"$$",PrintHC,4,buf,e->len,raw_type,st);
+      frame.Invoke(st,_FREE);
+    }
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsCheckBox(CDoc *doc)
+extern "C" void EdInsCheckBoxCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdCheckBox *>(CAlloc(sizeof(CEdCheckBox),CurrentTask()->data_heap));
-  if (!e)
-    return;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdCheckBox",0,nullptr,ctrl_L_footer)) {
-    const auto type=e->type+RT_I8;
-    const char *name=type==RT_I8?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
-    auto *tag=WidgetQuotedField(",",e->tag,true);
-    if (tag) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
-        reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
-        reinterpret_cast<uintptr_t>(tag)};
-      EdInsQuoted(doc,"$$CB%s%s%s%s$$",4,args);
-    }
-    Free(tag);
+  char buf[512],raw_type[16];
+  auto *e=WidgetRecord<CEdCheckBox>(frame);
+  e->type=RT_I8-RT_I8;
+  if (WidgetForm(frame,e,"CEdCheckBox")) {
+    e->type+=RT_I8;
+    WidgetRawType(frame,raw_type,e->type,RT_I8);
+    WidgetFlags(frame,buf,{{e->refresh,"+RD"}});
+    auto *st=WidgetQuote(frame,e->tag);
+    frame.Invoke("$$CB%s%s,\\\"%$Q\\\"$$",PrintHC,3,buf,raw_type,st);
+    frame.Invoke(st,_FREE);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsLst(CDoc *doc)
+extern "C" void EdInsLstCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdLst *>(CAlloc(sizeof(CEdLst),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512],raw_type[16];
+  auto *e=WidgetRecord<CEdLst>(frame);
   e->type=RT_I64-RT_I8;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdLst",0,nullptr,ctrl_L_footer)) {
-    const auto type=e->type+RT_I8;
-    const char *name=type==RT_I64?nullptr:DefineSubCpp(type,"ST_RAW_TYPES");
-    auto *tag=*e->tag?WidgetQuotedField(",",e->tag,true):nullptr;
-    auto *list=WidgetQuotedField(",D=",e->define_str,true);
-    if ((!*e->tag || tag) && list) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),
-        reinterpret_cast<uintptr_t>(name?",RT=":""),reinterpret_cast<uintptr_t>(name?name:""),
-        reinterpret_cast<uintptr_t>(tag?tag:""),reinterpret_cast<uintptr_t>(list)};
-      EdInsQuoted(doc,"$$LS%s%s%s%s%s$$",5,args);
-    }
-    Free(tag);
-    Free(list);
+  if (WidgetForm(frame,e,"CEdLst")) {
+    e->type+=RT_I8;
+    WidgetRawType(frame,raw_type,e->type,RT_I64);
+    WidgetFlags(frame,buf,{{e->refresh,"+RD"}});
+    auto *st1=*e->tag?WidgetQuote(frame,e->tag):nullptr;
+    auto *st2=WidgetQuote(frame,e->define_str);
+    if (st1)
+      frame.Invoke("$$LS%s%s,\\\"%$Q\\\",D=\\\"%$Q\\\"$$",PrintHC,4,buf,raw_type,st1,st2);
+    else
+      frame.Invoke("$$LS%s%s,D=\\\"%$Q\\\"$$",PrintHC,3,buf,raw_type,st2);
+    frame.Invoke(st1,_FREE);
+    frame.Invoke(st2,_FREE);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsHexEd(CDoc *doc)
+extern "C" void EdInsHexEdCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdHexEd *>(CAlloc(sizeof(CEdHexEd),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512];
+  auto *e=WidgetRecord<CEdHexEd>(frame);
   e->cnt=128;
   e->cols=4;
   e->zero=true;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdHexEd",0,nullptr,ctrl_L_footer)) {
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(e->zero?"":"-Z"),
-      reinterpret_cast<uintptr_t>(e->refresh?"+RD":""),uint64_t(e->cnt),uint64_t(e->cols)};
-    EdInsQuoted(doc,"$$HX%s%s,%d,%d$$",4,args);
+  if (WidgetForm(frame,e,"CEdHexEd")) {
+    WidgetFlags(frame,buf,{{!e->zero,"-Z"},{e->refresh,"+RD"}});
+    frame.Invoke("$$HX%s,%d,%d$$",PrintHC,3,buf,e->cnt,e->cols);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsBin(CDoc *doc,int64_t bin_num,int64_t type)
+extern "C" void EdInsBinCpp(int64_t bin_num,int64_t type,CExeFrame frame)
 {
-  if (!doc)
-    return;
-  auto *heap=CurrentTask()->data_heap;
-  auto *e=reinterpret_cast<CEdBin *>(CAlloc(sizeof(CEdBin),heap));
-  if (!e)
-    return;
-  const uint64_t num=bin_num;
-  if (auto *tag=MStrPrintCpp("<%d>",1,&num)) {
-    MemCpy(e->tag,tag,StrLen(tag)+1);
-    Free(tag);
-  }
+  auto *e=WidgetRecord<CEdBin>(frame);
+  frame.Invoke(e->tag,StrPrintHC,"<%d>",1,bin_num);
   e->bin_num=bin_num;
   e->bin_ptr_link_bin_num=1;
   constexpr char header[]="Note: Normally, you enter no file,\n"
       "just a bin num.  If You enter a\n"
       "file, enter a file bin num or a file\n"
       "bin tag.\n\n";
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdBin",0,header,ctrl_L_footer)) {
-    const uint64_t args[]{uint64_t(type),reinterpret_cast<uintptr_t>("ST_DOC_CMDS"),
-      reinterpret_cast<uintptr_t>(e->tag),uint64_t(e->bin_num),
-      reinterpret_cast<uintptr_t>(e->bin_ptr_link_file),
-      *e->bin_ptr_link_tag?reinterpret_cast<uintptr_t>(e->bin_ptr_link_tag):uint64_t(e->bin_ptr_link_bin_num)};
+  if (frame.Invoke(e,DocFormHC,"CEdBin",0,header,ctrl_L_footer)) {
     if (*e->bin_ptr_link_file) {
-      const char *fmt=*e->bin_ptr_link_tag?"$%Z,\"%$Q\",BI=%d,BP=\"%s,%s\"$":
-                                           "$%Z,\"%$Q\",BI=%d,BP=\"%s,%d\"$";
-      DocPrintCpp(doc,fmt,6,args);
+      if (*e->bin_ptr_link_tag)
+        frame.Invoke("$%Z,\"%$Q\",BI=%d,BP=\"%s,%s\"$",PrintHC,6,type,"ST_DOC_CMDS",
+                     e->tag,e->bin_num,e->bin_ptr_link_file,e->bin_ptr_link_tag);
+      else
+        frame.Invoke("$%Z,\"%$Q\",BI=%d,BP=\"%s,%d\"$",PrintHC,6,type,"ST_DOC_CMDS",
+                     e->tag,e->bin_num,e->bin_ptr_link_file,e->bin_ptr_link_bin_num);
     } else {
-      const bool unlock=DocLock(*doc);
-      const bool exists=DocBinFindNum(*doc,e->bin_num);
-      if (exists)
-        DocPrintCpp(doc,"$%Z,\"%$Q\",BI=%d$",4,args);
-      if (unlock)
-        DocUnlock(*doc);
-      if (!exists)
-        WizPopUpOk("Invalid Binary Num",nullptr);
+      auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+      if (frame.Invoke(doc,DocBinFindNumHC,e->bin_num))
+        frame.Invoke("$%Z,\"%$Q\",BI=%d$",PrintHC,4,type,"ST_DOC_CMDS",e->tag,e->bin_num);
+      else
+        frame.Invoke("Invalid Binary Num",PopUpOkHC,nullptr);
     }
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
-static void EdInsTree(CDoc *doc)
+extern "C" void EdInsTreeCpp(CExeFrame frame)
 {
-  auto *e=reinterpret_cast<CEdTree *>(CAlloc(sizeof(CEdTree),CurrentTask()->data_heap));
-  if (!e)
-    return;
+  char buf[512];
+  auto *e=WidgetRecord<CEdTree>(frame);
   e->collapsed=true;
   e->indent=2;
-  if (WizDocForm(reinterpret_cast<uint8_t *>(e),"CEdTree",0,nullptr,ctrl_L_footer)) {
-    const uint64_t tag=reinterpret_cast<uintptr_t>(e->tag);
-    auto *text=MStrPrintCpp("%q",1,&tag);
-    if (text) {
-      const uint64_t args[]{reinterpret_cast<uintptr_t>(e->collapsed?"":"-C"),
-        reinterpret_cast<uintptr_t>(text),uint64_t(e->indent),0-uint64_t(e->indent)};
-      const bool unlock=DocLock(*doc);
-      const auto flags=doc->flags;
-      doc->flags|=DOCF_NO_CURSOR;
-      DocPrintCpp(doc,"$TR%s,\"%$Q\"$\n$ID,%d$*\n$ID,%d$",4,args);
-      DocRecalc(*doc);
-      doc->flags=flags;
-      if (unlock)
-        DocUnlock(*doc);
-    }
-    Free(text);
+  if (WidgetForm(frame,e,"CEdTree")) {
+    WidgetFlags(frame,buf,{{!e->collapsed,"-C"}});
+    auto *st1=WidgetQuote(frame,e->tag);
+    auto *st2=reinterpret_cast<char *>(
+        frame.Invoke("$TR%s,\"%$Q\"$\n$ID,%d$*\n$ID,%d$",MStrPrintHC,4,
+                     buf,st1,e->indent,0-uint64_t(e->indent)));
+    auto *doc=reinterpret_cast<CDoc *>(frame.Invoke(nullptr,DocPutHC));
+    frame.Invoke(doc,DocPrintAtomicHC,"%s",1,st2);
+    frame.Invoke(st1,_FREE);
+    frame.Invoke(st2,_FREE);
   }
-  Free(e);
+  frame.Invoke(e,_FREE);
 }
 
 extern "C" void EdInsWidgetWizCpp(CExeFrame frame)
@@ -762,7 +727,7 @@ static char *EdSprite(int64_t bin_num,bool defer_num)
   if (type==EST_SPRITE_PTR || type==EST_DUP_SPRITE || type==EST_SPRITE_SIZE) {
     const auto command=type==EST_SPRITE_PTR?DOCT_INS_BIN:
                        type==EST_SPRITE_SIZE?DOCT_INS_BIN_SIZE:DOCT_SPRITE;
-    EdInsBin(DocPut(),bin_num-1,command);
+    CallHolyC2(uintptr_t(EdInsBinHC),uint64_t(bin_num)-1,command);
     return nullptr;
   }
   char flags[24],*tag=nullptr,*html_link=nullptr;
@@ -810,74 +775,4 @@ extern "C" char *EdSpriteCpp(int64_t bin_num)
 extern "C" char *EdSpriteFixedCpp(int64_t bin_num)
 {
   return EdSprite(bin_num,false);
-}
-
-extern "C" void EdInsColorCmd()
-{
-  EdInsColor(DocPut());
-}
-
-extern "C" void EdInsPageSettingCmd()
-{
-  EdInsPageSetting(DocPut());
-}
-
-extern "C" void EdInsTextCmd()
-{
-  EdInsText(DocPut());
-}
-
-extern "C" void EdInsSongCmd()
-{
-  EdInsSong(DocPut());
-}
-
-extern "C" void EdInsHtmlCmd()
-{
-  EdInsHtml(DocPut());
-}
-
-extern "C" void EdInsMacroMenuCmd(bool is_macro)
-{
-  EdInsMacroMenu(DocPut(),is_macro);
-}
-
-extern "C" void EdInsBttnCmd()
-{
-  EdInsBttn(DocPut());
-}
-
-extern "C" void EdInsCursorMovementCmd()
-{
-  EdInsCursorMovement(DocPut());
-}
-
-extern "C" void EdInsDataCmd()
-{
-  EdInsData(DocPut());
-}
-
-extern "C" void EdInsCheckBoxCmd()
-{
-  EdInsCheckBox(DocPut());
-}
-
-extern "C" void EdInsLstCmd()
-{
-  EdInsLst(DocPut());
-}
-
-extern "C" void EdInsHexEdCmd()
-{
-  EdInsHexEd(DocPut());
-}
-
-extern "C" void EdInsBinCmd(int64_t bin_num,int64_t type)
-{
-  EdInsBin(DocPut(),bin_num,type);
-}
-
-extern "C" void EdInsTreeCmd()
-{
-  EdInsTree(DocPut());
 }

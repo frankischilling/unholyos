@@ -797,7 +797,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "PopUp2", "PopUpMenu", "Noise", "Beep", "Freq2Ona",
       "MAlloc", "CAlloc", "MAllocIdent", "Free", "LinkedLstDel", "QueDel", "DirEntryDel",
       "GetStr", "SysGetStr2", "PutKey", "RawDr", "DirCur",
-      "MStrPrint", "PutFileLink", "FixSet", "AdamErr", "StrNew", "StrLastRem",
+      "MStrPrint", "CatPrint", "PutFileLink", "FixSet", "AdamErr", "StrNew", "StrLastRem",
       "FilesFind", "DirTreeDel", "DocTop", "DocCenter", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "FilesFindMatch", "DocPrint", "DocEntryNewBase", "DocEntryNewTag", "DocDel", "Print",
       "DocTermNew", "Type", "Dir", "WinTileVert", "tS", "XTalk", "ACInit",
@@ -1081,6 +1081,7 @@ inline Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.SerialPutS") &&
             import_names.contains("__unholyos_sysv.SerialPutHex") &&
             import_names.contains("SysGetStr2") &&
+            import_names.contains("CatPrint") &&
             !import_names.contains("__unholyos_sysv.SysGetStr2Cpp") &&
             !import_names.contains("__unholyos_sysv.EdReplaceCpp") &&
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
